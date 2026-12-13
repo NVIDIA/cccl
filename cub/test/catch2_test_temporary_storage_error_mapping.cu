@@ -73,7 +73,7 @@ CUB_TEST_CASE("Temporary storage allocation maps exceptions", "[temporary_storag
   mr.error = failure::cuda_error;
   CHECK(cub::detail::temporary_storage::allocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorInvalidValue);
 
-  mr.error = failure::cuda_error_success;
+  mr.error       = failure::cuda_error_success;
   d_temp_storage = nullptr;
   CHECK(cub::detail::temporary_storage::allocate(stream, d_temp_storage, storage_bytes, mr) == cudaErrorUnknown);
   CHECK(d_temp_storage == nullptr);
