@@ -127,10 +127,14 @@ template <class _A1, class _A2, enable_if_t<is_arithmetic_v<_A1> && is_arithmeti
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline _Tp __hypot(_Tp __x, _Tp __y, _Tp __z)
 {
-  // Factors needed to determine if over-/underflow might happen
-  constexpr int __exp            = ::cuda::std::numeric_limits<_Tp>::max_exponent / 2;
-  const _Tp __overflow_threshold = ::cuda::std::ldexp(_Tp(1), __exp);
-  const _Tp __overflow_scale     = ::cuda::std::ldexp(_Tp(1), -(__exp + 20));
+  // Factors needed to determine if over-/underflow might happen. Between the thresholds, the sum of the three squares
+  // cannot overflow and the largest square is a normal number. Above them, the arguments are scaled down. Below them,
+  // they are scaled up so far that even the square of the smallest subnormal is a normal number.
+  constexpr int __exp             = ::cuda::std::numeric_limits<_Tp>::max_exponent / 2;
+  const _Tp __overflow_threshold  = ::cuda::std::ldexp(_Tp(1), __exp - 2);
+  const _Tp __underflow_threshold = ::cuda::std::ldexp(_Tp(1), -(__exp - 2));
+  const _Tp __overflow_scale      = ::cuda::std::ldexp(_Tp(1), -(__exp + 20));
+  const _Tp __underflow_scale     = ::cuda::std::ldexp(_Tp(1), __exp + ::cuda::std::numeric_limits<_Tp>::digits);
 
   // Scale arguments depending on their size
   const _Tp __max_abs =
@@ -140,9 +144,9 @@ template <class _Tp>
   { // x*x + y*y + z*z might overflow
     __scale = __overflow_scale;
   }
-  else if (__max_abs < 1 / __overflow_threshold)
+  else if (__max_abs < __underflow_threshold)
   { // x*x + y*y + z*z might underflow
-    __scale = 1 / __overflow_scale;
+    __scale = __underflow_scale;
   }
   else
   {
