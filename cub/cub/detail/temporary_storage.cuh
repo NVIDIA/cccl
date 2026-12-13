@@ -33,7 +33,9 @@
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__host_stdlib/new>
 
 CUB_NAMESPACE_BEGIN
 
@@ -358,9 +360,18 @@ allocate(::cuda::stream_ref stream, void*& d_temp_storage, size_t temp_storage_b
     d_temp_storage = mr.allocate(stream, temp_storage_bytes, alignof(::cuda::std::max_align_t));
     return cudaSuccess;
   }
+  _CCCL_CATCH (const ::cuda::cuda_error& __err)
+  {
+    return __err.status();
+  }
+  _CCCL_CATCH (const ::std::bad_alloc& __err)
+  {
+    static_cast<void>(__err);
+    return cudaErrorMemoryAllocation;
+  }
   _CCCL_CATCH_ALL
   {
-    return cudaErrorMemoryAllocation;
+    return cudaErrorUnknown;
   }
 }
 
@@ -373,9 +384,18 @@ deallocate(::cuda::stream_ref stream, void* d_temp_storage, size_t temp_storage_
     mr.deallocate(stream, d_temp_storage, temp_storage_bytes, alignof(::cuda::std::max_align_t));
     return cudaSuccess;
   }
+  _CCCL_CATCH (const ::cuda::cuda_error& __err)
+  {
+    return __err.status();
+  }
+  _CCCL_CATCH (const ::std::bad_alloc& __err)
+  {
+    static_cast<void>(__err);
+    return cudaErrorMemoryAllocation;
+  }
   _CCCL_CATCH_ALL
   {
-    return cudaErrorMemoryAllocation;
+    return cudaErrorUnknown;
   }
 }
 } // namespace detail::temporary_storage
