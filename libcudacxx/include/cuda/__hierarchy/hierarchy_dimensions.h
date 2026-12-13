@@ -161,6 +161,16 @@ template <class _LTop, class _LUnit, class... _Levels>
 {
   return ::cuda::__detail::__get_levels_range_start<_LTop, _LUnit>(__levels...);
 }
+
+// Returns a tuple of all levels but the first one
+struct __drop_first_level_helper
+{
+  template <class _First, class... _Rest>
+  [[nodiscard]] _CCCL_API constexpr auto operator()(const _First&, const _Rest&... __rest) const
+  {
+    return ::cuda::std::make_tuple(__rest...);
+  }
+};
 } // namespace __detail
 
 // Artificial empty hierarchy to make it possible for the config type to be
@@ -396,11 +406,7 @@ public:
       // (cluster, block), can fully overlap Do we have some CCCL tuple utils
       // that can select all but the first?
       auto __to_add_with_one_too_many = __other.template __levels_range<_OtherUnit, _BottomLevel>();
-      auto __to_add                   = ::cuda::std::apply(
-        [](auto&&, auto&&... __rest) {
-          return ::cuda::std::make_tuple(__rest...);
-        },
-        __to_add_with_one_too_many);
+      auto __to_add = ::cuda::std::apply(::cuda::__detail::__drop_first_level_helper{}, __to_add_with_one_too_many);
       return ::cuda::std::apply(__fragment_helper<_OtherUnit>(), ::cuda::std::tuple_cat(__descs_, __to_add));
     }
     else
