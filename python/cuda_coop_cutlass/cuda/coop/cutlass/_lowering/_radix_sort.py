@@ -565,8 +565,6 @@ def _resolve_payload(value, *, allowed, feature):
 def _typed_item(value, dtype):
     """Convert a verified input item to its scalar ABI dtype."""
 
-    if isinstance(value, np.generic):
-        value = value.item()
     converted = _types.coerce_plain_scalar(
         value, dtype, name="radix item", scope=_SCOPE, allow_nonfinite=True
     )

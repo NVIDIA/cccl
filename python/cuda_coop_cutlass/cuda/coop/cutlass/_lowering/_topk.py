@@ -380,8 +380,6 @@ _rendering.register_bundle_renderer(
 def _typed_item(value, dtype):
     """Convert a verified payload item to its scalar ABI dtype."""
 
-    if isinstance(value, np.generic):
-        value = value.item()
     converted = _types.coerce_plain_scalar(
         value, dtype, name="TopK item", scope=_SCOPE, allow_nonfinite=True
     )

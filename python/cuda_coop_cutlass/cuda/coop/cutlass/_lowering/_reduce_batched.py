@@ -14,8 +14,6 @@ pointer into a new register tensor, and the input stays unchanged.
 import hashlib
 from dataclasses import dataclass
 
-import numpy as np
-
 from cuda.coop.cutlass._planning import (
     Algorithm,
     CxxOperator,
@@ -298,8 +296,6 @@ def provider_reduce_batched(*, group, launch, value, op, output_layout):
     )
     arguments = []
     for item in items:
-        if isinstance(item, np.generic):
-            item = item.item()
         converted = _types.coerce_plain_scalar(
             item,
             dtype,

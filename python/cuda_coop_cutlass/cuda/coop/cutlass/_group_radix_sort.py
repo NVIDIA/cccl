@@ -289,7 +289,7 @@ def radix_sort_keys(
         describes.
     end_bit : int or CuTe integer, optional
         The bit after the highest bit that is compared. The default is the
-        width of the key, 32 or 64 bits, so ``begin_bit=3`` by itself
+        width of the key, 16, 32 or 64 bits, so ``begin_bit=3`` by itself
         compares bit 3 and every bit above it. The two bounds satisfy
         ``0 <= begin_bit < end_bit <= width``.
 

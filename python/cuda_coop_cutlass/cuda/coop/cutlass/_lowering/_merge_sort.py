@@ -488,7 +488,8 @@ def _typed_value(value, dtype, *, sentinel=False):
             raise TypeError(
                 "Merge Sort scalar dtype does not match payload dtype"
             )
-        value = value.item()
+        if sentinel:
+            value = value.item()
     if sentinel and type(value) is float and math.isnan(value):
         raise ValueError(
             "cuda.coop.cutlass.Merge Sort oob_default must not be NaN"

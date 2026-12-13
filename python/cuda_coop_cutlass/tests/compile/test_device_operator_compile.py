@@ -342,6 +342,35 @@ def test_16_bit_float_callback_keeps_its_type(dtype, signature):
     assert get_current_env_manager() is None
 
 
+class _CallbackTypes:
+    Half = cutlass.Float16
+    Float16 = cutlass.Float32
+
+
+def test_16_bit_float_callback_resolves_postponed_annotations():
+    @cute.jit
+    def valid(a, b) -> "_CallbackTypes.Half":
+        return a + b
+
+    @cute.jit
+    def invalid(a, b) -> "_CallbackTypes.Float16":
+        return a + b
+
+    callback = coop.compile_operator(valid, cutlass.Float16, arch="sm_80")
+    assert callback.dtype is cutlass.Float16
+    with pytest.raises(TypeError, match="return annotation of Float16"):
+        coop.compile_operator(invalid, cutlass.Float16, arch="sm_80")
+
+
+@pytest.mark.parametrize("dtype", (cutlass.Float16, cutlass.BFloat16))
+def test_16_bit_float_callback_requires_jit(dtype):
+    def plain(a, b) -> dtype:
+        return a + b
+
+    with pytest.raises(TypeError, match=r"@cute\.jit"):
+        coop.compile_operator(plain, dtype, arch="sm_80")
+
+
 def test_callback_architecture_must_match_kernel():
     callback = coop.compile_operator(_add_one, cutlass.Int32, arch="sm_90")
     with pytest.raises(DSLUserCodeError, match="targets.*sm_90|architecture"):

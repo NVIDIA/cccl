@@ -218,24 +218,19 @@ def _bit_carried_operator(func: Any, value_type: type, cute: Any) -> Any:
 
     from ._compiler._types import abi_type, canonical_dsl_type, from_abi, to_abi
 
+    # CuTe checks the exported wrapper, so check the original callback here.
+    target = func if inspect.isroutine(func) else func.__call__
+    if getattr(inspect.unwrap(target), "_decorator_kind", None) != "jit":
+        raise TypeError("compile_operator requires a @cute.jit callable")
     try:
-        parameters = inspect.signature(func).parameters
-    except (TypeError, ValueError):
-        parameters = {}
-    annotation = getattr(inspect.unwrap(func), "__annotations__", {}).get(
-        "return"
-    )
-    if isinstance(annotation, str):
-        # A postponed annotation such as "cutlass.Float16" or "dtype".
-        annotation = inspect.unwrap(func).__globals__.get(
-            annotation, annotation
-        )
+        signature = inspect.signature(func, eval_str=True)
+    except (AttributeError, NameError, SyntaxError, TypeError, ValueError):
+        signature = None
     if (
-        isinstance(annotation, str)
-        and annotation.rsplit(".", 1)[-1] == value_type.__name__
+        signature is None
+        or len(signature.parameters) != 2
+        or signature.return_annotation is not value_type
     ):
-        annotation = value_type
-    if len(parameters) != 2 or annotation is not value_type:
         raise TypeError(
             "compile_operator requires two scalar arguments and a scalar "
             f"return annotation of {value_type.__name__}"
@@ -276,7 +271,8 @@ def compile_operator(
         floating type, as with a ``Float32`` result under
         ``-> cutlass.Int32``. A ``Float16`` or ``BFloat16`` result must have
         exactly that type. CuTe promotes ``a + b + 1`` on these types to
-        ``Float32``, so write the constant as ``cutlass.Float16(1)``.
+        ``Float32``. Use ``cutlass.Float16(1)`` for ``Float16`` and
+        ``cutlass.BFloat16(1)`` for ``BFloat16``.
 
         The function must be associative: ``f(f(a, b), c)`` equals
         ``f(a, f(b, c))``. It need not be commutative. It must compute its

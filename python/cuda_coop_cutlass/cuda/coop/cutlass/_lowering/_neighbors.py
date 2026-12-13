@@ -373,10 +373,6 @@ def _typed_value(value, dtype, *, name):
     values and NaNs are accepted for floating-point dtypes.
     """
 
-    if isinstance(value, np.generic):
-        if _types.canonical_dsl_type(value) is not dtype:
-            raise TypeError(f"neighbor {name} dtype must match input dtype")
-        value = value.item()
     converted = _types.coerce_plain_scalar(
         value, dtype, name=name, scope=_SCOPE, allow_nonfinite=True
     )

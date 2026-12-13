@@ -451,8 +451,6 @@ def _destination(destination, value_type):
 def _typed_item(value, dtype):
     """Convert a verified run value or length to its scalar ABI dtype."""
 
-    if isinstance(value, np.generic):
-        value = value.item()
     converted = _types.coerce_plain_scalar(
         value,
         dtype,

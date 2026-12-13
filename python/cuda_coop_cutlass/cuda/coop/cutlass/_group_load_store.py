@@ -668,7 +668,13 @@ def _classify_oob_default(value: Any) -> ArgumentBinding:
         )
     if isinstance(value, Integral):
         return ArgumentBinding.static(int(value))
-    if isinstance(value, Real):
+    from ._compiler._types import FLOAT_VALUE_TYPES, ORDINARY_PROVIDER_TYPES
+
+    # ml_dtypes.bfloat16 is a NumPy scalar outside numbers.Real.
+    if (
+        isinstance(value, Real)
+        or ORDINARY_PROVIDER_TYPES.get(type(value)) in FLOAT_VALUE_TYPES
+    ):
         normalized = float(value)
         if not math.isfinite(normalized):
             raise ValueError(f"{_SCOPE}.load oob_default must be finite")

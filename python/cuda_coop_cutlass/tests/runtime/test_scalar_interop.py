@@ -5,6 +5,7 @@
 """Exercise host scalar selectors and floating prefix semantics on device."""
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import cute
@@ -72,6 +73,73 @@ def test_typed_nonfinite_scan_seed(operation, seed):
         np.testing.assert_array_equal(
             observed, np.r_[-np.inf, np.arange(1, 32)]
         )
+
+
+@pytest.mark.parametrize(
+    "dtype,bits", ((np.float16, 0xFC21), (ml_dtypes.bfloat16, 0xFF91))
+)
+def test_host_float16_bits(dtype, bits):
+    """Preserve signaling NaNs and distinguish signed zeros while tracing."""
+
+    key = np.uint16(bits).view(dtype)
+    positive_zero, negative_zero = dtype(0.0), dtype(-0.0)
+    value_type = cutlass_dtype(dtype)
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        group = coop.this_block()
+        coop.store(group, destination, key)
+        ordered = coop.radix_sort_keys(group, key)
+        coop.store(group, destination, ordered, offset=32)
+        payload = coop.ThreadData.from_fn(1, lambda i: key, dtype=value_type)
+        coop.store(group, destination, payload, offset=64)
+        tensor = coop.ThreadData.from_values(key).to_register_tensor(
+            dtype=value_type
+        )
+        coop.store(group, destination, tensor, offset=96)
+        coop.store(group, destination, positive_zero, offset=128)
+        coop.store(group, destination, negative_zero, offset=160)
+        zeros = coop.ThreadData.from_values(-0.0, 0.0, dtype=value_type)
+        coop.store(group, destination, zeros, offset=192)
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    observed = np.ones(256, dtype=dtype)
+    with device_array(observed) as destination:
+        launch(destination)
+    expected = np.repeat([bits, bits, bits, bits, 0, 0x8000], 32)
+    np.testing.assert_array_equal(observed[:192].view(np.uint16), expected)
+    np.testing.assert_array_equal(
+        observed[192:].view(np.uint16), np.tile([0x8000, 0], 32)
+    )
+
+
+def test_bfloat16_partial_load_default():
+    default = ml_dtypes.bfloat16(1.5)
+
+    @cute.kernel
+    def kernel(memory: cute.Pointer):
+        group = coop.this_block()
+        payload = coop.load(
+            group,
+            memory,
+            items_per_thread=1,
+            valid_items=28,
+            oob_default=default,
+        )
+        coop.store(group, memory, payload)
+
+    @cute.jit
+    def launch(memory: cute.Pointer):
+        kernel(memory).launch(grid=1, block=32)
+
+    observed = np.ones(32, dtype=ml_dtypes.bfloat16)
+    with device_array(observed) as memory:
+        launch(memory)
+    np.testing.assert_array_equal(observed[:28], 1)
+    np.testing.assert_array_equal(observed[28:], default)
 
 
 @pytest.mark.parametrize("pairs", (False, True))

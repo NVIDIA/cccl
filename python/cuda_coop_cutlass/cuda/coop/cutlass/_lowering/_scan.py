@@ -778,16 +778,6 @@ def _typed_value(value, value_type, *, name="value", initial=False):
     """
 
     typed_numpy = isinstance(value, np.generic)
-    if typed_numpy:
-        if (
-            initial
-            and _provider_types.canonical_dsl_type(value) is not value_type
-        ):
-            raise TypeError(
-                "cuda.coop.cutlass.scan initial_value dtype must match "
-                "value dtype"
-            )
-        value = value.item()
     converted = _provider_types.coerce_plain_scalar(
         value,
         value_type,

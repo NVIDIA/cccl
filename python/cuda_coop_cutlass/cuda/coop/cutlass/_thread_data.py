@@ -632,7 +632,7 @@ def _coerce_payload_values_to_dtype(
 
     import numpy as np
 
-    from ._compiler._types import ALL_PROVIDER_TYPES
+    from ._compiler import _types
 
     scalar_dtype = dtype.type if isinstance(dtype, np.dtype) else dtype
     if not (
@@ -648,7 +648,7 @@ def _coerce_payload_values_to_dtype(
             coerced.append(value)
             continue
         host_value = value.item() if isinstance(value, np.generic) else value
-        if dsl_dtype in ALL_PROVIDER_TYPES:
+        if dsl_dtype in _types.ALL_PROVIDER_TYPES:
             _check_host_cast(host_value, dsl_dtype, source=source, index=idx)
         try:
             # Host constructors cannot consume traced CuTe values. Resolve
@@ -661,7 +661,15 @@ def _coerce_payload_values_to_dtype(
             if _is_cutlass_dsl_dtype(cast_dtype) and isinstance(
                 value, np.generic
             ):
-                value = host_value
+                if (
+                    cast_dtype in _types.BIT_CARRIED_TYPES
+                    and _types.canonical_dsl_type(value) is cast_dtype
+                ):
+                    value = _types.as_provider_scalar(
+                        value, cast_dtype, name=source
+                    )
+                else:
+                    value = host_value
             if type(value) is cast_dtype:
                 coerced.append(value)
             else:

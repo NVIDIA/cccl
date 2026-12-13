@@ -235,7 +235,12 @@ def to_abi(value: Any, value_type: Any) -> Any:
         return value
     from cutlass._mlir.dialects import arith
 
-    bits = arith.bitcast(Uint16.mlir_type, value_type(value).ir_value())
+    scalar = value_type(value)
+    # CuTe caches floating constants by value, so +0.0 and -0.0 share
+    # a cache entry. Materialize a literal zero directly in the ABI type.
+    if isinstance(scalar.value, float) and scalar.value == 0.0:
+        return Uint16(0x8000 if math.copysign(1.0, scalar.value) < 0 else 0)
+    bits = arith.bitcast(Uint16.mlir_type, scalar.ir_value())
     return Uint16(bits)
 
 
@@ -345,6 +350,17 @@ def coerce_plain_scalar(
     ):
         if canonical_dsl_type(value) is not value_type:
             return _NOT_PLAIN_SCALAR
+        if (
+            convert
+            and value_type in BIT_CARRIED_TYPES
+            and (allow_nonfinite or np.isfinite(value))
+        ):
+            # Going through a floating-point constant can quiet signaling
+            # NaNs or conflate signed zeros. Preserve the bits in the IR.
+            from ._state import _active_trace_module_op
+
+            if _active_trace_module_op() is not None:
+                return from_abi(int(value.view(np.uint16)), value_type)
         value = value.item()
     token = TYPE_SPECIFICATIONS[value_type].token
     if type(value) is int:
