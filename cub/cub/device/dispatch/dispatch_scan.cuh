@@ -1003,8 +1003,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
   KernelLauncherFactory launcher_factory)
 {
 #if __cccl_ptx_isa >= 860
-  constexpr ScanLookaheadPolicy policy = policy_getter().lookahead;
-  constexpr int num_tile_states        = policy.num_buffers * policy.tiles_per_batch;
+  CUB_DETAIL_CONSTEXPR_ISH const ScanLookaheadPolicy policy = policy_getter().lookahead;
+  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states               = policy.num_buffers * policy.tiles_per_batch;
   size_t allocation_sizes[2] = {static_cast<size_t>(num_tile_states) * kernel_source.lookahead_tile_state_size(),
                                 kernel_source.lookahead_batch_state_size(policy.num_buffers)};
   void* allocations[2]{};
@@ -1021,7 +1021,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
   auto* tile_states          = static_cast<warpspeed::tile_state_t<typename KernelSource::accum_type>*>(allocations[0]);
   void* batch_state          = allocations[1];
   constexpr int init_threads = 128;
-  constexpr int init_grid    = ::cuda::ceil_div(num_tile_states, init_threads);
+  CUB_DETAIL_CONSTEXPR_ISH int init_grid = ::cuda::ceil_div(num_tile_states, init_threads);
   _CUB_LOG_KERNEL_LAUNCH("DeviceScanLookaheadBatchInitKernel", init_grid, 1, 1, init_threads, 0, stream, "");
   if (const auto error = CubDebug(launcher_factory(init_grid, init_threads, 0, stream, dependent_launch)
                                     .doit(kernel_source.LookaheadBatchInitKernel(), tile_states, batch_state)))
@@ -1040,7 +1040,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
     return error;
   }
 
-  constexpr int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
+  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
     policy,
     1,
     static_cast<int>(kernel_source.InputSize()),
@@ -1048,7 +1048,12 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
     static_cast<int>(kernel_source.OutputAlign()),
     static_cast<int>(kernel_source.AccumSize()),
     static_cast<int>(kernel_source.AccumAlign()));
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
+  _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
+               "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
+#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
   _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
+#  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
 
   int num_stages = 1;
   int smem_size  = smem_size_1_stage;

@@ -750,7 +750,7 @@ struct lookahead_scan_closure
     for (auto tile = static_cast<::cuda::std::uint32_t>(squad.threadRank()); tile < policy.tiles_per_batch;
          tile += static_cast<::cuda::std::uint32_t>(squadLookahead.threadCount()))
     {
-      params.ptrTileStates[(slot * policy.tiles_per_batch) + tile] = warpspeed::tile_state_t<AccumT>{};
+      _CUB::detail::warpspeed::resetTileState(params.ptrTileStates + ((slot * policy.tiles_per_batch) + tile));
     }
     ::__syncwarp();
     if (squad.isLeaderThread())
@@ -1088,7 +1088,17 @@ struct lookahead_scan_closure
                             {
                               s_first_tile = static_cast<int>(::atomicAdd(params.atomicCounter, 1u));
                             }
-                            __syncthreads();
+                            // A bounded deferred count also takes this path, and each squad runs its own copy
+                            // of this code. __barrier_sync(0) does not require the threads of the block to wait
+                            // at the same instruction. The immediate count keeps its code generation.
+                            if constexpr (CheckTileBounds)
+                            {
+                              ::__barrier_sync(0);
+                            }
+                            else
+                            {
+                              __syncthreads();
+                            }
                             first_tile = s_first_tile;
                           }));
       }
@@ -1516,10 +1526,20 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(128) void DeviceScanLookaheadBatchInit
   _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
 #if _CCCL_CUDACC_AT_LEAST(12, 8)
-  constexpr auto policy = _CUB::detail::current_policy<PolicySelector>().lookahead;
-  auto* batch_state =
-    static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, policy.num_buffers>*>(batch_storage);
-  _CUB::detail::scan::device_scan_init_batch_lookahead_body<PolicySelector>(tile_states, batch_state);
+  static constexpr ScanPolicy active_policy = _CUB::detail::current_policy<PolicySelector>();
+  if constexpr (active_policy.algorithm == ScanAlgorithm::lookahead)
+  {
+    auto* batch_state =
+      static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
+        batch_storage);
+    _CUB::detail::scan::device_scan_init_batch_lookahead_body<PolicySelector>(tile_states, batch_state);
+  }
+  else
+  {
+    // This cannot be a static_assert: a multi-architecture build also instantiates this kernel for the architectures
+    // whose policy selects lookback, even though the dispatch never launches it there.
+    _CCCL_ASSERT(false, "DeviceScanLookaheadBatchInitKernel must only be launched with a lookahead policy");
+  }
 #endif // _CCCL_CUDACC_AT_LEAST(12, 8)
 }
 
@@ -1568,6 +1588,17 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
   {
     _CCCL_PDL_GRID_DEPENDENCY_SYNC();
     const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
+    // the lookahead implementation copies tiles from and to raw pointers (the dispatch unwraps contiguous iterators)
+    constexpr bool contiguous_iterators = THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>
+                                       && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>;
+    static_assert(contiguous_iterators,
+                  "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead unless the input and output iterators "
+                  "are contiguous");
+    // we cannot static_assert on nvc++, but custom tunings are unlikely there
+#  if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
+    static_assert(::cuda::std::__always_false_v<InputIteratorT>,
+                  "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead when compiling for < sm_90");
+#  endif
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
         auto* batch_state =

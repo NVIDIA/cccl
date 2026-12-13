@@ -34,8 +34,10 @@
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__cstring/memset.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/underlying_type.h>
+#include <cuda/std/__utility/to_underlying.h>
 #include <cuda/std/cstdint>
 
 #if !_CCCL_HAS_NV_ATOMIC_BUILTINS()
@@ -180,6 +182,39 @@ storeTileAggregate(tile_state_t<AccumT>* ptrTileStates, scan_state scanState, Ac
     using state_int = ::cuda::std::underlying_type_t<scan_state>;
     _CUB::detail::store_release(
       reinterpret_cast<state_int*>(&ptrTileStates[index].state), static_cast<state_int>(scanState));
+  }
+}
+
+// Resets a tile state to empty, so a ring buffer slot can be reused by a later batch.
+//
+// A tile state that fits into a native atomic is published by storeTileAggregate() with a relaxed atomic store. Reading
+// that value does not order the publishing store before a later plain store, so the reset must be atomic as well.
+// Larger tile states are published by a release store of the state, which every reader acquires before the slot is
+// recycled, so a plain store suffices for them.
+template <typename AccumT>
+_CCCL_DEVICE_API void resetTileState(tile_state_t<AccumT>* ptrTileState)
+{
+  static_assert(::cuda::std::to_underlying(scan_state::empty) == 0);
+  _CCCL_ASSERT(::cuda::is_aligned(ptrTileState, alignof(tile_state_t<AccumT>)), "");
+
+  if constexpr (sizeof(tile_state_t<AccumT>) <= _CUB::detail::warpspeed::max_native_atomic_size()
+                && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
+  {
+    static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
+    // zero the padding bytes as well, like the initialization of the tile states does
+    tile_state_t<AccumT> tmp;
+    ::cuda::std::memset(&tmp, 0, sizeof(tmp));
+
+#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+    __nv_atomic_store(ptrTileState, &tmp, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+    ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{*ptrTileState}.store(
+      tmp, ::cuda::std::memory_order_relaxed);
+#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+  }
+  else
+  {
+    *ptrTileState = tile_state_t<AccumT>{};
   }
 }
 

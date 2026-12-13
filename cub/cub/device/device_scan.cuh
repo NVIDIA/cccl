@@ -111,9 +111,9 @@ CUB_NAMESPACE_BEGIN
 //!
 //! The problem size is read in stream order by the scan kernels. Work that produces the count in the same stream is
 //! ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source and
-//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative and
-//! ``[d_in, d_in + num_items)`` must be accessible. A temporary-storage query does not dereference the deferred
-//! source.
+//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative, and
+//! ``[d_in, d_in + num_items)`` and ``[d_out, d_out + num_items)`` must be accessible. A temporary-storage query does
+//! not dereference the deferred source.
 //!
 //! Scans with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph.
@@ -124,12 +124,10 @@ CUB_NAMESPACE_BEGIN
 //! immediate problem size over the same values, because the two group the reduction differently.
 //!
 //! Since the problem size is not available to the host, temporary storage and grid dimensions are derived from the
-//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions. When
-//! the bound fits the algorithm's fixed tile-state window, CUB sizes the ordinary launch from that bound. Larger or
-//! unbounded problems use a persistent grid with a monotonically increasing tile allocator and reuse the same state
-//! windows in a fixed-size ring, keeping temporary storage fixed. Load and reduce squads may enter the next batch
-//! before its incoming prefix is ready. Lookahead publishes the next batch's prefix, and the last lookahead reader
-//! resets its buffer and release-publishes the next batch index while output stores continue.
+//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions: the
+//! behavior is undefined if the problem size lies outside of them. When the bound is small enough, CUB sizes the
+//! temporary storage and the launch from that bound. Larger or unbounded problems are processed in batches that
+//! reuse a fixed amount of temporary storage, so the temporary storage does not grow with the bound.
 //!
 //! Determinism
 //! +++++++++++++++++++++++++++++++++++++++++++++
