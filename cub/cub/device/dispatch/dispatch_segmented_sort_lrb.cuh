@@ -202,7 +202,8 @@ configure_sort_kernel(unsigned& grid_size, int sm_count, KernelLauncherFactory l
   constexpr auto tuning                = implementation_t::policy;
   constexpr size_t dynamic_smem_bytes  = implementation_t::template scratch_bytes<Key>();
   // Explicit opt-in is required by the larger merge kernels. Infeasible tunings fail.
-  if (const auto error = launcher_factory.set_max_dynamic_smem_size_for(kernel, int{dynamic_smem_bytes}))
+  if (const auto error =
+        CubDebug(::cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int{dynamic_smem_bytes})))
   {
     return error;
   }
