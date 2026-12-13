@@ -43,10 +43,6 @@
 
 #include <nv/target>
 
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 700
-#  error "CUB requires at least SM70 (Volta)"
-#endif // __CUDA_ARCH__ < 700
-
 CUB_NAMESPACE_BEGIN
 
 /******************************************************************************
