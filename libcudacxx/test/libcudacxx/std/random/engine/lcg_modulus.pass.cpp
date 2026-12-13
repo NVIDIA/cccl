@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// seed_seq allocates with new[], which tile mode does not support (same as lcg.pass.cpp)
+
 // linear_congruential_engine with m == 0 (the modulus is 2^w, [rand.eng.lcong]/3) and with parameters for which
 // a * x + c does not fit in result_type and Schrage's algorithm does not apply. The 10000th values come from an
 // independent computation with exact 128-bit arithmetic.
@@ -88,8 +91,18 @@ TEST_HOST_DEVICE_FUNC void test()
   test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t, 3, 1, 5000000000000000000ull>>(
     2247157809828300001ull);
 
+  // even moduli that are not powers of two: a * x + c must not be computed with wrapping arithmetic
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t, 2, 0, 9223372036854775810ull>>(
+    9223372036854513666ull);
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t,
+                                                     6364136223846793005ull,
+                                                     1442695040888963407ull,
+                                                     18446744073709551614ull>>(610852608410523033ull);
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint32_t, 2147483649u, 1, 4294967294u>>(524287u);
+
   // unchanged
   test_10000th<cuda::std::minstd_rand>(399268537u);
+  test_10000th<cuda::std::minstd_rand0>(1043618065u);
 
   test_seed_seq_m0();
 }
