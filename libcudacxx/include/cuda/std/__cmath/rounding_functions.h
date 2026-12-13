@@ -860,20 +860,14 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
     return ::cuda::std::__nvfp16_from_float<_Tp>(
       ::cuda::std::__nvfp16_to_float(__x) + ::cuda::std::__nvfp16_to_float(__y));
   }
-  if (__x_bits == __y_bits || (__x_abs == 0 && __y_abs == 0))
-  {
-    // returning y gives nextafter(0, -0) the sign of y
-    return __y;
-  }
-  if (__x_abs == 0)
-  {
-    // the smallest subnormal with the sign of y
-    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__storage_t>((__y_bits & __sign) | 1));
-  }
-  // moving away from zero increments the magnitude, which carries into the exponent and steps max to infinity, and
+  // A zero steps from the smallest subnormal with the sign of y, which is what stepping away from a zero with the sign
+  // of y gives. If x is then equal to y, they are equal or both zero, and y is returned, which gives nextafter(0, -0)
+  // the sign of y. Otherwise, moving away from zero increments the encoding, which carries from max into infinity, and
   // moving towards zero decrements it
-  const bool __away = ((__x_bits ^ __y_bits) & __sign) == 0 && __y_abs > __x_abs;
-  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__storage_t>(__away ? __x_bits + 1 : __x_bits - 1));
+  const __storage_t __x_eff = __x_abs == 0 ? static_cast<__storage_t>(__y_bits & __sign) : __x_bits;
+  const bool __away         = ((__x_eff ^ __y_bits) & __sign) == 0 && __y_abs > __x_abs;
+  const int __step          = __away ? 1 : (__x_eff == __y_bits ? 0 : -1);
+  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__storage_t>(__x_eff + __step));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
