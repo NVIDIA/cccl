@@ -9,6 +9,7 @@
 #include <cuda/std/utility>
 
 #include <cstddef>
+#include <ostream>
 
 #include <unittest/unittest.h>
 
@@ -244,4 +245,79 @@ TEST_CASE("TestReduceByKeyDispatchImplicit", "[reduce_by_key]")
     thrust::retag<my_tag>(vec.begin()));
 
   REQUIRE(13 == vec.front());
+}
+
+// Composes the maps x -> a * x + b in unsigned arithmetic. This operation is associative, but not commutative.
+struct affine_map_t
+{
+  unsigned int a;
+  unsigned int b;
+
+  _CCCL_HOST_DEVICE friend bool operator==(const affine_map_t& lhs, const affine_map_t& rhs)
+  {
+    return lhs.a == rhs.a && lhs.b == rhs.b;
+  }
+
+  friend std::ostream& operator<<(std::ostream& os, const affine_map_t& f)
+  {
+    return os << "affine_map_t{" << f.a << ", " << f.b << "}";
+  }
+};
+
+struct compose_op_t
+{
+  _CCCL_HOST_DEVICE affine_map_t operator()(const affine_map_t& lhs, const affine_map_t& rhs) const
+  {
+    return affine_map_t{lhs.a * rhs.a, lhs.b * rhs.a + rhs.b};
+  }
+};
+
+TEST_CASE("TestReduceByKeyWithNonCommutativeOp", "[reduce_by_key]")
+{
+  // The parallel TBB implementation reduces intervals of 10000 elements independently and stitches segments that
+  // cross an interval boundary back together, so use segments that end before, cross and span whole intervals.
+  const size_t segment_sizes[] = {1, 2, 9996, 3, 25000, 7, 10000, 4990, 1};
+
+  thrust::host_vector<int> h_keys;
+  thrust::host_vector<affine_map_t> h_vals;
+  thrust::host_vector<int> h_keys_expected;
+  thrust::host_vector<affine_map_t> h_vals_expected;
+  int key = 0;
+  for (const size_t segment_size : segment_sizes)
+  {
+    affine_map_t composed{1, 0};
+    for (size_t i = 0; i < segment_size; ++i)
+    {
+      const auto idx = static_cast<unsigned int>(h_vals.size());
+      const affine_map_t val{2 * idx + 3, idx};
+      composed = compose_op_t{}(composed, val);
+      h_keys.push_back(key);
+      h_vals.push_back(val);
+    }
+    h_keys_expected.push_back(key);
+    h_vals_expected.push_back(composed);
+    ++key;
+  }
+
+  const thrust::device_vector<int> d_keys          = h_keys;
+  const thrust::device_vector<affine_map_t> d_vals = h_vals;
+  thrust::device_vector<int> d_keys_output(h_keys.size());
+  thrust::device_vector<affine_map_t> d_vals_output(h_vals.size());
+
+  const auto d_last = thrust::reduce_by_key(
+    d_keys.begin(),
+    d_keys.end(),
+    d_vals.begin(),
+    d_keys_output.begin(),
+    d_vals_output.begin(),
+    ::cuda::std::equal_to<int>{},
+    compose_op_t{});
+
+  REQUIRE(static_cast<size_t>(d_last.first - d_keys_output.begin()) == h_keys_expected.size());
+  REQUIRE(static_cast<size_t>(d_last.second - d_vals_output.begin()) == h_vals_expected.size());
+  d_keys_output.resize(h_keys_expected.size());
+  d_vals_output.resize(h_vals_expected.size());
+
+  REQUIRE(h_keys_expected == d_keys_output);
+  REQUIRE(h_vals_expected == d_vals_output);
 }
