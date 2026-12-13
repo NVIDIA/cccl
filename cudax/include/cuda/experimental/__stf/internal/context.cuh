@@ -1970,10 +1970,15 @@ UNITTEST("get_stream")
   context ctx;
 
   auto token = ctx.token();
-  auto t     = ctx.task(token.write());
+  EXPECT(token.is_void_interface());
+  auto t = ctx.task(token.write());
   t.start();
   cudaStream_t s = t.get_stream();
   EXPECT(s != nullptr);
+#  if _CCCL_CUDA_COMPILATION()
+  // The stream of the task can be used to submit work
+  reserved::dummy<<<1, 1, 0, s>>>();
+#  endif // _CCCL_CUDA_COMPILATION()
   t.end();
   ctx.finalize();
 };
@@ -1990,6 +1995,30 @@ UNITTEST("get_stream graph")
   // We are not capturing so there is no stream associated
   EXPECT(s == nullptr);
   ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
+  t.end();
+
+  auto t2 = ctx.task(token.rw());
+  t2.enable_capture();
+  t2.start();
+  cudaStream_t s2 = t2.get_stream();
+  // We are capturing so the stream used for capture is associated to the task
+  EXPECT(s2 != nullptr);
+  t2.end();
+
+  ctx.finalize();
+};
+
+UNITTEST("get_stream graph through a generic context")
+{
+  context ctx = graph_ctx();
+
+  auto token = ctx.token();
+
+  auto t = ctx.task(token.write());
+  t.start();
+  cudaStream_t s = t.get_stream();
+  // We are not capturing so there is no stream associated
+  EXPECT(s == nullptr);
   t.end();
 
   auto t2 = ctx.task(token.rw());
