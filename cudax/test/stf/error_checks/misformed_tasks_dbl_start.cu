@@ -72,5 +72,7 @@ int main()
   should_abort = true;
   t.start();
   t.end();
+
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 }

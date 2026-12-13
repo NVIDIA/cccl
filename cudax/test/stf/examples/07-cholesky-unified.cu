@@ -433,6 +433,7 @@ void PDTRSM(cublasSideMode_t side,
     if (uplo == CUBLAS_FILL_MODE_UPPER)
     {
       // TODO
+      std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
       abort();
     }
     else
@@ -489,6 +490,7 @@ void PDTRSM(cublasSideMode_t side,
   else
   {
     // TODO
+    std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
     abort();
   }
   cuda_safe_call(cudaSetDevice(0));

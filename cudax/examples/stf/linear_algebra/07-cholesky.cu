@@ -22,7 +22,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <unordered_map> // IWYU pragma: keep
@@ -446,6 +445,7 @@ void PDTRSM(cublasSideMode_t side,
     if (uplo == CUBLAS_FILL_MODE_UPPER)
     {
       // TODO
+      std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
       abort();
     }
     else
@@ -502,6 +502,7 @@ void PDTRSM(cublasSideMode_t side,
   else
   {
     // TODO
+    std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
     abort();
   }
   cuda_safe_call(cudaSetDevice(0));
@@ -747,12 +748,13 @@ int main(int argc, char** argv)
 
   if (check_result)
   {
-    if (double residual = sqrt(res_nrm2) / sqrt(Bref_nrm2); residual >= 0.01)
+    const double residual = sqrt(res_nrm2) / sqrt(Bref_nrm2);
+    if (residual >= 0.01)
     {
       std::cerr << "[POTRS] ||AX - B|| : " << sqrt(res_nrm2) << '\n';
       std::cerr << "[POTRS] ||B|| : " << sqrt(Bref_nrm2) << '\n';
       std::cerr << "[POTRS] RESIDUAL (||AX - B||/||B||) : " << residual << '\n';
-      throw ::std::runtime_error("Algorithm did not converge.");
     }
+    EXPECT(residual < 0.01);
   }
 }

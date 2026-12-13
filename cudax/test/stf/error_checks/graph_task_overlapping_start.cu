@@ -74,6 +74,8 @@ int main()
   t2.start();
   t2.end();
   t1.end();
+
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 #else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
   return EXIT_SUCCESS;

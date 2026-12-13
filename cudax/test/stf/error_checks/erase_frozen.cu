@@ -74,5 +74,7 @@ int main()
   should_abort = true;
 
   ctx.finalize();
+
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 }
