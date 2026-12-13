@@ -701,31 +701,13 @@ _CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
       return numeric_limits<_Tp>::quiet_NaN();
     }
 
-    _Tp __mult(1);
-    if (__exp > 0)
+    // Multiply by the radix one step at a time. Squaring the factor would overflow it for large exponents.
+    const bool __up    = __exp > 0;
+    unsigned __n       = __up ? static_cast<unsigned>(__exp) : 0u - static_cast<unsigned>(__exp);
+    const _Tp __factor = __up ? _Tp(numeric_limits<_Tp>::radix) : _Tp(1) / _Tp(numeric_limits<_Tp>::radix);
+    for (; __n > 0 && __x != _Tp(0) && !::cuda::std::isinf(__x); --__n)
     {
-      __mult = numeric_limits<_Tp>::radix;
-      --__exp;
-    }
-    else
-    {
-      ++__exp;
-      __exp = -__exp;
-      __mult /= numeric_limits<_Tp>::radix;
-    }
-
-    while (__exp > 0)
-    {
-      if (!(__exp & 1))
-      {
-        __mult *= __mult;
-        __exp >>= 1;
-      }
-      else
-      {
-        __x *= __mult;
-        --__exp;
-      }
+      __x *= __factor;
     }
     return __x;
   }

@@ -1,0 +1,76 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of libcu++, the C++ Standard Library for your entire system,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
+// complex division neither overflows nor loses precision when the dividend is very large or very small and the
+// quotient is a normal number.
+
+#include <cuda/std/cassert>
+#include <cuda/std/cmath>
+#include <cuda/std/complex>
+#include <cuda/std/limits>
+
+#include "test_macros.h"
+
+template <class T>
+TEST_HOST_DEVICE_FUNC bool close(T got, T expected)
+{
+  return cuda::std::fabs(got - expected) <= T(4) * cuda::std::numeric_limits<T>::epsilon() * cuda::std::fabs(expected);
+}
+
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_subnormal()
+{
+  // all operands are small multiples of the smallest subnormal
+  const T tiny = cuda::std::numeric_limits<T>::denorm_min();
+  const cuda::std::complex<T> q =
+    cuda::std::complex<T>(T(21) * tiny, T(29) * tiny) / cuda::std::complex<T>(T(7) * tiny, T(0));
+  assert(q.real() == T(3));
+  assert(q.imag() == T(29) / T(7));
+}
+
+TEST_HOST_DEVICE_FUNC void test_float()
+{
+  // b * d used to overflow, although the quotient is about 7.2e14
+  const cuda::std::complex<float> q = cuda::std::complex<float>(-1.7737263e-11f, -3.14090799e+38f)
+                                    / cuda::std::complex<float>(5.24680507e-23f, 4.35591939e+23f);
+  assert(cuda::std::isfinite(q.real()) && cuda::std::isfinite(q.imag()));
+  assert(close(q.real(), -7.21066601e+14f));
+
+  // a subnormal dividend used to lose most of its bits
+  const cuda::std::complex<float> r = cuda::std::complex<float>(2.66246708e-44f, -2.94272678e-44f)
+                                    / cuda::std::complex<float>(-1.30856389e-23f, -3.84395492e-35f);
+  assert(close(r.real(), -2.03464814e-21f));
+  assert(close(r.imag(), 2.24882163e-21f));
+}
+
+TEST_HOST_DEVICE_FUNC void test_double()
+{
+  const cuda::std::complex<double> q = cuda::std::complex<double>(1.69725417e+308, -4.55830752e-287)
+                                     / cuda::std::complex<double>(1.17963378e+105, 3.34123343e+180);
+  assert(cuda::std::isfinite(q.real()) && cuda::std::isfinite(q.imag()));
+  assert(close(q.imag(), -1.69725417e+308 / 3.34123343e+180));
+
+  // a true overflow still gives infinity
+  const cuda::std::complex<double> o =
+    cuda::std::complex<double>(1e300, 1e300) / cuda::std::complex<double>(1e-300, 1e-300);
+  assert(cuda::std::isinf(o.real()));
+}
+
+int main(int, char**)
+{
+  test_subnormal<float>();
+  test_subnormal<double>();
+  test_float();
+  test_double();
+  return 0;
+}
