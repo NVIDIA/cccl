@@ -22,9 +22,9 @@
 
 #include <cub/block/block_raking_layout.cuh>
 #include <cub/block/specializations/block_reduce_raking.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/warp/warp_reduce.cuh>
