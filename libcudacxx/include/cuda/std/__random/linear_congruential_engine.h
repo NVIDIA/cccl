@@ -25,6 +25,7 @@
 #include <cuda/std/__random/is_valid.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/climits>
 #include <cuda/std/cstdint>
 
@@ -44,6 +45,52 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
+// (__a + __b) mod _Mp for __a, __b < _Mp. _Mp == 0 means 2^64: the sum wraps.
+template <uint64_t _Mp>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_addmod(uint64_t __a, uint64_t __b) noexcept
+{
+  if constexpr (_Mp == 0)
+  {
+    return __a + __b;
+  }
+  else
+  {
+    return (__a >= _Mp - __b) ? __a - (_Mp - __b) : __a + __b;
+  }
+}
+
+// (__a * __b) mod _Mp for __a, __b < _Mp, without overflow. _Mp == 0 means 2^64: the product wraps.
+template <uint64_t _Mp>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_mulmod(uint64_t __a, uint64_t __b) noexcept
+{
+  if constexpr (_Mp == 0)
+  {
+    return __a * __b;
+  }
+  else if constexpr (_Mp <= (uint64_t{1} << 32))
+  {
+    return (__a * __b) % _Mp;
+  }
+  else
+  {
+#if _CCCL_HAS_INT128()
+    using _Up = __make_nbit_uint_t<128>;
+    return static_cast<uint64_t>((static_cast<_Up>(__a) * __b) % _Mp);
+#else // ^^^ _CCCL_HAS_INT128() ^^^ / vvv !_CCCL_HAS_INT128() vvv
+    uint64_t __r = 0;
+    for (; __b != 0; __b >>= 1)
+    {
+      if (__b & 1)
+      {
+        __r = ::cuda::std::__lce_addmod<_Mp>(__r, __a);
+      }
+      __a = ::cuda::std::__lce_addmod<_Mp>(__a, __a);
+    }
+    return __r;
+#endif // !_CCCL_HAS_INT128()
+  }
+}
+
 template <uint64_t _Ap,
           uint64_t _Cp,
           uint64_t _Mp,
@@ -57,7 +104,9 @@ struct __lce_alg_picker
                 "The current values of a, c, and m cannot generate a number "
                 "within bounds of linear_congruential_engine.");
 
-  static constexpr const bool __use_schrage = _MightOverflow && !_OverflowOk && _SchrageOk;
+  static constexpr const bool __use_schrage    = _MightOverflow && !_OverflowOk && _SchrageOk;
+  static constexpr const bool __might_overflow = _MightOverflow;
+  static constexpr const bool __overflow_ok    = _OverflowOk;
 };
 
 template <uint64_t _Ap,
@@ -108,7 +157,16 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint64_t{0}, false>
   using result_type = uint64_t;
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type next(result_type __x) noexcept
   {
-    return ((_Ap * __x) + _Cp) % _Mp;
+    using _Picker = __lce_alg_picker<_Ap, _Cp, _Mp, ~uint64_t{0}>;
+    if constexpr (_Picker::__might_overflow && !_Picker::__overflow_ok)
+    {
+      // a * x + c does not fit and Schrage's algorithm does not apply
+      return ::cuda::std::__lce_addmod<_Mp>(::cuda::std::__lce_mulmod<_Mp>(_Ap, __x), _Cp);
+    }
+    else
+    {
+      return ((_Ap * __x) + _Cp) % _Mp;
+    }
   }
 };
 
@@ -168,10 +226,8 @@ struct __lce_ta<_Ap, _Cp, _Mp, ~uint32_t{0}, false>
   using result_type = uint32_t;
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type next(result_type __x) noexcept
   {
-    constexpr result_type __a = static_cast<result_type>(_Ap);
-    constexpr result_type __c = static_cast<result_type>(_Cp);
-    constexpr result_type __m = static_cast<result_type>(_Mp);
-    return ((__a * __x) + __c) % __m;
+    // a, x < 2^32, so a * x + c fits in 64 bits
+    return static_cast<result_type>(((_Ap * uint64_t{__x}) + _Cp) % _Mp);
   }
 };
 
@@ -284,40 +340,33 @@ public:
 
   _CCCL_HOST_DEVICE_API constexpr void discard(uint64_t __z) noexcept
   {
-    constexpr bool __can_overflow = (_Av != 0 && _Mv != 0 && _Mv - 1 > (_Mp - _Cv) / _Av);
-    // Fallback implementation
-    if constexpr (__can_overflow)
+    // z steps of x -> a * x + c are x -> A * x + C, with A and C built by binary powering. All arithmetic is mod m
+    // (mod 2^64 when m == 0, which is exact mod 2^w once truncated to result_type).
+    constexpr uint64_t __m               = static_cast<uint64_t>(modulus);
+    uint64_t __acc_mult                  = 1;
+    [[maybe_unused]] uint64_t __acc_plus = 0;
+    uint64_t __cur_mult                  = multiplier;
+    [[maybe_unused]] uint64_t __cur_plus = increment;
+    while (__z > 0)
     {
-      for (; __z; --__z)
+      if (__z & 1)
       {
-        (void) operator()();
-      }
-    }
-    else
-    {
-      uint64_t __acc_mult                  = 1;
-      [[maybe_unused]] uint64_t __acc_plus = 0;
-      uint64_t __cur_mult                  = multiplier;
-      [[maybe_unused]] uint64_t __cur_plus = increment;
-      while (__z > 0)
-      {
-        if (__z & 1)
-        {
-          __acc_mult = (__acc_mult * __cur_mult) % modulus;
-          if constexpr (increment != 0)
-          {
-            __acc_plus = ((__acc_plus * __cur_mult) + __cur_plus) % modulus;
-          }
-        }
+        __acc_mult = ::cuda::std::__lce_mulmod<__m>(__acc_mult, __cur_mult);
         if constexpr (increment != 0)
         {
-          __cur_plus = ((__cur_mult + 1) * __cur_plus) % modulus;
+          __acc_plus =
+            ::cuda::std::__lce_addmod<__m>(::cuda::std::__lce_mulmod<__m>(__acc_plus, __cur_mult), __cur_plus);
         }
-        __cur_mult = (__cur_mult * __cur_mult) % modulus;
-        __z >>= 1;
       }
-      __x_ = (__acc_mult * __x_ + __acc_plus) % modulus;
+      if constexpr (increment != 0)
+      {
+        __cur_plus = ::cuda::std::__lce_mulmod<__m>(::cuda::std::__lce_addmod<__m>(__cur_mult, 1), __cur_plus);
+      }
+      __cur_mult = ::cuda::std::__lce_mulmod<__m>(__cur_mult, __cur_mult);
+      __z >>= 1;
     }
+    __x_ = static_cast<result_type>(
+      ::cuda::std::__lce_addmod<__m>(::cuda::std::__lce_mulmod<__m>(__acc_mult, __x_), __acc_plus));
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -379,6 +428,19 @@ private:
     __x_ = __s % _Mv;
   }
 
+  // S mod m for seed(Sseq&); m == 0 means 2^w
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type __seed_mod(uint64_t __v) noexcept
+  {
+    if constexpr (_Mv == 0)
+    {
+      return static_cast<result_type>(__v);
+    }
+    else
+    {
+      return static_cast<result_type>(__v % _Mv);
+    }
+  }
+
   template <class _Sseq>
   _CCCL_HOST_DEVICE_API constexpr void __seed(_Sseq& __q, integral_constant<uint32_t, 1>) noexcept;
   template <class _Sseq>
@@ -393,7 +455,7 @@ linear_congruential_engine<_UIntType, _Av, _Cv, _Mv>::__seed(_Sseq& __q, integra
   constexpr uint32_t __k = 1;
   uint32_t __ar[__k + 3] = {};
   __q.generate(__ar, __ar + __k + 3);
-  result_type __s = static_cast<result_type>(__ar[3] % _Mv);
+  result_type __s = __seed_mod(__ar[3]);
   __x_            = _Cv == 0 && __s == 0 ? result_type(1) : __s;
 }
 
@@ -405,7 +467,7 @@ linear_congruential_engine<_UIntType, _Av, _Cv, _Mv>::__seed(_Sseq& __q, integra
   constexpr uint32_t __k = 2;
   uint32_t __ar[__k + 3] = {};
   __q.generate(__ar, __ar + __k + 3);
-  result_type __s = static_cast<result_type>((__ar[3] + ((uint64_t) __ar[4] << 32)) % _Mv);
+  result_type __s = __seed_mod(__ar[3] + (static_cast<uint64_t>(__ar[4]) << 32));
   __x_            = _Cv == 0 && __s == 0 ? result_type(1) : __s;
 }
 
