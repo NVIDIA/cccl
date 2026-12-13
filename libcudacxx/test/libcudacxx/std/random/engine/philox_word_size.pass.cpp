@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
 // philox_engine with a word size other than 32 or 64. mulhi and mullo are the high and low w bits of the 2w-bit
 // product ([rand.eng.philox]/4), and discard() must carry between counter words. The expected 10000th values come
 // from an independent implementation of [rand.eng.philox] with exact 128-bit products; the same implementation
@@ -39,7 +42,7 @@ TEST_HOST_DEVICE_FUNC void test_10000th(typename Engine::result_type expected)
 
 // discard() with an increment whose middle counter word is max() and an incoming carry: the counter must carry into
 // the next word, as if set_counter had been called with the result of the addition.
-TEST_HOST_DEVICE_FUNC void test_discard_carry()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_discard_carry()
 {
   using E = cuda::std::philox_engine<cuda::std::uint16_t, 16, 4, 10, 0xCD9E, 0x9E37, 0xD251, 0xBB67>;
 
@@ -55,6 +58,35 @@ TEST_HOST_DEVICE_FUNC void test_discard_carry()
   {
     assert(a() == b());
   }
+  return true;
+}
+
+// the 100th value, cheap enough for constant evaluation
+template <class Engine>
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_100th(typename Engine::result_type expected)
+{
+  Engine e;
+  typename Engine::result_type v{};
+  for (int i = 0; i < 100; ++i)
+  {
+    v = e();
+  }
+  assert(v == expected);
+  Engine d;
+  d.discard(99);
+  assert(d() == expected);
+  return true;
+}
+
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_constexpr()
+{
+  test_100th<cuda::std::philox_engine<cuda::std::uint32_t, 16, 4, 10, 0xCD9E, 0x9E37, 0xD251, 0xBB67>>(25954);
+  test_100th<cuda::std::philox_engine<cuda::std::uint32_t, 17, 4, 10, 0x1CD9E, 0x09E37, 0x1D251, 0x0BB67>>(82959);
+  test_100th<cuda::std::philox_engine<cuda::std::uint64_t, 48, 2, 7, 0xD2B74407B1CEull, 0x9E3779B97F4Aull>>(
+    167022092898594ull);
+  test_100th<cuda::std::philox_engine<cuda::std::uint8_t, 5, 4, 6, 0x1B, 0x13, 0x17, 0x0D>>(16);
+  test_discard_carry();
+  return true;
 }
 
 TEST_HOST_DEVICE_FUNC void test()
@@ -74,6 +106,10 @@ TEST_HOST_DEVICE_FUNC void test()
   test_10000th<cuda::std::philox4x64>(3409172418970261260ull);
 
   test_discard_carry();
+  test_constexpr();
+#if TEST_STD_VER >= 2020
+  static_assert(test_constexpr());
+#endif // TEST_STD_VER >= 2020
 }
 
 int main(int, char**)
