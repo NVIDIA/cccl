@@ -49,11 +49,9 @@ struct __abs_diff_8bit_operation
   [[nodiscard]] _CCCL_DEVICE_API constexpr _ResultStorage
   _CCCL_STATIC_CALL_OPERATOR(const _Storage& __lhs, const _Storage& __rhs) noexcept
   {
-    using __unsigned_storage_t _CCCL_NODEBUG = ::cuda::std::simd::__simd_storage_u32_t<_ResultStorage>;
-    constexpr __unsigned_storage_t __c_u{};
     const auto __lhs_u    = ::cuda::std::simd::__to_unsigned_storage(__lhs);
     const auto __rhs_u    = ::cuda::std::simd::__to_unsigned_storage(__rhs);
-    const auto __result_u = ::cuda::simd::__vabsdiff_8bit_x4<_Tp>(__lhs_u, __rhs_u, __c_u);
+    const auto __result_u = ::cuda::simd::__vabsdiff_8bit_x4<_Tp>(__lhs_u, __rhs_u);
     return ::cuda::std::simd::__copy_from_unsigned_storage<_ResultStorage>(__result_u);
   }
 };
@@ -108,7 +106,8 @@ abs_diff(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __lhs,
   }
 #endif // _CCCL_HAS_SIMD_VABSDIFF()
 
-  return __result_type{::cuda::std::simd::max(__lhs, __rhs)} - __result_type{::cuda::std::simd::min(__lhs, __rhs)};
+  return __result_type{(::cuda::std::simd::max) (__lhs, __rhs)}
+       - __result_type{(::cuda::std::simd::min) (__lhs, __rhs)};
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

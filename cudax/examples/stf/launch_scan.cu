@@ -17,7 +17,12 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <string>
+#include <tuple>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

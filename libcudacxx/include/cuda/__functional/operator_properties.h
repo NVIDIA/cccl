@@ -52,7 +52,7 @@ template <class _Op>
 }
 
 template <class _Op, class _Tp, class _Enable = void>
-inline constexpr bool __is_associative_v = __is_associative_static_assert<_Op>();
+inline constexpr bool __is_associative_v = ::cuda::__is_associative_static_assert<_Op>();
 
 // strictly speaking, plus (+) and multiply (*) are not associative because of overflow UB
 template <class _Tp>
@@ -581,7 +581,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
@@ -620,8 +620,8 @@ template <class _Op, class _Tp>
 inline constexpr bool has_identity_element_v<
   _Op,
   _Tp,
-  ::cuda::std::enable_if_t<!::cuda::std::is_same_v<decltype(identity_element<_Op, _Tp>()), __no_identity_element>>> =
-  true;
+  ::cuda::std::enable_if_t<
+    !::cuda::std::is_same_v<decltype(::cuda::identity_element<_Op, _Tp>()), __no_identity_element>>> = true;
 
 /***********************************************************************************************************************
  * Absorbing Element
@@ -699,7 +699,7 @@ template <class _Op, class _Tp>
   {
     if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
     {
-      return ::cuda::std::numeric_limits<_Up>::max();
+      return (::cuda::std::numeric_limits<_Up>::max)();
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
@@ -723,8 +723,8 @@ template <class _Op, class _Tp>
 inline constexpr bool has_absorbing_element_v<
   _Op,
   _Tp,
-  ::cuda::std::enable_if_t<!::cuda::std::is_same_v<decltype(absorbing_element<_Op, _Tp>()), __no_absorbing_element>>> =
-  true;
+  ::cuda::std::enable_if_t<
+    !::cuda::std::is_same_v<decltype(::cuda::absorbing_element<_Op, _Tp>()), __no_absorbing_element>>> = true;
 
 _CCCL_END_NAMESPACE_CUDA
 

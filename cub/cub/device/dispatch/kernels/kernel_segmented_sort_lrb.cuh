@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -23,6 +23,8 @@
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_store.cuh>
 
@@ -94,27 +96,27 @@ __launch_bounds__(tiny_walk_constants::threads_per_block) _CCCL_KERNEL_ATTRIBUTE
       else if (length > 1 && length < walk_t::inline_cutoff)
       {
         const int queue = length <= walk_t::items_per_thread ? 0 : length <= 2 * walk_t::items_per_thread ? 1 : 2;
-        queues_shared[queue][atomicAdd(&queue_sizes_shared[queue], 1u)] = segment_id;
+        queues_shared[queue][::atomicAdd(&queue_sizes_shared[queue], 1u)] = segment_id;
       }
       else if (length >= walk_t::inline_cutoff)
       {
-        const unsigned deferred_idx = atomicAdd(deferred_count, 1u);
+        const unsigned deferred_idx = ::atomicAdd(deferred_count, 1u);
         if (deferred_idx < max_deferred)
         {
           deferred_ids[deferred_idx] = segment_id;
-          atomicAdd(&bin_counts_shared[Capacities::first_fit(length)], 1u);
+          ::atomicAdd(&bin_counts_shared[Capacities::first_fit(length)], 1u);
           has_deferred = true;
         }
       }
     }
   }
-  if (__syncthreads_or(has_deferred))
+  if (::__syncthreads_or(has_deferred))
   {
     for (int bin_idx = static_cast<int>(threadIdx.x); bin_idx < total_bins; bin_idx += static_cast<int>(blockDim.x))
     {
       if (bin_counts_shared[bin_idx])
       {
-        atomicAdd(&counts[bin_idx], bin_counts_shared[bin_idx]);
+        ::atomicAdd(&counts[bin_idx], bin_counts_shared[bin_idx]);
       }
     }
   }
@@ -160,7 +162,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void scan_bin_counts(const unsigned* counts, 
     cursor_prefixes[item] = prefixes[item];
   }
   store_t(store_storage).Store(offsets, prefixes, NumBins);
-  __syncwarp(); // Reuse the transpose storage after every lane has read it.
+  ::__syncwarp(); // Reuse the transpose storage after every lane has read it.
   store_t(store_storage).Store(cursors, cursor_prefixes, NumBins);
   if (threadIdx.x == 0)
   {
@@ -171,7 +173,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void scan_bin_counts(const unsigned* counts, 
 template <typename Capacities>
 _CCCL_KERNEL_ATTRIBUTES void segment_prefix_kernel(const unsigned* counts, unsigned* offsets, unsigned* cursors)
 {
-  scan_bin_counts<Capacities::size + 1>(counts, offsets, cursors);
+  _CUB::detail::segmented_sort_lrb::scan_bin_counts<Capacities::size + 1>(counts, offsets, cursors);
 }
 
 // Scatter the walk's deferred IDs into reserved per-bin ranges, reading offsets for deferred segments only.
@@ -181,7 +183,7 @@ template <typename Capacities,
           typename BeginIterator,
           typename EndIterator,
           typename PolicySelector = partition_policy_selector>
-__launch_bounds__(current_policy<PolicySelector>().threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void compact_scatter_kernel(
     BeginIterator begins,
     EndIterator ends,
@@ -215,14 +217,14 @@ __launch_bounds__(current_policy<PolicySelector>().threads_per_block)
       const ::cuda::std::iter_value_t<BeginIterator> begin = begins[segment_id];
       const ::cuda::std::iter_value_t<EndIterator> end     = ends[segment_id];
       bin_idx                                              = Capacities::first_fit(end - begin);
-      segment_rank_in_bin                                  = atomicAdd(&bin_counts_shared[bin_idx], 1u);
+      segment_rank_in_bin                                  = ::atomicAdd(&bin_counts_shared[bin_idx], 1u);
     }
     __syncthreads();
     for (int i = static_cast<int>(threadIdx.x); i < total_bins; i += static_cast<int>(blockDim.x))
     {
       if (bin_counts_shared[i])
       {
-        bin_starts_shared[i] = atomicAdd(&cursors[i], bin_counts_shared[i]);
+        bin_starts_shared[i] = ::atomicAdd(&cursors[i], bin_counts_shared[i]);
       }
     }
     __syncthreads();
@@ -236,13 +238,13 @@ __launch_bounds__(current_policy<PolicySelector>().threads_per_block)
 // Consume this kernel's bins, packing segments into groups and invoking its sorting implementation.
 // The kernel type carries the selector; launch bounds and the body select tuning for the compiled target.
 template <typename Kernel, SortOrder Order, typename Key, typename BeginIterator, typename EndIterator>
-__launch_bounds__(current_policy<typename Kernel::policy_selector>().threads_per_block,
-                  current_policy<typename Kernel::policy_selector>().min_resident_blocks_per_sm)
+__launch_bounds__(_CUB::detail::current_policy<typename Kernel::policy_selector>().threads_per_block,
+                  _CUB::detail::current_policy<typename Kernel::policy_selector>().min_resident_blocks_per_sm)
   _CCCL_KERNEL_ATTRIBUTES void sort_kernel(
     partition_result partition, BeginIterator begins, EndIterator ends, const Key* in, Key* out)
 {
   using implementation_t = typename Kernel::template implementation_t<
-    device_policy_getter<typename Kernel::policy_selector, current_tuning_cc().get()>>;
+    device_policy_getter<typename Kernel::policy_selector, _CUB::detail::current_tuning_cc().get()>>;
   using agent = agent_t<implementation_t>;
   __shared__ typename agent::TempStorage temp_storage;
   extern __shared__ __align__(256) unsigned char dynamic_smem[];

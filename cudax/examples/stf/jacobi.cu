@@ -17,7 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <string>
 
 using namespace cuda::experimental::stf;

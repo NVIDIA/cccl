@@ -8,16 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__stream/stream_ref.h>
-#include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__type_traits/enable_if.h>
-#include <cuda/std/__type_traits/is_void.h>
+#include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/concepts>
 
 #include <testing.cuh>
 
 #include "collective_concepts_common.cuh"
+#include "concepts_common.cuh"
 
 namespace
 {

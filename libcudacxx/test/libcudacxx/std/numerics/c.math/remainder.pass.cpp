@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -517,11 +520,88 @@ TEST_FUNC void test_remquo(T val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
+// Checks that need the full precision of T: results near epsilon, halfway cases, the sign of zero results, subnormals
+// and a large exponent difference
+template <typename T>
+TEST_FUNC void test_exact()
+{
+  const T eps  = cuda::std::numeric_limits<T>::epsilon();
+  int quotient = -1;
+
+  assert(eq(cuda::std::remainder(T(1) + eps, T(1)), eps));
+  assert(eq(cuda::std::remquo(T(1) + eps, T(1), &quotient), eps));
+  assert(quotient == 1);
+
+  // x is close to a multiple of y, but not equal to it
+  assert(eq(cuda::std::remainder(T(3) - T(2) * eps, T(1)), -(T(2) * eps)));
+  assert(eq(cuda::std::remquo(T(3) - T(2) * eps, T(1), &quotient), -(T(2) * eps)));
+  assert(quotient == 3);
+
+  // halfway cases round the quotient to even
+  assert(eq(cuda::std::remquo(T(2.5), T(1), &quotient), T(0.5)));
+  assert(quotient == 2);
+  assert(eq(cuda::std::remquo(T(3.5), T(1), &quotient), T(-0.5)));
+  assert(quotient == 4);
+  assert(eq(cuda::std::remquo(T(-3.5), T(1), &quotient), T(0.5)));
+  assert(quotient == -4);
+
+  // a zero result has the sign of x
+  assert(cuda::std::signbit(cuda::std::remainder(T(-3), T(1))));
+  assert(!cuda::std::signbit(cuda::std::remainder(T(3), T(-1))));
+
+  // a large exponent difference
+  const T max = cuda::std::numeric_limits<T>::max();
+  assert(eq(cuda::std::remainder(max, T(1)), T(0)));
+
+  // Fast device math flushes float subnormals, including bfloat16 values promoted to float, to zero.
+  bool has_subnormals = true;
+  if constexpr (TEST_HAS_CUDA_FAST_MATH
+                && (cuda::std::is_same_v<T, float>
+#if _LIBCUDACXX_HAS_NVBF16()
+                    || cuda::std::is_same_v<T, __nv_bfloat16>
+#endif // _LIBCUDACXX_HAS_NVBF16()
+                    ) )
+  {
+    NV_IF_TARGET(NV_IS_DEVICE, (has_subnormals = false;))
+  }
+  if (has_subnormals)
+  {
+    // subnormal inputs and results
+    const T denorm_min = cuda::std::numeric_limits<T>::denorm_min();
+    assert(eq(cuda::std::remainder(T(7) * denorm_min, T(3) * denorm_min), denorm_min));
+    assert(eq(cuda::std::remquo(T(8) * denorm_min, T(3) * denorm_min, &quotient), -denorm_min));
+    assert(quotient == 3);
+    assert(eq(cuda::std::remainder(max, denorm_min), T(0)));
+  }
+}
+
 template <typename T>
 TEST_FUNC void test(const T val)
 {
   test_remainder<T>(val);
   test_remquo<T>(val);
+  if constexpr (!cuda::std::is_integral_v<T>)
+  {
+    test_exact<T>();
+  }
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // mixing with double promotes to __float128 in either order, 1 + epsilon would round to 1 in double
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remainder(T{}, double{})), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remainder(double{}, T{})), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remquo(T{}, double{}, nullptr)), T>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::remquo(double{}, T{}, nullptr)), T>);
+    const T eps  = cuda::std::numeric_limits<T>::epsilon();
+    int quotient = -1;
+    assert(eq(cuda::std::remainder(T(1) + eps, 1.0), eps));
+    assert(eq(cuda::std::remainder(1.0, T(1) + eps), -eps));
+    assert(eq(cuda::std::remquo(T(3) + T(2) * eps, 1.0, &quotient), T(2) * eps));
+    assert(quotient == 3);
+    assert(eq(cuda::std::remquo(1.0, T(1) + eps, &quotient), -eps));
+    assert(quotient == 1);
+  }
+#endif // _CCCL_HAS_FLOAT128()
 }
 
 TEST_FUNC void test(const float val)
@@ -531,6 +611,9 @@ TEST_FUNC void test(const float val)
 #if _CCCL_HAS_LONG_DOUBLE()
   test<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  test<__float128>(val);
+#endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()
   test<__half>(val);

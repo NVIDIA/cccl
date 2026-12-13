@@ -12,6 +12,8 @@
 
 #include <cuda/std/tuple>
 
+#include <nv/target>
+
 #include "allocators.h"
 #include "test_macros.h"
 

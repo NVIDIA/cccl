@@ -10,7 +10,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
 #include <random>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

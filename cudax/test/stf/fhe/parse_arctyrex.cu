@@ -16,9 +16,15 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <sstream>
+#include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

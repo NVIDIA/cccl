@@ -10,8 +10,16 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
 #include <random>
 #include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

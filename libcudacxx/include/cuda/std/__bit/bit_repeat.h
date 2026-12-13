@@ -62,7 +62,7 @@ template <class _Tp>
     using _Up = conditional_t<sizeof(_Tp) < sizeof(uint32_t), uint32_t, _Tp>;
 
     constexpr auto __width = unsigned{__num_bits_v<_Tp>};
-    const auto __bounded_n = ::min(static_cast<unsigned>(__n), __width);
+    const auto __bounded_n = (::min) (static_cast<unsigned>(__n), __width);
 
     _Up __ret = __v & ::cuda::bitmask<_Up>(0, __bounded_n);
 

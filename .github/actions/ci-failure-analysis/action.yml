@@ -68,8 +68,8 @@ runs:
         allow-bot-users: "copy-pr-bot[bot]"
         # Scheduled workflows have no meaningful triggering user, so skip the actor check.
         allow-users: ${{ github.event_name == 'schedule' && '*' || '' }}
-        model: openai/openai/gpt-5.6-sol
-        effort: high
+        model: openai/openai/gpt-6.2-astra
+        effort: max
         codex-args: --strict-config --ephemeral
         output-file: ${{ runner.temp }}/ci-failure-analysis/model-output.json
         output-schema-file: ${{ github.action_path }}/../../../ci/util/ci_failure_analysis/model-output.schema.json

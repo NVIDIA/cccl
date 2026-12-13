@@ -11,6 +11,9 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cstddef>
+#include <utility>
+
 using namespace cuda::experimental::stf;
 
 template <typename T>

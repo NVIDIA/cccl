@@ -378,7 +378,7 @@ static_assert(!HasBitXorAssign<cuda::std::constant_wrapper<6>, cuda::std::consta
 static_assert(!HasShiftLeftAssign<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<1>>);
 static_assert(!HasShiftRightAssign<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<1>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 // NoOps - pseudo-mutators shouldn't work without supporting operators
 static_assert(!HasPreIncrement<cuda::std::constant_wrapper<NoOps{}>>);
@@ -477,11 +477,11 @@ TEST_FUNC constexpr void lwg4383()
 {
   lwg4383_f(cuda::std::cw<S{}>);
 }
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // WithOps increment/decrement
@@ -597,7 +597,7 @@ TEST_FUNC constexpr bool test()
 
   lwg4383();
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

@@ -25,12 +25,15 @@
 #  include <cuda/std/utility>
 #  include <cuda/stream>
 
+#  include <cstddef>
 #  include <stdexcept>
 
 #  include <cuda.h>
 #  include <cuda_runtime_api.h>
+#  include <cudaTypedefs.h>
 
 #  include "logical_endpoint_test_helper.h"
+#  include "test_macros.h"
 
 namespace
 {

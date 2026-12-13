@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__ptx/instructions/fabric_submit.h>
 #  include <cuda/__ptx/instructions/fabric_wait.h>
@@ -81,6 +81,6 @@ _CCCL_END_NAMESPACE_CUDA_FABRIC
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___FABRIC_SUBMIT_H

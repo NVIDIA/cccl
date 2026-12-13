@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <thrust/memory.h>
+
 #include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/hierarchy>

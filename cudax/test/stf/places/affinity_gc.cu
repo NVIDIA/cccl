@@ -12,6 +12,8 @@
 #include <cuda/experimental/__stf/internal/stf_places_partition_into_stf.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 #if _CCCL_CTK_AT_LEAST(12, 4)

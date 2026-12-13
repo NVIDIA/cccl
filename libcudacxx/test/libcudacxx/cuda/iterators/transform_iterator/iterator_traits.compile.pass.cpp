@@ -20,9 +20,9 @@ template <class Iter, class Fn>
 _CCCL_CONCEPT HasIterCategory =
   _CCCL_REQUIRES_EXPR((Iter, Fn))(typename(typename cuda::transform_iterator<Iter, Fn>::iterator_category));
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <template <class...> class Traits>
 TEST_FUNC constexpr bool test()
@@ -128,9 +128,9 @@ TEST_FUNC constexpr bool test()
 TEST_FUNC void test()
 {
   test<cuda::std::iterator_traits>();
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<std::iterator_traits>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)

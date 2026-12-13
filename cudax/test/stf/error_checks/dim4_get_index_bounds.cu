@@ -16,6 +16,7 @@
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
 
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 

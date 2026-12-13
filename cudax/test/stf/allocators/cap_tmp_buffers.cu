@@ -10,6 +10,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main(int, char**)

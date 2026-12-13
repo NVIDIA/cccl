@@ -11,7 +11,6 @@
 #include <cuda/__driver/driver_api.h>
 #include <cuda/devices>
 #include <cuda/std/cstddef>
-#include <cuda/std/optional>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
@@ -19,6 +18,7 @@
 #include <cuda/experimental/kernel.cuh>
 #include <cuda/experimental/library.cuh>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // extern "C" __constant__ int const_data;

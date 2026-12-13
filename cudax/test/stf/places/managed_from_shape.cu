@@ -17,7 +17,10 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <iostream>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 
 using namespace cuda::experimental::stf;
 

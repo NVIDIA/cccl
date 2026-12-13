@@ -13,6 +13,7 @@
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 #if TEST_STD_VER >= 2020
 template <class I, class S>

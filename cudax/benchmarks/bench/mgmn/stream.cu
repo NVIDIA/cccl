@@ -11,6 +11,7 @@
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>

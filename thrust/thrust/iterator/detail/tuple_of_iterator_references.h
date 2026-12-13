@@ -28,6 +28,7 @@
 #include <cuda/std/__type_traits/common_reference.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__utility/delegate_constructors.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
 #include <cuda/std/__utility/pair.h>
@@ -127,9 +128,7 @@ class tuple_of_iterator_references : public ::cuda::std::tuple<Ts...>
 {
 public:
   using super_t = ::cuda::std::tuple<Ts...>;
-  using super_t::super_t;
-
-  _CCCL_HIDE_FROM_ABI tuple_of_iterator_references() = default;
+  _CCCL_DELEGATE_CONSTRUCTORS(tuple_of_iterator_references, ::cuda::std::tuple, Ts...);
 
   // allow implicit construction from cuda::std::tuple<refs>
   _CCCL_HOST_DEVICE_API tuple_of_iterator_references(const super_t& other)

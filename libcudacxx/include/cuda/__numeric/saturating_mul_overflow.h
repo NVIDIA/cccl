@@ -40,12 +40,12 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
   {
     if constexpr (::cuda::std::is_signed_v<_Tp>)
     {
-      __result.value =
-        ((__x < 0) == (__y < 0)) ? ::cuda::std::numeric_limits<_Tp>::max() : ::cuda::std::numeric_limits<_Tp>::min();
+      __result.value = ((__x < 0) == (__y < 0)) ? (::cuda::std::numeric_limits<_Tp>::max)()
+                                                : (::cuda::std::numeric_limits<_Tp>::min)();
     }
     else
     {
-      __result.value = ::cuda::std::numeric_limits<_Tp>::max();
+      __result.value = (::cuda::std::numeric_limits<_Tp>::max)();
     }
   }
   return __result;

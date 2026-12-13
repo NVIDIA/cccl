@@ -11,6 +11,9 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cassert>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 /*

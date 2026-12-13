@@ -8,12 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__places/partitions/blocked_partition.cuh>
-#include <cuda/experimental/__places/partitions/cyclic_shape.cuh>
-#include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/stf.cuh>
 
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <string>
 

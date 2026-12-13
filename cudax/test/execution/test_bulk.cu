@@ -9,12 +9,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__algorithm/fill_n.h>
-#include <cuda/std/__exception/terminate.h>
-#include <cuda/std/__numeric/iota.h>
+#include <cuda/std/algorithm>
 #include <cuda/std/array>
+#include <cuda/std/numeric>
+#include <cuda/std/utility>
 
 #include <cuda/experimental/execution.cuh>
+
+#include <cstddef>
 
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"

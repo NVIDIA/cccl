@@ -17,6 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 // Z += X*Y

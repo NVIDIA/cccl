@@ -15,6 +15,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+
 using namespace cuda::experimental::stf;
 
 // determines whether the character is alphabetical

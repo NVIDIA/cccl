@@ -140,7 +140,7 @@ class data_place
 
 public:
   _CCCL_HOST_API explicit data_place(::std::shared_ptr<data_place_interface> impl)
-      : pimpl_(mv(impl))
+      : pimpl_(::cuda::experimental::places::mv(impl))
   {}
   /**
    * @brief Default constructor. The object is initialized as invalid.
@@ -198,7 +198,7 @@ public:
   /** @brief Data is placed on device with index dev_id. */
   _CCCL_HOST_API static data_place device(int dev_id = 0)
   {
-    static int const ndevs = cuda_try<cudaGetDeviceCount>();
+    static int const ndevs = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
 
     EXPECT((dev_id >= 0 && dev_id < ndevs), "Invalid device ID ", dev_id);
 
@@ -218,7 +218,7 @@ public:
    */
   _CCCL_HOST_API static data_place current_device()
   {
-    return device(cuda_try<cudaGetDevice>());
+    return device(::cuda::experimental::places::cuda_try<cudaGetDevice>());
   }
 
   // User-visible API when using a different partitioner than the one of the grid.
@@ -382,7 +382,7 @@ public:
   {
     const int devid = p.pimpl_->get_device_ordinal();
     EXPECT(devid >= -2, "Data place with device id ", devid, " does not refer to a device.");
-    _CCCL_ASSERT(devid < cuda_try<cudaGetDeviceCount>(), "Invalid device id");
+    _CCCL_ASSERT(devid < ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>(), "Invalid device id");
     return devid + 2;
   }
 
@@ -488,13 +488,13 @@ public:
     size_t total_bytes = elemsize;
     for (const size_t extent : {data_dims.x, data_dims.y, data_dims.z, data_dims.t})
     {
-      if (extent != 0 && total_bytes > ::cuda::std::numeric_limits<size_t>::max() / extent)
+      if (extent != 0 && total_bytes > (::cuda::std::numeric_limits<size_t>::max)() / extent)
       {
         _CCCL_THROW_STD(invalid_argument, "allocate_nd: extents and element size overflow the addressable byte count");
       }
       total_bytes *= extent;
     }
-    if (total_bytes > static_cast<size_t>(::cuda::std::numeric_limits<::std::ptrdiff_t>::max()))
+    if (total_bytes > static_cast<size_t>((::cuda::std::numeric_limits<::std::ptrdiff_t>::max)()))
     {
       _CCCL_THROW_STD(invalid_argument, "allocate_nd: allocation size exceeds PTRDIFF_MAX");
     }
@@ -554,7 +554,7 @@ public:
     _CCCL_HIDE_FROM_ABI virtual ~impl() = default;
 
     _CCCL_HOST_API explicit impl(data_place place)
-        : affine(mv(place))
+        : affine(::cuda::experimental::places::mv(place))
     {}
 
     // ===== Grid interface (all places are grids) =====
@@ -584,6 +584,17 @@ public:
      * For grids, returns the impl of the stored sub-place.
      */
     _CCCL_HOST_API virtual ::std::shared_ptr<impl> get_place(size_t idx);
+
+    /**
+     * @brief All sub-places of this grid, flattened in linear index order
+     *
+     * For scalar places, a single-element vector holding this place. Grids
+     * override this to hand out their stored members wholesale.
+     */
+    _CCCL_HOST_API virtual ::std::vector<exec_place> places()
+    {
+      return {exec_place(shared_from_this())};
+    }
 
     // ===== Activation/deactivation (indexed) =====
 
@@ -624,7 +635,7 @@ public:
 
     _CCCL_HOST_API virtual void set_affine_data_place(data_place place)
     {
-      affine = mv(place);
+      affine = ::cuda::experimental::places::mv(place);
     }
 
     // ===== Comparison =====
@@ -781,6 +792,18 @@ public:
   }
 
   /**
+   * @brief All sub-places of this place, flattened in linear index order:
+   * the grid's members, or a single-element vector for a scalar place.
+   *
+   * Equivalent to collecting `get_place(i)` for every `i < size()`, but grids
+   * hand out their stored member vector wholesale.
+   */
+  [[nodiscard]] _CCCL_HOST_API ::std::vector<exec_place> places() const
+  {
+    return pimpl->places();
+  }
+
+  /**
    * @brief Return a grid with new dimensions and the same linear place order
    *
    * The product of @p dims must equal size(), and every extent must be
@@ -832,7 +855,7 @@ public:
 
   _CCCL_HOST_API void set_affine_data_place(data_place place)
   {
-    pimpl->set_affine_data_place(mv(place));
+    pimpl->set_affine_data_place(::cuda::experimental::places::mv(place));
   }
 
   /**
@@ -987,7 +1010,7 @@ public:
    */
   _CCCL_HOST_API static exec_place current_device()
   {
-    return exec_place::device(cuda_try<cudaGetDevice>());
+    return exec_place::device(::cuda::experimental::places::cuda_try<cudaGetDevice>());
   }
 
   _CCCL_HOST_API static exec_place all_devices();
@@ -1047,7 +1070,7 @@ public:
   _CCCL_HOST_API auto operator->*(Fun&& fun) const;
 
   _CCCL_HOST_API exec_place(::std::shared_ptr<impl> pimpl)
-      : pimpl(mv(pimpl))
+      : pimpl(::cuda::experimental::places::mv(pimpl))
   {}
 
 private:
@@ -1101,7 +1124,7 @@ public:
    * @param idx The index of the sub-place to activate (default 0 for scalar places)
    */
   _CCCL_HOST_API exec_place_scope(exec_place place, size_t idx = 0)
-      : place_(mv(place))
+      : place_(::cuda::experimental::places::mv(place))
       , idx_(idx)
       , current_(place_.get_place(idx_))
       , prev_(place_.get_impl()->activate(idx_))
@@ -1144,10 +1167,10 @@ public:
 
   // Movable (like unique_lock)
   _CCCL_HOST_API exec_place_scope(exec_place_scope&& other) noexcept
-      : place_(mv(other.place_))
+      : place_(::cuda::experimental::places::mv(other.place_))
       , idx_(other.idx_)
-      , current_(mv(other.current_))
-      , prev_(mv(other.prev_))
+      , current_(::cuda::experimental::places::mv(other.current_))
+      , prev_(::cuda::experimental::places::mv(other.prev_))
   {
     other.place_ = exec_place(); // Mark other as inactive
   }
@@ -1163,10 +1186,10 @@ public:
           place_.get_impl()->deactivate(prev_, idx_);
         };
       }
-      place_       = mv(other.place_);
+      place_       = ::cuda::experimental::places::mv(other.place_);
       idx_         = other.idx_;
-      current_     = mv(other.current_);
-      prev_        = mv(other.prev_);
+      current_     = ::cuda::experimental::places::mv(other.current_);
+      prev_        = ::cuda::experimental::places::mv(other.prev_);
       other.place_ = exec_place(); // Mark other as inactive
     }
     return *this;
@@ -1243,7 +1266,7 @@ _CCCL_HOST_API inline augmented_stream stream_pool::next(const exec_place& place
   if (result.stream != nullptr)
   {
     CUcontext ctx             = nullptr;
-    const CUresult stream_err = cuStreamGetCtx(CUstream(result.stream), &ctx);
+    const CUresult stream_err = ::cuStreamGetCtx(CUstream(result.stream), &ctx);
 
     // External runtime users (Numba / PyTorch / raw CUDA) may call
     // cudaDeviceReset(), which destroys the primary context and all streams
@@ -1256,16 +1279,16 @@ _CCCL_HOST_API inline augmented_stream stream_pool::next(const exec_place& place
     }
     else
     {
-      cuda_try(stream_err);
+      ::cuda::experimental::places::cuda_try(stream_err);
     }
   }
 
   if (!result.stream)
   {
     auto active   = place.activate();
-    result.stream = cuda_try<cudaStreamCreateWithFlags>(cudaStreamNonBlocking);
-    result.id     = get_stream_id(result.stream);
-    result.dev_id = get_device_from_stream(result.stream);
+    result.stream = ::cuda::experimental::places::cuda_try<cudaStreamCreateWithFlags>(cudaStreamNonBlocking);
+    result.id     = ::cuda::experimental::places::get_stream_id(result.stream);
+    result.dev_id = ::cuda::experimental::places::get_device_from_stream(result.stream);
   }
 
   _CCCL_ASSERT(result.stream != nullptr && result.dev_id != -1, "stream_pool slot invalid after creation");
@@ -1448,10 +1471,10 @@ public:
     _CCCL_HOST_API exec_place activate(size_t idx) const override
     {
       _CCCL_ASSERT(idx == 0, "Index out of bounds for device exec_place");
-      auto old_dev_id = cuda_try<cudaGetDevice>();
+      auto old_dev_id = ::cuda::experimental::places::cuda_try<cudaGetDevice>();
       if (old_dev_id != devid_)
       {
-        cuda_try(cudaSetDevice(devid_));
+        ::cuda::experimental::places::cuda_try(::cudaSetDevice(devid_));
       }
       return exec_place::device(old_dev_id);
     }
@@ -1459,11 +1482,11 @@ public:
     _CCCL_HOST_API void deactivate(const exec_place& prev, size_t idx) const override
     {
       _CCCL_ASSERT(idx == 0, "Index out of bounds for device exec_place");
-      auto current_dev_id  = cuda_try<cudaGetDevice>();
-      auto restored_dev_id = device_ordinal(prev.affine_data_place());
+      auto current_dev_id  = ::cuda::experimental::places::cuda_try<cudaGetDevice>();
+      auto restored_dev_id = ::cuda::experimental::places::device_ordinal(prev.affine_data_place());
       if (current_dev_id != restored_dev_id)
       {
-        cuda_try(cudaSetDevice(restored_dev_id));
+        ::cuda::experimental::places::cuda_try(::cudaSetDevice(restored_dev_id));
       }
     }
 
@@ -1489,7 +1512,7 @@ public:
 
 _CCCL_HOST_API inline exec_place exec_place::device(int devid)
 {
-  static const int ndevices = cuda_try<cudaGetDeviceCount>();
+  static const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   // One process-global ``shared_ptr`` per device, created exactly once in this
   // function-local static initializer (guaranteed thread-safe init by the
   // compiler). We hand out *copies* below.
@@ -1503,7 +1526,7 @@ _CCCL_HOST_API inline exec_place exec_place::device(int devid)
   // reference count, which is thread-safe.
   static const ::std::shared_ptr<exec_place::impl>* impls = [] {
     auto result = new ::std::shared_ptr<exec_place::impl>[ndevices];
-    for (const int i : each(ndevices))
+    for (const int i : ::cuda::experimental::places::each(ndevices))
     {
       // no-op deleter: these device places are process-global singletons
       result[i] = ::std::shared_ptr<exec_place::impl>(new exec_place_device::impl(i), [](exec_place::impl*) {});
@@ -1520,14 +1543,14 @@ UNITTEST("exec_place ->* operator")
 {
   const exec_place e = exec_place::device(0);
   e->*[] {
-    const int current_dev = cuda_try<cudaGetDevice>();
+    const int current_dev = ::cuda::experimental::stf::cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
 
   // Ensure the ->* operator works with a const exec place
   const exec_place ce = exec_place::device(0);
   ce->*[] {
-    const int current_dev = cuda_try<cudaGetDevice>();
+    const int current_dev = ::cuda::experimental::stf::cuda_try<cudaGetDevice>();
     EXPECT(current_dev == 0);
   };
 };
@@ -1536,7 +1559,7 @@ UNITTEST("exec_place assignments")
 {
   // Make sure we can use exec_place by values, replace it, etc...
   exec_place e;
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 1)
   {
     e = exec_place::device(0);
@@ -1551,7 +1574,7 @@ UNITTEST("exec_place assignments")
 UNITTEST("exec_place movable")
 {
   exec_place e        = exec_place::device(0);
-  const exec_place e2 = mv(e);
+  const exec_place e2 = ::cuda::experimental::places::mv(e);
 };
 
 UNITTEST("exec_place copyable")
@@ -1565,27 +1588,27 @@ UNITTEST("exec_place copyable")
 
 UNITTEST("exec_place_scope reset")
 {
-  const int original_dev = cuda_try<cudaGetDevice>();
+  const int original_dev = ::cuda::experimental::places::cuda_try<cudaGetDevice>();
 
   // Activate device 0
   {
     auto scope = exec_place::device(0).activate();
     EXPECT(scope.is_active());
-    EXPECT(cuda_try<cudaGetDevice>() == 0);
+    EXPECT(::cuda::experimental::places::cuda_try<cudaGetDevice>() == 0);
 
     // Early reset
     scope.reset();
     EXPECT(!scope.is_active());
 
     // Device should be restored
-    EXPECT(cuda_try<cudaGetDevice>() == original_dev);
+    EXPECT(::cuda::experimental::places::cuda_try<cudaGetDevice>() == original_dev);
 
     // Reset on inactive scope is safe (no-op)
     scope.reset();
     EXPECT(!scope.is_active());
   }
   // Destructor is no-op since already reset
-  EXPECT(cuda_try<cudaGetDevice>() == original_dev);
+  EXPECT(::cuda::experimental::places::cuda_try<cudaGetDevice>() == original_dev);
 };
 #endif // UNITTESTED_FILE
 
@@ -1598,7 +1621,7 @@ class exec_place_grid_impl : public exec_place::impl
 public:
   _CCCL_HOST_API exec_place_grid_impl(::std::vector<exec_place> _places)
       : dims_(_places.size(), 1, 1, 1)
-      , places_(mv(_places))
+      , places_(::cuda::experimental::places::mv(_places))
   {
     _CCCL_ASSERT(!places_.empty(), "Grid must have at least one place");
     _CCCL_ASSERT(dims_.x > 0, "Grid dimensions must be positive");
@@ -1606,7 +1629,7 @@ public:
 
   _CCCL_HOST_API exec_place_grid_impl(::std::vector<exec_place> _places, const dim4& _dims)
       : dims_(_dims)
-      , places_(mv(_places))
+      , places_(::cuda::experimental::places::mv(_places))
   {
     if (places_.empty())
     {
@@ -1638,6 +1661,11 @@ public:
   {
     EXPECT(idx < places_.size(), "Index out of bounds");
     return places_[idx].get_impl();
+  }
+
+  _CCCL_HOST_API ::std::vector<exec_place> places() override
+  {
+    return places_;
   }
 
   // ===== Activation (delegates to sub-places) =====
@@ -1688,7 +1716,7 @@ public:
     size_t h = ::cuda::experimental::stf::hash<dim4>{}(dims_);
     for (const auto& p : places_)
     {
-      hash_combine(h, p.hash());
+      ::cuda::experimental::places::hash_combine(h, p.hash());
     }
     return h;
   }
@@ -1729,9 +1757,9 @@ _CCCL_HOST_API inline exec_place make_grid(::std::vector<exec_place> places, con
   }
   if (places.size() == 1)
   {
-    return mv(places[0]);
+    return ::cuda::experimental::places::mv(places[0]);
   }
-  return exec_place(::std::make_shared<exec_place_grid_impl>(mv(places), dims));
+  return exec_place(::std::make_shared<exec_place_grid_impl>(::cuda::experimental::places::mv(places), dims));
 }
 
 //! Creates a linear grid from a vector of execution places
@@ -1740,18 +1768,12 @@ _CCCL_HOST_API inline exec_place make_grid(::std::vector<exec_place> places)
 {
   _CCCL_ASSERT(!places.empty(), "invalid places");
   const size_t n = places.size();
-  return make_grid(mv(places), dim4(n, 1, 1, 1));
+  return ::cuda::experimental::places::make_grid(::cuda::experimental::places::mv(places), dim4(n, 1, 1, 1));
 }
 
 _CCCL_HOST_API inline exec_place exec_place::reshape(const dim4& dims) const
 {
-  ::std::vector<exec_place> places;
-  places.reserve(size());
-  for (size_t i = 0; i < size(); i++)
-  {
-    places.push_back(get_place(i));
-  }
-  return ::cuda::experimental::places::make_grid(::cuda::experimental::stf::mv(places), dims);
+  return ::cuda::experimental::places::make_grid(places(), dims);
 }
 
 _CCCL_HOST_API inline exec_place exec_place::collapse_axes(const size_t first_axis, const size_t last_axis) const
@@ -1847,25 +1869,25 @@ _CCCL_HOST_API inline exec_place exec_place::repeat(const exec_place& e, size_t 
   {
     return e;
   }
-  return make_grid(::std::vector<exec_place>(cnt, e));
+  return ::cuda::experimental::places::make_grid(::std::vector<exec_place>(cnt, e));
 }
 
 /* Get the first N available devices */
 //! Returns single device if n == 1 (no grid wrapper needed)
 _CCCL_HOST_API inline exec_place exec_place::n_devices(size_t n, dim4 dims)
 {
-  const int ndevs = cuda_try<cudaGetDeviceCount>();
+  const int ndevs = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
 
   EXPECT(ndevs >= int(n));
   ::std::vector<exec_place> devices;
   devices.reserve(n);
-  for (auto d : each(n))
+  for (auto d : ::cuda::experimental::places::each(n))
   {
     // TODO (miscco): Use proper type
     devices.push_back(exec_place::device(static_cast<int>(d)));
   }
 
-  return make_grid(mv(devices), dims);
+  return ::cuda::experimental::places::make_grid(::cuda::experimental::places::mv(devices), dims);
 }
 
 /* Get the first N available devices */
@@ -1878,7 +1900,7 @@ _CCCL_HOST_API inline exec_place exec_place::n_devices(size_t n)
 //! Returns all available devices, or single device if only one GPU
 _CCCL_HOST_API inline exec_place exec_place::all_devices()
 {
-  return n_devices(cuda_try<cudaGetDeviceCount>());
+  return n_devices(::cuda::experimental::places::cuda_try<cudaGetDeviceCount>());
 }
 
 //! Creates a cyclic partition of an execution place grid with specified strides
@@ -1923,7 +1945,7 @@ _CCCL_HOST_API inline exec_place partition_cyclic(exec_place e_place, dim4 strid
   //    size.x*size.y*size.z*size.t);
   _CCCL_ASSERT(places.size() == size.x * size.y * size.z * size.t, "");
 
-  return make_grid(mv(places), size);
+  return ::cuda::experimental::places::make_grid(::cuda::experimental::places::mv(places), size);
 }
 
 //! Creates a tiled partition of an execution place grid with specified tile sizes
@@ -1939,10 +1961,10 @@ _CCCL_HOST_API inline exec_place partition_tile(exec_place e_place, dim4 tile_si
     tile_id.x * tile_sizes.x, tile_id.y * tile_sizes.y, tile_id.z * tile_sizes.z, tile_id.t * tile_sizes.t);
 
   const dim4 end_coords(
-    ::cuda::std::min((tile_id.x + 1) * tile_sizes.x, g_dims.x),
-    ::cuda::std::min((tile_id.y + 1) * tile_sizes.y, g_dims.y),
-    ::cuda::std::min((tile_id.z + 1) * tile_sizes.z, g_dims.z),
-    ::cuda::std::min((tile_id.t + 1) * tile_sizes.t, g_dims.t));
+    (::cuda::std::min) ((tile_id.x + 1) * tile_sizes.x, g_dims.x),
+    (::cuda::std::min) ((tile_id.y + 1) * tile_sizes.y, g_dims.y),
+    (::cuda::std::min) ((tile_id.z + 1) * tile_sizes.z, g_dims.z),
+    (::cuda::std::min) ((tile_id.t + 1) * tile_sizes.t, g_dims.t));
 
   //    fprintf(stderr, "G DIM %d TILE SIZE %d ID %d\n", g_dims.x, tile_sizes.x, tile_id.x);
   //    fprintf(stderr, "G DIM %d TILE SIZE %d ID %d\n", g_dims.y, tile_sizes.y, tile_id.y);
@@ -1981,7 +2003,7 @@ _CCCL_HOST_API inline exec_place partition_tile(exec_place e_place, dim4 tile_si
   //    size.x*size.y*size.z*size.t);
   _CCCL_ASSERT(places.size() == size.x * size.y * size.z * size.t, "");
 
-  return make_grid(mv(places), size);
+  return ::cuda::experimental::places::make_grid(::cuda::experimental::places::mv(places), size);
 }
 
 /**
@@ -1994,8 +2016,8 @@ class data_place_composite final : public data_place_interface
 {
 public:
   _CCCL_HOST_API data_place_composite(exec_place grid, partition_mapper partitioner_func)
-      : grid_(mv(grid))
-      , partitioner_func_(mv(partitioner_func))
+      : grid_(::cuda::experimental::places::mv(grid))
+      , partitioner_func_(::cuda::experimental::places::mv(partitioner_func))
   {}
 
   _CCCL_HOST_API bool is_resolved() const override
@@ -2057,12 +2079,12 @@ public:
 
   _CCCL_HOST_API void* allocate_nd(dim4 data_dims, size_t elemsize, cudaStream_t) const override
   {
-    return allocate_composite_data_place(*this, data_dims, elemsize);
+    return ::cuda::experimental::places::allocate_composite_data_place(*this, data_dims, elemsize);
   }
 
   _CCCL_HOST_API void deallocate(void* ptr, size_t, cudaStream_t) const override
   {
-    deallocate_composite_data_place(ptr);
+    ::cuda::experimental::places::deallocate_composite_data_place(ptr);
   }
 
   _CCCL_HOST_API bool allocation_is_stream_ordered() const override
@@ -2107,7 +2129,7 @@ public:
   //! SHARED (their fibers use one common instance). The default replicates
   //! over every axis (one copy per grid member).
   _CCCL_HOST_API explicit data_place_replicated(exec_place grid, unsigned axes_mask = all_axes)
-      : grid_(mv(grid))
+      : grid_(::cuda::experimental::places::mv(grid))
       , deferred_(false)
       , axes_mask_(axes_mask)
   {}
@@ -2351,7 +2373,7 @@ _CCCL_HOST_API inline size_t data_place::instance_of(size_t place_index) const
 
 _CCCL_HOST_API inline data_place data_place::composite(partition_mapper f, const exec_place& grid)
 {
-  return data_place(::std::make_shared<data_place_composite>(grid, mv(f)));
+  return data_place(::std::make_shared<data_place_composite>(grid, ::cuda::experimental::places::mv(f)));
 }
 
 _CCCL_HOST_API inline data_place data_place::replicated(const exec_place& grid)
@@ -2395,7 +2417,7 @@ _CCCL_HOST_API data_place data_place::replicated(const exec_place& grid, replica
   {
     return grid.get_place(0).affine_data_place();
   }
-  return data_place(mv(impl));
+  return data_place(::cuda::experimental::places::mv(impl));
 }
 
 // User-visible API when the same partitioner as the one of the grid
@@ -2424,7 +2446,7 @@ UNITTEST("Data place equality")
   EXPECT(data_place::host() != data_place::device(0));
 
   // Different devices should not be equal
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 2)
   {
     EXPECT(data_place::device(0) != data_place::device(1));
@@ -2456,7 +2478,7 @@ UNITTEST("exec place equality")
 
   EXPECT(exec_place::host() != exec_place::current_device());
 
-  cuda_try(cudaSetDevice(0)); // just in case the environment was somehow messed up
+  ::cuda::experimental::places::cuda_try(::cudaSetDevice(0)); // just in case the environment was somehow messed up
   EXPECT(exec_place::device(0) == exec_place::current_device());
 };
 
@@ -2470,6 +2492,28 @@ UNITTEST("grid exec place equality")
   EXPECT(all != repeated_dev0);
 };
 
+UNITTEST("exec_place::places flattens grids and scalars alike")
+{
+  // Grid: places() matches the get_place(i) enumeration
+  auto grid = exec_place::repeat(exec_place::device(0), 3);
+  auto flat = grid.places();
+  EXPECT(flat.size() == grid.size());
+  for (size_t i = 0; i < flat.size(); i++)
+  {
+    EXPECT(flat[i] == grid.get_place(i));
+  }
+
+  // Scalar: a single-element vector holding the place itself
+  auto dev    = exec_place::device(0);
+  auto single = dev.places();
+  EXPECT(single.size() == 1UL);
+  EXPECT(single[0] == dev);
+
+  auto host_places = exec_place::host().places();
+  EXPECT(host_places.size() == 1UL);
+  EXPECT(host_places[0] == exec_place::host());
+};
+
 UNITTEST("exec place grid reshape preserves linear place order")
 {
   ::std::vector<exec_place> places;
@@ -2479,7 +2523,7 @@ UNITTEST("exec place grid reshape preserves linear place order")
     places.push_back(exec_place::repeat(exec_place::host(), i + 2));
   }
 
-  const auto grid      = make_grid(places, dim4(2, 3, 4));
+  const auto grid      = ::cuda::experimental::places::make_grid(places, dim4(2, 3, 4));
   const auto reshaped  = grid.reshape(dim4(6, 4));
   const auto flattened = grid.reshape(dim4(24));
 
@@ -2501,7 +2545,7 @@ UNITTEST("exec place grid collapse axes preserves linear place order")
     places.push_back(exec_place::repeat(exec_place::host(), i + 2));
   }
 
-  const auto grid         = make_grid(places, dim4(2, 3, 4));
+  const auto grid         = ::cuda::experimental::places::make_grid(places, dim4(2, 3, 4));
   const auto collapse_xy  = grid.collapse_axes(0, 1);
   const auto collapse_yz  = grid.collapse_axes(1, 2);
   const auto collapse_all = grid.collapse_axes(0, 3);
@@ -2663,7 +2707,7 @@ UNITTEST("Data place as unordered_map key")
   EXPECT(map[data_place::host()] == 10);
 
   // Test with multiple devices
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 2)
   {
     map[data_place::device(1)] = 4;
@@ -2694,7 +2738,7 @@ UNITTEST("Exec place as unordered_map key")
   EXPECT(map[exec_place::host()] == 10);
 
   // Test with multiple devices
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 2)
   {
     map[exec_place::device(1)] = 3;
@@ -2727,7 +2771,7 @@ UNITTEST("Data place as std::map key")
   EXPECT(map[data_place::host()] == 10);
 
   // Test with multiple devices
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 2)
   {
     map[data_place::device(1)] = 4;
@@ -2758,7 +2802,7 @@ UNITTEST("Exec place as std::map key")
   EXPECT(map[exec_place::host()] == 10);
 
   // Test with multiple devices
-  const int ndevices = cuda_try<cudaGetDeviceCount>();
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
   if (ndevices >= 2)
   {
     map[exec_place::device(1)] = 3;

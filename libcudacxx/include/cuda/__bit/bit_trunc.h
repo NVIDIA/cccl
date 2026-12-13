@@ -66,19 +66,19 @@ template <class _Tp>
   if constexpr (sizeof(_Tp) <= sizeof(uint32_t))
   {
     // BZHI only uses the low eight bits of the width.
-    const auto __width = ::cuda::std::min(__un, unsigned{::cuda::std::__num_bits_v<_Tp>});
+    const auto __width = (::cuda::std::min) (__un, unsigned{::cuda::std::__num_bits_v<_Tp>});
     return static_cast<_Tp>(_CCCL_BUILTIN_IA32_BZHI_SI(uint32_t{__v}, __width));
   }
   else if constexpr (sizeof(_Tp) == sizeof(uint64_t))
   {
     // BZHI only uses the low eight bits of the width.
-    const auto __width = ::cuda::std::min(__un, unsigned{::cuda::std::__num_bits_v<_Tp>});
+    const auto __width = (::cuda::std::min) (__un, unsigned{::cuda::std::__num_bits_v<_Tp>});
     return static_cast<_Tp>(_CCCL_BUILTIN_IA32_BZHI_DI(__v, __width));
   }
 #    if _CCCL_HAS_INT128()
   else if constexpr (sizeof(_Tp) == sizeof(__uint128_t))
   {
-    const auto __lo_width = ::cuda::std::min(__un, 64u);
+    const auto __lo_width = (::cuda::std::min) (__un, 64u);
     const auto __hi_width = static_cast<unsigned>(::cuda::std::clamp(__n - 64, 0, 64));
     const auto __lo       = _CCCL_BUILTIN_IA32_BZHI_DI(static_cast<uint64_t>(__v), __lo_width);
     const auto __hi       = _CCCL_BUILTIN_IA32_BZHI_DI(static_cast<uint64_t>(__v >> 64), __hi_width);
@@ -120,7 +120,7 @@ template <class _Tp>
   {
     const auto __lo = ::cuda::__szext_clamp_sm70(static_cast<uint32_t>(__v), __un);
     const auto __hi = ::cuda::__szext_clamp_sm70(
-      static_cast<uint32_t>(__v >> 32), static_cast<uint32_t>(::cuda::std::max(__n - 32, 0)));
+      static_cast<uint32_t>(__v >> 32), static_cast<uint32_t>((::cuda::std::max) (__n - 32, 0)));
     return _Tp{__lo} | (_Tp{__hi} << 32);
   }
 #  if _CCCL_HAS_INT128()
@@ -128,11 +128,11 @@ template <class _Tp>
   {
     const auto __w0 = ::cuda::__szext_clamp_sm70(static_cast<uint32_t>(__v), __un);
     const auto __w1 = ::cuda::__szext_clamp_sm70(
-      static_cast<uint32_t>(__v >> 32), static_cast<uint32_t>(::cuda::std::max(__n - 32, 0)));
+      static_cast<uint32_t>(__v >> 32), static_cast<uint32_t>((::cuda::std::max) (__n - 32, 0)));
     const auto __w2 = ::cuda::__szext_clamp_sm70(
-      static_cast<uint32_t>(__v >> 64), static_cast<uint32_t>(::cuda::std::max(__n - 64, 0)));
+      static_cast<uint32_t>(__v >> 64), static_cast<uint32_t>((::cuda::std::max) (__n - 64, 0)));
     const auto __w3 = ::cuda::__szext_clamp_sm70(
-      static_cast<uint32_t>(__v >> 96), static_cast<uint32_t>(::cuda::std::max(__n - 96, 0)));
+      static_cast<uint32_t>(__v >> 96), static_cast<uint32_t>((::cuda::std::max) (__n - 96, 0)));
     return _Tp{__w0} | (_Tp{__w1} << 32) | (_Tp{__w2} << 64) | (_Tp{__w3} << 96);
   }
 #  endif // _CCCL_HAS_INT128()

@@ -21,7 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
@@ -89,25 +90,31 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _LIBCUDACXX_HAS_NVFP16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __half fma(__half __x, __half __y, __half __z) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __half>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp fma(_Tp __x, _Tp __y, _Tp __z) noexcept
 {
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_53,
-    (return ::__hfma(__x, __y, __z);),
-    (return ::__float2half(::cuda::std::fma(::__half2float(__x), ::__half2float(__y), ::__half2float(__z)));))
+    (return __hfma(__x, __y, __z);), // NOLINT(cccl-avoid-adl)
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::fma(
+      ::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y), ::cuda::std::__nvfp16_to_float(__z)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
 #if _LIBCUDACXX_HAS_NVBF16()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline __nv_bfloat16
-fma(__nv_bfloat16 __x, __nv_bfloat16 __y, __nv_bfloat16 __z) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp fma(_Tp __x, _Tp __y, _Tp __z) noexcept
 {
   NV_IF_ELSE_TARGET(
     NV_PROVIDES_SM_80,
-    (return ::__hfma(__x, __y, __z);),
-    (return ::__float2bfloat16(
-              ::cuda::std::fma(::__bfloat162float(__x), ::__bfloat162float(__y), ::__bfloat162float(__z)));))
+    (return __hfma(__x, __y, __z);),
+    (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::fma(
+      ::cuda::std::__nvfp16_to_float(__x), ::cuda::std::__nvfp16_to_float(__y), ::cuda::std::__nvfp16_to_float(__z)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 

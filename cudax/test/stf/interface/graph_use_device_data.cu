@@ -9,6 +9,9 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+
+#include <cstddef>
+#include <iostream>
 // #include <cuda/experimental/__stf/graph/interfaces/slice.cuh>
 
 using namespace cuda::experimental::stf;

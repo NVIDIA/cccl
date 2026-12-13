@@ -13,10 +13,9 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/config.cuh>
 #include <thrust/system/cuda/config.h>
 
-#include <cub/util_device.cuh>
+#include <cub/detail/sync_stream.cuh>
 
 #include <cuda/std/__exception/terminate.h>
 #include <cuda/std/__host_stdlib/cstdio>

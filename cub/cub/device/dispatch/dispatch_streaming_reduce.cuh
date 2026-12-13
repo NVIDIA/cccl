@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/policy_selector.cuh>
@@ -22,6 +23,7 @@
 #include <cub/iterator/arg_index_input_iterator.cuh>
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__iterator/tabulate_output_iterator.h>
@@ -85,8 +87,9 @@ struct accumulating_transform_output_op
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void advance(GlobalOffsetT partition_size, bool next_partition_is_the_last)
   {
     promote_op.advance(partition_size);
-    using ::cuda::std::swap;
-    swap(d_previous_aggregate, d_aggregate_out);
+    // Note: no ADL swap here. Both of these are raw pointers so we can save the compiler a few
+    // cycles looking up the appropriate swap() function.
+    ::cuda::std::swap(d_previous_aggregate, d_aggregate_out);
     first_partition = false;
     last_partition  = next_partition_is_the_last;
   }

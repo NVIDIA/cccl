@@ -8,9 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__tuple_dir/ignore.h>
+#include <cuda/std/tuple>
 
 #include <cuda/experimental/execution.cuh>
+
+#include <system_error>
+#include <utility>
 
 #include "common/checked_receiver.cuh"
 #include "common/error_scheduler.cuh"

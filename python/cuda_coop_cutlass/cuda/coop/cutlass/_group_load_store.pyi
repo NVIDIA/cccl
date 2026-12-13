@@ -10,14 +10,13 @@ from cuda.coop.cutlass._typing import (
     BlockLoadStoreAlgorithm,
     IntegerValue,
     NumericScalar,
-    ReadableThreadDataLike,
     ValidItems,
     WarpLoadStoreAlgorithm,
 )
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _NumericT = TypeVar("_NumericT", bound=NumericScalar)
 
@@ -93,7 +92,7 @@ def load(
 def store(
     group: BlockGroup,
     destination: object,
-    value: _NumericT | ReadableThreadDataLike[_NumericT],
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,
@@ -108,7 +107,7 @@ def store(
 def store(
     group: WarpGroup,
     destination: object,
-    value: _NumericT | ReadableThreadDataLike[_NumericT],
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,

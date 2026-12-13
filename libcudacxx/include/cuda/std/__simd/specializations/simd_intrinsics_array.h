@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__cstring/memcpy.h>
 #include <cuda/std/__fwd/simd.h>
@@ -72,10 +73,22 @@ template <typename _SimdStorage, typename _SimdStorageU32 = __simd_storage_u32_t
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _SimdStorage
 __copy_from_unsigned_storage(const _SimdStorageU32& __tmp) noexcept
 {
-  _SimdStorage __result{};
-  const auto __result_ptr = ::cuda::std::assume_aligned<alignof(_SimdStorage)>(__result.__data);
-  ::cuda::std::memcpy(__result_ptr, __tmp.data(), __simd_storage_copy_size_u32<_SimdStorage>);
-  return __result;
+  constexpr size_t __lane_bytes = __simd_storage_copy_size_u32<_SimdStorage>;
+  // nvcc keeps complete halfword pairs packed with bit_cast. Byte lanes and partial pairs can require extra packing.
+  if constexpr (sizeof(typename _SimdStorage::value_type) == sizeof(uint16_t) && __lane_bytes % sizeof(uint32_t) == 0)
+  {
+    // Include any tail padding imposed by the alignment of the destination.
+    __array_u32_t<sizeof(_SimdStorage) / sizeof(uint32_t)> __words{};
+    ::cuda::std::memcpy(__words.data(), __tmp.data(), __lane_bytes);
+    return ::cuda::std::bit_cast<_SimdStorage>(__words);
+  }
+  else
+  {
+    _SimdStorage __result{};
+    const auto __result_ptr = ::cuda::std::assume_aligned<alignof(_SimdStorage)>(__result.__data);
+    ::cuda::std::memcpy(__result_ptr, __tmp.data(), __lane_bytes);
+    return __result;
+  }
 }
 
 //----------------------------------------------------------------------------------------------------------------------

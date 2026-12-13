@@ -11,7 +11,8 @@
 #include <cuda/experimental/__stf/stream/reduction.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <iostream>
+#include <memory>
+#include <string>
 
 using namespace cuda::experimental::stf;
 

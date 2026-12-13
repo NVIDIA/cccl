@@ -21,6 +21,8 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cassert>
+
 using namespace cuda::experimental::stf;
 
 __global__ void fill_kernel(int* ptr, int n, int val)

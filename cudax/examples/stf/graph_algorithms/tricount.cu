@@ -17,6 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
 #include <vector>
 
 using namespace cuda::experimental::stf;

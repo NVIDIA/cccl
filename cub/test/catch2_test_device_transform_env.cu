@@ -3,15 +3,27 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/logging.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/device/dispatch/tuning/tuning_transform.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
+#include <thrust/functional.h>
+
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
 #include <cuda/iterator>
+#include <cuda/std/execution>
+#include <cuda/std/tuple>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <sstream>
 
 #include "catch2_test_custom_streams.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
 
 using namespace thrust::placeholders;
@@ -308,6 +320,12 @@ CUB_TEST("Test TransformPolicy properties", "[transform][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_prefetch)

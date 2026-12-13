@@ -23,6 +23,11 @@
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cstddef>
+#include <cstdio>
+#include <stdexcept>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 namespace

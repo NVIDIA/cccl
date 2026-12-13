@@ -1,0 +1,52 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of libcu++, the C++ Standard Library for your entire system,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef _CUDA___COOP_GROUP
+#define _CUDA___COOP_GROUP
+
+#include <cuda/std/detail/__config>
+
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
+#  pragma GCC system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
+#  pragma clang system_header
+#elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
+#  pragma system_header
+#endif // no system header
+
+// IWYU pragma: begin_exports
+#include <cuda/__coop/__group/coalesced_group.h>
+#include <cuda/__coop/__group/concepts.h>
+#include <cuda/__coop/__group/dispatch.h>
+#include <cuda/__coop/__group/fwd.h>
+#include <cuda/__coop/__group/generic_group.h>
+#include <cuda/__coop/__group/group_view.h>
+#include <cuda/__coop/__group/invoke_one.h>
+#include <cuda/__coop/__group/make_group.h>
+#include <cuda/__coop/__group/mapping/binary_partition.h>
+#include <cuda/__coop/__group/mapping/composite_mapping.h>
+#include <cuda/__coop/__group/mapping/group_as.h>
+#include <cuda/__coop/__group/mapping/group_by.h>
+#include <cuda/__coop/__group/mapping/identity_mapping.h>
+#include <cuda/__coop/__group/mapping/labeled_partition.h>
+#include <cuda/__coop/__group/mapping/take.h>
+#include <cuda/__coop/__group/queries.h>
+#include <cuda/__coop/__group/synchronizer/arrival_token.h>
+#include <cuda/__coop/__group/synchronizer/barrier_synchronizer.h>
+#include <cuda/__coop/__group/synchronizer/interwarp_synchronizer.h>
+#include <cuda/__coop/__group/synchronizer/lane_synchronizer.h>
+#include <cuda/__coop/__group/synchronizer/level_synchronizer.h>
+#include <cuda/__coop/__group/tags.h>
+#include <cuda/__coop/__group/this_group.h>
+#include <cuda/__coop/__group/traits.h>
+#include <cuda/__coop/__group/virtual_group.h>
+// IWYU pragma: end_exports
+
+#endif // _CUDA___COOP_GROUP

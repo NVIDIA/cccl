@@ -35,7 +35,7 @@
 #include <cuda/std/span>
 #include <cuda/stream>
 
-#include "test_macros.h"
+#include <nv/target>
 
 // Type alias for the multi-precision floating-point type.
 using ffloat = cuda::fp32mp2;

@@ -11,6 +11,9 @@
 #include <cuda/experimental/__places/partitions/tiled_partition.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cmath>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 template <typename T>

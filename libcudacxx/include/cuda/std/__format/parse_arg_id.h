@@ -48,7 +48,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES __fmt_parse_number_result(_It, uint32_t) -> __f
 //!
 //! The value is compatible with the maximum formatting width and precision
 //! using the `%*` syntax on a 32-bit system.
-inline constexpr uint32_t __fmt_number_max = static_cast<uint32_t>(numeric_limits<int32_t>::max());
+inline constexpr uint32_t __fmt_number_max = static_cast<uint32_t>((numeric_limits<int32_t>::max)());
 
 //! Parses a number.
 //! The number is used for the 31-bit values @em width and @em precision. This allows a maximum value of 2147483647.
@@ -56,7 +56,7 @@ template <class _It>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __fmt_parse_number_result<_It>
 __fmt_parse_number(_It __begin, _It __end_input)
 {
-  static_assert(__fmt_number_max == static_cast<uint32_t>(numeric_limits<int32_t>::max()),
+  static_assert(__fmt_number_max == static_cast<uint32_t>((numeric_limits<int32_t>::max)()),
                 "The algorithm is implemented based on this value.");
 
   using _CharT = iter_value_t<_It>;

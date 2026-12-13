@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -19,6 +19,7 @@
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__utility/cmp.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
@@ -126,8 +127,8 @@ template <typename Expansion, int Begin = 0, int End = Expansion::capacities::si
   else
   {
     constexpr int mid = Begin + ((End - Begin) / 2);
-    return bin_idx < mid ? lookup_bin_config<Expansion, Begin, mid>(bin_idx)
-                         : lookup_bin_config<Expansion, mid, End>(bin_idx);
+    return bin_idx < mid ? _CUB::detail::segmented_sort_lrb::lookup_bin_config<Expansion, Begin, mid>(bin_idx)
+                         : _CUB::detail::segmented_sort_lrb::lookup_bin_config<Expansion, mid, End>(bin_idx);
   }
 }
 
@@ -174,7 +175,8 @@ struct sort_kernel_list_t
   }
 };
 
-// Non-owning views into temporary storage; all bins share one segment-ID queue.
+// All bins share one queue of window-local segment IDs. Dispatch reuses this storage for each window.
+// After the sort completes, these views describe the final window. An empty sort launches nothing and resets them.
 struct partition_result
 {
   unsigned* bin_offsets{}; // Bounded bin count + 2 offsets, including overflow's end.

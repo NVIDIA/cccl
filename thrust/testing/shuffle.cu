@@ -1,5 +1,6 @@
 #include <thrust/detail/config.h>
 
+#include <thrust/copy.h>
 #include <thrust/detail/random_bijection.h>
 #include <thrust/detail/temporary_array.h>
 #include <thrust/device_vector.h>
@@ -15,6 +16,7 @@
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 #include <thrust/sort.h>
+#include <thrust/transform.h>
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
@@ -233,6 +235,66 @@ TEST_CASE("TestFeistelBijectionLength", "[shuffle]")
   m = 1;
   f = thrust::detail::feistel_bijection(m, g);
   REQUIRE(f.size() == uint64_t(256));
+}
+
+struct zero_shuffle_rng
+{
+  using result_type = std::uint32_t;
+  _CCCL_HOST_DEVICE_API result_type operator()()
+  {
+    return 0;
+  }
+  _CCCL_HOST_DEVICE_API static constexpr result_type min()
+  {
+    return 0;
+  }
+  _CCCL_HOST_DEVICE_API static constexpr result_type max()
+  {
+    return 0xffffffffu;
+  }
+};
+
+TEST_CASE("TestFeistelBijectionFullWidth", "[shuffle]")
+{
+  zero_shuffle_rng g;
+  constexpr std::uint64_t half_domain = std::uint64_t{1} << 63;
+  REQUIRE(thrust::detail::feistel_bijection(half_domain, g).size() == half_domain);
+  const thrust::detail::feistel_bijection f(half_domain + 1, g);
+  // Zero denotes the cardinality 2^64, which does not fit in uint64_t.
+  REQUIRE(f.size() == 0);
+  REQUIRE(thrust::detail::feistel_bijection((std::numeric_limits<std::uint64_t>::max)(), g).size() == 0);
+  std::uint64_t inputs[] = {0, 1, 0xffffffff, 0x100000000, 0x8000000000000000, 0xffffffffffffffff};
+  // Independent reference values for 24 balanced 32+32-bit Feistel rounds with zero keys.
+  std::uint64_t expected_values[] = {
+    0, 0x6f3cec1d76d7bbfb, 0xfb3c73cb4cd83b86, 0x6f8840e619c60aa7, 0x9a79f72b15b2e0b0, 0xfc2abe4796e72f97};
+  for (int i = 0; i < 6; ++i)
+  {
+    REQUIRE(f(inputs[i]) == expected_values[i]);
+  }
+  thrust::device_vector<std::uint64_t> input(inputs, inputs + 6);
+  thrust::device_vector<std::uint64_t> actual(6);
+  thrust::host_vector<std::uint64_t> expected(expected_values, expected_values + 6);
+  thrust::transform(input.begin(), input.end(), actual.begin(), f);
+  REQUIRE(actual == expected);
+}
+
+TEST_CASE("TestShuffleIteratorSignedByte", "[shuffle]")
+{
+  thrust::default_random_engine g;
+  const thrust::shuffle_iterator<signed char> it(10, g);
+  bool seen[10] = {};
+  for (int i = 0; i < 10; ++i)
+  {
+    const int value = it[i];
+    REQUIRE(value >= 0);
+    REQUIRE(value < 10);
+    REQUIRE(!seen[value]);
+    seen[value] = true;
+  }
+  thrust::device_vector<signed char> actual(10);
+  thrust::copy(it, it + 10, actual.begin());
+  thrust::host_vector<signed char> expected(it, it + 10);
+  REQUIRE(actual == expected);
 }
 
 TEST_CASE("TestShuffleIteratorConstructibleFromBijection", "[shuffle]")

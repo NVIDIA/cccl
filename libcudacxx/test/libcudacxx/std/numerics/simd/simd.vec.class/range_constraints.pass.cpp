@@ -16,9 +16,7 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/simd>
 #include <cuda/std/span>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
-#include <cuda/std/utility>
 
 #include "test_macros.h"
 

@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,6 +20,8 @@
 #endif // no system header
 
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -73,7 +75,7 @@ public:
       const int idx                  = (ItemsPerThread * lane_id) + item;
       temp_storage.items_shared[idx] = input_items[item];
     }
-    __syncwarp(member_mask);
+    ::__syncwarp(member_mask);
 
     for (int item = 0; item < ItemsPerThread; item++)
     {
@@ -91,7 +93,7 @@ public:
       const int idx                  = (LogicalWarpThreads * item) + lane_id;
       temp_storage.items_shared[idx] = input_items[item];
     }
-    __syncwarp(member_mask);
+    ::__syncwarp(member_mask);
 
     for (int item = 0; item < ItemsPerThread; item++)
     {
@@ -124,7 +126,7 @@ public:
       temp_storage.items_shared[ranks[ITEM]] = input_items[ITEM];
     }
 
-    __syncwarp(member_mask);
+    ::__syncwarp(member_mask);
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int ITEM = 0; ITEM < ItemsPerThread; ITEM++)

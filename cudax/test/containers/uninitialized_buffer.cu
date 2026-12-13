@@ -12,7 +12,9 @@
 #include <thrust/fill.h>
 #include <thrust/reduce.h>
 
+#include <cuda/hierarchy>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/span>
@@ -23,6 +25,8 @@
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
+
+#include <cstddef>
 
 #include "testing.cuh"
 

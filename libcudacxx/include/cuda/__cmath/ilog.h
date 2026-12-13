@@ -68,7 +68,7 @@ template <class _Tp>
     __power *= 10;
     __result[__i] = __power;
   }
-  __result[__count - 1] = ::cuda::std::numeric_limits<_Tp>::max();
+  __result[__count - 1] = (::cuda::std::numeric_limits<_Tp>::max)();
   return __result;
 }
 

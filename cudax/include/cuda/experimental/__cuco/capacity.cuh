@@ -62,9 +62,10 @@ template <class _ProbingScheme, int _BucketSize, class _SizeType>
 
   constexpr auto __stride = static_cast<::cuda::std::uint64_t>(_ProbingScheme::cg_size) * _BucketSize;
   constexpr auto __max_cycles =
-    static_cast<::cuda::std::uint64_t>(::cuda::std::numeric_limits<_SizeType>::max()) / __stride;
-  const auto __requested_normalized = static_cast<::cuda::std::uint64_t>(::cuda::std::max(__requested, _SizeType{1}));
-  const auto __cycles               = ::cuda::ceil_div(__requested_normalized, __stride);
+    static_cast<::cuda::std::uint64_t>((::cuda::std::numeric_limits<_SizeType>::max)()) / __stride;
+  const auto __requested_normalized =
+    static_cast<::cuda::std::uint64_t>((::cuda::std::max) (__requested, _SizeType{1}));
+  const auto __cycles = ::cuda::ceil_div(__requested_normalized, __stride);
   _SizeType __capacity{};
   if constexpr (is_double_hashing_v<_ProbingScheme>)
   {
@@ -114,7 +115,7 @@ template <class _ProbingScheme, int _BucketSize, class _SizeType>
   const auto __scaled = ::cuda::std::ceil(static_cast<double>(__requested) / __load_factor);
   // A 64-bit maximum rounds up to the next power of two when converted to double. Use an exactly
   // representable exclusive bound so the floating-to-integer conversion cannot overflow.
-  constexpr auto __max             = ::cuda::std::numeric_limits<_SizeType>::max();
+  constexpr auto __max             = (::cuda::std::numeric_limits<_SizeType>::max)();
   constexpr auto __half_bound      = __max / 2 + 1;
   constexpr auto __exclusive_bound = static_cast<double>(__half_bound) * 2.;
   if (__scaled >= __exclusive_bound)

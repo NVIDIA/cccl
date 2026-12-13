@@ -127,7 +127,7 @@
 // content since the header guards are already defined. To make older NVRTC versions have a few newer feature macros
 // required for the PTX tests, we define them here outside the header guards.
 // TODO(bgruber): limit this workaround to NVRTC versions older than the first one shipping those macros
-#if _CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILER(NVRTC)
 
 // missing SM_88
 #  ifndef NV_PROVIDES_SM_88
@@ -313,7 +313,7 @@
 #    else
 #      define _NV_TARGET_BOOL___NV_HAS_FEATURE_SM_120a 0
 #    endif
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 
 // missing SM_121
 #  ifndef NV_PROVIDES_SM_121
@@ -409,5 +409,5 @@
 #    endif
 #  endif // NV_HAS_FEATURE_SM_121f
 
-#endif // _CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // __CCCL_PTX_ISA_H_

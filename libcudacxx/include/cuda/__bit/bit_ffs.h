@@ -48,7 +48,7 @@ template <class _Tp>
   return (__value == _Tp{0}) ? 0 : ::cuda::std::countr_zero(__value) + 1;
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API int __bit_ffs_impl_host(const _Tp __value) noexcept
 {
@@ -77,7 +77,7 @@ template <class _Tp>
   return ::cuda::__bit_ffs_impl_generic(__value);
 #  endif // _CCCL_BUILTIN_FFS && _CCCL_BUILTIN_FFSLL
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 template <class _Tp>

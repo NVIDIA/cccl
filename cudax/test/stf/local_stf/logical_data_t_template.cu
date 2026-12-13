@@ -16,9 +16,10 @@
 //! the context type is a template parameter. This is essential for writing context-agnostic
 //! library functions and algorithms.
 
-#include <cuda/std/type_traits>
-
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
+#include <type_traits>
 
 using namespace cuda::experimental::stf;
 

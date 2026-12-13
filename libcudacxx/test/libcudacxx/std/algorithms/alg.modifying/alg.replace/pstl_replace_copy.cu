@@ -20,8 +20,6 @@
 #include <thrust/logical.h>
 #include <thrust/sequence.h>
 
-#include <cuda/cmath>
-#include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>

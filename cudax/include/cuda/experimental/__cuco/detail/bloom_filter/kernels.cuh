@@ -90,7 +90,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS((
   ::cuda::__static_count_query<::cuda::thread_level, ::cuda::block_level, typename _Config::hierarchy_type>())) void
 __add_n(_InputIt __first, ::cuda::std::size_t __n, _Ref __ref)
 {
-  using __key_type = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+  using __key_type _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
 
   const auto __idx          = detail::__global_thread_id();
   const auto __group        = ::cooperative_groups::tiled_partition<_CgSize>(::cooperative_groups::this_thread_block());
@@ -124,7 +124,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS((
   ::cuda::__static_count_query<::cuda::thread_level, ::cuda::block_level, typename _Config::hierarchy_type>())) void
 __contains_n(_InputIt __first, ::cuda::std::size_t __n, _OutputIt __output_begin, _Ref __ref)
 {
-  using __key_type = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
+  using __key_type _CCCL_NODEBUG = typename ::cuda::std::iterator_traits<_InputIt>::value_type;
 
   const auto __idx          = detail::__global_thread_id();
   const auto __group        = ::cooperative_groups::tiled_partition<_CgSize>(::cooperative_groups::this_thread_block());

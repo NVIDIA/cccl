@@ -10,6 +10,8 @@
 
 #include <cuda/memory_resource>
 
+#include <any>
+
 #include <testing.cuh>
 
 #include "../test_resource.cuh" // IWYU pragma: keep

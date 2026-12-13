@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -19,6 +19,7 @@
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
 #include <cuda/__bit/bitmask.h>
@@ -188,7 +189,7 @@ class block_topk_air
       {
         const auto digit  = static_cast<int>(digit_extractor.Digit(key));
         const auto bucket = (SelectDirection == detail::topk::select::min) ? digit : (num_buckets - 1 - digit);
-        atomicAdd_block(&histogram[bucket], histo_counter_t{1});
+        ::atomicAdd_block(&histogram[bucket], histo_counter_t{1});
       }
     }
   }
@@ -513,7 +514,7 @@ class block_topk_air
 
       if (is_valid && (is_selected || is_candidate))
       {
-        const auto ticket          = atomicAdd_block(&storage.selected_offset[item_class], histo_counter_t{1});
+        const auto ticket          = ::atomicAdd_block(&storage.selected_offset[item_class], histo_counter_t{1});
         const auto selected_offset = (item_class == 1) ? static_cast<histo_counter_t>(total_selected) + ticket : ticket;
         if constexpr (MemoizeKeys)
         {

@@ -12,11 +12,10 @@
 #define CUDAX_TEST_MULTI_NCCL_TEST_COMMON_H
 
 #include <cuda/devices>
-#include <cuda/std/cstddef>
 #include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/nccl_communicators>
-#include <cuda/experimental/stream.cuh>
 
 #include <vector>
 

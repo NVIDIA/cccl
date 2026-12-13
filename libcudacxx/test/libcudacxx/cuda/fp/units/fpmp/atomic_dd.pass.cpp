@@ -40,7 +40,7 @@
 #include <cuda/std/span>
 #include <cuda/stream>
 
-#include "test_macros.h"
+#include <nv/target>
 
 // Type alias for the double-double multi-precision floating-point type.
 using dfloat = cuda::fp64mp2;

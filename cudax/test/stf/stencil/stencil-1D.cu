@@ -10,7 +10,9 @@
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 
+#include <cstddef>
 #include <iostream>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

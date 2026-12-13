@@ -17,10 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cstddef>
+#include <cstdio>
 #include <string>
-
-#include "cuda/experimental/__stf/stackable/stackable_ctx.cuh"
 
 using namespace cuda::experimental::stf;
 

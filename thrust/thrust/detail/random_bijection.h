@@ -43,7 +43,8 @@ public:
 
   _CCCL_HOST_DEVICE_API std::uint64_t size() const
   {
-    return 1ull << (l_bits + r_bits);
+    // Zero denotes the full 64-bit domain, whose cardinality is not representable.
+    return (std::uint64_t{1} << l_bits) << r_bits;
   }
 
   _CCCL_HOST_DEVICE_API std::uint64_t operator()(const std::uint64_t val) const
@@ -62,7 +63,7 @@ public:
       const uint32_t B_k     = static_cast<uint32_t>(product);
       const uint32_t L_prime = F_k ^ R;
 
-      const uint32_t R_prime = (B_k << (r_bits - l_bits)) | R >> l_bits;
+      const uint32_t R_prime = (B_k << (r_bits - l_bits)) | (static_cast<uint64_t>(R) >> l_bits);
       L                      = L_prime & l_mask;
       R                      = R_prime & r_mask;
     }

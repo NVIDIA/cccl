@@ -17,9 +17,13 @@
  * correctly with deferred operations and stackable contexts.
  */
 
-#include <cuda/std/type_traits>
-
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
