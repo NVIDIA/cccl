@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__bit/bit_cast.h>
+#include <cuda/std/__bit/integral.h>
 #include <cuda/std/__cmath/abs.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fpclassify.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -247,6 +248,17 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 // ilogb
 
+//! @brief floor(log2(|x|)) of a subnormal x. The exponent field of a subnormal holds the minimum exponent, the
+//! position of the leading bit of the mantissa gives the rest.
+template <class _Tp>
+[[nodiscard]] _CCCL_API inline constexpr int __fp_subnormal_ilogb(_Tp __x) noexcept
+{
+  constexpr auto __fmt       = __fp_format_of_v<_Tp>;
+  constexpr int __frac_nbits = __fp_mant_nbits_v<__fmt> - (__fp_has_implicit_bit_v<__fmt> ? 0 : 1);
+  const auto __mant = static_cast<__fp_storage_t<__fmt>>(::cuda::std::__fp_get_storage(__x) & __fp_mant_mask_v<__fmt>);
+  return __fp_exp_min_v<__fmt> - __frac_nbits + static_cast<int>(::cuda::std::bit_width(__mant)) - 1;
+}
+
 template <class _Tp>
 [[nodiscard]] _CCCL_API inline constexpr int __ilogb_impl(_Tp __x) noexcept
 {
@@ -265,6 +277,10 @@ template <class _Tp>
   if (__fp == FP_INFINITE)
   {
     return (numeric_limits<int>::max)();
+  }
+  if (__fp == FP_SUBNORMAL)
+  {
+    return ::cuda::std::__fp_subnormal_ilogb(__x);
   }
 
   constexpr auto __fmt = __fp_format_of_v<_Tp>;
@@ -503,22 +519,36 @@ template <class _Tp>
   }
 
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST()
+  if (__fp == FP_SUBNORMAL)
+  {
+    return static_cast<_Tp>(::cuda::std::__fp_subnormal_ilogb(__x));
+  }
   return static_cast<_Tp>(::cuda::std::__fp_get_exp(__x));
 #else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
   // We need to go through the slow emulation for old GCC
   if constexpr (__fp_is_native_type_v<_Tp>)
   {
-    __x                      = ::cuda::std::fabs(__x);
-    unsigned long long __exp = 0;
+    // scaling by the radix is exact, also for subnormals
+    __x       = ::cuda::std::fabs(__x);
+    int __exp = 0;
     while (__x >= _Tp(numeric_limits<_Tp>::radix))
     {
       __x /= numeric_limits<_Tp>::radix;
       __exp += 1;
     }
+    while (__x < _Tp(1))
+    {
+      __x *= numeric_limits<_Tp>::radix;
+      __exp -= 1;
+    }
     return static_cast<_Tp>(__exp);
   }
   else
   {
+    if (__fp == FP_SUBNORMAL)
+    {
+      return static_cast<_Tp>(::cuda::std::__fp_subnormal_ilogb(__x));
+    }
     return static_cast<_Tp>(::cuda::std::__fp_get_exp(__x));
   }
 #endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
