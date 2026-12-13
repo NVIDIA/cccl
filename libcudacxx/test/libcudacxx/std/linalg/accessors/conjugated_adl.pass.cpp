@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
 // conj-if-needed uses the conj found by argument-dependent lookup ([linalg.helpers.concepts]), so conjugated()
 // conjugates any complex type with an ADL-visible conj, and leaves real types, including the extended floating-point
 // types, unchanged.
@@ -42,7 +45,7 @@ TEST_HOST_DEVICE_FUNC constexpr cplx conj(const cplx& z) noexcept
 }
 } // namespace user
 
-TEST_HOST_DEVICE_FUNC void test_user_complex()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_user_complex()
 {
   user::cplx data[2] = {{1.0, 2.0}, {3.0, -4.0}};
   cuda::std::mdspan<user::cplx, cuda::std::dextents<int, 2>> a(data, 1, 2);
@@ -59,6 +62,7 @@ TEST_HOST_DEVICE_FUNC void test_user_complex()
   auto cc = cuda::std::linalg::conjugated(c);
   static_assert(cuda::std::is_same_v<decltype(cc), decltype(a)>);
   assert(cc(0, 0).im == 2.0);
+  return true;
 }
 
 TEST_HOST_DEVICE_FUNC void test_std_complex()
@@ -96,5 +100,8 @@ TEST_HOST_DEVICE_FUNC void test()
 int main(int, char**)
 {
   test();
+#if TEST_STD_VER >= 2020
+  static_assert(test_user_complex());
+#endif // TEST_STD_VER >= 2020
   return 0;
 }
