@@ -30,7 +30,7 @@
 #endif // _LIBCUDACXX_HAS_NVBF16()
 
 template <class T>
-TEST_HOST_DEVICE_FUNC constexpr bool check(T x, int expected)
+TEST_FUNC constexpr bool check(T x, int expected)
 {
   assert(cuda::std::ilogb(x) == expected);
   assert(cuda::std::logb(x) == T(expected));
@@ -39,7 +39,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool check(T x, int expected)
   return true;
 }
 
-TEST_HOST_DEVICE_FUNC constexpr bool test_float()
+TEST_FUNC constexpr bool test_float()
 {
   check(FLT_MIN, -126);
   check(FLT_MIN / 2, -127);
@@ -51,7 +51,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_float()
   return true;
 }
 
-TEST_HOST_DEVICE_FUNC constexpr bool test_double()
+TEST_FUNC constexpr bool test_double()
 {
   check(DBL_MIN, -1022);
   check(DBL_MIN / 2, -1023);
@@ -63,14 +63,14 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_double()
 }
 
 template <class T>
-TEST_HOST_DEVICE_FUNC void test_bits(cuda::std::uint16_t bits, int expected)
+TEST_FUNC void test_bits(cuda::std::uint16_t bits, int expected)
 {
   const T x = cuda::std::bit_cast<T>(bits);
   assert(cuda::std::ilogb(x) == expected);
   assert(cuda::std::logb(x) == T(static_cast<float>(expected)));
 }
 
-TEST_HOST_DEVICE_FUNC void test()
+TEST_FUNC void test()
 {
   test_float();
   test_double();
