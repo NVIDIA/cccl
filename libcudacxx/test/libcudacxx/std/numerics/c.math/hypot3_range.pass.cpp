@@ -20,7 +20,7 @@
 #include "test_macros.h"
 
 template <class T>
-TEST_HOST_DEVICE_FUNC void test()
+TEST_FUNC void test()
 {
   using lim                   = cuda::std::numeric_limits<T>;
   constexpr int half_exponent = lim::max_exponent / 2;
