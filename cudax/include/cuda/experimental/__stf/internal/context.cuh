@@ -1977,7 +1977,7 @@ UNITTEST("get_stream")
   EXPECT(s != nullptr);
 #  if _CCCL_CUDA_COMPILATION()
   // The stream of the task can be used to submit work
-  reserved::dummy<<<1, 1, 0, s>>>();
+  ::cuda::experimental::stf::reserved::dummy<<<1, 1, 0, s>>>();
 #  endif // _CCCL_CUDA_COMPILATION()
   t.end();
   ctx.finalize();
@@ -2025,7 +2025,7 @@ UNITTEST("move logical_data_untyped")
     // Move a handle directly
     logical_data_untyped h1 = ctx.logical_data(X);
     const int id1           = h1.get_unique_id();
-    const logical_data_untyped h2(mv(h1));
+    const logical_data_untyped h2(::cuda::experimental::stf::mv(h1));
     EXPECT(h2.is_initialized());
     EXPECT(h2.get_unique_id() == id1);
     EXPECT(!h1.is_initialized()); // NOLINT(bugprone-use-after-move)
@@ -2033,14 +2033,14 @@ UNITTEST("move logical_data_untyped")
     // The move still works when the context holds several handles
     logical_data_untyped h3 = ctx.logical_data(Y);
     const int id3           = h3.get_unique_id();
-    const logical_data_untyped h4(mv(h3));
+    const logical_data_untyped h4(::cuda::experimental::stf::mv(h3));
     EXPECT(h4.get_unique_id() == id3);
     EXPECT(h4.get_unique_id() != h2.get_unique_id());
 
     // A class that contains a handle is movable
     holder a{ctx.logical_data(&Z[0], N)};
     const int ida  = a.h.get_unique_id();
-    const holder b = mv(a);
+    const holder b = ::cuda::experimental::stf::mv(a);
     EXPECT(b.h.get_unique_id() == ida);
 
     ctx.finalize();
