@@ -35,7 +35,7 @@ struct fma_case
 };
 
 template <class T, cuda::std::size_t N>
-TEST_HOST_DEVICE_FUNC void test_cases(const fma_case (&cases)[N])
+TEST_FUNC void test_cases(const fma_case (&cases)[N])
 {
   for (const auto& c : cases)
   {
@@ -44,7 +44,7 @@ TEST_HOST_DEVICE_FUNC void test_cases(const fma_case (&cases)[N])
   }
 }
 
-TEST_HOST_DEVICE_FUNC void test()
+TEST_FUNC void test()
 {
 #if _LIBCUDACXX_HAS_NVFP16()
   const fma_case half_cases[] = {

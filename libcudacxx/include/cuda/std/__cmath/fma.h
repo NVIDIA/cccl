@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__bit/bit_cast.h>
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__host_stdlib/math.h> // IWYU pragma: keep
@@ -103,7 +104,12 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 {
   const double __p = __x * __y;
   const double __s = __p + __z;
-  // TwoSum: __s + __e == __p + __z exactly (__e is NaN for infinite or NaN operands, which then compare false)
+  if (!::cuda::std::isfinite(__s))
+  {
+    // nothing to round, and __s - __p below would raise FE_INVALID for an infinite __s
+    return __s;
+  }
+  // TwoSum: __s + __e == __p + __z exactly
   const double __b = __s - __p;
   const double __e = (__p - (__s - __b)) + (__z - __b);
   auto __bits      = ::cuda::std::bit_cast<::cuda::std::uint64_t>(__s);
