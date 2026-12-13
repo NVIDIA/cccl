@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
 // linalg::transposed with a layout other than layout_left, layout_right and layout_stride uses
 // layout_transpose<Layout>, and transposing that again gives back Layout ([linalg.transp.transposed]).
 
@@ -38,7 +41,7 @@ struct layout_custom
 };
 
 template <class Extents>
-TEST_HOST_DEVICE_FUNC void test(const Extents& ext)
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test(const Extents& ext)
 {
   int data[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
   cuda::std::mdspan<int, Extents, layout_custom> a(data, typename layout_custom::template mapping<Extents>(ext));
@@ -64,18 +67,23 @@ TEST_HOST_DEVICE_FUNC void test(const Extents& ext)
   assert(tt.mapping() == a.mapping());
   assert(tt.data_handle() == a.data_handle());
   assert((tt(1, 2) == a(1, 2)));
+  return true;
 }
 
-TEST_HOST_DEVICE_FUNC void test()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
 {
   test(cuda::std::dextents<int, 2>(3, 4));
   test(cuda::std::extents<int, 3, 4>());
   test(cuda::std::extents<size_t, cuda::std::dynamic_extent, 4>(3));
   test(cuda::std::extents<short, 3, cuda::std::dynamic_extent>(4));
+  return true;
 }
 
 int main(int, char**)
 {
   test();
+#if TEST_STD_VER >= 2020
+  static_assert(test());
+#endif // TEST_STD_VER >= 2020
   return 0;
 }
