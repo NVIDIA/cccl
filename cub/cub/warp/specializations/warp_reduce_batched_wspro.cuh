@@ -19,8 +19,8 @@
 
 #include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/warp_mask.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
 #include <cub/warp/warp_utils.cuh>
 

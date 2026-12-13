@@ -23,9 +23,9 @@
 #include <cub/block/block_raking_layout.cuh>
 #include <cub/detail/arch_constants.cuh>
 #include <cub/detail/constant.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
 #include <cuda/__cmath/pow2.h>

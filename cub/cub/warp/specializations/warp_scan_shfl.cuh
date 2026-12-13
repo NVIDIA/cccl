@@ -24,9 +24,9 @@
 #include <cub/detail/constant.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_intrinsics.cuh>
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__bit/bit_msb.h>

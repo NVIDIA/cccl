@@ -24,7 +24,6 @@
 #include <cub/detail/constant.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/ilog.h>

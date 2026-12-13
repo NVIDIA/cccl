@@ -19,9 +19,9 @@
 
 #include <cub/detail/arch_constants.cuh>
 #include <cub/detail/bulk_copy.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/round_down.h>
 #include <cuda/__memory/address_space.h>
