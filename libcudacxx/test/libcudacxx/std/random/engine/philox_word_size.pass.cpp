@@ -26,12 +26,12 @@
 #if _CCCL_HAS_INT128()
 using u128 = __uint128_t;
 
-constexpr u128 u128_of(unsigned long long hi, unsigned long long lo)
+TEST_HOST_DEVICE_FUNC constexpr u128 u128_of(unsigned long long hi, unsigned long long lo)
 {
   return (static_cast<u128>(hi) << 64) | lo;
 }
 
-constexpr u128 low_bits(int w)
+TEST_HOST_DEVICE_FUNC constexpr u128 low_bits(int w)
 {
   return w == 128 ? ~u128{0} : (u128{1} << w) - 1;
 }
