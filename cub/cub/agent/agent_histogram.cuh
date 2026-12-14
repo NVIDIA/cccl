@@ -158,7 +158,7 @@ namespace detail::histogram
 {
 // Return a native item pointer (specialized for CacheModifiedInputIterator types)
 template <CacheLoadModifier Modifier, typename ValueT, typename OffsetT>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE auto NativePointer(CacheModifiedInputIterator<Modifier, ValueT, OffsetT> itr)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE auto NativePointer(detail::CacheModifiedInputIterator<Modifier, ValueT, OffsetT> itr)
 {
   return itr.ptr;
 }
@@ -235,10 +235,10 @@ struct AgentHistogram
   // TODO(bgruber): we can wrap all contiguous iterators, not just pointers
   using WrappedSampleIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<SampleIteratorT>,
-                               CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
+                               detail::CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
                                SampleIteratorT>;
-  using WrappedItemIteratorT = CacheModifiedInputIterator<load_modifier, ItemT, OffsetT>;
-  using WrappedVecsIteratorT = CacheModifiedInputIterator<load_modifier, VecT, OffsetT>;
+  using WrappedItemIteratorT = detail::CacheModifiedInputIterator<load_modifier, ItemT, OffsetT>;
+  using WrappedVecsIteratorT = detail::CacheModifiedInputIterator<load_modifier, VecT, OffsetT>;
   using BlockLoadSampleT =
     BlockLoad<SampleT, threads_per_block, samples_per_thread, AgentHistogramPolicyT::LOAD_ALGORITHM>;
   using BlockLoadItemT = BlockLoad<ItemT, threads_per_block, items_per_thread, AgentHistogramPolicyT::LOAD_ALGORITHM>;
