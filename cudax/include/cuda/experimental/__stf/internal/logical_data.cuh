@@ -1626,8 +1626,20 @@ public:
       // We first try to get an available instance
       if (available_instances.size() > 0)
       {
-        copy_instance_id = available_instances.back();
-        available_instances.pop_back();
+        // Prefer the target instance: its content is overwritten by the
+        // copy. If another instance received the copy, the target would be
+        // reduced into with the content it had before.
+        auto target_it = ::std::find(available_instances.begin(), available_instances.end(), target_instance_id);
+        if (target_it != available_instances.end())
+        {
+          copy_instance_id = target_instance_id;
+          available_instances.erase(target_it);
+        }
+        else
+        {
+          copy_instance_id = available_instances.back();
+          available_instances.pop_back();
+        }
 
         // This instance will be used, and we add the current list of events to its existing one
         auto& inst = get_data_instance(copy_instance_id);
