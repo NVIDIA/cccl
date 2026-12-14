@@ -40,8 +40,8 @@ void CUDART_CB delay(void*)
 
 int main()
 {
-  // Whether a copy that does not wait is overtaken depends on the streams
-  // picked by the runtime, so the scenario is repeated
+  // A copy that does not wait is not overtaken in every run, so the scenario
+  // is repeated
   const int niter = 16;
 
   stream_ctx ctx;
