@@ -276,19 +276,15 @@ template <class _Tp>
   // without a constexpr bit_cast, reading the storage first would make ilogb(0) and ilogb(inf) non-constexpr
   if constexpr (__fp_is_ieee_like_v<_Tp>)
   {
-    // classify with the integer fields: cheaper than fpclassify and the subnormal case needs them anyway
-    constexpr auto __fmt = __fp_format_of_v<_Tp>;
-    const auto __bits    = ::cuda::std::__fp_get_storage(__x);
-    const auto __mant    = static_cast<__fp_storage_t<__fmt>>(__bits & __fp_mant_mask_v<__fmt>);
-    if (::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1)
-    {
-      return __mant == 0 ? (numeric_limits<int>::max)() : FP_ILOGBNAN;
-    }
-    if (static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0)
-    {
-      return FP_ILOGB0;
-    }
-    return ::cuda::std::__ilogb_finite_nonzero(__x);
+    // classify with the integer fields: cheaper than fpclassify and the subnormal case needs them anyway. The classes
+    // are selected instead of returned early, because a branch splits the warp
+    constexpr auto __fmt   = __fp_format_of_v<_Tp>;
+    const auto __bits      = ::cuda::std::__fp_get_storage(__x);
+    const bool __mant_zero = (__bits & __fp_mant_mask_v<__fmt>) == 0;
+    const bool __special   = ::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1;
+    const bool __zero      = static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0;
+    const int __result     = __zero ? FP_ILOGB0 : ::cuda::std::__ilogb_finite_nonzero(__x);
+    return __special ? (__mant_zero ? (numeric_limits<int>::max)() : FP_ILOGBNAN) : __result;
   }
   else
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
@@ -524,19 +520,15 @@ template <class _Tp>
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   if constexpr (__fp_is_ieee_like_v<_Tp>)
   {
-    // classify with the integer fields, see __ilogb_impl
-    constexpr auto __fmt = __fp_format_of_v<_Tp>;
-    const auto __bits    = ::cuda::std::__fp_get_storage(__x);
-    const auto __mant    = static_cast<__fp_storage_t<__fmt>>(__bits & __fp_mant_mask_v<__fmt>);
-    if (::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1)
-    {
-      return __mant == 0 ? ::cuda::std::__fp_inf<_Tp>() : ::cuda::std::__fp_nan<_Tp>();
-    }
-    if (static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0)
-    {
-      return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
-    }
-    return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
+    // classify with the integer fields and select the result, see __ilogb_impl
+    constexpr auto __fmt   = __fp_format_of_v<_Tp>;
+    const auto __bits      = ::cuda::std::__fp_get_storage(__x);
+    const bool __mant_zero = (__bits & __fp_mant_mask_v<__fmt>) == 0;
+    const bool __special   = ::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1;
+    const bool __zero      = static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0;
+    const _Tp __result     = __zero ? ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>())
+                                    : static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
+    return __special ? (__mant_zero ? ::cuda::std::__fp_inf<_Tp>() : ::cuda::std::__fp_nan<_Tp>()) : __result;
   }
   else
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
