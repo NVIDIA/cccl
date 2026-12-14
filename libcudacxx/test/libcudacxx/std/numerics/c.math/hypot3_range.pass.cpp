@@ -63,5 +63,8 @@ int main(int, char**)
 {
   test<float>();
   test<double>();
+#if _CCCL_HAS_LONG_DOUBLE()
+  test<long double>();
+#endif // _CCCL_HAS_LONG_DOUBLE()
   return 0;
 }
