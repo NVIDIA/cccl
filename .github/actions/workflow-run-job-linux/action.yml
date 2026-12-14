@@ -84,11 +84,8 @@ runs:
       continue-on-error: true
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
-        # Get the origin matrix job definition embedded in thw workflow artifact:
-        matrix_job=$(ci/util/workflow/get_job_def.sh | jq -c '.origin.matrix_job')
-
-        # Delete the cxx_family and cudacxx_family fields
-        matrix_job=$(echo "$matrix_job" | jq 'del(.cxx_family, .cudacxx_family, .job_name)')
+        # Get the matrix entry that runs only this job, embedded in the workflow artifact:
+        matrix_job=$(ci/util/workflow/get_job_def.sh | jq -c '.origin.override_entry')
 
         # Convert to a single line of YAML, with unquoted keys:
         matrix_job=$(
