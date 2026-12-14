@@ -21,19 +21,21 @@
 #  pragma system_header
 #endif // no system header
 
-#ifndef _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#ifndef _CCCL_ENABLE_GROUPS
 #  error \
-    "Experimental Cooperative APIs require the _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX macro to be defined before any CCCL header inclusion."
-#endif // !_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+    "Experimental Cooperative APIs require the _CCCL_ENABLE_GROUPS macro to be defined before any CCCL header inclusion."
+#elif _CCCL_CUDA_COMPILATION()
 
 // IWYU pragma: begin_exports
-#include <cuda/experimental/coop/__algorithm/any_of.cuh>
-#include <cuda/experimental/coop/__algorithm/invoke_one.cuh>
-#include <cuda/experimental/coop/__algorithm/reduce.cuh>
-#include <cuda/experimental/coop/__algorithm/scratch.cuh>
-#include <cuda/experimental/coop/__algorithm/shuffle.cuh>
-#include <cuda/experimental/coop/__algorithm/shuffle_down.cuh>
-#include <cuda/experimental/coop/__algorithm/shuffle_up.cuh>
+#  include <cuda/experimental/coop/__algorithm/any_of.cuh>
+#  include <cuda/experimental/coop/__algorithm/reduce.cuh>
+#  include <cuda/experimental/coop/__algorithm/scratch.cuh>
+#  include <cuda/experimental/coop/__algorithm/shuffle.cuh>
+#  include <cuda/experimental/coop/__algorithm/shuffle_down.cuh>
+#  include <cuda/experimental/coop/__algorithm/shuffle_up.cuh>
+#  include <cuda/experimental/coop/__group/fwd.cuh>
 // IWYU pragma: end_exports
+
+#endif // !_CCCL_ENABLE_GROUPS
 
 #endif // _CUDA_EXPERIMENTAL_COOP_ALGORITHM

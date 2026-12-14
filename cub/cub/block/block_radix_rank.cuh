@@ -18,13 +18,14 @@
 #endif // no system header
 
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/constant.cuh>
+#include <cub/detail/match_any.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
 #include <cub/thread/thread_scan.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
