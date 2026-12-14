@@ -57,7 +57,7 @@ using __adl_conj_t _CCCL_NODEBUG = decltype(conj(::cuda::std::declval<const _Typ
 
 // The declaration above returns void, so a void result means that no conj was found by ADL.
 template <class _Type>
-_CCCL_CONCEPT _HasADLConj =
+_CCCL_CONCEPT __has_adl_conj =
   _CCCL_REQUIRES_EXPR((_Type))(typename(__adl_conj_t<_Type>), requires(!is_void_v<__adl_conj_t<_Type>>));
 
 struct __fn
@@ -65,7 +65,7 @@ struct __fn
   template <class _Type>
   _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(const _Type& __t)
   {
-    if constexpr (_HasADLConj<_Type>)
+    if constexpr (__has_adl_conj<_Type>)
     {
       using ::cuda::std::conj;
       return conj(__t);
