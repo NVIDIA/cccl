@@ -23,6 +23,7 @@
 
 #include <cuda/std/__cmath/abs.h>
 #include <cuda/std/__cmath/exponential_functions.h>
+#include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/min_max.h>
 #include <cuda/std/__cmath/roots.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -133,31 +134,35 @@ template <class _Tp>
   constexpr int __exp             = ::cuda::std::numeric_limits<_Tp>::max_exponent / 2;
   const _Tp __overflow_threshold  = ::cuda::std::ldexp(_Tp(1), __exp - 2);
   const _Tp __underflow_threshold = ::cuda::std::ldexp(_Tp(1), -(__exp - 2));
-  const _Tp __overflow_scale      = ::cuda::std::ldexp(_Tp(1), -(__exp + 20));
-  const _Tp __underflow_scale     = ::cuda::std::ldexp(_Tp(1), __exp + ::cuda::std::numeric_limits<_Tp>::digits);
+  constexpr int __underflow_exp   = __exp + ::cuda::std::numeric_limits<_Tp>::digits;
 
   // Scale arguments depending on their size
   const _Tp __max_abs =
     ::cuda::std::fmax(::cuda::std::fabs(__x), ::cuda::std::fmax(::cuda::std::fabs(__y), ::cuda::std::fabs(__z)));
-  _Tp __scale;
+  // The scales are powers of two, so scaling and unscaling are exact multiplications and no division is needed
+  _Tp __scale     = 1;
+  _Tp __inv_scale = 1;
   if (__max_abs > __overflow_threshold)
   { // x*x + y*y + z*z might overflow
-    __scale = __overflow_scale;
+    // fmax ignores NaN, so an infinity is the maximum, and the result is +inf even if another argument is NaN
+    if (::cuda::std::isinf(__max_abs))
+    {
+      return __max_abs;
+    }
+    __scale     = ::cuda::std::ldexp(_Tp(1), -(__exp + 20));
+    __inv_scale = ::cuda::std::ldexp(_Tp(1), __exp + 20);
   }
   else if (__max_abs < __underflow_threshold)
   { // x*x + y*y + z*z might underflow
-    __scale = __underflow_scale;
-  }
-  else
-  {
-    __scale = 1;
+    __scale     = ::cuda::std::ldexp(_Tp(1), __underflow_exp);
+    __inv_scale = ::cuda::std::ldexp(_Tp(1), -__underflow_exp);
   }
   __x *= __scale;
   __y *= __scale;
   __z *= __scale;
 
   // Compute hypot of scaled arguments and undo scaling
-  return ::cuda::std::sqrt(__x * __x + __y * __y + __z * __z) / __scale;
+  return ::cuda::std::sqrt(__x * __x + __y * __y + __z * __z) * __inv_scale;
 }
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float hypot(float __x, float __y, float __z) noexcept

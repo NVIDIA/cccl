@@ -46,6 +46,14 @@ TEST_FUNC void test()
   assert(cuda::std::hypot(T(3) * tiny, T(0), T(4) * tiny) == T(5) * tiny);
   assert(cuda::std::hypot(lim::min(), T(0), T(0)) == lim::min());
 
+  // An infinity gives +inf even if another argument is NaN
+  const T inf = lim::infinity();
+  const T nan = lim::quiet_NaN();
+  assert(cuda::std::hypot(inf, nan, T(1)) == inf);
+  assert(cuda::std::hypot(nan, T(1), -inf) == inf);
+  assert(cuda::std::hypot(T(1), -inf, nan) == inf);
+  assert(cuda::std::isnan(cuda::std::hypot(nan, T(1), T(2))));
+
   // The largest values still work
   assert(cuda::std::hypot(lim::max(), T(0), T(0)) == lim::max());
   assert(cuda::std::isinf(cuda::std::hypot(lim::max(), lim::max(), T(0))));
