@@ -733,7 +733,7 @@ template <class _Tp>
     constexpr auto __fmt = __fp_format_of_v<_Tp>;
     constexpr int __min  = __fp_exp_min_v<__fmt>;
     constexpr int __max  = __fp_exp_max_v<__fmt>;
-    static_assert(2 * __min + __max + __fp_digits_v<__fmt> + 2 <= 0 && 2 * __max + __min > __fp_digits_v<__fmt>,
+    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
                   "The three factors must cover every exponent that does not overflow or underflow");
 
     // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
