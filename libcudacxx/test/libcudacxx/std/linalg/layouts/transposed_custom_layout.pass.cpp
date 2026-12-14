@@ -52,9 +52,10 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test(const Extents& ext)
   static_assert(cuda::std::is_same_v<typename decltype(t)::element_type, int>);
   assert(t.extent(0) == a.extent(1));
   assert(t.extent(1) == a.extent(0));
-  for (int i = 0; i < a.extent(0); ++i)
+  using index_type = typename Extents::index_type;
+  for (index_type i = 0; i < a.extent(0); ++i)
   {
-    for (int j = 0; j < a.extent(1); ++j)
+    for (index_type j = 0; j < a.extent(1); ++j)
     {
       assert((t(j, i) == a(i, j)));
     }
