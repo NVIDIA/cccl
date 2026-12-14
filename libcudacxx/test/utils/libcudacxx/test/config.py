@@ -769,30 +769,7 @@ class Configuration(object):
             elif compute_archs == "all-major":
                 compute_archs = self.get_all_major_compute_capabilities()
 
-            # NVRTC needs concrete output architectures for nvcc shorthands such as -arch=native.
-            override = "compute_archs" in self.lit_config.params or (
-                self.cxx.type == "nvrtcc"
-                and not any(
-                    f.startswith(("-gencode", "--generate-code"))
-                    for f in self.cxx.compile_flags
-                )
-            )
-            flags = set()
-            for entry in re.split(r"[\s;,]+", compute_archs):
-                arch, _, mode = entry.partition("-")
-                number, suffix = re.fullmatch(r"(\d+)([a-z]?)", arch).groups()
-                versions.append((int(number), suffix))
-                if not override:
-                    continue
-                if self.cxx.type == "clang":
-                    flags.add("--cuda-gpu-arch=sm_" + arch)
-                    if mode == "virtual":
-                        flags.add("--cuda-include-ptx=sm_" + arch)
-                else:
-                    code = "compute" if mode == "virtual" else "sm"
-                    flags.add(f"-gencode=arch=compute_{arch},code={code}_{arch}")
-
-            if flags:
+            if "compute_archs" in self.lit_config.params:
                 # GPU architecture flags accumulate across the command line.
                 self.cxx.compile_flags = cmake.without_cuda_architectures(
                     self.cxx.compile_flags, self.cxx.type
@@ -800,7 +777,22 @@ class Configuration(object):
                 self.cxx.link_flags = cmake.without_cuda_architectures(
                     self.cxx.link_flags, self.cxx.type
                 )
-                self.cxx.flags.extend(sorted(flags))
+
+            real_arch_format = "-gencode=arch=compute_{0},code=sm_{0}"
+            virt_arch_format = "-gencode=arch=compute_{0},code=compute_{0}"
+            if self.cxx.type == "clang":
+                real_arch_format = "--cuda-gpu-arch=sm_{0}"
+                virt_arch_format = "--cuda-gpu-arch=compute_{0}"
+
+            arch_flags = []
+            for entry in set(re.split(r"[\s;,]+", compute_archs)):
+                arch, _, mode = entry.partition("-")
+                number, suffix = re.fullmatch(r"(\d+)([a-z]?)", arch).groups()
+                versions.append((int(number), suffix))
+                arch_flags.append(real_arch_format.format(arch))
+                if mode == "virtual":
+                    arch_flags.append(virt_arch_format.format(arch))
+            self.cxx.compile_flags.extend(sorted(arch_flags))
 
         lowest = min(versions, default=(0, ""))
         for number, suffix in (

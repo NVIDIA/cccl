@@ -80,6 +80,8 @@ target_compile_definitions(
 target_compile_options(libcudacxx.lit PRIVATE -UNDEBUG)
 
 message(STATUS "Lit enabled CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
+# lit requests SASS for every architecture and adds PTX only for -virtual.
+set_property(TARGET libcudacxx.lit PROPERTY CUDA_ARCHITECTURES OFF)
 
 if (LIBCUDACXX_TEST_WITH_NVRTC)
   set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "True")
@@ -127,7 +129,7 @@ if ("${CMAKE_CUDA_COMPILER_ID}" STREQUAL "Clang")
   # The imported runtime target supplies the CUDA runtime for this link.
   set_property(TARGET libcudacxx.lit PROPERTY CUDA_RUNTIME_LIBRARY None)
   target_link_libraries(libcudacxx.lit PRIVATE CUDA::cuda_driver CUDA::cudart)
-  target_compile_options(libcudacxx.lit PRIVATE -Wno-unused-parameter)
+  target_compile_options(libcudacxx.lit PRIVATE -O1 -Wno-unused-parameter)
 elseif (
   "${CMAKE_CUDA_COMPILER_ID}" STREQUAL "NVIDIA"
   AND NOT LIBCUDACXX_TEST_WITH_NVRTC
