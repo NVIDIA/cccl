@@ -475,9 +475,9 @@ private:
 
   [[nodiscard]] static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo_fallback(result_type __a, result_type __b) noexcept
   {
-    // The high and low w bits of the 2w-bit product ([rand.eng.philox]/4), for any 0 < w < 64 other than 32. The
-    // product is computed in the narrowest type that holds it: 32 bits for w <= 16, 64 bits for w < 32, and otherwise
-    // from cuda::mul_hi and a 64-bit multiplication.
+    // The high and low w bits of the 2w-bit product ([rand.eng.philox]/4), for any 0 < w <= digits other than 32
+    // and 64. The product is computed in the narrowest type that holds it: 32 bits for w <= 16, 64 bits for w < 32,
+    // from cuda::mul_hi and a 64-bit multiplication for w < 64, and from half-width pieces of result_type above.
     if constexpr (word_size <= 16)
     {
       const uint32_t __p = static_cast<uint32_t>(__a) * static_cast<uint32_t>(__b);
@@ -488,13 +488,40 @@ private:
       const uint64_t __p = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
       return pair{static_cast<result_type>((__p >> word_size) & max()), static_cast<result_type>(__p & max())};
     }
-    else
+    else if constexpr (word_size < 64)
     {
       // 32 < w < 64: the 128-bit product is (__p_hi, __p_lo)
       const uint64_t __p_hi = ::cuda::mul_hi(static_cast<uint64_t>(__a), static_cast<uint64_t>(__b));
       const uint64_t __p_lo = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
       return pair{static_cast<result_type>(((__p_hi << (64 - word_size)) | (__p_lo >> word_size)) & max()),
                   static_cast<result_type>(__p_lo & max())};
+    }
+    else
+    {
+      // w > 64, result_type is __uint128_t: build the double width product from half-width pieces
+      constexpr size_t __digits    = numeric_limits<result_type>::digits;
+      constexpr size_t __half      = __digits / 2;
+      constexpr result_type __mask = (result_type{1} << __half) - 1;
+      const result_type __a_lo     = __a & __mask;
+      const result_type __a_hi     = __a >> __half;
+      const result_type __b_lo     = __b & __mask;
+      const result_type __b_hi     = __b >> __half;
+      const result_type __ll       = __a_lo * __b_lo;
+      const result_type __lh       = __a_lo * __b_hi;
+      const result_type __hl       = __a_hi * __b_lo;
+      const result_type __hh       = __a_hi * __b_hi;
+      const result_type __cross    = (__ll >> __half) + (__lh & __mask) + (__hl & __mask);
+      const result_type __lo       = (__cross << __half) | (__ll & __mask);
+      const result_type __hi       = __hh + (__lh >> __half) + (__hl >> __half) + (__cross >> __half);
+      if constexpr (word_size == __digits)
+      {
+        return pair{__hi, __lo};
+      }
+      else
+      {
+        return pair{static_cast<result_type>(((__hi << (__digits - word_size)) | (__lo >> word_size)) & max()),
+                    static_cast<result_type>(__lo & max())};
+      }
     }
   }
 

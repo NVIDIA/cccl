@@ -23,6 +23,24 @@
 
 #include "test_macros.h"
 
+#if _CCCL_HAS_INT128()
+using u128 = __uint128_t;
+
+constexpr u128 u128_of(unsigned long long hi, unsigned long long lo)
+{
+  return (static_cast<u128>(hi) << 64) | lo;
+}
+
+constexpr u128 low_bits(int w)
+{
+  return w == 128 ? ~u128{0} : (u128{1} << w) - 1;
+}
+
+constexpr u128 k0 = u128_of(0xD2B74407B1CE6E93ull, 0xBB1E3779B97F4A7Dull);
+constexpr u128 k1 = u128_of(0x9E3779B97F4A7C15ull, 0xF39CC0605CEDC835ull);
+constexpr u128 k2 = u128_of(0xBB67AE8584CAA73Bull, 0x2A9E8B6A8F4A9C21ull);
+#endif // _CCCL_HAS_INT128()
+
 template <class Engine>
 TEST_HOST_DEVICE_FUNC void test_10000th(typename Engine::result_type expected)
 {
@@ -104,6 +122,16 @@ TEST_HOST_DEVICE_FUNC void test()
   // the standard engines are unchanged
   test_10000th<cuda::std::philox4x32>(1955073260u);
   test_10000th<cuda::std::philox4x64>(3409172418970261260ull);
+
+#if _CCCL_HAS_INT128()
+  // __uint128_t words, wider than any native multiplication; the constants are reduced to w bits
+  test_10000th<cuda::std::philox_engine<u128, 128, 2, 10, k0, k1>>(
+    u128_of(0xa63a9085d9b8b6c6ull, 0x49beea8302e97a0eull));
+  test_10000th<
+    cuda::std::
+      philox_engine<u128, 100, 4, 10, k0 & low_bits(100), k1 & low_bits(100), k1 & low_bits(100), k2 & low_bits(100)>>(
+    u128_of(0x00000006c2147e42ull, 0x66b5c641352045a5ull));
+#endif // _CCCL_HAS_INT128()
 
   test_discard_carry();
   test_constexpr();
