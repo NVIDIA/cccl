@@ -20,7 +20,7 @@ enum class block_exchange_op
   scatter_to_blocked,
   scatter_to_striped,
   scatter_to_striped_guarded,
-  scatter_to_striped_flagged
+  scatter_to_striped_flagged,
 };
 
 template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, typename T>

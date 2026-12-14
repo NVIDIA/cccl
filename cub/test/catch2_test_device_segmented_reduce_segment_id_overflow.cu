@@ -28,7 +28,8 @@ struct non_power_of_two_policy_selector
     return cub::SegmentedReducePolicy{
       cub::ReducePassPolicy{threads_per_block, 1, 1, cub::BLOCK_REDUCE_WARP_REDUCTIONS, cub::LOAD_DEFAULT},
       cub::SegmentedReduceWarpReducePolicy{threads_per_block, 32, 1, 1, cub::LOAD_DEFAULT},
-      cub::SegmentedReduceWarpReducePolicy{threads_per_block, 1, 1, 1, cub::LOAD_DEFAULT}};
+      cub::SegmentedReduceWarpReducePolicy{threads_per_block, 1, 1, 1, cub::LOAD_DEFAULT},
+    };
   }
 };
 

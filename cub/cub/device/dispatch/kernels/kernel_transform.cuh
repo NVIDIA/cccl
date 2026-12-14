@@ -672,7 +672,8 @@ struct aligned_unwrapped_ptr<It, true> : ::cuda::device::__aligned_ptr<it_value_
 
   _CCCL_FORCEINLINE _CCCL_HOST_DEVICE_API aligned_unwrapped_ptr(It it, unsigned alignment)
       : ::cuda::device::__aligned_ptr<it_value_t<unwrapped_it>>{
-          ::cuda::device::__make_aligned_ptr(::cuda::__unwrap_iterator_adaptor(it), alignment)}
+          ::cuda::device::__make_aligned_ptr(::cuda::__unwrap_iterator_adaptor(it), alignment),
+        }
       , original{it}
   {}
 };
@@ -1160,7 +1161,13 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       ::cuda::std::uint32_t total_copied = 0;
 
       const auto bulk_copy_tile = ublkcp_bulk_copy_tile_ignore_oob_op<bulk_copy_alignment, tile_padding, Offset>{
-        offset, smem, valid_items, bar, total_copied, tile_size};
+        offset,
+        smem,
+        valid_items,
+        bar,
+        total_copied,
+        tile_size,
+      };
 
       // only elected thread waits, but other threads wait on the barrier fulfilled by the bulk copy later
       _CCCL_PDL_GRID_DEPENDENCY_SYNC();
@@ -1197,7 +1204,12 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         ::cuda::std::uint32_t total_copied = 0;
 
         auto bulk_copy_tile = ublkcp_bulk_copy_tile_op<bulk_copy_alignment, tile_padding, Offset>{
-          offset, smem, tile_size, total_copied, bar};
+          offset,
+          smem,
+          tile_size,
+          total_copied,
+          bar,
+        };
 
         // only elected thread waits, but other threads wait on the barrier fulfilled by the bulk copy later
         _CCCL_PDL_GRID_DEPENDENCY_SYNC();
@@ -1239,7 +1251,14 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       ::cuda::std::uint32_t total_copied = 0;
 
       auto bulk_copy_tile_fallback = ublkcp_bulk_copy_tile_fallback_op<bulk_copy_alignment, tile_padding, Offset>{
-        offset, smem, valid_items, bar, elected, total_copied, tile_size};
+        offset,
+        smem,
+        valid_items,
+        bar,
+        elected,
+        total_copied,
+        tile_size,
+      };
 
       _CCCL_PDL_GRID_DEPENDENCY_SYNC();
       _CCCL_IKET_RANGE_PUSH(BulkCopy);

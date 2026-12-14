@@ -39,7 +39,7 @@ enum Category // NOLINT(cppcoreguidelines-use-enum-class)
   NOT_A_NUMBER,
   SIGNED_INTEGER,
   UNSIGNED_INTEGER,
-  FLOATING_POINT
+  FLOATING_POINT,
 };
 
 namespace detail

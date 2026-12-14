@@ -161,7 +161,8 @@ struct policy_selector_from_hub
         ap_single_tile::VECTOR_LOAD_LENGTH,
         ap_single_tile::BLOCK_ALGORITHM,
         ap_single_tile::LOAD_MODIFIER,
-      }};
+      },
+    };
   }
 };
 } // namespace detail::reduce
@@ -385,8 +386,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceReduce") DispatchRe
     // Temporary storage allocation requirements
     void* allocations[1]             = {};
     const size_t allocation_sizes[1] = {
-      max_blocks * kernel_source.AccumSize() // bytes needed for privatized block
-                                             // reductions
+      max_blocks * kernel_source.AccumSize(), // bytes needed for privatized block
+                                              // reductions
     };
 
     // Alias the temporary allocations from the single storage blob (or
@@ -706,7 +707,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
     // Temporary storage allocation requirements
     void* allocations[1]             = {};
     const size_t allocation_sizes[1] = {
-      max_blocks * kernel_source.AccumSize() // bytes needed for privatized block reductions
+      max_blocks * kernel_source.AccumSize(), // bytes needed for privatized block reductions
     };
 
     // Alias the temporary allocations from the single storage blob (or

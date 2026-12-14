@@ -348,7 +348,12 @@ template <class _Backend, class _Type, class _Cas, class _Sco>
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_compare_exchange<_Backend, __proxy_pointee> __bound_compare_swap{
-    __backend, __ptr_proxy, __exp_proxy, *__exp_proxy, *__des_proxy};
+    __backend,
+    __ptr_proxy,
+    __exp_proxy,
+    *__exp_proxy,
+    *__des_proxy,
+  };
   return ::cuda::std::__cuda_atomic_compare_exchange_order_dispatch(
     __backend, __bound_compare_swap, __success, __failure, __scope, _Cas{}, __proxy_tag{});
 }
@@ -688,7 +693,11 @@ __cuda_atomic_fetch_sub_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_sub<_Backend, __proxy_pointee> __bound_fetch_sub{
-    __backend, __ptr_proxy, __dst_proxy, __op_proxy};
+    __backend,
+    __ptr_proxy,
+    __dst_proxy,
+    __op_proxy,
+  };
   ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_fetch_sub, __order, __scope, __proxy_operand{});
   return __dst;
 }

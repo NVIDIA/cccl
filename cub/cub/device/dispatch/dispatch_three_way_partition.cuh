@@ -83,12 +83,15 @@ struct policy_selector_from_hub
     using active_policy = typename PolicyHub::MaxPolicy::ActivePolicy::ThreeWayPartitionPolicy;
     return ThreeWayPartitionPolicy{
       ThreeWayPartitionAlgorithm::lookback,
-      {active_policy::BLOCK_THREADS,
-       active_policy::ITEMS_PER_THREAD,
-       active_policy::LOAD_ALGORITHM,
-       active_policy::LOAD_MODIFIER,
-       active_policy::SCAN_ALGORITHM,
-       lookback_delay_policy_from_type<typename active_policy::detail::delay_constructor_t>}};
+      {
+        active_policy::BLOCK_THREADS,
+        active_policy::ITEMS_PER_THREAD,
+        active_policy::LOAD_ALGORITHM,
+        active_policy::LOAD_MODIFIER,
+        active_policy::SCAN_ALGORITHM,
+        lookback_delay_policy_from_type<typename active_policy::detail::delay_constructor_t>,
+      },
+    };
   }
 };
 
@@ -209,7 +212,10 @@ struct dispatch_three_way_partition_if
     // and the total number (across all partitions) of items
     OffsetT* tmp_num_selected_out = static_cast<OffsetT*>(allocations[1]);
     streaming_context_t streaming_context{
-      tmp_num_selected_out, (tmp_num_selected_out + num_counters_per_pass), (num_partitions <= 1)};
+      tmp_num_selected_out,
+      (tmp_num_selected_out + num_counters_per_pass),
+      (num_partitions <= 1),
+    };
 
     // Iterate over the partitions until all input is processed
     for (OffsetT partition_idx = 0; partition_idx < num_partitions; partition_idx++)
@@ -387,7 +393,8 @@ struct dispatch_three_way_partition_if
       num_items,
       stream,
       kernel_source,
-      launcher_factory};
+      launcher_factory,
+    };
 
     return CubDebug(max_policy.Invoke(ptx_version, dispatch));
   }
@@ -547,7 +554,10 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   // and the total number (across all partitions) of items
   OffsetT* tmp_num_selected_out = static_cast<OffsetT*>(allocations[1]);
   streaming_context_t streaming_context{
-    tmp_num_selected_out, (tmp_num_selected_out + num_counters_per_pass), (num_partitions <= 1)};
+    tmp_num_selected_out,
+    (tmp_num_selected_out + num_counters_per_pass),
+    (num_partitions <= 1),
+  };
 
   // Iterate over the partitions until all input is processed
   for (OffsetT partition_idx = 0; partition_idx < num_partitions; partition_idx++)

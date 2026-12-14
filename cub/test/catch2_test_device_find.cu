@@ -48,7 +48,7 @@ using offset_types = c2h::type_list<int32_t, int64_t>;
 enum class gen_data_t
 {
   GEN_TYPE_RANDOM, /// Uniform random data generation
-  GEN_TYPE_CONST /// Constant value as input data
+  GEN_TYPE_CONST, /// Constant value as input data
 };
 
 template <typename OffsetT, typename InputIt, typename Predicate>

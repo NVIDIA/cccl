@@ -76,7 +76,7 @@ enum RadixRankAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //! It uses extra space in shared memory to generate warp match masks using `atomicOr()`.
   //! This is faster when there are few matches, but can lead to slowdowns if the number of matching keys among
   //! warp lanes is high. Assumes warp-striped key arrangement and supports count callbacks.
-  RADIX_RANK_MATCH_EARLY_COUNTS_ATOMIC_OR
+  RADIX_RANK_MATCH_EARLY_COUNTS_ATOMIC_OR,
 };
 
 #if _CCCL_HOSTED() && !defined(_CCCL_DOXYGEN_INVOKED)
@@ -907,7 +907,7 @@ public:
 enum WarpMatchAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
 {
   WARP_MATCH_ANY,
-  WARP_MATCH_ATOMIC_OR
+  WARP_MATCH_ATOMIC_OR,
 };
 
 /**

@@ -82,7 +82,9 @@ _CCCL_REQUIRES(__has_forward_traversal<_InputIter1> _CCCL_AND __has_forward_trav
       ::cuda::std::move(__zip_last),
       ::cuda::zip_function{::cuda::std::not_fn(::cuda::std::move(__pred))});
     return pair<_InputIter1, _InputIter2>{
-      ::cuda::std::get<0>(__result.__iterators()), ::cuda::std::get<1>(__result.__iterators())};
+      ::cuda::std::get<0>(__result.__iterators()),
+      ::cuda::std::get<1>(__result.__iterators()),
+    };
   }
   else
   {
@@ -125,7 +127,9 @@ _CCCL_REQUIRES(__has_forward_traversal<_InputIter1> _CCCL_AND __has_forward_trav
       ::cuda::zip_iterator{::cuda::std::move(__last1), ::cuda::std::move(__last2)},
       ::cuda::zip_function{::cuda::std::not_fn(::cuda::std::move(__pred))});
     return pair<_InputIter1, _InputIter2>{
-      ::cuda::std::get<0>(__result.__iterators()), ::cuda::std::get<1>(__result.__iterators())};
+      ::cuda::std::get<0>(__result.__iterators()),
+      ::cuda::std::get<1>(__result.__iterators()),
+    };
   }
   else
   {

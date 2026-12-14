@@ -101,19 +101,23 @@ _CCCL_REQUIRES(__is_cuda_std_duration_v<_ToDuration>)
   {
     using _Ct = common_type_t<typename _ToDuration::rep, typename _FromDuration::rep, intmax_t>;
     return _ToDuration{
-      static_cast<typename _ToDuration::rep>(static_cast<_Ct>(__fd.count()) / static_cast<_Ct>(_CPeriod::den))};
+      static_cast<typename _ToDuration::rep>(static_cast<_Ct>(__fd.count()) / static_cast<_Ct>(_CPeriod::den)),
+    };
   }
   else if constexpr (_CPeriod::num != 1 && _CPeriod::den == 1)
   {
     using _Ct = common_type_t<typename _ToDuration::rep, typename _FromDuration::rep, intmax_t>;
     return _ToDuration{
-      static_cast<typename _ToDuration::rep>(static_cast<_Ct>(__fd.count()) * static_cast<_Ct>(_CPeriod::num))};
+      static_cast<typename _ToDuration::rep>(static_cast<_Ct>(__fd.count()) * static_cast<_Ct>(_CPeriod::num)),
+    };
   }
   else // _CPeriod::num != 1 && _CPeriod::den != 1
   {
     using _Ct = common_type_t<typename _ToDuration::rep, typename _FromDuration::rep, intmax_t>;
-    return _ToDuration{static_cast<typename _ToDuration::rep>(
-      static_cast<_Ct>(__fd.count()) * static_cast<_Ct>(_CPeriod::num) / static_cast<_Ct>(_CPeriod::den))};
+    return _ToDuration{
+      static_cast<typename _ToDuration::rep>(
+        static_cast<_Ct>(__fd.count()) * static_cast<_Ct>(_CPeriod::num) / static_cast<_Ct>(_CPeriod::den)),
+    };
   }
 }
 

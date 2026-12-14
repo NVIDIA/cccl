@@ -332,22 +332,26 @@ struct policy_selector_from_hub
         lp::LOAD_MODIFIER,
         lp::RANK_ALGORITHM,
         lp::SCAN_ALGORITHM,
-        lp::RADIX_BITS},
+        lp::RADIX_BITS,
+      },
       SegmentedSortSubWarpMergeSortPolicy{
         mp::BLOCK_THREADS,
         mp::WARP_THREADS,
         mp::ITEMS_PER_THREAD,
         mp::LOAD_ALGORITHM,
         mp::LOAD_MODIFIER,
-        mp::STORE_ALGORITHM},
+        mp::STORE_ALGORITHM,
+      },
       SegmentedSortSubWarpMergeSortPolicy{
         sp::BLOCK_THREADS,
         sp::WARP_THREADS,
         sp::ITEMS_PER_THREAD,
         sp::LOAD_ALGORITHM,
         sp::LOAD_MODIFIER,
-        sp::STORE_ALGORITHM},
-      ap::PARTITIONING_THRESHOLD};
+        sp::STORE_ALGORITHM,
+      },
+      ap::PARTITIONING_THRESHOLD,
+    };
   }
 };
 
@@ -732,7 +736,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
       kernel_source,
       partition_kernel_source,
       launcher_factory,
-      partition_max_policy};
+      partition_max_policy,
+    };
 
     // Dispatch to chained policy
     return CubDebug(max_policy.Invoke(ptx_version, dispatch));

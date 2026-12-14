@@ -244,26 +244,46 @@ struct ParentViewQueryKernel
     auto& barriers = get_barriers<2>(cuda::warp);
     {
       const coop::generic_group synchronized{
-        cuda::warp, parent, coop::group_by{cuda::std::cw<2>}, coop::barrier_synchronizer{barriers}};
+        cuda::warp,
+        parent,
+        coop::group_by{cuda::std::cw<2>},
+        coop::barrier_synchronizer{barriers},
+      };
       check_parent_view_queries(synchronized, parent);
       check_parent_view_queries(coop::group_view{synchronized}, parent);
       check_parent_view_queries(coop::group_view{cuda::gpu_thread, synchronized}, parent);
 
       using FromView = decltype(coop::generic_group{
-        cuda::warp, parent_view, coop::group_by{cuda::std::cw<2>}, coop::barrier_synchronizer{barriers}});
+        cuda::warp,
+        parent_view,
+        coop::group_by{cuda::std::cw<2>},
+        coop::barrier_synchronizer{barriers},
+      });
       static_assert(cuda::std::is_same_v<cuda::std::remove_cv_t<decltype(synchronized)>, FromView>);
     }
     {
       const coop::generic_group synchronized{
-        cuda::warp, parent_view, coop::group_by{cuda::std::cw<2>}, coop::barrier_synchronizer{barriers}};
+        cuda::warp,
+        parent_view,
+        coop::group_by{cuda::std::cw<2>},
+        coop::barrier_synchronizer{barriers},
+      };
       check_parent_view_queries(synchronized, parent);
       check_parent_view_queries(coop::group_view{synchronized}, parent);
     }
     {
       const coop::generic_group synchronized{
-        cuda::gpu_thread, thread_parent, coop::group_by{cuda::std::cw<64>}, coop::barrier_synchronizer{barriers}};
+        cuda::gpu_thread,
+        thread_parent,
+        coop::group_by{cuda::std::cw<64>},
+        coop::barrier_synchronizer{barriers},
+      };
       using FromParent = decltype(coop::generic_group{
-        cuda::gpu_thread, parent, coop::group_by{cuda::std::cw<64>}, coop::barrier_synchronizer{barriers}});
+        cuda::gpu_thread,
+        parent,
+        coop::group_by{cuda::std::cw<64>},
+        coop::barrier_synchronizer{barriers},
+      });
       static_assert(cuda::std::is_same_v<cuda::std::remove_cv_t<decltype(synchronized)>, FromParent>);
       check_parent_view_queries(synchronized, parent);
       check_parent_view_queries(coop::group_view{synchronized}, parent);
@@ -433,7 +453,9 @@ __device__ void test_nonuniform_group_view(Config config)
 
   // Exercise the conversion from a view while retaining the original group type.
   const coop::group_view<cuda::thread_level, cuda::std::remove_cv_t<decltype(group)>, Threads> converted{
-    cuda::gpu_thread, warps};
+    cuda::gpu_thread,
+    warps,
+  };
 
   check(converted, cuda::gpu_thread, 128);
 }
@@ -537,7 +559,10 @@ struct ViewedParentKernel
 
     // Specialized views must retain their static counts when the parent has unequal counts.
     const coop::virtual_group unequal{
-      cuda::gpu_thread, block, coop::group_as{cuda::std::integer_sequence<int, 32, 96>{}}};
+      cuda::gpu_thread,
+      block,
+      coop::group_as{cuda::std::integer_sequence<int, 32, 96>{}},
+    };
     unequal.dispatch(coop::by_group_rank, [&](const auto& view) {
       test_viewed_parent(unequal, view);
       view.dispatch(coop::by_group_rank, [&](const auto& specialized_view) {

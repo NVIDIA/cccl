@@ -172,7 +172,8 @@ template <typename T>
   const auto device = stream.device();
 
   cuda::__resizable_buffer<T, cuda::mr::device_accessible> d_segment_offsets{
-    ::c2h::make_device_buffer<T>(stream, device, offsets_size, cuda::no_init)};
+    ::c2h::make_device_buffer<T>(stream, device, offsets_size, cuda::no_init),
+  };
   const auto num_offsets = ::c2h::detail::gen_uniform_offsets(
     stream, seed, d_segment_offsets.first(d_segment_offsets.size()), total_elements, min_segment_size, max_segment_size);
 

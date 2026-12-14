@@ -249,7 +249,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin env-based API", "[segmented_reduce]
   stream.sync();
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {1, 6}, {1, std::numeric_limits<int>::max()}, {2, 0}};
+    {1, 6},
+    {1, std::numeric_limits<int>::max()},
+    {2, 0},
+  };
   REQUIRE(d_out == expected);
 }
 
@@ -276,7 +279,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax env-based API", "[segmented_reduce]
   stream.sync();
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {0, 8}, {1, std::numeric_limits<int>::lowest()}, {3, 9}};
+    {0, 8},
+    {1, std::numeric_limits<int>::lowest()},
+    {3, 9},
+  };
   REQUIRE(d_out == expected);
 }
 
@@ -378,7 +384,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin accepts run_to_run determinism requ
   REQUIRE(error == cudaSuccess);
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {1, 6}, {1, std::numeric_limits<int>::max()}, {2, 0}};
+    {1, 6},
+    {1, std::numeric_limits<int>::max()},
+    {2, 0},
+  };
   REQUIRE(d_out == expected);
 }
 
@@ -400,7 +409,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin accepts not_guaranteed determinism 
   REQUIRE(error == cudaSuccess);
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {1, 6}, {1, std::numeric_limits<int>::max()}, {2, 0}};
+    {1, 6},
+    {1, std::numeric_limits<int>::max()},
+    {2, 0},
+  };
   REQUIRE(d_out == expected);
 }
 
@@ -422,7 +434,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax accepts run_to_run determinism requ
   REQUIRE(error == cudaSuccess);
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {0, 8}, {1, std::numeric_limits<int>::lowest()}, {3, 9}};
+    {0, 8},
+    {1, std::numeric_limits<int>::lowest()},
+    {3, 9},
+  };
   REQUIRE(d_out == expected);
 }
 
@@ -444,7 +459,10 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax accepts not_guaranteed determinism 
   REQUIRE(error == cudaSuccess);
 
   const thrust::device_vector<cub::KeyValuePair<int, int>> expected{
-    {0, 8}, {1, std::numeric_limits<int>::lowest()}, {3, 9}};
+    {0, 8},
+    {1, std::numeric_limits<int>::lowest()},
+    {3, 9},
+  };
   REQUIRE(d_out == expected);
 }
 

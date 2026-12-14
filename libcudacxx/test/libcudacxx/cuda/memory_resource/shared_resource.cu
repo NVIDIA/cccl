@@ -217,7 +217,10 @@ TEMPLATE_TEST_CASE_METHOD(test_fixture, "shared_resource", "[container][resource
       this->bytes(42 * sizeof(int));
       const cuda::stream stream{cuda::device_ref{0}};
       cuda::__uninitialized_async_buffer<int, ::cuda::mr::host_accessible> buffer{
-        cuda::mr::shared_resource<TestResource>(cuda::std::in_place_type<TestResource>, 42, this), stream, 42};
+        cuda::mr::shared_resource<TestResource>(cuda::std::in_place_type<TestResource>, 42, this),
+        stream,
+        42,
+      };
       ++expected.object_count;
       ++expected.allocate_async_count;
       CHECK(this->counts == expected);

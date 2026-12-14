@@ -51,35 +51,39 @@ __global__ void sort_keys()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+2.5, 4}, //
-       {-2.5, 0}, //
-       {+1.1, 3}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 1}, //
-       {-0.0, 2}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+2.5, 4}, //
+        {-2.5, 0}, //
+        {+1.1, 3}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+        {+3.7, 5}, //
+      },
+    };
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).Sort(thread_keys[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {-2.5, 0}, //
-       {+0.0, 1}, //
-       {-0.0, 2} //
-     },
-     {
-       // thread 1 expected keys
-       {+1.1, 3}, //
-       {+2.5, 4}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {-2.5, 0}, //
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+      },
+      {
+        // thread 1 expected keys
+        {+1.1, 3}, //
+        {+2.5, 4}, //
+        {+3.7, 5}, //
+      },
+    };
   // example-end keys
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -98,12 +102,14 @@ __global__ void sort_keys_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][1] = //
-    {{
-       {24.2, 1ll << 61} // thread 0 keys
-     },
-     {
-       {42.4, 1ll << 60} // thread 1 keys
-     }};
+    {
+      {
+        {24.2, 1ll << 61}, // thread 0 keys
+      },
+      {
+        {42.4, 1ll << 60}, // thread 1 keys
+      },
+    };
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -126,12 +132,14 @@ __global__ void sort_keys_bits()
   block_radix_sort_t(temp_storage).Sort(thread_keys[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][3] = //
-    {{
-       {42.4, 1ll << 60}, // thread 0 expected keys
-     },
-     {
-       {24.2, 1ll << 61} // thread 1 expected keys
-     }};
+    {
+      {
+        {42.4, 1ll << 60}, // thread 0 expected keys
+      },
+      {
+        {24.2, 1ll << 61}, // thread 1 expected keys
+      },
+    };
   // example-end keys-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -148,35 +156,39 @@ __global__ void sort_keys_descending()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+1.1, 2}, //
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 3}, //
-       {-2.5, 5}, //
-       {+3.7, 0} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+1.1, 2}, //
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+        {+3.7, 0}, //
+      },
+    };
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).SortDescending(thread_keys[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {+3.7, 0}, //
-       {+2.5, 1}, //
-       {+1.1, 2}, //
-     },
-     {
-       // thread 1 expected keys
-       {-0.0, 4}, //
-       {+0.0, 3}, //
-       {-2.5, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {+3.7, 0}, //
+        {+2.5, 1}, //
+        {+1.1, 2}, //
+      },
+      {
+        // thread 1 expected keys
+        {-0.0, 4}, //
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+      },
+    };
   // example-end keys-descending
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -195,12 +207,14 @@ __global__ void sort_keys_descending_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][1] = //
-    {{
-       {42.4, 1ll << 60} // thread 0 keys
-     },
-     {
-       {24.2, 1ll << 61} // thread 1 keys
-     }};
+    {
+      {
+        {42.4, 1ll << 60}, // thread 0 keys
+      },
+      {
+        {24.2, 1ll << 61}, // thread 1 keys
+      },
+    };
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -223,12 +237,14 @@ __global__ void sort_keys_descending_bits()
   block_radix_sort_t(temp_storage).SortDescending(thread_keys[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][3] = //
-    {{
-       {24.2, 1ll << 61}, // thread 0 expected keys
-     },
-     {
-       {42.4, 1ll << 60} // thread 1 expected keys
-     }};
+    {
+      {
+        {24.2, 1ll << 61}, // thread 0 expected keys
+      },
+      {
+        {42.4, 1ll << 60}, // thread 1 expected keys
+      },
+    };
   // example-end keys-descending-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -245,43 +261,51 @@ __global__ void sort_pairs()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+2.5, 4}, //
-       {-2.5, 0}, //
-       {+1.1, 3}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 1}, //
-       {-0.0, 2}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+2.5, 4}, //
+        {-2.5, 0}, //
+        {+1.1, 3}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+        {+3.7, 5}, //
+      },
+    };
 
   int thread_values[2][3] = //
-    {{4, 0, 3}, // thread 0 values
-     {1, 2, 5}}; // thread 1 values
+    {
+      {4, 0, 3}, // thread 0 values
+      {1, 2, 5},
+    }; // thread 1 values
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).Sort(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{});
 
   const custom_t expected_keys[2][3] = //
-    {{
-       // thread 0 expected keys
-       {-2.5, 0}, //
-       {+0.0, 1}, //
-       {-0.0, 2} //
-     },
-     {
-       // thread 1 expected keys
-       {+1.1, 3}, //
-       {+2.5, 4}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {-2.5, 0}, //
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+      },
+      {
+        // thread 1 expected keys
+        {+1.1, 3}, //
+        {+2.5, 4}, //
+        {+3.7, 5}, //
+      },
+    };
 
   const int expected_values[2][3] = //
-    {{0, 1, 2}, // thread 0 expected values
-     {3, 4, 5}}; // thread 1 expected values
+    {
+      {0, 1, 2}, // thread 0 expected values
+      {3, 4, 5},
+    }; // thread 1 expected values
   // example-end pairs
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_keys[threadIdx.x][0]);
@@ -304,16 +328,20 @@ __global__ void sort_pairs_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][1] = //
-    {{
-       {24.2, 1ll << 61} // thread 0 keys
-     },
-     {
-       {42.4, 1ll << 60} // thread 1 keys
-     }};
+    {
+      {
+        {24.2, 1ll << 61}, // thread 0 keys
+      },
+      {
+        {42.4, 1ll << 60}, // thread 1 keys
+      },
+    };
 
   int thread_values[2][1] = //
-    {{1}, // thread 0 values
-     {0}}; // thread 1 values
+    {
+      {1}, // thread 0 values
+      {0},
+    }; // thread 1 values
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -337,16 +365,20 @@ __global__ void sort_pairs_bits()
     .Sort(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_keys[2][3] = //
-    {{
-       {42.4, 1ll << 60}, // thread 0 expected keys
-     },
-     {
-       {24.2, 1ll << 61} // thread 1 expected keys
-     }};
+    {
+      {
+        {42.4, 1ll << 60}, // thread 0 expected keys
+      },
+      {
+        {24.2, 1ll << 61}, // thread 1 expected keys
+      },
+    };
 
   const int expected_values[2][1] = //
-    {{0}, // thread 0 values
-     {1}}; // thread 1 values
+    {
+      {0}, // thread 0 values
+      {1},
+    }; // thread 1 values
   // example-end pairs-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_keys[threadIdx.x][0]);
@@ -364,43 +396,51 @@ __global__ void sort_pairs_descending()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+1.1, 2}, //
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 3}, //
-       {-2.5, 5}, //
-       {+3.7, 0} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+1.1, 2}, //
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+        {+3.7, 0}, //
+      },
+    };
 
   int thread_values[2][3] = //
-    {{2, 1, 4}, // thread 0 values
-     {3, 5, 0}}; // thread 1 values
+    {
+      {2, 1, 4}, // thread 0 values
+      {3, 5, 0},
+    }; // thread 1 values
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).SortDescending(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{});
 
   const custom_t expected_keys[2][3] = //
-    {{
-       // thread 0 expected keys
-       {+3.7, 0}, //
-       {+2.5, 1}, //
-       {+1.1, 2}, //
-     },
-     {
-       // thread 1 expected keys
-       {-0.0, 4}, //
-       {+0.0, 3}, //
-       {-2.5, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {+3.7, 0}, //
+        {+2.5, 1}, //
+        {+1.1, 2}, //
+      },
+      {
+        // thread 1 expected keys
+        {-0.0, 4}, //
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+      },
+    };
 
   const int expected_values[2][3] = //
-    {{0, 1, 2}, // thread 0 expected values
-     {4, 3, 5}}; // thread 1 expected values
+    {
+      {0, 1, 2}, // thread 0 expected values
+      {4, 3, 5},
+    }; // thread 1 expected values
   // example-end pairs-descending
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_keys[threadIdx.x][0]);
@@ -423,16 +463,20 @@ __global__ void sort_pairs_descending_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][1] = //
-    {{
-       {42.4, 1ll << 60} // thread 0 keys
-     },
-     {
-       {24.2, 1ll << 61} // thread 1 keys
-     }};
+    {
+      {
+        {42.4, 1ll << 60}, // thread 0 keys
+      },
+      {
+        {24.2, 1ll << 61}, // thread 1 keys
+      },
+    };
 
   int thread_values[2][1] = //
-    {{1}, // thread 0 values
-     {0}}; // thread 1 values
+    {
+      {1}, // thread 0 values
+      {0},
+    }; // thread 1 values
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -456,16 +500,20 @@ __global__ void sort_pairs_descending_bits()
     .SortDescending(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][3] = //
-    {{
-       {24.2, 1ll << 61}, // thread 0 expected keys
-     },
-     {
-       {42.4, 1ll << 60} // thread 1 expected keys
-     }};
+    {
+      {
+        {24.2, 1ll << 61}, // thread 0 expected keys
+      },
+      {
+        {42.4, 1ll << 60}, // thread 1 expected keys
+      },
+    };
 
   const int expected_values[2][1] = //
-    {{0}, // thread 0 expected values
-     {1}}; // thread 1 expected values
+    {
+      {0}, // thread 0 expected values
+      {1},
+    }; // thread 1 expected values
   // example-end pairs-descending-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -483,35 +531,39 @@ __global__ void sort_keys_blocked_to_striped()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+2.5, 4}, //
-       {-2.5, 0}, //
-       {+1.1, 3}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 1}, //
-       {-0.0, 2}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+2.5, 4}, //
+        {-2.5, 0}, //
+        {+1.1, 3}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+        {+3.7, 5}, //
+      },
+    };
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).SortBlockedToStriped(thread_keys[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {-2.5, 0}, //
-       {-0.0, 2}, //
-       {+2.5, 4} //
-     },
-     {
-       // thread 1 expected keys
-       {+0.0, 1}, //
-       {+1.1, 3}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {-2.5, 0}, //
+        {-0.0, 2}, //
+        {+2.5, 4}, //
+      },
+      {
+        // thread 1 expected keys
+        {+0.0, 1}, //
+        {+1.1, 3}, //
+        {+3.7, 5}, //
+      },
+    };
   // example-end keys-striped
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -530,12 +582,18 @@ __global__ void sort_keys_blocked_to_striped_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][2] = //
-    {{// thread 0 keys
-      {24.2, 1ll << 62},
-      {42.4, 1ll << 61}},
-     {// thread 1 keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 59}}};
+    {
+      {
+        // thread 0 keys
+        {24.2, 1ll << 62},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 59},
+      },
+    };
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -562,12 +620,18 @@ __global__ void sort_keys_blocked_to_striped_bits()
   block_radix_sort_t(temp_storage).SortBlockedToStriped(thread_keys[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][3] = //
-    {{// thread 0 expected keys
-      {24.2, 1ll << 59},
-      {42.4, 1ll << 61}},
-     {// thread 1 expected keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 62}}};
+    {
+      {
+        // thread 0 expected keys
+        {24.2, 1ll << 59},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 expected keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 62},
+      },
+    };
   // example-end keys-striped-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -585,44 +649,52 @@ __global__ void sort_pairs_blocked_to_striped()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+2.5, 4}, //
-       {-2.5, 0}, //
-       {+1.1, 3}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 1}, //
-       {-0.0, 2}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+2.5, 4}, //
+        {-2.5, 0}, //
+        {+1.1, 3}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 1}, //
+        {-0.0, 2}, //
+        {+3.7, 5}, //
+      },
+    };
 
   int thread_values[2][3] = //
-    {{4, 0, 3}, // thread 0 values
-     {1, 2, 5}}; // thread 1 values
+    {
+      {4, 0, 3}, // thread 0 values
+      {1, 2, 5},
+    }; // thread 1 values
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage)
     .SortBlockedToStriped(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {-2.5, 0}, //
-       {-0.0, 2}, //
-       {+2.5, 4} //
-     },
-     {
-       // thread 1 expected keys
-       {+0.0, 1}, //
-       {+1.1, 3}, //
-       {+3.7, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {-2.5, 0}, //
+        {-0.0, 2}, //
+        {+2.5, 4}, //
+      },
+      {
+        // thread 1 expected keys
+        {+0.0, 1}, //
+        {+1.1, 3}, //
+        {+3.7, 5}, //
+      },
+    };
 
   const int expected_values[2][3] = //
-    {{0, 2, 4}, // thread 0 values
-     {1, 3, 5}}; // thread 1 values
+    {
+      {0, 2, 4}, // thread 0 values
+      {1, 3, 5},
+    }; // thread 1 values
   // example-end pairs-striped
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -645,16 +717,24 @@ __global__ void sort_pairs_blocked_to_striped_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][2] = //
-    {{// thread 0 keys
-      {24.2, 1ll << 62},
-      {42.4, 1ll << 61}},
-     {// thread 1 keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 59}}};
+    {
+      {
+        // thread 0 keys
+        {24.2, 1ll << 62},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 59},
+      },
+    };
 
   int thread_values[2][2] = //
-    {{3, 2}, // thread 0 values
-     {1, 0}}; // thread 1 values
+    {
+      {3, 2}, // thread 0 values
+      {1, 0},
+    }; // thread 1 values
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -682,16 +762,24 @@ __global__ void sort_pairs_blocked_to_striped_bits()
     .SortBlockedToStriped(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][3] = //
-    {{// thread 0 expected keys
-      {24.2, 1ll << 59},
-      {42.4, 1ll << 61}},
-     {// thread 1 expected keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 62}}};
+    {
+      {
+        // thread 0 expected keys
+        {24.2, 1ll << 59},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 expected keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 62},
+      },
+    };
 
   const int expected_values[2][2] = //
-    {{0, 2}, // thread 0 values
-     {1, 3}}; // thread 1 values
+    {
+      {0, 2}, // thread 0 values
+      {1, 3},
+    }; // thread 1 values
   // example-end pairs-striped-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -712,35 +800,39 @@ __global__ void sort_keys_descending_blocked_to_striped()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+1.1, 2}, //
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 3}, //
-       {-2.5, 5}, //
-       {+3.7, 0} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+1.1, 2}, //
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+        {+3.7, 0}, //
+      },
+    };
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage).SortDescendingBlockedToStriped(thread_keys[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {+3.7, 0}, //
-       {+1.1, 2}, //
-       {+0.0, 3} //
-     },
-     {
-       // thread 1 expected keys
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-       {-2.5, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {+3.7, 0}, //
+        {+1.1, 2}, //
+        {+0.0, 3}, //
+      },
+      {
+        // thread 1 expected keys
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+        {-2.5, 5}, //
+      },
+    };
   // example-end keys-striped-descending
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -759,12 +851,18 @@ __global__ void sort_keys_descending_blocked_to_striped_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][2] = //
-    {{// thread 0 keys
-      {24.2, 1ll << 62},
-      {42.4, 1ll << 61}},
-     {// thread 1 keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 59}}};
+    {
+      {
+        // thread 0 keys
+        {24.2, 1ll << 62},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 59},
+      },
+    };
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -792,16 +890,18 @@ __global__ void sort_keys_descending_blocked_to_striped_bits()
     .SortDescendingBlockedToStriped(thread_keys[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][2] = //
-    {{
-       // thread 0 expected keys
-       {24.2, 1ll << 62}, //
-       {42.4, 1ll << 60} //
-     },
-     {
-       // thread 1 expected keys
-       {42.4, 1ll << 61}, //
-       {24.2, 1ll << 59} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {24.2, 1ll << 62}, //
+        {42.4, 1ll << 60}, //
+      },
+      {
+        // thread 1 expected keys
+        {42.4, 1ll << 61}, //
+        {24.2, 1ll << 59}, //
+      },
+    };
   // example-end keys-striped-descending-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -819,44 +919,52 @@ __global__ void sort_pairs_descending_blocked_to_striped()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][3] = //
-    {{
-       // thread 0 keys
-       {+1.1, 2}, //
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-     },
-     {
-       // thread 1 keys
-       {+0.0, 3}, //
-       {-2.5, 5}, //
-       {+3.7, 0} //
-     }};
+    {
+      {
+        // thread 0 keys
+        {+1.1, 2}, //
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+      },
+      {
+        // thread 1 keys
+        {+0.0, 3}, //
+        {-2.5, 5}, //
+        {+3.7, 0}, //
+      },
+    };
 
   int thread_values[2][3] = //
-    {{2, 1, 4}, // thread 0 values
-     {3, 5, 0}}; // thread 1 values
+    {
+      {2, 1, 4}, // thread 0 values
+      {3, 5, 0},
+    }; // thread 1 values
 
   // Collectively sort the keys
   block_radix_sort_t(temp_storage)
     .SortDescendingBlockedToStriped(thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{});
 
   const custom_t expected_output[2][3] = //
-    {{
-       // thread 0 expected keys
-       {+3.7, 0}, //
-       {+1.1, 2}, //
-       {+0.0, 3} //
-     },
-     {
-       // thread 1 expected keys
-       {+2.5, 1}, //
-       {-0.0, 4}, //
-       {-2.5, 5} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {+3.7, 0}, //
+        {+1.1, 2}, //
+        {+0.0, 3}, //
+      },
+      {
+        // thread 1 expected keys
+        {+2.5, 1}, //
+        {-0.0, 4}, //
+        {-2.5, 5}, //
+      },
+    };
 
   const int expected_values[2][3] = //
-    {{0, 2, 3}, // thread 0 values
-     {1, 4, 5}}; // thread 1 values
+    {
+      {0, 2, 3}, // thread 0 values
+      {1, 4, 5},
+    }; // thread 1 values
   // example-end pairs-striped-descending
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
@@ -879,16 +987,24 @@ __global__ void sort_pairs_descending_blocked_to_striped_bits()
 
   // Obtain a segment of consecutive items that are blocked across threads
   custom_t thread_keys[2][2] = //
-    {{// thread 0 keys
-      {24.2, 1ll << 62},
-      {42.4, 1ll << 61}},
-     {// thread 1 keys
-      {42.4, 1ll << 60},
-      {24.2, 1ll << 59}}};
+    {
+      {
+        // thread 0 keys
+        {24.2, 1ll << 62},
+        {42.4, 1ll << 61},
+      },
+      {
+        // thread 1 keys
+        {42.4, 1ll << 60},
+        {24.2, 1ll << 59},
+      },
+    };
 
   int thread_values[2][2] = //
-    {{3, 2}, // thread 0 values
-     {1, 0}}; // thread 1 values
+    {
+      {3, 2}, // thread 0 values
+      {1, 0},
+    }; // thread 1 values
 
   constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
   constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
@@ -917,20 +1033,24 @@ __global__ void sort_pairs_descending_blocked_to_striped_bits()
       thread_keys[threadIdx.x], thread_values[threadIdx.x], decomposer_t{}, begin_bit, end_bit);
 
   const custom_t expected_output[2][2] = //
-    {{
-       // thread 0 expected keys
-       {24.2, 1ll << 62}, //
-       {42.4, 1ll << 60} //
-     },
-     {
-       // thread 1 expected keys
-       {42.4, 1ll << 61}, //
-       {24.2, 1ll << 59} //
-     }};
+    {
+      {
+        // thread 0 expected keys
+        {24.2, 1ll << 62}, //
+        {42.4, 1ll << 60}, //
+      },
+      {
+        // thread 1 expected keys
+        {42.4, 1ll << 61}, //
+        {24.2, 1ll << 59}, //
+      },
+    };
 
   const int expected_values[2][2] = //
-    {{3, 1}, // thread 0 values
-     {2, 0}}; // thread 1 values
+    {
+      {3, 1}, // thread 0 values
+      {2, 0},
+    }; // thread 1 values
   // example-end pairs-striped-descending-bits
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);

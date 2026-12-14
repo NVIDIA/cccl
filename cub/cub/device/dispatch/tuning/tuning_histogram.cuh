@@ -81,7 +81,7 @@ namespace detail::histogram
 enum class primitive_sample
 {
   no,
-  yes
+  yes,
 };
 
 // TODO(bgruber): drop in CCCL 4.0
@@ -91,14 +91,14 @@ enum class sample_size
   _2,
   _4,
   _8,
-  unknown
+  unknown,
 };
 
 // TODO(bgruber): drop in CCCL 4.0
 enum class counter_size
 {
   _4,
-  unknown
+  unknown,
 };
 
 // TODO(bgruber): drop in CCCL 4.0
@@ -409,7 +409,8 @@ struct policy_selector_from_types
       NumChannels,
       NumActiveChannels,
       IsEven,
-      classify_type<SampleT>};
+      classify_type<SampleT>,
+    };
     return policies(cc);
   }
 };

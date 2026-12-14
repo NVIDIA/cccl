@@ -81,7 +81,10 @@ struct __execution_policy_base : env<__unwrap_reference_t<_Envs>...>
     if constexpr (sizeof...(_Envs) == 2)
     {
       return __execution_policy_base<_Policy, _Env, _Envs...>{
-        ::cuda::std::forward<_Env>(__env), this->__env0_, this->__env1_};
+        ::cuda::std::forward<_Env>(__env),
+        this->__env0_,
+        this->__env1_,
+      };
     }
     else
     {
@@ -108,19 +111,25 @@ struct __execution_policy_base : env<__unwrap_reference_t<_Envs>...>
       static_assert(!is_const_v<_Env>, "A memory resource must be passed by non-const reference");
       if constexpr (!is_lvalue_reference_v<_Env> && !::cuda::mr::__is_resource_ref<remove_cvref_t<_Env>>)
       { // The user passed a prvalue, which indicates we should own the resource
-        return __with(prop{::cuda::mr::get_memory_resource,
-                           ::cuda::mr::any_resource<> {
-                             ::cuda::std::forward<_Env>(__env)
-                           }},
-                      ::cuda::std::index_sequence_for<_Envs...>());
+        return __with(
+          prop{
+            ::cuda::mr::get_memory_resource,
+            ::cuda::mr::any_resource<>{
+              ::cuda::std::forward<_Env>(__env),
+            },
+          },
+          ::cuda::std::index_sequence_for<_Envs...>());
       }
       else
       {
-        return __with(prop{::cuda::mr::get_memory_resource,
-                           ::cuda::mr::resource_ref<> {
-                             __env
-                           }},
-                      ::cuda::std::index_sequence_for<_Envs...>());
+        return __with(
+          prop{
+            ::cuda::mr::get_memory_resource,
+            ::cuda::mr::resource_ref<>{
+              __env,
+            },
+          },
+          ::cuda::std::index_sequence_for<_Envs...>());
       }
     }
     else
@@ -146,11 +155,14 @@ struct __execution_policy_base : env<__unwrap_reference_t<_Envs>...>
       static_assert(!is_const_v<_Value>, "A memory resource must be passed by non-const reference");
       if constexpr (!is_lvalue_reference_v<_Value> && !::cuda::mr::__is_resource_ref<remove_cvref_t<_Value>>)
       { // The user passed a prvalue, which indicates we should own the resource
-        return __with(prop{__tag,
-                           ::cuda::mr::any_resource<> {
-                             ::cuda::std::forward<_Value>(__value)
-                           }},
-                      ::cuda::std::index_sequence_for<_Envs...>());
+        return __with(
+          prop{
+            __tag,
+            ::cuda::mr::any_resource<>{
+              ::cuda::std::forward<_Value>(__value),
+            },
+          },
+          ::cuda::std::index_sequence_for<_Envs...>());
       }
       else
       {

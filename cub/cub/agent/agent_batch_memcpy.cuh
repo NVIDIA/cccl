@@ -382,7 +382,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void write_item(OutputIt buffer_dst, OffsetT 
 enum class prefer_power_of_two_bits_option
 {
   no,
-  yes
+  yes,
 };
 
 /**

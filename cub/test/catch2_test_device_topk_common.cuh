@@ -163,7 +163,10 @@ struct cluster_tuning_selector
       cluster.bits_per_pass = BitsPerPass;
     }
     return cub::detail::batched_topk::topk_policy{
-      cub::detail::batched_topk::topk_algorithm::cluster, cub::detail::batched_topk::make_baseline_policy(), cluster};
+      cub::detail::batched_topk::topk_algorithm::cluster,
+      cub::detail::batched_topk::make_baseline_policy(),
+      cluster,
+    };
   }
 };
 

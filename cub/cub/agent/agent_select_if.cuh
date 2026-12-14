@@ -238,7 +238,7 @@ struct AgentSelectIf
     USE_SELECT_OP,
     USE_SELECT_FLAGS,
     USE_DISCONTINUITY,
-    USE_STENCIL_WITH_OP
+    USE_STENCIL_WITH_OP,
   };
 
   static constexpr ::cuda::std::int32_t BLOCK_THREADS    = AgentSelectIfPolicyT::BLOCK_THREADS;

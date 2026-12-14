@@ -35,7 +35,7 @@ enum class hash_algorithm
   xxhash_64,
   murmurhash3_32,
   murmurhash3_x86_128,
-  murmurhash3_x64_128
+  murmurhash3_x64_128,
 };
 
 //! @brief A hash function class specialized for different hash algorithms.

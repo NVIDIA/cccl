@@ -136,14 +136,17 @@ struct policy_selector
     const auto scan_transposed_blockstore =
       large_values ? BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED : BLOCK_STORE_WARP_TRANSPOSE;
 
-    return SegmentedScanPolicy{SegmentedScanBlockPolicy{
-      block_scaled.threads_per_block,
-      block_scaled.items_per_thread,
-      scan_transposed_blockload,
-      LOAD_DEFAULT,
-      scan_transposed_blockstore,
-      BLOCK_SCAN_WARP_SCANS,
-      max_segments_per_block}};
+    return SegmentedScanPolicy{
+      SegmentedScanBlockPolicy{
+        block_scaled.threads_per_block,
+        block_scaled.items_per_thread,
+        scan_transposed_blockload,
+        LOAD_DEFAULT,
+        scan_transposed_blockstore,
+        BLOCK_SCAN_WARP_SCANS,
+        max_segments_per_block,
+      },
+    };
   }
 };
 

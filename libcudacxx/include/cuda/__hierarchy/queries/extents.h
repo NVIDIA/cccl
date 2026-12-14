@@ -187,7 +187,10 @@ struct __extents_query_native<thread_level, block_level>
   [[nodiscard]] _CCCL_DEVICE_API static ::cuda::std::dims<3, _Tp> __call() noexcept
   {
     return ::cuda::std::dims<3, _Tp>{
-      static_cast<_Tp>(blockDim.x), static_cast<_Tp>(blockDim.y), static_cast<_Tp>(blockDim.z)};
+      static_cast<_Tp>(blockDim.x),
+      static_cast<_Tp>(blockDim.y),
+      static_cast<_Tp>(blockDim.z),
+    };
   }
 };
 
@@ -221,7 +224,10 @@ struct __extents_query_native<block_level, grid_level>
   [[nodiscard]] _CCCL_DEVICE_API static ::cuda::std::dims<3, _Tp> __call() noexcept
   {
     return ::cuda::std::dims<3, _Tp>{
-      static_cast<_Tp>(gridDim.x), static_cast<_Tp>(gridDim.y), static_cast<_Tp>(gridDim.z)};
+      static_cast<_Tp>(gridDim.x),
+      static_cast<_Tp>(gridDim.y),
+      static_cast<_Tp>(gridDim.z),
+    };
   }
 };
 

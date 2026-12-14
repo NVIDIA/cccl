@@ -1151,7 +1151,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> any_resource<_DstProperties...>
 {
   return any_resource<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>>(::cuda::std::move(__src))};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>>(::cuda::std::move(__src)),
+  };
 }
 
 //! @overload
@@ -1160,7 +1162,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> any_synchronous_resource<_DstProperties...>
 {
   return any_synchronous_resource<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>>(::cuda::std::move(__src))};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>>(::cuda::std::move(__src)),
+  };
 }
 
 //! @overload
@@ -1169,7 +1173,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> resource_ref<_DstProperties...>
 {
   return resource_ref<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>&>(*__src)};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iasync_resource<_DstProperties...>&>(*__src),
+  };
 }
 
 //! @overload
@@ -1178,7 +1184,9 @@ template <class... _DstProperties, class... _SrcProperties>
   -> synchronous_resource_ref<_DstProperties...>
 {
   return synchronous_resource_ref<_DstProperties...>{
-    __from_base_tag{}, ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>&>(*__src)};
+    __from_base_tag{},
+    ::cuda::__dynamic_any_cast<__iresource<_DstProperties...>&>(*__src),
+  };
 }
 
 _CCCL_END_NAMESPACE_CUDA_MR

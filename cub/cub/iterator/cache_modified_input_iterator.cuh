@@ -236,7 +236,8 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE auto try_make_cache_modified_iterator(It
   if constexpr (THRUST_NS_QUALIFIER::is_contiguous_iterator_v<Iterator>)
   {
     return CacheModifiedInputIterator<LoadModifier, it_value_t<Iterator>, it_difference_t<Iterator>>{
-      ::cuda::std::to_address(it)};
+      ::cuda::std::to_address(it),
+    };
   }
   else
   {

@@ -303,13 +303,17 @@ struct partition_policy_selector
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::PartitionPolicy
   {
-    return {cub::PartitionAlgorithm::lookback,
-            {static_cast<int>(BlockThreads),
-             10,
-             cub::BLOCK_LOAD_DIRECT,
-             cub::LOAD_DEFAULT,
-             cub::BLOCK_SCAN_WARP_SCANS,
-             cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450}}};
+    return {
+      cub::PartitionAlgorithm::lookback,
+      {
+        static_cast<int>(BlockThreads),
+        10,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450},
+      },
+    };
   }
 };
 
@@ -318,13 +322,17 @@ struct three_way_partition_policy_selector
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ThreeWayPartitionPolicy
   {
-    return {cub::ThreeWayPartitionAlgorithm::lookback,
-            {static_cast<int>(BlockThreads),
-             10,
-             cub::BLOCK_LOAD_DIRECT,
-             cub::LOAD_DEFAULT,
-             cub::BLOCK_SCAN_WARP_SCANS,
-             cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450}}};
+    return {
+      cub::ThreeWayPartitionAlgorithm::lookback,
+      {
+        static_cast<int>(BlockThreads),
+        10,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450},
+      },
+    };
   }
 };
 

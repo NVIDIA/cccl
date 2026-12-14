@@ -79,7 +79,7 @@ struct RleNonTrivialRunsLookbackPolicy
 //! The algorithm used by the non-trivial-runs policy.
 enum class RleNonTrivialRunsAlgorithm
 {
-  lookback
+  lookback,
 };
 
 #if _CCCL_HOSTED()
@@ -464,7 +464,8 @@ private:
       true,
       BLOCK_SCAN_WARP_SCANS,
       _CUB::detail::default_reduce_by_key_delay_constructor_policy(
-        delay_ctor_key_size, sizeof(int), key_is_primitive || key_is_trivially_copyable, true)};
+        delay_ctor_key_size, sizeof(int), key_is_primitive || key_is_trivially_copyable, true),
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
@@ -488,7 +489,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 244, 600}};
+            {LookbackDelayAlgorithm::no_delay, 244, 600},
+          };
         }
         if (key_size == 4)
         {
@@ -500,7 +502,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 1272, 775}};
+            {LookbackDelayAlgorithm::no_delay, 1272, 775},
+          };
         }
         // 8-byte keys: no sm107 win (float64's search winner regressed during verification), fall through
         if (key_size == 16)
@@ -513,7 +516,8 @@ private:
             LOAD_CA,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 652, 530}};
+            {LookbackDelayAlgorithm::no_delay, 652, 530},
+          };
         }
       }
       // no tuning found, fall through to the SM100 tunings
@@ -533,7 +537,8 @@ private:
             LOAD_CA,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::exponential_backoff, 64, 315}};
+            {LookbackDelayAlgorithm::exponential_backoff, 64, 315},
+          };
         }
         if (key_size == 2)
         {
@@ -545,7 +550,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::exponential_backon, 116, 340}};
+            {LookbackDelayAlgorithm::exponential_backon, 116, 340},
+          };
         }
         if (key_size == 4)
         {
@@ -557,7 +563,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::exponential_backoff, 252, 470}};
+            {LookbackDelayAlgorithm::exponential_backoff, 252, 470},
+          };
         }
         if (key_size == 8 && key_type != type_t::float64) // fall back to SM90 for double
         {
@@ -569,7 +576,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::exponential_backoff, 28, 520}};
+            {LookbackDelayAlgorithm::exponential_backoff, 28, 520},
+          };
         }
       }
 
@@ -589,7 +597,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 385}};
+            {LookbackDelayAlgorithm::no_delay, 0, 385},
+          };
         }
         if (key_is_primitive && key_size == 2)
         {
@@ -600,7 +609,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 675}};
+            {LookbackDelayAlgorithm::no_delay, 0, 675},
+          };
         }
         if (key_is_primitive && key_size == 4)
         {
@@ -611,7 +621,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 695}};
+            {LookbackDelayAlgorithm::no_delay, 0, 695},
+          };
         }
         if (key_is_primitive && key_size == 8)
         {
@@ -622,7 +633,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 840}};
+            {LookbackDelayAlgorithm::no_delay, 0, 840},
+          };
         }
         if (key_type == type_t::int128 || key_type == type_t::uint128)
         {
@@ -633,7 +645,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::fixed_delay, 484, 1150}};
+            {LookbackDelayAlgorithm::fixed_delay, 484, 1150},
+          };
         }
       }
 
@@ -660,7 +673,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 630}};
+            {LookbackDelayAlgorithm::no_delay, 0, 630},
+          };
         }
         if (key_is_primitive && key_size == 2)
         {
@@ -671,7 +685,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 1015}};
+            {LookbackDelayAlgorithm::no_delay, 0, 1015},
+          };
         }
         if (key_is_primitive && key_size == 4)
         {
@@ -682,7 +697,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 915}};
+            {LookbackDelayAlgorithm::no_delay, 0, 915},
+          };
         }
         if (key_is_primitive && key_size == 8)
         {
@@ -693,7 +709,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 1065}};
+            {LookbackDelayAlgorithm::no_delay, 0, 1065},
+          };
         }
         if (key_type == type_t::int128 || key_type == type_t::uint128)
         {
@@ -704,7 +721,8 @@ private:
             LOAD_DEFAULT,
             false,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 1050}};
+            {LookbackDelayAlgorithm::no_delay, 0, 1050},
+          };
         }
       }
       // no tuning for SM80, use a default policy
@@ -739,7 +757,8 @@ struct policy_selector_from_types
       classify_type<KeyT>,
       is_primitive_v<LengthT>,
       is_primitive_v<KeyT>,
-      ::cuda::is_trivially_copyable_v<KeyT>};
+      ::cuda::is_trivially_copyable_v<KeyT>,
+    };
     return selector(cc);
   }
 };

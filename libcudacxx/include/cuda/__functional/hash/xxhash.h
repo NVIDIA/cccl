@@ -157,7 +157,11 @@ private:
     if constexpr (_Holder::__num_chunks > 0)
     {
       ::cuda::std::array<::cuda::std::uint32_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (::cuda::std::uint32_t __chunk = 0; __chunk < _Holder::__num_chunks; ++__chunk)
       {
@@ -214,7 +218,11 @@ private:
     {
       const auto __limit = __size - 16;
       ::cuda::std::array<::cuda::std::uint32_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (; __offset <= __limit; __offset += 16)
       {
@@ -370,7 +378,11 @@ private:
     {
       const auto __limit = __size - 32;
       ::cuda::std::array<::cuda::std::uint64_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (; __offset <= __limit; __offset += 32)
       {

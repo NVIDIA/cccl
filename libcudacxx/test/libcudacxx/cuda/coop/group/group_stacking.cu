@@ -43,7 +43,11 @@ struct TestKernel1
     const auto rank         = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::generic_group group1{
-      cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<16>}, coop::lane_synchronizer{}};
+      cuda::gpu_thread,
+      parent_group,
+      coop::group_by{cuda::std::cw<16>},
+      coop::lane_synchronizer{},
+    };
     test_group_membership(group1, 16, rank % 16);
     REQUIRE_DEVICE(group1.count(parent_group) == 2);
     REQUIRE_DEVICE(group1.rank(parent_group) == rank / 16);
@@ -51,7 +55,11 @@ struct TestKernel1
     group1.sync(coop::aligned);
 
     const coop::generic_group group2{
-      cuda::gpu_thread, group1, coop::group_as{cuda::std::array{8, 8}}, coop::lane_synchronizer{}};
+      cuda::gpu_thread,
+      group1,
+      coop::group_as{cuda::std::array{8, 8}},
+      coop::lane_synchronizer{},
+    };
     test_group_membership(group2, 8, rank % 8);
     REQUIRE_DEVICE(group2.count(group1) == 2);
     REQUIRE_DEVICE(group2.rank(group1) == (rank % 16) / 8);
@@ -67,7 +75,11 @@ struct TestKernel1
 
     constexpr unsigned unit_counts[]{16, 8, 4, 4};
     const coop::generic_group group4{
-      cuda::gpu_thread, parent_group, coop::group_as{unit_counts} | coop::group_by{4}, coop::lane_synchronizer{}};
+      cuda::gpu_thread,
+      parent_group,
+      coop::group_as{unit_counts} | coop::group_by{4},
+      coop::lane_synchronizer{},
+    };
     test_group_membership(group4, 4, rank % 4);
     REQUIRE_DEVICE(group4.count(parent_group) == 8);
     REQUIRE_DEVICE(group4.rank(parent_group) == rank / 4);
@@ -104,20 +116,32 @@ struct TestKernel2
     auto& barriers = get_barriers<4>(cuda::block);
 
     const coop::generic_group group1{
-      cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<32>}, coop::barrier_synchronizer{barriers}};
+      cuda::gpu_thread,
+      parent_group,
+      coop::group_by{cuda::std::cw<32>},
+      coop::barrier_synchronizer{barriers},
+    };
     test_group_membership(group1, 32, rank % 32);
     REQUIRE_DEVICE(group1.count(parent_group) == 4);
     REQUIRE_DEVICE(group1.rank(parent_group) == rank / 32);
 
     const coop::generic_group group2{
-      cuda::gpu_thread, group1, coop::group_as{cuda::std::array{16, 16}}, coop::lane_synchronizer{}};
+      cuda::gpu_thread,
+      group1,
+      coop::group_as{cuda::std::array{16, 16}},
+      coop::lane_synchronizer{},
+    };
     check_arrive_wait<false>(group2);
     test_group_membership(group2, 16, rank % 16);
     REQUIRE_DEVICE(group2.count(group1) == 2);
     REQUIRE_DEVICE(group2.rank(group1) == (rank % 32) / 16);
 
     const coop::generic_group group3{
-      cuda::gpu_thread, group2, coop::group_by{cuda::std::cw<8>}, coop::level_synchronizer{}};
+      cuda::gpu_thread,
+      group2,
+      coop::group_by{cuda::std::cw<8>},
+      coop::level_synchronizer{},
+    };
     test_group_membership(group3, 8, rank % 8);
     REQUIRE_DEVICE(group3.count(group2) == 2);
     REQUIRE_DEVICE(group3.rank(group2) == (rank % 16) / 8);
@@ -145,7 +169,11 @@ struct TestKernel3
     auto& barriers1 = get_barriers<2, 0>(cuda::block);
 
     const coop::generic_group group1{
-      cuda::warp, parent_group, coop::group_by{cuda::std::cw<16>}, coop::barrier_synchronizer{barriers1}};
+      cuda::warp,
+      parent_group,
+      coop::group_by{cuda::std::cw<16>},
+      coop::barrier_synchronizer{barriers1},
+    };
     REQUIRE_DEVICE(cuda::warp.count(group1) == 16);
     REQUIRE_DEVICE(cuda::warp.rank(group1) == rank % 16);
     REQUIRE_DEVICE(group1.count(parent_group) == 2);
@@ -158,7 +186,8 @@ struct TestKernel3
       cuda::warp,
       group1,
       coop::group_by{cuda::std::cw<8>},
-      coop::barrier_synchronizer{(group1.rank(parent_group) == 0) ? barriers2a : barriers2b}};
+      coop::barrier_synchronizer{(group1.rank(parent_group) == 0) ? barriers2a : barriers2b},
+    };
     REQUIRE_DEVICE(cuda::warp.count(group2) == 8);
     REQUIRE_DEVICE(cuda::warp.rank(group2) == rank % 8);
     REQUIRE_DEVICE(group2.count(group1) == 2);

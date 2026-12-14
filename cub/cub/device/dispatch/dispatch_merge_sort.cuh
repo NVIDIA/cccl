@@ -259,7 +259,11 @@ public:
 
     void* allocations[4]             = {nullptr, nullptr, nullptr, nullptr};
     const size_t allocation_sizes[4] = {
-      merge_partitions_size, temporary_keys_storage_size, temporary_values_storage_size, virtual_shared_memory_size};
+      merge_partitions_size,
+      temporary_keys_storage_size,
+      temporary_values_storage_size,
+      virtual_shared_memory_size,
+    };
 
     if (const auto error =
           CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
@@ -549,7 +553,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     void* allocations[4]             = {nullptr, nullptr, nullptr, nullptr};
     const size_t allocation_sizes[4] = {
-      merge_partitions_size, temporary_keys_storage_size, temporary_values_storage_size, virtual_shared_memory_size};
+      merge_partitions_size,
+      temporary_keys_storage_size,
+      temporary_values_storage_size,
+      virtual_shared_memory_size,
+    };
 
     if (const auto error =
           CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))

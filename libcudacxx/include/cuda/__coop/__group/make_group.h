@@ -84,7 +84,11 @@ _CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hier
   if (__mapping_result.is_valid())
   {
     return ::cuda::std::optional<_Group>{
-      ::cuda::std::in_place, __private_tag{}, __mapping_result, __synchronizer_instance};
+      ::cuda::std::in_place,
+      __private_tag{},
+      __mapping_result,
+      __synchronizer_instance,
+    };
   }
   return {};
 }
@@ -117,7 +121,11 @@ _CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hier
   if (__mapping_result.is_valid())
   {
     return ::cuda::std::optional<_Group>{
-      ::cuda::std::in_place, __private_tag{}, __mapping_result, __synchronizer_instance};
+      ::cuda::std::in_place,
+      __private_tag{},
+      __mapping_result,
+      __synchronizer_instance,
+    };
   }
   return {};
 }

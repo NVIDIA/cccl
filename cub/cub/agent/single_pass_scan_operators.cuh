@@ -118,7 +118,7 @@ enum class MemoryOrder
   // Uses relaxed loads when reading a tile's status and relaxed stores when updating a tile's status
   relaxed,
   // Uses load acquire when reading a tile's status and store release when updating a tile's status
-  acquire_release
+  acquire_release,
 };
 
 _CCCL_IKET_CREATE_PUSH_POP_RANGE(Delay);
@@ -568,7 +568,8 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE cudaError_t tile_state_allocation_size(
     // bytes needed for partials
     num_tile_states * bytes_per_payload,
     // bytes needed for inclusives
-    num_tile_states * bytes_per_payload};
+    num_tile_states * bytes_per_payload,
+  };
   // Set the necessary size of the blob
   temp_storage_bytes   = 0;
   void* allocations[3] = {};
@@ -590,7 +591,8 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE cudaError_t tile_state_init(
     // bytes needed for partials
     num_tile_states * bytes_per_payload,
     // bytes needed for inclusives
-    num_tile_states * bytes_per_payload};
+    num_tile_states * bytes_per_payload,
+  };
 
   // Set the necessary size of the blob
   return _CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes);

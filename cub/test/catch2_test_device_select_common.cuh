@@ -89,5 +89,8 @@ index_to_expected_partition_op<SelectedItT, RejectedItT> make_index_to_expected_
   SelectedItT expected_selected_it, RejectedItT expected_rejected_it, std::int64_t expected_num_selected)
 {
   return index_to_expected_partition_op<SelectedItT, RejectedItT>{
-    expected_selected_it, expected_rejected_it, expected_num_selected};
+    expected_selected_it,
+    expected_rejected_it,
+    expected_num_selected,
+  };
 }

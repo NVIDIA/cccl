@@ -712,7 +712,7 @@ CUB_TEST("DeviceHistogram::HistogramRange levels/samples aliasing", "[histogram_
     5,  5,  5, // bin 2
     7,  7,  7,  7, // bin 3
     9,  9,  9,  9,  9, // bin 4
-    11, 11, 11, 11, 11, 11 // bin 5
+    11, 11, 11, 11, 11, 11, // bin 5
   };
 
   auto d_histogram = c2h::device_vector<int>(num_levels - 1);
@@ -969,7 +969,8 @@ CUB_TEST("DeviceHistogram::HistogramEven bfloat16 bin calculation regression", "
     __float2bfloat16(4.0f), // bin 50
     __float2bfloat16(7.96875f), // bin 99 (last bin)
     __float2bfloat16(8.0f), // out of range (== upper_level)
-    __float2bfloat16(-1.0f)}; // out of range
+    __float2bfloat16(-1.0f),
+  }; // out of range
 
   auto h_histogram_ref = c2h::host_vector<int>(num_levels - 1, 0);
   h_histogram_ref[0]   = 1;

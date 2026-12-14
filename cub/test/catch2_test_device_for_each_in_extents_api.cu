@@ -56,7 +56,7 @@ CUB_TEST("Device ForEachInExtents", "[ForEachInExtents][device]", CUB_SMALL)
                                                                           3 * 2 * 2};
   const thrust::host_vector<data_t>      expected = {{0, 0, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 1},
                                                {1, 0, 0}, {1, 0, 1}, {1, 1, 0}, {1, 1, 1},
-                                               {2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1}};
+                                               {2, 0, 0}, {2, 0, 1}, {2, 1, 0}, {2, 1, 1},};
 
   cub::DeviceFor::ForEachInExtents(extents, [=] __device__ (int idx, int x, int y, int z) {
     d_output1_raw[idx] = {x, y, z};

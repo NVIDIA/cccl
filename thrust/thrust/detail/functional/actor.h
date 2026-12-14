@@ -194,19 +194,23 @@ _CCCL_API auto make_actor(actor<Eval> x) -> actor<Eval>
 template <typename Eval, typename SubExpr>
 _CCCL_API auto compose(Eval e, const SubExpr& subexpr)
   -> decltype(actor<composite<operator_adaptor<Eval>, decltype(make_actor(subexpr))>>{
-    {{::cuda::std::move(e)}, make_actor(subexpr)}})
+    {{::cuda::std::move(e)}, make_actor(subexpr)},
+  })
 {
   return actor<composite<operator_adaptor<Eval>, decltype(make_actor(subexpr))>>{
-    {{::cuda::std::move(e)}, make_actor(subexpr)}};
+    {{::cuda::std::move(e)}, make_actor(subexpr)},
+  };
 }
 
 template <typename Eval, typename SubExpr1, typename SubExpr2>
 _CCCL_API auto compose(Eval e, const SubExpr1& subexpr1, const SubExpr2& subexpr2)
   -> decltype(actor<composite<operator_adaptor<Eval>, decltype(make_actor(subexpr1)), decltype(make_actor(subexpr2))>>{
-    {{::cuda::std::move(e)}, make_actor(subexpr1), make_actor(subexpr2)}})
+    {{::cuda::std::move(e)}, make_actor(subexpr1), make_actor(subexpr2)},
+  })
 {
   return actor<composite<operator_adaptor<Eval>, decltype(make_actor(subexpr1)), decltype(make_actor(subexpr2))>>{
-    {{::cuda::std::move(e)}, make_actor(subexpr1), make_actor(subexpr2)}};
+    {{::cuda::std::move(e)}, make_actor(subexpr1), make_actor(subexpr2)},
+  };
 }
 } // namespace detail::functional
 THRUST_NAMESPACE_END

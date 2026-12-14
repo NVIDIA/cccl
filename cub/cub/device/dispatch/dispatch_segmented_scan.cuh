@@ -49,7 +49,7 @@ namespace detail::segmented_scan
 {
 enum class worker
 {
-  block
+  block,
 };
 
 template <typename PolicySelector,

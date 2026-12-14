@@ -51,7 +51,7 @@ CUB_NAMESPACE_BEGIN
 enum class CopyAlg
 {
   Memcpy,
-  Copy
+  Copy,
 };
 
 namespace detail::batch_memcpy
@@ -347,7 +347,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     // Memory for the scan tile states of the prefix sum over the number of thread block's
     // assigned up to and including a certain block-level buffer
     MEM_BLEV_BLOCK_SCAN_STATE,
-    MEM_NUM_ALLOCATIONS
+    MEM_NUM_ALLOCATIONS,
   };
 
   constexpr BlockOffsetT init_kernel_threads = 128U;

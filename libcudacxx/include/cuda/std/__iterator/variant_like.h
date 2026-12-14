@@ -59,7 +59,7 @@ enum class __variant_like_state : unsigned char
 {
   __nothing,
   __holds_first,
-  __holds_second
+  __holds_second,
 };
 
 struct __construct_first

@@ -166,8 +166,10 @@ private:
       {
         _CCCL_HOST_DEVICE_API constexpr auto operator()() const
         {
-          return policy_t{active_policy.baseline.worker_per_segment_policies[Index],
-                          active_policy.baseline.multi_worker_per_segment_policy};
+          return policy_t{
+            active_policy.baseline.worker_per_segment_policies[Index],
+            active_policy.baseline.multi_worker_per_segment_policy,
+          };
         }
       };
       using candidate_agent_t  = agent_batched_topk_worker_per_segment<policy_getter_17, AgentParamsT...>;
@@ -220,8 +222,10 @@ public:
                 "cub::DeviceBatchedTopK: no baseline worker policy covers the statically-known maximum segment size "
                 "within the shared-memory limit. Reduce the maximum segment size encoded in the segment-size argument "
                 "annotation (larger segments are served by the SM 9.0+ cluster backend).");
-  static constexpr policy_t policy = {active_policy.baseline.worker_per_segment_policies[selected_index],
-                                      active_policy.baseline.multi_worker_per_segment_policy};
+  static constexpr policy_t policy = {
+    active_policy.baseline.worker_per_segment_policies[selected_index],
+    active_policy.baseline.multi_worker_per_segment_policy,
+  };
 
   struct policy_getter_17 // TODO(bgruber): drop this in C++20 and pass policy directly
   {
@@ -645,7 +649,8 @@ _CCCL_LAUNCH_BOUNDS(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void device_batched
       d_key_segments_out_it,
       d_value_segments_out_it,
       segment_id,
-      valid_items});
+      valid_items,
+    });
   _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
 }
 } // namespace detail::batched_topk

@@ -187,9 +187,17 @@ struct TestKernel
     test_cooperative_algorithm(coop::this_cluster{config});
 
     test_cooperative_algorithm(coop::generic_group{
-      cuda::gpu_thread, coop::this_block{config}, coop::group_by{cuda::std::cw<2>}, coop::lane_synchronizer{}});
+      cuda::gpu_thread,
+      coop::this_block{config},
+      coop::group_by{cuda::std::cw<2>},
+      coop::lane_synchronizer{},
+    });
     test_cooperative_algorithm(coop::generic_group{
-      cuda::gpu_thread, coop::this_block{config}, coop::group_by{cuda::std::cw<2>}, coop::lane_synchronizer{}});
+      cuda::gpu_thread,
+      coop::this_block{config},
+      coop::group_by{cuda::std::cw<2>},
+      coop::lane_synchronizer{},
+    });
   }
 };
 

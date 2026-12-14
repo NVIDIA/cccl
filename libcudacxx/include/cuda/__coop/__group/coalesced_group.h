@@ -59,8 +59,10 @@ public:
   _CCCL_DEVICE_API __coalesced_mapping_result()
       : __lane_mask_{::cuda::device::lane_mask::all_active()}
       , __unit_count_{static_cast<::cuda::std::uint32_t>(::cuda::std::popcount(__lane_mask_.value()))}
-      , __unit_rank_{static_cast<::cuda::std::uint32_t>(
-          ::cuda::std::popcount((__lane_mask_ & ::cuda::device::lane_mask::all_less()).value()))}
+      , __unit_rank_{
+          static_cast<::cuda::std::uint32_t>(
+            ::cuda::std::popcount((__lane_mask_ & ::cuda::device::lane_mask::all_less()).value())),
+        }
   {}
 
   [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_group_count()

@@ -408,12 +408,15 @@ struct policy_selector_from_hub
     using active_policy = typename PolicyHub::MaxPolicy::ActivePolicy::SelectIfPolicyT;
     return SelectPolicy{
       SelectAlgorithm::lookback,
-      {active_policy::BLOCK_THREADS,
-       active_policy::ITEMS_PER_THREAD,
-       active_policy::LOAD_ALGORITHM,
-       active_policy::LOAD_MODIFIER,
-       active_policy::SCAN_ALGORITHM,
-       lookback_delay_policy_from_type<typename active_policy::detail::delay_constructor_t>}};
+      {
+        active_policy::BLOCK_THREADS,
+        active_policy::ITEMS_PER_THREAD,
+        active_policy::LOAD_ALGORITHM,
+        active_policy::LOAD_MODIFIER,
+        active_policy::SCAN_ALGORITHM,
+        lookback_delay_policy_from_type<typename active_policy::detail::delay_constructor_t>,
+      },
+    };
   }
 };
 } // namespace detail::select
@@ -684,7 +687,11 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect/DevicePartit
       // and the total number (across all partitions) of items
       num_total_items_t* tmp_num_selected_out = reinterpret_cast<num_total_items_t*>(allocations[2]);
       streaming_context_t streaming_context{
-        tmp_num_selected_out, (tmp_num_selected_out + 1), num_items, (num_partitions <= 1)};
+        tmp_num_selected_out,
+        (tmp_num_selected_out + 1),
+        num_items,
+        (num_partitions <= 1),
+      };
 
       // Iterate over the partitions until all input is processed
       for (OffsetT partition_idx = 0; partition_idx < num_partitions; partition_idx++)
@@ -977,7 +984,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_policy(
 
   OffsetT* tmp_num_selected_out = reinterpret_cast<OffsetT*>(allocations[2]);
   streaming_context_t streaming_context{
-    tmp_num_selected_out, (tmp_num_selected_out + 1), num_items, (num_partitions <= 1)};
+    tmp_num_selected_out,
+    (tmp_num_selected_out + 1),
+    num_items,
+    (num_partitions <= 1),
+  };
 
   for (OffsetT partition_idx = 0; partition_idx < num_partitions; partition_idx++)
   {

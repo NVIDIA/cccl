@@ -51,7 +51,7 @@ enum class TransformAlgorithm
   prefetch, //!< Uses a transform kernel that relies on prefetching the memory of all contiguous iterators.
   vectorized, //!< Uses a transform kernel that uses load and store vectorization.
   ldgsts, //!< Uses a transform kernel that relies on cp.async/LDGSTS to stage data into shared memory.
-  ublkcp //!< Uses a transform kernel that relies on cp.async.bulk/UBLKCP to stage data into shared memory.
+  ublkcp, //!< Uses a transform kernel that relies on cp.async.bulk/UBLKCP to stage data into shared memory.
 };
 
 #if _CCCL_HOSTED()
@@ -365,7 +365,10 @@ tuned_vectorized_policy(::cuda::compute_capability cc, int store_size, bool fill
     if (cc >= ::cuda::compute_capability{9, 0})
     {
       return TransformVectorizedPolicy{
-        store_size > 4 ? 128 : 256, 16, (::cuda::std::max) (8 / store_size, 1) /* 64-bit instructions */};
+        store_size > 4 ? 128 : 256,
+        16,
+        (::cuda::std::max) (8 / store_size, 1),
+        /* 64-bit instructions */};
     }
     // manually tuned fill on A100
     if (cc >= ::cuda::compute_capability{8, 0})
@@ -651,7 +654,8 @@ struct policy_selector_from_types<RequiresStableAddress,
       RequiresStableAddress,
       DenseOutput,
       {_CUB::detail::make_iterator_info<RandomAccessIteratorsIn>()...},
-      _CUB::detail::make_iterator_info<RandomAccessIteratorOut>()};
+      _CUB::detail::make_iterator_info<RandomAccessIteratorOut>(),
+    };
     return policies(cc);
   }
 };

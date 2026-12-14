@@ -95,11 +95,19 @@ struct TestKernel
 
     // Generic groups with static and dynamic subgroup sizes.
     const coop::generic_group parent{
-      cuda::gpu_thread, warp, coop::group_by{cuda::std::cw<8>}, coop::lane_synchronizer{}};
+      cuda::gpu_thread,
+      warp,
+      coop::group_by{cuda::std::cw<8>},
+      coop::lane_synchronizer{},
+    };
     test_group_and_views(parent, warp);
     {
       const coop::generic_group group{
-        cuda::gpu_thread, warp, coop::group_by{units_per_group}, coop::lane_synchronizer{}};
+        cuda::gpu_thread,
+        warp,
+        coop::group_by{units_per_group},
+        coop::lane_synchronizer{},
+      };
       test_group_and_views(group, warp);
     }
 
@@ -113,7 +121,11 @@ struct TestKernel
     {
       const coop::group_view parent_view{parent};
       const coop::generic_group child{
-        cuda::gpu_thread, parent_view, coop::group_by{cuda::std::cw<2>}, coop::lane_synchronizer{}};
+        cuda::gpu_thread,
+        parent_view,
+        coop::group_by{cuda::std::cw<2>},
+        coop::lane_synchronizer{},
+      };
       test_group_and_views(child, parent);
     }
   }

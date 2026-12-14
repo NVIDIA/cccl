@@ -47,7 +47,7 @@ enum class __driver_error_source
   __driver_load,
   __entry_point_lookup,
   __driver_init,
-  __api_call
+  __api_call,
 };
 
 struct __driver_status
@@ -163,10 +163,12 @@ __driver_api_status(__driver_status __status, const char*) noexcept
   if (__fn == nullptr)
   {
     return {nullptr,
-            {::CUDA_ERROR_NOT_INITIALIZED,
-             __driver_error_source::__driver_load,
-             __fn_name,
-             "Failed to get cuGetProcAddress from libcuda.so.1"}};
+            {
+              ::CUDA_ERROR_NOT_INITIALIZED,
+              __driver_error_source::__driver_load,
+              __fn_name,
+              "Failed to get cuGetProcAddress from libcuda.so.1",
+            }};
   }
 #    endif // ^^^ !_CCCL_OS(WINDOWS) ^^^
 
@@ -237,22 +239,32 @@ __get_driver_entry_point_no_init(const char* __name, int __major = 12, int __min
 
   if (__status == ::CUDA_ERROR_INVALID_VALUE)
   {
-    return {nullptr,
-            {::CUDA_ERROR_INVALID_VALUE,
-             __driver_error_source::__entry_point_lookup,
-             __name,
-             "Driver version is too low to use this API"}};
+    return {
+      nullptr,
+      {
+        ::CUDA_ERROR_INVALID_VALUE,
+        __driver_error_source::__entry_point_lookup,
+        __name,
+        "Driver version is too low to use this API",
+      },
+    };
   }
   if (__result == ::CU_GET_PROC_ADDRESS_VERSION_NOT_SUFFICIENT)
   {
-    return {nullptr,
-            {::CUDA_ERROR_NOT_SUPPORTED,
-             __driver_error_source::__entry_point_lookup,
-             __name,
-             "Driver does not support this API"}};
+    return {
+      nullptr,
+      {
+        ::CUDA_ERROR_NOT_SUPPORTED,
+        __driver_error_source::__entry_point_lookup,
+        __name,
+        "Driver does not support this API",
+      },
+    };
   }
-  return {nullptr,
-          {::CUDA_ERROR_UNKNOWN, __driver_error_source::__entry_point_lookup, __name, "Failed to access driver API"}};
+  return {
+    nullptr,
+    {::CUDA_ERROR_UNKNOWN, __driver_error_source::__entry_point_lookup, __name, "Failed to access driver API"},
+  };
 }
 
 [[nodiscard]] _CCCL_HOST_API inline const char* __getErrorStringNoThrow(::cudaError_t __error) noexcept
@@ -279,7 +291,11 @@ __get_driver_entry_point_no_init(const char* __name, int __major = 12, int __min
     if (__status.__source_ == __driver_error_source::__api_call)
     {
       return {
-        __status.__status_, __driver_error_source::__driver_init, __symbol_name, "Failed to initialize CUDA Driver"};
+        __status.__status_,
+        __driver_error_source::__driver_init,
+        __symbol_name,
+        "Failed to initialize CUDA Driver",
+      };
     }
     return __status;
   }

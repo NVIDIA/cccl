@@ -277,9 +277,11 @@ __device__ void test_group_by_after_binary_partition(Config config, Width width)
   }
 
   // Lanes 0, 8, 16, and 24 form one child with unit ranks 0, 1, 2, and 3.
-  const auto every_eighth = coop::binary_partition{[](const auto& prev) {
-    return prev.unit_rank() % 8 == 0;
-  }};
+  const auto every_eighth = coop::binary_partition{
+    [](const auto& prev) {
+      return prev.unit_rank() % 8 == 0;
+    },
+  };
   const auto split = (every_eighth | coop::group_by{width}).map(cuda::gpu_thread, parent, ThreadsInWarpMappingResult{});
   REQUIRE_DEVICE(split.is_valid());
   REQUIRE_DEVICE(split.group_count() == 8);

@@ -528,7 +528,8 @@ CUB_TEST("DeviceScan reusable lookback batches handle exact boundaries",
   const auto unbounded_count = cuda::args::deferred{count_ptr};
   const auto bounded_count =
     cuda::args::deferred<const large_count_t*, cuda::args::static_bounds<large_count_t{0}, (8 * batch_items) + 17>>{
-      count_ptr};
+      count_ptr,
+    };
   const auto query_storage = [&](auto count) {
     size_t bytes = 0;
     REQUIRE(
@@ -976,13 +977,17 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size accepts run_to_run and g
   };
 
   const auto run_to_run = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::run_to_run), cuda::execution::tune(tuning)};
+    cuda::execution::require(cuda::execution::determinism::run_to_run),
+    cuda::execution::tune(tuning),
+  };
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, run_to_run));
   REQUIRE(check_exact());
 
   thrust::fill(output.begin(), output.end(), scan_value_t{-1});
   const auto gpu_to_gpu = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu), cuda::execution::tune(tuning)};
+    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
+    cuda::execution::tune(tuning),
+  };
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, gpu_to_gpu));
   REQUIRE(check_exact());
 }
@@ -1008,8 +1013,8 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size is bitwise reproducible 
   const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
   const auto env   = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::run_to_run),
-    cuda::execution::tune(
-      small_batch_policy_selector<float, float, float, cuda::std::plus<>, configured_batch_tiles>{})};
+    cuda::execution::tune(small_batch_policy_selector<float, float, float, cuda::std::plus<>, configured_batch_tiles>{}),
+  };
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, env));
   for (int i = 0; i < 3; ++i)

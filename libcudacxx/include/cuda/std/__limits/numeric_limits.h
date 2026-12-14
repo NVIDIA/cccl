@@ -75,7 +75,7 @@ enum float_round_style // NOLINT(cppcoreguidelines-use-enum-class,readability-en
   round_toward_zero         = 0,
   round_to_nearest          = 1,
   round_toward_infinity     = 2,
-  round_toward_neg_infinity = 3
+  round_toward_neg_infinity = 3,
 };
 
 // NOLINTNEXTLINE(readability-enum-initial-value)
@@ -83,7 +83,7 @@ enum _CCCL_DEPRECATED_IN_CXX23 float_denorm_style // NOLINT(cppcoreguidelines-us
 {
   denorm_indeterminate = -1,
   denorm_absent        = 0,
-  denorm_present       = 1
+  denorm_present       = 1,
 };
 
 enum class __numeric_limits_type

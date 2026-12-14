@@ -121,7 +121,9 @@ struct local_to_global_op
   operator()(KeyValuePair<PerPartitionOffsetT, AccumT> partition_aggregate)
   {
     return KeyValuePair<GlobalOffsetT, AccumT>{
-      current_partition_offset + static_cast<GlobalOffsetT>(partition_aggregate.key), partition_aggregate.value};
+      current_partition_offset + static_cast<GlobalOffsetT>(partition_aggregate.key),
+      partition_aggregate.value,
+    };
   }
 };
 
@@ -165,10 +167,12 @@ struct local_to_global_minmax_op
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE detail::argminmax_accum_t<T, GlobalOffsetT>
   operator()(const detail::argminmax_accum_t<T, PerPartitionOffsetT>& p) const
   {
-    return {p.min_value,
-            p.max_value,
-            current_partition_offset + static_cast<GlobalOffsetT>(p.min_index),
-            current_partition_offset + static_cast<GlobalOffsetT>(p.max_index)};
+    return {
+      p.min_value,
+      p.max_value,
+      current_partition_offset + static_cast<GlobalOffsetT>(p.min_index),
+      current_partition_offset + static_cast<GlobalOffsetT>(p.max_index),
+    };
   }
 };
 
@@ -247,7 +251,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
   // Reduction operator that enables accumulating per-partition results to a global reduction result
   auto accumulating_out_op =
     accumulating_transform_output_op<GlobalAccumT, PromoteToGlobalOpT, ReductionOpT, ResultOutIteratorT>{
-      true, is_single_partition, nullptr, nullptr, d_result_out, promote_op, reduce_op};
+      true,
+      is_single_partition,
+      nullptr,
+      nullptr,
+      d_result_out,
+      promote_op,
+      reduce_op,
+    };
 
   // Query temporary storage requirements for per-partition reduction
   void* allocations[2]       = {nullptr, nullptr};

@@ -2071,7 +2071,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     decomposer,
     kernel_source,
     launcher_factory,
-    description};
+    description,
+  };
 
   return _CUB::detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) {
     return impl.invoke(policy_getter);

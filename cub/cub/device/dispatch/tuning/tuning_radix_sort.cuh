@@ -62,7 +62,7 @@ enum class RadixSortAlgorithm
   onesweep = 1,
   // Internal alias of multi_pass, so we can still use it for old architectures. Spelled by value, since
   // `= multi_pass` would itself trigger the deprecation warning.
-  __deprecated_multi_pass = 0
+  __deprecated_multi_pass = 0,
 };
 
 #if _CCCL_HOSTED()
@@ -357,7 +357,8 @@ _CCCL_HOST_DEVICE_API constexpr auto make_reg_scaled_radix_sort_onesweep_policy(
     rank_algorithm,
     scan_algorithm,
     rank_private_partitions,
-    radix_bits};
+    radix_bits,
+  };
 }
 
 _CCCL_HOST_DEVICE_API constexpr auto make_reg_scaled_radix_sort_downsweep_policy(
@@ -379,7 +380,8 @@ _CCCL_HOST_DEVICE_API constexpr auto make_reg_scaled_radix_sort_downsweep_policy
     load_modifier,
     rank_algorithm,
     scan_algorithm,
-    radix_bits};
+    radix_bits,
+  };
 }
 
 _CCCL_HOST_DEVICE_API constexpr auto make_reg_scaled_radix_sort_upsweep_policy(
@@ -1092,7 +1094,8 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_downsweep_policy(DownsweepPolicy)
     DownsweepPolicy::LOAD_MODIFIER,
     DownsweepPolicy::RANK_ALGORITHM,
     DownsweepPolicy::SCAN_ALGORITHM,
-    DownsweepPolicy::RADIX_BITS};
+    DownsweepPolicy::RADIX_BITS,
+  };
 };
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the radix sort dispatcher after publishing the tuning API
@@ -1103,7 +1106,11 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
 
   using hist_pol       = typename active_policy::HistogramPolicy;
   const auto histogram = RadixSortHistogramPolicy{
-    hist_pol::BLOCK_THREADS, hist_pol::ITEMS_PER_THREAD, hist_pol::NUM_PARTS, hist_pol::RADIX_BITS};
+    hist_pol::BLOCK_THREADS,
+    hist_pol::ITEMS_PER_THREAD,
+    hist_pol::NUM_PARTS,
+    hist_pol::RADIX_BITS,
+  };
 
   using exc_sum_pol        = typename active_policy::ExclusiveSumPolicy;
   const auto exclusive_sum = RadixSortExclusiveSumPolicy{exc_sum_pol::BLOCK_THREADS, exc_sum_pol::RADIX_BITS};
@@ -1116,7 +1123,8 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
     one_pol::RANK_ALGORITHM,
     one_pol::SCAN_ALGORITHM,
     one_pol::RANK_NUM_PARTS,
-    one_pol::RADIX_BITS};
+    one_pol::RADIX_BITS,
+  };
 
   using scan_pol  = typename active_policy::ScanPolicy;
   const auto scan = ScanPolicy{
@@ -1128,8 +1136,10 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
       scan_pol::LOAD_MODIFIER,
       scan_pol::STORE_ALGORITHM,
       scan_pol::SCAN_ALGORITHM,
-      lookback_delay_policy_from_type<typename scan_pol::detail::delay_constructor_t>},
-    {}};
+      lookback_delay_policy_from_type<typename scan_pol::detail::delay_constructor_t>,
+    },
+    {},
+  };
 
   const auto downsweep = _CUB::detail::radix_sort::convert_downsweep_policy(typename active_policy::DownsweepPolicy{});
   const auto alt_downsweep =
@@ -1141,7 +1151,11 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
 
   using alt_up_pol       = typename active_policy::AltUpsweepPolicy;
   const auto alt_upsweep = RadixSortUpsweepPolicy{
-    alt_up_pol::BLOCK_THREADS, alt_up_pol::ITEMS_PER_THREAD, alt_up_pol::LOAD_MODIFIER, alt_up_pol::RADIX_BITS};
+    alt_up_pol::BLOCK_THREADS,
+    alt_up_pol::ITEMS_PER_THREAD,
+    alt_up_pol::LOAD_MODIFIER,
+    alt_up_pol::RADIX_BITS,
+  };
 
   const auto single_tile =
     _CUB::detail::radix_sort::convert_downsweep_policy(typename active_policy::SingleTilePolicy{});
@@ -1156,7 +1170,8 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> RadixSortPolicy
     alt_downsweep,
     upsweep,
     alt_upsweep,
-    single_tile};
+    single_tile,
+  };
 }
 
 // TODO(bgruber): remove in CCCL 4.0 when we drop the radix sort dispatcher after publishing the tuning API
@@ -2017,7 +2032,8 @@ struct policy_selector
       alt_downsweep,
       upsweep,
       alt_upsweep,
-      single_tile};
+      single_tile,
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto
@@ -2089,7 +2105,17 @@ struct policy_selector
       single_tile_radix_bits);
 
     return RadixSortPolicy{
-      algorithm, histogram, exclusive_sum, onesweep, scan, downsweep, alt_downsweep, upsweep, alt_upsweep, single_tile};
+      algorithm,
+      histogram,
+      exclusive_sum,
+      onesweep,
+      scan,
+      downsweep,
+      alt_downsweep,
+      upsweep,
+      alt_upsweep,
+      single_tile,
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> RadixSortPolicy
@@ -2132,7 +2158,11 @@ struct policy_selector
       const bool offset_64bit          = offset_size == 8;
 
       const auto histogram = RadixSortHistogramPolicy{
-        128, 16, _CUB::detail::radix_sort::__scale_num_parts(1, key_size), onesweep_radix_bits};
+        128,
+        16,
+        _CUB::detail::radix_sort::__scale_num_parts(1, key_size),
+        onesweep_radix_bits,
+      };
 
       const auto exclusive_sum = RadixSortExclusiveSumPolicy{256, onesweep_radix_bits};
 
@@ -2201,7 +2231,8 @@ struct policy_selector
         alt_downsweep,
         upsweep,
         alt_upsweep,
-        single_tile};
+        single_tile,
+      };
     }
 
     if (cc >= ::cuda::compute_capability{7, 5})
@@ -2272,13 +2303,18 @@ struct policy_selector
         alt_radix_bits);
 
       const auto upsweep = RadixSortUpsweepPolicy{
-        downsweep.threads_per_block, downsweep.items_per_thread, downsweep.load_modifier, downsweep.radix_bits};
+        downsweep.threads_per_block,
+        downsweep.items_per_thread,
+        downsweep.load_modifier,
+        downsweep.radix_bits,
+      };
 
       const auto alt_upsweep = RadixSortUpsweepPolicy{
         alt_downsweep.threads_per_block,
         alt_downsweep.items_per_thread,
         alt_downsweep.load_modifier,
-        alt_downsweep.radix_bits};
+        alt_downsweep.radix_bits,
+      };
 
       const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
         256,
@@ -2300,7 +2336,8 @@ struct policy_selector
         alt_downsweep,
         upsweep,
         alt_upsweep,
-        single_tile};
+        single_tile,
+      };
     }
 
     if (cc >= ::cuda::compute_capability{6, 1})
@@ -2382,7 +2419,8 @@ struct policy_selector
         alt_downsweep,
         upsweep,
         alt_upsweep,
-        single_tile};
+        single_tile,
+      };
     }
 
     if (cc >= ::cuda::compute_capability{6, 0})
@@ -2440,13 +2478,18 @@ struct policy_selector
         primary_radix_bits - 1);
 
       const auto upsweep = RadixSortUpsweepPolicy{
-        downsweep.threads_per_block, downsweep.items_per_thread, downsweep.load_modifier, downsweep.radix_bits};
+        downsweep.threads_per_block,
+        downsweep.items_per_thread,
+        downsweep.load_modifier,
+        downsweep.radix_bits,
+      };
 
       const auto alt_upsweep = RadixSortUpsweepPolicy{
         alt_downsweep.threads_per_block,
         alt_downsweep.items_per_thread,
         alt_downsweep.load_modifier,
-        alt_downsweep.radix_bits};
+        alt_downsweep.radix_bits,
+      };
 
       const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
         256,
@@ -2468,7 +2511,8 @@ struct policy_selector
         alt_downsweep,
         upsweep,
         alt_upsweep,
-        single_tile};
+        single_tile,
+      };
     }
 
     // SM50
@@ -2522,13 +2566,18 @@ struct policy_selector
       primary_radix_bits - 1);
 
     const auto upsweep = RadixSortUpsweepPolicy{
-      downsweep.threads_per_block, downsweep.items_per_thread, downsweep.load_modifier, downsweep.radix_bits};
+      downsweep.threads_per_block,
+      downsweep.items_per_thread,
+      downsweep.load_modifier,
+      downsweep.radix_bits,
+    };
 
     const auto alt_upsweep = RadixSortUpsweepPolicy{
       alt_downsweep.threads_per_block,
       alt_downsweep.items_per_thread,
       alt_downsweep.load_modifier,
-      alt_downsweep.radix_bits};
+      alt_downsweep.radix_bits,
+    };
 
     const auto single_tile = _CUB::detail::radix_sort::make_reg_scaled_radix_sort_downsweep_policy(
       256,
@@ -2550,7 +2599,8 @@ struct policy_selector
       alt_downsweep,
       upsweep,
       alt_upsweep,
-      single_tile};
+      single_tile,
+    };
   }
 };
 
@@ -2567,7 +2617,8 @@ struct policy_selector_from_types
       int{sizeof(KeyT)},
       ::cuda::std::is_same_v<ValueT, NullType> ? 0 : int{sizeof(ValueT)},
       int{sizeof(OffsetT)},
-      classify_type<KeyT>};
+      classify_type<KeyT>,
+    };
     return policies(cc);
   }
 };

@@ -529,7 +529,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     c2h::device_vector<custom_t> out(num_items);
@@ -560,7 +560,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {-0.0f, 2}, //
       {+1.1f, 3}, //
       {+2.5f, 4}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
     // example-end keys
 
@@ -581,7 +581,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {-0.0f, 4}, //
       {+0.0f, 3}, //
       {-2.5f, 5}, //
-      {+3.7f, 0} //
+      {+3.7f, 0}, //
     };
 
     c2h::device_vector<custom_t> out(num_items);
@@ -606,7 +606,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+1.1f, 2}, //
       {-0.0f, 4}, //
       {+0.0f, 3}, //
-      {-2.5f, 5} //
+      {-2.5f, 5}, //
     };
     // example-end keys-descending
 
@@ -627,7 +627,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     c2h::device_vector<custom_t> keys_out(num_items);
@@ -660,7 +660,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {-0.0f, 2}, //
       {+1.1f, 3}, //
       {+2.5f, 4}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 3, 4, 5};
@@ -684,7 +684,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {-0.0f, 4}, //
       {+0.0f, 3}, //
       {-2.5f, 5}, //
-      {+3.7f, 0} //
+      {+3.7f, 0}, //
     };
 
     c2h::device_vector<custom_t> keys_out(num_items);
@@ -717,7 +717,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+1.1f, 2}, //
       {-0.0f, 4}, //
       {+0.0f, 3}, //
-      {-2.5f, 5} //
+      {-2.5f, 5}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 4, 3, 5};
@@ -744,7 +744,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     c2h::device_vector<custom_t> keys_alt_buf(num_items);
@@ -772,7 +772,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {-0.0f, 2}, //
       {+1.1f, 3}, //
       {+2.5f, 4}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
     // example-end keys-db
 
@@ -793,7 +793,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {-0.0f, 4}, //
       {+0.0f, 3}, //
       {-2.5f, 5}, //
-      {+3.7f, 0} //
+      {+3.7f, 0}, //
     };
 
     c2h::device_vector<custom_t> keys_alt_buf(num_items);
@@ -823,7 +823,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {+1.1f, 2}, //
       {-0.0f, 4}, //
       {+0.0f, 3}, //
-      {-2.5f, 5} //
+      {-2.5f, 5}, //
     };
     // example-end keys-descending-db
 
@@ -844,7 +844,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     c2h::device_vector<custom_t> keys_alt_buf(num_items);
@@ -884,7 +884,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {-0.0f, 2}, //
       {+1.1f, 3}, //
       {+2.5f, 4}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 3, 4, 5};
@@ -908,7 +908,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {-0.0f, 4}, //
       {+0.0f, 3}, //
       {-2.5f, 5}, //
-      {+3.7f, 0} //
+      {+3.7f, 0}, //
     };
 
     c2h::device_vector<custom_t> keys_alt_buf(num_items);
@@ -948,7 +948,7 @@ CUB_TEST("Device radix sort works against some corner cases (db)", "[radix][sort
       {+1.1f, 2}, //
       {-0.0f, 4}, //
       {+0.0f, 3}, //
-      {-2.5f, 5} //
+      {-2.5f, 5}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 4, 3, 5};
@@ -967,7 +967,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
@@ -1011,7 +1011,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     const c2h::device_vector<custom_t> expected_output = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
     // example-end keys-bits
 
@@ -1065,7 +1065,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     const c2h::device_vector<custom_t> expected_output = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
     // example-end keys-descending-bits
 
@@ -1078,7 +1078,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     c2h::device_vector<int> vals_in = {1, 0};
@@ -1147,7 +1147,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     const c2h::device_vector<custom_t> expected_keys = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
@@ -1163,7 +1163,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
 
     c2h::device_vector<int> vals_in = {1, 0};
@@ -1232,7 +1232,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     const c2h::device_vector<custom_t> expected_keys = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
@@ -1252,7 +1252,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<custom_t> keys_buf = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
@@ -1301,7 +1301,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     const c2h::device_vector<custom_t> expected_output = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
     // example-end keys-bits-db
 
@@ -1315,7 +1315,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     c2h::device_vector<custom_t> keys_buf = {
       //
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
 
     constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
@@ -1364,7 +1364,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     const c2h::device_vector<custom_t> expected_output = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
     // example-end keys-descending-bits-db
 
@@ -1377,7 +1377,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
     constexpr int num_items               = 2;
     c2h::device_vector<custom_t> keys_buf = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     c2h::device_vector<int> vals_buf = {1, 0};
@@ -1435,7 +1435,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     const c2h::device_vector<custom_t> expected_keys = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
@@ -1452,7 +1452,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<custom_t> keys_buf = {
       {42.4f, 1ll << 60}, //
-      {24.2f, 1ll << 61} //
+      {24.2f, 1ll << 61}, //
     };
 
     c2h::device_vector<int> vals_buf = {1, 0};
@@ -1510,7 +1510,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     const c2h::device_vector<custom_t> expected_keys = {
       {24.2f, 1ll << 61}, //
-      {42.4f, 1ll << 60} //
+      {42.4f, 1ll << 60}, //
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};

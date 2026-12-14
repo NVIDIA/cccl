@@ -95,7 +95,9 @@ void init_key_segments(const device_vector<OffsetT>& segment_offsets, device_vec
 {
   detail::init_key_segments(
     ::cuda::std::span<const OffsetT>{
-      THRUST_NS_QUALIFIER::raw_pointer_cast(segment_offsets.data()), segment_offsets.size()},
+      THRUST_NS_QUALIFIER::raw_pointer_cast(segment_offsets.data()),
+      segment_offsets.size(),
+    },
     THRUST_NS_QUALIFIER::raw_pointer_cast(keys_out.data()),
     sizeof(KeyT));
 }
@@ -105,7 +107,9 @@ void init_key_segments(const device_vector<OffsetT>& segment_offsets, device_vec
 {
   detail::init_key_segments(
     ::cuda::std::span<const OffsetT>{
-      THRUST_NS_QUALIFIER::raw_pointer_cast(segment_offsets.data()), segment_offsets.size()},
+      THRUST_NS_QUALIFIER::raw_pointer_cast(segment_offsets.data()),
+      segment_offsets.size(),
+    },
     static_cast<custom_type_state_t*>(THRUST_NS_QUALIFIER::raw_pointer_cast(keys_out.data())),
     sizeof(custom_type_t<Ps...>));
 }

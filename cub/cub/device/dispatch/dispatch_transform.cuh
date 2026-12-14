@@ -180,7 +180,7 @@ public:
 enum class requires_stable_address
 {
   no,
-  yes
+  yes,
 };
 
 // Reduces the items_per_thread when necessary to generate enough blocks to reach the maximum occupancy.
@@ -656,7 +656,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
       stream,
       kernel_source,
       launcher_factory,
-      cc});
+      cc,
+    });
 }
 } // namespace detail::transform
 CUB_NAMESPACE_END

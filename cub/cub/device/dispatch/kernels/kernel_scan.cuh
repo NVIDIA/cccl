@@ -520,7 +520,12 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     // Seed each batch with the preceding batches' prefix.
     const AccumT* const preceding_batched_sum = batch_idx == 0 ? nullptr : &batch_state->batched_sum.Alias();
     const batch_completion_op<ScanTileState, AccumT, tiles_per_batch> completion{
-      tile_state, batch_state, tile_idx, num_tiles, batch_tiles};
+      tile_state,
+      batch_state,
+      tile_idx,
+      num_tiles,
+      batch_tiles,
+    };
 
     if (num_remaining < static_cast<OffsetT>(agent_t::TILE_ITEMS))
     {
