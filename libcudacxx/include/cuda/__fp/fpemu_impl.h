@@ -530,6 +530,27 @@ _CCCL_HOST_DEVICE_API constexpr __fpemu_uint128& __fpemu_uint128::operator>>=(in
 }
 #endif // native vs emulated 128-bit
 
+// The high and low 64-bit halves of a 128-bit value. A native value is split by shifts:
+// nvcc and NVRTC 13.4 and 13.5 miscompile a bit_cast of a __uint128_t to two words when only
+// one of them is read, and a pointer cast would violate strict aliasing.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_hi64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value >> 64);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__hi_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_lo64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__lo_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
 #undef _CCCL_FPEMU_MAX
 #if _CCCL_DEVICE_COMPILATION() && !defined(__CUDA_LIBDEVICE__)
 // Global-scope qualifier: inside namespace cuda an
@@ -783,8 +804,11 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shl_64(__uint32x2 __man, int __shift)
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shr_64(__uint32x2 __man, int __shift) noexcept
 {
   uint64_t __man64 = ::cuda::std::bit_cast<uint64_t>(__man);
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 64) ? 64 : __shift : 0; }))
-  __man64 = __man64 >> __shift;
+  if (__shift <= 0)
+  {
+    return __man;
+  }
+  __man64 = (__shift > 63) ? 0 : (__man64 >> __shift);
   return ::cuda::std::bit_cast<__uint32x2>(__man64);
 } //__shr_64
 
@@ -858,16 +882,16 @@ template <__fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shr_64_rnd(__uint32x2 __man, int __shift, bool __sign = false) noexcept
 {
   uint64_t __man64 = ::cuda::std::bit_cast<uint64_t>(__man);
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 64) ? 64 : __shift : 0; }))
 
   if (__shift <= 0)
   {
     return __man;
   }
 
-  const uint64_t __discard_mask         = (__shift >= 64) ? ~0ULL : ((1ULL << __shift) - 1);
+  const bool __all                      = __shift > 63;
+  const uint64_t __discard_mask         = __all ? ~0ULL : ((1ULL << __shift) - 1);
   [[maybe_unused]] const bool __inexact = (__man64 & __discard_mask) != 0;
-  __man64 >>= __shift;
+  __man64                               = __all ? 0 : (__man64 >> __shift);
 
   if constexpr (_Rm == __fpemu_rounding::ru)
   {
@@ -891,16 +915,14 @@ template <__fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __fpemu_uint128
 __shr_128_rnd(__fpemu_uint128 __man, int __shift, bool __sign = false) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? ((__shift > 127) ? 127 : __shift) : 0; }))
-
   if (__shift <= 0)
   {
     return __man;
   }
+  __shift = (__shift > 127) ? 127 : __shift;
 
-  const __fpemu_uint128 __discard_mask =
-    (__shift >= 128) ? ~(__fpemu_uint128) 0 : ((((__fpemu_uint128) 1) << __shift) - 1);
-  const bool __inexact = (__man & __discard_mask) != 0;
+  const __fpemu_uint128 __discard_mask = (((__fpemu_uint128) 1) << __shift) - 1;
+  const bool __inexact                 = (__man & __discard_mask) != 0;
   __man >>= __shift;
 
   if constexpr (_Rm == __fpemu_rounding::rn || _Rm == __fpemu_rounding::rz)
@@ -946,7 +968,10 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpemu_uint128 __shr_128_jam(__fpemu_uint128 __ma
 template <fpemu_accuracy _Acc = fpemu_accuracy::high>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __sar_64(__uint32x2 __man, int __shift) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 63) ? 63 : __shift : 0; }))
+  // A count beyond the width is undefined, also on the device, where the optimizer folds
+  // such a shift of a constant to an arbitrary value. 63 shifts every bit out. Callers pass
+  // a count that is not negative; the unsigned comparison keeps a negative one in range too.
+  __shift = (static_cast<uint32_t>(__shift) > 63u) ? 63 : __shift;
 
   int64_t __man64  = ::cuda::std::bit_cast<int64_t>(__man);
   __man64          = __man64 >> __shift;
@@ -969,7 +994,8 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __sar_64(__uint32x2 __man, int __shift)
 template <fpemu_accuracy _Acc = fpemu_accuracy::high, __fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __sar_64_rnd(__uint32x2 __man, int __shift, bool __sign = false) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 63) ? 63 : __shift : 0; }))
+  // As in __sar_64: a count beyond the width is undefined, and 63 shifts every bit out.
+  __shift = (static_cast<uint32_t>(__shift) > 63u) ? 63 : __shift;
 
   int64_t __man64     = ::cuda::std::bit_cast<int64_t>(__man);
   int64_t __man64_res = __man64 >> __shift;

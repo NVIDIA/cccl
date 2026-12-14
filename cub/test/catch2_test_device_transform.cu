@@ -637,7 +637,7 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type with void value 
   c2h::device_vector<type> b(num_items, 2);
   c2h::device_vector<type> result(num_items, thrust::no_init);
 
-  using it_t = cub::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
+  using it_t = cub::detail::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
   static_assert(cuda::std::is_void_v<it_t::value_type>);
   auto out = it_t{thrust::raw_pointer_cast(result.data())};
   transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, cuda::std::plus<type>{});
