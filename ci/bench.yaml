@@ -38,10 +38,6 @@ benchmarks:
       # - '^cub\.bench\.reduce\.(sum|min)\.'
       # - '^thrust\.bench\.reduce\.'
       # - '^libcudacxx\.bench\.'
-      - '^cub\.bench\.scan\.exclusive\.sum\.base$'
-      - '^cub\.bench\.scan\.exclusive\.deferred_sum\.base$'
-      - '^cub\.bench\.scan\.exclusive\.by_key\.base$'
-      - '^thrust\.bench\.reduce\.by_key\.base$'
 
     # Python benchmark filters (regex matched against paths under benchmarks/).
     python:
@@ -56,8 +52,8 @@ benchmarks:
     # - "rtxa6000"   # sm_86, 48 GB
     # - "l4"         # sm_89, 24 GB
     # - "rtx4090"    # sm_89, 24 GB
-    - "h100"       # sm_90, 80 GB
-    - "rtxpro6000" # sm_120
+    # - "h100"       # sm_90, 80 GB
+    # - "rtxpro6000" # sm_120
 
   # Extra .devcontainer/launch.sh -d args
   # launch_args: "--cuda 13.3 --host gcc14"
