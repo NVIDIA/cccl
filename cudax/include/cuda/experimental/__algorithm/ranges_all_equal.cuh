@@ -59,6 +59,7 @@ struct __equals_front
 
 struct __fn
 {
+  _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(
     class _Iter, class _Sent, class _Pred = ::cuda::std::ranges::equal_to, class _Proj = ::cuda::std::identity)
   _CCCL_REQUIRES(
