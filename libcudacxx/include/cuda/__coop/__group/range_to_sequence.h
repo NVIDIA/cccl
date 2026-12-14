@@ -25,6 +25,7 @@
 
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
+#  include <cuda/std/__fwd/constant_wrapper.h>
 #  include <cuda/std/__iterator/distance.h>
 #  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__ranges/access.h>
@@ -34,7 +35,6 @@
 #  include <cuda/std/__type_traits/remove_cv.h>
 #  include <cuda/std/__type_traits/remove_cvref.h>
 #  include <cuda/std/__utility/cmp.h>
-#  include <cuda/std/__utility/constant_wrapper.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/array>
 
