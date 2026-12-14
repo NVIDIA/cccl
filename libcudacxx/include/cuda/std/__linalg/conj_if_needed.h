@@ -53,7 +53,7 @@ _CCCL_HOST_DEVICE void conj(const _Type&) = delete;
 #endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
 template <class _Type>
-using __adl_conj_t = decltype(conj(::cuda::std::declval<const _Type&>()));
+using __adl_conj_t _CCCL_NODEBUG = decltype(conj(::cuda::std::declval<const _Type&>())); // NOLINT(cccl-avoid-adl)
 
 // The declaration above returns void, so a void result means that no conj was found by ADL.
 template <class _Type>
