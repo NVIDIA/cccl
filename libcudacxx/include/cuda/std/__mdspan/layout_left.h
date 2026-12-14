@@ -207,7 +207,7 @@ public:
   __op_index(const array<index_type, _Extents::rank()>& __idx_a, index_sequence<_Pos...>) const noexcept
   {
     index_type __res = 0;
-    ((__res = __idx_a[extents_type::rank() - 1 - _Pos] + extents().extent(extents_type::rank() - 1 - _Pos) * __res),
+    ((__res = __idx_a[extents_type::rank() - 1 - _Pos] + (extents().extent(extents_type::rank() - 1 - _Pos) * __res)),
      ...);
     return __res;
   }
@@ -267,7 +267,8 @@ public:
     // is functionally an out of bounds access on the stored information needed to compute strides
     _CCCL_ASSERT(__r < extents_type::rank(), "layout_left::mapping::stride(): invalid rank index");
     index_type __s = 1;
-    for (rank_type __i = 0; __i < __r; __i++)
+    // The rank bound lets the compiler unroll the product even when the axis is supplied at runtime.
+    for (rank_type __i = 0; __i < __r && __i != extents_type::rank() - 1; __i++)
     {
       __s *= extents().extent(__i);
     }

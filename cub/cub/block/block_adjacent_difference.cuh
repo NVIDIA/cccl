@@ -19,9 +19,9 @@
 #endif // no system header
 
 #include <cub/detail/binary_op_has_idx_param.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 CUB_NAMESPACE_BEGIN
 

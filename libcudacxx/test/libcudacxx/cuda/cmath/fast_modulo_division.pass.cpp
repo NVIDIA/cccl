@@ -161,6 +161,18 @@ TEST_HOST_DEVICE_FUNC void test_divisor_is_never_one()
   assert(cuda::div(5, div) == (cuda::std::pair<int, int>{1, 2}));
 }
 
+template <typename Dividend, typename Divisor>
+TEST_HOST_DEVICE_FUNC void test_mixed_small_types()
+{
+  Dividend dividend{100};
+  cuda::fast_mod_div<Divisor> divisor{3};
+  assert(dividend / divisor == 33);
+  assert(dividend % divisor == 1);
+  auto result = cuda::div(dividend, divisor);
+  assert(result.first == 33);
+  assert(result.second == 1);
+}
+
 TEST_HOST_DEVICE_FUNC bool test()
 {
   test<int8_t, int8_t>();
@@ -177,6 +189,13 @@ TEST_HOST_DEVICE_FUNC bool test()
   test<uint8_t, unsigned>();
   test<int, unsigned>();
   test<int64_t, uint64_t>();
+
+  test_mixed_small_types<int8_t, uint8_t>();
+  test_mixed_small_types<int8_t, int16_t>();
+  test_mixed_small_types<uint8_t, int16_t>();
+  test_mixed_small_types<int8_t, uint16_t>();
+  test_mixed_small_types<uint8_t, uint16_t>();
+  test_mixed_small_types<int16_t, uint16_t>();
 
 #if _CCCL_HAS_INT128()
   test_int128();

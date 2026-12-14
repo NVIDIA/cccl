@@ -17,11 +17,11 @@
 #endif // no system header
 
 #include <cub/block/block_load.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_exchange.cuh>
 #include <cub/warp/warp_utils.cuh>

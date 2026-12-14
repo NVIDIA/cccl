@@ -1017,3 +1017,255 @@ CUB_TEST("DeviceTransform::Transform PDL overlap check", "[device][transform]", 
   REQUIRE(result[0]); // access finally synchronize
 }
 #endif
+
+// nvcc from CUDA 12.0 requires typename for the nested type of aligned_unwrapped_ptr, even outside of a template
+template <typename AlignedPtr>
+using aligned_ptr_value_t = typename AlignedPtr::value_type;
+
+CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
+{
+  using namespace cub::detail::transform;
+
+  using thrust::placeholders::_1;
+
+  // the elements in memory (short) are narrower than the iterator's value type (int)
+  alignas(128) short arr[256];
+  alignas(128) short staged[256];
+  for (int i = 0; i < 256; ++i)
+  {
+    staged[i] = static_cast<short>(i);
+  }
+
+  // contiguous iterators only store the aligned pointer
+  STATIC_REQUIRE(sizeof(aligned_unwrapped_ptr<const int*>) == sizeof(cuda::device::__aligned_ptr<int>));
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<aligned_unwrapped_ptr<const int*>>, int>);
+
+  // for iterators that can be unwrapped, the aligned pointer describes the memory of the underlying pointer
+  auto plus_one = _1 + 1; // promotes short -> int
+  auto it       = cuda::transform_iterator{&arr[5], plus_one};
+  using ptr_t   = aligned_unwrapped_ptr<decltype(it)>;
+  auto aligned  = ptr_t{it, 128};
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<ptr_t>, short>);
+  STATIC_REQUIRE(cuda::std::is_same_v<cuda::std::iter_value_t<decltype(it)>, int>);
+  CHECK(aligned.__ptr_ == reinterpret_cast<char*>(&arr[0]));
+  CHECK(aligned.__head_padding_ == 10);
+  CHECK(aligned.data() == &arr[5]);
+
+  // the original iterator, rebuilt over staged elements, applies the transformation and widens to int
+  auto rebound = aligned.original;
+  cuda::__rebind_iterator_adaptor(rebound, &staged[3]);
+  STATIC_REQUIRE(cuda::std::is_same_v<cuda::std::iter_value_t<decltype(rebound)>, int>);
+  CHECK(rebound[0] == 4);
+  CHECK(rebound[1] == 5);
+  CHECK(rebound[10] == 14);
+
+  // a transform_iterator over thrust iterators unwraps too
+  using thrust_it =
+    cuda::transform_iterator<decltype(plus_one), thrust::detail::normal_iterator<thrust::device_ptr<short>>>;
+  STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<aligned_unwrapped_ptr<thrust_it>>, short>);
+}
+
+#if TEST_LAUNCH == 0
+// checks that the default policy selects (or does not select) the bulk copy kernel, from sm_90 on
+template <bool ExpectBulkCopy>
+struct check_bulk_copy_policy
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    if (cc >= cuda::compute_capability{9, 0})
+    {
+      _CCCL_VERIFY((policy.algorithm == cub::TransformAlgorithm::ublkcp) == ExpectBulkCopy,
+                   "unexpected algorithm selected");
+    }
+    return policy;
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappable iterators",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  using thrust::placeholders::_1;
+
+  const int num_items = 1000;
+  c2h::device_vector<short> input(num_items);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+
+  // a transform_iterator over a pointer can be bulk copied
+  auto env = cuda::execution::tune(check_bulk_copy_policy<true>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceTransform::Transform(
+      // nvcc from CUDA 12.0 with MSVC fails to deduce the template arguments of cuda::transform_iterator here
+      cuda::std::make_tuple(cuda::make_transform_iterator(thrust::raw_pointer_cast(input.data()), _1 + 1),
+                            thrust::raw_pointer_cast(input.data())),
+      result.begin(),
+      num_items,
+      cuda::std::plus<>{},
+      env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = (2 * i) + 1;
+  }
+  c2h::host_vector<int> result_h = result;
+  REQUIRE(result_h == expected);
+
+  // an iterator that cannot be unwrapped to a pointer cannot be bulk copied
+  auto no_bulk_copy_env = cuda::execution::tune(check_bulk_copy_policy<false>{});
+  REQUIRE(cudaSuccess
+          == cub::DeviceTransform::Transform(
+            cuda::std::make_tuple(cuda::counting_iterator<int>{0}, thrust::raw_pointer_cast(input.data())),
+            result.begin(),
+            num_items,
+            cuda::std::plus<>{},
+            no_bulk_copy_env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = 2 * i;
+  }
+  result_h = result;
+  REQUIRE(result_h == expected);
+}
+#endif // TEST_LAUNCH == 0
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs", "[device][transform]", CUB_SMALL)
+{
+  using thrust::placeholders::_1;
+
+  // the elements in memory (int8_t, int16_t) are smaller than the iterators' value type (int)
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  const int offset_a  = GENERATE(0, 1, 3); // misalign the inputs
+  const int offset_b  = GENERATE(0, 2);
+
+  c2h::device_vector<std::int8_t> a(num_items + offset_a, thrust::no_init);
+  c2h::device_vector<std::int16_t> b(num_items + offset_b, thrust::no_init);
+  c2h::gen(C2H_SEED(1), a);
+  c2h::gen(C2H_SEED(1), b);
+
+  c2h::host_vector<std::int8_t> a_h  = a;
+  c2h::host_vector<std::int16_t> b_h = b;
+  c2h::host_vector<int> expected_result(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected_result[i] = (a_h[i + offset_a] + 1000) + (b_h[i + offset_b] * 3);
+  }
+
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(cuda::std::make_tuple(cuda::transform_iterator{a.begin() + offset_a, _1 + 1000},
+                                       cuda::transform_iterator{b.begin() + offset_b, _1 * 3}),
+                 result.begin(),
+                 num_items,
+                 cuda::std::plus<int>{});
+
+  REQUIRE(expected_result == result);
+}
+
+// a single input that produces a tuple must not be flattened into the operands of the transformation
+struct make_pair_op
+{
+  __host__ __device__ cuda::std::tuple<int, int> operator()(int x) const
+  {
+    return {x, x + 1};
+  }
+};
+
+struct sum_pair_op
+{
+  __host__ __device__ int operator()(const cuda::std::tuple<int, int>& t) const
+  {
+    return cuda::std::get<0>(t) + cuda::std::get<1>(t);
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with a single transform_iterator input producing a tuple",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  const int num_items = GENERATE(1, 15, 1000, 123457);
+  c2h::device_vector<int> input(num_items, thrust::no_init);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(
+    cuda::std::make_tuple(cuda::transform_iterator{thrust::raw_pointer_cast(input.data()), make_pair_op{}}),
+    result.begin(),
+    num_items,
+    sum_pair_op{});
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = (2 * i) + 1;
+  }
+  REQUIRE(expected == result);
+}
+
+// the iterator can produce elements that cannot be copied, only moved
+struct move_only3
+{
+  char bytes[3];
+  move_only3()                        = default;
+  move_only3(move_only3&&)            = default;
+  move_only3& operator=(move_only3&&) = default;
+};
+
+struct table_lookup_op
+{
+  const char* table;
+  __host__ __device__ move_only3 operator()(int i) const
+  {
+    move_only3 r{};
+    for (int b = 0; b < 3; ++b)
+    {
+      r.bytes[b] = table[(3 * i) + b];
+    }
+    return r;
+  }
+};
+
+struct read_move_only_op
+{
+  __host__ __device__ int operator()(const move_only3& r) const
+  {
+    return int{r.bytes[0]};
+  }
+};
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing move-only values",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  constexpr int table_size = 16;
+  const int num_items      = GENERATE(1, 15, 1000, 123457);
+
+  c2h::host_vector<char> table_h(3 * table_size);
+  for (int i = 0; i < 3 * table_size; ++i)
+  {
+    table_h[i] = static_cast<char>(i);
+  }
+  c2h::device_vector<char> table = table_h;
+
+  c2h::host_vector<int> indices_h(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    indices_h[i] = i % table_size;
+  }
+  c2h::device_vector<int> indices = indices_h;
+
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+  transform_many(cuda::std::make_tuple(cuda::transform_iterator{
+                   thrust::raw_pointer_cast(indices.data()), table_lookup_op{thrust::raw_pointer_cast(table.data())}}),
+                 result.begin(),
+                 num_items,
+                 read_move_only_op{});
+
+  c2h::host_vector<int> expected(num_items);
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected[i] = 3 * (i % table_size);
+  }
+  REQUIRE(expected == result);
+}
