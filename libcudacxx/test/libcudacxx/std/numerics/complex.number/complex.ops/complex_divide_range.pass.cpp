@@ -22,13 +22,13 @@
 #include "test_macros.h"
 
 template <class T>
-TEST_FUNC bool close(T got, T expected)
+TEST_FUNC constexpr bool close(T got, T expected)
 {
   return cuda::std::fabs(got - expected) <= T(4) * cuda::std::numeric_limits<T>::epsilon() * cuda::std::fabs(expected);
 }
 
 template <class T>
-TEST_FUNC void test_subnormal()
+TEST_FUNC constexpr void test_subnormal()
 {
   // all operands are small multiples of the smallest subnormal
   const T tiny = cuda::std::numeric_limits<T>::denorm_min();
@@ -83,7 +83,7 @@ TEST_FUNC void test_wide_components()
 }
 
 template <class T>
-TEST_FUNC void test_small_component()
+TEST_FUNC constexpr void test_small_component()
 {
   // the components of the dividend are too far apart to be scaled into the normal range together
   using limits     = cuda::std::numeric_limits<T>;
@@ -116,16 +116,27 @@ TEST_FUNC void test_scaled_divisor()
   assert(close(r.imag(), -0x1p-21f / 3.f));
 }
 
+template <class T>
+TEST_FUNC constexpr bool test()
+{
+  test_subnormal<T>();
+  test_small_component<T>();
+  return true;
+}
+
 int main(int, char**)
 {
-  test_subnormal<float>();
-  test_subnormal<double>();
+  test<float>();
+  test<double>();
   test_float();
   test_double();
   test_wide_components<float>();
   test_wide_components<double>();
-  test_small_component<float>();
-  test_small_component<double>();
   test_scaled_divisor();
+  // Without a constexpr bit_cast, logb is 0 for every value below 2, so small operands are not scaled
+#if _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() && _CCCL_HAS_CONSTEXPR_BIT_CAST()
+  static_assert(test<float>());
+  static_assert(test<double>());
+#endif // _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() && _CCCL_HAS_CONSTEXPR_BIT_CAST()
   return 0;
 }
