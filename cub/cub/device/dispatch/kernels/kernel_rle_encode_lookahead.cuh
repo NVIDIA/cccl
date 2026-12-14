@@ -540,7 +540,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void poll_fold_windows(
     } while (::__any_sync(full_mask, !ready));
 
     constexpr int tile_size = _CUB::detail::current_policy<PolicySelector>().lookahead.tile_size();
-    int lane_run_count = 0, lane_last_packed = -1;
+    int lane_run_count      = 0;
+    int lane_last_packed    = -1;
     // now, we fold the window
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < poll_items_per_thread; ++i)
@@ -970,7 +971,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           }
 
           // fold every predecessor tile's published state into this tile's exclusive prefix
-          OffT curr_prefix_run_count, curr_prefix_open_length;
+          OffT curr_prefix_run_count;
+          OffT curr_prefix_open_length;
           _CUB::detail::rle::encode::poll_and_fold<PolicySelector>(
             tile_partial_states,
             tile_id,
