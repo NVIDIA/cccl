@@ -23,7 +23,6 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__fwd/reference_wrapper.h>
-#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_base_of.h>
@@ -32,6 +31,7 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/declval.h>
 
@@ -39,8 +39,10 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-// [func.require] Use these declarations only for result and exception specification queries.
-// Selecting one expression before substitution avoids checking all six member cases for ordinary calls.
+// These declarations model the [func.require] expressions in unevaluated contexts.
+// The dispatch tags also select the matching expression in __invoke.
+//
+// [func.require]/1.7  f(t1, ..., tN)
 struct __invoke_callable
 {
   template <class _Fn, class... _Args>
@@ -49,6 +51,7 @@ struct __invoke_callable
     -> decltype(static_cast<_Fn&&>(__f)(static_cast<_Args&&>(__args)...));
 };
 
+// [func.require]/1.4  t1.*f
 template <bool _IsFunction>
 struct __invoke_direct
 {
@@ -57,6 +60,7 @@ struct __invoke_direct
     -> decltype(static_cast<_Arg&&>(__arg).*__f);
 };
 
+// [func.require]/1.1  (t1.*f)(t2, ..., tN)
 template <>
 struct __invoke_direct<true>
 {
@@ -66,6 +70,7 @@ struct __invoke_direct<true>
     -> decltype((static_cast<_Arg&&>(__arg).*__f)(static_cast<_Args&&>(__args)...));
 };
 
+// [func.require]/1.5  t1.get().*f
 template <bool _IsFunction>
 struct __invoke_wrapped
 {
@@ -74,6 +79,7 @@ struct __invoke_wrapped
     -> decltype(__arg.get().*__f);
 };
 
+// [func.require]/1.2  (t1.get().*f)(t2, ..., tN)
 template <>
 struct __invoke_wrapped<true>
 {
@@ -83,6 +89,7 @@ struct __invoke_wrapped<true>
     -> decltype((__arg.get().*__f)(static_cast<_Args&&>(__args)...));
 };
 
+// [func.require]/1.6  (*t1).*f
 template <bool _IsFunction>
 struct __invoke_indirect
 {
@@ -92,6 +99,7 @@ struct __invoke_indirect
     -> decltype((*static_cast<_Arg&&>(__arg)).*__f);
 };
 
+// [func.require]/1.3  ((*t1).*f)(t2, ..., tN)
 template <>
 struct __invoke_indirect<true>
 {
@@ -101,33 +109,50 @@ struct __invoke_indirect<true>
     -> decltype(((*static_cast<_Arg&&>(__arg)).*__f)(static_cast<_Args&&>(__args)...));
 };
 
+// Select the member access form before checking whether the expression is valid.
+// A failed direct access must never fall back to get() or operator*.
+template <class _Class, class _Obj, bool _IsFunction, bool = is_same_v<_Class, _Obj> || is_base_of_v<_Class, _Obj>>
+struct __invoke_member : type_identity<__invoke_direct<_IsFunction>>
+{};
+
+template <class _Class, class _Tp, bool _IsFunction>
+struct __invoke_member<_Class, reference_wrapper<_Tp>, _IsFunction, false>
+    : type_identity<__invoke_wrapped<_IsFunction>>
+{};
+
+template <class _Class, class _Obj, bool _IsFunction>
+struct __invoke_member<_Class, _Obj, _IsFunction, false> : type_identity<__invoke_indirect<_IsFunction>>
+{};
+
 template <class _Fn, class... _Args>
-struct __invoke_dispatch
-{
-  using type _CCCL_NODEBUG = __invoke_callable;
-};
+struct __invoke_member_dispatch;
 
 template <class _Member, class _Class, class _Arg, class... _Args>
-struct __invoke_dispatch<_Member _Class::*, _Arg, _Args...>
+struct __invoke_member_dispatch<_Member _Class::*, _Arg, _Args...>
+    : __invoke_member<_Class, remove_cvref_t<_Arg>, is_function_v<_Member>>
+{};
+
+template <class _Fn, class... _Args>
+using __invoke_member_dispatch_t _CCCL_NODEBUG = typename __invoke_member_dispatch<remove_cvref_t<_Fn>, _Args...>::type;
+
+template <class _Fn, class... _Args>
+using __invoke_member_result_t _CCCL_NODEBUG = decltype(__invoke_member_dispatch_t<_Fn, _Args...>::__call(
+  ::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
+
+// Share the result and dispatch tag across invoke_result and the invocability traits.
+template <class _Result, class _Dispatch>
+struct __invocable_result
 {
-  using _Obj _CCCL_NODEBUG         = remove_cvref_t<_Arg>;
-  static constexpr bool __function = is_function_v<_Member>;
-  using type _CCCL_NODEBUG         = conditional_t<
-    is_same_v<_Class, _Obj> || is_base_of_v<_Class, _Obj>,
-    __invoke_direct<__function>,
-    conditional_t<__is_cuda_std_reference_wrapper_v<_Obj>, __invoke_wrapped<__function>, __invoke_indirect<__function>>>;
+  using type _CCCL_NODEBUG         = _Result;
+  using __dispatch _CCCL_NODEBUG   = _Dispatch;
+  static constexpr bool __is_valid = true;
+
+  template <class _Ret>
+  static constexpr bool __is_valid_r = is_void_v<_Ret> || __is_core_convertible<_Result, _Ret>::value;
 };
 
-template <class _Fn, class... _Args>
-using __invoke_dispatch_t _CCCL_NODEBUG = typename __invoke_dispatch<remove_cvref_t<_Fn>, _Args...>::type;
-
-template <class _Fn, class... _Args>
-using __invoke_result_t _CCCL_NODEBUG =
-  decltype(__invoke_dispatch_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
-
-// Share the result of substitution across invoke_result and the invocability traits.
 template <class, class _Fn, class... _Args>
-struct __invoke_result
+struct __invoke_member_result
 {
   static constexpr bool __is_valid   = false;
   static constexpr bool __is_nothrow = false;
@@ -137,16 +162,35 @@ struct __invoke_result
 };
 
 template <class _Fn, class... _Args>
-struct __invoke_result<void_t<__invoke_result_t<_Fn, _Args...>>, _Fn, _Args...>
+struct __invoke_member_result<void_t<__invoke_member_result_t<_Fn, _Args...>>, _Fn, _Args...>
+    : __invocable_result<__invoke_member_result_t<_Fn, _Args...>, __invoke_member_dispatch_t<_Fn, _Args...>>
 {
-  using type _CCCL_NODEBUG         = __invoke_result_t<_Fn, _Args...>;
-  static constexpr bool __is_valid = true;
-  static constexpr bool __is_nothrow =
-    noexcept(__invoke_dispatch_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
-
-  template <class _Ret>
-  static constexpr bool __is_valid_r = is_void_v<_Ret> || __is_core_convertible<type, _Ret>::value;
+  static constexpr bool __is_nothrow = noexcept(
+    __invoke_member_dispatch_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
 };
+
+// Try [func.require]/1.7 first. An ordinary call can never succeed for a pointer to member,
+// so only a failed substitution needs to consider [func.require]/1.1 through 1.6.
+template <class, class _Fn, class... _Args>
+struct __invoke_result : __invoke_member_result<void, _Fn, _Args...>
+{};
+
+template <class _Fn, class... _Args>
+using __invoke_callable_result_t _CCCL_NODEBUG =
+  decltype(::cuda::std::declval<_Fn>()(::cuda::std::declval<_Args>()...));
+
+template <class _Fn, class... _Args>
+struct __invoke_result<void_t<__invoke_callable_result_t<_Fn, _Args...>>, _Fn, _Args...>
+    : __invocable_result<__invoke_callable_result_t<_Fn, _Args...>, __invoke_callable>
+{
+  static constexpr bool __is_nothrow = noexcept(::cuda::std::declval<_Fn>()(::cuda::std::declval<_Args>()...));
+};
+
+template <class _Fn, class... _Args>
+using __invoke_result_t _CCCL_NODEBUG = typename __invoke_result<void, _Fn, _Args...>::type;
+
+template <class _Fn, class... _Args>
+using __invoke_dispatch_t _CCCL_NODEBUG = typename __invoke_result<void, _Fn, _Args...>::__dispatch;
 
 template <class _Fp, class... _Args>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT invoke_result : __invoke_result<void, _Fp, _Args...>
@@ -232,6 +276,8 @@ __invoke(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_invocable_v<_Fn, _Arg
   return static_cast<_Fn&&>(__f)(static_cast<_Args&&>(__args)...);
 }
 
+// [func.require]/1.1 through 1.3 call a member function. Cases 1.4 through 1.6
+// access a data member, even if the member itself is callable.
 // Tile code does not support pointers to members.
 _CCCL_EXEC_CHECK_DISABLE
 _CCCL_TEMPLATE(class _Fn, class _Arg, class... _Args, class _Dispatch = __invoke_dispatch_t<_Fn, _Arg, _Args...>)
@@ -285,6 +331,7 @@ invoke(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_invocable_v<_Fn, _Args.
   }
 }
 
+// [func.require]/2 discards the result for cv void and otherwise converts it implicitly to _Ret.
 _CCCL_EXEC_CHECK_DISABLE
 _CCCL_TEMPLATE(class _Ret, class _Fn, class... _Args)
 _CCCL_REQUIRES(is_invocable_r_v<_Ret, _Fn, _Args...>)
