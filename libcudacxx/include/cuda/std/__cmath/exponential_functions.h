@@ -289,20 +289,93 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
   return ::cuda::std::frexp((double) __x, __e);
 }
 
+// ldexp, scalbln and scalbn share one implementation
+
+//! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
+{
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  {
+    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
+    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
+    _Tp __result      = _Tp(1);
+    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
+    {
+      if (__i & 1)
+      {
+        __result *= __base;
+      }
+      if (__i > 1)
+      { // a square that is not needed might overflow
+        __base *= __base;
+      }
+    }
+    return __result;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    using _Storage       = __fp_storage_t<__fmt>;
+    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
+      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
+      | __fp_explicit_bit_mask_v<__fmt>));
+  }
+}
+
+//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
+{
+  if constexpr (is_integral_v<_Tp>)
+  {
+    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
+  }
+#if _LIBCUDACXX_HAS_NVFP16()
+  else if constexpr (__is_nvfp16_v<_Tp>)
+  { // float holds every finite result exactly, so the conversion back is the only rounding
+    return ::cuda::std::__nvfp16_from_float<_Tp>(
+      ::cuda::std::__constexpr_scalbn(::cuda::std::__nvfp16_to_float(__x), __exp));
+  }
+#endif // _LIBCUDACXX_HAS_NVFP16()
+  else
+  {
+    _CCCL_IF_CONSTEVAL_DEFAULT
+    { // clang does not accept arithmetic on a NaN in a constant expression
+      if (::cuda::std::isnan(__x))
+      {
+        return __x;
+      }
+    }
+
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    constexpr int __min  = __fp_exp_min_v<__fmt>;
+    constexpr int __max  = __fp_exp_max_v<__fmt>;
+    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
+                  "The three factors must cover every exponent that does not overflow or underflow");
+
+    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
+    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
+    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
+    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
+    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
+    const int __half = __rest >> 1;
+    __last += __rest & 1;
+    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
+    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
+  }
+}
+
+//! @brief Limits the exponent of @c scalbln to the range of @c int, which has the same effect.
+[[nodiscard]] _CCCL_API constexpr int __scalbln_exp(long __exp) noexcept
+{
+  return static_cast<int>(
+    ::cuda::std::clamp(__exp, long{(numeric_limits<int>::min)()}, long{(numeric_limits<int>::max)()}));
+}
+
 // ldexp
-
-#if _CCCL_CHECK_BUILTIN(builtin_ldexp) || _CCCL_COMPILER(GCC)
-#  define _CCCL_BUILTIN_LDEXPF(...) __builtin_ldexpf(__VA_ARGS__)
-#  define _CCCL_BUILTIN_LDEXP(...)  __builtin_ldexp(__VA_ARGS__)
-#  define _CCCL_BUILTIN_LDEXPL(...) __builtin_ldexpl(__VA_ARGS__)
-#endif // _CCCL_CHECK_BUILTIN(builtin_ldexp)
-
-// clang-cuda fails with fatal error: error in backend: Undefined external symbol "ldexp"
-#if _CCCL_CUDA_COMPILER(CLANG)
-#  undef _CCCL_BUILTIN_LDEXPF
-#  undef _CCCL_BUILTIN_LDEXP
-#  undef _CCCL_BUILTIN_LDEXPL
-#endif // _CCCL_CUDA_COMPILER(CLANG)
 
 #if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
 #  define _CCCL_BUILTIN_LDEXPF128(...) __builtin_ldexpf128(__VA_ARGS__)
@@ -367,50 +440,30 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 }
 #endif // _CCCL_HAS_FLOAT128()
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float ldexp(float __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr float ldexp(float __x, int __e) noexcept
 {
-#ifdef _CCCL_BUILTIN_LDEXPF
-  return _CCCL_BUILTIN_LDEXPF(__x, __e);
-#else // ^^^ _CCCL_BUILTIN_LDEXPF ^^^ // vvv !_CCCL_BUILTIN_LDEXPF vvv
-  return ::ldexpf(__x, __e);
-#endif // !_CCCL_BUILTIN_LDEXPF
+  return ::cuda::std::__constexpr_scalbn(__x, __e);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float ldexpf(float __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr float ldexpf(float __x, int __e) noexcept
 {
-#ifdef _CCCL_BUILTIN_LDEXPF
-  return _CCCL_BUILTIN_LDEXPF(__x, __e);
-#else // ^^^ _CCCL_BUILTIN_LDEXPF ^^^ // vvv !_CCCL_BUILTIN_LDEXPF vvv
-  return ::ldexpf(__x, __e);
-#endif // !_CCCL_BUILTIN_LDEXPF
+  return ::cuda::std::__constexpr_scalbn(__x, __e);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double ldexp(double __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr double ldexp(double __x, int __e) noexcept
 {
-#ifdef _CCCL_BUILTIN_LDEXP
-  return _CCCL_BUILTIN_LDEXP(__x, __e);
-#else // ^^^ _CCCL_BUILTIN_LDEXP ^^^ // vvv !_CCCL_BUILTIN_LDEXP vvv
-  return ::ldexp(__x, __e);
-#endif // !_CCCL_BUILTIN_LDEXP
+  return ::cuda::std::__constexpr_scalbn(__x, __e);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double ldexp(long double __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr long double ldexp(long double __x, int __e) noexcept
 {
-#  ifdef _CCCL_BUILTIN_LDEXPL
-  return _CCCL_BUILTIN_LDEXPL(__x, __e);
-#  else // ^^^ _CCCL_BUILTIN_LDEXPL ^^^ // vvv !_CCCL_BUILTIN_LDEXPL vvv
-  return ::ldexpl(__x, __e);
-#  endif // !_CCCL_BUILTIN_LDEXPL
+  return ::cuda::std::__constexpr_scalbn(__x, __e);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double ldexpl(long double __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr long double ldexpl(long double __x, int __e) noexcept
 {
-#  ifdef _CCCL_BUILTIN_LDEXPL
-  return _CCCL_BUILTIN_LDEXPL(__x, __e);
-#  else // ^^^ _CCCL_BUILTIN_LDEXPL ^^^ // vvv !_CCCL_BUILTIN_LDEXPL vvv
-  return ::ldexpl(__x, __e);
-#  endif // !_CCCL_BUILTIN_LDEXPL
+  return ::cuda::std::__constexpr_scalbn(__x, __e);
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
@@ -436,7 +489,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #endif // _CCCL_HAS_FLOAT128()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double ldexp(_Integer __x, int __e) noexcept
+[[nodiscard]] _CCCL_API constexpr double ldexp(_Integer __x, int __e) noexcept
 {
   return ::cuda::std::ldexp((double) __x, __e);
 }
@@ -600,63 +653,30 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 // scalbln
 
-#if _CCCL_CHECK_BUILTIN(builtin_scalbln) || _CCCL_COMPILER(GCC)
-#  define _CCCL_BUILTIN_SCALBLNF(...) __builtin_scalblnf(__VA_ARGS__)
-#  define _CCCL_BUILTIN_SCALBLN(...)  __builtin_scalbln(__VA_ARGS__)
-#  define _CCCL_BUILTIN_SCALBLNL(...) __builtin_scalblnl(__VA_ARGS__)
-#endif // _CCCL_CHECK_BUILTIN(builtin_scalbln)
-
-// clang-cuda fails with fatal error: error in backend: Undefined external symbol "scalblnf"
-#if _CCCL_CUDA_COMPILER(CLANG)
-#  undef _CCCL_BUILTIN_SCALBLNF
-#  undef _CCCL_BUILTIN_SCALBLN
-#  undef _CCCL_BUILTIN_SCALBLNL
-#endif // _CCCL_CUDA_COMPILER(CLANG)
-
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float scalbln(float __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float scalbln(float __x, long __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBLNF
-  return _CCCL_BUILTIN_SCALBLNF(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBLNF ^^^ // vvv !_CCCL_BUILTIN_SCALBLNF vvv
-  return ::scalblnf(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBLNF
+  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float scalblnf(float __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float scalblnf(float __x, long __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBLNF
-  return _CCCL_BUILTIN_SCALBLNF(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBLNF ^^^ // vvv !_CCCL_BUILTIN_SCALBLNF vvv
-  return ::scalblnf(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBLNF
+  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double scalbln(double __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr double scalbln(double __x, long __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBLN
-  return _CCCL_BUILTIN_SCALBLN(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBLN ^^^ // vvv !_CCCL_BUILTIN_SCALBLN vvv
-  return ::scalbln(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBLN
+  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double scalbln(long double __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double scalbln(long double __x, long __y) noexcept
 {
-#  ifdef _CCCL_BUILTIN_SCALBLNL
-  return _CCCL_BUILTIN_SCALBLNL(__x, __y);
-#  else // ^^^ _CCCL_BUILTIN_SCALBLNL ^^^ // vvv !_CCCL_BUILTIN_SCALBLNL vvv
-  return ::scalblnl(__x, __y);
-#  endif // !_CCCL_BUILTIN_SCALBLNL
+  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double scalblnl(long double __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double scalblnl(long double __x, long __y) noexcept
 {
-#  ifdef _CCCL_BUILTIN_SCALBLNL
-  return _CCCL_BUILTIN_SCALBLNL(__x, __y);
-#  else // ^^^ _CCCL_BUILTIN_SCALBLNL ^^^ // vvv !_CCCL_BUILTIN_SCALBLNL vvv
-  return ::scalblnl(__x, __y);
-#  endif // !_CCCL_BUILTIN_SCALBLNL
+  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
@@ -670,70 +690,37 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double scalbln(_Integer __x, long __y) noexcept
+[[nodiscard]] _CCCL_API constexpr double scalbln(_Integer __x, long __y) noexcept
 {
   return ::cuda::std::scalbln((double) __x, __y);
 }
 
 // scalbn
 
-#if _CCCL_CHECK_BUILTIN(builtin_scalbn) || _CCCL_COMPILER(GCC)
-#  define _CCCL_BUILTIN_SCALBNF(...) __builtin_scalbnf(__VA_ARGS__)
-#  define _CCCL_BUILTIN_SCALBN(...)  __builtin_scalbn(__VA_ARGS__)
-#  define _CCCL_BUILTIN_SCALBNL(...) __builtin_scalbnl(__VA_ARGS__)
-#endif // _CCCL_CHECK_BUILTIN(builtin_scalbn)
-
-// clang-cuda fails with fatal error: error in backend: Undefined external symbol "scalbnf"
-#if _CCCL_CUDA_COMPILER(CLANG)
-#  undef _CCCL_BUILTIN_SCALBNF
-#  undef _CCCL_BUILTIN_SCALBN
-#  undef _CCCL_BUILTIN_SCALBNL
-#endif // _CCCL_CUDA_COMPILER(CLANG)
-
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float scalbn(float __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float scalbn(float __x, int __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBNF
-  return _CCCL_BUILTIN_SCALBNF(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBNF ^^^ // vvv !_CCCL_BUILTIN_SCALBNF vvv
-  return ::scalbnf(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBNF
+  return ::cuda::std::__constexpr_scalbn(__x, __y);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline float scalbnf(float __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float scalbnf(float __x, int __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBNF
-  return _CCCL_BUILTIN_SCALBNF(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBNF ^^^ // vvv !_CCCL_BUILTIN_SCALBNF vvv
-  return ::scalbnf(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBNF
+  return ::cuda::std::__constexpr_scalbn(__x, __y);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double scalbn(double __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr double scalbn(double __x, int __y) noexcept
 {
-#ifdef _CCCL_BUILTIN_SCALBN
-  return _CCCL_BUILTIN_SCALBN(__x, __y);
-#else // ^^^ _CCCL_BUILTIN_SCALBN ^^^ // vvv !_CCCL_BUILTIN_SCALBN vvv
-  return ::scalbn(__x, __y);
-#endif // !_CCCL_BUILTIN_SCALBN
+  return ::cuda::std::__constexpr_scalbn(__x, __y);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double scalbn(long double __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double scalbn(long double __x, int __y) noexcept
 {
-#  ifdef _CCCL_BUILTIN_SCALBNL
-  return _CCCL_BUILTIN_SCALBNL(__x, __y);
-#  else // ^^^ _CCCL_BUILTIN_SCALBNL ^^^ // vvv !_CCCL_BUILTIN_SCALBNL vvv
-  return ::scalbnl(__x, __y);
-#  endif // !_CCCL_BUILTIN_SCALBNL
+  return ::cuda::std::__constexpr_scalbn(__x, __y);
 }
 
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline long double scalbnl(long double __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double scalbnl(long double __x, int __y) noexcept
 {
-#  ifdef _CCCL_BUILTIN_SCALBNL
-  return _CCCL_BUILTIN_SCALBNL(__x, __y);
-#  else // ^^^ _CCCL_BUILTIN_SCALBNL ^^^ // vvv !_CCCL_BUILTIN_SCALBNL vvv
-  return ::scalbnl(__x, __y);
-#  endif // !_CCCL_BUILTIN_SCALBNL
+  return ::cuda::std::__constexpr_scalbn(__x, __y);
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
@@ -747,86 +734,9 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline double scalbn(_Integer __x, int __y) noexcept
+[[nodiscard]] _CCCL_API constexpr double scalbn(_Integer __x, int __y) noexcept
 {
   return ::cuda::std::scalbn((double) __x, __y);
-}
-
-//! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
-{
-#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
-  _CCCL_IF_CONSTEVAL_DEFAULT
-  {
-    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
-    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
-    _Tp __result      = _Tp(1);
-    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
-    {
-      if (__i & 1)
-      {
-        __result *= __base;
-      }
-      if (__i > 1)
-      { // a square that is not needed might overflow
-        __base *= __base;
-      }
-    }
-    return __result;
-  }
-  else
-#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
-  {
-    constexpr auto __fmt = __fp_format_of_v<_Tp>;
-    using _Storage       = __fp_storage_t<__fmt>;
-    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
-      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
-      | __fp_explicit_bit_mask_v<__fmt>));
-  }
-}
-
-//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
-{
-  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
-  {
-    _CCCL_CUDA_TARGET_IF(SIMT)
-    {
-      return ::cuda::std::scalbn(__x, __exp);
-    }
-  }
-  else
-  { // clang does not accept arithmetic on a NaN in a constant expression
-    if (::cuda::std::isnan(__x))
-    {
-      return __x;
-    }
-  }
-
-  if constexpr (is_integral_v<_Tp>)
-  {
-    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
-  }
-  else
-  {
-    constexpr auto __fmt = __fp_format_of_v<_Tp>;
-    constexpr int __min  = __fp_exp_min_v<__fmt>;
-    constexpr int __max  = __fp_exp_max_v<__fmt>;
-    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
-                  "The three factors must cover every exponent that does not overflow or underflow");
-
-    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
-    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
-    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
-    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
-    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
-    const int __half = __rest >> 1;
-    __last += __rest & 1;
-    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
-    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
-  }
 }
 
 // pow
