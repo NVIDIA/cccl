@@ -50,7 +50,7 @@ template <class _RealType, size_t _Bits, class _URng>
   // The result must be in [0, 1) ([rand.util.canonical]), but S / R^k can round up to exactly 1 (LWG 2524). Return the
   // largest value below 1 instead, so that for example -log(1 - u) stays finite.
   const _RealType __ret = __sp / __base;
-  return __ret < _RealType(1) ? __ret : _RealType(1) - numeric_limits<_RealType>::epsilon() / _RealType(2);
+  return __ret < _RealType(1) ? __ret : _RealType(1) - (numeric_limits<_RealType>::epsilon() / _RealType(2));
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD
