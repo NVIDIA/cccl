@@ -126,13 +126,19 @@ TEST_FUNC constexpr bool test()
 
 int main(int, char**)
 {
-  test<float>();
+  // Fast device math neither keeps float subnormals nor divides float exactly
+  bool test_float_range = true;
+  NV_IF_TARGET(NV_IS_DEVICE, (test_float_range = !TEST_HAS_CUDA_FAST_MATH;))
+  if (test_float_range)
+  {
+    test<float>();
+    test_float();
+    test_wide_components<float>();
+    test_scaled_divisor();
+  }
   test<double>();
-  test_float();
   test_double();
-  test_wide_components<float>();
   test_wide_components<double>();
-  test_scaled_divisor();
   // Without a constexpr bit_cast, logb is 0 for every value below 2, so small operands are not scaled
 #if _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() && _CCCL_HAS_CONSTEXPR_BIT_CAST()
   static_assert(test<float>());
