@@ -25,7 +25,7 @@
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__fwd/barrier.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__hierarchy/hierarchy_levels.h>
 #  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>

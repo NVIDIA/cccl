@@ -24,9 +24,8 @@
 #if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #  include <cuda/__coop/__group/fwd.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__hierarchy/hierarchy_level_base.h>
 #  include <cuda/std/__type_traits/remove_cvref.h>
-#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/declval.h>
 
 #  include <cuda/std/__cccl/prologue.h>
