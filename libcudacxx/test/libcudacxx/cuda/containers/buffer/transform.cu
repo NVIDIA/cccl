@@ -18,15 +18,19 @@
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
-#include <cuda/std/type_traits>
-#include <cuda/std/utility>
 
 #include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <vector>
+
+#include <testing.cuh>
 
 #include "helper.h"
 #include "test_macros.h"
-#include "types.h"
 
 C2H_TEST("DeviceTransform::Transform cuda::device_buffer", "[device][launch_transform]")
 {

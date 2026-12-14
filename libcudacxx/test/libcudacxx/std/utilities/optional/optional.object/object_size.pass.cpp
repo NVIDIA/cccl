@@ -11,8 +11,6 @@
 
 #include <cuda/std/optional>
 
-#include "test_macros.h"
-
 using cuda::std::optional;
 
 int main(int, char**)

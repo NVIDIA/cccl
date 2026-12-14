@@ -24,6 +24,10 @@
 
 #include <cuda/barrier>
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "cp_async_bulk_tensor_generic.h"
 #include "test_macros.h"

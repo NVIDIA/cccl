@@ -9,7 +9,6 @@
 #define SUPPORT_TYPE_ID_H
 
 #include <cuda/std/cassert>
-#include <cuda/std/functional>
 
 #include "test_macros.h"
 

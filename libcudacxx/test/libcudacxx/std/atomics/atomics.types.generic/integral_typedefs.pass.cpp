@@ -42,9 +42,8 @@
 // using atomic_uint64_t  = atomic<uint64_t>;
 
 #include <cuda/std/atomic>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

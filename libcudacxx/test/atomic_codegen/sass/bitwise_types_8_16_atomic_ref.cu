@@ -37,6 +37,8 @@
 // %FILECHECK% PREFIX_COMBINE native_subword_bitwise,or_xor
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ auto atomic_codegen_test(cuda::atomic_ref<TYPE, SCOPE>& atom, TYPE value)

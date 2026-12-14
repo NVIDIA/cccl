@@ -24,6 +24,8 @@
 #  include <iterator>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <cuda/std/cstddef>
+
 template <template <class...> class Traits>
 TEST_HOST_DEVICE_FUNC void test()
 {

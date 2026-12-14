@@ -149,7 +149,7 @@ struct TransformKernelSource<PolicySelector,
   }
 
   template <typename It>
-  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, int align)
+  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, unsigned align)
   {
     return _CUB::detail::transform::make_aligned_base_ptr_kernel_arg(it, align);
   }

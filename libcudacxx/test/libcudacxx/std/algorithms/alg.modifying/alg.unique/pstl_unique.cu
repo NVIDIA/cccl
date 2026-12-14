@@ -17,7 +17,6 @@
 #include <thrust/equal.h>
 #include <thrust/fill.h>
 #include <thrust/sequence.h>
-#include <thrust/transform.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
@@ -26,7 +25,6 @@
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr int size = 1000;
 

@@ -19,8 +19,6 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/simd>
 
-#include "test_macros.h"
-
 namespace simd = cuda::std::simd;
 
 // positive cases: integer types

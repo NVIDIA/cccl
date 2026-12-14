@@ -17,7 +17,7 @@
 
 #include <string>
 
-#include "literal.h"
+#include "test_macros.h"
 
 enum class MyChar : char
 {

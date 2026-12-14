@@ -47,6 +47,7 @@ _CCCL_API void iter_move();
 #if _CCCL_HAS_CONCEPTS()
 template <class _Ip>
 concept __unqualified_iter_move =
+  // NOLINTNEXTLINE(cccl-avoid-adl)
   __class_or_enum<remove_cvref_t<_Ip>> && requires(_Ip&& __t) { iter_move(::cuda::std::forward<_Ip>(__t)); };
 
 template <class _Ip>
@@ -65,7 +66,8 @@ concept __just_deref = !__unqualified_iter_move<_Ip> && !__move_deref<_Ip> && re
 
 template <class _Ip>
 _CCCL_CONCEPT __unqualified_iter_move = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
-  requires(__class_or_enum<remove_cvref_t<_Ip>>), ((void) iter_move(::cuda::std::forward<_Ip>(__t))));
+  requires(__class_or_enum<remove_cvref_t<_Ip>>),
+  ((void) iter_move(::cuda::std::forward<_Ip>(__t)))); // NOLINT(cccl-avoid-adl)
 
 template <class _Ip>
 _CCCL_CONCEPT __move_deref = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
@@ -85,10 +87,10 @@ struct __fn
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Ip)
   _CCCL_REQUIRES(__unqualified_iter_move<_Ip>)
-  [[nodiscard]] _CCCL_API constexpr decltype(auto)
-  _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(noexcept(iter_move(::cuda::std::forward<_Ip>(__i))))
+  [[nodiscard]] _CCCL_API constexpr decltype(auto) _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(
+    noexcept(iter_move(::cuda::std::forward<_Ip>(__i)))) // NOLINT(cccl-avoid-adl)
   {
-    return iter_move(::cuda::std::forward<_Ip>(__i));
+    return iter_move(::cuda::std::forward<_Ip>(__i)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE

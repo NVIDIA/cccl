@@ -11,9 +11,11 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
+#include <cuda/std/utility>
 
 #include "../types.h"
 #include "test_macros.h"
+#include "test_range.h"
 
 template <class T>
 struct convertible_sentinel_wrapper
