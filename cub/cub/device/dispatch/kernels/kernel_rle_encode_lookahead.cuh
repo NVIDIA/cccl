@@ -789,7 +789,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   _CUB::detail::warpspeed::squadDispatch(
     _CUB::detail::warpspeed::getSpecialRegisters(), squads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
       // if you are load
-      if (squad == squadLoad)
+      if (squad == squadLoad) // NOLINT(cppcoreguidelines-slicing)
       {
         // CLC tile assignment: gen0 tile = this CTA's launch id (blockIdx.x)
         int tile_id = bid;
@@ -842,7 +842,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
         }
       }
       // if you are compute
-      else if (squad == squadCompute)
+      else if (squad == squadCompute) // NOLINT(cppcoreguidelines-slicing)
       {
         const int compute_warp_id  = squad.warpRank();
         const int warp_tile_offset = compute_warp_id * warp_tile_size;
@@ -948,7 +948,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
         }
       }
       // if you are poll
-      else if (squad == squadPoll)
+      else if (squad == squadPoll) // NOLINT(cppcoreguidelines-slicing)
       {
         // running prefix state: everything folded so far, i.e. tiles [0, first_unseen_tile_id)
         int first_unseen_tile_id          = 0;
@@ -996,7 +996,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
         }
       }
       // if you are store
-      else if (squad == squadStore)
+      else if (squad == squadStore) // NOLINT(cppcoreguidelines-slicing)
       {
         const int store_warp_idx = squad.warpRank();
         ring_cursor_t key_ring;
