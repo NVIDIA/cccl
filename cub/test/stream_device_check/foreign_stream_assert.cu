@@ -21,10 +21,10 @@ constexpr int skip_exit_code = 77;
 
 int main()
 {
-#if defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
+#ifdef CCCL_DISABLE_STREAM_DEVICE_CHECK
   std::printf("Skipping: the stream device check is disabled by CCCL_DISABLE_STREAM_DEVICE_CHECK\n");
   return skip_exit_code;
-#else // ^^^ defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) ^^^ / vvv !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK) vvv
+#else // ^^^ CCCL_DISABLE_STREAM_DEVICE_CHECK ^^^ / vvv !CCCL_DISABLE_STREAM_DEVICE_CHECK vvv
   if (cuda::devices.size() < 2)
   {
     std::printf("Skipping: at least 2 CUDA devices are required\n");
@@ -71,5 +71,5 @@ int main()
   // Only reached if no assertion fired.
   std::printf("Error: DeviceReduce::Sum returned (status = %d) instead of aborting\n", static_cast<int>(status));
   return 1;
-#endif // !defined(CCCL_DISABLE_STREAM_DEVICE_CHECK)
+#endif // !CCCL_DISABLE_STREAM_DEVICE_CHECK
 }
