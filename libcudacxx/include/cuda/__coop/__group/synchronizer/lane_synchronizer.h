@@ -25,8 +25,8 @@
 
 #  include <cuda/__coop/__group/concepts.h>
 #  include <cuda/__coop/__group/fwd.h>
+#  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__warp/lane_mask.h>
-#  include <cuda/hierarchy>
 #  include <cuda/std/__bit/popcount.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/cstdint>
