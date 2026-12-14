@@ -85,21 +85,38 @@ TEST_FUNC void test_wide_components()
 template <class T>
 TEST_FUNC constexpr void test_small_component()
 {
-  // the components of the dividend are too far apart to be scaled into the normal range together
+  // the components of the dividend are too far apart to be scaled into the normal range together,
+  // also next to the largest value, where scaling the dividend down would flush the small one
   using limits     = cuda::std::numeric_limits<T>;
-  const T large    = limits::max() / T(1024);
+  const T larges[] = {limits::max() / T(1024), limits::max()};
   const T smalls[] = {T(3) * limits::min(), T(3) * limits::denorm_min()};
-  for (const T small : smalls)
+  for (const T large : larges)
   {
-    const cuda::std::complex<T> z(large, small);
-    const cuda::std::complex<T> q = z / cuda::std::complex<T>(T(1), T(0));
-    assert(q.real() == large);
-    assert(q.imag() == small);
+    for (const T small : smalls)
+    {
+      const cuda::std::complex<T> z(large, small);
+      const cuda::std::complex<T> q = z / cuda::std::complex<T>(T(1), T(0));
+      assert(q.real() == large);
+      assert(q.imag() == small);
 
-    const cuda::std::complex<T> r = z / cuda::std::complex<T>(T(0), T(-2));
-    assert(r.real() == -small / T(2));
-    assert(r.imag() == large / T(2));
+      const cuda::std::complex<T> r = z / cuda::std::complex<T>(T(0), T(-2));
+      assert(r.real() == -small / T(2));
+      assert(r.imag() == large / T(2));
+    }
   }
+}
+
+// A divisor with a zero component next to the ends of the range: each part of the quotient is one division
+TEST_FUNC void test_one_component_divisor()
+{
+  const cuda::std::complex<double> q =
+    cuda::std::complex<double>(0x1p1023, 0x1p-1074) / cuda::std::complex<double>(0x1p-1022, 0.0);
+  assert(cuda::std::isinf(q.real()) && q.real() > 0);
+  assert(q.imag() == 0x1p-52);
+  const cuda::std::complex<double> r =
+    cuda::std::complex<double>(0x1p-1074, 0x1p1023) / cuda::std::complex<double>(0.0, 0x1p-1022);
+  assert(cuda::std::isinf(r.real()) && r.real() > 0);
+  assert(r.imag() == -0x1p-52);
 }
 
 TEST_FUNC void test_scaled_divisor()
@@ -139,6 +156,7 @@ int main(int, char**)
   test<double>();
   test_double();
   test_wide_components<double>();
+  test_one_component_divisor();
   // Without a constexpr bit_cast, logb is 0 for every value below 2, so small operands are not scaled
 #if _LIBCUDACXX_HAS_CONSTEXPR_COMPLEX_OPERATIONS() && _CCCL_HAS_CONSTEXPR_BIT_CAST()
   static_assert(test<float>());
