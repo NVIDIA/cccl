@@ -12,13 +12,16 @@
 
 // ilogb and logb of subnormal values return the true exponent, not the exponent of the smallest normal number.
 
+#include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <nv/target>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <class T>
@@ -72,6 +75,57 @@ TEST_FUNC _CCCL_CONSTEXPR_BIT_CAST void test_type()
   assert(cuda::std::logb(limits::min()) == static_cast<T>(limits::min_exponent - 1));
 }
 
+// Checks every subnormal of a format that is at most 16 bits wide. A subnormal is mantissa * denorm_min(), and
+// denorm_min() is min() * 2^(1 - digits). min() is normal, so its conversion to double is exact also when device code
+// flushes float subnormals.
+template <class T>
+TEST_FUNC void test_subnormal_exponents()
+{
+  using limits  = cuda::std::numeric_limits<T>;
+  using storage = cuda::std::conditional_t<sizeof(T) == 1, cuda::std::uint8_t, cuda::std::uint16_t>;
+
+  // the mantissa field of a subnormal has digits - 1 bits and is never zero
+  const int last    = (1 << (limits::digits - 1)) - 1;
+  const int min_exp = cuda::std::ilogb(cuda::std::__fp_cast<double>(limits::min())) - (limits::digits - 1);
+  assert(cuda::std::bit_cast<storage>(limits::denorm_min()) == storage{1});
+  for (int mantissa = 1; mantissa <= last; ++mantissa)
+  {
+    const T x          = cuda::std::bit_cast<T>(static_cast<storage>(mantissa));
+    const int expected = static_cast<int>(cuda::std::bit_width(static_cast<unsigned>(mantissa))) - 1 + min_exp;
+    assert(cuda::std::ilogb(x) == expected);
+    if constexpr (limits::is_signed)
+    {
+      assert(cuda::std::ilogb(cuda::std::__fp_neg(x)) == expected);
+      // logb returns infinity for zero, so it needs a format with infinity, and it returns the exponent as a value of T
+      if constexpr (limits::has_infinity)
+      {
+        const T exponent = cuda::std::__fp_cast<T>(static_cast<double>(expected));
+        // formats with a short mantissa cannot hold every exponent, those are skipped
+        if (cuda::std::__fp_cast<double>(exponent) == static_cast<double>(expected))
+        {
+          assert(cuda::std::bit_cast<storage>(cuda::std::logb(x)) == cuda::std::bit_cast<storage>(exponent));
+          assert(cuda::std::bit_cast<storage>(cuda::std::logb(cuda::std::__fp_neg(x)))
+                 == cuda::std::bit_cast<storage>(exponent));
+        }
+      }
+    }
+  }
+}
+
+template <class T>
+TEST_FUNC void test_extended_type()
+{
+  bool check_subnormals = true;
+#if TEST_COMPILER(NVHPC)
+  // NVHPC flushes subnormals to zero on some architectures (nvbug 6303102)
+  check_subnormals = false;
+#endif // TEST_COMPILER(NVHPC)
+  if (check_subnormals)
+  {
+    test_subnormal_exponents<T>();
+  }
+}
+
 TEST_FUNC _CCCL_CONSTEXPR_BIT_CAST bool test()
 {
   test_type<float>();
@@ -82,9 +136,39 @@ TEST_FUNC _CCCL_CONSTEXPR_BIT_CAST bool test()
   return true;
 }
 
+// The conversions of the CUDA extended types are not constant expressions, so these run at run time only.
+TEST_FUNC void test_extended()
+{
+#if _LIBCUDACXX_HAS_NVFP16()
+  test_extended_type<__half>();
+#endif // _LIBCUDACXX_HAS_NVFP16()
+#if _LIBCUDACXX_HAS_NVBF16()
+  test_extended_type<__nv_bfloat16>();
+#endif // _LIBCUDACXX_HAS_NVBF16()
+#if _CCCL_HAS_NVFP8_E4M3()
+  test_extended_type<__nv_fp8_e4m3>();
+#endif // _CCCL_HAS_NVFP8_E4M3
+#if _CCCL_HAS_NVFP8_E5M2()
+  test_extended_type<__nv_fp8_e5m2>();
+#endif // _CCCL_HAS_NVFP8_E5M2
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_extended_type<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3
+#if _CCCL_HAS_NVFP6_E2M3()
+  test_extended_type<__nv_fp6_e2m3>();
+#endif // _CCCL_HAS_NVFP6_E2M3
+#if _CCCL_HAS_NVFP6_E3M2()
+  test_extended_type<__nv_fp6_e3m2>();
+#endif // _CCCL_HAS_NVFP6_E3M2
+#if _CCCL_HAS_NVFP4_E2M1()
+  test_extended_type<__nv_fp4_e2m1>();
+#endif // _CCCL_HAS_NVFP4_E2M1
+}
+
 int main(int, char**)
 {
   test();
+  test_extended();
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   static_assert(test());
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
