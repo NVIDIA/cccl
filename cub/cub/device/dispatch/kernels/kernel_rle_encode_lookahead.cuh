@@ -68,7 +68,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE int swizzle_xor_stride32(int x)
   return x ^ (x >> detail::log2_warp_threads);
 }
 
-constexpr unsigned full_mask = 0xffffffffu;
+inline constexpr unsigned full_mask = 0xffffffffu;
 
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void wait_parity(::cuda::std::uint64_t* bar, unsigned parity)
 {
