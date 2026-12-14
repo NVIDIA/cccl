@@ -289,7 +289,7 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
   return ::cuda::std::frexp((double) __x, __e);
 }
 
-// ldexp, scalbln and scalbn share one implementation
+// ldexp, scalbln and scalbn share one implementation, which is scalbn
 
 //! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
 template <class _Tp>
@@ -325,54 +325,62 @@ template <class _Tp>
   }
 }
 
-//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
+// scalbn
+
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_floating_point_v<_Tp>)
+[[nodiscard]] _CCCL_API constexpr _Tp scalbn(_Tp __x, int __exp) noexcept
 {
-  if constexpr (is_integral_v<_Tp>)
-  {
-    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
-  }
-#if _LIBCUDACXX_HAS_NVFP16()
-  else if constexpr (__is_nvfp16_v<_Tp>)
-  { // float holds every finite result exactly, so the conversion back is the only rounding
-    return ::cuda::std::__nvfp16_from_float<_Tp>(
-      ::cuda::std::__constexpr_scalbn(::cuda::std::__nvfp16_to_float(__x), __exp));
-  }
-#endif // _LIBCUDACXX_HAS_NVFP16()
-  else
-  {
-    _CCCL_IF_CONSTEVAL_DEFAULT
-    { // clang does not accept arithmetic on a NaN in a constant expression
-      if (::cuda::std::isnan(__x))
-      {
-        return __x;
-      }
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  { // clang does not accept arithmetic on a NaN in a constant expression
+    if (::cuda::std::isnan(__x))
+    {
+      return __x;
     }
-
-    constexpr auto __fmt = __fp_format_of_v<_Tp>;
-    constexpr int __min  = __fp_exp_min_v<__fmt>;
-    constexpr int __max  = __fp_exp_max_v<__fmt>;
-    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
-                  "The three factors must cover every exponent that does not overflow or underflow");
-
-    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
-    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
-    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
-    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
-    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
-    const int __half = __rest >> 1;
-    __last += __rest & 1;
-    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
-    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
   }
+
+  constexpr auto __fmt = __fp_format_of_v<_Tp>;
+  constexpr int __min  = __fp_exp_min_v<__fmt>;
+  constexpr int __max  = __fp_exp_max_v<__fmt>;
+  static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
+                "The three factors must cover every exponent that does not overflow or underflow");
+
+  // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
+  // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
+  // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
+  int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
+  const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
+  const int __half = __rest >> 1;
+  __last += __rest & 1;
+  const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
+  return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
 }
 
-//! @brief Limits the exponent of @c scalbln to the range of @c int, which has the same effect.
-[[nodiscard]] _CCCL_API constexpr int __scalbln_exp(long __exp) noexcept
+[[nodiscard]] _CCCL_API constexpr float scalbnf(float __x, int __y) noexcept
 {
-  return static_cast<int>(
-    ::cuda::std::clamp(__exp, long{(numeric_limits<int>::min)()}, long{(numeric_limits<int>::max)()}));
+  return ::cuda::std::scalbn(__x, __y);
+}
+
+#if _CCCL_HAS_LONG_DOUBLE()
+[[nodiscard]] _CCCL_API constexpr long double scalbnl(long double __x, int __y) noexcept
+{
+  return ::cuda::std::scalbn(__x, __y);
+}
+#endif // _CCCL_HAS_LONG_DOUBLE()
+
+#if _LIBCUDACXX_HAS_NVFP16()
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp scalbn(_Tp __x, int __y) noexcept
+{ // float holds every finite result exactly, so the conversion back is the only rounding
+  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::scalbnf(::cuda::std::__nvfp16_to_float(__x), __y));
+}
+#endif // _LIBCUDACXX_HAS_NVFP16()
+
+template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
+[[nodiscard]] _CCCL_API constexpr double scalbn(_Integer __x, int __y) noexcept
+{
+  return ::cuda::std::scalbn((double) __x, __y);
 }
 
 // ldexp
@@ -442,28 +450,28 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr float ldexp(float __x, int __e) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, __e);
+  return ::cuda::std::scalbn(__x, __e);
 }
 
 [[nodiscard]] _CCCL_API constexpr float ldexpf(float __x, int __e) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, __e);
+  return ::cuda::std::scalbn(__x, __e);
 }
 
 [[nodiscard]] _CCCL_API constexpr double ldexp(double __x, int __e) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, __e);
+  return ::cuda::std::scalbn(__x, __e);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_API constexpr long double ldexp(long double __x, int __e) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, __e);
+  return ::cuda::std::scalbn(__x, __e);
 }
 
 [[nodiscard]] _CCCL_API constexpr long double ldexpl(long double __x, int __e) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, __e);
+  return ::cuda::std::scalbn(__x, __e);
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
@@ -653,30 +661,24 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 // scalbln
 
-[[nodiscard]] _CCCL_API constexpr float scalbln(float __x, long __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_floating_point_v<_Tp>)
+[[nodiscard]] _CCCL_API constexpr _Tp scalbln(_Tp __x, long __y) noexcept
+{ // an exponent beyond the range of int has the same effect as the limit of that range
+  return ::cuda::std::scalbn(
+    __x,
+    static_cast<int>(::cuda::std::clamp(__y, long{(numeric_limits<int>::min)()}, long{(numeric_limits<int>::max)()})));
 }
 
 [[nodiscard]] _CCCL_API constexpr float scalblnf(float __x, long __y) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
-}
-
-[[nodiscard]] _CCCL_API constexpr double scalbln(double __x, long __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
+  return ::cuda::std::scalbln(__x, __y);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_API constexpr long double scalbln(long double __x, long __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
-}
-
 [[nodiscard]] _CCCL_API constexpr long double scalblnl(long double __x, long __y) noexcept
 {
-  return ::cuda::std::__constexpr_scalbn(__x, ::cuda::std::__scalbln_exp(__y));
+  return ::cuda::std::scalbln(__x, __y);
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
@@ -693,50 +695,6 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_API constexpr double scalbln(_Integer __x, long __y) noexcept
 {
   return ::cuda::std::scalbln((double) __x, __y);
-}
-
-// scalbn
-
-[[nodiscard]] _CCCL_API constexpr float scalbn(float __x, int __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, __y);
-}
-
-[[nodiscard]] _CCCL_API constexpr float scalbnf(float __x, int __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, __y);
-}
-
-[[nodiscard]] _CCCL_API constexpr double scalbn(double __x, int __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, __y);
-}
-
-#if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_API constexpr long double scalbn(long double __x, int __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, __y);
-}
-
-[[nodiscard]] _CCCL_API constexpr long double scalbnl(long double __x, int __y) noexcept
-{
-  return ::cuda::std::__constexpr_scalbn(__x, __y);
-}
-#endif // _CCCL_HAS_LONG_DOUBLE()
-
-#if _LIBCUDACXX_HAS_NVFP16()
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API _Tp scalbn(_Tp __x, int __y) noexcept
-{
-  return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::scalbnf(::cuda::std::__nvfp16_to_float(__x), __y));
-}
-#endif // _LIBCUDACXX_HAS_NVFP16()
-
-template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
-[[nodiscard]] _CCCL_API constexpr double scalbn(_Integer __x, int __y) noexcept
-{
-  return ::cuda::std::scalbn((double) __x, __y);
 }
 
 // pow
