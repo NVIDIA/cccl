@@ -24,7 +24,7 @@
 template <cuda::std::int32_t Words>
 struct large_key
 {
-  TEST_FUNC constexpr large_key(cuda::std::int32_t value)
+  TEST_HOST_DEVICE_FUNC constexpr large_key(cuda::std::int32_t value)
   {
     for (cuda::std::int32_t i = 0; i < Words; ++i)
     {
@@ -75,7 +75,7 @@ template <cuda::hash_algorithm Algorithm>
 struct hash_test
 {
   template <typename Key, typename ResultT, typename... HashConstructorArgs>
-  TEST_FUNC void operator()(const Key& key, ResultT expected, HashConstructorArgs&&... hash_constructor_args)
+  TEST_HOST_DEVICE_FUNC void operator()(const Key& key, ResultT expected, HashConstructorArgs&&... hash_constructor_args)
   {
     using result_type = typename hash_result<Algorithm>::type;
 

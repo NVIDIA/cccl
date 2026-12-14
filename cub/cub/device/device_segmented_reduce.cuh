@@ -1777,7 +1777,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
@@ -1909,7 +1909,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
@@ -2574,7 +2574,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::lowest())};
@@ -2706,7 +2706,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::lowest())};
