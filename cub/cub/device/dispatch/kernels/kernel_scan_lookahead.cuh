@@ -46,8 +46,6 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
-#include <cuda/std/__cstring/memset.h>
-#include <cuda/std/__memory/assume_aligned.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/to_underlying.h>
@@ -1453,9 +1451,26 @@ template <typename AccumT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void zero_tile_state(warpspeed::tile_state_t<AccumT>* tile_state)
 {
   static_assert(::cuda::std::to_underlying(warpspeed::scan_state::empty) == 0);
-  ::cuda::std::memset(::cuda::std::assume_aligned<alignof(warpspeed::tile_state_t<AccumT>)>(tile_state),
-                      0,
-                      sizeof(warpspeed::tile_state_t<AccumT>));
+  if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 2)
+  {
+    *reinterpret_cast<::cuda::std::uint16_t*>(tile_state) = 0;
+  }
+  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 4)
+  {
+    *reinterpret_cast<::cuda::std::uint32_t*>(tile_state) = 0;
+  }
+  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 8)
+  {
+    *reinterpret_cast<::cuda::std::uint64_t*>(tile_state) = 0;
+  }
+  else if constexpr (sizeof(warpspeed::tile_state_t<AccumT>) == 16)
+  {
+    *reinterpret_cast<uint4*>(tile_state) = {};
+  }
+  else
+  {
+    *tile_state = warpspeed::tile_state_t<AccumT>{};
+  }
 }
 
 template <typename AccumT>
