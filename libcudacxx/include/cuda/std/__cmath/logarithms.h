@@ -538,47 +538,50 @@ template <class _Tp>
     }
     return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
   }
+  else
 #endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
-  const auto __fp = ::cuda::std::fpclassify(__x);
-  if (__fp == FP_ZERO)
   {
-    return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
-  }
-  if (__fp == FP_NAN)
-  {
-    return ::cuda::std::__fp_nan<_Tp>();
-  }
-  if (__fp == FP_INFINITE)
-  {
-    return ::cuda::std::__fp_inf<_Tp>();
-  }
+    const auto __fp = ::cuda::std::fpclassify(__x);
+    if (__fp == FP_ZERO)
+    {
+      return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
+    }
+    if (__fp == FP_NAN)
+    {
+      return ::cuda::std::__fp_nan<_Tp>();
+    }
+    if (__fp == FP_INFINITE)
+    {
+      return ::cuda::std::__fp_inf<_Tp>();
+    }
 
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST()
-  return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
-#else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
-  // We need to go through the slow emulation for old GCC
-  if constexpr (__fp_is_native_type_v<_Tp>)
-  {
-    // scaling by the radix is exact, also for subnormals
-    __x       = ::cuda::std::fabs(__x);
-    int __exp = 0;
-    while (__x >= _Tp(numeric_limits<_Tp>::radix))
-    {
-      __x /= numeric_limits<_Tp>::radix;
-      __exp += 1;
-    }
-    while (__x < _Tp(1))
-    {
-      __x *= numeric_limits<_Tp>::radix;
-      __exp -= 1;
-    }
-    return static_cast<_Tp>(__exp);
-  }
-  else
-  {
     return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
-  }
+#else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
+    // We need to go through the slow emulation for old GCC
+    if constexpr (__fp_is_native_type_v<_Tp>)
+    {
+      // scaling by the radix is exact, also for subnormals
+      __x       = ::cuda::std::fabs(__x);
+      int __exp = 0;
+      while (__x >= _Tp(numeric_limits<_Tp>::radix))
+      {
+        __x /= numeric_limits<_Tp>::radix;
+        __exp += 1;
+      }
+      while (__x < _Tp(1))
+      {
+        __x *= numeric_limits<_Tp>::radix;
+        __exp -= 1;
+      }
+      return static_cast<_Tp>(__exp);
+    }
+    else
+    {
+      return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
+    }
 #endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  }
 }
 
 [[nodiscard]] _CCCL_API inline constexpr float logbf(float __x) noexcept
