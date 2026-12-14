@@ -11,9 +11,14 @@
 #include <cuda/std/__cmath/abs.h>
 #include <cuda/std/__cmath/hypot.h>
 #include <cuda/std/__cmath/inverse_trigonometric_functions.h>
+#include <cuda/std/__cmath/isfinite.h>
+#include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/roots.h>
 #include <cuda/std/__cmath/trigonometric_functions.h>
 #include <cuda/std/__type_traits/common_type.h>
+#include <cuda/std/__type_traits/is_floating_point.h>
+#include <cuda/std/complex>
+#include <cuda/std/limits>
 
 THRUST_NAMESPACE_BEGIN
 
@@ -86,16 +91,69 @@ template <typename T0, typename T1>
 _CCCL_HOST_DEVICE_API complex<::cuda::std::common_type_t<T0, T1>> operator/(const complex<T0>& x, const complex<T1>& y)
 {
   using T = ::cuda::std::common_type_t<T0, T1>;
-  T s     = ::cuda::std::abs(y.real()) + ::cuda::std::abs(y.imag());
+  T a     = x.real();
+  T b     = x.imag();
+  T c     = y.real();
+  T d     = y.imag();
+  T abs_c = ::cuda::std::abs(c);
+  T abs_d = ::cuda::std::abs(d);
 
-  T oos = T(1.0) / s;
+  if constexpr (::cuda::std::is_floating_point_v<T>)
+  {
+    using limits          = ::cuda::std::numeric_limits<T>;
+    constexpr T threshold = limits::max() * T(0.125);
+    if ((abs_c > threshold || abs_d > threshold) && ::cuda::std::isfinite(c) && ::cuda::std::isfinite(d))
+    {
+      // Scale both operands by the same power of two before adding the
+      // magnitudes. This keeps the sum finite and its reciprocal normal.
+      a *= T(0.125);
+      b *= T(0.125);
+      c *= T(0.125);
+      d *= T(0.125);
+      abs_c *= T(0.125);
+      abs_d *= T(0.125);
+    }
+    else if (!(abs_c + abs_d >= limits::min()) || !::cuda::std::isfinite(c) || !::cuda::std::isfinite(d))
+    {
+      if ((::cuda::std::isinf(c) || ::cuda::std::isinf(d)) && ::cuda::std::isfinite(a) && ::cuda::std::isfinite(b)
+          && ::cuda::std::isinf(::cuda::std::abs(a) + ::cuda::std::abs(b)))
+      {
+        // The zero quotient depends only on the signs of the recovered
+        // components. Prevent overflow in libcu++'s recovery expressions.
+        a *= T(0.5);
+        b *= T(0.5);
+      }
 
-  const T ars = x.real() * oos;
-  const T ais = x.imag() * oos;
-  const T brs = y.real() * oos;
-  const T bis = y.imag() * oos;
+      const T divisor_size = abs_c + abs_d;
+      if (T(0) < divisor_size && divisor_size < limits::min() && ::cuda::std::abs(a) < T(0.125)
+          && ::cuda::std::abs(b) < T(0.125))
+      {
+        // libcu++ scales only the divisor first, so a subnormal numerator
+        // can round to zero before it applies the final exponent adjustment.
+        // Lift both operands by the same power of two, leaving enough
+        // headroom for products with the normalized divisor and their sum.
+        constexpr T scale = T(1) / limits::min();
+        a *= scale;
+        b *= scale;
+        c *= scale;
+        d *= scale;
+      }
 
-  s = (brs * brs) + (bis * bis);
+      // libcu++ scales tiny divisors by exponent and handles infinities
+      // without taking the reciprocal of a zero, subnormal, or infinite sum.
+      const auto quot = ::cuda::std::complex<T>(a, b) / ::cuda::std::complex<T>(c, d);
+      return complex<T>(quot.real(), quot.imag());
+    }
+  }
+
+  T oos = T(1.0) / (abs_c + abs_d);
+
+  const T ars = a * oos;
+  const T ais = b * oos;
+  const T brs = c * oos;
+  const T bis = d * oos;
+
+  const T s = (brs * brs) + (bis * bis);
 
   oos = T(1.0) / s;
 
