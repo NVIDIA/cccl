@@ -21,6 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/clamp.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -674,8 +676,43 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
   return ::cuda::std::scalbn((double) __x, __y);
 }
 
+//! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
 template <class _Tp>
-_CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
+{
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  {
+    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
+    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
+    _Tp __result      = _Tp(1);
+    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
+    {
+      if (__i & 1)
+      {
+        __result *= __base;
+      }
+      if (__i > 1)
+      { // a square that is not needed might overflow
+        __base *= __base;
+      }
+    }
+    return __result;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    using _Storage       = __fp_storage_t<__fmt>;
+    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
+      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
+      | __fp_explicit_bit_mask_v<__fmt>));
+  }
+}
+
+//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
 {
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
@@ -684,53 +721,36 @@ _CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
       return ::cuda::std::scalbn(__x, __exp);
     }
   }
-  if (__x == _Tp(0))
-  {
-    return __x;
+  else
+  { // clang does not accept arithmetic on a NaN in a constant expression
+    if (::cuda::std::isnan(__x))
+    {
+      return __x;
+    }
   }
 
-  if (::cuda::std::isinf(__x))
+  if constexpr (is_integral_v<_Tp>)
   {
-    return __x;
-  }
-
-  if (_Tp(__exp) == _Tp(0))
-  {
-    return __x;
-  }
-
-  if (::cuda::std::isnan(__x))
-  {
-    return numeric_limits<_Tp>::quiet_NaN();
-  }
-
-  _Tp __mult(1);
-  if (__exp > 0)
-  {
-    __mult = numeric_limits<_Tp>::radix;
-    --__exp;
+    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
   }
   else
   {
-    ++__exp;
-    __exp = -__exp;
-    __mult /= numeric_limits<_Tp>::radix;
-  }
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    constexpr int __min  = __fp_exp_min_v<__fmt>;
+    constexpr int __max  = __fp_exp_max_v<__fmt>;
+    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
+                  "The three factors must cover every exponent that does not overflow or underflow");
 
-  while (__exp > 0)
-  {
-    if (!(__exp & 1))
-    {
-      __mult *= __mult;
-      __exp >>= 1;
-    }
-    else
-    {
-      __x *= __mult;
-      --__exp;
-    }
+    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
+    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
+    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
+    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
+    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
+    const int __half = __rest >> 1;
+    __last += __rest & 1;
+    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
+    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
   }
-  return __x;
 }
 
 // pow
