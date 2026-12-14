@@ -30,6 +30,19 @@
 CUB_NAMESPACE_BEGIN
 namespace detail::merge_sort
 {
+//! Passes the number of valid items of a partially full tile through volatile shared memory, before it is used by a
+//! guarded cub::BlockStore. This keeps the value out of a register across the store, which benefits the merge sort
+//! kernels. All threads of the block must pass the same @p valid_items.
+_CCCL_DEVICE_API _CCCL_FORCEINLINE int valid_items_through_smem(volatile int& smem_valid_items, int valid_items)
+{
+  if (threadIdx.x == 0)
+  {
+    smem_valid_items = valid_items;
+  }
+  __syncthreads();
+  return smem_valid_items;
+}
+
 template <typename PolicyGetter,
           typename KeyInputIteratorT,
           typename ValueInputIteratorT,
@@ -75,15 +88,21 @@ struct AgentBlockSort
   using BlockStoreKeysRaw  = BlockStore<KeyT, BLOCK_THREADS, ITEMS_PER_THREAD, policy.store_algorithm>;
   using BlockStoreItemsRaw = BlockStore<ValueT, BLOCK_THREADS, ITEMS_PER_THREAD, policy.store_algorithm>;
 
-  union _TempStorage
+  struct _TempStorage
   {
-    typename BlockLoadKeys::TempStorage load_keys;
-    typename BlockLoadItems::TempStorage load_items;
-    typename BlockStoreKeysIt::TempStorage store_keys_it;
-    typename BlockStoreItemsIt::TempStorage store_items_it;
-    typename BlockStoreKeysRaw::TempStorage store_keys_raw;
-    typename BlockStoreItemsRaw::TempStorage store_items_raw;
-    typename BlockMergeSortT::TempStorage block_merge;
+    union
+    {
+      typename BlockLoadKeys::TempStorage load_keys;
+      typename BlockLoadItems::TempStorage load_items;
+      typename BlockStoreKeysIt::TempStorage store_keys_it;
+      typename BlockStoreItemsIt::TempStorage store_items_it;
+      typename BlockStoreKeysRaw::TempStorage store_keys_raw;
+      typename BlockStoreItemsRaw::TempStorage store_items_raw;
+      typename BlockMergeSortT::TempStorage block_merge;
+    };
+
+    // Not part of the union, so it cannot alias the storage of the block primitives
+    volatile int valid_items;
   };
 
   /// Alias wrapper allowing storage to be unioned
@@ -200,7 +219,8 @@ struct AgentBlockSort
     {
       if constexpr (IsLastTile)
       {
-        BlockStoreKeysIt(storage.store_keys_it).Store(keys_out_it + tile_base, keys_local, num_remaining);
+        BlockStoreKeysIt(storage.store_keys_it)
+          .Store(keys_out_it + tile_base, keys_local, valid_items_through_smem(storage.valid_items, num_remaining));
       }
       else
       {
@@ -213,7 +233,8 @@ struct AgentBlockSort
 
         if constexpr (IsLastTile)
         {
-          BlockStoreItemsIt(storage.store_items_it).Store(items_out_it + tile_base, items_local, num_remaining);
+          BlockStoreItemsIt(storage.store_items_it)
+            .Store(items_out_it + tile_base, items_local, valid_items_through_smem(storage.valid_items, num_remaining));
         }
         else
         {
@@ -225,7 +246,8 @@ struct AgentBlockSort
     {
       if constexpr (IsLastTile)
       {
-        BlockStoreKeysRaw(storage.store_keys_raw).Store(keys_out_raw + tile_base, keys_local, num_remaining);
+        BlockStoreKeysRaw(storage.store_keys_raw)
+          .Store(keys_out_raw + tile_base, keys_local, valid_items_through_smem(storage.valid_items, num_remaining));
       }
       else
       {
@@ -238,7 +260,8 @@ struct AgentBlockSort
 
         if constexpr (IsLastTile)
         {
-          BlockStoreItemsRaw(storage.store_items_raw).Store(items_out_raw + tile_base, items_local, num_remaining);
+          BlockStoreItemsRaw(storage.store_items_raw)
+            .Store(items_out_raw + tile_base, items_local, valid_items_through_smem(storage.valid_items, num_remaining));
         }
         else
         {
@@ -430,15 +453,21 @@ struct AgentMerge
 
   /// Parameterized BlockReduce primitive
 
-  union _TempStorage
+  struct _TempStorage
   {
-    typename BlockStoreKeysPing::TempStorage store_keys_ping;
-    typename BlockStoreItemsPing::TempStorage store_items_ping;
-    typename BlockStoreKeysPong::TempStorage store_keys_pong;
-    typename BlockStoreItemsPong::TempStorage store_items_pong;
+    union
+    {
+      typename BlockStoreKeysPing::TempStorage store_keys_ping;
+      typename BlockStoreItemsPing::TempStorage store_items_ping;
+      typename BlockStoreKeysPong::TempStorage store_keys_pong;
+      typename BlockStoreItemsPong::TempStorage store_items_pong;
 
-    KeyT keys_shared[ITEMS_PER_TILE + 1];
-    ValueT items_shared[ITEMS_PER_TILE + 1];
+      KeyT keys_shared[ITEMS_PER_TILE + 1];
+      ValueT items_shared[ITEMS_PER_TILE + 1];
+    };
+
+    // Not part of the union, so it cannot alias the storage of the block primitives
+    volatile int valid_items;
   };
 
   /// Alias wrapper allowing storage to be unioned
@@ -605,7 +634,10 @@ struct AgentMerge
       }
       else
       {
-        BlockStoreKeysPing(storage.store_keys_ping).Store(keys_out_ping + tile_base, keys_local, num_keys1 + num_keys2);
+        BlockStoreKeysPing(storage.store_keys_ping)
+          .Store(keys_out_ping + tile_base,
+                 keys_local,
+                 valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
       }
     }
     else
@@ -616,7 +648,10 @@ struct AgentMerge
       }
       else
       {
-        BlockStoreKeysPong(storage.store_keys_pong).Store(keys_out_pong + tile_base, keys_local, num_keys1 + num_keys2);
+        BlockStoreKeysPong(storage.store_keys_pong)
+          .Store(keys_out_pong + tile_base,
+                 keys_local,
+                 valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
       }
     }
 
@@ -649,7 +684,8 @@ struct AgentMerge
         }
         else
         {
-          BlockStoreItemsPing(storage.store_items_ping).Store(items_out_ping + tile_base, items_local, count);
+          BlockStoreItemsPing(storage.store_items_ping)
+            .Store(items_out_ping + tile_base, items_local, valid_items_through_smem(storage.valid_items, count));
         }
       }
       else
@@ -660,7 +696,8 @@ struct AgentMerge
         }
         else
         {
-          BlockStoreItemsPong(storage.store_items_pong).Store(items_out_pong + tile_base, items_local, count);
+          BlockStoreItemsPong(storage.store_items_pong)
+            .Store(items_out_pong + tile_base, items_local, valid_items_through_smem(storage.valid_items, count));
         }
       }
     }
