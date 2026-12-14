@@ -239,20 +239,20 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         ({ // NOTE: Inlined from warp_reduce_shfl
-          if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>
-                        && ::cuda::has_identity_element_v<ScanOpT, AccumT>)
+          // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper than
+          // a reduction of a runtime number of lanes. 128-bit integers are excluded, since they got slower.
+          if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
             const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
-            local_aggr           = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
-          }
-          else if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT>)
-          {
-            // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper
-            // than a reduction of a runtime number of lanes
-            const bool use_value = lanemaskEq & warp_right_aggregates_mask;
-            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
-            local_aggr           = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+            if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>)
+            {
+              local_aggr = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
+            }
+            else
+            {
+              local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+            }
           }
           else
           {
