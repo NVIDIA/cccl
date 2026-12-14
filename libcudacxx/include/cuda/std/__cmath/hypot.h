@@ -139,30 +139,25 @@ template <class _Tp>
   // Scale arguments depending on their size
   const _Tp __max_abs =
     ::cuda::std::fmax(::cuda::std::fabs(__x), ::cuda::std::fmax(::cuda::std::fabs(__y), ::cuda::std::fabs(__z)));
-  // The scales are powers of two, so scaling and unscaling are exact multiplications and no division is needed
-  _Tp __scale     = 1;
-  _Tp __inv_scale = 1;
-  if (__max_abs > __overflow_threshold)
-  { // x*x + y*y + z*z might overflow
-    // fmax ignores NaN, so an infinity is the maximum, and the result is +inf even if another argument is NaN
-    if (::cuda::std::isinf(__max_abs))
-    {
-      return __max_abs;
-    }
-    __scale     = ::cuda::std::ldexp(_Tp(1), -(__exp + 20));
-    __inv_scale = ::cuda::std::ldexp(_Tp(1), __exp + 20);
-  }
-  else if (__max_abs < __underflow_threshold)
-  { // x*x + y*y + z*z might underflow
-    __scale     = ::cuda::std::ldexp(_Tp(1), __underflow_exp);
-    __inv_scale = ::cuda::std::ldexp(_Tp(1), -__underflow_exp);
-  }
+  // The scales are powers of two, so scaling and unscaling are exact multiplications and no division is needed. The
+  // scale is selected instead of branched on: the constants are cheap and a branch splits the warp.
+  const bool __big   = __max_abs > __overflow_threshold; // x*x + y*y + z*z might overflow
+  const bool __small = __max_abs < __underflow_threshold; // x*x + y*y + z*z might underflow
+  const _Tp __scale  = __big   ? ::cuda::std::ldexp(_Tp(1), -(__exp + 20))
+                     : __small ? ::cuda::std::ldexp(_Tp(1), __underflow_exp)
+                               : _Tp(1);
+  const _Tp __inv_scale =
+    __big     ? ::cuda::std::ldexp(_Tp(1), __exp + 20)
+    : __small ? ::cuda::std::ldexp(_Tp(1), -__underflow_exp)
+              : _Tp(1);
   __x *= __scale;
   __y *= __scale;
   __z *= __scale;
 
-  // Compute hypot of scaled arguments and undo scaling
-  return ::cuda::std::sqrt(__x * __x + __y * __y + __z * __z) * __inv_scale;
+  // Compute hypot of scaled arguments and undo scaling. fmax ignores NaN, so an infinity is the maximum, and the
+  // result is +inf even if another argument is NaN
+  const _Tp __result = ::cuda::std::sqrt(__x * __x + __y * __y + __z * __z) * __inv_scale;
+  return ::cuda::std::isinf(__max_abs) ? __max_abs : __result;
 }
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float hypot(float __x, float __y, float __z) noexcept
