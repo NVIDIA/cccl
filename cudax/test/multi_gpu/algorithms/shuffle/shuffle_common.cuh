@@ -15,7 +15,7 @@
 #include <cuda/experimental/mgmn/shuffle>
 
 #include <algorithm>
-#include <random>
+#include <utility>
 #include <vector>
 
 #include <algorithm_common.h>
@@ -32,6 +32,8 @@ struct payload
 };
 
 using types = c2h::type_list<cuda::std::int64_t, double, payload>;
+
+inline constexpr cuda::std::uint64_t guard_value = 999999999;
 
 template <class T>
 [[nodiscard]] T make_value(cuda::std::uint64_t id)
@@ -74,98 +76,129 @@ template <class T>
   return result;
 }
 
-template <class T, bool SingleComm>
-void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
-           const std::vector<cuda::std::size_t>& sizes,
-           bool in_place,
-           unsigned seed,
-           bool duplicates = false)
+template <class T>
+struct guarded_host_data
 {
-  auto streams_owned = nccl_test_util::make_streams();
-  auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
-  std::vector<cuda::device_buffer<T>> inputs;
-  std::vector<cuda::device_buffer<T>> outputs;
-  std::vector<T*> input_iters;
-  std::vector<T*> output_iters;
-  std::vector<std::vector<T>> original;
+  std::vector<std::vector<T>> per_rank;
   std::vector<cuda::std::uint64_t> expected;
-  cuda::std::uint64_t first           = 0;
-  constexpr cuda::std::uint64_t guard = 999999999;
+};
 
-  for (cuda::std::size_t i = 0; i < comms.size(); ++i)
+template <class T>
+[[nodiscard]] guarded_host_data<T> make_unique_inputs(const std::vector<cuda::std::size_t>& sizes)
+{
+  guarded_host_data<T> data;
+  cuda::std::uint64_t first = 0;
+
+  for (const auto n : sizes)
   {
-    auto& host = original.emplace_back(sizes[i] + 2, make_value<T>(guard));
+    auto& host = data.per_rank.emplace_back(n + 2, make_value<T>(guard_value));
 
-    for (cuda::std::size_t j = 0; j < sizes[i]; ++j)
+    for (cuda::std::size_t j = 0; j < n; ++j)
     {
-      const auto id = duplicates ? (first + j) % 7 : first + j;
+      const auto id = first + j;
 
       host[j + 1] = make_value<T>(id);
-      expected.push_back(id);
+      data.expected.push_back(id);
     }
-    first += sizes[i];
-
-    const auto device = comms[i].logical_device().underlying_device();
-
-    inputs.emplace_back(cuda::make_device_buffer<T>(streams[i], device, host));
-    outputs.emplace_back(
-      cuda::make_device_buffer<T>(streams[i], device, std::vector<T>(sizes[i] + 2, make_value<T>(guard))));
-    input_iters.push_back(inputs.back().data() + 1);
-    output_iters.push_back((in_place ? inputs.back().data() : outputs.back().data()) + 1);
+    first += n;
   }
-  if constexpr (SingleComm)
+  return data;
+}
+
+template <class T>
+[[nodiscard]] guarded_host_data<T> make_duplicate_inputs(const std::vector<cuda::std::size_t>& sizes)
+{
+  guarded_host_data<T> data;
+  cuda::std::uint64_t first = 0;
+
+  for (const auto n : sizes)
   {
-    run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      std::mt19937 generator{seed};
+    auto& host = data.per_rank.emplace_back(n + 2, make_value<T>(guard_value));
 
-      if (in_place)
-      {
-        cudax::mgmn::shuffle(cudax::distributed, comms[i], streams[i], input_iters[i], sizes[i], generator);
-      }
-      else
-      {
-        cudax::mgmn::shuffle_copy(
-          cudax::distributed, comms[i], streams[i], input_iters[i], sizes[i], output_iters[i], generator);
-      }
-    });
-  }
-  else
-  {
-    std::mt19937 generator{seed};
-
-    if (in_place)
+    for (cuda::std::size_t j = 0; j < n; ++j)
     {
-      cudax::mgmn::shuffle(cudax::distributed, comms, streams, input_iters, sizes, generator);
+      const auto id = (first + j) % 7;
+
+      host[j + 1] = make_value<T>(id);
+      data.expected.push_back(id);
     }
-    else
-    {
-      cudax::mgmn::shuffle_copy(cudax::distributed, comms, streams, input_iters, sizes, output_iters, generator);
-    }
+    first += n;
   }
+  return data;
+}
 
-  std::vector<cuda::std::uint64_t> actual;
+template <class T>
+[[nodiscard]] std::vector<cuda::device_buffer<T>> make_device_inputs(
+  cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
+  const std::vector<cuda::stream_ref>& streams,
+  const std::vector<std::vector<T>>& host_inputs)
+{
+  std::vector<cuda::device_buffer<T>> buffers;
 
+  buffers.reserve(comms.size());
   for (cuda::std::size_t i = 0; i < comms.size(); ++i)
   {
-    const auto input  = read(inputs[i]);
-    const auto output = in_place ? input : read(outputs[i]);
+    const auto device = comms[i].logical_device().underlying_device();
+
+    buffers.emplace_back(cuda::make_device_buffer<T>(streams[i], device, host_inputs[i]));
+  }
+  return buffers;
+}
+
+template <class T>
+[[nodiscard]] std::vector<cuda::device_buffer<T>> make_device_outputs(
+  cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
+  const std::vector<cuda::stream_ref>& streams,
+  const std::vector<cuda::std::size_t>& sizes)
+{
+  std::vector<cuda::device_buffer<T>> buffers;
+
+  buffers.reserve(comms.size());
+  for (cuda::std::size_t i = 0; i < comms.size(); ++i)
+  {
+    const auto device = comms[i].logical_device().underlying_device();
+
+    buffers.emplace_back(
+      cuda::make_device_buffer<T>(streams[i], device, std::vector<T>(sizes[i] + 2, make_value<T>(guard_value))));
+  }
+  return buffers;
+}
+
+template <class T>
+[[nodiscard]] std::vector<T*> guarded_data_ptrs(std::vector<cuda::device_buffer<T>>& buffers)
+{
+  std::vector<T*> ptrs;
+
+  ptrs.reserve(buffers.size());
+  for (auto& buf : buffers)
+  {
+    ptrs.push_back(buf.data() + 1);
+  }
+  return ptrs;
+}
+
+template <class T>
+void verify_permutation(
+  const std::vector<cuda::device_buffer<T>>& buffers,
+  const std::vector<cuda::std::size_t>& sizes,
+  std::vector<cuda::std::uint64_t> expected,
+  bool check_movement)
+{
+  std::vector<cuda::std::uint64_t> actual;
+
+  for (cuda::std::size_t i = 0; i < buffers.size(); ++i)
+  {
+    const auto output = read(buffers[i]);
 
     REQUIRE(output.size() == sizes[i] + 2);
-    REQUIRE(identity(output.front()) == guard);
-    REQUIRE(identity(output.back()) == guard);
+    REQUIRE(identity(output.front()) == guard_value);
+    REQUIRE(identity(output.back()) == guard_value);
     for (cuda::std::size_t j = 0; j < sizes[i]; ++j)
     {
       actual.push_back(identity(output[j + 1]));
     }
-    if (!in_place)
-    {
-      for (cuda::std::size_t j = 0; j < input.size(); ++j)
-      {
-        REQUIRE(identity(input[j]) == identity(original[i][j]));
-      }
-    }
   }
-  if (!duplicates && actual.size() > 100)
+  if (check_movement && actual.size() > 100)
   {
     // Movement is a smoke check, not evidence of uniform random sampling.
     REQUIRE(actual != expected);
@@ -175,40 +208,53 @@ void check(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
   REQUIRE(actual == expected);
 }
 
-template <class T, bool SingleComm>
-void cases(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms)
+template <class T>
+void verify_inputs_unchanged(
+  const std::vector<cuda::device_buffer<T>>& inputs, const std::vector<std::vector<T>>& originals)
 {
-  const auto shape    = GENERATE(0, 1, 2, 3, 4, 5);
-  const auto in_place = GENERATE(false, true);
-  const auto seed     = GENERATE(0U, 1234U);
-  std::vector<cuda::std::size_t> sizes(comms.size());
-
-  for (cuda::std::size_t i = 0; i < sizes.size(); ++i)
+  for (cuda::std::size_t i = 0; i < inputs.size(); ++i)
   {
-    switch (shape)
+    const auto actual = read(inputs[i]);
+
+    REQUIRE(actual.size() == originals[i].size());
+    for (cuda::std::size_t j = 0; j < actual.size(); ++j)
     {
-      case 0:
-        sizes[i] = 0;
-        break;
-      case 1:
-        sizes[i] = i == 0 ? 1 : 0;
-        break;
-      case 2:
-        sizes[i] = 1;
-        break;
-      case 3:
-        sizes[i] = (i * 7) + 37;
-        break;
-      case 4:
-        sizes[i] = i == sizes.size() - 1 ? 65539 : 0;
-        break;
-      case 5:
-        sizes[i] = 16387 + i;
-        break;
+      REQUIRE(identity(actual[j]) == identity(originals[i][j]));
     }
   }
-  CAPTURE(shape, in_place, seed);
-  check<T, SingleComm>(comms, sizes, in_place, seed);
+}
+
+[[nodiscard]] inline std::vector<std::pair<const char*, std::vector<cuda::std::size_t>>>
+size_cases(cuda::std::size_t num_ranks)
+{
+  std::vector<cuda::std::size_t> rank0_single(num_ranks, 0);
+  if (num_ranks > 0)
+  {
+    rank0_single.front() = 1;
+  }
+
+  std::vector<cuda::std::size_t> last_rank_large(num_ranks, 0);
+  if (num_ranks > 0)
+  {
+    last_rank_large.back() = 65539;
+  }
+
+  std::vector<cuda::std::size_t> small_skewed(num_ranks);
+  std::vector<cuda::std::size_t> medium_all_ranks(num_ranks);
+  for (cuda::std::size_t i = 0; i < num_ranks; ++i)
+  {
+    small_skewed[i]     = (i * 7) + 37;
+    medium_all_ranks[i] = 16387 + i;
+  }
+
+  return {
+    {"all_empty", std::vector<cuda::std::size_t>(num_ranks, 0)},
+    {"rank0_single", std::move(rank0_single)},
+    {"one_per_rank", std::vector<cuda::std::size_t>(num_ranks, 1)},
+    {"small_skewed", std::move(small_skewed)},
+    {"last_rank_large", std::move(last_rank_large)},
+    {"medium_all_ranks", std::move(medium_all_ranks)},
+  };
 }
 } // namespace shuffle_test
 
