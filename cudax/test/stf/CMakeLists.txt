@@ -112,6 +112,7 @@ set(
   reductions/many_inc.cu
   reductions/redux_test.cu
   reductions/redux_test2.cu
+  reductions/relaxed_single_task_host_read.cu
   reductions/slice2d_reduction.cu
   reductions/slice_custom_op.cu
   reductions/successive_reductions.cu

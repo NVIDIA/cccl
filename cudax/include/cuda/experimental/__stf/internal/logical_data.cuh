@@ -1669,6 +1669,9 @@ public:
       assert(get_data_instance(src_instance_id).is_allocated());
       assert(get_data_instance(copy_instance_id).is_allocated());
       // fprintf(stderr, "REDUCTION : copy id %d to id %d\n", src_instance_id, copy_instance_id);
+      // The copy must also wait for the pending operations on its source, such
+      // as the relaxed task that contributes to it
+      prereqs.merge(get_data_instance(src_instance_id).get_read_prereq());
       data_copy(target_memory_node, copy_instance_id, memory_node, src_instance_id, prereqs);
 
       // The copied instance will use the same operator as the source
