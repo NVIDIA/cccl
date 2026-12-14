@@ -795,11 +795,7 @@ struct policy_selector
     {
       return false;
     }
-    if (detail::bulk_copy_min_align % key_size != 0 || key_align != key_size)
-    {
-      return false;
-    }
-    return true;
+    return (detail::bulk_copy_min_align % key_size) == 0 && key_align == key_size;
 #endif // __cccl_ptx_isa < 920 || defined(CCCL_DISABLE_WARPSPEED_RLE)
   }
 
