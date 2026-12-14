@@ -47,12 +47,13 @@ template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isnan_impl(_Tp __x) noexcept
 {
   static_assert(is_floating_point_v<_Tp>, "Only standard floating-point types are supported");
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isnan(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isnan(__x);
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   // x != x is the canonical NaN test: it is true only when x is NaN.
   // NOLINTNEXTLINE(misc-redundant-expression)
   return __x != __x;

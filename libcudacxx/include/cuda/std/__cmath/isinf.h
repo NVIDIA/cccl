@@ -54,12 +54,13 @@ template <class _Tp>
                 "Only floating-point types are supported");
   if constexpr (is_floating_point_v<_Tp>)
   {
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      return ::isinf(__x);
+      _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+      {
+        return ::isinf(__x);
+      }
     }
-#endif // !_CCCL_TILE_COMPILATION()
   }
   if (::cuda::std::isnan(__x))
   {
@@ -80,12 +81,13 @@ template <class _Tp>
   }
   return _CCCL_BUILTIN_ISINF(__x) && !_CCCL_BUILTIN_ISNAN(__x);
 #elif _CCCL_HAS_CONSTEXPR_BIT_CAST()
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isinf(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isinf(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<float>) == __fp_exp_mask_of_v<float>;
 #else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
   return ::cuda::std::__isinf_impl(__x);
@@ -95,17 +97,18 @@ template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isinf_storage(double __x) noexcept
 {
   auto __storage = ::cuda::std::__fp_get_storage(__x);
-#if !_CCCL_TILE_COMPILATION() // asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    // On SM100+ (new NVVM), integer checks on the storage are turned back into double comparisons, e.g. a check for
-    // the infinity pattern becomes fabs(x) == inf, so hide the storage from the optimizer. asm is not allowed in a
-    // constexpr function before C++20, so wrap it in a lambda.
-    NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
-                   asm("mov.b64 %0, %0;" : "+l"(__storage));
-                 }();))
+    _CCCL_CUDA_TARGET_IF(SIMT) // asm statement is unsupported in tile code
+    {
+      // On SM100+ (new NVVM), integer checks on the storage are turned back into double comparisons, e.g. a check for
+      // the infinity pattern becomes fabs(x) == inf, so hide the storage from the optimizer. asm is not allowed in a
+      // constexpr function before C++20, so wrap it in a lambda.
+      NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
+                     asm("mov.b64 %0, %0;" : "+l"(__storage));
+                   }();))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return (__storage & __fp_exp_mant_mask_of_v<double>) == __fp_exp_mask_of_v<double>;
 }
 
@@ -126,12 +129,13 @@ template <class _Tp>
   }
   return _CCCL_BUILTIN_ISINF(__x) && !_CCCL_BUILTIN_ISNAN(__x);
 #elif _CCCL_HAS_CONSTEXPR_BIT_CAST()
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isinf(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isinf(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<double>) == __fp_exp_mask_of_v<double>;
 #else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
   return ::cuda::std::__isinf_impl(__x);

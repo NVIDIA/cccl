@@ -160,13 +160,14 @@ _CCCL_API constexpr _Tp bit_trunc(const _Tp __v, const int __n) noexcept
   // When __n is a constant, use the fallback path.
   if (!_CCCL_IS_CONSTANT_P(__n))
   {
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      NV_IF_TARGET(NV_IS_HOST, (return ::cuda::__bit_trunc_impl_host(__v, __n);))
-      NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::__bit_trunc_impl_sm70(__v, __n);))
+      _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
+      {
+        NV_IF_TARGET(NV_IS_HOST, (return ::cuda::__bit_trunc_impl_host(__v, __n);))
+        NV_IF_TARGET(NV_PROVIDES_SM_70, (return ::cuda::__bit_trunc_impl_sm70(__v, __n);))
+      }
     }
-#endif // !_CCCL_TILE_COMPILATION()
   }
   return ::cuda::__bit_trunc_impl_generic(__v, __n);
 }
