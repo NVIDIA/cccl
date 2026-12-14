@@ -34,6 +34,126 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
+// Internal copy of the deprecated cub::ArgIndexInputIterator below. We cannot turn the public iterator into a
+// deprecated alias of this one, because class template argument deduction through alias templates requires C++20, which
+// would break `cub::ArgIndexInputIterator itr(ptr);` in C++17. Aliasing in the other direction does not work either,
+// since compilers see through the alias and warn about the use of a deprecated entity inside CUB.
+template <typename InputIteratorT, typename OffsetT = ptrdiff_t, typename OutputValueT = it_value_t<InputIteratorT>>
+class ArgIndexInputIterator
+{
+public:
+  using self_type       = ArgIndexInputIterator;
+  using difference_type = OffsetT;
+  using value_type      = KeyValuePair<difference_type, OutputValueT>;
+  using pointer         = value_type*;
+  using reference       = value_type;
+  using iterator_category =
+    THRUST_NS_QUALIFIER::detail::iterator_facade_category_t<THRUST_NS_QUALIFIER::any_system_tag,
+                                                            THRUST_NS_QUALIFIER::random_access_traversal_tag>;
+
+private:
+  InputIteratorT itr;
+  difference_type offset;
+
+public:
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE ArgIndexInputIterator(InputIteratorT itr, difference_type offset = 0)
+      : itr(itr)
+      , offset(offset)
+  {}
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator++(int)
+  {
+    self_type retval = *this;
+    offset++;
+    return retval;
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator++()
+  {
+    offset++;
+    return *this;
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator*() const
+  {
+    value_type retval;
+    retval.value = itr[offset];
+    retval.key   = offset;
+    return retval;
+  }
+
+  template <typename Distance>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator+(Distance n) const
+  {
+    self_type retval(itr, offset + n);
+    return retval;
+  }
+
+  template <typename Distance>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type& operator+=(Distance n)
+  {
+    offset += n;
+    return *this;
+  }
+
+  template <typename Distance>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator-(Distance n) const
+  {
+    self_type retval(itr, offset - n);
+    return retval;
+  }
+
+  template <typename Distance>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type& operator-=(Distance n)
+  {
+    offset -= n;
+    return *this;
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE difference_type operator-(self_type other) const
+  {
+    return offset - other.offset;
+  }
+
+  template <typename Distance>
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator[](Distance n) const
+  {
+    const self_type offset = (*this) + n;
+    return *offset;
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE pointer operator->()
+  {
+    return &(*(*this));
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator==(const self_type& rhs)
+  {
+    return ((itr == rhs.itr) && (offset == rhs.offset));
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator!=(const self_type& rhs)
+  {
+    return ((itr != rhs.itr) || (offset != rhs.offset));
+  }
+
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void normalize()
+  {
+    itr += offset;
+    offset = 0;
+  }
+
+#if _CCCL_HOSTED()
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
+  {
+    return os;
+  }
+#endif // _CCCL_HOSTED()
+};
+} // namespace detail
+
 /**
  * @brief A random-access input wrapper for pairing dereferenced values with their corresponding
  *        indices (forming \p KeyValuePair tuples).
@@ -91,8 +211,10 @@ namespace detail
  *    First appears in CUDA Toolkit 12.3.
  * @endrst
  */
-template <typename InputIteratorT, typename OffsetT = ptrdiff_t, typename OutputValueT = it_value_t<InputIteratorT>>
-class ArgIndexInputIterator
+template <typename InputIteratorT,
+          typename OffsetT      = ptrdiff_t,
+          typename OutputValueT = detail::it_value_t<InputIteratorT>>
+class CCCL_DEPRECATED ArgIndexInputIterator
 {
 public:
   // Required iterator traits
@@ -230,19 +352,15 @@ public:
   }
 
 #if _CCCL_HOSTED()
-  template <class CharT, class Traits>
-  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
-  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
+  _CCCL_SUPPRESS_DEPRECATED_PUSH // GCC warns about the use of self_type in the friend declaration
+    template <class CharT, class Traits>
+    _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+    operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
   {
     return os;
   }
+  _CCCL_SUPPRESS_DEPRECATED_POP
 #endif // _CCCL_HOSTED()
 };
-} // namespace detail
-
-template <typename InputIteratorT,
-          typename OffsetT      = ptrdiff_t,
-          typename OutputValueT = detail::it_value_t<InputIteratorT>>
-using ArgIndexInputIterator CCCL_DEPRECATED = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
 CUB_NAMESPACE_END
