@@ -36,6 +36,7 @@
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/iterator_traversal_tags.h>
 
+#include <cuda/__iterator/is_synthesizing_iterator.h>
 #include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -355,3 +356,11 @@ THRUST_NAMESPACE_END
 #  pragma pop_macro("empty_bases")
 #  undef _THRUST_POP_MACRO_empty_bases
 #endif // defined(_THRUST_POP_MACRO_empty_bases)
+
+#ifndef _CCCL_DOXYGEN_INVOKED
+_CCCL_BEGIN_NAMESPACE_CUDA
+template <class _Incrementable, class _System, class _Traversal, class _Difference, class _StrideHolder>
+inline constexpr bool __is_synthesizing_iterator_v<
+  THRUST_NS_QUALIFIER::counting_iterator<_Incrementable, _System, _Traversal, _Difference, _StrideHolder>> = true;
+_CCCL_END_NAMESPACE_CUDA
+#endif // !_CCCL_DOXYGEN_INVOKED

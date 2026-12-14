@@ -22,6 +22,8 @@
 #include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/iterator/iterator_facade.h>
 
+#include <cuda/__iterator/is_synthesizing_iterator.h>
+
 THRUST_NAMESPACE_BEGIN
 
 template <typename UnaryFunction, typename OutputIterator>
@@ -181,3 +183,11 @@ transform_output_iterator<UnaryFunction, OutputIterator>
 //! \} // end iterators
 
 THRUST_NAMESPACE_END
+
+#ifndef _CCCL_DOXYGEN_INVOKED
+_CCCL_BEGIN_NAMESPACE_CUDA
+template <class _Fn, class _Iter>
+inline constexpr bool __is_synthesizing_iterator_v<THRUST_NS_QUALIFIER::transform_output_iterator<_Fn, _Iter>> =
+  __is_synthesizing_iterator_v<_Iter>;
+_CCCL_END_NAMESPACE_CUDA
+#endif // !_CCCL_DOXYGEN_INVOKED
