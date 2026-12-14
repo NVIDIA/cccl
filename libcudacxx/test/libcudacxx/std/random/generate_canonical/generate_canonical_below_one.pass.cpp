@@ -48,7 +48,7 @@ template <class Real, class Gen>
 TEST_HOST_DEVICE_FUNC constexpr bool test_canonical()
 {
   constexpr Real below_one = Real(1) - cuda::std::numeric_limits<Real>::epsilon() / Real(2);
-  Gen g;
+  Gen g{};
   const Real u = cuda::std::generate_canonical<Real, cuda::std::numeric_limits<Real>::digits>(g);
   assert(u < Real(1));
   assert(u == below_one);
@@ -57,10 +57,10 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_canonical()
 
 TEST_HOST_DEVICE_FUNC constexpr bool test_unchanged()
 {
-  const_gen<cuda::std::uint32_t, 0x80000000u> h;
+  const_gen<cuda::std::uint32_t, 0x80000000u> h{};
   assert((cuda::std::generate_canonical<float, 24>(h) == 0.5f));
   assert((cuda::std::generate_canonical<double, 32>(h) == 0.5));
-  const_gen<cuda::std::uint32_t, 0> z;
+  const_gen<cuda::std::uint32_t, 0> z{};
   assert((cuda::std::generate_canonical<float, 24>(z) == 0.0f));
   return true;
 }
