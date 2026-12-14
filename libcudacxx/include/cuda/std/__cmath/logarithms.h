@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__bit/bit_cast.h>
+#include <cuda/std/__bit/integral.h>
 #include <cuda/std/__cmath/abs.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fpclassify.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -247,37 +248,69 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 // ilogb
 
+//! @brief Whether the format is IEEE-like (implicit leading bit, all-ones exponent for infinity and NaN), so that
+//! classification can use the exponent and mantissa fields directly.
+template <class _Tp>
+inline constexpr bool __fp_is_ieee_like_v =
+  __fp_has_implicit_bit_v<__fp_format_of_v<_Tp>> && __fp_has_inf_v<__fp_format_of_v<_Tp>>
+  && __fp_has_nan_v<__fp_format_of_v<_Tp>>;
+
+//! @brief floor(log2(|x|)) of a finite, nonzero x. A subnormal has a zero exponent field, so its exponent is the
+//! minimum exponent corrected by the position of the leading mantissa bit.
+template <class _Tp>
+[[nodiscard]] _CCCL_API inline constexpr int __ilogb_finite_nonzero(_Tp __x) noexcept
+{
+  constexpr auto __fmt       = __fp_format_of_v<_Tp>;
+  constexpr int __frac_nbits = __fp_mant_nbits_v<__fmt> - (__fp_has_implicit_bit_v<__fmt> ? 0 : 1);
+  const int __biased         = ::cuda::std::__fp_get_exp_biased(__x);
+  const auto __mant = static_cast<__fp_storage_t<__fmt>>(::cuda::std::__fp_get_storage(__x) & __fp_mant_mask_v<__fmt>);
+  // select instead of a branch: the subnormal value is cheap to compute and a branch splits the warp
+  const int __sub = static_cast<int>(::cuda::std::bit_width(__mant)) - __frac_nbits - __fp_exp_bias_v<__fmt>;
+  return (__biased != 0) ? __biased - __fp_exp_bias_v<__fmt> : __sub;
+}
+
 template <class _Tp>
 [[nodiscard]] _CCCL_API inline constexpr int __ilogb_impl(_Tp __x) noexcept
 {
-  const auto __fp = ::cuda::std::fpclassify(__x);
-  // FP_ILOGB0 and FP_ILOGBNAN may have the same value, but the cases are semantically distinct.
-  // NOLINTBEGIN(bugprone-branch-clone)
-  if (__fp == FP_ZERO)
+#if _CCCL_HAS_CONSTEXPR_BIT_CAST()
+  // without a constexpr bit_cast, reading the storage first would make ilogb(0) and ilogb(inf) non-constexpr
+  if constexpr (__fp_is_ieee_like_v<_Tp>)
   {
-    return FP_ILOGB0;
+    // classify with the integer fields: cheaper than fpclassify and the subnormal case needs them anyway
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    const auto __bits    = ::cuda::std::__fp_get_storage(__x);
+    const auto __mant    = static_cast<__fp_storage_t<__fmt>>(__bits & __fp_mant_mask_v<__fmt>);
+    if (::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1)
+    {
+      return __mant == 0 ? (numeric_limits<int>::max)() : FP_ILOGBNAN;
+    }
+    if (static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0)
+    {
+      return FP_ILOGB0;
+    }
+    return ::cuda::std::__ilogb_finite_nonzero(__x);
   }
-  if (__fp == FP_NAN)
+  else
+#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
   {
-    return FP_ILOGBNAN;
+    const auto __fp = ::cuda::std::fpclassify(__x);
+    // FP_ILOGB0 and FP_ILOGBNAN may have the same value, but the cases are semantically distinct.
+    // NOLINTBEGIN(bugprone-branch-clone)
+    if (__fp == FP_ZERO)
+    {
+      return FP_ILOGB0;
+    }
+    if (__fp == FP_NAN)
+    {
+      return FP_ILOGBNAN;
+    }
+    // NOLINTEND(bugprone-branch-clone)
+    if (__fp == FP_INFINITE)
+    {
+      return (numeric_limits<int>::max)();
+    }
+    return ::cuda::std::__ilogb_finite_nonzero(__x);
   }
-  // NOLINTEND(bugprone-branch-clone)
-  if (__fp == FP_INFINITE)
-  {
-    return (numeric_limits<int>::max)();
-  }
-
-  constexpr auto __fmt = __fp_format_of_v<_Tp>;
-  const int __exp      = ::cuda::std::__fp_get_exp(__x);
-  if (__exp > __fp_exp_max_v<__fmt>)
-  {
-    return (numeric_limits<int>::max)();
-  }
-  if (__exp < __fp_exp_min_v<__fmt>)
-  {
-    return (numeric_limits<int>::min)();
-  }
-  return __exp;
 }
 
 _CCCL_TEMPLATE(typename _Tp)
@@ -488,40 +521,67 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 template <class _Tp>
 [[nodiscard]] _CCCL_API inline constexpr _Tp __logb_impl(_Tp __x) noexcept
 {
-  const auto __fp = ::cuda::std::fpclassify(__x);
-  if (__fp == FP_ZERO)
-  {
-    return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
-  }
-  if (__fp == FP_NAN)
-  {
-    return ::cuda::std::__fp_nan<_Tp>();
-  }
-  if (__fp == FP_INFINITE)
-  {
-    return ::cuda::std::__fp_inf<_Tp>();
-  }
-
 #if _CCCL_HAS_CONSTEXPR_BIT_CAST()
-  return static_cast<_Tp>(::cuda::std::__fp_get_exp(__x));
-#else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
-  // We need to go through the slow emulation for old GCC
-  if constexpr (__fp_is_native_type_v<_Tp>)
+  if constexpr (__fp_is_ieee_like_v<_Tp>)
   {
-    __x                      = ::cuda::std::fabs(__x);
-    unsigned long long __exp = 0;
-    while (__x >= _Tp(numeric_limits<_Tp>::radix))
+    // classify with the integer fields, see __ilogb_impl
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    const auto __bits    = ::cuda::std::__fp_get_storage(__x);
+    const auto __mant    = static_cast<__fp_storage_t<__fmt>>(__bits & __fp_mant_mask_v<__fmt>);
+    if (::cuda::std::__fp_get_exp_biased(__x) == (1 << __fp_exp_nbits_v<__fmt>) -1)
     {
-      __x /= numeric_limits<_Tp>::radix;
-      __exp += 1;
+      return __mant == 0 ? ::cuda::std::__fp_inf<_Tp>() : ::cuda::std::__fp_nan<_Tp>();
     }
-    return static_cast<_Tp>(__exp);
+    if (static_cast<__fp_storage_t<__fmt>>(__bits & ~__fp_sign_mask_v<__fmt>) == 0)
+    {
+      return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
+    }
+    return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
   }
   else
+#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
   {
-    return static_cast<_Tp>(::cuda::std::__fp_get_exp(__x));
-  }
+    const auto __fp = ::cuda::std::fpclassify(__x);
+    if (__fp == FP_ZERO)
+    {
+      return ::cuda::std::__fp_neg<_Tp>(::cuda::std::__fp_inf<_Tp>());
+    }
+    if (__fp == FP_NAN)
+    {
+      return ::cuda::std::__fp_nan<_Tp>();
+    }
+    if (__fp == FP_INFINITE)
+    {
+      return ::cuda::std::__fp_inf<_Tp>();
+    }
+
+#if _CCCL_HAS_CONSTEXPR_BIT_CAST()
+    return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
+#else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
+    // We need to go through the slow emulation for old GCC
+    if constexpr (__fp_is_native_type_v<_Tp>)
+    {
+      // scaling by the radix is exact, also for subnormals
+      __x       = ::cuda::std::fabs(__x);
+      int __exp = 0;
+      while (__x >= _Tp(numeric_limits<_Tp>::radix))
+      {
+        __x /= numeric_limits<_Tp>::radix;
+        __exp += 1;
+      }
+      while (__x < _Tp(1))
+      {
+        __x *= numeric_limits<_Tp>::radix;
+        __exp -= 1;
+      }
+      return static_cast<_Tp>(__exp);
+    }
+    else
+    {
+      return static_cast<_Tp>(::cuda::std::__ilogb_finite_nonzero(__x));
+    }
 #endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  }
 }
 
 [[nodiscard]] _CCCL_API inline constexpr float logbf(float __x) noexcept

@@ -242,9 +242,12 @@ _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
 {
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__bit_compress_impl_device(__v, __mask); }), ({
-                        return ::cuda::std::__bit_compress_impl_host(__v, __mask);
-                      }))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+    {
+      NV_IF_ELSE_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__bit_compress_impl_device(__v, __mask); }), ({
+                          return ::cuda::std::__bit_compress_impl_host(__v, __mask);
+                        }))
+    }
   }
   return ::cuda::std::__bit_compress_impl_generic(__v, __mask);
 }
