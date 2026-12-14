@@ -19,6 +19,7 @@
 #include <cuda/std/cfloat>
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
@@ -46,8 +47,8 @@ TEST_FUNC constexpr bool test_float()
 {
   check(FLT_MIN, -126);
   check(FLT_MIN / 2, -127);
-  check(FLT_TRUE_MIN, -149);
-  check(3 * FLT_TRUE_MIN, -148);
+  check(cuda::std::numeric_limits<float>::denorm_min(), -149);
+  check(3 * cuda::std::numeric_limits<float>::denorm_min(), -148);
   check(0x1.fffffcp-127f, -127);
   check(0.75f, -1);
   check(0x1p-100f, -100);
@@ -58,7 +59,7 @@ TEST_FUNC constexpr bool test_double()
 {
   check(DBL_MIN, -1022);
   check(DBL_MIN / 2, -1023);
-  check(DBL_TRUE_MIN, -1074);
+  check(cuda::std::numeric_limits<double>::denorm_min(), -1074);
   check(0x1p-1030, -1030);
   check(0.75, -1);
   check(0x1p-600, -600);
