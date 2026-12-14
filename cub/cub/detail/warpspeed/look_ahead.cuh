@@ -246,6 +246,14 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
             const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
             local_aggr           = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
           }
+          else if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT>)
+          {
+            // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper
+            // than a reduction of a runtime number of lanes
+            const bool use_value = lanemaskEq & warp_right_aggregates_mask;
+            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+            local_aggr           = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+          }
           else
           {
             // TODO(bgruber): this generates a LOT of SASS. I think it can do better.
