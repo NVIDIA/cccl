@@ -1556,7 +1556,8 @@ public:
       {
         for (auto i : each(1, ref_copies.size()))
         {
-          auto& inst = get_data_instance(instance_id_t(i));
+          // i is an index in ref_copies, not an instance id
+          auto& inst = get_data_instance(ref_copies[i]);
           if (inst.get_dplace() == target_memory_node)
           {
             available_instances.push_back(ref_copies[i]);
