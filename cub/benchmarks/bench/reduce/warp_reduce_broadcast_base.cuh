@@ -41,7 +41,7 @@ __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_bro
 }
 
 template <typename T, int Width>
-void warp_reduce_broadcast(nvbench::state& state, nvbench::type_list<T, nvbench::enum_type<Width>>)
+_CCCL_HOST_API void warp_reduce_broadcast(nvbench::state& state, nvbench::type_list<T, nvbench::enum_type<Width>>)
 {
   const auto& device = state.get_device().value(); // NOLINT(bugprone-unchecked-optional-access)
 #if _CCCL_HAS_FLOAT128()

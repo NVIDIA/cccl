@@ -8,8 +8,6 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
-namespace
-{
 // example-begin warp-reduce-broadcast
 __global__ void sum_eight(int* out)
 {
@@ -19,7 +17,6 @@ __global__ void sum_eight(int* out)
   out[tid]      = Reduce(temp_storage[tid / 8]).Sum(tid);
 }
 // example-end warp-reduce-broadcast
-} // namespace
 
 CUB_TEST("WarpReduceBroadcast eight-lane example", "[warp][reduce][broadcast]", CUB_SMALL)
 {

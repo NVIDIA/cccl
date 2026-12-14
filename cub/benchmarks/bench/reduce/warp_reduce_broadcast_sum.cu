@@ -14,8 +14,11 @@
 struct complex_plus : ::cuda::std::plus<>
 {};
 
-template <typename T>
-inline constexpr bool cuda::is_commutative_v<complex_plus, cuda::std::complex<T>> = true;
+template <>
+inline constexpr bool cuda::is_commutative_v<complex_plus, cuda::std::complex<float>> = true;
+
+template <>
+inline constexpr bool cuda::is_commutative_v<complex_plus, cuda::std::complex<double>> = true;
 
 using value_types = push_back_t<scalar_types, ::cuda::std::complex<float>, ::cuda::std::complex<double>>;
 template <typename T>
