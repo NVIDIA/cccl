@@ -272,6 +272,8 @@ template <class _Tp>
 template <class _Tp>
 [[nodiscard]] _CCCL_API inline constexpr int __ilogb_impl(_Tp __x) noexcept
 {
+#if _CCCL_HAS_CONSTEXPR_BIT_CAST()
+  // without a constexpr bit_cast, reading the storage first would make ilogb(0) and ilogb(inf) non-constexpr
   if constexpr (__fp_is_ieee_like_v<_Tp>)
   {
     // classify with the integer fields: cheaper than fpclassify and the subnormal case needs them anyway
@@ -289,6 +291,7 @@ template <class _Tp>
     return ::cuda::std::__ilogb_finite_nonzero(__x);
   }
   else
+#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST()
   {
     const auto __fp = ::cuda::std::fpclassify(__x);
     // FP_ILOGB0 and FP_ILOGBNAN may have the same value, but the cases are semantically distinct.
