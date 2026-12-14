@@ -32,9 +32,13 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access input wrapper for pairing dereferenced values with their corresponding
  *        indices (forming \p KeyValuePair tuples).
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - ArgIndexInputIterator wraps a random access input iterator @p itr of type @p InputIteratorT.
@@ -87,9 +91,7 @@ CUB_NAMESPACE_BEGIN
  *    First appears in CUDA Toolkit 12.3.
  * @endrst
  */
-template <typename InputIteratorT,
-          typename OffsetT      = ptrdiff_t,
-          typename OutputValueT = detail::it_value_t<InputIteratorT>>
+template <typename InputIteratorT, typename OffsetT = ptrdiff_t, typename OutputValueT = it_value_t<InputIteratorT>>
 class ArgIndexInputIterator
 {
 public:
@@ -236,5 +238,11 @@ public:
   }
 #endif // _CCCL_HOSTED()
 };
+} // namespace detail
+
+template <typename InputIteratorT,
+          typename OffsetT      = ptrdiff_t,
+          typename OutputValueT = detail::it_value_t<InputIteratorT>>
+using ArgIndexInputIterator CCCL_DEPRECATED = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
 CUB_NAMESPACE_END
