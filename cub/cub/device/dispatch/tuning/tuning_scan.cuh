@@ -1131,7 +1131,9 @@ struct policy_selector
             return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
           case 16:
             // wrps_5.lbi_8.ipt_16 ()  1.159883  1.000000  1.143709  1.275821
-            return ScanLookaheadPolicy{5, 16 - 1, 8};
+            // retuned for larger tiles, which amortize the cost per tile of exchanging tile aggregates that do not fit
+            // into a 16 byte atomic: wrps_3.lbi_8.ipt_30
+            return ScanLookaheadPolicy{3, 30 - 1, 8};
             // TODO(bgruber): tune for more data types
           default:
             break;
