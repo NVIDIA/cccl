@@ -35,6 +35,7 @@
 #include <cub/warp/warp_reduce.cuh>
 #include <cub/warp/warp_scan.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory/aligned_ptr.h>
@@ -175,7 +176,7 @@ _CCCL_DEVICE_API inline void squadGetNextBlockIdxAtomic(
 {
   if (squad.isLeaderThread())
   {
-    refDestSmem.data().x = ::atomicAdd(atomicCounter, 1u);
+    refDestSmem.data().x = ::cuda::atomic_counter_ref{*atomicCounter}.fetch_add(1);
   }
 }
 
@@ -812,7 +813,8 @@ struct lookahead_scan_closure
                           __shared__ int s_first_tile;
                           if (specialRegisters.threadIdxX == 0)
                           {
-                            s_first_tile = static_cast<int>(::atomicAdd(params.atomicCounter, 1u));
+                            s_first_tile =
+                              static_cast<int>(::cuda::atomic_counter_ref{*params.atomicCounter}.fetch_add(1));
                           }
                           __syncthreads();
                           first_tile = s_first_tile;

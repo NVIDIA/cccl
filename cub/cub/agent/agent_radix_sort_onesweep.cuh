@@ -31,6 +31,7 @@
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__ptx/instructions/exit.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/min.h>
@@ -752,7 +753,7 @@ struct AgentRadixSortOnesweep
     // initialization
     if (threadIdx.x == 0)
     {
-      s.block_idx = ::atomicAdd(d_ctrs, 1);
+      s.block_idx = ::cuda::atomic_counter_ref{*d_ctrs}.fetch_add(1);
     }
     __syncthreads();
     block_idx  = s.block_idx;

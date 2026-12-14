@@ -22,18 +22,13 @@
 #include <thrust/detail/raw_reference_cast.h>
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__atomic/order.h>
-#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_pointer.h>
-
-#if !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-#  include <cuda/atomic>
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
 
 CUB_NAMESPACE_BEGIN
 namespace detail::find
@@ -123,7 +118,7 @@ struct agent_t
 
       if (index < num_items && predicate(input_items[i]))
       {
-        ::atomicMin(&temp_storage.block_result, index);
+        ::cuda::atomic_counter_ref{temp_storage.block_result}.fetch_min(index);
         // every thread goes over multiple elements per thread for every tile. If a thread finds a local minimum it
         // doesn't need to proceed further (inner early exit).
         return true;
@@ -144,7 +139,7 @@ struct agent_t
         // bugs like: http://github.com/NVIDIA/cccl/issues/3591
         if (predicate(THRUST_NS_QUALIFIER::raw_reference_cast(d_in[index])))
         {
-          ::atomicMin(&temp_storage.block_result, index);
+          ::cuda::atomic_counter_ref{temp_storage.block_result}.fetch_min(index);
           return true;
         }
       }
@@ -170,13 +165,7 @@ struct agent_t
       // Only one thread reads atomically and propagates it to other threads of the block through shared memory
       if (threadIdx.x == 0)
       {
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-        // __nv_atomic_load is a compiler build-in and compiles a lot faster
-        __nv_atomic_load(found_pos_ptr, &temp_storage.global_result, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-        temp_storage.global_result = ::cuda::atomic_ref<OffsetT, ::cuda::std::thread_scope_device>{*found_pos_ptr}.load(
-          ::cuda::std::memory_order_relaxed);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+        temp_storage.global_result = ::cuda::atomic_counter_ref{*found_pos_ptr}.load();
       }
       __syncthreads();
 
@@ -197,7 +186,7 @@ struct agent_t
         // our block found it, update global position and exit
         if (threadIdx.x == 0 && temp_storage.block_result < num_items)
         {
-          ::atomicMin(found_pos_ptr, temp_storage.block_result);
+          ::cuda::atomic_counter_ref{*found_pos_ptr}.fetch_min(temp_storage.block_result);
         }
         return;
       }

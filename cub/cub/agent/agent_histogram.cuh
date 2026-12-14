@@ -28,14 +28,14 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__atomic_counter/atomic_counter.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/cstdint>
-
-#include <nv/target>
 
 #if __cpp_lib_format >= 201907L
 #  include <cuda/std/__concepts/same_as.h>
@@ -230,6 +230,9 @@ struct AgentHistogram
   using ItemT   = typename CubVector<SampleT, NumChannels>::Type;
   using VecT    = typename CubVector<SampleT, vec_size>::Type;
 
+  // Each block has its own privatized histograms
+  using privatized_counter_ref = ::cuda::atomic_counter_ref<CounterT, ::cuda::thread_scope_block>;
+
   /// Input iterator wrapper type (for applying cache modifier)
   // Wrap the native input pointer with CacheModifiedInputIterator or directly use the supplied input iterator type
   // TODO(bgruber): we can wrap all contiguous iterators, not just pointers
@@ -316,7 +319,7 @@ struct AgentHistogram
 
         if (output_bin >= 0)
         {
-          ::atomicAdd(&d_output_histograms[ch][output_bin], count);
+          ::cuda::atomic_counter_ref{d_output_histograms[ch][output_bin]}.fetch_add(count);
         }
       }
     }
@@ -352,9 +355,7 @@ struct AgentHistogram
         {
           if (bins[item] >= 0)
           {
-            NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                              (::atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
-                              (atomicAdd(privatized_histograms[ch] + bins[item], accumulator);));
+            privatized_counter_ref{privatized_histograms[ch][bins[item]]}.fetch_add(accumulator);
           }
 
           accumulator = 0;
@@ -365,9 +366,7 @@ struct AgentHistogram
       // Last item
       if (bins[items_per_thread - 1] >= 0)
       {
-        NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                          (::atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
-                          (atomicAdd(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);));
+        privatized_counter_ref{privatized_histograms[ch][bins[items_per_thread - 1]]}.fetch_add(accumulator);
       }
     }
   }
@@ -390,9 +389,7 @@ struct AgentHistogram
         privatized_decode_op[ch].template BinSelect<load_modifier>(samples[item][ch], bin, is_valid[item]);
         if (bin >= 0)
         {
-          NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                            (::atomicAdd_block(privatized_histograms[ch] + bin, 1);),
-                            (atomicAdd(privatized_histograms[ch] + bin, 1);));
+          privatized_counter_ref{privatized_histograms[ch][bin]}.fetch_add(1);
         }
       }
     }

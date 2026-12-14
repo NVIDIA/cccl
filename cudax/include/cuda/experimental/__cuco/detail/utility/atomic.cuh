@@ -25,10 +25,6 @@
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_integral.h>
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/cstdint>
 
@@ -179,74 +175,6 @@ template <::cuda::thread_scope _Scope, class _Tp>
       __expected = ::cuda::std::bit_cast<_Tp>(__old);
     }
     return __success;
-  }
-}
-
-template <::cuda::thread_scope _Scope, class _Tp>
-[[nodiscard]] _CCCL_DEVICE_API _Tp __atomic_fetch_add(_Tp* __address, _Tp __value) noexcept
-{
-  static_assert(::cuda::std::is_integral_v<_Tp> && !::cuda::std::is_same_v<_Tp, bool>,
-                "cuCO atomic add requires a non-bool integral type");
-  static_assert(sizeof(_Tp) == 4 || sizeof(_Tp) == 8, "cuCO atomic add requires a 4 or 8 byte type");
-
-  using __word_type _CCCL_NODEBUG = __atomic_word_t<_Tp>;
-  auto* const __word_address      = reinterpret_cast<__word_type*>(__address);
-  const auto __addend             = static_cast<__word_type>(__value);
-  if constexpr (_Scope == ::cuda::thread_scope_thread)
-  {
-    const auto __old = *__word_address;
-    *__word_address  = __old + __addend;
-    return static_cast<_Tp>(__old);
-  }
-  else if constexpr (_Scope == ::cuda::thread_scope_block)
-  {
-    return static_cast<_Tp>(::atomicAdd_block(__word_address, __addend));
-  }
-  else if constexpr (_Scope == ::cuda::thread_scope_cluster || _Scope == ::cuda::thread_scope_device)
-  {
-    return static_cast<_Tp>(::atomicAdd(__word_address, __addend));
-  }
-  else
-  {
-    static_assert(_Scope == ::cuda::thread_scope_system, "Unsupported thread scope");
-    return static_cast<_Tp>(::atomicAdd_system(__word_address, __addend));
-  }
-}
-
-template <::cuda::thread_scope _Scope, class _Tp>
-[[nodiscard]] _CCCL_DEVICE_API _Tp __atomic_fetch_max(_Tp* __address, _Tp __value) noexcept
-{
-  static_assert(::cuda::std::is_integral_v<_Tp> && !::cuda::std::is_same_v<_Tp, bool>,
-                "cuCO atomic max requires a non-bool integral type");
-  static_assert(sizeof(_Tp) == 4 || sizeof(_Tp) == 8, "cuCO atomic max requires a 4 or 8 byte type");
-
-  using __native_type _CCCL_NODEBUG =
-    ::cuda::std::conditional_t<::cuda::std::is_signed_v<_Tp>,
-                               ::cuda::std::conditional_t<sizeof(_Tp) == 4, int, long long>,
-                               __atomic_word_t<_Tp>>;
-  auto* const __native_address = reinterpret_cast<__native_type*>(__address);
-  const auto __native_value    = static_cast<__native_type>(__value);
-  if constexpr (_Scope == ::cuda::thread_scope_thread)
-  {
-    const auto __old = *__native_address;
-    if (__old < __native_value)
-    {
-      *__native_address = __native_value;
-    }
-    return static_cast<_Tp>(__old);
-  }
-  else if constexpr (_Scope == ::cuda::thread_scope_block)
-  {
-    return static_cast<_Tp>(::atomicMax_block(__native_address, __native_value));
-  }
-  else if constexpr (_Scope == ::cuda::thread_scope_cluster || _Scope == ::cuda::thread_scope_device)
-  {
-    return static_cast<_Tp>(::atomicMax(__native_address, __native_value));
-  }
-  else
-  {
-    static_assert(_Scope == ::cuda::thread_scope_system, "Unsupported thread scope");
-    return static_cast<_Tp>(::atomicMax_system(__native_address, __native_value));
   }
 }
 #endif // _CCCL_CUDA_COMPILATION()
