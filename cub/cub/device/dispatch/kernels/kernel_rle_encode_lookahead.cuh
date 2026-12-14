@@ -35,6 +35,7 @@
 #  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__bit/bit_cast.h>
 #  include <cuda/std/__bit/countl.h>
+#  include <cuda/std/__bit/countr.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__limits/numeric_limits.h>
 #  include <cuda/std/__type_traits/is_same.h>
@@ -744,9 +745,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
       <= RleLookaheadPolicy::static_smem_budget,
     "static shared memory exceeds the budget assumed by the floor launch guarantee");
 
-  const int tid     = threadIdx.x;
+  const int tid     = static_cast<int>(threadIdx.x);
   const int lane_id = tid & 31;
-  const int bid     = blockIdx.x;
+  const int bid     = static_cast<int>(blockIdx.x);
   const unsigned base_skip =
     (int{alignof(KeyT)} < detail::bulk_copy_min_align)
       ? (static_cast<unsigned>(::cuda::std::bit_cast<::cuda::std::uintptr_t>(d_keys))
@@ -892,7 +893,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           // if warptile is non empty (has heads), we get the location of warps first head and last head
           if (nonempty_chunk_mask)
           {
-            const int first_chunk = __ffs(nonempty_chunk_mask) - 1;
+            const int first_chunk = ::cuda::std::countr_zero(nonempty_chunk_mask);
             const int last_chunk  = 31 - ::cuda::std::countl_zero(nonempty_chunk_mask);
             // measured alternative: letting lanes first_chunk/last_chunk store the heads directly (skipping both
             // shuffles) regresses ~1%: the conditional stores plus the extra __syncwarp needed before the computed
