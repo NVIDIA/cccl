@@ -239,7 +239,7 @@ template <CacheStoreModifier MODIFIER, typename ValueType, typename OffsetT = pt
 using CacheModifiedOutputIterator
   CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
                           "stores with the desired PTX "
-                          "instruction, e.g., from <cuda/ptx>") =
+                          "instruction, e.g., using cuda::ptx::st from <cuda/ptxs/st.h>") =
     detail::CacheModifiedOutputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

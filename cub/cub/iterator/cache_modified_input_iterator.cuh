@@ -254,7 +254,7 @@ template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT = ptr
 using CacheModifiedInputIterator
   CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
                           "loads with the desired PTX "
-                          "instruction, e.g., from <cuda/ptx>") =
+                          "instruction, e.g., using cuda::ptx::ld from <cuda/ptxs/ld.h>") =
     detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END
