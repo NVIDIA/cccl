@@ -53,6 +53,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_MGMN
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 //! @brief Copy a pseudorandom permutation of a distributed sequence to distributed output.
 //!
+//! @snippet shuffle/range_basic.cu shuffle_copy
+//!
 //! Communicators, execution environments, input iterators, sizes and output iterators
 //! describe the local ranks in lockstep. Every communicator rank participates, even
 //! when empty. Each output receives exactly its corresponding input's number of
@@ -116,11 +118,14 @@ _CCCL_HOST_API void shuffle_copy(
 
   const auto __n = ::cuda::std::ranges::size(__comms);
 
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n
-                 && static_cast<decltype(__n)>(::cuda::std::ranges::distance(__outputs)) == __n,
-               "Shuffle local rank ranges must have matching lengths");
+  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n,
+               "Shuffle environment range must have the same length as communicators");
+  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n,
+               "Shuffle input range must have the same length as communicators");
+  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n,
+               "Shuffle size range must have the same length as communicators");
+  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__outputs)) == __n,
+               "Shuffle output range must have the same length as communicators");
   if (__n == 0)
   {
     return;
@@ -135,6 +140,8 @@ _CCCL_HOST_API void shuffle_copy(
 }
 
 //! @brief Shuffle a distributed sequence in place.
+//!
+//! @snippet shuffle/range_basic.cu shuffle
 //!
 //! The range and generator contracts are those of @c shuffle_copy. Input values
 //! are staged into owned storage before any output is written, so in-place use is
@@ -157,6 +164,8 @@ _CCCL_HOST_API void shuffle(
 }
 
 //! @brief Copy a pseudorandom permutation for one local communicator rank.
+//!
+//! @snippet shuffle/single_comm_basic.cu shuffle_copy_single_range
 //!
 //! Equivalent to a one-element range call. Every rank participates concurrently;
 //! use the range overload when several local ranks are driven by one host thread.
@@ -184,6 +193,8 @@ _CCCL_HOST_API void shuffle_copy(
 }
 
 //! @brief Shuffle one local communicator rank's distributed input in place.
+//!
+//! @snippet shuffle/single_comm_basic.cu shuffle_single_range
 //!
 //! Equivalent to the single-communicator @c shuffle_copy overload with staged
 //! in-place output. Separate local ranks must call concurrently with separate
