@@ -201,6 +201,7 @@ struct arch_traits_t
 template <arch_id _Id>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits() noexcept;
 
+//! @cond
 template <>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_50>() noexcept
 {
@@ -514,6 +515,8 @@ template <>
   __traits.arch_id = arch_id::sm_121a;
   return __traits;
 };
+
+//! @endcond
 
 //! @brief Gets the architecture traits for the given architecture id \c __id.
 //!

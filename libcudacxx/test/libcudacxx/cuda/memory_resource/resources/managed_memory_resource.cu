@@ -14,6 +14,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <stdexcept>
+
 #include <testing.cuh>
 #include <utility.cuh>
 

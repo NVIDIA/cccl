@@ -1436,7 +1436,7 @@ private:
     // histogram hot path for the scope argument).
     if (is_block_leader)
     {
-      atomicAdd(&temp_storage.tie_offset_counter, num_cluster_selected);
+      ::atomicAdd(&temp_storage.tie_offset_counter, num_cluster_selected);
     }
     // Every working non-leader pushes its counts to every successor. The mbarrier path also sends zeros, since each
     // block expects exactly one 8-byte push per predecessor on its `prefix_mbar`; the barrier path only pushes nonzero
@@ -1598,7 +1598,7 @@ private:
   place_one(KeyOutIt block_keys_out, bool is_tied, const key_t& key, offset_t seg_idx)
   {
     offset_t* const counter = is_tied ? &temp_storage.tie_offset_counter : &temp_storage.selected_offset_counter;
-    const out_offset_t out  = static_cast<out_offset_t>(atomicAdd(counter, offset_t{1}));
+    const out_offset_t out  = static_cast<out_offset_t>(::atomicAdd(counter, offset_t{1}));
     // The selected counter never overruns the selected region, so only losing candidates may exceed `k`.
     _CCCL_ASSERT(is_tied || out < k, "a strictly-selected key must always land within the top-k output");
     if (out < k)
@@ -2457,7 +2457,7 @@ private:
     auto add_first_pass  = [&](const key_t& key) {
       const int bucket = extract_op(key);
       _CCCL_ASSERT(bucket >= 0 && bucket < num_buckets, "histogram bucket index out of range");
-      atomicAdd(hist + bucket, offset_t{1});
+      ::atomicAdd(hist + bucket, offset_t{1});
     };
 
     if constexpr (use_block_load_to_shared)
@@ -3162,7 +3162,7 @@ private:
           {
             const int bucket = extract_op(key);
             _CCCL_ASSERT(bucket >= 0 && bucket < num_buckets, "histogram bucket index out of range");
-            atomicAdd(hist + bucket, offset_t{1});
+            ::atomicAdd(hist + bucket, offset_t{1});
           }
         };
 
@@ -3384,7 +3384,7 @@ private:
           if (tid == owner)
           {
             const int slot = bucket - (owner * buckets_per_thread);
-            atomicAdd(&temp_storage.num_local_strictly_selected, local_prefixes[slot]);
+            ::atomicAdd(&temp_storage.num_local_strictly_selected, local_prefixes[slot]);
             temp_storage.num_local_candidates = local_hist_vals[slot];
           }
         }

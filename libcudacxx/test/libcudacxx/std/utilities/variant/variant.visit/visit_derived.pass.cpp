@@ -21,7 +21,6 @@
 #include <cuda/std/variant>
 
 #include "test_macros.h"
-#include "variant_test_helpers.h"
 
 struct almost_string
 {

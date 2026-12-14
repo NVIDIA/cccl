@@ -26,6 +26,8 @@
 #  include <stdexcept> // for 'invalid_argument'
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <nv/target>
+
 #if TEST_HAS_EXCEPTIONS()
 template <cuda::std::size_t N>
 void test_exceptions()

@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/array>
+
 #include "copy_common.cuh"
 
 using data_t = int;

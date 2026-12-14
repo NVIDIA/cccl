@@ -21,6 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/clamp.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -112,7 +114,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API _Tp exp(_Tp __x) noexcept
 {
   {
-    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hexp(__x);), ({ // NOLINT(cccl-avoid-adl)
                         float __xf = ::cuda::std::__nvfp16_to_float(__x);
                         __xf       = ::expf(__xf);
                         auto __ret_repr =
@@ -142,7 +144,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp(__x);),
+    (return hexp(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::expf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -274,8 +276,8 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_FREXPF128
   return _CCCL_BUILTIN_FREXPF128(__x, __e);
 #  else // ^^^ _CCCL_BUILTIN_FREXPF128 ^^^ / vvv !_CCCL_BUILTIN_FREXPF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_frexp(__x, __e);)
-  return ::cuda::std::__frexp_fp128_impl(__x, __e);
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
+    (return ::__nv_fp128_frexp(__x, __e);), (return ::cuda::std::__frexp_fp128_impl(__x, __e);))
 #  endif // ^^^ !_CCCL_BUILTIN_FREXPF128 ^^^
 }
 #endif // _CCCL_HAS_FLOAT128()
@@ -432,7 +434,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hexp2(__x);),
+    (return hexp2(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::exp2f(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -674,64 +676,81 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
   return ::cuda::std::scalbn((double) __x, __y);
 }
 
+//! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
 template <class _Tp>
-_CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
 {
-#if !_CCCL_TILE_COMPILATION()
-  _CCCL_IF_CONSTEVAL
-#endif // !_CCCL_TILE_COMPILATION()
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
   {
-    if (__x == _Tp(0))
+    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
+    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
+    _Tp __result      = _Tp(1);
+    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
     {
-      return __x;
+      if (__i & 1)
+      {
+        __result *= __base;
+      }
+      if (__i > 1)
+      { // a square that is not needed might overflow
+        __base *= __base;
+      }
     }
+    return __result;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    using _Storage       = __fp_storage_t<__fmt>;
+    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
+      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
+      | __fp_explicit_bit_mask_v<__fmt>));
+  }
+}
 
-    if (::cuda::std::isinf(__x))
+//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
+{
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(SIMT)
     {
-      return __x;
+      return ::cuda::std::scalbn(__x, __exp);
     }
-
-    if (_Tp(__exp) == _Tp(0))
-    {
-      return __x;
-    }
-
+  }
+  else
+  { // clang does not accept arithmetic on a NaN in a constant expression
     if (::cuda::std::isnan(__x))
     {
-      return numeric_limits<_Tp>::quiet_NaN();
+      return __x;
     }
-
-    _Tp __mult(1);
-    if (__exp > 0)
-    {
-      __mult = numeric_limits<_Tp>::radix;
-      --__exp;
-    }
-    else
-    {
-      ++__exp;
-      __exp = -__exp;
-      __mult /= numeric_limits<_Tp>::radix;
-    }
-
-    while (__exp > 0)
-    {
-      if (!(__exp & 1))
-      {
-        __mult *= __mult;
-        __exp >>= 1;
-      }
-      else
-      {
-        __x *= __mult;
-        --__exp;
-      }
-    }
-    return __x;
   }
-#if !_CCCL_TILE_COMPILATION()
-  return ::cuda::std::scalbn(__x, __exp);
-#endif // !_CCCL_TILE_COMPILATION()
+
+  if constexpr (is_integral_v<_Tp>)
+  {
+    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
+  }
+  else
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    constexpr int __min  = __fp_exp_min_v<__fmt>;
+    constexpr int __max  = __fp_exp_max_v<__fmt>;
+    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
+                  "The three factors must cover every exponent that does not overflow or underflow");
+
+    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
+    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
+    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
+    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
+    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
+    const int __half = __rest >> 1;
+    __last += __rest & 1;
+    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
+    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
+  }
 }
 
 // pow

@@ -37,6 +37,7 @@
         * __fpmp2_to_int, __fpmp2_to_uint, __fpmp2_to_ll, __fpmp2_to_ull
         * __fpmp2_from_double supports CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP (integer-only, no FP64)
         * __fpmp2_to_double supports CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE (integer-only, no FP64)
+        * __fpmp2_high_from_double, __fpmp2_high_to_double: the exact versions, used by fpmp2_accuracy::high
 
     - Basic Arithmetic:
         * Addition: __fpmp2_add, __fpmp2_low_add, __fpmp2_high_add
@@ -91,9 +92,11 @@
 #include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
 #include <cuda/std/__cccl/preprocessor.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fma.h> // IWYU pragma: keep
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/roots.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/rounding_functions.h> // IWYU pragma: keep
+#include <cuda/std/__floating_point/decompose.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -681,18 +684,31 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_seed(float __x) noexc
 // y is within an ulp of the root, which keeps the residual a - y^2 an exact single-limb
 // number; h only needs a few bits more than half of a limb. The host takes the correctly
 // rounded square root, the device a single-limb Newton step on its approximate reciprocal
-// square root. A zero a gives y = h = 0.
+// square root. For a zero the device kernel returns NaN, which __fpmp2_high_sqrt_scaled
+// replaces. The host keeps the zero out of its division, which would raise the divide-by-zero
+// exception there.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_sqrt_seed(const float __a, float* __h) noexcept
 {
   float __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const float __r = (__a == 0.0f) ? 0.0f : ::cuda::__fpmp_rsqrt_rn(__a);
-     const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
-     *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
-     __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);),
-    (__y = ::sqrtf(__a); *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;))
+    ({
+      const float __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
+      *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
+      __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);
+    }),
+    ({
+      __y  = ::sqrtf(__a);
+      *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;
+    }))
   return __y;
+}
+// Whether x, the high limb of the operand of a square root, is below the range of the high
+// kernels: under 2^-96 in magnitude, zero included. A NaN counts as well, and stays one.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(float __x) noexcept
+{
+  return !(::cuda::__fpmp_internal_fabs(__x) >= 0x1p-96f);
 }
 // Fast single-precision base-2 exp / log mapped to the FP32 SFU approximation units
 // (ex2.approx / lg2.approx) on device and to the libm single-precision routines on the
@@ -996,11 +1012,22 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_sqrt_seed(const double __a
   double __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const double __r = ::cuda::__fpmp_is_zero(__a) ? 0.0 : ::cuda::__fpmp_rsqrt_rn(__a);
-     *__h             = ::cuda::__fpmp_mul_rn(0.5, __r);
-     __y              = ::cuda::__fpmp_mul_rn(__a, __r);),
-    (__y = ::cuda::std::sqrt(__a); *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;))
+    ({
+      const double __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      *__h             = ::cuda::__fpmp_mul_rn(0.5, __r);
+      __y              = ::cuda::__fpmp_mul_rn(__a, __r);
+    }),
+    ({
+      __y  = ::cuda::std::sqrt(__a);
+      *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;
+    }))
   return __y;
+}
+// The same for binary64, under 2^-960 in magnitude, except that a NaN does not count. It tests
+// the exponent bits: see __fpmp_is_zero.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(double __x) noexcept
+{
+  return (static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__x) >> 32) & 0x7FFFFFFFu) < (63u << 20);
 }
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int32_t __fpmp_fp2int_rz(double __x) noexcept
 {
@@ -1169,6 +1196,9 @@ __fpmp_fast_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_l
 
 // Add 2 floats, returning the answer exactly in 'hi' and 'lo' parts.
 // This makes no assumptions on the magnitudes of |x| and |y|.
+// At the very top of the range an intermediate can overflow where the sum does not: 'a_prime',
+// which is within half an ulp of 'x', and only for an 'x' that is the largest finite number
+// in magnitude. 'lo' is then not finite beside a finite 'hi'.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) noexcept
@@ -1180,6 +1210,105 @@ __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) no
   _FpType __delta_b = ::cuda::__fpmp_sub_rn(__y, __b_prime);
   *__res_lo         = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
   return __res_hi;
+}
+
+// Add 'x' and 'm' * 'y', returning the answer exactly in 'hi' and 'lo' parts: the 2Sum above
+// with the multiplier folded into its two fmas, so that 'm' * 'y' is never formed.
+// Assumes 'm' * 'y' is exact, as it is for a multiplier of 0, +-1 or any other power of two.
+// With 'm' == 1 the result is that of the function above, and with 'm' == 0 it is ('x', 0).
+// As there, an intermediate can overflow where the sum does not: here 'b_prime', which is
+// within half an ulp of 'm' * 'y', and only where that product is the largest finite number
+// in magnitude.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_two_sum_scaled(const _FpType __x, const _FpType __y, const _FpType __m, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi  = ::cuda::__fpmp_fma_rn(__y, __m, __x);
+  const _FpType __b_prime = ::cuda::__fpmp_sub_rn(__res_hi, __x);
+  const _FpType __a_prime = ::cuda::__fpmp_sub_rn(__res_hi, __b_prime);
+  const _FpType __delta_a = ::cuda::__fpmp_sub_rn(__x, __a_prime);
+  const _FpType __delta_b = ::cuda::__fpmp_fma_rn(__y, __m, -__b_prime);
+  *__res_lo               = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
+  return __res_hi;
+}
+
+// Add 'x' * 'y' to 's': the fast 2Sum above with the product folded into its two fmas, 3
+// operations where the 2Mult and the fast 2Sum it replaces take 5. 'hi' is the sum rounded
+// once, and 'lo' its rounding error, rounded once in turn: the error of an fma can need two
+// floats, so 'lo' is exact only where it fits one.
+// Assumes 'hi' - 's' is exact. It is for 's' == 0 and wherever 'hi' is within a factor of two
+// of 's', which a product of at most half the magnitude of 's' ensures.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_fast_two_fma(const _FpType __x, const _FpType __y, const _FpType __s, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  const _FpType __diff   = ::cuda::__fpmp_sub_rn(__res_hi, __s);
+  *__res_lo              = ::cuda::__fpmp_fma_rn(__x, __y, -__diff);
+  return __res_hi;
+}
+
+/*
+// The assumptions of the three transformations above that have one, as predicates for the
+// assertions of their public counterparts in <cuda/__fp/fpmp.h>. The kernels of this library
+// call the transformations where the assumption is known to hold and do not test it.
+//
+// Operands that are not all finite pass: the result is then not finite either, whichever
+// algorithm computes it.
+*/
+// 'x' is zero, or its exponent is not below that of 'y'. The exponents compare as the biased
+// exponent fields do, once a subnormal number is given the exponent of the smallest normal
+// one, whose ulp it shares.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_sum_precondition(const _FpType __x, const _FpType __y) noexcept
+{
+  if (!::cuda::std::isfinite(__x) || !::cuda::std::isfinite(__y) || __x == _FpType{0})
+  {
+    return true;
+  }
+  const int __y_exp = ::cuda::std::__fp_get_exp_biased(__y);
+  return __y_exp <= 1 || ::cuda::std::__fp_get_exp_biased(__x) >= __y_exp;
+}
+
+// 'm' * 'y' is exact: their 2Mult leaves no residual. A product that overflows leaves an
+// infinite one. One that underflows can lose its last bits unseen.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_exact_product_precondition(const _FpType __y, const _FpType __m) noexcept
+{
+  if (!::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_mult_fma(__y, __m, &__residual);
+  return __residual == _FpType{0};
+}
+
+// The same for the product folded into 'x' + 'm' * 'y'.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+{
+  return !::cuda::std::isfinite(__x) || ::cuda::__fpmp_exact_product_precondition(__y, __m);
+}
+
+// 'hi' - 's' is exact, 'hi' being 'x' * 'y' + 's' rounded: the 2Sum of 'hi' and -'s' leaves
+// no residual. This is the whole of the assumption, not a sufficient part of it: 'lo' is the
+// error of the fma plus that residual, rounded.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_fma_precondition(const _FpType __x, const _FpType __y, const _FpType __s) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  if (!::cuda::std::isfinite(__s) || !::cuda::std::isfinite(__res_hi))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_sum(__res_hi, -__s, &__residual);
+  return __residual == _FpType{0};
 }
 
 // double -> (hi, lo) conversions (plain versions)

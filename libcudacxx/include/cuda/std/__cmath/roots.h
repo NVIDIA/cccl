@@ -199,7 +199,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hsqrt(__x);),
+    (return hsqrt(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::sqrt(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -210,7 +210,7 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
 #  ifdef _CCCL_BUILTIN_SQRTF128
   return _CCCL_BUILTIN_SQRTF128(__x);
 #  else // ^^^ _CCCL_BUILTIN_SQRTF128 ^^^ / vvv !_CCCL_BUILTIN_SQRTF128 vvv
-  _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::__nv_fp128_sqrt(__x);)
+  _CCCL_IF_NVVM_LATEST_TARGET(return ::__nv_fp128_sqrt(__x);)
   return ::cuda::std::__sqrt_fp128_impl(__x);
 #  endif // ^^^ !_CCCL_BUILTIN_SQRTF128 ^^^
 }

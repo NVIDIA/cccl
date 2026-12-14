@@ -20,6 +20,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/functional>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

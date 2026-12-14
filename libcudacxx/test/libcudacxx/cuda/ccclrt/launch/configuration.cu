@@ -8,6 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/hierarchy>
+
+#include <functional>
+
 #include <cuda.h>
 
 void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, void* args[]);

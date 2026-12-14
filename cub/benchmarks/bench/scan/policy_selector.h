@@ -34,7 +34,7 @@
 #    endif // TUNE_LOAD
 #  endif // !USES_LOOKAHEAD()
 
-template <typename AccumT>
+template <typename AccumT> // for lookahead, this is the input type
 struct policy_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const -> cub::ScanPolicy
@@ -43,7 +43,11 @@ struct policy_selector
     return {cub::ScanAlgorithm::lookahead,
             cub::ScanLookbackPolicy{},
             cub::ScanLookaheadPolicy{
-              TUNE_NUM_REDUCE_SCAN_WARPS, TUNE_ITEMS_PLUS_ONE - 1, TUNE_NUM_LOOKBACK_ITEMS, TUNE_LOOKBACK_STAGES}};
+              TUNE_NUM_REDUCE_SCAN_WARPS,
+              // the input items live in shared memory
+              cub::detail::scan::bank_conflict_optimal_items(int{sizeof(AccumT)}, TUNE_ITEMS_K),
+              TUNE_NUM_LOOKBACK_ITEMS,
+              TUNE_LOOKBACK_STAGES}};
 #  else
     return cub::detail::scan::make_mem_scaled_lookback_scan_policy(
       TUNE_THREADS,

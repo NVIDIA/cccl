@@ -16,7 +16,6 @@
 // static time_point from_time_t(time_t t);
 
 #include <cuda/std/chrono>
-#include <cuda/std/ctime>
 
 int main(int, char**)
 {

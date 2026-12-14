@@ -29,7 +29,6 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
@@ -104,10 +103,10 @@ LoadVectorAndFunnelShiftR(uint32_t const* aligned_ptr, uint32_t bit_shift, uint4
   if constexpr (!PtrIsFourByteAligned)
   {
     const uint32_t tail = aligned_ptr[4];
-    data_out.x          = __funnelshift_r(data_out.x, data_out.y, bit_shift);
-    data_out.y          = __funnelshift_r(data_out.y, data_out.z, bit_shift);
-    data_out.z          = __funnelshift_r(data_out.z, data_out.w, bit_shift);
-    data_out.w          = __funnelshift_r(data_out.w, tail, bit_shift);
+    data_out.x          = ::__funnelshift_r(data_out.x, data_out.y, bit_shift);
+    data_out.y          = ::__funnelshift_r(data_out.y, data_out.z, bit_shift);
+    data_out.z          = ::__funnelshift_r(data_out.z, data_out.w, bit_shift);
+    data_out.w          = ::__funnelshift_r(data_out.w, tail, bit_shift);
   }
 }
 
@@ -120,8 +119,8 @@ LoadVectorAndFunnelShiftR(uint32_t const* aligned_ptr, uint32_t bit_shift, uint2
   if constexpr (!PtrIsFourByteAligned)
   {
     const uint32_t tail = aligned_ptr[2];
-    data_out.x          = __funnelshift_r(data_out.x, data_out.y, bit_shift);
-    data_out.y          = __funnelshift_r(data_out.y, tail, bit_shift);
+    data_out.x          = ::__funnelshift_r(data_out.x, data_out.y, bit_shift);
+    data_out.y          = ::__funnelshift_r(data_out.y, tail, bit_shift);
   }
 }
 
@@ -134,7 +133,7 @@ LoadVectorAndFunnelShiftR(uint32_t const* aligned_ptr, uint32_t bit_shift, uint3
   if constexpr (!PtrIsFourByteAligned)
   {
     const uint32_t tail = aligned_ptr[1];
-    data_out            = __funnelshift_r(data_out, tail, bit_shift);
+    data_out            = ::__funnelshift_r(data_out, tail, bit_shift);
   }
 }
 
