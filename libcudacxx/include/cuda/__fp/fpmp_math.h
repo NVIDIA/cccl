@@ -603,14 +603,15 @@
       limb, +0 when they cancel.
 
     nextafter(x, y) for fp32mp2 and fp64mp2:
-      Exact on the limb pair, no FP64 for fp32mp2.  The neighbor of x
-      toward y among the numbers of 2p significand digits that
-      numeric_limits<fpmp2> describes: a step of epsilon() at 1, half
-      of it below a power of two, denorm_min() below min().  A pair
-      between grid points moves to the nearer one toward y, and a y
-      between x and its neighbor is the result.  The step is applied
-      to the low limb, cut to the grid by masking its bits, and the
-      pair renormalized with Fast2Sum (fpmp_math_impl_manip.h).  Both
+      Exact on the limb pair, no FP64 for fp32mp2.  The value next to
+      x toward y among the values of the normalized pairs (hi, lo),
+      hi = RN(hi + lo).  The low limb moves to the limb next to it, so
+      nextafter(1, 2) is (1, denorm_min) and not 1 + epsilon(): a pair
+      holds far more values than the numbers of 2p digits that
+      numeric_limits describes.  At the midpoint of two limbs, where
+      the low limb is half the gap, the step goes over to the pair of
+      the other limb.  The steps and the comparison of x with y are
+      made on the bits of the limbs (fpmp_math_impl_manip.h).  Both
       operands are renormalized first, at every level: the pairs
       (1, -u) and (1 - u, 0) hold one value and step alike.  A pair
       that fpmp_isnan reports is a NaN operand.
@@ -917,14 +918,15 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 }
 
 /*
- * An operand of nextafter, which steps on the digits of the pair and compares x with y limb by
+ * An operand of nextafter, which steps on the bits of the limbs and compares x with y limb by
  * limb, so it needs the one pair with hi = RN(hi + lo) for each value. The operands of
  * fpmp2_accuracy::low need not be normalized, and at the other levels |lo| <= ulp(hi)/2 admits
- * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a tie. So a pair of two
- * finite limbs is renormalized at every level, which leaves a pair of that form as it is. A pair
- * with a non-finite limb becomes the sum of its limbs with a zero low limb: the infinity or the
- * NaN of a low limb under a finite high limb, and a NaN for two infinities of opposite sign, as
- * fpmp_isnan has it. A zero low limb is left alone, so that a zero keeps its sign.
+ * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a midpoint. So a pair is
+ * renormalized at every level. A pair with hi + lo == hi is that pair already and is passed on
+ * bit for bit, so that a subnormal low limb survives --use_fast_math on the device. A sum that
+ * is not finite becomes the high limb over a zero low limb: an infinity, or the NaN of a NaN
+ * limb and of two infinities of opposite sign, as fpmp_isnan has it. A zero low limb is left
+ * alone, so that a zero keeps its sign.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -934,14 +936,16 @@ __fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _Fp
   *__x_lo = __x.lo();
   if (__x.lo() != _FpType(0))
   {
-    if (::cuda::std::isfinite(__x.hi()) && ::cuda::std::isfinite(__x.lo()))
+    const _FpType __sum = __x.hi() + __x.lo();
+    if (!::cuda::std::isfinite(__sum))
     {
-      *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
-    }
-    else
-    {
-      *__x_hi = __x.hi() + __x.lo();
+      *__x_hi = __sum;
       *__x_lo = _FpType(0);
+    }
+    else if (__sum != __x.hi())
+    {
+      // The low limb goes first: 2Sum is exact unless its first operand is the largest finite limb.
+      *__x_hi = ::cuda::__fpmp_two_sum(__x.lo(), __x.hi(), __x_lo);
     }
   }
 }

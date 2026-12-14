@@ -585,13 +585,15 @@ hardware where FP64 is rationed:
   of the other levels for ``|x| >= 1/2``, and so does ``normcdf``)
 - **Rounding, magnitude and scaling** — ``ceil``, ``floor``, ``trunc``, ``round``, ``fabs``,
   ``ldexp``, ``scalbn``, and ``nextafter``, exact on the limbs of both types. It returns the
-  neighbor of ``x`` toward ``y`` among the numbers of ``2p`` significand digits that
-  ``numeric_limits`` describes (``p = 24`` for ``fp32mp2``, ``53`` for ``fp64mp2``), so
-  ``nextafter(1, 2) - 1`` is ``epsilon()`` and the step below ``min()`` is ``denorm_min()``. A
-  pair between two of those numbers, such as ``(1, 2^-60)``, moves to the nearer one toward ``y``.
-  A ``y`` between ``x`` and its neighbor is the result, so the result never passes ``y``.
-  ``max()`` lies half a step above the largest of those numbers and is the neighbor of the
-  infinity
+  value next to ``x`` toward ``y`` among the values that a normalized pair can hold. The step
+  moves the low limb to the limb next to it, so ``nextafter(1, 2)`` is ``(1, d)`` with ``d`` the
+  ``denorm_min`` of the limb type, ``2^-149`` for ``fp32mp2`` and ``2^-1074`` for ``fp64mp2``.
+  That is far below ``epsilon()``, the spacing at 1 of the numbers of ``digits`` significand
+  digits that ``numeric_limits`` describes, and below the rounding error of the arithmetic. Use
+  ``nextafter`` for the adjacent value, as in a strict bound, and a multiple of ``epsilon()``
+  for a perturbation at the working precision. ``max()`` is the value next to the infinity.
+  With ``--use_fast_math`` the device reads a subnormal ``float`` as zero, so the step from an
+  ``fp32mp2`` whose low limb is zero is lost in the next comparison or arithmetic operation
 - **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
   ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
   reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to
