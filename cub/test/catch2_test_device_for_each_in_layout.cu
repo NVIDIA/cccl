@@ -11,6 +11,7 @@
 #include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <cstddef>
@@ -149,15 +150,15 @@ CUB_TEST(
   using index_type    = c2h::get<0, TestType>;
   using dims          = c2h::get<1, TestType>;
   using layout_t      = c2h::get<2, TestType>;
-  auto ext            = build_static_extents(index_type{}, dims{});
-  using ext_t         = decltype(ext);
+  const auto ext      = build_static_extents(index_type{}, dims{});
+  using ext_t         = cuda::std::remove_const_t<decltype(ext)>;
   using mapping_t     = typename layout_t::template mapping<ext_t>;
   constexpr auto rank = ext.rank();
   using data_t        = cuda::std::array<index_type, rank>;
   using store_op_t    = LinearStore<index_type, rank>;
   c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{1});
   c2h::host_vector<data_t> h_output_expected(cub::detail::size(ext), data_t{2});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  const auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
   CAPTURE(c2h::type_name<index_type>(), c2h::type_name<dims>(), c2h::type_name<layout_t>());
 
   device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output_raw});
@@ -180,13 +181,13 @@ CUB_TEST("DeviceFor::ForEachInLayout 3D dynamic",
   using mapping_t                     = typename layout_t::template mapping<ext_t>;
   using data_t                        = cuda::std::array<index_type, rank>;
   using store_op_t                    = LinearStore<index_type, rank>;
-  auto X                              = GENERATE_COPY(take(3, random(2, 10)));
-  auto Y                              = GENERATE_COPY(take(3, random(2, 10)));
-  auto Z                              = GENERATE_COPY(take(3, random(2, 10)));
+  const auto X                        = GENERATE_COPY(take(3, random(2, 10)));
+  const auto Y                        = GENERATE_COPY(take(3, random(2, 10)));
+  const auto Z                        = GENERATE_COPY(take(3, random(2, 10)));
   const ext_t ext{X, Y, Z};
   c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{1});
   c2h::host_vector<data_t> h_output_expected(cub::detail::size(ext), data_t{2});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  const auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
   CAPTURE(c2h::type_name<index_type>(), X, Y, Z);
 
   device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output_raw});
@@ -230,7 +231,7 @@ CUB_TEST("DeviceFor::ForEachInLayout no duplicates", "[ForEachInLayout][no_dupli
   int* d_counts = thrust::raw_pointer_cast(counts.data());
   device_for_each_in_layout(mapping_t{ext_t{num_items}}, incrementer_t{d_counts});
 
-  auto num_of_once_marked_items = thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1);
+  const auto num_of_once_marked_items = thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1);
   REQUIRE(num_of_once_marked_items == num_items);
 }
 

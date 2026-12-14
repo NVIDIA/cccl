@@ -1174,7 +1174,7 @@ private:
     const int max_input_bytes  = (::cuda::std::max) (key_size, accum_size);
     const int combined_input_bytes = key_size + accum_size;
 
-    auto default_policy =
+    const auto default_policy =
       [&](CacheLoadModifier load_modifier,
           int delay_ctor_key_size,
           bool delay_ctor_key_is_primitive_or_trivially_copyable) -> ScanByKeyLookbackPolicy {

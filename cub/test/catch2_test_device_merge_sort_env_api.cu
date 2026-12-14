@@ -31,7 +31,7 @@ CUB_TEST("cub::DeviceMergeSort::SortPairs env-based API", "[merge_sort][env]", C
   auto d_keys   = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto d_values = thrust::device_vector<int>{0, 1, 2, 3, 4, 5, 6};
 
-  auto error = cub::DeviceMergeSort::SortPairs(
+  const auto error = cub::DeviceMergeSort::SortPairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{});
   if (error != cudaSuccess)
   {
@@ -52,7 +52,7 @@ CUB_TEST("cub::DeviceMergeSort::SortKeys env-based API", "[merge_sort][env]", CU
   // example-begin sort-keys-env
   auto d_keys = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
 
-  auto error =
+  const auto error =
     cub::DeviceMergeSort::SortKeys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{});
   if (error != cudaSuccess)
   {
@@ -72,7 +72,7 @@ CUB_TEST("cub::DeviceMergeSort::StableSortPairs env-based API", "[merge_sort][en
   auto d_keys   = thrust::device_vector<int>{8, 6, 6, 5, 3, 0, 9};
   auto d_values = thrust::device_vector<int>{0, 1, 2, 3, 4, 5, 6};
 
-  auto error = cub::DeviceMergeSort::StableSortPairs(
+  const auto error = cub::DeviceMergeSort::StableSortPairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{});
   if (error != cudaSuccess)
   {
@@ -93,7 +93,7 @@ CUB_TEST("cub::DeviceMergeSort::StableSortKeys env-based API", "[merge_sort][env
   // example-begin stable-sort-keys-env
   auto d_keys = thrust::device_vector<int>{8, 6, 7, 5, 5, 3, 0, 9};
 
-  auto error =
+  const auto error =
     cub::DeviceMergeSort::StableSortKeys(d_keys.data().get(), static_cast<int>(d_keys.size()), cuda::std::less<int>{});
   if (error != cudaSuccess)
   {
@@ -118,7 +118,7 @@ CUB_TEST("cub::DeviceMergeSort::SortPairsCopy env-based API", "[merge_sort][env]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMergeSort::SortPairsCopy(
+  const auto error = cub::DeviceMergeSort::SortPairsCopy(
     d_keys_in.data().get(),
     d_values_in.data().get(),
     d_keys_out.data().get(),
@@ -150,7 +150,7 @@ CUB_TEST("cub::DeviceMergeSort::SortKeysCopy env-based API", "[merge_sort][env]"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMergeSort::SortKeysCopy(
+  const auto error = cub::DeviceMergeSort::SortKeysCopy(
     d_keys_in.data().get(),
     d_keys_out.data().get(),
     static_cast<int>(d_keys_in.size()),
@@ -178,7 +178,7 @@ CUB_TEST("cub::DeviceMergeSort::StableSortKeysCopy env-based API", "[merge_sort]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMergeSort::StableSortKeysCopy(
+  const auto error = cub::DeviceMergeSort::StableSortKeysCopy(
     d_keys_in.data().get(),
     d_keys_out.data().get(),
     static_cast<int>(d_keys_in.size()),
@@ -202,7 +202,7 @@ CUB_TEST("cub::DeviceMergeSort::SortPairs env-based API with greater comparator"
   auto d_keys   = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto d_values = thrust::device_vector<int>{0, 1, 2, 3, 4, 5, 6};
 
-  auto error = cub::DeviceMergeSort::SortPairs(
+  const auto error = cub::DeviceMergeSort::SortPairs(
     d_keys.data().get(), d_values.data().get(), static_cast<int>(d_keys.size()), cuda::std::greater<int>{});
   if (error != cudaSuccess)
   {

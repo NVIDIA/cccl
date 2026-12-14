@@ -53,6 +53,7 @@ void test_transform_reduce(const Policy policy, Iter input1)
   constexpr int expected = (size * (size + 1) / 2) + size + 42;
 
   { // With matching operators
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, input1, ::cuda::std::next(input1, size), 42, cuda::std::plus<>{}, plus_one<int>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -60,6 +61,7 @@ void test_transform_reduce(const Policy policy, Iter input1)
   }
 
   { // With converting operators
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, input1, ::cuda::std::next(input1, size), 42, cuda::std::plus<int64_t>{}, plus_one<int64_t>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -67,6 +69,7 @@ void test_transform_reduce(const Policy policy, Iter input1)
   }
 
   { // With matching operators, different init
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, input1, ::cuda::std::next(input1, size), int64_t{42}, cuda::std::plus<>{}, plus_one<int>{});
     static_assert(cuda::std::is_same_v<decltype(res), int64_t>);
@@ -74,6 +77,7 @@ void test_transform_reduce(const Policy policy, Iter input1)
   }
 
   { // With converting operators, different init
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, input1, ::cuda::std::next(input1, size), int64_t{42}, cuda::std::plus<int64_t>{}, plus_one<int64_t>{});
     static_assert(cuda::std::is_same_v<decltype(res), int64_t>);

@@ -49,7 +49,7 @@ void test_unique(const Policy& policy, thrust::device_vector<int>& input)
     const auto res = cuda::std::unique(policy, input.begin(), input.end());
     CHECK(res == cuda::std::prev(input.end()));
 
-    auto mid_in = input.begin() + 43;
+    const auto mid_in = input.begin() + 43;
     CHECK(cuda::std::equal(policy, input.begin(), mid_in, cuda::counting_iterator{0}));
     CHECK(cuda::std::equal(policy, mid_in, res, cuda::counting_iterator{44}));
   }

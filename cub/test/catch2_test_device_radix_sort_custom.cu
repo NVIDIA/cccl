@@ -164,7 +164,7 @@ CUB_TEST("Device radix sort works with parts of custom i128_t", "[radix][sort][d
   c2h::device_vector<key> out_keys(num_items);
   c2h::gen(C2H_SEED(10), in_keys);
 
-  auto reference_keys = reference_sort_keys(in_keys, false, 64, 128);
+  const auto reference_keys = reference_sort_keys(in_keys, false, 64, 128);
   sort_keys(
     thrust::raw_pointer_cast(in_keys.data()), thrust::raw_pointer_cast(out_keys.data()), num_items, key_decomposer_t{});
 
@@ -181,8 +181,8 @@ CUB_TEST("Device radix descending sort works with custom i128_t", "[radix][sort]
   c2h::device_vector<key> out_keys(num_items);
   c2h::gen(C2H_SEED(10), in_keys);
 
-  const bool is_descending = GENERATE(false, true);
-  auto reference_keys      = reference_sort_keys(in_keys, is_descending, 0, 128);
+  const bool is_descending  = GENERATE(false, true);
+  const auto reference_keys = reference_sort_keys(in_keys, is_descending, 0, 128);
 
   if (is_descending)
   {
@@ -218,7 +218,7 @@ CUB_TEST("Device radix sort can sort pairs with custom i128_t keys", "[radix][so
   c2h::gen(C2H_SEED(1), in_values);
 
   const bool is_descending = GENERATE(false, true);
-  auto reference           = reference_sort_pairs(in_keys, in_values, is_descending, 0, 128);
+  const auto reference     = reference_sort_pairs(in_keys, in_values, is_descending, 0, 128);
 
   if (is_descending)
   {
@@ -259,8 +259,8 @@ CUB_TEST("Device radix sort works with custom i128_t (db)", "[radix][sort][devic
 
   cub::DoubleBuffer<key> keys(d_keys_1, d_keys_2);
 
-  const bool is_descending = GENERATE(false, true);
-  auto reference_keys      = reference_sort_keys(keys_1, is_descending, 0, 128);
+  const bool is_descending  = GENERATE(false, true);
+  const auto reference_keys = reference_sort_keys(keys_1, is_descending, 0, 128);
 
   double_buffer_sort_t action(is_descending);
   action.initialize();
@@ -299,7 +299,7 @@ CUB_TEST("Device radix sort works with custom i128_t keys (db)", "[radix][sort][
 
   const bool is_descending = GENERATE(false, true);
 
-  auto reference_keys = reference_sort_pairs(keys_1, values_1, is_descending, 0, 128);
+  const auto reference_keys = reference_sort_pairs(keys_1, values_1, is_descending, 0, 128);
 
   double_buffer_sort_t action(is_descending);
   action.initialize();
@@ -330,7 +330,7 @@ CUB_TEST("Device radix descending sort works with bits of custom i128_t", "[radi
   c2h::device_vector<key> out_keys(num_items);
   c2h::gen(C2H_SEED(2), in_keys);
 
-  auto reference_keys = reference_sort_keys(in_keys, is_descending, begin_bit, end_bit);
+  const auto reference_keys = reference_sort_keys(in_keys, is_descending, begin_bit, end_bit);
 
   if (is_descending)
   {
@@ -373,7 +373,7 @@ CUB_TEST("Device radix sort can sort pairs with bits of custom i128_t keys", "[r
   c2h::gen(C2H_SEED(2), in_keys);
   c2h::gen(C2H_SEED(1), in_values);
 
-  auto reference = reference_sort_pairs(in_keys, in_values, is_descending, begin_bit, end_bit);
+  const auto reference = reference_sort_pairs(in_keys, in_values, is_descending, begin_bit, end_bit);
 
   if (is_descending)
   {
@@ -423,7 +423,7 @@ CUB_TEST("Device radix sort works with bits of custom i128_t (db)", "[radix][sor
 
   const bool is_descending = GENERATE(false, true);
 
-  auto reference_keys = reference_sort_keys(keys_1, is_descending, begin_bit, end_bit);
+  const auto reference_keys = reference_sort_keys(keys_1, is_descending, begin_bit, end_bit);
 
   double_buffer_sort_t action(is_descending);
   action.initialize();
@@ -463,7 +463,7 @@ CUB_TEST("Device radix sort works with bits of custom i128_t keys (db)", "[radix
   cub::DoubleBuffer<key> keys(d_keys_1, d_keys_2);
   cub::DoubleBuffer<value> values(d_values_1, d_values_2);
 
-  auto reference_keys = reference_sort_pairs(keys_1, values_1, is_descending, begin_bit, end_bit);
+  const auto reference_keys = reference_sort_pairs(keys_1, values_1, is_descending, begin_bit, end_bit);
 
   double_buffer_sort_t action(is_descending);
   action.initialize();

@@ -69,7 +69,7 @@ void check_result_and_erase(cuda::stream_ref stream, Result&& result, uint8_t pa
 template <typename Layout = cuda::std::layout_right, typename Extents>
 auto make_buffer_for_mdspan(cuda::stream_ref stream, Extents extents, char value = 0)
 {
-  auto mapping = typename Layout::template mapping<Extents>{extents};
+  const auto mapping = typename Layout::template mapping<Extents>{extents};
 
   auto buffer = make_pinned_memory_buffer<int>(stream, mapping.required_span_size());
 

@@ -36,7 +36,7 @@ CUB_TEST("cub::DeviceRunLengthEncode::Encode accepts env with stream", "[run_len
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRunLengthEncode::Encode(
+  const auto error = cub::DeviceRunLengthEncode::Encode(
     input.begin(), unique_out.begin(), counts_out.begin(), num_runs_out.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {
@@ -68,7 +68,7 @@ CUB_TEST("cub::DeviceRunLengthEncode::NonTrivialRuns accepts env with stream", "
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRunLengthEncode::NonTrivialRuns(
+  const auto error = cub::DeviceRunLengthEncode::NonTrivialRuns(
     input.begin(), offsets_out.begin(), lengths_out.begin(), num_runs_out.begin(), input.size(), stream_ref);
   if (error != cudaSuccess)
   {

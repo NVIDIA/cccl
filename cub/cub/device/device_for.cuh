@@ -137,8 +137,8 @@ struct DeviceFor
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t __bulk(NumItemsT num_items, OpT op, const EnvT& env = {})
   {
     // Tiles can be larger than the range of narrow integer types, so we compute offsets in at least 32 bits
-    using offset_t = detail::implicit_prom_t<NumItemsT>;
-    auto stream    = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
+    using offset_t    = detail::implicit_prom_t<NumItemsT>;
+    const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{cudaStream_t{}}, env);
     [[maybe_unused]] const auto tuning_env =
       ::cuda::__call_or(::cuda::execution::__get_tuning, ::cuda::std::execution::env<>{}, env);
     using default_policy_selector = detail::for_each::policy_selector;

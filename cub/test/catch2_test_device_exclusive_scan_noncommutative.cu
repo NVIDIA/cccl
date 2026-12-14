@@ -77,9 +77,9 @@ struct bicyclic_monoid_op
 
   __host__ __device__ pair_t operator()(pair_t v1, pair_t v2) const
   {
-    auto [m, n] = v1;
-    auto [r, s] = v2;
-    auto min_nr = min_t{}(n, r);
+    auto [m, n]       = v1;
+    auto [r, s]       = v2;
+    const auto min_nr = min_t{}(n, r);
     return {m + r - min_nr, s + n - min_nr};
   }
 };

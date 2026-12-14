@@ -64,8 +64,8 @@ struct SimdMin<short2>
   {
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_90,
-      (auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
-       auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
+      (const auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
+       const auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
        return ::cuda::std::bit_cast<short2>(::__vmins2(a1, b1));),
       (return short2{::cuda::minimum<>{}(a.x, b.x), ::cuda::minimum<>{}(a.y, b.y)};))
   }
@@ -78,8 +78,8 @@ struct SimdMin<ushort2>
   {
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_90,
-      (auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
-       auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
+      (const auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
+       const auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
        return ::cuda::std::bit_cast<ushort2>(::__vminu2(a1, b1));),
       (return ushort2{::cuda::minimum<>{}(a.x, b.x), ::cuda::minimum<>{}(a.y, b.y)};))
   }
@@ -132,8 +132,8 @@ struct SimdMax<short2>
   {
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_90,
-      (auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
-       auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
+      (const auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
+       const auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
        return ::cuda::std::bit_cast<short2>(::__vmaxs2(a1, b1));),
       (return short2{::cuda::maximum<>{}(a.x, b.x), ::cuda::maximum<>{}(a.y, b.y)};))
   }
@@ -146,8 +146,8 @@ struct SimdMax<ushort2>
   {
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_90,
-      (auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
-       auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
+      (const auto a1 = ::cuda::std::bit_cast<uint32_t>(a); //
+       const auto b1 = ::cuda::std::bit_cast<uint32_t>(b);
        return ::cuda::std::bit_cast<ushort2>(::__vmaxu2(a1, b1));),
       (return ushort2{::cuda::maximum<>{}(a.x, b.x), ::cuda::maximum<>{}(a.y, b.y)};))
   }

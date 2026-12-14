@@ -40,7 +40,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum accepts stream", "[seg
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
+  const auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, stream_ref);
   if (error != cudaSuccess)
   {
@@ -67,7 +67,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan accepts stream", "[se
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
+  const auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, cuda::maximum<>{}, 4, stream_ref);
   if (error != cudaSuccess)
   {
@@ -94,7 +94,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum accepts stream", "[seg
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, stream_ref);
   if (error != cudaSuccess)
   {
@@ -121,7 +121,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan accepts stream", "[se
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScan(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, cuda::maximum<>{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -148,7 +148,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit accepts stream", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, cuda::maximum<>{}, 4, stream_ref);
   if (error != cudaSuccess)
   {
@@ -180,7 +180,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum (separate offsets) acc
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
+  const auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, stream_ref);
   if (error != cudaSuccess)
   {
@@ -212,7 +212,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan (separate offsets) ac
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
+  const auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
     d_in.begin(),
     d_out.begin(),
     d_in_off_it,
@@ -252,7 +252,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum (separate offsets) acc
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, stream_ref);
   if (error != cudaSuccess)
   {
@@ -284,7 +284,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan (separate offsets) ac
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScan(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScan(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, cuda::maximum<>{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -316,7 +316,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit (separate offsets
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
+  const auto error = cub::DeviceSegmentedScan::InclusiveSegmentedScanInit(
     d_in.begin(),
     d_out.begin(),
     d_in_off_it,

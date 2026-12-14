@@ -372,7 +372,7 @@ public:
   //! @post `has_value() == false`
   _CCCL_HOST_DEVICE_API void reset() noexcept
   {
-    if (auto __vptr = __get_vptr())
+    if (const auto __vptr = __get_vptr())
     {
       auto* __unk = __vptr->__query_interface(__iunknown());
       _CCCL_ASSERT(__unk != nullptr, "query_interface returned a null pointer");
@@ -386,7 +386,7 @@ public:
   //! the contained object.
   [[nodiscard]] _CCCL_HOST_DEVICE_API auto type() const noexcept -> ::cuda::std::__type_info_ref
   {
-    if (auto __vptr = __get_vptr())
+    if (const auto __vptr = __get_vptr())
     {
       auto* __unk = __vptr->__query_interface(__iunknown());
       _CCCL_ASSERT(__unk != nullptr, "query_interface returned a null pointer");
@@ -511,7 +511,7 @@ private:
     {
       __convert_from(__from); // will copy from the source
     }
-    else if (auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, _Interface>(__from.__get_vptr()))
+    else if (const auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, _Interface>(__from.__get_vptr()))
     {
       if (!__from.__in_situ())
       {
@@ -543,7 +543,7 @@ private:
   {
     _CCCL_ASSERT(!has_value(), "forgot to clear the destination object first");
     using __src_interface_t _CCCL_NODEBUG = __remove_ireference_t<::cuda::std::remove_reference_t<_SrcInterface>>;
-    if (auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, _Interface>(__from.__get_vptr()))
+    if (const auto __to_vptr = ::cuda::__vptr_cast<__src_interface_t, _Interface>(__from.__get_vptr()))
     {
       bool const __small = __from.__copy_to(__buffer_, __size_, __align_);
       __vptr_.__set(__to_vptr, __small);

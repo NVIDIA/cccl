@@ -378,7 +378,7 @@ class BlockRadixSort
     while (true)
     {
       const int pass_bits = (::cuda::std::min) (RadixBits, end_bit - begin_bit);
-      auto digit_extractor =
+      const auto digit_extractor =
         traits::template digit_extractor<fundamental_digit_extractor_t>(begin_bit, pass_bits, decomposer);
 
       // Rank the blocked keys
@@ -457,7 +457,7 @@ public:
     while (true)
     {
       const int pass_bits = (::cuda::std::min) (RadixBits, end_bit - begin_bit);
-      auto digit_extractor =
+      const auto digit_extractor =
         traits::template digit_extractor<fundamental_digit_extractor_t>(begin_bit, pass_bits, decomposer);
 
       // Rank the blocked keys

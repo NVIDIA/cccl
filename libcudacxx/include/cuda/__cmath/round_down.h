@@ -47,10 +47,10 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::is_integra
   {
     _CCCL_ASSERT(__a >= _Tp{0}, "cuda::round_down: 'a' must be non negative");
   }
-  using _Common = ::cuda::std::common_type_t<_Tp, _Up>;
-  using _Prom   = decltype(_Tp{} / _Up{});
-  using _UProm  = ::cuda::std::make_unsigned_t<_Prom>;
-  auto __c1     = static_cast<_UProm>(__a) / static_cast<_UProm>(__b);
+  using _Common   = ::cuda::std::common_type_t<_Tp, _Up>;
+  using _Prom     = decltype(_Tp{} / _Up{});
+  using _UProm    = ::cuda::std::make_unsigned_t<_Prom>;
+  const auto __c1 = static_cast<_UProm>(__a) / static_cast<_UProm>(__b);
   return static_cast<_Common>(__c1 * static_cast<_UProm>(__b));
 }
 

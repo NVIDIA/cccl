@@ -236,7 +236,7 @@ __device__ void test_nonuniform(const Group& group, const Parent& parent, unsign
   unsigned calls      = 0;
 
   // Capture the address to avoid older NVCC's false dangling-reference diagnostic.
-  auto callback = [&, calls_ptr = &calls](auto view) -> unsigned& {
+  const auto callback = [&, calls_ptr = &calls](auto view) -> unsigned& {
     ++*calls_ptr;
 
     constexpr auto unit  = Unit{};

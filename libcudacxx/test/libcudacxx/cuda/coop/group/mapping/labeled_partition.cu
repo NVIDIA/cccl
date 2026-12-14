@@ -292,7 +292,7 @@ __device__ void test_previous_partitions(Config config, const NonExhaustive&... 
 
   // Ranks and labels are relative to a sparse input group, not physical lanes.
   {
-    auto even_rank = [](const auto& previous) {
+    const auto even_rank = [](const auto& previous) {
       return previous.unit_rank() % 2 == 0;
     };
     const coop::binary_partition partition{even_rank};

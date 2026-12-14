@@ -799,7 +799,7 @@ public:
     while (true)
     {
       _CCCL_IKET_RANGE_PUSH(__any_sync);
-      auto any_invalid = ::__any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID));
+      const auto any_invalid = ::__any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID));
       _CCCL_IKET_RANGE_POP();
       if (!any_invalid)
       {

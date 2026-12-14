@@ -54,7 +54,7 @@ CUB_TEST("cub::DeviceMemcpy::Batched accepts env with stream", "[memcpy][env]", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMemcpy::Batched(
+  const auto error = cub::DeviceMemcpy::Batched(
     thrust::raw_pointer_cast(d_src_ptrs.data()),
     thrust::raw_pointer_cast(d_dst_ptrs.data()),
     thrust::raw_pointer_cast(d_sizes.data()),

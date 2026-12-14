@@ -43,7 +43,8 @@ void test_reverse_copy(const Policy& policy,
     CHECK(res == nullptr);
   }
 
-  auto expected = cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{size - 1}, -1}, cast_to<T>{}};
+  const auto expected =
+    cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{size - 1}, -1}, cast_to<T>{}};
 
   cuda::std::fill(policy, output.begin(), output.end(), static_cast<T>(-1));
   { // contiguous input and output

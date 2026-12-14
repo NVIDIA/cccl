@@ -39,8 +39,8 @@ struct TestKernel1
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::warp, config);
-    const auto rank   = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::warp, config);
+    const auto rank         = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::generic_group group1{
       cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<16>}, coop::lane_synchronizer{}};
@@ -98,8 +98,8 @@ struct TestKernel2
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::block, config);
-    const auto rank   = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::block, config);
+    const auto rank         = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
 
     auto& barriers = get_barriers<4>(cuda::block);
 
@@ -139,8 +139,8 @@ struct TestKernel3
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::block, config);
-    const auto rank   = cuda::warp.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::block, config);
+    const auto rank         = cuda::warp.rank_as<cuda::std::uint32_t>(parent_group);
 
     auto& barriers1 = get_barriers<2, 0>(cuda::block);
 

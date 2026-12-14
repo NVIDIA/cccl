@@ -377,7 +377,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
   using arg_index_input_iterator_t = ArgIndexInputIterator<InputIteratorT, PerPartitionOffsetT>;
 
   // Tabulate output iterator that unzips the result and writes it to the user-provided output iterators
-  auto d_result_out = ::cuda::make_tabulate_output_iterator(
+  const auto d_result_out = ::cuda::make_tabulate_output_iterator(
     detail::reduce::unzip_and_write_arg_extremum_op<ExtremumOutIteratorT, IndexOutIteratorT>{d_min_out, d_index_out});
 
   // Initial value for empty problems, according to documented contract
@@ -399,7 +399,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
       return input_value_t{};
     }
   }();
-  auto initial_value = empty_problem_init_t<per_partition_accum_t>{{PerPartitionOffsetT{1}, empty_problem_extremum}};
+  const auto initial_value =
+    empty_problem_init_t<per_partition_accum_t>{{PerPartitionOffsetT{1}, empty_problem_extremum}};
 
   return _CUB::detail::reduce::dispatch_streaming_arg_reduce_impl<
     per_partition_accum_t,
@@ -477,7 +478,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_minmax
   using arg_index_input_iterator_t = ArgIndexInputIterator<InputIteratorT, PerPartitionOffsetT>;
 
   // output iterator that splits the accumulator and writes to the four user-provided output iterators
-  auto d_result_out = ::cuda::make_tabulate_output_iterator(
+  const auto d_result_out = ::cuda::make_tabulate_output_iterator(
     write_arg_minmax_result_op<MinExtremumOutIteratorT,
                                MinIndexOutIteratorT,
                                MaxExtremumOutIteratorT,

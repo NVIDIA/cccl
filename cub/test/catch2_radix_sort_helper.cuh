@@ -372,8 +372,8 @@ c2h::host_vector<KeyT> segmented_radix_sort_reference(
 {
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
   const std::size_t num_segments = h_offsets.size() - 1;
-  auto h_seg_begin_it            = h_offsets.cbegin();
-  auto h_seg_end_it              = h_offsets.cbegin() + 1;
+  const auto h_seg_begin_it      = h_offsets.cbegin();
+  const auto h_seg_end_it        = h_offsets.cbegin() + 1;
   return segmented_radix_sort_reference(
     d_keys, is_descending, num_segments, h_seg_begin_it, h_seg_end_it, begin_bit, end_bit);
 }

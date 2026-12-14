@@ -54,8 +54,8 @@ void test_unique_copy(const Policy& policy,
     const auto res = cuda::std::unique_copy(policy, input.begin(), input.end(), output.begin());
     CHECK(res == cuda::std::prev(output.end()));
 
-    auto mid_in  = input.begin() + 43;
-    auto mid_out = output.begin() + 42;
+    const auto mid_in  = input.begin() + 43;
+    const auto mid_out = output.begin() + 42;
     CHECK(cuda::std::equal(policy, output.begin(), mid_out, input.begin()));
     CHECK(cuda::std::equal(policy, mid_in, input.end(), mid_out));
   }

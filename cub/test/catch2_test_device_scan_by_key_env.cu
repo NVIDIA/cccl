@@ -60,10 +60,10 @@ using block_size_check_t = block_size_extracting_op<cuda::std::plus<>>;
 
 CUB_TEST_CASE("Device scan exclusive-sum-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
-  auto num_items = 7;
-  auto d_keys    = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in      = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
-  auto d_out     = thrust::device_vector<int>(num_items);
+  const auto num_items = 7;
+  auto d_keys          = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
+  auto d_in            = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
+  auto d_out           = thrust::device_vector<int>(num_items);
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSumByKey(d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
 
@@ -90,9 +90,9 @@ CUB_TEST_CASE("Device scan exclusive-scan-by-key works with default environment"
   auto d_keys                 = thrust::device_vector<key_t>{0};
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  auto d_in  = cuda::constant_iterator(value_t{1});
-  auto d_out = thrust::device_vector<value_t>(1);
-  auto init  = value_t{0};
+  const auto d_in = cuda::constant_iterator(value_t{1});
+  auto d_out      = thrust::device_vector<value_t>(1);
+  const auto init = value_t{0};
 
   REQUIRE(
     cudaSuccess
@@ -104,10 +104,10 @@ CUB_TEST_CASE("Device scan exclusive-scan-by-key works with default environment"
 
 CUB_TEST_CASE("Device scan inclusive-sum-by-key works with default environment", "[scan][by_key][device]", CUB_SMALL)
 {
-  auto num_items = 7;
-  auto d_keys    = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto d_in      = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
-  auto d_out     = thrust::device_vector<int>(num_items);
+  const auto num_items = 7;
+  auto d_keys          = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
+  auto d_in            = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
+  auto d_out           = thrust::device_vector<int>(num_items);
 
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSumByKey(d_keys.begin(), d_in.begin(), d_out.begin(), num_items));
 
@@ -134,8 +134,8 @@ CUB_TEST_CASE("Device scan inclusive-scan-by-key works with default environment"
   auto d_keys                 = thrust::device_vector<key_t>{0};
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  auto d_in  = cuda::constant_iterator(value_t{1});
-  auto d_out = thrust::device_vector<value_t>(1);
+  const auto d_in = cuda::constant_iterator(value_t{1});
+  auto d_out      = thrust::device_vector<value_t>(1);
 
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScanByKey(d_keys.begin(), d_in, d_out.begin(), block_size_check, num_items));
@@ -189,8 +189,8 @@ CUB_TEST("DeviceScan::ExclusiveSumByKey can be tuned", "[scan][by_key][device]",
   c2h::device_vector<int> d_out(7);
   c2h::device_vector<unsigned int> d_block_size(1);
 
-  auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  const auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
 
   device_scan_exclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), 7, equality_op, env);
 
@@ -207,7 +207,7 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey tuning can be modified", "[scan][by_key
   c2h::device_vector<int> d_out(7, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1);
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
 
   {
     device_scan_exclusive_scan_by_key(
@@ -217,7 +217,7 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey tuning can be modified", "[scan][by_key
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(scan_by_key_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(scan_by_key_tuning_transform<target_block_size>{});
 
   device_scan_exclusive_scan_by_key(
     d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
@@ -235,8 +235,8 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned", "[scan][by_key][device]"
   c2h::device_vector<int> d_out(7);
   c2h::device_vector<unsigned int> d_block_size(1);
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  const auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
 
   device_scan_exclusive_scan_by_key(
     d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 0, 7, cuda::std::equal_to<>{}, env);
@@ -254,8 +254,8 @@ CUB_TEST("DeviceScan::InclusiveSumByKey can be tuned", "[scan][by_key][device]",
   c2h::device_vector<int> d_out(7);
   c2h::device_vector<unsigned int> d_block_size(1);
 
-  auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  const auto equality_op = block_size_extracting_equality_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env         = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
 
   device_scan_inclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), 7, equality_op, env);
 
@@ -272,8 +272,8 @@ CUB_TEST("DeviceScan::InclusiveScanByKey can be tuned", "[scan][by_key][device]"
   c2h::device_vector<int> d_out(7);
   c2h::device_vector<unsigned int> d_block_size(1);
 
-  auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
+  const auto scan_op = block_size_extracting_scan_op_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env     = cuda::execution::tune(scan_by_key_tuning<target_block_size>{});
 
   device_scan_inclusive_scan_by_key(
     d_keys.begin(), d_in.begin(), d_out.begin(), scan_op, 7, cuda::std::equal_to<>{}, env);
@@ -306,7 +306,7 @@ CUB_TEST("Device scan exclusive-sum-by-key uses environment", "[scan][by_key][de
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_exclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), num_items, cuda::std::equal_to<>{}, env);
 
@@ -323,7 +323,7 @@ CUB_TEST("Device scan exclusive-scan-by-key uses environment", "[scan][by_key][d
   auto d_keys                 = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
   auto d_in                   = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
   auto d_out                  = thrust::device_vector<float>(num_items);
-  auto init                   = 0.0f;
+  const auto init             = 0.0f;
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -339,7 +339,7 @@ CUB_TEST("Device scan exclusive-scan-by-key uses environment", "[scan][by_key][d
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_exclusive_scan_by_key(
     d_keys.begin(), d_in.begin(), d_out.begin(), scan_op_t{}, init, num_items, cuda::std::equal_to<>{}, env);
@@ -369,7 +369,7 @@ CUB_TEST("Device scan inclusive-sum-by-key uses environment", "[scan][by_key][de
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_inclusive_sum_by_key(d_keys.begin(), d_in.begin(), d_out.begin(), num_items, cuda::std::equal_to<>{}, env);
 
@@ -400,7 +400,7 @@ CUB_TEST("Device scan inclusive-scan-by-key uses environment", "[scan][by_key][d
       num_items,
       cuda::std::equal_to<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_inclusive_scan_by_key(
     d_keys.begin(), d_in.begin(), d_out.begin(), scan_op_t{}, num_items, cuda::std::equal_to<>{}, env);

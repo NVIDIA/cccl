@@ -27,7 +27,7 @@ CUB_TEST("cub::DeviceReduce::ArgMinMax API example", "[reduce][env]", CUB_SMALL)
 
   const cuda::stream stream{cuda::devices[0]};
 
-  auto error = cub::DeviceReduce::ArgMinMax(
+  const auto error = cub::DeviceReduce::ArgMinMax(
     input.begin(),
     min_output.begin(),
     min_index.begin(),

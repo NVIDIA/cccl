@@ -60,7 +60,7 @@ inline constexpr bool test_host_launch = TEST_LAUNCH == 0;
 #define MAKE_SEED_MOD_FUNCTION(name, xor_mask)                  \
   inline c2h::seed_t make_##name##_seed(const c2h::seed_t seed) \
   {                                                             \
-    auto seed_val = seed.get();                                 \
+    const auto seed_val = seed.get();                           \
     /* Verify assumptions: */                                   \
     static_assert(sizeof(seed_val) == 8);                       \
     /* NOLINTNEXTLINE(bugprone-sizeof-expression) */            \
@@ -1674,7 +1674,7 @@ struct generate_edge_case_offsets_dispatch
   {
     c2h::host_vector<int> h_offsets;
 
-    auto add_segments = [&h_offsets](int num_segments, int segment_size) {
+    const auto add_segments = [&h_offsets](int num_segments, int segment_size) {
       h_offsets.resize(h_offsets.size() + num_segments, segment_size);
     };
 
@@ -1749,8 +1749,8 @@ inline int generate_unspecified_segments_offsets(
   // calculation below.
   c2h::gen(make_offset_eraser_seed(seed), erase_indices, 1, num_segments - 2);
 
-  auto const_zero_begin = cuda::constant_iterator<int>(0);
-  auto const_zero_end   = const_zero_begin + static_cast<std::ptrdiff_t>(erase_indices.size());
+  const auto const_zero_begin = cuda::constant_iterator<int>(0);
+  const auto const_zero_end   = const_zero_begin + static_cast<std::ptrdiff_t>(erase_indices.size());
 
   thrust::scatter(
     c2h::nosync_device_policy, const_zero_begin, const_zero_end, erase_indices.cbegin(), d_begin_offsets.begin());

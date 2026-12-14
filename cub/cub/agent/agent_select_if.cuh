@@ -841,8 +841,10 @@ struct AgentSelectIf
     OffsetT num_rejected_prefix,
     partition_distinct_output_t<SelectedItT, RejectedItT> partitioned_out_wrapper)
   {
+    // NOLINTBEGIN(misc-const-correctness)
     auto selected_out_it = partitioned_out_wrapper.selected_it + streaming_context.num_previously_selected();
     auto rejected_out_it = partitioned_out_wrapper.rejected_it + streaming_context.num_previously_rejected();
+    // NOLINTEND(misc-const-correctness)
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int ITEM = 0; ITEM < ITEMS_PER_THREAD; ++ITEM)

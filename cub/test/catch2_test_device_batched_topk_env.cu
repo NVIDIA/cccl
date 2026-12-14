@@ -69,9 +69,9 @@ batched_topk_block_size(c2h::device_vector<int>& keys_out, c2h::device_vector<un
 
   d_block_size[0] = 0;
   // all segments read the same keys, which record the block size of the kernel reading them
-  auto d_keys_in = cuda::make_constant_iterator(
+  const auto d_keys_in = cuda::make_constant_iterator(
     block_size_extracting_constant_iterator{42, thrust::raw_pointer_cast(d_block_size.data())});
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   device_batched_topk_max_keys(
@@ -92,7 +92,7 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys tuning can be modified", "[batched_top
   auto keys_out     = c2h::device_vector<int>(2 * k, thrust::no_init);
   auto d_block_size = c2h::device_vector<unsigned int>(1, 0);
 
-  auto requirements = cuda::execution::require(
+  const auto requirements = cuda::execution::require(
     cuda::execution::determinism::not_guaranteed,
     cuda::execution::tie_break::unspecified,
     cuda::execution::output_ordering::unsorted);

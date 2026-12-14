@@ -42,8 +42,8 @@ inline void compute_host_reference(
 {
   for (std::size_t segment = 0; segment < num_segments; segment++)
   {
-    auto seg_begin = h_in + h_offsets[segment];
-    auto seg_end   = seg_begin + h_sizes_begin[segment];
+    const auto seg_begin = h_in + h_offsets[segment];
+    const auto seg_end   = seg_begin + h_sizes_begin[segment];
     // TODO Should this be using cub accumulator t?
     h_data_out[segment] =
       static_cast<cub::detail::it_value_t<ResultOutItT>>(std::accumulate(seg_begin, seg_end, init, reduction_op));
@@ -102,10 +102,11 @@ void compute_segmented_problem_reference(
 {
   const c2h::host_vector<ItemT> h_items(d_in);
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
-  auto offsets_it   = h_offsets.cbegin();
-  auto seg_sizes_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
-    return offsets_it[i + 1] - offsets_it[i];
-  });
+  const auto offsets_it = h_offsets.cbegin();
+  const auto seg_sizes_it =
+    cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
+      return offsets_it[i + 1] - offsets_it[i];
+    });
   const std::size_t num_segments = h_offsets.size() - 1;
 
   compute_host_reference(
@@ -125,10 +126,11 @@ void compute_segmented_problem_reference(
   ResultItT h_results)
 {
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
-  auto offsets_it   = h_offsets.cbegin();
-  auto seg_sizes_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
-    return offsets_it[i + 1] - offsets_it[i];
-  });
+  const auto offsets_it = h_offsets.cbegin();
+  const auto seg_sizes_it =
+    cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
+      return offsets_it[i + 1] - offsets_it[i];
+    });
   const std::size_t num_segments = h_offsets.size() - 1;
 
   compute_host_reference(in_it, h_offsets.cbegin(), seg_sizes_it, num_segments, reduction_op, init, h_results);
@@ -304,7 +306,7 @@ inline c2h::host_vector<ItemT> compute_unique_keys_reference(const c2h::device_v
   const c2h::host_vector<ItemT> h_keys(d_keys);
   c2h::host_vector<ItemT> h_unique_keys_out(d_keys.size());
 
-  auto end_it = compute_unique_keys_reference(h_keys.cbegin(), h_keys.size(), h_unique_keys_out.begin());
+  const auto end_it = compute_unique_keys_reference(h_keys.cbegin(), h_keys.size(), h_unique_keys_out.begin());
   h_unique_keys_out.resize(cuda::std::distance(h_unique_keys_out.begin(), end_it));
   return h_unique_keys_out;
 }

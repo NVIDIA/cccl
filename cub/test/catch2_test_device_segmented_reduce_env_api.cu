@@ -44,12 +44,12 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts env with stream and determinis
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = ::cuda::std::execution::env{req_env, stream_ref};
+  const auto env = ::cuda::std::execution::env{req_env, stream_ref};
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Sum(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -76,7 +76,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts stream", "[segmented_reduce][e
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Sum(
+  const auto error = cub::DeviceSegmentedReduce::Sum(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, stream_ref);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -102,9 +102,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts run_to_run determinism require
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Sum(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -129,9 +129,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts not_guaranteed determinism req
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Sum(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -157,7 +157,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce env-based API", "[segmented_reduce]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Reduce(
+  const auto error = cub::DeviceSegmentedReduce::Reduce(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, ::cuda::std::plus<>{}, 0, stream_ref);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -184,7 +184,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Min env-based API", "[segmented_reduce][en
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Min(
+  const auto error = cub::DeviceSegmentedReduce::Min(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, stream_ref);
   const thrust::device_vector<int> expected{6, std::numeric_limits<int>::max(), 0};
 
@@ -211,7 +211,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Max env-based API", "[segmented_reduce][en
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Max(
+  const auto error = cub::DeviceSegmentedReduce::Max(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, stream_ref);
   const thrust::device_vector<int> expected{8, std::numeric_limits<int>::lowest(), 9};
 
@@ -238,7 +238,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin env-based API", "[segmented_reduce]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::ArgMin(
+  const auto error = cub::DeviceSegmentedReduce::ArgMin(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, stream_ref);
 
   if (error != cudaSuccess)
@@ -265,7 +265,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax env-based API", "[segmented_reduce]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::ArgMax(
+  const auto error = cub::DeviceSegmentedReduce::ArgMax(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, stream_ref);
 
   if (error != cudaSuccess)
@@ -290,9 +290,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Min accepts run_to_run determinism require
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Min(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{6, std::numeric_limits<int>::max(), 0};
 
@@ -310,9 +310,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Min accepts not_guaranteed determinism req
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Min(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{6, std::numeric_limits<int>::max(), 0};
 
@@ -330,9 +330,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Max accepts run_to_run determinism require
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Max(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{8, std::numeric_limits<int>::lowest(), 9};
 
@@ -350,9 +350,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Max accepts not_guaranteed determinism req
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::Max(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
   const thrust::device_vector<int> expected{8, std::numeric_limits<int>::lowest(), 9};
 
@@ -370,9 +370,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin accepts run_to_run determinism requ
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<cub::KeyValuePair<int, int>> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::ArgMin(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
   REQUIRE(error == cudaSuccess);
@@ -392,9 +392,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin accepts not_guaranteed determinism 
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<cub::KeyValuePair<int, int>> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::ArgMin(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
   REQUIRE(error == cudaSuccess);
@@ -414,9 +414,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax accepts run_to_run determinism requ
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<cub::KeyValuePair<int, int>> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::ArgMax(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
   REQUIRE(error == cudaSuccess);
@@ -436,9 +436,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax accepts not_guaranteed determinism 
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<cub::KeyValuePair<int, int>> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error =
+  const auto error =
     cub::DeviceSegmentedReduce::ArgMax(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
   REQUIRE(error == cudaSuccess);
@@ -459,9 +459,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce accepts run_to_run determinism requ
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceSegmentedReduce::Reduce(
+  const auto error = cub::DeviceSegmentedReduce::Reduce(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, ::cuda::std::plus<>{}, 0, env);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -485,9 +485,9 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce accepts not_guaranteed determinism 
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9};
   thrust::device_vector<int> d_out(3);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
 
-  auto error = cub::DeviceSegmentedReduce::Reduce(
+  const auto error = cub::DeviceSegmentedReduce::Reduce(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, ::cuda::std::plus<>{}, 0, env);
   const thrust::device_vector<int> expected{21, 0, 17};
 
@@ -510,7 +510,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce fixed-size env-based API", "[segmen
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Reduce(
+  const auto error = cub::DeviceSegmentedReduce::Reduce(
     d_in.begin(), d_out.begin(), num_segments, segment_size, ::cuda::std::plus<>{}, 0, stream_ref);
   const thrust::device_vector<int> expected{21, 8};
 
@@ -536,7 +536,8 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum fixed-size env-based API", "[segmented
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Sum(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
+  const auto error =
+    cub::DeviceSegmentedReduce::Sum(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
   const thrust::device_vector<int> expected{21, 8};
 
   if (error != cudaSuccess)
@@ -561,7 +562,8 @@ CUB_TEST("cub::DeviceSegmentedReduce::Min fixed-size env-based API", "[segmented
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Min(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
+  const auto error =
+    cub::DeviceSegmentedReduce::Min(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
   const thrust::device_vector<int> expected{6, 0};
 
   if (error != cudaSuccess)
@@ -586,7 +588,8 @@ CUB_TEST("cub::DeviceSegmentedReduce::Max fixed-size env-based API", "[segmented
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::Max(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
+  const auto error =
+    cub::DeviceSegmentedReduce::Max(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
   const thrust::device_vector<int> expected{8, 5};
 
   if (error != cudaSuccess)
@@ -611,7 +614,8 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMin fixed-size env-based API", "[segmen
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::ArgMin(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
+  const auto error =
+    cub::DeviceSegmentedReduce::ArgMin(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
 
   if (error != cudaSuccess)
   {
@@ -635,7 +639,8 @@ CUB_TEST("cub::DeviceSegmentedReduce::ArgMax fixed-size env-based API", "[segmen
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedReduce::ArgMax(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
+  const auto error =
+    cub::DeviceSegmentedReduce::ArgMax(d_in.begin(), d_out.begin(), num_segments, segment_size, stream_ref);
 
   if (error != cudaSuccess)
   {

@@ -49,18 +49,21 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
   constexpr int expected = (size * (size + 1) / 2) + 42;
 
   { // Defaulted operations
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(policy, Input1.begin(), Input1.end(), input2, 42);
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }
 
   { // Different init
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(policy, Input1.begin(), Input1.end(), input2, int64_t{42});
     static_assert(cuda::std::is_same_v<decltype(res), int64_t>);
     CHECK(res == expected);
   }
 
   { // With matching operators
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, Input1.begin(), Input1.end(), input2, 42, cuda::std::plus<>{}, cuda::std::multiplies<>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -68,6 +71,7 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
   }
 
   { // With converting operators
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, Input1.begin(), Input1.end(), input2, 42, cuda::std::plus<int64_t>{}, cuda::std::multiplies<int64_t>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -75,6 +79,7 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
   }
 
   { // With matching operators, different init
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy, Input1.begin(), Input1.end(), input2, int64_t{42}, cuda::std::plus<>{}, cuda::std::multiplies<>{});
     static_assert(cuda::std::is_same_v<decltype(res), int64_t>);
@@ -82,6 +87,7 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
   }
 
   { // With converting operators, different init
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto res = cuda::std::transform_reduce(
       policy,
       Input1.begin(),
