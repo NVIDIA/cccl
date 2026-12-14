@@ -1687,6 +1687,11 @@ public:
       prereqs.merge(get_data_instance(src_instance_id).get_read_prereq());
       data_copy(target_memory_node, copy_instance_id, memory_node, src_instance_id, prereqs);
 
+      // Later accesses to the destination must wait for the copy. This matters
+      // when the copy goes into the target instance, which is not reduced into
+      // afterwards.
+      get_data_instance(copy_instance_id).add_read_prereq(bctx, prereqs);
+
       // The copied instance will use the same operator as the source
       auto ops = get_data_instance(src_instance_id).get_redux_op();
       if (ops.get())
