@@ -34,10 +34,6 @@ benchmarks:
     # C++ benchmark filters (CUB, Thrust, libcu++; regex matched against ninja target names).
     cpp:
       - '^cub\.bench\.merge_sort\.pairs\.base$'
-      - '^cub\.bench\.segmented_scan\.sum\.base$'
-      - '^cub\.bench\.segmented_topk\.variable\.keys\.base$'
-      - '^cub\.bench\.scan\.exclusive\.by_key\.base$'
-      - '^cub\.bench\.scan\.exclusive\.sum\.base$'
       # Examples:
       # - '^cub\.bench\.for_each\.base'
       # - '^cub\.bench\.reduce\.(sum|min)\.'
@@ -58,7 +54,7 @@ benchmarks:
     # - "l4"         # sm_89, 24 GB
     # - "rtx4090"    # sm_89, 24 GB
     - "h100"       # sm_90, 80 GB
-    - "rtxpro6000" # sm_120
+    # - "rtxpro6000" # sm_120
 
   # Extra .devcontainer/launch.sh -d args
   # launch_args: "--cuda 13.3 --host gcc14"
