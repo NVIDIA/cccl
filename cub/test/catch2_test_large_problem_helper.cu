@@ -48,6 +48,13 @@ CUB_TEST("large_problem_test_helper records the writes that an algorithm must no
     write_value(out, 123, 123);
     expected.first_repeated_write = 123;
   }
+  SECTION("a wrong value and a repeated write at different indices")
+  {
+    write_value(out, 300, 7);
+    write_value(out, 123, 123);
+    expected.first_wrong_value    = 300;
+    expected.first_repeated_write = 123;
+  }
   SECTION("a value outside the output range")
   {
     write_value(out, num_items, 0);

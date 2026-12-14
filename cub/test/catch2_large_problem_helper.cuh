@@ -206,16 +206,21 @@ struct large_problem_test_helper
 
     // Every index received its expected value. Any further write is a bug as well, even where a regular output
     // buffer would hide it, e.g., because the correct value happened to be written last.
-    if (unexpected.first_wrong_value != unexpected_writes_t::no_index_sentinel)
+    const bool has_wrong_value    = unexpected.first_wrong_value != unexpected_writes_t::no_index_sentinel;
+    const bool has_repeated_write = unexpected.first_repeated_write != unexpected_writes_t::no_index_sentinel;
+    if (has_wrong_value)
     {
-      FAIL("First output index that also received a wrong value: " << unexpected.first_wrong_value);
+      UNSCOPED_INFO("First output index that also received a wrong value: " << unexpected.first_wrong_value);
     }
     // Note: if an algorithm ever needs to write the correct result to an index more than once by design, this check
     // can be made optional, e.g., through a member variable that the tests of that algorithm set.
-    if (unexpected.first_repeated_write != unexpected_writes_t::no_index_sentinel)
+    if (has_repeated_write)
     {
-      FAIL("First output index that was written more than once: " << unexpected.first_repeated_write);
+      UNSCOPED_INFO("First output index that was written more than once: " << unexpected.first_repeated_write);
     }
+    // A single check for both kinds of writes, so that the failure reports the first index of each
+    const bool only_expected_writes = !has_wrong_value && !has_repeated_write;
+    REQUIRE(only_expected_writes);
   }
 };
 
