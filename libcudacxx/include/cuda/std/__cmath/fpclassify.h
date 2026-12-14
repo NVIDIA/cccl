@@ -82,31 +82,39 @@ template <class _Tp>
 {
   static_assert(__fp_has_denorm_v<__fp_format_of_v<_Tp>>, "The type must have denorm support");
 
-  if constexpr (numeric_limits<_Tp>::has_quiet_NaN || numeric_limits<_Tp>::has_signaling_NaN)
-  {
-    if (::cuda::std::isnan(__x))
-    {
-      return FP_NAN;
-    }
-  }
-  if constexpr (numeric_limits<_Tp>::has_infinity)
-  {
-    if (::cuda::std::isinf(__x))
-    {
-      return FP_INFINITE;
-    }
-  }
   // comparison based classification keeps this path constexpr for types whose storage would need bit_cast
   if constexpr (is_floating_point_v<_Tp> || __is_ext_compiler_fp_v<_Tp>)
   {
-    if (__x > -(numeric_limits<_Tp>::min)() && __x < (numeric_limits<_Tp>::min)())
+    // select instead of returning early: every class is cheap to test and a branch splits the warp
+    int __class = (__x > -(numeric_limits<_Tp>::min)() && __x < (numeric_limits<_Tp>::min)())
+                  ? ((__x == _Tp{}) ? FP_ZERO : FP_SUBNORMAL)
+                  : FP_NORMAL;
+    if constexpr (numeric_limits<_Tp>::has_infinity)
     {
-      return (__x == _Tp{}) ? FP_ZERO : FP_SUBNORMAL;
+      __class = ::cuda::std::isinf(__x) ? FP_INFINITE : __class;
     }
-    return FP_NORMAL;
+    if constexpr (numeric_limits<_Tp>::has_quiet_NaN || numeric_limits<_Tp>::has_signaling_NaN)
+    {
+      __class = ::cuda::std::isnan(__x) ? FP_NAN : __class;
+    }
+    return __class;
   }
   else
   {
+    if constexpr (numeric_limits<_Tp>::has_quiet_NaN || numeric_limits<_Tp>::has_signaling_NaN)
+    {
+      if (::cuda::std::isnan(__x))
+      {
+        return FP_NAN;
+      }
+    }
+    if constexpr (numeric_limits<_Tp>::has_infinity)
+    {
+      if (::cuda::std::isinf(__x))
+      {
+        return FP_INFINITE;
+      }
+    }
     const auto __storage = ::cuda::std::__fp_get_storage(__x);
     if ((__storage & __fp_exp_mask_of_v<_Tp>) == 0)
     {
