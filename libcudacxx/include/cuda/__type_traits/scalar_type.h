@@ -192,12 +192,12 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::long4>
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::long4_16a>
 {
-  using type = long;
+  using type _CCCL_NODEBUG = long;
 };
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::long4_32a>
 {
-  using type = long;
+  using type _CCCL_NODEBUG = long;
 };
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
@@ -225,12 +225,12 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulong4>
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulong4_16a>
 {
-  using type = unsigned long;
+  using type _CCCL_NODEBUG = unsigned long;
 };
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulong4_32a>
 {
-  using type = unsigned long;
+  using type _CCCL_NODEBUG = unsigned long;
 };
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
@@ -258,12 +258,12 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::longlong4>
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::longlong4_16a>
 {
-  using type = long long;
+  using type _CCCL_NODEBUG = long long;
 };
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::longlong4_32a>
 {
-  using type = long long;
+  using type _CCCL_NODEBUG = long long;
 };
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
@@ -291,12 +291,12 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulonglong4>
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulonglong4_16a>
 {
-  using type = unsigned long long;
+  using type _CCCL_NODEBUG = unsigned long long;
 };
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::ulonglong4_32a>
 {
-  using type = unsigned long long;
+  using type _CCCL_NODEBUG = unsigned long long;
 };
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
@@ -345,12 +345,12 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::double4>
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::double4_16a>
 {
-  using type = double;
+  using type _CCCL_NODEBUG = double;
 };
 template <>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT scalar_type<::double4_32a>
 {
-  using type = double;
+  using type _CCCL_NODEBUG = double;
 };
 #  endif // _CCCL_CTK_AT_LEAST(13, 0)
 
