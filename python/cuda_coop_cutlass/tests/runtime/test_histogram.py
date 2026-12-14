@@ -352,3 +352,253 @@ def test_documented_histogram(items_per_thread):
         output[:65], np.bincount(source, minlength=65)
     )
     np.testing.assert_array_equal(output[65:], 0)
+
+
+@pytest.mark.parametrize(
+    "algorithm,dtype,seed,bins,manual_sync",
+    [
+        ("atomic", np.uint32, 2**31 + 5, 70, False),
+        ("sort", np.uint32, 2**31 + 5, 7, True),
+        ("atomic", np.int32, -19, 7, False),
+        ("sort", np.int32, -19, 70, False),
+        ("atomic", np.int64, 2**32 - 1, 70, False),
+        ("sort", np.int64, 2**32 - 1, 7, False),
+        ("atomic", np.uint64, 2**63 + 2**32 - 1, 7, False),
+        ("sort", np.uint64, 2**63 + 2**32 - 1, 70, True),
+    ],
+)
+def test_histogram_composite(algorithm, dtype, seed, bins, manual_sync):
+    """Accumulate several tiles, then reset the shared counters."""
+    from cutlass.memory import SmemAllocator
+
+    counter_type = cutlass_dtype(dtype)
+    alignment = np.dtype(dtype).itemsize
+    threads, items, tiles, blocks = 64, 4, 3, 2
+    tile_size = threads * items
+    extent = blocks * tiles * tile_size
+
+    @cute.kernel
+    def kernel(
+        source: cute.Pointer, destination: cute.Pointer, copy: cute.Pointer
+    ):
+        block = coop.this_block()
+        tid = block.rank()
+        bid = cute.arch.block_idx()[0]
+        output = cute.make_tensor(
+            destination, cute.make_layout(2 * blocks * bins)
+        )
+        counters = SmemAllocator().allocate_tensor(
+            counter_type, cute.make_layout(bins), byte_alignment=alignment
+        )
+        coop.histogram_init(block, counters)
+        for slot in cutlass.range_constexpr((bins + threads - 1) // threads):
+            b = tid + slot * threads
+            if b < bins:
+                counters[b] = counter_type(seed)
+        block.sync()
+        if cutlass.const_expr(manual_sync):
+            scratch = coop.TempStorage(auto_sync=False)
+        else:
+            scratch = None
+        for tile in cutlass.range(tiles):
+            offset = (bid * tiles + tile) * tile_size
+            samples = coop.load(
+                block, source, items_per_thread=items, offset=offset
+            )
+            coop.histogram_composite(
+                block,
+                samples,
+                counters,
+                algorithm=algorithm,
+                temp_storage=scratch,
+            )
+            if cutlass.const_expr(manual_sync):
+                block.sync()
+            coop.store(block, copy, samples, offset=offset)
+        for slot in cutlass.range_constexpr((bins + threads - 1) // threads):
+            b = tid + slot * threads
+            if b < bins:
+                output[bid * bins + b] = counters[b]
+        block.sync()
+        cleared = coop.histogram_init(block, counters)
+        for slot in cutlass.range_constexpr((bins + threads - 1) // threads):
+            b = tid + slot * threads
+            if b < bins:
+                output[(blocks + bid) * bins + b] = cleared[b]
+
+    @cute.jit
+    def launch(
+        source: cute.Pointer, destination: cute.Pointer, copy: cute.Pointer
+    ):
+        kernel(source, destination, copy).launch(grid=blocks, block=threads)
+
+    values = (
+        (np.arange(extent) * 17 + np.arange(extent) // tile_size) % bins
+    ).astype(np.int32)
+    observed = np.full(2 * blocks * bins, 99, dtype=dtype)
+    preserved = np.full_like(values, -1)
+    with (
+        device_array(values) as src,
+        device_array(observed) as dst,
+        device_array(preserved) as copy,
+    ):
+        launch(src, dst, copy)
+    for bid, samples in enumerate(values.reshape(blocks, -1)):
+        expected = np.bincount(samples, minlength=bins).astype(dtype) + dtype(
+            seed
+        )
+        np.testing.assert_array_equal(
+            observed[bid * bins : (bid + 1) * bins], expected
+        )
+    np.testing.assert_array_equal(observed[blocks * bins :], 0)
+    np.testing.assert_array_equal(preserved, values)
+
+
+@pytest.mark.parametrize(
+    "sharing,same_storage,view",
+    [
+        ("shared", True, "direct"),
+        ("shared", True, "rebuilt"),
+        ("shared", True, "offset"),
+        ("shared", True, "slice"),
+        ("exclusive", True, "direct"),
+        ("shared", False, "direct"),
+        ("shared", False, "offset"),
+        ("shared", False, "slice"),
+    ],
+)
+def test_histogram_composite_reserved_counters(sharing, same_storage, view):
+    """Keep reserved counters live while sort uses its scratch region."""
+    bins = 70
+    threads = 64
+
+    @cute.kernel
+    def kernel(source: cute.Pointer, destination: cute.Pointer):
+        block = coop.this_block()
+        tid = block.rank()
+        storage = coop.TempStorage(sharing=sharing, auto_sync=False)
+        if cutlass.const_expr(view == "offset"):
+            reserved = storage.reserve(bins + 16, cutlass.Int32)
+            counters = cute.make_tensor(
+                reserved.iterator + 16, cute.make_layout(bins)
+            )
+        elif cutlass.const_expr(view == "slice"):
+            reserved = storage.reserve(2 * bins, cutlass.Int32)
+            table = cute.make_tensor(
+                reserved.iterator, cute.make_layout((bins, 2))
+            )
+            counters = table[None, 1]
+        else:
+            counters = storage.reserve(bins, cutlass.Int32)
+            if cutlass.const_expr(view == "rebuilt"):
+                counters = cute.make_tensor(
+                    counters.iterator, cute.make_layout(bins)
+                )
+        coop.histogram_init(block, counters)
+        if cutlass.const_expr(same_storage):
+            scratch = storage
+        else:
+            scratch = coop.TempStorage(auto_sync=False)
+        samples = coop.load(block, source, items_per_thread=2)
+        coop.histogram_composite(
+            block, samples, counters, algorithm="sort", temp_storage=scratch
+        )
+        block.sync()
+        output = cute.make_tensor(destination, cute.make_layout(bins))
+        output[tid] = counters[tid]
+        if tid + threads < bins:
+            output[tid + threads] = counters[tid + threads]
+
+    @cute.jit
+    def launch(source: cute.Pointer, destination: cute.Pointer):
+        kernel(source, destination).launch(grid=1, block=threads)
+
+    values = (np.arange(2 * threads, dtype=np.int32) * 13) % bins
+    observed = np.full(bins, -1, dtype=np.int32)
+    with device_array(values) as src, device_array(observed) as dst:
+        if same_storage and sharing == "shared":
+            with pytest.raises(
+                (ValueError, DSLRuntimeError), match="counters.*sort scratch"
+            ):
+                cute.compile(launch, src, dst)
+            return
+        launch(src, dst)
+    np.testing.assert_array_equal(observed, np.bincount(values, minlength=bins))
+
+
+def test_histogram_init_separate_allocations():
+    """Allocate two independent counter arrays on an init-only launch."""
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer, repeats: cutlass.Int32):
+        block = coop.this_block()
+        tid = block.rank()
+        first = coop.histogram_init(block, bins=64, counter_dtype=int)
+        first[tid] = tid + 10
+        output = cute.make_tensor(destination, cute.make_layout(128))
+        for iteration in cutlass.range(repeats):
+            second = coop.histogram_init(block, bins=64, counter_dtype=np.int32)
+            output[tid + 64] = second[(tid + 32) % 64]
+            block.sync()
+            second[tid] = iteration + 1
+            block.sync()
+        output[tid] = first[tid]
+
+    @cute.jit
+    def launch(destination: cute.Pointer, repeats: cutlass.Int32):
+        kernel(destination, repeats).launch(grid=1, block=64, smem=1)
+
+    observed = np.full(128, -1, dtype=np.int32)
+    with device_array(observed) as dst:
+        launch(dst, cutlass.Int32(2))
+    np.testing.assert_array_equal(observed[:64], np.arange(64) + 10)
+    np.testing.assert_array_equal(observed[64:], 0)
+
+
+@pytest.mark.parametrize(
+    "first,second", [("sort", "atomic"), ("atomic", "sort")]
+)
+def test_histogram_mixed_algorithms(first, second):
+    """Read shared counters after both orders of atomic and sort updates."""
+
+    sample_type = cutlass.Uint8 if first == "sort" else cutlass.Uint64
+    sharing = "exclusive" if first == "sort" else "shared"
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        block = coop.this_block()
+        tid = block.rank()
+        counters = coop.histogram_init(
+            block, bins=1, counter_dtype=cutlass.Uint64
+        )
+        samples = coop.ThreadData.from_values(sample_type(0))
+        scratch = coop.TempStorage(sharing=sharing, auto_sync=True)
+        coop.histogram_composite(
+            block,
+            samples,
+            counters,
+            algorithm=first,
+            temp_storage=scratch
+            if cutlass.const_expr(first == "sort")
+            else None,
+        )
+        coop.histogram_composite(
+            block,
+            samples,
+            counters,
+            algorithm=second,
+            temp_storage=scratch
+            if cutlass.const_expr(second == "sort")
+            else None,
+        )
+        output = cute.make_tensor(destination, cute.make_layout(64))
+        output[tid] = counters[0]
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=64)
+
+    observed = np.zeros(64, dtype=np.uint64)
+    with device_array(observed) as dst:
+        launch(dst)
+    np.testing.assert_array_equal(observed, 128)

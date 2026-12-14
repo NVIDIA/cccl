@@ -526,7 +526,9 @@ struct AgentReduceByKey
     // Load keys
     if (IsLastTile)
     {
-      BlockLoadKeysT(temp_storage.load_keys).Load(d_keys_in + tile_offset, keys, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadKeysT(temp_storage.load_keys)
+        .Load(d_keys_in + tile_offset, keys, num_remaining, *(d_keys_in + tile_offset));
     }
     else
     {
@@ -557,7 +559,9 @@ struct AgentReduceByKey
     // Load values
     if (IsLastTile)
     {
-      BlockLoadValuesT(temp_storage.load_values).Load(d_values_in + tile_offset, values, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadValuesT(temp_storage.load_values)
+        .Load(d_values_in + tile_offset, values, num_remaining, *(d_values_in + tile_offset));
     }
     else
     {
