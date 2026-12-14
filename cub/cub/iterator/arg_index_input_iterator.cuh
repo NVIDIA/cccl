@@ -118,8 +118,7 @@ public:
   template <typename Distance>
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator[](Distance n) const
   {
-    const self_type offset = (*this) + n;
-    return *offset;
+    return *((*this) + n);
   }
 
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE pointer operator->()
@@ -153,6 +152,10 @@ public:
 #endif // _CCCL_HOSTED()
 };
 } // namespace detail
+
+// GCC warns about the use of the deprecated class in its own friend declaration. The suppression has to be outside the
+// class, since nvcc on Windows fails on diagnostic pragmas inside a class template.
+_CCCL_SUPPRESS_DEPRECATED_PUSH
 
 /**
  * @brief A random-access input wrapper for pairing dereferenced values with their corresponding
@@ -322,8 +325,7 @@ public:
   template <typename Distance>
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator[](Distance n) const
   {
-    const self_type offset = (*this) + n;
-    return *offset;
+    return *((*this) + n);
   }
 
   /// Structure dereference
@@ -352,15 +354,15 @@ public:
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_SUPPRESS_DEPRECATED_PUSH // GCC warns about the use of self_type in the friend declaration
-    template <class CharT, class Traits>
-    _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
-    operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
   {
     return os;
   }
-  _CCCL_SUPPRESS_DEPRECATED_POP
 #endif // _CCCL_HOSTED()
 };
+
+_CCCL_SUPPRESS_DEPRECATED_POP
 
 CUB_NAMESPACE_END

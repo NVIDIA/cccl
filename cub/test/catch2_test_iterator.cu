@@ -180,12 +180,12 @@ CUB_TEST("Test deprecated arg index iterator", "[iterator]", CUB_SMALL)
   const int data[] = {8, 6, 7, 5, 3, 0, 9};
 
   // class template argument deduction must keep working in C++17
-  cub::ArgIndexInputIterator itr(data);
-  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr), cub::ArgIndexInputIterator<const int*>>);
-  cub::ArgIndexInputIterator itr_offset(data, short{2});
-  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr_offset), cub::ArgIndexInputIterator<const int*, short>>);
+  const cub::ArgIndexInputIterator itr(data);
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr), const cub::ArgIndexInputIterator<const int*>>);
+  const cub::ArgIndexInputIterator itr_offset(data, short{2});
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr_offset), const cub::ArgIndexInputIterator<const int*, short>>);
 
-  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr + 1), decltype(itr)>);
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr + 1), cub::ArgIndexInputIterator<const int*>>);
   STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr - itr), cuda::std::ptrdiff_t>);
 
   CHECK((*itr).key == 0);
