@@ -847,27 +847,25 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
   using __storage_t _CCCL_NODEBUG = __fp_storage_of_t<_Tp>;
   constexpr __storage_t __sign    = __fp_sign_mask_of_v<_Tp>;
   constexpr __storage_t __exp     = __fp_exp_mask_of_v<_Tp>;
+  constexpr __storage_t __quiet   = static_cast<__storage_t>((__exp & -__exp) >> 1);
 
   const __storage_t __x_bits = ::cuda::std::__fp_get_storage(__x);
   const __storage_t __y_bits = ::cuda::std::__fp_get_storage(__y);
   const __storage_t __x_abs  = static_cast<__storage_t>(__x_bits & ~__sign);
   const __storage_t __y_abs  = static_cast<__storage_t>(__y_bits & ~__sign);
 
-  // A sign-masked encoding greater than infinity represents a NaN.
-  if (__x_abs > __exp || __y_abs > __exp)
-  {
-    // returns a quiet NaN
-    return ::cuda::std::__nvfp16_from_float<_Tp>(
-      ::cuda::std::__nvfp16_to_float(__x) + ::cuda::std::__nvfp16_to_float(__y));
-  }
   // A zero steps from the smallest subnormal with the sign of y, which is what stepping away from a zero with the sign
   // of y gives. If x is then equal to y, they are equal or both zero, and y is returned, which gives nextafter(0, -0)
   // the sign of y. Otherwise, moving away from zero increments the encoding, which carries from max into infinity, and
   // moving towards zero decrements it
   const __storage_t __x_eff = __x_abs == 0 ? static_cast<__storage_t>(__y_bits & __sign) : __x_bits;
   const bool __away         = ((__x_eff ^ __y_bits) & __sign) == 0 && __y_abs > __x_abs;
-  const int __step          = __away ? 1 : (__x_eff == __y_bits ? 0 : -1);
-  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__storage_t>(__x_eff + __step));
+  const int __step          = static_cast<int>(__away) - static_cast<int>(!__away && __x_eff != __y_bits);
+
+  // A sign-masked encoding greater than infinity represents a NaN. The result is that NaN made quiet
+  const __storage_t __nan = static_cast<__storage_t>((__x_abs > __exp ? __x_bits : __y_bits) | __quiet);
+  return ::cuda::std::__fp_from_storage<_Tp>(
+    __x_abs > __exp || __y_abs > __exp ? __nan : static_cast<__storage_t>(__x_eff + __step));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
