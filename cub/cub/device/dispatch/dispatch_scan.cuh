@@ -1004,7 +1004,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
 {
 #if __cccl_ptx_isa >= 860
   CUB_DETAIL_CONSTEXPR_ISH const ScanLookaheadPolicy policy = policy_getter().lookahead;
-  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states               = policy.num_buffers * policy.tiles_per_batch;
+  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states              = policy.num_buffers * policy.tiles_per_batch;
   size_t allocation_sizes[2] = {static_cast<size_t>(num_tile_states) * kernel_source.lookahead_tile_state_size(),
                                 kernel_source.lookahead_batch_state_size(policy.num_buffers)};
   void* allocations[2]{};
