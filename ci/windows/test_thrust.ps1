@@ -23,7 +23,7 @@ Param(
     [Alias("num-shards")]
     [int]$NUM_SHARDS = 1,
     [Parameter(Mandatory = $false)]
-    [int]$SHARD = 1
+    [int]$SHARD = -1
 )
 
 $ErrorActionPreference = "Stop"

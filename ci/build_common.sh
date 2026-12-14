@@ -23,7 +23,7 @@ CONFIGURE_ONLY=false
 TRACE_COMPILES=false
 CTEST_PARALLEL_LEVEL=1
 NUM_SHARDS=1 # Number of jobs that share the build and the tests.
-SHARD=1 # The part that this job builds and tests, from 1 to NUM_SHARDS.
+SHARD=-1 # The part that this job builds and tests, from 1 to NUM_SHARDS. -1: not set.
 
 # Check if the correct number of arguments has been provided
 function usage {
@@ -42,7 +42,7 @@ function usage {
     echo "  -trace: Write a compile-time trace of each nvcc compile to <object>.json.zst"
     echo "  --test-par: CTest parallel level (Defaults to 1)"
     echo "  -num-shards: Number of shards that share the build and the tests (Defaults to 1)"
-    echo "  -shard: The shard to build and test, from 1 to -num-shards (Defaults to 1)"
+    echo "  -shard: The shard to build and test, from 1 to -num-shards (Required if -num-shards is more than 1)"
     echo "  -pedantic/--pedantic: Enable strict warnings-as-errors and expose CCCL header warnings (default in CI)"
     echo "  -cmake-options: Additional options to pass to CMake"
     echo
@@ -112,6 +112,15 @@ while [[ "${#args[@]}" -ne 0 ]]; do
     *) echo "Unrecognized option: ${args[0]}"; usage ;;
     esac
 done
+
+# With more than one shard, -shard has no default.
+if [[ "$SHARD" == -1 ]]; then
+    if [[ "$NUM_SHARDS" -gt 1 ]]; then
+        echo "Error: -num-shards ${NUM_SHARDS} requires -shard"
+        usage
+    fi
+    SHARD=1
+fi
 
 # Convert to full paths and validate compilers exist:
 function validate_and_resolve_compiler() {

@@ -20,10 +20,18 @@ Param(
     [Alias("num-shards")]
     [int]$NUM_SHARDS = 1,
     [Parameter(Mandatory = $false)]
-    [int]$SHARD = 1
+    [int]$SHARD = -1
 )
 
 $ErrorActionPreference = "Stop"
+
+# With more than one shard, -shard has no default.
+if ($SHARD -eq -1) {
+    if ($NUM_SHARDS -gt 1) {
+        throw "-num-shards $NUM_SHARDS requires -shard"
+    }
+    $SHARD = 1
+}
 
 # Invoke-Checked lives in build_common_python.psm1, which the minimal test
 # container can also import; re-exported below.
