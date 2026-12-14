@@ -43,10 +43,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_ISINF(...) __builtin_isinf(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isinf)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISINF
-#endif // _CCCL_TILE_COMPILATION()
-
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isinf_impl(_Tp __x) noexcept
 {
@@ -71,6 +67,13 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool isinf(float __x) noexcept
 {
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isinf' from tile code
+    {
+      return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<float>) == __fp_exp_mask_of_v<float>;
+    }
+  }
 #if defined(_CCCL_BUILTIN_ISINF) && !_CCCL_CUDA_COMPILER(NVCC) && !_CCCL_CUDA_COMPILER(NVRTC)
   return _CCCL_BUILTIN_ISINF(__x);
 #elif defined(_CCCL_BUILTIN_ISINF)
@@ -118,6 +121,10 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isinf_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isinf(float)
+    {
+      return ::cuda::std::__isinf_storage(__x);
+    }
   }
 #if defined(_CCCL_BUILTIN_ISINF) && !_CCCL_CUDA_COMPILER(NVCC) && !_CCCL_CUDA_COMPILER(NVRTC)
   return _CCCL_BUILTIN_ISINF(__x);

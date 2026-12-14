@@ -48,38 +48,51 @@
 #  undef _CCCL_BUILTIN_POPCOUNTG
 #endif // (_CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()) || _CCCL_CUDA_COMPILER(NVCC, <, 13)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6081171: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_POPCOUNT
-#  undef _CCCL_BUILTIN_POPCOUNTLL
-#  undef _CCCL_BUILTIN_POPCOUNTG
-#endif // _CCCL_TILE_COMPILATION()
-
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 #ifndef _CCCL_BUILTIN_POPCOUNTG
 
+//! @brief Counts the set bits without builtins, which tile code cannot invoke
 template <typename _Tp>
-[[nodiscard]] _CCCL_API constexpr int __cccl_popcount_impl_constexpr(_Tp __v) noexcept
+[[nodiscard]] _CCCL_API constexpr int __cccl_popcount_impl_generic(_Tp __v) noexcept
 {
   if constexpr (is_same_v<_Tp, uint32_t>)
   {
-#  ifdef _CCCL_BUILTIN_POPCOUNT
-    return _CCCL_BUILTIN_POPCOUNT(__v);
-#  else // ^^^ _CCCL_BUILTIN_POPCOUNT ^^^ / vvv !_CCCL_BUILTIN_POPCOUNT vvv
     __v = __v - ((__v >> 1) & 0x55555555);
     __v = (__v & 0x33333333) + ((__v >> 2) & 0x33333333);
     return (((__v + (__v >> 4)) & 0xF0F0F0F) * 0x1010101) >> 24;
-#  endif // ^^^ !_CCCL_BUILTIN_POPCOUNT ^^^
   }
   else
   {
-#  ifdef _CCCL_BUILTIN_POPCOUNTLL
-    return _CCCL_BUILTIN_POPCOUNTLL(__v);
-#  else // ^^^ _CCCL_BUILTIN_POPCOUNTLL ^^^ / vvv !_CCCL_BUILTIN_POPCOUNTLL vvv
-    return ::cuda::std::__cccl_popcount_impl_constexpr(static_cast<uint32_t>(__v))
-         + ::cuda::std::__cccl_popcount_impl_constexpr(static_cast<uint32_t>(__v >> 32));
-#  endif // ^^^ !_CCCL_BUILTIN_POPCOUNTLL ^^^
+    return ::cuda::std::__cccl_popcount_impl_generic(static_cast<uint32_t>(__v))
+         + ::cuda::std::__cccl_popcount_impl_generic(static_cast<uint32_t>(__v >> 32));
   }
+}
+
+//! @brief Counts the set bits with the builtin. Tile code has to call it at run time as well (nvbug7015419)
+template <typename _Tp>
+[[nodiscard]] _CCCL_API constexpr int __cccl_popcount_impl_constexpr(_Tp __v) noexcept
+{
+#  ifdef _CCCL_BUILTIN_POPCOUNT
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6081171: Cannot invoke non-tile function '__builtin_popcount' from tile code
+    {
+      return ::cuda::std::__cccl_popcount_impl_generic(__v);
+    }
+  }
+
+  if constexpr (is_same_v<_Tp, uint32_t>)
+  {
+    return _CCCL_BUILTIN_POPCOUNT(__v);
+  }
+  else
+  {
+    return _CCCL_BUILTIN_POPCOUNTLL(__v);
+  }
+#  else // ^^^ _CCCL_BUILTIN_POPCOUNT ^^^ / vvv !_CCCL_BUILTIN_POPCOUNT vvv
+  return ::cuda::std::__cccl_popcount_impl_generic(__v);
+#  endif // ^^^ !_CCCL_BUILTIN_POPCOUNT ^^^
 }
 
 #  if !_CCCL_CUDA_COMPILER(NVRTC)

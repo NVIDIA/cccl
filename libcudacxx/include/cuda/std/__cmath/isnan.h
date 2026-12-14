@@ -39,10 +39,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_ISNAN(...) __builtin_isnan(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isnan)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISNAN
-#endif // _CCCL_TILE_COMPILATION()
-
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isnan_impl(_Tp __x) noexcept
 {
@@ -61,6 +57,13 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool isnan(float __x) noexcept
 {
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isnan' from tile code
+    {
+      return ::cuda::std::__isnan_impl(__x);
+    }
+  }
 #ifdef _CCCL_BUILTIN_ISNAN
   return _CCCL_BUILTIN_ISNAN(__x);
 #else // ^^^ _CCCL_BUILTIN_ISNAN ^^^ / vvv !_CCCL_BUILTIN_ISNAN vvv
@@ -88,6 +91,10 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isnan_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isnan(float)
+    {
+      return ::cuda::std::__isnan_impl(__x);
+    }
   }
 #ifdef _CCCL_BUILTIN_ISNAN
   return _CCCL_BUILTIN_ISNAN(__x);
