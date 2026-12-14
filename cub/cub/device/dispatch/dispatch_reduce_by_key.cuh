@@ -49,6 +49,7 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__tuple_dir/tuple.h>
+#include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -693,7 +694,8 @@ _CCCL_HOST_DEVICE_API auto determine_threads_items_vsmem(PolicyGetter)
                             vsmem_helper_t::vsmem_per_block};
 }
 
-template <typename KeysInputIteratorT,
+template <typename AccumT,
+          typename KeysInputIteratorT,
           typename UniqueOutputIteratorT,
           typename ValuesInputIteratorT,
           typename AggregatesOutputIteratorT,
@@ -701,13 +703,9 @@ template <typename KeysInputIteratorT,
           typename EqualityOpT,
           typename ReductionOpT,
           typename OffsetT,
-          typename AccumT         = ::cuda::std::__accumulator_t<ReductionOpT, it_value_t<ValuesInputIteratorT>>,
-          typename KeyT           = non_void_value_t<UniqueOutputIteratorT, it_value_t<KeysInputIteratorT>>,
-          typename PolicySelector = policy_selector_from_types<AccumT, KeyT, it_value_t<ValuesInputIteratorT>>>
-#if _CCCL_HAS_CONCEPTS()
-  requires reduce_by_key::reduce_by_key_policy_selector<PolicySelector>
-#endif // _CCCL_HAS_CONCEPTS()
-CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
+          typename PolicySelector>
+CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_with_policy(
+  ::cuda::compute_capability cc,
   void* d_temp_storage,
   size_t& temp_storage_bytes,
   KeysInputIteratorT d_keys_in,
@@ -719,17 +717,11 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   ReductionOpT reduction_op,
   OffsetT num_items,
   cudaStream_t stream,
-  PolicySelector policy_selector = {})
+  PolicySelector policy_selector)
 {
   using streaming_context_t = NullType; // streaming context not used for ReduceByKey yet
   using ScanTileStateT      = ReduceByKeyScanTileState<AccumT, OffsetT>;
   [[maybe_unused]] static constexpr int init_kernel_threads = 128;
-
-  ::cuda::compute_capability cc{};
-  if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
-  {
-    return error;
-  }
 
   return _CUB::detail::dispatch_compute_cap(policy_selector, cc, [&](auto policy_getter) {
     _CUB::detail::log_dispatch("DeviceReduceByKey", cc, policy_getter());
@@ -877,6 +869,90 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     }
     return cudaSuccess;
   });
+}
+
+template <typename KeysInputIteratorT,
+          typename UniqueOutputIteratorT,
+          typename ValuesInputIteratorT,
+          typename AggregatesOutputIteratorT,
+          typename NumRunsOutputIteratorT,
+          typename EqualityOpT,
+          typename ReductionOpT,
+          typename OffsetT,
+          typename AccumT         = ::cuda::std::__accumulator_t<ReductionOpT, it_value_t<ValuesInputIteratorT>>,
+          typename KeyT           = non_void_value_t<UniqueOutputIteratorT, it_value_t<KeysInputIteratorT>>,
+          typename PolicySelector = policy_selector_from_types<AccumT, KeyT, it_value_t<ValuesInputIteratorT>>>
+#if _CCCL_HAS_CONCEPTS()
+  requires reduce_by_key::reduce_by_key_policy_selector<PolicySelector>
+#endif // _CCCL_HAS_CONCEPTS()
+CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
+  void* d_temp_storage,
+  size_t& temp_storage_bytes,
+  KeysInputIteratorT d_keys_in,
+  UniqueOutputIteratorT d_unique_out,
+  ValuesInputIteratorT d_values_in,
+  AggregatesOutputIteratorT d_aggregates_out,
+  NumRunsOutputIteratorT d_num_runs_out,
+  EqualityOpT equality_op,
+  ReductionOpT reduction_op,
+  OffsetT num_items,
+  cudaStream_t stream,
+  PolicySelector policy_selector = {})
+{
+  ::cuda::compute_capability cc{};
+  if (const auto error = CubDebug(_CUB::detail::ptx_compute_cap(cc)))
+  {
+    return error;
+  }
+
+  auto run = [&](auto selector, OffsetT count, size_t& bytes) {
+    return dispatch_with_policy<AccumT>(
+      cc,
+      d_temp_storage,
+      bytes,
+      d_keys_in,
+      d_unique_out,
+      d_values_in,
+      d_aggregates_out,
+      d_num_runs_out,
+      equality_op,
+      reduction_op,
+      count,
+      stream,
+      selector);
+  };
+
+  using value_t = it_value_t<ValuesInputIteratorT>;
+  if constexpr (sizeof(KeyT) == 1 && sizeof(AccumT) == 2
+                && ::cuda::std::is_same_v<PolicySelector, policy_selector_from_types<AccumT, KeyT, value_t>>)
+  {
+    if (cc == ::cuda::compute_capability{10, 0} || cc == ::cuda::compute_capability{10, 3})
+    {
+      // The direct-load policy wins for small grids. Keep custom tuning environments intact.
+      constexpr OffsetT threshold = 1 << 21;
+      using small_policy          = policy_selector_from_types<AccumT, KeyT, value_t, true>;
+      if (num_items < threshold)
+      {
+        return run(small_policy{}, num_items, temp_storage_bytes);
+      }
+      if (d_temp_storage == nullptr)
+      {
+        // A buffer queried for a larger range must also fit the smaller tiles below the switch.
+        size_t small_bytes{};
+        if (const auto error = run(small_policy{}, threshold - 1, small_bytes))
+        {
+          return error;
+        }
+        if (const auto error = run(policy_selector, num_items, temp_storage_bytes))
+        {
+          return error;
+        }
+        temp_storage_bytes = (::cuda::std::max) (small_bytes, temp_storage_bytes);
+        return cudaSuccess;
+      }
+    }
+  }
+  return run(policy_selector, num_items, temp_storage_bytes);
 }
 } // namespace detail::reduce_by_key
 

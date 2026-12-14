@@ -36,6 +36,10 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
+#include <thrust/detail/internal_functional.h>
+#include <thrust/device_ptr.h>
+#include <thrust/iterator/detail/normal_iterator.h>
+#include <thrust/iterator/zip_iterator.h>
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -43,12 +47,37 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__execution/env.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/cstdint>
+#include <cuda/std/tuple>
 
 CUB_NAMESPACE_BEGIN
 
 namespace detail::find
 {
+// Only speculate on side-effect-free reads and built-in comparisons. A contiguous
+// user iterator can still have observable effects when dereferenced.
+template <typename Iterator, typename Predicate>
+inline constexpr bool can_batch_adjacent_v = false;
+
+template <typename It, typename T>
+inline constexpr bool can_batch_adjacent_v<THRUST_NS_QUALIFIER::zip_iterator<::cuda::std::tuple<It, It>>,
+                                           THRUST_NS_QUALIFIER::detail::tuple_binary_predicate<::cuda::std::less<T>>> =
+  [] {
+    using value_t = it_value_t<It>;
+    using ptr_t   = THRUST_NS_QUALIFIER::device_ptr<value_t>;
+    using cptr_t  = THRUST_NS_QUALIFIER::device_ptr<const value_t>;
+    return (::cuda::std::is_same_v<value_t, ::cuda::std::int32_t>
+            || ::cuda::std::is_same_v<value_t, ::cuda::std::int64_t>)
+        && (::cuda::std::is_same_v<T, void> || ::cuda::std::is_same_v<T, value_t>)
+        && (::cuda::std::is_same_v<It, value_t*> || ::cuda::std::is_same_v<It, const value_t*>
+            || ::cuda::std::is_same_v<It, ptr_t> || ::cuda::std::is_same_v<It, cptr_t>
+            || ::cuda::std::is_same_v<It, THRUST_NS_QUALIFIER::detail::normal_iterator<ptr_t>>
+            || ::cuda::std::is_same_v<It, THRUST_NS_QUALIFIER::detail::normal_iterator<cptr_t>>);
+  }();
+
 template <typename ValueType, typename OffsetT>
 __launch_bounds__(1) _CCCL_KERNEL_ATTRIBUTES void init_found_pos_pointer(ValueType* found_pos_ptr, OffsetT num_items)
 {
@@ -58,7 +87,7 @@ __launch_bounds__(1) _CCCL_KERNEL_ATTRIBUTES void init_found_pos_pointer(ValueTy
   *found_pos_ptr = num_items;
 }
 
-template <typename PolicySelector, typename IteratorT, typename OffsetT, typename PredicateT>
+template <typename PolicySelector, typename IteratorT, typename OffsetT, typename PredicateT, bool BatchAdjacent = false>
 #if _CCCL_HAS_CONCEPTS()
   requires find_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
@@ -74,7 +103,8 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
             policy.load_modifier,
             IteratorT,
             OffsetT,
-            PredicateT>;
+            PredicateT,
+            BatchAdjacent>;
 
   __shared__ typename agent_find_t::TempStorage sresult;
 
@@ -147,6 +177,20 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   using unwrapped_input_iterator_t = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator_t<InputIteratorT>;
   auto kernel_ptr                  = find_kernel<policy_selector_t, unwrapped_input_iterator_t, OffsetT, PredicateT>;
+
+  // Keep small searches on the original kernel. Count comparisons, not input elements.
+  if constexpr (can_batch_adjacent_v<unwrapped_input_iterator_t, PredicateT>)
+  {
+    constexpr int min_comparisons = 1 << 18;
+    if (cc == ::cuda::compute_capability{10, 0} && num_items >= min_comparisons)
+    {
+      const auto inputs = d_in.get_iterator_tuple();
+      if (::cuda::std::get<0>(inputs) == ::cuda::std::get<1>(inputs) + 1)
+      {
+        kernel_ptr = find_kernel<policy_selector_t, unwrapped_input_iterator_t, OffsetT, PredicateT, true>;
+      }
+    }
+  }
 
   int find_if_sm_occupancy;
   if (const auto error =
