@@ -25,6 +25,7 @@
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__tuple_dir/sfinae_helpers.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_copy_assignable.h>
 #include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
@@ -448,13 +449,26 @@ struct __expected_storage : __expected_destruct<_Tp, _Err>
 {
   _CCCL_DELEGATE_CONSTRUCTORS(__expected_storage, __expected_destruct, _Tp, _Err);
 
-  // The other specializations mark the union [[no_unique_address]], which may stop it from being initialized from a
-  // prvalue in place, so the value or error is constructed into it instead. Their types aren't literal before C++20,
-  // so nothing is lost.
+  // Only the specialization for trivially destructible types builds its union from a prvalue. The others mark the union
+  // [[no_unique_address]], which may stop it from being initialized from a prvalue in place, so the value or error is
+  // constructed into it instead. Their types aren't literal before C++20, so nothing is lost.
+  template <class _Other>
+  _CCCL_API constexpr __expected_storage(__expected_construct_from_expected_tag __tag, _Other&& __other)
+      : __expected_storage(
+          bool_constant<is_trivially_destructible_v<_Tp> && is_trivially_destructible_v<_Err>>{},
+          __tag,
+          ::cuda::std::forward<_Other>(__other))
+  {}
+
+  template <class _Other>
+  _CCCL_API constexpr __expected_storage(true_type, __expected_construct_from_expected_tag __tag, _Other&& __other)
+      : __base(__tag, ::cuda::std::forward<_Other>(__other))
+  {}
+
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Other)
-  _CCCL_REQUIRES((!is_constructible_v<__base, __expected_construct_from_expected_tag, _Other>) )
-  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 __expected_storage(__expected_construct_from_expected_tag, _Other&& __other)
+  template <class _Other>
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20
+  __expected_storage(false_type, __expected_construct_from_expected_tag, _Other&& __other)
       : __base(__other.has_value())
   {
     if (__other.has_value())
