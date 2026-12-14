@@ -114,9 +114,16 @@ template <class _Tp, class _StaticRange>
 _CCCL_CONCEPT __can_to_integer_sequence =
   ::cuda::std::_IsValidExpansion<__static_range_source_t, _Tp, _StaticRange>::value;
 
+// Evaluate the fold in a function body: NVCC/MSVC fails substitution for this fold in a template constraint.
+template <class _Tp, class _Array, ::cuda::std::size_t... _Is>
+[[nodiscard]] _CCCL_API constexpr bool __array_values_in_range(::cuda::std::index_sequence<_Is...>)
+{
+  return (::cuda::std::in_range<_Tp>(_Array::value[_Is]) && ...);
+}
+
 // Keep out-of-range values a substitution failure for constructor constraints. Deduction guides diagnose them below.
 _CCCL_TEMPLATE(class _Tp, class _Array, ::cuda::std::size_t... _Is)
-_CCCL_REQUIRES((::cuda::std::in_range<_Tp>(_Array::value[_Is]) && ...))
+_CCCL_REQUIRES((::cuda::__coop::__array_values_in_range<_Tp, _Array>(::cuda::std::index_sequence<_Is...>{})))
 _CCCL_DEVICE_API auto __array_to_integer_sequence(::cuda::std::index_sequence<_Is...>)
   -> ::cuda::std::integer_sequence<_Tp, static_cast<_Tp>(_Array::value[_Is])...>;
 
