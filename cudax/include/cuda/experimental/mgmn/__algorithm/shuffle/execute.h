@@ -14,29 +14,32 @@
 #  pragma system_header
 #endif
 
-#include <thrust/shuffle.h>
-#include <thrust/system/cuda/execution_policy.h>
+#include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__algorithm/fill.h>
 #include <cuda/__container/resizable_buffer.h>
 #include <cuda/__container/simple_vector.h>
+#include <cuda/__iterator/permutation_iterator.h>
+#include <cuda/__iterator/shuffle_iterator.h>
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
 #include <cuda/__random/random_bijection.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__utility/no_init.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__functional/identity.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__random/philox_engine.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/zip_view.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
-#include <cuda/std/__type_traits/remove_reference.h>
 #include <cuda/std/limits>
 #include <cuda/std/span>
 
@@ -51,29 +54,87 @@ namespace __detail::__shuffle
 {
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
-template <class _Resource>
-struct _LocalShuffleAllocator
-{
-  using value_type _CCCL_NODEBUG = char;
-
-  static constexpr ::cuda::std::size_t __allocation_alignment = 256;
-
-  _Resource& __resource;
-  ::cuda::stream_ref __stream;
-
-  _CCCL_HOST_API char* allocate(::cuda::std::size_t __bytes)
-  {
-    return static_cast<char*>(__resource.allocate(__stream, __bytes, __allocation_alignment));
-  }
-
-  _CCCL_HOST_API void deallocate(char* __ptr, ::cuda::std::size_t __bytes)
-  {
-    __resource.deallocate(__stream, __ptr, __bytes, __allocation_alignment);
-  }
-};
-
 template <class _Resource, class _Up>
 using _BufferFor _CCCL_NODEBUG = typename _Resource::default_queries::template rebind<::cuda::__resizable_buffer, _Up>;
+
+template <class _Env, class _InputIt, class _OutputIt>
+_CCCL_HOST_API void
+__local_shuffle_copy(const _Env& __env, _InputIt __input, _IndexT __local_n, _OutputIt __output, _IndexT __seed)
+{
+  if (__local_n == 0)
+  {
+    return;
+  }
+
+  const auto __stream = ::cuda::get_stream(__env);
+  ::cuda::std::philox4x64 __local_rng{__seed};
+  const auto __shuffled_it = ::cuda::make_permutation_iterator(
+    __input, ::cuda::shuffle_iterator<_IndexT>{::cuda::random_bijection<_IndexT>{__local_n, __local_rng}});
+
+  __CUDAX_MULTI_GPU_DISPATCH(
+    __stream,
+    CUB_NS_QUALIFIER::DeviceTransform::Transform,
+    __shuffled_it,
+    __output,
+    __local_n,
+    ::cuda::std::identity{},
+    __env);
+}
+
+template <class _Envs, class _Inputs, class _Sizes, class _Outputs>
+_CCCL_HOST_API void
+__execute_single_rank(_Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes, _Outputs&& __outputs, _IndexT __seed)
+{
+  using _Env _CCCL_NODEBUG      = ::cuda::std::ranges::range_value_t<_Envs>;
+  using _InputIt _CCCL_NODEBUG  = ::cuda::std::remove_cvref_t<::cuda::std::ranges::range_reference_t<_Inputs>>;
+  using _Tp _CCCL_NODEBUG       = ::cuda::std::iter_value_t<_InputIt>;
+  using _Resource _CCCL_NODEBUG = ::cuda::experimental::mgmn::__detail::__resource_type_for<_Env>;
+
+  for (auto&& [__env, __input, __sz, __output] : ::cuda::std::ranges::views::zip(__envs, __inputs, __sizes, __outputs))
+  {
+    if constexpr (::cuda::std::is_signed_v<::cuda::std::remove_cvref_t<decltype(__sz)>>)
+    {
+      _CCCL_VERIFY(__sz >= 0, "Shuffle sizes must be nonnegative");
+    }
+
+    const auto __local_n = static_cast<_IndexT>(__sz);
+
+    if (__local_n == 0)
+    {
+      continue;
+    }
+
+    if constexpr (::cuda::std::is_same_v<_InputIt, ::cuda::std::remove_cvref_t<decltype(__output)>>)
+    {
+      if (__input == __output)
+      {
+        _CCCL_VERIFY(__local_n <= ::cuda::std::numeric_limits<::cuda::std::size_t>::max() / sizeof(_Tp),
+                     "Shuffle allocation size overflow");
+
+        const auto __stream = ::cuda::get_stream(__env);
+        const auto& __resource =
+          ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
+        const auto& __buffer_env = ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env);
+        _BufferFor<_Resource, _Tp> __staged{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env};
+
+        __CUDAX_MULTI_GPU_DISPATCH(
+          __stream,
+          CUB_NS_QUALIFIER::DeviceTransform::Transform,
+          __input,
+          __staged.data(),
+          __local_n,
+          ::cuda::std::identity{},
+          __env);
+        ::cuda::experimental::mgmn::__detail::__shuffle::__local_shuffle_copy(
+          __env, __staged.data(), __local_n, __output, __seed);
+        continue;
+      }
+    }
+
+    ::cuda::experimental::mgmn::__detail::__shuffle::__local_shuffle_copy(
+      __env, __input, __local_n, __output, __seed);
+  }
+}
 
 template <class _Comms, class _Envs, class _Inputs, class _Sizes, class _Outputs>
 _CCCL_HOST_API void
@@ -93,43 +154,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   if (__ranks == 1)
   {
-    for (auto&& [__env, __input, __sz, __output] : ::cuda::std::ranges::views::zip(__envs, __inputs, __sizes, __outputs))
-    {
-      if constexpr (::cuda::std::is_signed_v<::cuda::std::remove_cvref_t<decltype(__sz)>>)
-      {
-        _CCCL_VERIFY(__sz >= 0, "Shuffle sizes must be nonnegative");
-      }
-
-      const auto __local_n = static_cast<_IndexT>(__sz);
-
-      if (__local_n > 0)
-      {
-        const auto __stream = ::cuda::get_stream(__env);
-        const ::cuda::__ensure_current_context __ctx{__stream};
-        auto&& __resource =
-          ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
-        _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
-        ::cuda::std::philox4x64 __local_rng{__seed};
-
-        const auto __policy = ::thrust::cuda::par_nosync(__alloc).on(__stream.get());
-
-        if constexpr (::cuda::std::is_same_v<_InputIt, ::cuda::std::remove_cvref_t<decltype(__output)>>)
-        {
-          if (__input == __output)
-          {
-            ::thrust::shuffle(__policy, __output, __output + __local_n, __local_rng);
-          }
-          else
-          {
-            ::thrust::shuffle_copy(__policy, __input, __input + __local_n, __output, __local_rng);
-          }
-        }
-        else
-        {
-          ::thrust::shuffle_copy(__policy, __input, __input + __local_n, __output, __local_rng);
-        }
-      }
-    }
+    ::cuda::experimental::mgmn::__detail::__shuffle::__execute_single_rank(
+      __envs, __inputs, __sizes, __outputs, __seed);
     return;
   }
 
@@ -437,31 +463,23 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     }
   }
 
-  // 7. Release send_buf immediately, then run one local thrust::shuffle_copy into output.
+  // 7. Release send_buf immediately, then run one local shuffle into output.
   for (auto&& [__comm, __st, __env, __output] : ::cuda::std::ranges::views::zip(__comms, __states, __envs, __outputs))
   {
     const auto __stream = __st.__recv_buf.stream();
 
     __st.__send_buf.destroy(__stream);
 
-    if (__st.__local_count > 0)
+    if (__st.__local_count == 0)
     {
-      const ::cuda::__ensure_current_context __ctx{__stream};
-      auto&& __resource = ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
-      _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
-      ::cuda::std::philox4x64 __rank_rng{__seed};
-
-      __rank_rng.discard(static_cast<_IndexT>(__comm.rank()));
-
-      ::cuda::std::philox4x64 __local_rng{__rank_rng()};
-
-      ::thrust::shuffle_copy(
-        ::thrust::cuda::par_nosync(__alloc).on(__stream.get()),
-        __st.__recv_buf.data(),
-        __st.__recv_buf.data() + __st.__local_count,
-        __output,
-        __local_rng);
+      continue;
     }
+
+    ::cuda::std::philox4x64 __rank_rng{__seed};
+
+    __rank_rng.discard(static_cast<_IndexT>(__comm.rank()));
+    ::cuda::experimental::mgmn::__detail::__shuffle::__local_shuffle_copy(
+      __env, __st.__recv_buf.data(), __st.__local_count, __output, __rank_rng());
   }
 }
 
