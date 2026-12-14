@@ -30,7 +30,8 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_void.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/complex>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -41,28 +42,37 @@ namespace linalg
 {
 _CCCL_BEGIN_NAMESPACE_CPO(__conj_if_needed)
 
-// [linalg.helpers.concepts]: conj-if-needed uses the conj found by argument-dependent lookup only, so that it works
-// for cuda::std::complex, std::complex, thrust::complex and user-defined complex types alike. This deleted overload
-// hides every other conj from ordinary lookup.
+// [linalg.helpers.concepts]:
+#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
+// A deleted declaration suppresses ADL on these compilers.
 template <class _Type>
-void conj(const _Type&) = delete;
+_CCCL_HOST_DEVICE void conj(const _Type&);
+#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC) ^^^ / vvv deleted declaration vvv
+template <class _Type>
+_CCCL_HOST_DEVICE void conj(const _Type&) = delete;
+#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
 
-// Need newline for concept emulation :_(
 template <class _Type>
-_CCCL_CONCEPT _HasConj = _CCCL_REQUIRES_EXPR((_Type), const _Type& __a)(static_cast<void>(conj(__a)));
+using __adl_conj_t = decltype(conj(::cuda::std::declval<const _Type&>()));
+
+// The declaration above returns void, so a void result means that no conj was found by ADL.
+template <class _Type>
+_CCCL_CONCEPT _HasADLConj =
+  _CCCL_REQUIRES_EXPR((_Type))(typename(__adl_conj_t<_Type>), requires(!is_void_v<__adl_conj_t<_Type>>));
 
 struct __fn
 {
   template <class _Type>
   _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(const _Type& __t)
   {
-    if constexpr (is_arithmetic_v<_Type> || !_HasConj<_Type>)
+    if constexpr (_HasADLConj<_Type>)
     {
-      return __t;
+      using ::cuda::std::conj;
+      return conj(__t);
     }
     else
     {
-      return conj(__t);
+      return __t;
     }
   }
 };

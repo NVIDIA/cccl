@@ -104,7 +104,7 @@ template <class _ElementType, class _Extents, class _Layout, class _Accessor>
 
   // P3050 optimizes conjugated's accessor type for when we know that it can't be complex: arithmetic types,
   // and types for which `conj` is not ADL-findable.
-  if constexpr (is_arithmetic_v<__value_type> || !__conj_if_needed::_HasConj<__value_type>)
+  if constexpr (is_arithmetic_v<__value_type> || !__conj_if_needed::_HasADLConj<__value_type>)
   {
     return mdspan<_ElementType, _Extents, _Layout, _Accessor>(__a.data_handle(), __a.mapping(), __a.accessor());
   }
