@@ -25,16 +25,17 @@ MULTI_GPU_TEST("shuffle_copy range example", )
   auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
 
   //! [shuffle_copy]
+  std::vector<cuda::std::array<int, 2>> host_values(comms.size());
   std::vector<cuda::device_buffer<int>> inputs;
   std::vector<cuda::device_buffer<int>> outputs;
 
   for (cuda::std::size_t i = 0; i < comms.size(); ++i)
   {
     const auto device = comms[i].logical_device().underlying_device();
-    const cuda::std::array<int, 2> values{static_cast<int>(2 * i), static_cast<int>(2 * i + 1)};
+    host_values[i]    = {static_cast<int>(2 * i), static_cast<int>(2 * i + 1)};
 
-    inputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, values));
-    outputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, values.size(), cuda::no_init));
+    inputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, host_values[i]));
+    outputs.emplace_back(cuda::make_device_buffer<int>(streams[i], device, host_values[i].size(), cuda::no_init));
   }
 
   cuda::std::minstd_rand generator{1234};
@@ -76,14 +77,15 @@ MULTI_GPU_TEST("shuffle range example", )
   auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
 
   //! [shuffle]
+  std::vector<cuda::std::array<int, 2>> host_values(comms.size());
   std::vector<cuda::device_buffer<int>> buffers;
 
   for (cuda::std::size_t i = 0; i < comms.size(); ++i)
   {
     const auto device = comms[i].logical_device().underlying_device();
-    const cuda::std::array<int, 2> values{static_cast<int>(2 * i), static_cast<int>(2 * i + 1)};
+    host_values[i]    = {static_cast<int>(2 * i), static_cast<int>(2 * i + 1)};
 
-    buffers.emplace_back(cuda::make_device_buffer<int>(streams[i], device, values));
+    buffers.emplace_back(cuda::make_device_buffer<int>(streams[i], device, host_values[i]));
   }
 
   cuda::std::minstd_rand generator{1234};

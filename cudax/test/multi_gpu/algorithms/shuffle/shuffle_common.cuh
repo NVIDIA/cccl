@@ -158,8 +158,7 @@ template <class T>
   {
     const auto device = comms[i].logical_device().underlying_device();
 
-    buffers.emplace_back(
-      cuda::make_device_buffer<T>(streams[i], device, std::vector<T>(sizes[i] + 2, make_value<T>(guard_value))));
+    buffers.emplace_back(cuda::make_device_buffer<T>(streams[i], device, sizes[i] + 2, make_value<T>(guard_value)));
   }
   return buffers;
 }

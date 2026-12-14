@@ -35,6 +35,7 @@
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/remove_reference.h>
+#include <cuda/std/__utility/cmp.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/span>
 
@@ -118,13 +119,13 @@ _CCCL_HOST_API void shuffle_copy(
 
   const auto __n = ::cuda::std::ranges::size(__comms);
 
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__envs)) == __n,
+  _CCCL_VERIFY(::cuda::std::cmp_equal(::cuda::std::ranges::distance(__envs), __n),
                "Shuffle environment range must have the same length as communicators");
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__inputs)) == __n,
+  _CCCL_VERIFY(::cuda::std::cmp_equal(::cuda::std::ranges::distance(__inputs), __n),
                "Shuffle input range must have the same length as communicators");
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__sizes)) == __n,
+  _CCCL_VERIFY(::cuda::std::cmp_equal(::cuda::std::ranges::distance(__sizes), __n),
                "Shuffle size range must have the same length as communicators");
-  _CCCL_VERIFY(static_cast<decltype(__n)>(::cuda::std::ranges::distance(__outputs)) == __n,
+  _CCCL_VERIFY(::cuda::std::cmp_equal(::cuda::std::ranges::distance(__outputs), __n),
                "Shuffle output range must have the same length as communicators");
   if (__n == 0)
   {
