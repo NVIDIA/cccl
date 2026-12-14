@@ -120,9 +120,9 @@ struct __lce_u128
 template <uint64_t _Mp>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_mod128(uint64_t __hi, uint64_t __lo) noexcept
 {
-  constexpr uint32_t __s = __lce_clz64(_Mp);
+  constexpr uint32_t __s = ::cuda::std::__lce_clz64(_Mp);
   constexpr uint64_t __d = _Mp << __s; // normalized divisor
-  constexpr uint64_t __v = __lce_reciprocal(__d);
+  constexpr uint64_t __v = ::cuda::std::__lce_reciprocal(__d);
 
   uint64_t __u1 = __hi;
   uint64_t __u0 = __lo;
@@ -134,7 +134,7 @@ template <uint64_t _Mp>
   const __lce_u128 __q = ::cuda::std::__lce_mul128(__v, __u1);
   const uint64_t __q0  = __q.__lo + __u0;
   const uint64_t __q1  = __q.__hi + __u1 + (__q0 < __u0) + 1;
-  uint64_t __r         = __u0 - __q1 * __d;
+  uint64_t __r         = __u0 - (__q1 * __d);
   if (__r > __q0)
   {
     __r += __d;
