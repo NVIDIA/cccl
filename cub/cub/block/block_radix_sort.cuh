@@ -26,9 +26,9 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/constant.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__type_traits/enable_if.h>

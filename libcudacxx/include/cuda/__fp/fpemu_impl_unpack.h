@@ -82,6 +82,9 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_unpack(__fp
   {
     __nzeros = 11;
   }
+  // The shift comes from the count of the magnitude itself, at most 62 for a zero. The
+  // zero band below would take it far beyond the width of the mantissa.
+  const int __shift = _CCCL_FPEMU_EXTRA_BITS + __nzeros - 11;
   if (__nzeros == 64)
   {
     __nzeros = 2049;
@@ -102,7 +105,6 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_unpack(__fp
     __exponent = 12 - __nzeros; // denormal / zero
   }
 
-  int __shift    = _CCCL_FPEMU_EXTRA_BITS + __nzeros - 11;
   uint64_t __a64 = ::cuda::std::bit_cast<uint64_t>(__a32);
 
   __a_unpacked.exponent = static_cast<uint32_t>(__exponent);
@@ -135,12 +137,15 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_pack(__fpbits64_unpa
   const int32_t __e   = static_cast<int32_t>(__x.exponent) - 1;
   int32_t __exponent  = __e > 0 ? __e : 0;
 
+  // A count of the width of the mantissa or more is undefined, also on the device, where the
+  // optimizer folds such a shift of a constant to an arbitrary value. Bit 63 of the mantissa
+  // is clear, so 63 shifts everything out.
   int __shift = __e > 0 ? 0 : -__e;
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 63) ? 63 : __shift : 0; }))
+  __shift     = (__shift > 63) ? 63 : __shift;
 
   if (__shift > 0)
   {
-    const uint64_t __mask                 = (__shift >= 64) ? ~0ULL : ((1ULL << __shift) - 1);
+    const uint64_t __mask                 = (1ULL << __shift) - 1;
     [[maybe_unused]] const bool __inexact = (__x.mantissa & __mask) != 0;
     __x.mantissa >>= __shift;
     if constexpr (_Rm == __fpemu_rounding::rn)
