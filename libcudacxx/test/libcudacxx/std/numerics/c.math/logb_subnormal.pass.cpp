@@ -19,6 +19,7 @@
 #include <cuda/std/cfloat>
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
+#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 
@@ -32,6 +33,8 @@
 template <class T>
 TEST_FUNC constexpr bool check(T x, int expected)
 {
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::ilogb(x)), int>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::logb(x)), T>);
   assert(cuda::std::ilogb(x) == expected);
   assert(cuda::std::logb(x) == T(expected));
   assert(cuda::std::ilogb(-x) == expected);
@@ -66,6 +69,8 @@ template <class T>
 TEST_FUNC void test_bits(cuda::std::uint16_t bits, int expected)
 {
   const T x = cuda::std::bit_cast<T>(bits);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::ilogb(x)), int>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::logb(x)), T>);
   assert(cuda::std::ilogb(x) == expected);
   assert(cuda::std::logb(x) == T(static_cast<float>(expected)));
 }
