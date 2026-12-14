@@ -82,6 +82,26 @@ TEST_FUNC void test_wide_components()
   assert(r.imag() == small);
 }
 
+template <class T>
+TEST_FUNC void test_small_component()
+{
+  // the components of the dividend are too far apart to be scaled into the normal range together
+  using limits     = cuda::std::numeric_limits<T>;
+  const T large    = limits::max() / T(1024);
+  const T smalls[] = {T(3) * limits::min(), T(3) * limits::denorm_min()};
+  for (const T small : smalls)
+  {
+    const cuda::std::complex<T> z(large, small);
+    const cuda::std::complex<T> q = z / cuda::std::complex<T>(T(1), T(0));
+    assert(q.real() == large);
+    assert(q.imag() == small);
+
+    const cuda::std::complex<T> r = z / cuda::std::complex<T>(T(0), T(-2));
+    assert(r.real() == -small / T(2));
+    assert(r.imag() == large / T(2));
+  }
+}
+
 TEST_FUNC void test_scaled_divisor()
 {
   // the divisor scaled to [1, 2) used to make these overflow or vanish
@@ -104,6 +124,8 @@ int main(int, char**)
   test_double();
   test_wide_components<float>();
   test_wide_components<double>();
+  test_small_component<float>();
+  test_small_component<double>();
   test_scaled_divisor();
   return 0;
 }
