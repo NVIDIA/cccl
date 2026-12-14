@@ -148,6 +148,42 @@ struct _RankState
   ::cuda::__simple_vector<::cuda::std::size_t> __recv_counts;
   ::cuda::__simple_vector<::cuda::std::size_t> __recv_offsets;
   _IndexT __local_count{};
+
+  _CCCL_HOST_API _RankState(
+    _BufferFor<_Resource, _IndexT>&& __meta,
+    _BufferFor<_Resource, _Tp>&& __send,
+    _BufferFor<_Resource, _Tp>&& __recv,
+    ::cuda::__simple_vector<::cuda::std::size_t>&& __s_counts,
+    ::cuda::__simple_vector<::cuda::std::size_t>&& __s_offsets,
+    ::cuda::__simple_vector<::cuda::std::size_t>&& __r_counts,
+    ::cuda::__simple_vector<::cuda::std::size_t>&& __r_offsets,
+    _IndexT __count) noexcept
+      : __meta_buf(::cuda::std::move(__meta))
+      , __send_buf(::cuda::std::move(__send))
+      , __recv_buf(::cuda::std::move(__recv))
+      , __send_counts(::cuda::std::move(__s_counts))
+      , __send_offsets(::cuda::std::move(__s_offsets))
+      , __recv_counts(::cuda::std::move(__r_counts))
+      , __recv_offsets(::cuda::std::move(__r_offsets))
+      , __local_count(__count)
+  {}
+
+  _CCCL_HOST_API _RankState(_RankState&& __other) noexcept
+      : __meta_buf(::cuda::std::move(__other.__meta_buf))
+      , __send_buf(::cuda::std::move(__other.__send_buf))
+      , __recv_buf(::cuda::std::move(__other.__recv_buf))
+      , __send_counts(::cuda::std::move(__other.__send_counts))
+      , __send_offsets(::cuda::std::move(__other.__send_offsets))
+      , __recv_counts(::cuda::std::move(__other.__recv_counts))
+      , __recv_offsets(::cuda::std::move(__other.__recv_offsets))
+      , __local_count(__other.__local_count)
+  {}
+
+  _RankState(const _RankState&)            = delete;
+  _RankState& operator=(const _RankState&) = delete;
+  _RankState& operator=(_RankState&&)      = delete;
+
+  _CCCL_HOST_API ~_RankState() noexcept {}
 };
 
 struct _GlobalSizes

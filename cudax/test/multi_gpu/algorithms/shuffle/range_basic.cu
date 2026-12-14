@@ -208,8 +208,10 @@ MULTI_GPU_TEST("shuffle empty local communicator range preserves generator", )
 
 MULTI_GPU_TEST("shuffle_copy permutation from counting iterators", )
 {
-  using index        = cuda::std::uint64_t;
-  const auto comms   = this->communicators();
+  using index         = cuda::std::uint64_t;
+  const auto comms    = this->communicators();
+  auto generator      = make_rng(C2H_SEED(2));
+  const auto original = generator;
   auto streams_owned = nccl_test_util::make_streams();
   auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
   std::vector<index> starts;
@@ -227,14 +229,16 @@ MULTI_GPU_TEST("shuffle_copy permutation from counting iterators", )
 
   auto buffers = shuffle_test::make_device_outputs<index>(comms, streams, sizes);
   auto outputs = shuffle_test::guarded_data_ptrs(buffers);
-  auto inputs  = starts | cuda::std::views::transform([](index start) {
-                  return cuda::counting_iterator<index>{start};
-                });
+  struct make_counting_it
+  {
+    cuda::counting_iterator<index> operator()(index start) const
+    {
+      return cuda::counting_iterator<index>{start};
+    }
+  };
+  auto inputs = starts | cuda::std::views::transform(make_counting_it{});
   static_assert(
     cuda::std::is_same_v<cuda::std::ranges::range_reference_t<decltype(inputs)>, cuda::counting_iterator<index>>);
-
-  auto generator      = make_rng(C2H_SEED(2));
-  const auto original = generator;
 
   cudax::mgmn::shuffle_copy(cudax::distributed, comms, streams, inputs, sizes, outputs, generator);
   REQUIRE(generator != original);
