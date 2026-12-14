@@ -28,6 +28,7 @@
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/mapping/mapping_result.h>
 #  include <cuda/__coop/__group/queries.h>
+#  include <cuda/__coop/__group/reconstruct_hierarchy.h>
 #  include <cuda/__coop/__group/tags.h>
 #  include <cuda/__coop/__group/traits.h>
 #  include <cuda/hierarchy>
@@ -35,6 +36,7 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/is_integer.h>
 #  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/declval.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/integer_sequence.h>
@@ -133,7 +135,6 @@ class group_view
   using _SynchronizerInstance _CCCL_NODEBUG = typename _Group::__synchronizer_instance_type;
   static_assert(__group_mapping_result<_MappingResult>);
 
-  typename _Group::hierarchy_type __hier_;
   _MappingResult __mapping_result_;
   _SynchronizerInstance __synchronizer_instance_;
 
@@ -163,14 +164,12 @@ public:
   _CCCL_TEMPLATE(class _Unit2 = _Unit)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Unit2, typename _Group::unit_level>)
   _CCCL_DEVICE_API group_view(const _Group& __group _CCCL_LIFETIMEBOUND)
-      : __hier_{__group.hierarchy()}
-      , __mapping_result_{::cuda::__coop::__do_group_view_mapping(_Unit{}, __group)}
+      : __mapping_result_{::cuda::__coop::__do_group_view_mapping(_Unit{}, __group)}
       , __synchronizer_instance_{__group.__synchronizer_instance()}
   {}
 
   _CCCL_DEVICE_API explicit group_view(const _Unit& __unit, const _Group& __group _CCCL_LIFETIMEBOUND)
-      : __hier_{__group.hierarchy()}
-      , __mapping_result_{::cuda::__coop::__do_group_view_mapping(__unit, __group)}
+      : __mapping_result_{::cuda::__coop::__do_group_view_mapping(__unit, __group)}
       , __synchronizer_instance_{__group.__synchronizer_instance()}
   {}
 
@@ -180,16 +179,14 @@ public:
                  __group_view_mapping_result_t<_Unit, group_view<_OtherUnit, _Group, _OtherMappingResult>>>)
   _CCCL_DEVICE_API explicit group_view(const _Unit& __unit,
                                        const group_view<_OtherUnit, _Group, _OtherMappingResult>& __other)
-      : __hier_{__other.hierarchy()}
-      , __mapping_result_{::cuda::__coop::__do_group_view_mapping(__unit, __other)}
+      : __mapping_result_{::cuda::__coop::__do_group_view_mapping(__unit, __other)}
       , __synchronizer_instance_{__other.__synchronizer_instance()}
   {}
 
   // Internal constructor for dispatch views with a specialized mapping result.
   _CCCL_DEVICE_API explicit group_view(
     const __private_tag&, const _Group& __group _CCCL_LIFETIMEBOUND, const _MappingResult& __mapping_result)
-      : __hier_{__group.hierarchy()}
-      , __mapping_result_{__mapping_result}
+      : __mapping_result_{__mapping_result}
       , __synchronizer_instance_{__group.__synchronizer_instance()}
   {}
 
@@ -199,8 +196,7 @@ public:
   _CCCL_DEVICE_API explicit group_view(const __private_tag&,
                                        const group_view<_OtherUnit, _Group, _OtherMappingResult>& __group,
                                        const _MappingResult& __mapping_result)
-      : __hier_{__group.hierarchy()}
-      , __mapping_result_{__mapping_result}
+      : __mapping_result_{__mapping_result}
       , __synchronizer_instance_{__group.__synchronizer_instance()}
   {}
 
@@ -216,9 +212,9 @@ public:
     return ::cuda::__coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API const hierarchy_type& hierarchy() const _CCCL_LIFETIMEBOUND
+  [[nodiscard]] _CCCL_DEVICE_API hierarchy_type hierarchy() const
   {
-    return __hier_;
+    return ::cuda::__coop::__reconstruct_hierarchy(::cuda::std::type_identity<hierarchy_type>{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API const _MappingResult& __mapping_result() const _CCCL_LIFETIMEBOUND
@@ -238,40 +234,40 @@ public:
 
   _CCCL_DEVICE_API void sync() const
   {
-    __synchronizer_instance_.do_sync(__hier_);
+    __synchronizer_instance_.do_sync(hierarchy());
   }
 
   _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
-    __synchronizer_instance_.do_sync_aligned(__hier_);
+    __synchronizer_instance_.do_sync_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive() const
   {
-    return __synchronizer_instance_.do_arrive(__hier_);
+    return __synchronizer_instance_.do_arrive(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive(const aligned_t&) const
   {
-    return __synchronizer_instance_.do_arrive_aligned(__hier_);
+    return __synchronizer_instance_.do_arrive_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait(hierarchy(), ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(const aligned_t&, typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait_aligned(hierarchy(), ::cuda::std::move(__tok));
   }
 
   template <class _Arg>
@@ -283,10 +279,10 @@ public:
 
   template <class _Tp, class _QueryMappingResult, class _Arg>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr auto
-  __count_as_impl(const _QueryMappingResult& __mapping_result, const hierarchy_type& __hier, const _Arg& __arg)
-    -> decltype(_Group::template __count_as_impl<_Tp>(__mapping_result, __hier, __arg))
+  __count_as_impl(const _QueryMappingResult& __mapping_result, const _Arg& __arg)
+    -> decltype(_Group::template __count_as_impl<_Tp>(__mapping_result, __arg))
   {
-    return _Group::template __count_as_impl<_Tp>(__mapping_result, __hier, __arg);
+    return _Group::template __count_as_impl<_Tp>(__mapping_result, __arg);
   }
 
   //! @brief Returns the viewed group's rank known at compile time, or @c cuda::std::dynamic_extent.
@@ -306,10 +302,10 @@ public:
 
   template <class _Tp, class _QueryMappingResult, class _Arg>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr auto
-  __rank_as_impl(const _QueryMappingResult& __mapping_result, const hierarchy_type& __hier, const _Arg& __arg)
-    -> decltype(_Group::template __rank_as_impl<_Tp>(__mapping_result, __hier, __arg))
+  __rank_as_impl(const _QueryMappingResult& __mapping_result, const _Arg& __arg)
+    -> decltype(_Group::template __rank_as_impl<_Tp>(__mapping_result, __arg))
   {
-    return _Group::template __rank_as_impl<_Tp>(__mapping_result, __hier, __arg);
+    return _Group::template __rank_as_impl<_Tp>(__mapping_result, __arg);
   }
 
   _CCCL_TEMPLATE(class _Tp, class _Arg)
@@ -317,7 +313,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr auto count_as(const _Arg& __arg) const
     -> decltype(::cuda::std::declval<const _Group&>().template count_as<_Tp>(__arg))
   {
-    return _Group::template __count_as_impl<_Tp>(__mapping_result_, __hier_, __arg);
+    return _Group::template __count_as_impl<_Tp>(__mapping_result_, __arg);
   }
 
   template <class _Arg>
@@ -325,7 +321,7 @@ public:
     -> decltype(::cuda::std::declval<const _Group&>().count(__arg))
   {
     using _Result = decltype(::cuda::std::declval<const _Group&>().count(__arg));
-    return _Group::template __count_as_impl<_Result>(__mapping_result_, __hier_, __arg);
+    return _Group::template __count_as_impl<_Result>(__mapping_result_, __arg);
   }
 
   _CCCL_TEMPLATE(class _Tp, class _Arg)
@@ -333,7 +329,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API constexpr auto rank_as(const _Arg& __arg) const
     -> decltype(::cuda::std::declval<const _Group&>().template rank_as<_Tp>(__arg))
   {
-    return _Group::template __rank_as_impl<_Tp>(__mapping_result_, __hier_, __arg);
+    return _Group::template __rank_as_impl<_Tp>(__mapping_result_, __arg);
   }
 
   template <class _Arg>
@@ -341,7 +337,7 @@ public:
     -> decltype(::cuda::std::declval<const _Group&>().rank(__arg))
   {
     using _Result = decltype(::cuda::std::declval<const _Group&>().rank(__arg));
-    return _Group::template __rank_as_impl<_Result>(__mapping_result_, __hier_, __arg);
+    return _Group::template __rank_as_impl<_Result>(__mapping_result_, __arg);
   }
 };
 

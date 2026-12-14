@@ -22,9 +22,9 @@
 
 #include <cub/block/specializations/block_histogram_atomic.cuh>
 #include <cub/block/specializations/block_histogram_sort.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 

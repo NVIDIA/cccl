@@ -87,15 +87,20 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 {
   constexpr auto __nbits = ::cuda::std::__num_bits_v<_Tp>;
   _CCCL_ASSERT(__rank >= 0 && __rank < __nbits, "rank out of range");
-  int __ret{};
-  if (_CCCL_IS_CONSTANT_P(__rank) && __rank == __nbits - 1)
+  // _CCCL_IS_CONSTANT_P decays a function pointer, which tile rejects.
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    __ret = (__value == static_cast<_Tp>(-1)) ? __nbits - 1 : -1;
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: function-to-pointer decay is unsupported in tile code
+    {
+      if (_CCCL_IS_CONSTANT_P(__rank) && __rank == __nbits - 1)
+      {
+        const int __ret = (__value == static_cast<_Tp>(-1)) ? __nbits - 1 : -1;
+        _CCCL_ASSUME(__ret >= -1 && __ret < __nbits);
+        return __ret;
+      }
+    }
   }
-  else
-  {
-    __ret = ::cuda::__bit_fns_impl(__value, __rank);
-  }
+  const int __ret = ::cuda::__bit_fns_impl(__value, __rank);
   _CCCL_ASSUME(__ret >= -1 && __ret < __nbits);
   return __ret;
 }

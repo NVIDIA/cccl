@@ -290,7 +290,7 @@ public:
     }
     return *this;
   }
-  _CCCL_HOST_DEVICE_API constexpr complex& operator/=(const value_type& __re) noexcept
+  _CCCL_API constexpr complex& operator/=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
@@ -593,7 +593,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
+[[nodiscard]] _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
 operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
 {
   int __ilogbw = 0;
@@ -700,7 +700,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y) noexcept
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t /= __y;

@@ -26,6 +26,25 @@ private:
   TEST_FUNC NonSwappable& operator=(NonSwappable const&);
 };
 
+struct AdlSwappable
+{
+  int value;
+  bool swapped = false;
+
+  TEST_FUNC constexpr AdlSwappable(int v)
+      : value(v)
+  {}
+
+  TEST_FUNC friend constexpr void swap(AdlSwappable& lhs, AdlSwappable& rhs)
+  {
+    int tmp     = lhs.value;
+    lhs.value   = rhs.value;
+    rhs.value   = tmp;
+    lhs.swapped = true;
+    rhs.swapped = true;
+  }
+};
+
 TEST_FUNC constexpr bool tests()
 {
   {
@@ -84,6 +103,19 @@ TEST_FUNC constexpr bool tests()
     C0 r     = {};
     l.swap(r);
     static_assert(noexcept(l.swap(r)));
+  }
+  { // the elements are swapped through a swap found by ADL
+    using T = AdlSwappable;
+    using C = cuda::std::array<T, 2>;
+    C c1    = {T{1}, T{2}};
+    C c2    = {T{3}, T{4}};
+    c1.swap(c2);
+    assert(c1[0].value == 3);
+    assert(c1[1].value == 4);
+    assert(c2[0].value == 1);
+    assert(c2[1].value == 2);
+    assert(c1[0].swapped && c1[1].swapped);
+    assert(c2[0].swapped && c2[1].swapped);
   }
 
   return true;

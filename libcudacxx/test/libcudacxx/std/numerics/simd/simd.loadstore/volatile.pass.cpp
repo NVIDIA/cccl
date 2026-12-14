@@ -20,7 +20,7 @@
 namespace simd = cuda::std::simd;
 
 template <class T, class Flags>
-TEST_FUNC void test_flags(Flags flags)
+TEST_HOST_DEVICE_FUNC void test_flags(Flags flags)
 {
   using Vec = simd::vec<T, 4>;
   alignas(32) const volatile T input[4]{1, 2, 3, 4};
@@ -39,7 +39,7 @@ TEST_FUNC void test_flags(Flags flags)
   }
 }
 
-TEST_FUNC bool test()
+TEST_HOST_DEVICE_FUNC bool test()
 {
   test_flags<int>(simd::flag_default);
   test_flags<float>(simd::flag_aligned);

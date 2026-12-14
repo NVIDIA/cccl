@@ -25,10 +25,10 @@
 #include <cuda/__coop/__group/coalesced_group.h>
 #include <cuda/__coop/__group/concepts.h>
 #include <cuda/__coop/__group/dispatch.h>
+#include <cuda/__coop/__group/elect_one.h>
 #include <cuda/__coop/__group/fwd.h>
 #include <cuda/__coop/__group/generic_group.h>
 #include <cuda/__coop/__group/group_view.h>
-#include <cuda/__coop/__group/invoke_one.h>
 #include <cuda/__coop/__group/make_group.h>
 #include <cuda/__coop/__group/mapping/binary_partition.h>
 #include <cuda/__coop/__group/mapping/composite_mapping.h>
