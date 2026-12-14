@@ -2033,7 +2033,9 @@ inline event_list enforce_stf_deps_before(
   }
 
   // @@@TODO@@@ cleaner ...
-  const bool write = (mode == access_mode::rw || mode == access_mode::write);
+  // A reduce access overwrites the data: it is ordered as a write
+  const bool write = (mode == access_mode::rw || mode == access_mode::write || mode == access_mode::reduce
+                      || mode == access_mode::reduce_no_init);
 
   // ::std::cout << "Notifying " << (write?"W":"R") << " access on " << get_symbol() << " by task " <<
   // task->get_symbol() << ::'\n';
@@ -2147,7 +2149,8 @@ inline void enforce_stf_deps_after(
   // Get the context in which we store previous writer, readers, ...
   auto& ctx_ = handle.get_state();
 
-  if (mode == access_mode::rw || mode == access_mode::write)
+  if (mode == access_mode::rw || mode == access_mode::write || mode == access_mode::reduce
+      || mode == access_mode::reduce_no_init)
   {
     ctx_.current_writer = task;
   }
