@@ -28,7 +28,7 @@
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
-#include <cuda/std/__type_traits/make_nbit_int.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
@@ -529,7 +529,7 @@ private:
   {
     if constexpr (word_size == 32 || word_size == 64)
     {
-      using _Up       = __make_nbit_uint_t<word_size>;
+      using _Up       = conditional_t<word_size == 32, uint32_t, uint64_t>;
       auto __hi       = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
       const auto __lo = (__a * __b) & max();
       return pair{__hi, __lo};
