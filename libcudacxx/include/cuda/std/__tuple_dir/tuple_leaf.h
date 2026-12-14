@@ -194,11 +194,11 @@ public:
     ::cuda::std::swap(*this, __t);
   }
 
-  [[nodiscard]] _CCCL_API constexpr _Hp& __get() noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr _Hp& __get() noexcept
   {
     return __value_;
   }
-  [[nodiscard]] _CCCL_API constexpr const _Hp& __get() const noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr const _Hp& __get() const noexcept
   {
     return __value_;
   }
@@ -288,11 +288,11 @@ public:
     ::cuda::std::swap(*this, __t);
   }
 
-  [[nodiscard]] _CCCL_API constexpr _Hp& __get() noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr _Hp& __get() noexcept
   {
     return __value_;
   }
-  [[nodiscard]] _CCCL_API constexpr const _Hp& __get() const noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr const _Hp& __get() const noexcept
   {
     return __value_;
   }
@@ -387,11 +387,11 @@ public:
     ::cuda::std::swap(*this, __t);
   }
 
-  [[nodiscard]] _CCCL_API constexpr _Hp& __get() noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr _Hp& __get() noexcept
   {
     return static_cast<_Hp&>(*this);
   }
-  [[nodiscard]] _CCCL_API constexpr const _Hp& __get() const noexcept
+  [[nodiscard]] _CCCL_TRIVIAL_API constexpr const _Hp& __get() const noexcept
   {
     return static_cast<const _Hp&>(*this);
   }
