@@ -17,6 +17,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include "test_macros.h"
+
 struct Dummy
 {
   Dummy(Dummy const&) = delete;
