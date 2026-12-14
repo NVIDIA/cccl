@@ -76,7 +76,8 @@ struct _Histogram
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
-      const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
+      const _IndexT __dst_rank =
+        ::cuda::experimental::mgmn::__detail::__shuffle::__find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
 
       if constexpr (_UseShared)
       {
@@ -134,7 +135,8 @@ struct _Scatter
            __i += __stride)
       {
         const _IndexT __dst      = __bijection(__global_offset + __i);
-        const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
+        const _IndexT __dst_rank =
+          ::cuda::experimental::mgmn::__detail::__shuffle::__find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
 
         ::cuda::atomic_ref<_IndexT, ::cuda::thread_scope_block>{__smem[__dst_rank]}.fetch_add(
           1, ::cuda::std::memory_order_relaxed);
@@ -158,7 +160,8 @@ struct _Scatter
          __i += __stride)
     {
       const _IndexT __dst      = __bijection(__global_offset + __i);
-      const _IndexT __dst_rank = __find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
+      const _IndexT __dst_rank =
+        ::cuda::experimental::mgmn::__detail::__shuffle::__find_dest_rank(__dst, __prefix, __ranks, __uniform_size);
       _IndexT __pos{};
 
       if constexpr (_UseShared)

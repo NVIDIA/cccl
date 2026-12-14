@@ -20,6 +20,7 @@
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__algorithm/fill.h>
 #include <cuda/__container/resizable_buffer.h>
+#include <cuda/__container/simple_vector.h>
 #include <cuda/__launch/configuration.h>
 #include <cuda/__launch/launch.h>
 #include <cuda/__random/random_bijection.h>
@@ -41,8 +42,6 @@
 
 #include <cuda/experimental/mgmn/__algorithm/common.h>
 #include <cuda/experimental/mgmn/__algorithm/shuffle/kernels.h>
-
-#include <vector>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -90,7 +89,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
                 "Shuffle sizes must be integers");
 
   const auto __local_ranks = ::cuda::std::ranges::size(__comms);
-  const _IndexT __ranks    = static_cast<_IndexT>((*::cuda::std::ranges::begin(__comms)).size());
+  const _IndexT __ranks    = static_cast<_IndexT>(::cuda::std::ranges::begin(__comms)->size());
 
   if (__ranks == 1)
   {
@@ -107,7 +106,8 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
       {
         const auto __stream = ::cuda::get_stream(__env);
         const ::cuda::__ensure_current_context __ctx{__stream};
-        auto&& __resource = __resource_from_env(__env, __stream.__logical_device());
+        auto&& __resource =
+          ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
         _LocalShuffleAllocator<::cuda::std::remove_reference_t<decltype(__resource)>> __alloc{__resource, __stream};
         ::cuda::std::philox4x64 __local_rng{__seed};
 
@@ -143,16 +143,14 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     _BufferFor<_Resource, _IndexT> __meta_buf;
     _BufferFor<_Resource, _Tp> __send_buf;
     _BufferFor<_Resource, _Tp> __recv_buf;
-    ::std::vector<::cuda::std::size_t> __send_counts;
-    ::std::vector<::cuda::std::size_t> __send_offsets;
-    ::std::vector<::cuda::std::size_t> __recv_counts;
-    ::std::vector<::cuda::std::size_t> __recv_offsets;
+    ::cuda::__simple_vector<::cuda::std::size_t> __send_counts;
+    ::cuda::__simple_vector<::cuda::std::size_t> __send_offsets;
+    ::cuda::__simple_vector<::cuda::std::size_t> __recv_counts;
+    ::cuda::__simple_vector<::cuda::std::size_t> __recv_offsets;
     _IndexT __local_count{};
   };
 
-  ::std::vector<_RankState> __states;
-
-  __states.reserve(__local_ranks);
+  ::cuda::__simple_vector<_RankState> __states{__local_ranks, ::cuda::no_init};
 
   // 1. Gather per-rank sizes to compute global prefix sums and total N.
   for (auto&& [__comm, __env, __sz] : ::cuda::std::ranges::views::zip(__comms, __envs, __sizes))
@@ -166,42 +164,49 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
     const auto __local_n     = static_cast<_IndexT>(__sz);
     const auto __stream      = ::cuda::get_stream(__env);
-    const auto& __resource   = __resource_from_env(__env, __stream.__logical_device());
-    const auto& __buffer_env = __sanitize_buffer_env(__env);
+    const auto& __resource =
+      ::cuda::experimental::mgmn::__detail::__resource_from_env(__env, __stream.__logical_device());
+    const auto& __buffer_env = ::cuda::experimental::mgmn::__detail::__sanitize_buffer_env(__env);
+    const auto __ranks_sz    = static_cast<::cuda::std::size_t>(__ranks);
 
-    __states.push_back(_RankState{
+    auto& __st = __states.emplace_back(_RankState{
       _BufferFor<_Resource, _IndexT>{__stream, __resource, __meta_total_size, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
       _BufferFor<_Resource, _Tp>{__stream, __resource, __local_n, ::cuda::no_init, __buffer_env},
-      ::std::vector<::cuda::std::size_t>(__ranks),
-      ::std::vector<::cuda::std::size_t>(__ranks),
-      ::std::vector<::cuda::std::size_t>(__ranks),
-      ::std::vector<::cuda::std::size_t>(__ranks),
+      ::cuda::__simple_vector<::cuda::std::size_t>{__ranks_sz, ::cuda::no_init},
+      ::cuda::__simple_vector<::cuda::std::size_t>{__ranks_sz, ::cuda::no_init},
+      ::cuda::__simple_vector<::cuda::std::size_t>{__ranks_sz, ::cuda::no_init},
+      ::cuda::__simple_vector<::cuda::std::size_t>{__ranks_sz, ::cuda::no_init},
       __local_n});
-
-    auto& __st = __states.back();
 
     ::cuda::copy_bytes(
       __stream,
-      ::cuda::std::span<const _IndexT>{&__local_n, 1},
-      ::cuda::std::span<_IndexT>{__st.__meta_buf.data() + __comm.rank(), 1},
+      ::cuda::std::span<const _IndexT>{&__local_n, /*__count=*/1},
+      ::cuda::std::span<_IndexT>{__st.__meta_buf.data() + __comm.rank(), /*__count=*/1},
       ::cuda::copy_configuration{
         ::cuda::host_memory_location, __stream.device(), ::cuda::source_access_order::during_api_call});
   }
 
   {
-    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
+    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
-      __comm.all_gather(
-        __guard, __st.__meta_buf.data() + __comm.rank(), __st.__meta_buf.data(), 1, __st.__meta_buf.stream());
+      __comm.all_gather(__guard,
+                        __st.__meta_buf.data() + __comm.rank(),
+                        __st.__meta_buf.data(),
+                        /*__count=*/1,
+                        __st.__meta_buf.stream());
     }
   }
 
-  ::std::vector<_IndexT> __host_sizes(__ranks);
+  ::cuda::__simple_vector<_IndexT> __host_sizes{static_cast<::cuda::std::size_t>(__ranks), ::cuda::no_init};
+  for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
-    const auto& __meta_buf = __states.front().__meta_buf;
+    __host_sizes.emplace_back();
+  }
+  {
+    const auto& __meta_buf = __states[0].__meta_buf;
     const auto __stream    = __meta_buf.stream();
 
     ::cuda::copy_bytes(
@@ -212,14 +217,15 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     __stream.sync();
   }
 
-  ::std::vector<_IndexT> __prefix(__ranks + 1, 0);
+  ::cuda::__simple_vector<_IndexT> __prefix{static_cast<::cuda::std::size_t>(__ranks + 1), ::cuda::no_init};
+  __prefix.emplace_back(0);
   bool __is_uniform = (__ranks > 0 && __host_sizes[0] > 0);
 
   for (_IndexT __r = 0; __r < __ranks; ++__r)
   {
     _CCCL_VERIFY(__host_sizes[__r] <= ::cuda::std::numeric_limits<_IndexT>::max() - __prefix[__r],
                  "Shuffle global size overflow");
-    __prefix[__r + 1] = __prefix[__r] + __host_sizes[__r];
+    __prefix.emplace_back(__prefix[__r] + __host_sizes[__r]);
     if (__host_sizes[__r] != __host_sizes[0])
     {
       __is_uniform = false;
@@ -245,7 +251,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
     auto* __counts_ptr   = __st.__meta_buf.data();
     auto* __prefix_ptr   = __st.__meta_buf.data() + __meta_prefix_offset;
 
-    ::cuda::fill_bytes(__stream, ::cuda::std::span<_IndexT>{__counts_ptr, __ranks}, 0);
+    ::cuda::fill_bytes(__stream, ::cuda::std::span<_IndexT>{__counts_ptr, __ranks}, /*__value=*/0);
     if (!__is_uniform)
     {
       ::cuda::copy_bytes(
@@ -291,54 +297,73 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   // 3. Exchange send_counts via Alltoall so each rank knows recv_counts.
   {
-    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
+    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
-      __comm.all_to_all(
-        __guard, __st.__meta_buf.data(), __st.__meta_buf.data() + __meta_recv_offset, 1, __st.__meta_buf.stream());
+      __comm.all_to_all(__guard,
+                        __st.__meta_buf.data(),
+                        __st.__meta_buf.data() + __meta_recv_offset,
+                        /*__count=*/1,
+                        __st.__meta_buf.stream());
     }
   }
 
   // 4. Copy small count metadata to host, compute prefix sums, and upload cursors.
-  ::std::vector<::std::vector<_IndexT>> __host_send_counts(__local_ranks);
-  ::std::vector<::std::vector<_IndexT>> __host_recv_counts(__local_ranks);
+  const auto __ranks_sz            = static_cast<::cuda::std::size_t>(__ranks);
+  const auto __total_count_entries = __local_ranks * __ranks_sz;
+  ::cuda::__simple_vector<_IndexT> __host_send_counts{__total_count_entries, ::cuda::no_init};
+  ::cuda::__simple_vector<_IndexT> __host_recv_counts{__total_count_entries, ::cuda::no_init};
 
-  for (auto&& [__st, __send, __recv] :
-       ::cuda::std::ranges::views::zip(__states, __host_send_counts, __host_recv_counts))
+  for (::cuda::std::size_t __i = 0; __i < __total_count_entries; ++__i)
   {
+    __host_send_counts.emplace_back();
+    __host_recv_counts.emplace_back();
+  }
+
+  for (::cuda::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
+  {
+    auto& __st          = __states[__idx];
     const auto __stream = __st.__meta_buf.stream();
     const ::cuda::copy_configuration __config{
       __stream.device(), ::cuda::host_memory_location, ::cuda::source_access_order::stream};
+    const auto __base = __idx * __ranks_sz;
 
-    __send.resize(__ranks);
-    __recv.resize(__ranks);
-    ::cuda::copy_bytes(__stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data(), __ranks}, ::cuda::std::span{__send}, __config);
-    ::cuda::copy_bytes(
-      __stream, ::cuda::std::span<const _IndexT>{__st.__meta_buf.data() + __meta_recv_offset, __ranks}, ::cuda::std::span{__recv}, __config);
+    ::cuda::copy_bytes(__stream,
+                       ::cuda::std::span<const _IndexT>{__st.__meta_buf.data(), __ranks_sz},
+                       ::cuda::std::span<_IndexT>{__host_send_counts.data() + __base, __ranks_sz},
+                       __config);
+    ::cuda::copy_bytes(__stream,
+                       ::cuda::std::span<const _IndexT>{__st.__meta_buf.data() + __meta_recv_offset, __ranks_sz},
+                       ::cuda::std::span<_IndexT>{__host_recv_counts.data() + __base, __ranks_sz},
+                       __config);
   }
   for (auto& __st : __states)
   {
     __st.__meta_buf.stream().sync();
   }
 
-  for (::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
+  for (::cuda::std::size_t __idx = 0; __idx < __local_ranks; ++__idx)
   {
     auto& __st = __states[__idx];
-    ::std::vector<_IndexT> __send_offsets(__ranks);
-    _IndexT __s_off = 0;
-    _IndexT __r_off = 0;
+    ::cuda::__simple_vector<_IndexT> __send_offsets{__ranks_sz, ::cuda::no_init};
+    const auto __base = __idx * __ranks_sz;
+    _IndexT __s_off   = 0;
+    _IndexT __r_off   = 0;
 
     for (_IndexT __r = 0; __r < __ranks; ++__r)
     {
-      __st.__send_counts[__r]  = static_cast<::cuda::std::size_t>(__host_send_counts[__idx][__r]);
-      __st.__send_offsets[__r] = static_cast<::cuda::std::size_t>(__s_off);
-      __send_offsets[__r]      = __s_off;
-      __s_off += __host_send_counts[__idx][__r];
+      const auto __send_c = __host_send_counts[__base + __r];
+      const auto __recv_c = __host_recv_counts[__base + __r];
 
-      __st.__recv_counts[__r]  = static_cast<::cuda::std::size_t>(__host_recv_counts[__idx][__r]);
-      __st.__recv_offsets[__r] = static_cast<::cuda::std::size_t>(__r_off);
-      __r_off += __host_recv_counts[__idx][__r];
+      __st.__send_counts.emplace_back(static_cast<::cuda::std::size_t>(__send_c));
+      __st.__send_offsets.emplace_back(static_cast<::cuda::std::size_t>(__s_off));
+      __send_offsets.emplace_back(__s_off);
+      __s_off += __send_c;
+
+      __st.__recv_counts.emplace_back(static_cast<::cuda::std::size_t>(__recv_c));
+      __st.__recv_offsets.emplace_back(static_cast<::cuda::std::size_t>(__r_off));
+      __r_off += __recv_c;
     }
     _CCCL_ASSERT(__s_off == __st.__local_count && __r_off == __st.__local_count,
                  "Shuffle counts must preserve rank sizes");
@@ -396,7 +421,7 @@ __execute(_Comms&& __comms, _Envs&& __envs, _Inputs&& __inputs, _Sizes&& __sizes
 
   // 6. Single Alltoallv of raw values (no destination metadata on the wire).
   {
-    auto&& __guard = (*::cuda::std::ranges::begin(__comms)).group_guard();
+    auto&& __guard = ::cuda::std::ranges::begin(__comms)->group_guard();
 
     for (auto&& [__comm, __st] : ::cuda::std::ranges::views::zip(__comms, __states))
     {
