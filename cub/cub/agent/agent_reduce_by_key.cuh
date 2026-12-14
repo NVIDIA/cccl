@@ -207,28 +207,28 @@ struct AgentReduceByKey
   // for keys Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedKeysInputIteratorT =
-    ::cuda::std::conditional_t<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
-                               CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
-                               KeysInputIteratorT>;
+  using WrappedKeysInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
+    KeysInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedValuesInputIteratorT =
-    ::cuda::std::conditional_t<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
-                               CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                               ValuesInputIteratorT>;
+  using WrappedValuesInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    ValuesInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for fixup values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedFixupInputIteratorT =
-    ::cuda::std::conditional_t<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
-                               CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                               AggregatesOutputIteratorT>;
+  using WrappedFixupInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    AggregatesOutputIteratorT>;
 
   // Reduce-value-by-segment scan operator
   using ReduceBySegmentOpT = ReduceBySegmentOp<ReductionOpT>;

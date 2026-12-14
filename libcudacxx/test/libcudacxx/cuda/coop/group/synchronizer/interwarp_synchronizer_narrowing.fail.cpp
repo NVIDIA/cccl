@@ -16,17 +16,17 @@
 #include "../group_testing.h"
 #include "test_macros.h"
 
-struct FractionalBarrierIds
+struct FloatingPointBarrierIds
 {
-  static constexpr cuda::std::array<double, 2> value{0.0, 1.5};
+  // Even exactly representable barrier IDs require an integer element type.
+  static constexpr cuda::std::array<double, 2> value{0.0, 1.0};
 };
 
 TEST_DEVICE_FUNC void test_narrowing()
 {
-  // expected-error@*:* {{static range elements must be representable in the target type without narrowing}}
   // expected-note@*:* 0+ {{}}
-  // expected-error@+1 0-1 {{no viable constructor or deduction guide}}
-  [[maybe_unused]] const coop::interwarp_synchronizer synchronizer{FractionalBarrierIds{}};
+  // expected-error@+1 {{no viable constructor or deduction guide}}
+  [[maybe_unused]] const coop::interwarp_synchronizer synchronizer{FloatingPointBarrierIds{}};
 }
 
 int main(int, char**)

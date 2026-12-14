@@ -1559,7 +1559,7 @@ public:
     using OutputValueT = typename OutputTupleT::Value;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -2027,7 +2027,7 @@ public:
     using init_value_t = detail::reduce::empty_problem_init_t<AccumT>;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
