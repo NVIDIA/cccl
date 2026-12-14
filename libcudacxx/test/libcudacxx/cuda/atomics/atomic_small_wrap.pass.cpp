@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
 // 8 and 16-bit atomics keep their value in a 32-bit word. After a wrapping fetch_add or fetch_sub, the bits above
 // the type are not the extension of the value; compare_exchange, fetch_max and fetch_min must still act on the value.
 
