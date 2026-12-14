@@ -489,16 +489,19 @@ inline constexpr bool __fpmp2_is_lossless_fp_v =
 // under nvcc and NVRTC before 13.3 and with MSVC. nvcc 12.9 to 13.2 evaluate a consteval
 // constructor inside an unevaluated operand, so is_convertible_v<double, fp32mp2> fails to
 // compile. Under nvcc 13.5, MSVC 14.44 rejects the constructor in fp32mp2 x = 0.1; as not
-// a constant expression. Elsewhere they are force-inlined constexpr constructors that pass their argument
-// through __fpmp2_constant_double, which calls a function declared with the error
-// attribute unless __builtin_constant_p holds. For a constant, optimization removes
+// a constant expression. Elsewhere they are force-inlined constexpr constructors that pass
+// their argument through __fpmp2_constant_double, which calls a function declared with the
+// error attribute unless __builtin_constant_p holds. For a constant, optimization removes
 // the call with its branch, so the check runs only in optimized GCC or Clang host code.
+// _CCCL_FPMP_HAS_CONSTEVAL_CTOR() tells the tests which of the two they get.
 */
 #  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L && !_CCCL_CUDA_COMPILER(NVCC, <, 13, 3) \
     && !_CCCL_CUDA_COMPILER(NVRTC, <, 13, 3) && !_CCCL_COMPILER(MSVC)
-#    define _CCCL_FPMP_CONSTANT_CTOR consteval
+#    define _CCCL_FPMP_CONSTANT_CTOR        consteval
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 1
 #  else // ^^^ consteval ^^^ / vvv no consteval vvv
-#    define _CCCL_FPMP_CONSTANT_CTOR _CCCL_FORCEINLINE constexpr
+#    define _CCCL_FPMP_CONSTANT_CTOR        _CCCL_FORCEINLINE constexpr
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 0
 #    if defined(__OPTIMIZE__) && _CCCL_HOST_COMPILATION() && (_CCCL_COMPILER(GCC) || _CCCL_COMPILER(CLANG)) \
       && _CCCL_HAS_ATTRIBUTE(__error__) && defined(_CCCL_BUILTIN_CONSTANT_P)
 #      define _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE

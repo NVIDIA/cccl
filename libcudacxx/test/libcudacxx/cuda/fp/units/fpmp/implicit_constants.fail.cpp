@@ -22,11 +22,12 @@
 
 #include "test_macros.h"
 
-#if !defined(__cpp_consteval)
-// The test suite cannot read the feature macros of MSVC, so libcpp-no-consteval is never
-// set for it. An MSVC without consteval has nothing to check.
-#  error "no consteval: a run-time double cannot be rejected by the language"
-#endif // !__cpp_consteval
+#if !_CCCL_FPMP_HAS_CONSTEVAL_CTOR()
+// The test suite does not know the version of NVRTC, so the UNSUPPORTED line cannot name
+// NVRTC before 13.3, which does not get the consteval constructor either. There is nothing
+// to check without it.
+#  error "no consteval constructor: a run-time double cannot be rejected by the language"
+#endif // !_CCCL_FPMP_HAS_CONSTEVAL_CTOR()
 
 TEST_HOST_DEVICE_FUNC cuda::fp32mp2 convert(double d)
 {
