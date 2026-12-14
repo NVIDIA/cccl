@@ -475,17 +475,24 @@ private:
 
   [[nodiscard]] static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo_fallback(result_type __a, result_type __b) noexcept
   {
-    // The high and low w bits of the 2w-bit product ([rand.eng.philox]/4), for any 0 < w < 64 other than 32.
-    if constexpr (word_size < 32)
+    // The high and low w bits of the 2w-bit product ([rand.eng.philox]/4), for any 0 < w < 64 other than 32. The
+    // product is computed in the narrowest type that holds it: 32 bits for w <= 16, 64 bits for w < 32, and otherwise
+    // from cuda::mul_hi and a 64-bit multiplication.
+    if constexpr (word_size <= 16)
     {
-      const uint64_t __p = uint64_t{__a} * uint64_t{__b};
+      const uint32_t __p = static_cast<uint32_t>(__a) * static_cast<uint32_t>(__b);
+      return pair{static_cast<result_type>((__p >> word_size) & max()), static_cast<result_type>(__p & max())};
+    }
+    else if constexpr (word_size < 32)
+    {
+      const uint64_t __p = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
       return pair{static_cast<result_type>((__p >> word_size) & max()), static_cast<result_type>(__p & max())};
     }
     else
     {
       // 32 < w < 64: the 128-bit product is (__p_hi, __p_lo)
-      const uint64_t __p_hi = ::cuda::mul_hi(uint64_t{__a}, uint64_t{__b});
-      const uint64_t __p_lo = uint64_t{__a} * uint64_t{__b};
+      const uint64_t __p_hi = ::cuda::mul_hi(static_cast<uint64_t>(__a), static_cast<uint64_t>(__b));
+      const uint64_t __p_lo = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
       return pair{static_cast<result_type>(((__p_hi << (64 - word_size)) | (__p_lo >> word_size)) & max()),
                   static_cast<result_type>(__p_lo & max())};
     }
