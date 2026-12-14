@@ -37,7 +37,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveSumByKey accepts stream environment", "[scan
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::ExclusiveSumByKey(
+  const auto error = cub::DeviceScan::ExclusiveSumByKey(
     keys.begin(), input.begin(), output.begin(), static_cast<int>(input.size()), cuda::std::equal_to<>{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -55,16 +55,16 @@ CUB_TEST("cub::DeviceScan::ExclusiveSumByKey accepts stream environment", "[scan
 CUB_TEST("cub::DeviceScan::ExclusiveScanByKey accepts stream environment", "[scan][by_key][env]", CUB_SMALL)
 {
   // example-begin exclusive-scan-by-key-env
-  auto op     = cuda::std::plus{};
-  auto keys   = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto input  = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto output = thrust::device_vector<float>(7);
-  auto init   = 0.0f;
+  const auto op   = cuda::std::plus{};
+  auto keys       = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
+  auto input      = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
+  auto output     = thrust::device_vector<float>(7);
+  const auto init = 0.0f;
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::ExclusiveScanByKey(
+  const auto error = cub::DeviceScan::ExclusiveScanByKey(
     keys.begin(),
     input.begin(),
     output.begin(),
@@ -96,7 +96,7 @@ CUB_TEST("cub::DeviceScan::InclusiveSumByKey accepts stream environment", "[scan
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::InclusiveSumByKey(
+  const auto error = cub::DeviceScan::InclusiveSumByKey(
     keys.begin(), input.begin(), output.begin(), static_cast<int>(input.size()), cuda::std::equal_to<>{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -114,15 +114,15 @@ CUB_TEST("cub::DeviceScan::InclusiveSumByKey accepts stream environment", "[scan
 CUB_TEST("cub::DeviceScan::InclusiveScanByKey accepts stream environment", "[scan][by_key][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-by-key-env
-  auto op     = cuda::std::plus{};
-  auto keys   = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
-  auto input  = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
-  auto output = thrust::device_vector<float>(7);
+  const auto op = cuda::std::plus{};
+  auto keys     = thrust::device_vector<int>{0, 0, 1, 1, 1, 2, 2};
+  auto input    = thrust::device_vector<float>{8.0f, 6.0f, 7.0f, 5.0f, 3.0f, 0.0f, 9.0f};
+  auto output   = thrust::device_vector<float>(7);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::InclusiveScanByKey(
+  const auto error = cub::DeviceScan::InclusiveScanByKey(
     keys.begin(),
     input.begin(),
     output.begin(),

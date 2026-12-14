@@ -62,7 +62,7 @@ find_if_n_impl(execution_policy<Derived>& policy, InputIt first, Size num_items,
 {
   cudaStream_t stream = cuda_cub::stream(policy);
 
-  auto call_with_adjusted_size_type = [&](auto num_items_fixed) -> Size {
+  const auto call_with_adjusted_size_type = [&](auto num_items_fixed) -> Size {
     // we use the same offset type that CUB uses internally for writing the result. avoids an extra kernel
     using adjusted_size_type = cub::detail::choose_offset_t<decltype(num_items_fixed)>;
 

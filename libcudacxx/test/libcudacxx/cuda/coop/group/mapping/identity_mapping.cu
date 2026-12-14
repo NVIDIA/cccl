@@ -42,6 +42,7 @@ __device__ void test_identity_mapping(Config config, const NonExhaustive&... non
                     non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
     const Mapping mapping;
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto result  = mapping.map(non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result);
     using Result = decltype(result);
 

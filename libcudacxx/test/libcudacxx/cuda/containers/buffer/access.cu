@@ -115,7 +115,7 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
       Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
       buf.stream().sync();
 
-      decltype(auto) v1 = buf.at(0);
+      decltype(auto) v1 = buf.at(0); // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(v1), T&>);
       CHECK(v1 == T(1));
 
@@ -136,7 +136,7 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
       Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
       buf.stream().sync();
 
-      decltype(auto) v1 = buf[0];
+      decltype(auto) v1 = buf[0]; // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(v1), T&>);
       CHECK(v1 == T(1));
 
@@ -155,7 +155,7 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
       Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
       buf.stream().sync();
 
-      decltype(auto) v1 = buf.front();
+      decltype(auto) v1 = buf.front(); // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(v1), T&>);
       CHECK(v1 == T(1));
 
@@ -174,7 +174,7 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
       Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
       buf.stream().sync();
 
-      decltype(auto) v1 = buf.back();
+      decltype(auto) v1 = buf.back(); // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(v1), T&>);
       CHECK(v1 == T(4));
 
@@ -189,22 +189,22 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
     Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
     buf.stream().sync();
 
-    auto span = buf.first(2);
+    auto span = buf.first(2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(span), cuda::std::span<T>>);
     CHECK(span.size() == 2);
     CHECK(span.data() == buf.data());
 
-    auto const_span = cuda::std::as_const(buf).first(2);
+    auto const_span = cuda::std::as_const(buf).first(2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(const_span), cuda::std::span<const T>>);
     CHECK(const_span.size() == 2);
     CHECK(const_span.data() == buf.data());
 
     // first(0) is valid
-    auto empty_span = buf.first(0);
+    const auto empty_span = buf.first(0);
     CHECK(empty_span.size() == 0);
 
     // first(size()) returns the whole buffer
-    auto full_span = buf.first(buf.size());
+    const auto full_span = buf.first(buf.size());
     CHECK(full_span.size() == buf.size());
   }
 
@@ -213,18 +213,18 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
     Buffer buf{stream, resource, {T(1), T(2), T(3), T(4)}};
     buf.stream().sync();
 
-    auto span = buf.last(2);
+    auto span = buf.last(2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(span), cuda::std::span<T>>);
     CHECK(span.size() == 2);
     CHECK(span.data() == buf.data() + 2);
 
-    auto const_span = cuda::std::as_const(buf).last(2);
+    auto const_span = cuda::std::as_const(buf).last(2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(const_span), cuda::std::span<const T>>);
     CHECK(const_span.size() == 2);
     CHECK(const_span.data() == buf.data() + 2);
 
     // last(0) is valid
-    auto empty_span = buf.last(0);
+    const auto empty_span = buf.last(0);
     CHECK(empty_span.size() == 0);
   }
 
@@ -234,28 +234,28 @@ C2H_CCCLRT_TEST("cuda::buffer access and stream", "[container][buffer]", test_ty
     buf.stream().sync();
 
     // subspan with offset and count
-    auto span = buf.subspan(1, 2);
+    auto span = buf.subspan(1, 2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(span), cuda::std::span<T>>);
     CHECK(span.size() == 2);
     CHECK(span.data() == buf.data() + 1);
 
-    auto const_span = cuda::std::as_const(buf).subspan(1, 2);
+    auto const_span = cuda::std::as_const(buf).subspan(1, 2); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(const_span), cuda::std::span<const T>>);
     CHECK(const_span.size() == 2);
     CHECK(const_span.data() == buf.data() + 1);
 
     // subspan with offset only (to end)
-    auto tail = buf.subspan(2);
+    const auto tail = buf.subspan(2);
     CHECK(tail.size() == 2);
     CHECK(tail.data() == buf.data() + 2);
 
     // subspan(0) returns the whole buffer
-    auto full = buf.subspan(0);
+    const auto full = buf.subspan(0);
     CHECK(full.size() == buf.size());
     CHECK(full.data() == buf.data());
 
     // subspan(size()) returns empty
-    auto empty = buf.subspan(buf.size());
+    const auto empty = buf.subspan(buf.size());
     CHECK(empty.size() == 0);
   }
 

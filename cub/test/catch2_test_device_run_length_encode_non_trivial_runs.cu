@@ -385,22 +385,23 @@ try
   const auto num_items          = detail::make_large_offset<offset_type>(extra_items);
   CAPTURE(c2h::type_name<offset_type>(), c2h::type_name<run_length_type>(), num_items);
 
-  auto counting_it = cuda::make_counting_iterator(offset_type{0});
+  const auto counting_it = cuda::make_counting_iterator(offset_type{0});
 
   // Input iterator: repeat odd numbers once and even numbers twice
-  auto input_item_it = cuda::make_transform_iterator(counting_it, index_to_item_op{});
+  const auto input_item_it = cuda::make_transform_iterator(counting_it, index_to_item_op{});
   // Number of non-trivial runs is number of full(!) three-item (i.e., even, odd, odd) groups
   const auto num_uniques = num_items / 3;
 
   // Prepare helper to check the unique items being written: we expect the i-th item corresponding to value i
-  auto check_offset_out_helper = detail::large_problem_test_helper(num_uniques);
-  auto expected_offsets_it     = cuda::make_transform_iterator(counting_it, run_index_to_offset_op{});
-  auto check_offset_out_it     = check_offset_out_helper.get_flagging_output_iterator(expected_offsets_it);
+  auto check_offset_out_helper   = detail::large_problem_test_helper(num_uniques);
+  const auto expected_offsets_it = cuda::make_transform_iterator(counting_it, run_index_to_offset_op{});
+  const auto check_offset_out_it = check_offset_out_helper.get_flagging_output_iterator(expected_offsets_it);
 
   // Prepare helper to check the run-lengths being written: i-th item corresponding to value i
-  auto check_run_length_out_helper = detail::large_problem_test_helper(num_uniques);
-  auto expected_run_lengths_it     = cuda::make_constant_iterator(run_length_type{2});
-  auto check_run_length_out_it     = check_run_length_out_helper.get_flagging_output_iterator(expected_run_lengths_it);
+  auto check_run_length_out_helper   = detail::large_problem_test_helper(num_uniques);
+  const auto expected_run_lengths_it = cuda::make_constant_iterator(run_length_type{2});
+  const auto check_run_length_out_it =
+    check_run_length_out_helper.get_flagging_output_iterator(expected_run_lengths_it);
 
   // Allocate memory for the number of expected unique items
   c2h::device_vector<offset_type> out_num_runs(1);
@@ -437,10 +438,10 @@ try
   const run_length_type second_run_size    = static_cast<run_length_type>(num_items) - first_run_size;
 
   // First run is a small run of equal items
-  auto small_segment_it = cuda::make_constant_iterator(item_t{3});
+  const auto small_segment_it = cuda::make_constant_iterator(item_t{3});
   // Second run is a very large run of equal items
-  auto large_segment_it = cuda::make_constant_iterator(item_t{42});
-  auto input_item_it    = detail::make_concat_iterators_op(small_segment_it, large_segment_it, first_run_size);
+  const auto large_segment_it = cuda::make_constant_iterator(item_t{42});
+  const auto input_item_it    = detail::make_concat_iterators_op(small_segment_it, large_segment_it, first_run_size);
 
   // Allocate some memory for the results
   c2h::device_vector<offset_type> offsets_out(num_uniques, thrust::no_init);

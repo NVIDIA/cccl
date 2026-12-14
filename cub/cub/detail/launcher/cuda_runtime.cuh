@@ -136,8 +136,8 @@ struct TripleChevronFactory
 
   _CCCL_HIDE_FROM_ABI CUB_RUNTIME_FUNCTION cudaError_t MaxSharedMemory(int& max_shared_memory) const
   {
-    int device = 0;
-    auto error = CubDebug(::cudaGetDevice(&device));
+    int device       = 0;
+    const auto error = CubDebug(::cudaGetDevice(&device));
     if (error != cudaSuccess)
     {
       return error;

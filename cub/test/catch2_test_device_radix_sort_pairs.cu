@@ -80,9 +80,9 @@ CUB_TEST(
                end_bit<key_t>());
   }
 
-  auto refs        = radix_sort_reference(in_keys, in_values, is_descending);
-  auto& ref_keys   = refs.first;
-  auto& ref_values = refs.second;
+  const auto refs        = radix_sort_reference(in_keys, in_values, is_descending);
+  const auto& ref_keys   = refs.first;
+  const auto& ref_values = refs.second;
 
   REQUIRE(ref_keys == out_keys);
   REQUIRE(ref_values == out_values);
@@ -122,12 +122,12 @@ CUB_TEST("DeviceRadixSort::SortPairs: DoubleBuffer API", "[pairs][radix][sort][d
   value_buffer.selector = action.selector();
   action.finalize();
 
-  auto refs        = radix_sort_reference(in_keys, in_values, is_descending);
-  auto& ref_keys   = refs.first;
-  auto& ref_values = refs.second;
+  const auto refs        = radix_sort_reference(in_keys, in_values, is_descending);
+  const auto& ref_keys   = refs.first;
+  const auto& ref_values = refs.second;
 
-  auto& keys   = key_buffer.selector == 0 ? in_keys : out_keys;
-  auto& values = value_buffer.selector == 0 ? in_values : out_values;
+  const auto& keys   = key_buffer.selector == 0 ? in_keys : out_keys;
+  const auto& values = value_buffer.selector == 0 ? in_values : out_values;
 
   REQUIRE(ref_keys == keys);
   REQUIRE(ref_values == values);
@@ -158,8 +158,8 @@ void do_large_offset_test(std::size_t num_items)
     arrays.values_buffer.selector = action.selector();
     action.finalize();
 
-    auto& keys   = arrays.keys_buffer.selector == 0 ? arrays.keys_in : arrays.keys_out;
-    auto& values = arrays.values_buffer.selector == 0 ? arrays.values_in : arrays.values_out;
+    const auto& keys   = arrays.keys_buffer.selector == 0 ? arrays.keys_in : arrays.keys_out;
+    const auto& values = arrays.values_buffer.selector == 0 ? arrays.values_in : arrays.values_out;
 
     arrays.verify_stable_pair_sort(num_items, is_descending, keys, values);
   }

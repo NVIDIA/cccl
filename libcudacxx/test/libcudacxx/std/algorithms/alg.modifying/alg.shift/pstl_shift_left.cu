@@ -39,13 +39,13 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   const auto expected_none = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
   thrust::sequence(input.begin(), input.end(), 0);
   { // No shift does nothing
-    auto res = cuda::std::shift_left(policy, input.begin(), input.end(), 0);
+    const auto res = cuda::std::shift_left(policy, input.begin(), input.end(), 0);
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.begin());
   }
 
   { // Shift larger than size does nothing
-    auto res =
+    const auto res =
       cuda::std::shift_left(policy, input.begin(), input.end(), size + 1); // NOLINT(bugprone-misplaced-widening-cast)
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.begin());
@@ -56,7 +56,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   thrust::sequence(input.begin(), input.end(), 0);
   { // Small shift
     const auto mid = cuda::std::next(input.begin(), size - num_shifted_small);
-    auto res       = cuda::std::shift_left(policy, input.begin(), input.end(), num_shifted_small);
+    const auto res = cuda::std::shift_left(policy, input.begin(), input.end(), num_shifted_small);
     CHECK(cuda::std::equal(policy, input.begin(), mid, expected_small));
     CHECK(res == mid);
   }
@@ -65,7 +65,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   T* raw_pointer = thrust::raw_pointer_cast(input.data());
   { // Small shift, random_access
     const auto mid = cuda::std::next(input.begin(), size - num_shifted_small);
-    auto res       = cuda::std::shift_left(
+    const auto res = cuda::std::shift_left(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, num_shifted_small);
     CHECK(cuda::std::equal(policy, input.begin(), mid, expected_small));
     CHECK(res == random_access_iterator{raw_pointer + size - num_shifted_small});
@@ -76,7 +76,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   thrust::sequence(input.begin(), input.end(), 0);
   { // Large shift
     const auto mid = cuda::std::next(input.begin(), size - num_shifted_large);
-    auto res       = cuda::std::shift_left(policy, input.begin(), input.end(), num_shifted_large);
+    const auto res = cuda::std::shift_left(policy, input.begin(), input.end(), num_shifted_large);
     CHECK(cuda::std::equal(policy, input.begin(), mid, expected_large));
     CHECK(res == mid);
   }
@@ -84,7 +84,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   thrust::sequence(input.begin(), input.end(), 0);
   { // Large shift, random_access
     const auto mid = cuda::std::next(input.begin(), size - num_shifted_large);
-    auto res       = cuda::std::shift_left(
+    const auto res = cuda::std::shift_left(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, num_shifted_large);
     CHECK(cuda::std::equal(policy, input.begin(), mid, expected_large));
     CHECK(res == random_access_iterator{raw_pointer + size - num_shifted_large});

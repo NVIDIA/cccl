@@ -179,8 +179,8 @@ C2H_CCCLRT_TEST("__shared_block_ptr swap", "[memory_resource]")
   cuda::mr::__shared_block_ptr<trivial_payload> a(1);
   cuda::mr::__shared_block_ptr<trivial_payload> b(2);
 
-  auto* a_payload = &a.__payload();
-  auto* b_payload = &b.__payload();
+  const auto* a_payload = &a.__payload();
+  const auto* b_payload = &b.__payload();
 
   a.swap(b);
   CHECK(&a.__payload() == b_payload);
@@ -230,8 +230,8 @@ C2H_CCCLRT_TEST("__shared_block_ptr self assignment", "[memory_resource]")
   counting_payload::__reset();
   {
     cuda::mr::__shared_block_ptr<counting_payload> ptr(7);
-    auto& ref = ptr;
-    ptr       = ref;
+    const auto& ref = ptr;
+    ptr             = ref;
     CHECK(static_cast<bool>(ptr));
     CHECK(ptr.__payload().__value == 7);
     CHECK(counting_payload::__destruct_count == 0);

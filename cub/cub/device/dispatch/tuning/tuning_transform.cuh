@@ -489,7 +489,7 @@ struct policy_selector
     {
       const int alignment = _CUB::detail::transform::bulk_copy_alignment(cc);
 
-      auto prefetch = TransformPrefetchPolicy{256};
+      auto prefetch = TransformPrefetchPolicy{256}; // NOLINT(misc-const-correctness)
 #if __cccl_ptx_isa >= 940
       // on SM90+ we prefetch to L1 using 32 bytes
       prefetch.prefetch_byte_stride = 32;

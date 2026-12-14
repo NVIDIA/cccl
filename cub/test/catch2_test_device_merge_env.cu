@@ -125,7 +125,7 @@ CUB_TEST("DeviceMerge::MergeKeys can be tuned", "[merge][device]", CUB_SMALL, bl
 
   const block_size_extracting_less_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(merge_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(merge_tuning<target_block_size>{});
 
   REQUIRE(
     cudaSuccess
@@ -168,7 +168,7 @@ CUB_TEST("DeviceMerge::MergeKeys tuning can be modified", "[merge][device]", CUB
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(merge_tuning_transformer<target_block_size>{});
+  const auto env = cuda::execution::tune(merge_tuning_transformer<target_block_size>{});
 
   merge_keys(keys1.begin(),
              static_cast<int>(keys1.size()),
@@ -198,7 +198,7 @@ CUB_TEST("DeviceMerge::MergePairs can be tuned", "[merge][device]", CUB_SMALL, b
 
   const block_size_extracting_less_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(merge_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(merge_tuning<target_block_size>{});
 
   REQUIRE(
     cudaSuccess
@@ -239,7 +239,7 @@ CUB_TEST("DeviceMerge::MergeKeys uses environment", "[merge][device]", CUB_SMALL
       static_cast<int>(keys2.size()),
       result.begin()));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   merge_keys(keys1.begin(),
              static_cast<int>(keys1.size()),
@@ -274,8 +274,8 @@ CUB_TEST_CASE("DeviceMerge::MergeKeys uses custom stream", "[merge][device]", CU
       static_cast<int>(keys2.size()),
       result.begin()));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   merge_keys(keys1.begin(),
              static_cast<int>(keys1.size()),
@@ -318,7 +318,7 @@ CUB_TEST("DeviceMerge::MergePairs uses environment", "[merge][device]", CUB_SMAL
       result_keys.begin(),
       result_values.begin()));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   merge_pairs(
     keys1.begin(),
@@ -366,8 +366,8 @@ CUB_TEST_CASE("DeviceMerge::MergePairs uses custom stream", "[merge][device]", C
       result_keys.begin(),
       result_values.begin()));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   merge_pairs(
     keys1.begin(),
@@ -401,10 +401,10 @@ struct no_unroll_tuning
 
 CUB_TEST_CASE("DeviceMerge::MergeKeys works with unroll disabled", "[merge][device]", CUB_SMALL)
 {
-  auto keys1  = c2h::device_vector<int>{0, 2, 5};
-  auto keys2  = c2h::device_vector<int>{0, 3, 3, 4};
-  auto result = c2h::device_vector<int>(7, thrust::no_init);
-  auto env    = cuda::execution::tune(no_unroll_tuning{});
+  auto keys1     = c2h::device_vector<int>{0, 2, 5};
+  auto keys2     = c2h::device_vector<int>{0, 3, 3, 4};
+  auto result    = c2h::device_vector<int>(7, thrust::no_init);
+  const auto env = cuda::execution::tune(no_unroll_tuning{});
 
   REQUIRE(
     cudaSuccess
@@ -430,7 +430,7 @@ CUB_TEST_CASE("DeviceMerge::MergePairs works with unroll disabled", "[merge][dev
 
   auto result_keys   = c2h::device_vector<int>(7, thrust::no_init);
   auto result_values = c2h::device_vector<char>(7, thrust::no_init);
-  auto env           = cuda::execution::tune(no_unroll_tuning{});
+  const auto env     = cuda::execution::tune(no_unroll_tuning{});
 
   REQUIRE(
     cudaSuccess
@@ -477,7 +477,7 @@ CUB_TEST_CASE("DeviceMerge::MergeKeys works with user provided memory and enviro
   auto temp          = c2h::device_vector<cuda::std::uint8_t>(expected_bytes, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_merge_keys = [&](const auto& env) {
+  const auto test_merge_keys = [&](const auto& env) {
     size_t num_bytes = 0;
     REQUIRE(
       cudaSuccess
@@ -542,7 +542,7 @@ CUB_TEST_CASE("DeviceMerge::MergePairs works with user provided memory and envir
   auto temp          = c2h::device_vector<cuda::std::uint8_t>(expected_bytes, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  auto test_merge_pairs = [&](const auto& env) {
+  const auto test_merge_pairs = [&](const auto& env) {
     size_t num_bytes = 0;
     REQUIRE(
       cudaSuccess
@@ -596,7 +596,7 @@ CUB_TEST_CASE("DeviceMerge two-phase overloads accept legacy null stream argumen
   auto keys2  = c2h::device_vector<int>{0, 3, 3, 4};
   auto result = c2h::device_vector<int>(7, thrust::no_init);
 
-  auto merge_keys_on = [&](const auto& stream) {
+  const auto merge_keys_on = [&](const auto& stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(
       cudaSuccess

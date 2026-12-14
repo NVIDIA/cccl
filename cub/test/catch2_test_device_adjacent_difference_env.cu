@@ -112,7 +112,7 @@ CUB_TEST("Device adjacent difference subtract left copy uses environment", "[adj
           == cub::DeviceAdjacentDifference::SubtractLeftCopy(
             nullptr, expected_bytes_allocated, input.begin(), output.begin(), input.size(), cuda::std::minus{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_adjacent_difference_subtract_left_copy(input.begin(), output.begin(), input.size(), cuda::std::minus{}, env);
 
@@ -129,7 +129,7 @@ CUB_TEST("Device adjacent difference subtract left uses environment", "[adjacent
           == cub::DeviceAdjacentDifference::SubtractLeft(
             nullptr, expected_bytes_allocated, data.begin(), data.size(), cuda::std::minus{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_adjacent_difference_subtract_left(data.begin(), data.size(), cuda::std::minus{}, env);
 
@@ -147,7 +147,7 @@ CUB_TEST("Device adjacent difference subtract right copy uses environment", "[ad
           == cub::DeviceAdjacentDifference::SubtractRightCopy(
             nullptr, expected_bytes_allocated, input.begin(), output.begin(), input.size(), cuda::std::minus{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_adjacent_difference_subtract_right_copy(input.begin(), output.begin(), input.size(), cuda::std::minus{}, env);
 
@@ -164,7 +164,7 @@ CUB_TEST("Device adjacent difference subtract right uses environment", "[adjacen
           == cub::DeviceAdjacentDifference::SubtractRight(
             nullptr, expected_bytes_allocated, data.begin(), data.size(), cuda::std::minus{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_adjacent_difference_subtract_right(data.begin(), data.size(), cuda::std::minus{}, env);
 
@@ -195,8 +195,8 @@ CUB_TEST(
   auto input                               = c2h::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
   auto output                              = c2h::device_vector<int>(8);
   auto d_block_size                        = c2h::device_vector<unsigned int>{0};
-  auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
+  const auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
 
   device_adjacent_difference_subtract_left_copy(input.begin(), output.begin(), input.size(), op, env);
 
@@ -210,8 +210,8 @@ CUB_TEST("DeviceAdjacentDifference::SubtractLeft can be tuned", "[adjacent_diffe
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
   auto data                                = c2h::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
   auto d_block_size                        = c2h::device_vector<unsigned int>{0};
-  auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
+  const auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
 
   device_adjacent_difference_subtract_left(data.begin(), data.size(), op, env);
 
@@ -227,8 +227,8 @@ CUB_TEST(
   auto input                               = c2h::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
   auto output                              = c2h::device_vector<int>(8);
   auto d_block_size                        = c2h::device_vector<unsigned int>{0};
-  auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
+  const auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
 
   device_adjacent_difference_subtract_right_copy(input.begin(), output.begin(), input.size(), op, env);
 
@@ -242,8 +242,8 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight can be tuned", "[adjacent_diff
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
   auto data                                = c2h::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
   auto d_block_size                        = c2h::device_vector<unsigned int>{0};
-  auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
+  const auto op  = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto env = cuda::execution::tune(adj_diff_tuning<target_block_size>{});
 
   device_adjacent_difference_subtract_right(data.begin(), data.size(), op, env);
 
@@ -268,7 +268,7 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight tuning can be modified", "[adj
   constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
   auto data                                = c2h::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
   auto d_block_size                        = c2h::device_vector<unsigned int>{0};
-  auto op = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
+  const auto op = block_size_extracting_minus_t{thrust::raw_pointer_cast(d_block_size.data())};
   {
     auto data_default = data;
     device_adjacent_difference_subtract_right(data_default.begin(), data_default.size(), op, stdexec::env{});
@@ -277,7 +277,7 @@ CUB_TEST("DeviceAdjacentDifference::SubtractRight tuning can be modified", "[adj
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(adj_diff_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(adj_diff_tuning_transform<target_block_size>{});
 
   device_adjacent_difference_subtract_right(data.begin(), data.size(), op, env);
 

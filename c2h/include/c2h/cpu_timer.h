@@ -41,15 +41,15 @@ public:
 
   int elapsed_ms() const
   {
-    auto duration = std::chrono::high_resolution_clock::now() - m_start;
-    auto ms       = std::chrono::duration_cast<std::chrono::milliseconds>(duration);
+    const auto duration = std::chrono::high_resolution_clock::now() - m_start;
+    const auto ms       = std::chrono::duration_cast<std::chrono::milliseconds>(duration);
     return static_cast<int>(ms.count());
   }
 
   std::uint64_t elapsed_us() const
   {
-    auto duration = std::chrono::high_resolution_clock::now() - m_start;
-    auto us       = std::chrono::duration_cast<std::chrono::microseconds>(duration);
+    const auto duration = std::chrono::high_resolution_clock::now() - m_start;
+    const auto us       = std::chrono::duration_cast<std::chrono::microseconds>(duration);
     return static_cast<std::uint64_t>(us.count());
   }
 

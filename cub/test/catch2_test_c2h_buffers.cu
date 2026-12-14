@@ -369,7 +369,7 @@ CUB_TEST("c2h checked device memory resource creates device buffers", "[c2h][buf
   stream.sync();
   REQUIRE(std::equal(h_initialized.begin(), h_initialized.end(), expected.begin(), expected.end()));
 
-  auto resource                    = c2h::checked_device_memory_resource{device};
+  const auto resource              = c2h::checked_device_memory_resource{device};
   constexpr auto invalid_alignment = cuda::mr::default_cuda_malloc_alignment - 1;
   REQUIRE_THROWS_AS(resource.allocate_sync(1, invalid_alignment), std::bad_alloc);
 }
@@ -489,24 +489,24 @@ CUB_TEST("c2h read single accepts device spans", "[c2h][buffers][copy]", CUB_SMA
 
   SECTION("mutable dynamic extent")
   {
-    auto item = d_items.subspan(1, 1);
+    const auto item = d_items.subspan(1, 1);
     REQUIRE(c2h::read_single(stream, item) == 42);
   }
   SECTION("const dynamic extent")
   {
     const auto& const_items = d_items;
-    auto item               = const_items.subspan(1, 1);
+    const auto item         = const_items.subspan(1, 1);
     STATIC_REQUIRE(cuda::std::is_same_v<decltype(c2h::read_single(stream, item)), cuda::std::int32_t>);
     REQUIRE(c2h::read_single(stream, item) == 42);
   }
   SECTION("mutable fixed extent")
   {
-    auto item = cuda::std::span<cuda::std::int32_t, 1>{d_items.data() + 1, 1};
+    const auto item = cuda::std::span<cuda::std::int32_t, 1>{d_items.data() + 1, 1};
     REQUIRE(c2h::read_single(stream, item) == 42);
   }
   SECTION("const fixed extent")
   {
-    auto item = cuda::std::span<const cuda::std::int32_t, 1>{d_items.data() + 1, 1};
+    const auto item = cuda::std::span<const cuda::std::int32_t, 1>{d_items.data() + 1, 1};
     STATIC_REQUIRE(cuda::std::is_same_v<decltype(c2h::read_single(stream, item)), cuda::std::int32_t>);
     REQUIRE(c2h::read_single(stream, item) == 42);
   }

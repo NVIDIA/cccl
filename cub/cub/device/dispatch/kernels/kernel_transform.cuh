@@ -761,7 +761,7 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(src), "");
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(dst), "");
 
-    unsigned head_padding = 0;
+    unsigned head_padding = 0; // NOLINT(misc-const-correctness)
     if constexpr (alignof(T) < bulk_copy_size_multiple)
     {
       head_padding = aligned_ptr.__head_padding_;
@@ -953,7 +953,7 @@ struct ublkcp_rebind_to_smem_op
   {
     using T                          = typename AlignedPtr::value_type;
     const unsigned head_padding      = alignof(T) < BulkCopyAlignment ? aligned_ptr.__head_padding_ : 0;
-    [[maybe_unused]] char* const dst = smem + head_padding;
+    [[maybe_unused]] char* const dst = smem + head_padding; // NOLINT(misc-const-correctness)
     smem += TilePadding + (int{sizeof(T)} * tile_size);
     if constexpr (AlignedPtr::unwrappable)
     {
@@ -1057,8 +1057,8 @@ _CCCL_DEVICE_API void ublkcp_process_tile(
     const int idx = (j * ThreadsPerBlock) + threadIdx.x;
     if (full_tile || idx < valid_items)
     {
-      const char* smem   = smem_base;
-      auto fetch_operand = ublkcp_fetch_operand_op<BulkCopyAlignment, TilePadding>{smem, tile_size, idx};
+      const char* smem         = smem_base;
+      const auto fetch_operand = ublkcp_fetch_operand_op<BulkCopyAlignment, TilePadding>{smem, tile_size, idx};
 
       // need to expand into a tuple for guaranteed order of evaluation
       ::cuda::std::apply(predicated_values_transform_op<Predicate, F, RandomAccessIteratorOut>{pred, f, out, idx},
@@ -1159,7 +1159,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       char* smem                         = smem_base;
       ::cuda::std::uint32_t total_copied = 0;
 
-      auto bulk_copy_tile = ublkcp_bulk_copy_tile_ignore_oob_op<bulk_copy_alignment, tile_padding, Offset>{
+      const auto bulk_copy_tile = ublkcp_bulk_copy_tile_ignore_oob_op<bulk_copy_alignment, tile_padding, Offset>{
         offset, smem, valid_items, bar, total_copied, tile_size};
 
       // only elected thread waits, but other threads wait on the barrier fulfilled by the bulk copy later
@@ -1286,7 +1286,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
     && ::cuda::is_trivially_copyable_v<output_t> && ::cuda::is_power_of_two(out_size)
     && (... && ::cuda::is_power_of_two(int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)}));
 
-  [[maybe_unused]] bool can_vectorize = false;
+  [[maybe_unused]] bool can_vectorize = false; // NOLINT(misc-const-correctness)
   if constexpr (vectorize_eligible)
   {
     can_vectorize =
@@ -1300,8 +1300,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   // rebind unwrappable inputs to their tiles in shared memory. This only needs the addresses of the tiles, so doing it
   // before waiting hides the work behind the bulk copy.
   {
-    char* smem          = smem_base;
-    auto rebind_to_smem = ublkcp_rebind_to_smem_op<bulk_copy_alignment, tile_padding>{smem, tile_size};
+    char* smem                = smem_base;
+    const auto rebind_to_smem = ublkcp_rebind_to_smem_op<bulk_copy_alignment, tile_padding>{smem, tile_size};
     // Order of evaluation is left-to-right
     (..., rebind_to_smem(aligned_ptrs));
   }
@@ -1328,8 +1328,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       const int num_vecs = valid_items / store_vec_size;
       for (auto v = static_cast<int>(threadIdx.x); v < num_vecs; v += ThreadsPerBlock)
       {
-        char* smem       = smem_base;
-        auto load_in_vec = ublkcp_load_in_vec_op<bulk_copy_alignment, tile_padding, store_vec_size>{smem, tile_size, v};
+        char* smem = smem_base;
+        const auto load_in_vec =
+          ublkcp_load_in_vec_op<bulk_copy_alignment, tile_padding, store_vec_size>{smem, tile_size, v};
         auto in_vecs_unwrapped = ::cuda::std::tuple{load_in_vec(aligned_ptrs)...};
         auto in_vecs           = _CUB::detail::transform::rebind_in_vecs(
           in_vecs_unwrapped, ::cuda::std::index_sequence_for<Its...>{}, aligned_ptrs...);
@@ -1351,8 +1352,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       // implies an always_true predicate, so we store unconditionally.
       for (int idx = (num_vecs * store_vec_size) + threadIdx.x; idx < valid_items; idx += ThreadsPerBlock)
       {
-        const char* smem   = smem_base;
-        auto fetch_operand = ublkcp_fetch_operand_op<bulk_copy_alignment, tile_padding>{smem, tile_size, idx};
+        const char* smem         = smem_base;
+        const auto fetch_operand = ublkcp_fetch_operand_op<bulk_copy_alignment, tile_padding>{smem, tile_size, idx};
         // spell the element types, so a single input that produces a tuple is not flattened
         out[idx] = ::cuda::std::apply(
           values_transform_op<F>{f},

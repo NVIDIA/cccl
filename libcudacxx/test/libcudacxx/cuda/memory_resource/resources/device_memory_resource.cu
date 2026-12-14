@@ -270,7 +270,7 @@ C2H_CCCLRT_TEST("device_memory_pool construction", "[memory_resource]")
 #endif // !_CCCL_OS(WINDOWS)
 }
 
-static void ensure_device_ptr(void* ptr)
+static void ensure_device_ptr(const void* ptr)
 {
   CHECK(ptr != nullptr);
   cudaPointerAttributes attributes{};
@@ -336,7 +336,7 @@ C2H_CCCLRT_TEST("device_memory_pool allocation", "[memory_resource]")
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 42);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 42);
       }
       catch (std::invalid_argument&)
       {
@@ -351,7 +351,7 @@ C2H_CCCLRT_TEST("device_memory_pool allocation", "[memory_resource]")
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 1337);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 1337);
       }
       catch (std::invalid_argument&)
       {
@@ -365,7 +365,7 @@ C2H_CCCLRT_TEST("device_memory_pool allocation", "[memory_resource]")
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate(raw_stream, 5, 42);
+        [[maybe_unused]] const auto* ptr = res.allocate(raw_stream, 5, 42);
       }
       catch (std::invalid_argument&)
       {
@@ -380,7 +380,7 @@ C2H_CCCLRT_TEST("device_memory_pool allocation", "[memory_resource]")
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate(raw_stream, 5, 1337);
+        [[maybe_unused]] const auto* ptr = res.allocate(raw_stream, 5, 1337);
       }
       catch (std::invalid_argument&)
       {
@@ -462,17 +462,17 @@ C2H_CCCLRT_TEST("Async memory resource access", "")
 
   if (cuda::devices.size() > 1)
   {
-    auto peers = cuda::devices[0].peers();
+    const auto peers = cuda::devices[0].peers();
     if (!peers.empty())
     {
       cuda::device_memory_pool pool{cuda::devices[0]};
       cuda::stream stream{peers.front()};
       CHECK(pool.is_accessible_from(cuda::devices[0]));
 
-      auto allocate_and_check_access = [&](auto& mr) {
-        auto* ptr1  = mr.allocate(stream, sizeof(int));
-        auto* ptr2  = mr.allocate_sync(sizeof(int));
-        auto config = cuda::distribute<1>(1);
+      const auto allocate_and_check_access = [&](auto& mr) {
+        auto* ptr1        = mr.allocate(stream, sizeof(int));
+        auto* ptr2        = mr.allocate_sync(sizeof(int));
+        const auto config = cuda::distribute<1>(1);
         cuda::launch(stream, config, test::assign_42{}, (int*) ptr1);
         cuda::launch(stream, config, test::assign_42{}, (int*) ptr2);
         stream.sync();

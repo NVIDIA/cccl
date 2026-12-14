@@ -123,7 +123,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
   using _Up = conditional_t<sizeof(_Tp) <= 4, uint32_t, _Tp>;
   _CCCL_ASSERT(__t <= (numeric_limits<_Tp>::max)() / 2, "bit_ceil overflow");
   // if __t == 0, __t - 1 == 0xFFFFFFFF, bit_width(0xFFFFFFFF) returns 32
-  auto __width = ::cuda::std::bit_width(static_cast<_Up>(__t) - 1);
+  const auto __width = ::cuda::std::bit_width(static_cast<_Up>(__t) - 1);
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
@@ -135,15 +135,15 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
           // CUDA right shift (ptx::shr) returns 0 if the right operand is larger than the number of bits of the type
           // The result is computed as max(1, bit_width(__t - 1)) because it is more efficient than the ternary operator
           NV_IF_TARGET(NV_IS_DEVICE, //
-                       (auto __shift = ::cuda::ptx::shl(_Up{1}, __width); // 2^(ceil(log2(__t - 1)))
-                        auto __ret   = static_cast<_Tp>((::cuda::std::max) (_Up{1}, __shift)); //
+                       (const auto __shift = ::cuda::ptx::shl(_Up{1}, __width); // 2^(ceil(log2(__t - 1)))
+                        const auto __ret   = static_cast<_Tp>((::cuda::std::max) (_Up{1}, __shift)); //
                         _CCCL_ASSUME(__ret >= __t);
                         return __ret;))
         }
       }
     }
   }
-  auto __ret = static_cast<_Tp>(__t <= 1 ? _Up{1} : _Up{1} << __width);
+  const auto __ret = static_cast<_Tp>(__t <= 1 ? _Up{1} : _Up{1} << __width);
   _CCCL_ASSUME(__ret >= __t);
   return __ret;
 }

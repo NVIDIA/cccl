@@ -1046,7 +1046,7 @@ struct AgentRle
         if constexpr (is_streaming_invocation)
         {
           // Add the number of unique items in this partition to the global aggregate
-          auto total_uniques = streaming_context.add_num_uniques(running_total.key);
+          const auto total_uniques = streaming_context.add_num_uniques(running_total.key);
 
           // If this is the last partition, write out the number of unique items
           if (streaming_context.last_partition)

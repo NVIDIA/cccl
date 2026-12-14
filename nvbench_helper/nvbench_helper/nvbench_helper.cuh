@@ -581,7 +581,7 @@ struct caching_allocator_t
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
 
     value_type* result{};
-    auto free_block = free_blocks.find(num_bytes);
+    const auto free_block = free_blocks.find(num_bytes);
 
     if (free_block != free_blocks.end())
     {
@@ -608,7 +608,7 @@ struct caching_allocator_t
     }
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
 
-    auto iter = allocated_blocks.find(ptr);
+    const auto iter = allocated_blocks.find(ptr);
     if (iter == allocated_blocks.end())
     {
       throw std::runtime_error("Memory was not allocated by this allocator");
@@ -642,7 +642,7 @@ struct caching_allocator_t
     }
 
     value_type* result{};
-    auto free_block = free_blocks.find(static_cast<std::ptrdiff_t>(num_bytes));
+    const auto free_block = free_blocks.find(static_cast<std::ptrdiff_t>(num_bytes));
 
     if (free_block != free_blocks.end())
     {
@@ -690,12 +690,12 @@ private:
 
   _CCCL_HOST_API void free_all()
   {
-    for (auto i : free_blocks)
+    for (const auto i : free_blocks)
     {
       do_deallocate(i.second);
     }
 
-    for (auto i : allocated_blocks)
+    for (const auto i : allocated_blocks)
     {
       do_deallocate(i.first);
     }
@@ -757,11 +757,11 @@ _CCCL_HOST_API inline auto policy(caching_allocator_t&)
 #endif
 
 #if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
-_CCCL_HOST_API inline auto policy(caching_allocator_t& alloc, nvbench::launch& launch)
+_CCCL_HOST_API inline auto policy(caching_allocator_t& alloc, const nvbench::launch& launch)
 {
   return thrust::cuda::par(alloc).on(launch.get_stream());
 }
-_CCCL_HOST_API inline auto cuda_policy(caching_allocator_t& alloc, nvbench::launch& launch)
+_CCCL_HOST_API inline auto cuda_policy(caching_allocator_t& alloc, const nvbench::launch& launch)
 {
   return cuda::execution::gpu.with(cuda::mr::get_memory_resource, alloc)
     .with(cuda::get_stream, launch.get_stream().get_stream());

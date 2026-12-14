@@ -46,7 +46,7 @@ void test_partition(const Policy& policy, c2h::device_vector<T>& input)
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
   { // contiguous
-    auto res = cuda::std::partition(policy, input.begin(), input.end(), cuda::__is_even{});
+    const auto res = cuda::std::partition(policy, input.begin(), input.end(), cuda::__is_even{});
     CHECK(res == cuda::std::next(input.begin(), mid));
     CHECK(cuda::std::equal(
       policy, input.begin(), res, cuda::strided_iterator{cuda::counting_iterator{static_cast<T>(0)}, 2}));
@@ -57,7 +57,7 @@ void test_partition(const Policy& policy, c2h::device_vector<T>& input)
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
   { // random access
-    auto res =
+    const auto res =
       cuda::std::partition(policy, random_access_iterator{raw}, random_access_iterator{raw + size}, cuda::__is_even{});
     CHECK(res == random_access_iterator{raw + mid});
     CHECK(cuda::std::equal(policy,
@@ -73,7 +73,7 @@ void test_partition(const Policy& policy, c2h::device_vector<T>& input)
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
   { // converting predicate
-    auto res = cuda::std::partition(policy, input.begin(), input.end(), cuda::__is_even{});
+    const auto res = cuda::std::partition(policy, input.begin(), input.end(), cuda::__is_even{});
     CHECK(res == cuda::std::next(input.begin(), mid));
     CHECK(cuda::std::equal(
       policy, input.begin(), res, cuda::strided_iterator{cuda::counting_iterator{static_cast<T>(0)}, 2}));

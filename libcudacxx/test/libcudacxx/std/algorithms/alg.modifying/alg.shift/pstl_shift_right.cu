@@ -39,13 +39,13 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   const auto expected_none = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
   thrust::sequence(input.begin(), input.end(), 0);
   { // No shift does nothing
-    auto res = cuda::std::shift_right(policy, input.begin(), input.end(), 0);
+    const auto res = cuda::std::shift_right(policy, input.begin(), input.end(), 0);
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.end());
   }
 
   { // Shift larger than size does nothing
-    auto res =
+    const auto res =
       cuda::std::shift_right(policy, input.begin(), input.end(), size + 1); // NOLINT(bugprone-misplaced-widening-cast)
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.end());
@@ -56,7 +56,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift small
     const int num_shifted = 42;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
+    const auto res        = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == mid);
   }
@@ -66,7 +66,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift small, random_access
     const int num_shifted = 42;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(
+    const auto res        = cuda::std::shift_right(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == random_access_iterator{raw_pointer + num_shifted});
@@ -76,7 +76,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift smaller than half size but large enough for two step
     const int num_shifted = (size / 2) - 10;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
+    const auto res        = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == mid);
   }
@@ -84,7 +84,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift smaller than half size but large enough for two step, random_access
     const int num_shifted = (size / 2) - 10;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(
+    const auto res        = cuda::std::shift_right(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == random_access_iterator{raw_pointer + num_shifted});
@@ -94,7 +94,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift larger than half size
     const int num_shifted = (size / 2) + 10;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
+    const auto res        = cuda::std::shift_right(policy, input.begin(), input.end(), num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == mid);
   }
@@ -103,7 +103,7 @@ void test_shift_right(const Policy& policy, c2h::device_vector<T>& input)
   { // shift larger than half size, random_access
     const int num_shifted = (size / 2) + 10;
     const auto mid        = cuda::std::next(input.begin(), num_shifted);
-    auto res              = cuda::std::shift_right(
+    const auto res        = cuda::std::shift_right(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, num_shifted);
     CHECK(cuda::std::equal(policy, mid, input.end(), expected));
     CHECK(res == random_access_iterator{raw_pointer + num_shifted});

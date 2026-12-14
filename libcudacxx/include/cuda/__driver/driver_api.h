@@ -125,7 +125,7 @@ _CCCL_HOST_API inline void __throw_if_failed(
 {
   static const int __version = [] {
     int __v;
-    auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuDriverGetVersion);
+    const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuDriverGetVersion);
     _CCCLRT_TRY_DRIVER_FUNCTION(__driver_fn, "Failed to check CUDA driver version", &__v);
     return __v;
   }();
@@ -345,8 +345,8 @@ _CCCL_HOST_API inline ::CUcontext __ctxPop()
 
 // Memory management
 
-_CCCL_HOST_API inline void
-__memcpyAsync(void* __dst, const void* __src, ::cuda::std::size_t __count, ::CUstream __stream)
+_CCCL_HOST_API inline void __memcpyAsync(
+  void* __dst, const void* __src, ::cuda::std::size_t __count, ::CUstream __stream) // NOLINT(misc-const-correctness)
 {
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemcpyAsync);
   _CCCLRT_CALL_STREAM_DRIVER_FN(
@@ -416,7 +416,7 @@ _CCCL_HOST_API void __memsetAsync(void* __dst, _Tp __value, ::cuda::std::size_t 
   if constexpr (sizeof(_Tp) == 1)
   {
     static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemsetD8Async);
-    auto __bits                   = ::cuda::std::bit_cast<unsigned char>(__value);
+    const auto __bits             = ::cuda::std::bit_cast<unsigned char>(__value);
     _CCCLRT_CALL_STREAM_DRIVER_FN(
       __driver_fn,
       __stream,
@@ -429,7 +429,7 @@ _CCCL_HOST_API void __memsetAsync(void* __dst, _Tp __value, ::cuda::std::size_t 
   else if constexpr (sizeof(_Tp) == 2)
   {
     static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemsetD16Async);
-    auto __bits                   = ::cuda::std::bit_cast<unsigned short>(__value);
+    const auto __bits             = ::cuda::std::bit_cast<unsigned short>(__value);
     _CCCLRT_CALL_STREAM_DRIVER_FN(
       __driver_fn,
       __stream,
@@ -442,7 +442,7 @@ _CCCL_HOST_API void __memsetAsync(void* __dst, _Tp __value, ::cuda::std::size_t 
   else if constexpr (sizeof(_Tp) == 4)
   {
     static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemsetD32Async);
-    auto __bits                   = ::cuda::std::bit_cast<unsigned int>(__value);
+    const auto __bits             = ::cuda::std::bit_cast<unsigned int>(__value);
     _CCCLRT_CALL_STREAM_DRIVER_FN(
       __driver_fn,
       __stream,
@@ -455,7 +455,7 @@ _CCCL_HOST_API void __memsetAsync(void* __dst, _Tp __value, ::cuda::std::size_t 
 }
 
 [[nodiscard]] _CCCL_HOST_API inline __driver_status
-__mempoolCreateNoThrow(::CUmemoryPool* __pool, ::CUmemPoolProps* __props) noexcept
+__mempoolCreateNoThrow(::CUmemoryPool* __pool, const ::CUmemPoolProps* __props) noexcept
 {
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemPoolCreate);
   return _CCCLRT_CALL_DRIVER_FUNCTION(__driver_fn, __pool, __props);
@@ -524,7 +524,7 @@ _CCCL_HOST_API inline __driver_status __freeAsyncNoThrow(::CUdeviceptr __dptr, :
 // NOLINTEND(bugprone-exception-escape)
 
 _CCCL_HOST_API inline void
-__mempoolSetAccess(::CUmemoryPool __pool, ::CUmemAccessDesc* __descs, ::cuda::std::size_t __count)
+__mempoolSetAccess(::CUmemoryPool __pool, const ::CUmemAccessDesc* __descs, ::cuda::std::size_t __count)
 {
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuMemPoolSetAccess);
   _CCCLRT_TRY_DRIVER_FUNCTION(__driver_fn, "Failed to set access of a memory pool", __pool, __descs, __count);
@@ -1012,7 +1012,7 @@ _CCCL_HOST_API inline void __launchHostFunc(::CUstream __stream, ::CUhostFn __fn
 }
 
 _CCCL_HOST_API inline void
-__launchKernel(::CUlaunchConfig& __config, ::CUfunction __kernel, void* __args[], void* __extra[] = nullptr)
+__launchKernel(const ::CUlaunchConfig& __config, ::CUfunction __kernel, void* __args[], void* __extra[] = nullptr)
 {
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuLaunchKernelEx);
   _CCCLRT_CALL_STREAM_DRIVER_FN(
@@ -1022,7 +1022,10 @@ __launchKernel(::CUlaunchConfig& __config, ::CUfunction __kernel, void* __args[]
 // Graph management
 
 [[nodiscard]] _CCCL_HOST_API inline ::CUgraphNode __graphAddKernelNode(
-  ::CUgraph __graph, const ::CUgraphNode __deps[], ::cuda::std::size_t __ndeps, ::CUDA_KERNEL_NODE_PARAMS& __node_params)
+  ::CUgraph __graph,
+  const ::CUgraphNode __deps[],
+  ::cuda::std::size_t __ndeps,
+  const ::CUDA_KERNEL_NODE_PARAMS& __node_params)
 {
   static const auto __driver_fn = _CCCLRT_GET_DRIVER_FUNCTION(cuGraphAddKernelNode);
   ::CUgraphNode __result;

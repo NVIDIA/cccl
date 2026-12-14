@@ -157,7 +157,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
     stream, cuda::device_default_memory_pool(cuda::device_ref{0}), {1, 42, 1337, 0, 12, -1}};
 
   // straight from a resource
-  auto buf = cuda::make_buffer(input.stream(), cuda::device_default_memory_pool(cuda::device_ref{0}), input);
+  const auto buf = cuda::make_buffer(input.stream(), cuda::device_default_memory_pool(cuda::device_ref{0}), input);
   CHECK(equal_range(buf));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -168,7 +168,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
   static_assert(!::cuda::mr::synchronous_resource_with<typename decltype(buf)::__resource_t, other_property>);
   // NOLINTEND(readability-redundant-typename)
 
-  auto buf2 = cuda::make_buffer<int, cuda::mr::device_accessible>(
+  const auto buf2 = cuda::make_buffer<int, cuda::mr::device_accessible>(
     input.stream(), cuda::device_default_memory_pool(cuda::device_ref{0}), input);
   CHECK(equal_range(buf2));
   // nvcc requires typename for these nested types of deduced buffer variables.
@@ -183,7 +183,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
   // from any resource
   auto any_res = cuda::mr::any_resource<cuda::mr::device_accessible, other_property>(
     cuda::device_default_memory_pool(cuda::device_ref{0}));
-  auto buf3 = cuda::make_buffer(input.stream(), any_res, input);
+  const auto buf3 = cuda::make_buffer(input.stream(), any_res, input);
   CHECK(equal_range(buf3));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -194,7 +194,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
     !::cuda::mr::synchronous_resource_with<typename decltype(buf3)::__resource_t, cuda::mr::host_accessible>);
   // NOLINTEND(readability-redundant-typename)
 
-  auto buf4 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), any_res, input);
+  const auto buf4 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), any_res, input);
   CHECK(equal_range(buf4));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -206,8 +206,8 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
   // NOLINTEND(readability-redundant-typename)
 
   // from a resource reference
-  auto res_ref = cuda::mr::resource_ref<cuda::mr::device_accessible, other_property>{any_res};
-  auto buf5    = cuda::make_buffer(input.stream(), res_ref, input);
+  auto res_ref    = cuda::mr::resource_ref<cuda::mr::device_accessible, other_property>{any_res};
+  const auto buf5 = cuda::make_buffer(input.stream(), res_ref, input);
   CHECK(equal_range(buf5));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -218,7 +218,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
     !::cuda::mr::synchronous_resource_with<typename decltype(buf5)::__resource_t, cuda::mr::host_accessible>);
   // NOLINTEND(readability-redundant-typename)
 
-  auto buf6 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), res_ref, input);
+  const auto buf6 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), res_ref, input);
   CHECK(equal_range(buf6));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -231,7 +231,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
 
   auto shared_res =
     cuda::mr::make_shared_resource<cuda::device_memory_pool_ref>(cuda::device_default_memory_pool(cuda::device_ref{0}));
-  auto buf7 = cuda::make_buffer(input.stream(), shared_res, input);
+  const auto buf7 = cuda::make_buffer(input.stream(), shared_res, input);
   CHECK(equal_range(buf7));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -242,7 +242,7 @@ C2H_CCCLRT_TEST("make_buffer variants", "[container][buffer]")
     !::cuda::mr::synchronous_resource_with<typename decltype(buf7)::__resource_t, cuda::mr::host_accessible>);
   // NOLINTEND(readability-redundant-typename)
 
-  auto buf8 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), shared_res, input);
+  const auto buf8 = cuda::make_buffer<int, cuda::mr::device_accessible>(input.stream(), shared_res, input);
   CHECK(equal_range(buf8));
   // nvcc requires typename for these nested types of deduced buffer variables.
   // NOLINTBEGIN(readability-redundant-typename)
@@ -270,7 +270,7 @@ C2H_CCCLRT_TEST("cuda::buffer make_buffer uses the explicit device", "[container
     const cuda::__ensure_current_context guard{current_device};
     auto resource = cuda::device_default_memory_pool(explicit_device);
     const cuda::device_buffer<int> source{explicit_device_stream, resource, input};
-    auto copy = cuda::make_buffer(explicit_device_stream, resource, source);
+    const auto copy = cuda::make_buffer(explicit_device_stream, resource, source);
 
     CHECK(source.size() == input.size());
     CHECK(copy.size() == source.size());
@@ -292,7 +292,7 @@ C2H_CCCLRT_TEST("cuda::buffer make_buffer copies between peer devices", "[contai
   }
 
   const cuda::device_ref source_device{0};
-  auto peers = source_device.peers();
+  const auto peers = source_device.peers();
   // This test exercises direct peer memory access; non-peer topologies have no legal device-to-device path to cover.
   if (peers.empty())
   {
@@ -319,7 +319,7 @@ C2H_CCCLRT_TEST("cuda::buffer make_buffer copies between peer devices", "[contai
   {
     const cuda::device_buffer<int> source{source_stream, source_resource, compare_data_initializer_list};
     destination_stream.wait(source_stream);
-    auto copy = cuda::make_buffer(destination_stream, destination_resource, source);
+    const auto copy = cuda::make_buffer(destination_stream, destination_resource, source);
 
     CHECK(source.size() == cuda::std::size(compare_data_initializer_list));
     CHECK(copy.size() == source.size());
@@ -336,8 +336,8 @@ C2H_CCCLRT_TEST("cuda::buffer make_buffer copies between peer devices", "[contai
 C2H_CCCLRT_TEST("make_buffer with legacy resource", "[container][buffer]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
-  auto resource = cuda::mr::legacy_pinned_memory_resource{};
+  const auto resource = cuda::mr::legacy_pinned_memory_resource{};
   const cuda::buffer<int, cuda::mr::host_accessible> input{stream, resource, {1, 42, 1337, 0, 12, -1}};
-  auto buf = cuda::make_buffer(input.stream(), resource, input);
+  const auto buf = cuda::make_buffer(input.stream(), resource, input);
   CHECK(equal_range(buf));
 }

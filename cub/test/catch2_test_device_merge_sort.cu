@@ -258,8 +258,8 @@ CUB_TEST("DeviceMergeSort::SortKeys works", "[merge][sort][device]", CUB_SMALL, 
   sort_keys(thrust::raw_pointer_cast(keys_in_out.data()), num_items, custom_less_op_t{});
 
   // Verify results
-  auto key_ranks_it     = cuda::counting_iterator(offset_t{});
-  auto keys_expected_it = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
+  const auto key_ranks_it     = cuda::counting_iterator(offset_t{});
+  const auto keys_expected_it = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
   const bool results_equal =
     thrust::equal(c2h::device_policy, keys_in_out.cbegin(), keys_in_out.cend(), keys_expected_it);
   REQUIRE(results_equal == true);
@@ -280,8 +280,8 @@ CUB_TEST("DeviceMergeSort::StableSortKeysCopy works and performs a stable sort w
   c2h::device_vector<offset_t> key_ranks(num_items);
   c2h::gen(C2H_SEED(2), key_ranks, offset_t{}, static_cast<offset_t>(128));
   c2h::device_vector<key_t> keys_in(num_items);
-  auto key_value_it = cuda::counting_iterator(offset_t{});
-  auto key_init_it  = cuda::make_zip_iterator(key_ranks.begin(), key_value_it);
+  const auto key_value_it = cuda::counting_iterator(offset_t{});
+  const auto key_init_it  = cuda::make_zip_iterator(key_ranks.begin(), key_value_it);
   thrust::transform(
     c2h::device_policy, key_init_it, key_init_it + num_items, keys_in.begin(), tuple_to_custom_op_t<key_t>{});
 
@@ -348,10 +348,10 @@ CUB_TEST("DeviceMergeSort::SortPairsCopy works",
     custom_less_op_t{});
 
   // Verify results
-  auto key_ranks_it       = cuda::counting_iterator(offset_t{});
-  auto keys_expected_it   = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
-  auto values_expected_it = cuda::counting_iterator(offset_t{});
-  const bool keys_equal   = thrust::equal(c2h::device_policy, keys_out.cbegin(), keys_out.cend(), keys_expected_it);
+  const auto key_ranks_it       = cuda::counting_iterator(offset_t{});
+  const auto keys_expected_it   = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
+  const auto values_expected_it = cuda::counting_iterator(offset_t{});
+  const bool keys_equal = thrust::equal(c2h::device_policy, keys_out.cbegin(), keys_out.cend(), keys_expected_it);
   const bool values_equal =
     thrust::equal(c2h::device_policy, values_out.cbegin(), values_out.cend(), values_expected_it);
   REQUIRE(keys_equal == true);
@@ -379,9 +379,9 @@ CUB_TEST("DeviceMergeSort::SortPairs works", "[merge][sort][device]", CUB_SMALL,
              custom_less_op_t{});
 
   // Verify results
-  auto key_ranks_it       = cuda::counting_iterator(offset_t{});
-  auto keys_expected_it   = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
-  auto values_expected_it = cuda::counting_iterator(offset_t{});
+  const auto key_ranks_it       = cuda::counting_iterator(offset_t{});
+  const auto keys_expected_it   = cuda::transform_iterator(key_ranks_it, rank_to_key_op_t<offset_t, key_t>{});
+  const auto values_expected_it = cuda::counting_iterator(offset_t{});
   const bool keys_equal = thrust::equal(c2h::device_policy, keys_in_out.cbegin(), keys_in_out.cend(), keys_expected_it);
   const bool values_equal = thrust::equal(c2h::device_policy, key_ranks.cbegin(), key_ranks.cend(), values_expected_it);
   REQUIRE(keys_equal == true);
@@ -413,7 +413,7 @@ CUB_TEST("DeviceMergeSort::StableSortPairs works and performs a stable sort",
 
   // Use thrust::make_zip_iterator instead of cuda::make_zip_iterator as a work-around
   // See https://github.com/NVIDIA/cccl/issues/6400
-  auto zipped_expected_it = thrust::make_zip_iterator(keys_expected.begin(), values_expected.begin());
+  const auto zipped_expected_it = thrust::make_zip_iterator(keys_expected.begin(), values_expected.begin());
   std::stable_sort(zipped_expected_it, zipped_expected_it + num_items, compare_first_lt_op_t{});
 
   // Perform sort
@@ -436,8 +436,9 @@ CUB_TEST("DeviceMergeSort::StableSortPairs works for large inputs",
   using offset_t            = typename testing_types_tuple::offset_t;
 
   // Clamp 64-bit offset type problem sizes to just slightly larger than 2^32 items
-  auto num_items_ull = std::min(static_cast<std::size_t>(cuda::std::numeric_limits<offset_t>::max()) - 1,
-                                cuda::std::numeric_limits<std::uint32_t>::max() + static_cast<std::size_t>(2000000ULL));
+  const auto num_items_ull =
+    std::min(static_cast<std::size_t>(cuda::std::numeric_limits<offset_t>::max()) - 1,
+             cuda::std::numeric_limits<std::uint32_t>::max() + static_cast<std::size_t>(2000000ULL));
   const offset_t num_items = static_cast<offset_t>(num_items_ull);
 
   SECTION("Random")
@@ -471,14 +472,14 @@ CUB_TEST("DeviceMergeSort::StableSortPairs works for large inputs",
       c2h::device_vector<key_t> keys_in_out(num_items);
 
       // Pre-populated array with a constant value
-      auto counting_it = cuda::counting_iterator(std::size_t{0});
+      const auto counting_it = cuda::counting_iterator(std::size_t{0});
       thrust::copy(counting_it, counting_it + num_items, keys_in_out.begin());
 
       // Perform sort
       stable_sort_keys(thrust::raw_pointer_cast(keys_in_out.data()), num_items, custom_less_op_t{});
 
       // Perform comparison
-      auto expected_result_it =
+      const auto expected_result_it =
         cuda::transform_iterator(cuda::counting_iterator(std::size_t{}), index_to_expected_key_op<key_t>(num_items));
       const bool is_correct = thrust::equal(expected_result_it, expected_result_it + num_items, keys_in_out.begin());
       REQUIRE(is_correct == true);
@@ -495,16 +496,16 @@ CUB_TEST("DeviceMergeSort::StableSortPairs works for large inputs",
     {
       c2h::device_vector<key_t> keys_in_out(num_items);
 
-      auto counting_it   = cuda::counting_iterator(std::size_t{0});
-      auto key_value_it  = cuda::transform_iterator(counting_it, index_to_key_value_op<key_t>{});
-      auto rev_sorted_it = cuda::std::make_reverse_iterator(key_value_it + num_items);
+      const auto counting_it   = cuda::counting_iterator(std::size_t{0});
+      const auto key_value_it  = cuda::transform_iterator(counting_it, index_to_key_value_op<key_t>{});
+      const auto rev_sorted_it = cuda::std::make_reverse_iterator(key_value_it + num_items);
       thrust::copy(rev_sorted_it, rev_sorted_it + num_items, keys_in_out.begin());
 
       // Perform sort
       stable_sort_keys(thrust::raw_pointer_cast(keys_in_out.data()), num_items, custom_less_op_t{});
 
       // Perform comparison
-      auto expected_result_it =
+      const auto expected_result_it =
         cuda::transform_iterator(cuda::counting_iterator(std::size_t{}), index_to_expected_key_op<key_t>(num_items));
       const bool is_correct = thrust::equal(expected_result_it, expected_result_it + num_items, keys_in_out.cbegin());
       REQUIRE(is_correct == true);

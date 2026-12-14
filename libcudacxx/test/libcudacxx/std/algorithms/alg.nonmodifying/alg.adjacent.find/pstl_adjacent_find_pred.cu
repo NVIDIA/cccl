@@ -40,13 +40,13 @@ void test_adjacent_find(const Policy& policy, const thrust::device_vector<int>& 
   }
 
   {
-    auto res = cuda::std::adjacent_find(policy, input.begin(), input.end(), cuda::std::greater<>{});
+    const auto res = cuda::std::adjacent_find(policy, input.begin(), input.end(), cuda::std::greater<>{});
     CHECK(*res == *(input.begin() + 42));
   }
 
   { // non contiguous input
-    auto* inptr = thrust::raw_pointer_cast(input.data());
-    auto res    = cuda::std::adjacent_find(
+    auto* inptr    = thrust::raw_pointer_cast(input.data());
+    const auto res = cuda::std::adjacent_find(
       policy, random_access_iterator{inptr}, random_access_iterator{inptr + size}, cuda::std::greater<>{});
     CHECK(res == random_access_iterator{inptr + 42});
   }

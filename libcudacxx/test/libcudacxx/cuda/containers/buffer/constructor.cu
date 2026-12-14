@@ -563,14 +563,14 @@ C2H_CCCLRT_TEST("cuda::buffer constructors with legacy resource", "[container][b
 {
   const cuda::stream stream{cuda::device_ref{0}};
   const cuda::mr::legacy_pinned_memory_resource resource;
-  auto input = compare_data_initializer_list;
+  const auto input = compare_data_initializer_list;
   const cuda::buffer<int, cuda::mr::device_accessible> buffer{stream, resource, input};
   CHECK(equal_range(buffer));
   STATIC_CHECK(!decltype(buffer)::properties_list::has_property(cuda::mr::host_accessible{}));
   STATIC_CHECK(decltype(buffer)::properties_list::has_property(cuda::mr::device_accessible{}));
 
   const cuda::buffer<int, cuda::mr::host_accessible> buffer2{stream, resource, input};
-  auto buf2 = cuda::make_buffer(stream, resource, buffer2);
+  const auto buf2 = cuda::make_buffer(stream, resource, buffer2);
   CHECK(equal_range(buffer2));
   STATIC_CHECK(decltype(buffer2)::properties_list::has_property(cuda::mr::host_accessible{}));
   STATIC_CHECK(!decltype(buffer2)::properties_list::has_property(cuda::mr::device_accessible{}));
@@ -613,11 +613,11 @@ C2H_CCCLRT_TEST("cuda::make_buffer narrowing properties", "[container][buffer]")
   auto resource = cuda::pinned_default_memory_pool();
   const cuda::stream stream{cuda::device_ref{0}};
 
-  auto buf = cuda::make_buffer<int>(stream, resource, 0, cuda::no_init);
+  const auto buf = cuda::make_buffer<int>(stream, resource, 0, cuda::no_init);
 
-  auto input      = compare_data_initializer_list;
-  auto buf_host   = cuda::make_buffer<int, cuda::mr::host_accessible>(stream, resource, input);
-  auto buf_device = cuda::make_buffer<int, cuda::mr::device_accessible>(stream, resource, 2, 42);
+  const auto input      = compare_data_initializer_list;
+  const auto buf_host   = cuda::make_buffer<int, cuda::mr::host_accessible>(stream, resource, input);
+  const auto buf_device = cuda::make_buffer<int, cuda::mr::device_accessible>(stream, resource, 2, 42);
 
   STATIC_CHECK(decltype(buf)::properties_list::has_property(cuda::mr::host_accessible{}));
   STATIC_CHECK(decltype(buf)::properties_list::has_property(cuda::mr::device_accessible{}));
@@ -636,7 +636,7 @@ C2H_CCCLRT_TEST("cuda::make_buffer with memory_pool_ref", "[container][buffer]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
   cuda::device_memory_pool pool{cuda::device_ref{0}};
-  auto buf = cuda::make_buffer(stream, pool.as_ref(), 10, 42);
+  const auto buf = cuda::make_buffer(stream, pool.as_ref(), 10, 42);
   CHECK(buf.size() == 10);
   static_assert(decltype(buf)::properties_list::has_property(cuda::mr::device_accessible{}));
   static_assert(!decltype(buf)::properties_list::has_property(cuda::mr::host_accessible{}));
@@ -646,7 +646,7 @@ C2H_CCCLRT_TEST("cuda::make_buffer with shared_resource", "[container][buffer]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
   auto shared_res = cuda::mr::make_shared_resource<cuda::device_memory_pool>(cuda::device_ref{0});
-  auto buf        = cuda::make_buffer(stream, shared_res, 10, 42);
+  const auto buf  = cuda::make_buffer(stream, shared_res, 10, 42);
   CHECK(buf.size() == 10);
   static_assert(decltype(buf)::properties_list::has_property(cuda::mr::device_accessible{}));
   static_assert(!decltype(buf)::properties_list::has_property(cuda::mr::host_accessible{}));
@@ -670,7 +670,7 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer", "[container][buffer]")
 
   SECTION("size with value")
   {
-    auto buf = cuda::make_device_buffer<int>(stream, dev, 5, 42);
+    const auto buf = cuda::make_device_buffer<int>(stream, dev, 5, 42);
     CHECK(buf.size() == 5);
     CHECK(equal_size_value(buf, 5, 42));
   }
@@ -685,7 +685,7 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer", "[container][buffer]")
   SECTION("iterator range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_device_buffer<int>(stream, dev, input.begin(), input.end());
+    const auto buf = cuda::make_device_buffer<int>(stream, dev, input.begin(), input.end());
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -693,14 +693,14 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer", "[container][buffer]")
   SECTION("range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_device_buffer<int>(stream, dev, input);
+    const auto buf = cuda::make_device_buffer<int>(stream, dev, input);
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
 
   SECTION("initializer_list")
   {
-    auto buf = cuda::make_device_buffer<int>(stream, dev, {1, 42, 1337, 0, 12, -1});
+    const auto buf = cuda::make_device_buffer<int>(stream, dev, {1, 42, 1337, 0, 12, -1});
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -709,7 +709,7 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer", "[container][buffer]")
   {
     const auto alignment = cuda::mr::default_cuda_malloc_alignment / 2;
     const auto env       = cuda::std::execution::prop{cuda::allocation_alignment, alignment};
-    auto buf             = cuda::make_device_buffer<int>(stream, dev, {1, 42, 1337, 0, 12, -1}, env);
+    const auto buf       = cuda::make_device_buffer<int>(stream, dev, {1, 42, 1337, 0, 12, -1}, env);
     CHECK(buf.size() == 6);
     CHECK(buf.alignment() == alignment);
     CHECK(cuda::allocation_alignment(buf) == alignment);
@@ -719,13 +719,13 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer", "[container][buffer]")
   SECTION("named initializer_list")
   {
     const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_device_buffer<int>(stream, dev, input);
+    const auto buf = cuda::make_device_buffer<int>(stream, dev, input);
     CHECK(equal_range(buf));
   }
 
   SECTION("const rvalue initializer_list source lifetime")
   {
-    auto buf = [&] {
+    const auto buf = [&] {
       const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
       return cuda::make_device_buffer<int>(stream, dev, cuda::std::move(input));
     }();
@@ -749,13 +749,13 @@ C2H_CCCLRT_TEST("cuda::make_device_buffer uses the explicit device", "[container
 
   {
     const cuda::__ensure_current_context guard{current_device};
-    auto buf = cuda::make_device_buffer<int>(explicit_device_stream, explicit_device, input);
+    const auto buf = cuda::make_device_buffer<int>(explicit_device_stream, explicit_device, input);
 
     CHECK(buf.size() == input.size());
     check_allocation_device(buf, explicit_device);
     CHECK(equal_range(buf));
 
-    auto filled = cuda::make_device_buffer<int>(explicit_device_stream, explicit_device, 5, 42);
+    const auto filled = cuda::make_device_buffer<int>(explicit_device_stream, explicit_device, 5, 42);
     CHECK(filled.size() == 5);
     check_allocation_device(filled, explicit_device);
     CHECK(equal_size_value(filled, 5, 42));
@@ -787,7 +787,7 @@ C2H_CCCLRT_TEST("cuda::make_pinned_buffer", "[container][buffer]")
 
   SECTION("size with value")
   {
-    auto buf = cuda::make_pinned_buffer<int>(stream, 5, 42);
+    const auto buf = cuda::make_pinned_buffer<int>(stream, 5, 42);
     CHECK(buf.size() == 5);
     CHECK(equal_size_value(buf, 5, 42));
   }
@@ -802,7 +802,7 @@ C2H_CCCLRT_TEST("cuda::make_pinned_buffer", "[container][buffer]")
   SECTION("iterator range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_pinned_buffer<int>(stream, input.begin(), input.end());
+    const auto buf = cuda::make_pinned_buffer<int>(stream, input.begin(), input.end());
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -810,14 +810,14 @@ C2H_CCCLRT_TEST("cuda::make_pinned_buffer", "[container][buffer]")
   SECTION("range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_pinned_buffer<int>(stream, input);
+    const auto buf = cuda::make_pinned_buffer<int>(stream, input);
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
 
   SECTION("initializer_list")
   {
-    auto buf = cuda::make_pinned_buffer<int>(stream, {1, 42, 1337, 0, 12, -1});
+    const auto buf = cuda::make_pinned_buffer<int>(stream, {1, 42, 1337, 0, 12, -1});
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -826,7 +826,7 @@ C2H_CCCLRT_TEST("cuda::make_pinned_buffer", "[container][buffer]")
   {
     const auto alignment = cuda::mr::default_cuda_malloc_alignment / 2;
     const auto env       = cuda::std::execution::prop{cuda::allocation_alignment, alignment};
-    auto buf             = cuda::make_pinned_buffer<int>(stream, {1, 42, 1337, 0, 12, -1}, env);
+    const auto buf       = cuda::make_pinned_buffer<int>(stream, {1, 42, 1337, 0, 12, -1}, env);
     CHECK(buf.size() == 6);
     CHECK(buf.alignment() == alignment);
     CHECK(cuda::allocation_alignment(buf) == alignment);
@@ -836,13 +836,13 @@ C2H_CCCLRT_TEST("cuda::make_pinned_buffer", "[container][buffer]")
   SECTION("named initializer_list")
   {
     const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_pinned_buffer<int>(stream, input);
+    const auto buf = cuda::make_pinned_buffer<int>(stream, input);
     CHECK(equal_range(buf));
   }
 
   SECTION("const rvalue initializer_list source lifetime")
   {
-    auto buf = [&] {
+    const auto buf = [&] {
       const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
       return cuda::make_pinned_buffer<int>(stream, cuda::std::move(input));
     }();
@@ -863,7 +863,7 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
     return;
   }
 
-  cuda::stream stream{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
 
   SECTION("empty")
   {
@@ -876,7 +876,7 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
 
   SECTION("size with value")
   {
-    auto buf = cuda::make_managed_buffer<int>(stream, 5, 42);
+    const auto buf = cuda::make_managed_buffer<int>(stream, 5, 42);
     CHECK(buf.size() == 5);
     CHECK(equal_size_value(buf, 5, 42));
   }
@@ -891,7 +891,7 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
   SECTION("iterator range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_managed_buffer<int>(stream, input.begin(), input.end());
+    const auto buf = cuda::make_managed_buffer<int>(stream, input.begin(), input.end());
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -899,14 +899,14 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
   SECTION("range")
   {
     cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_managed_buffer<int>(stream, input);
+    const auto buf = cuda::make_managed_buffer<int>(stream, input);
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
 
   SECTION("initializer_list")
   {
-    auto buf = cuda::make_managed_buffer<int>(stream, {1, 42, 1337, 0, 12, -1});
+    const auto buf = cuda::make_managed_buffer<int>(stream, {1, 42, 1337, 0, 12, -1});
     CHECK(buf.size() == 6);
     CHECK(equal_range(buf));
   }
@@ -915,7 +915,7 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
   {
     const auto alignment = cuda::mr::default_cuda_malloc_alignment / 2;
     const auto env       = cuda::std::execution::prop{cuda::allocation_alignment, alignment};
-    auto buf             = cuda::make_managed_buffer<int>(stream, {1, 42, 1337, 0, 12, -1}, env);
+    const auto buf       = cuda::make_managed_buffer<int>(stream, {1, 42, 1337, 0, 12, -1}, env);
     CHECK(buf.size() == 6);
     CHECK(buf.alignment() == alignment);
     CHECK(cuda::allocation_alignment(buf) == alignment);
@@ -925,13 +925,13 @@ C2H_CCCLRT_TEST("cuda::make_managed_buffer", "[container][buffer]")
   SECTION("named initializer_list")
   {
     const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
-    auto buf = cuda::make_managed_buffer<int>(stream, input);
+    const auto buf = cuda::make_managed_buffer<int>(stream, input);
     CHECK(equal_range(buf));
   }
 
   SECTION("const rvalue initializer_list source lifetime")
   {
-    auto buf = [&] {
+    const auto buf = [&] {
       const cuda::std::initializer_list<int> input{1, 42, 1337, 0, 12, -1};
       return cuda::make_managed_buffer<int>(stream, cuda::std::move(input));
     }();

@@ -214,22 +214,22 @@ std::vector<T> to_vec(cuda::buffer<T, Props...> const& buf)
 
 #define REQUIRE_APPROX_EQ(ref, out)                          \
   {                                                          \
-    auto vec_ref = detail::to_vec(ref);                      \
-    auto vec_out = detail::to_vec(out);                      \
+    auto vec_ref       = detail::to_vec(ref);                \
+    const auto vec_out = detail::to_vec(out);                \
     REQUIRE_THAT(vec_ref, Catch::Matchers::Approx(vec_out)); \
   }
 
 #define REQUIRE_APPROX_EQ_EPSILON(ref, out, eps)                          \
   {                                                                       \
-    auto vec_ref = detail::to_vec(ref);                                   \
-    auto vec_out = detail::to_vec(out);                                   \
+    auto vec_ref       = detail::to_vec(ref);                             \
+    const auto vec_out = detail::to_vec(out);                             \
     REQUIRE_THAT(vec_ref, Catch::Matchers::Approx(vec_out).epsilon(eps)); \
   }
 
 #define REQUIRE_APPROX_EQ_ABS(ref, out, abs)                             \
   {                                                                      \
-    auto vec_ref = detail::to_vec(ref);                                  \
-    auto vec_out = detail::to_vec(out);                                  \
+    auto vec_ref       = detail::to_vec(ref);                            \
+    const auto vec_out = detail::to_vec(out);                            \
     REQUIRE_THAT(vec_ref, Catch::Matchers::Approx(vec_out).margin(abs)); \
   }
 
@@ -358,8 +358,8 @@ auto BitwiseEqualsRange(const Range& range) -> CustomEqualsRangeMatcher<Range, b
 
 #define REQUIRE_EQ_WITH_NAN_MATCHING(ref, out)              \
   {                                                         \
-    auto vec_ref = detail::to_vec(ref);                     \
-    auto vec_out = detail::to_vec(out);                     \
+    auto vec_ref       = detail::to_vec(ref);               \
+    const auto vec_out = detail::to_vec(out);               \
     REQUIRE_THAT(vec_ref, detail::NaNEqualsRange(vec_out)); \
   }
 
@@ -519,7 +519,7 @@ void print_comparison(const vector_compare_result_t<T>& res, std::ostream& os)
 
   // insert dots between mismatches that are not consecutive
   size_t last_printed_idx = res.good_values.empty() ? 0 : res.good_values.back().index;
-  auto print_dots         = [&](size_t idx) {
+  const auto print_dots   = [&](size_t idx) {
     if (last_printed_idx + 1 != idx)
     {
       os << "...\n";

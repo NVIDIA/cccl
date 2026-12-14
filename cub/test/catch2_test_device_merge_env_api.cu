@@ -34,7 +34,7 @@ CUB_TEST("cub::DeviceMerge::MergeKeys accepts env with stream", "[merge][env]", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMerge::MergeKeys(
+  const auto error = cub::DeviceMerge::MergeKeys(
     keys1.begin(),
     static_cast<int>(keys1.size()),
     keys2.begin(),
@@ -69,7 +69,7 @@ CUB_TEST("cub::DeviceMerge::MergePairs accepts env with stream", "[merge][env]",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceMerge::MergePairs(
+  const auto error = cub::DeviceMerge::MergePairs(
     keys1.begin(),
     values1.begin(),
     static_cast<int>(keys1.size()),

@@ -1285,8 +1285,10 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   const int num_tiles =
     static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(lookahead_policy.tile_size())));
 
-  size_t allocation_sizes[2] = {
-    static_cast<size_t>(num_tiles) * kernel_source.lookahead_tile_state_size(), sizeof(::cuda::std::uint32_t)};
+  const size_t allocation_sizes[2] = {
+    static_cast<size_t>(num_tiles) * kernel_source.lookahead_tile_state_size(),
+    sizeof(::cuda::std::uint32_t),
+  };
   void* allocations[2] = {};
   if (const auto error =
         CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
@@ -1317,8 +1319,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
     return error;
   }
 
-  auto scan_kernel                 = kernel_source.ScanKernel();
-  [[maybe_unused]] auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const. eval.
+  auto scan_kernel                       = kernel_source.ScanKernel();
+  [[maybe_unused]] const auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const.
+                                                          // eval.
   CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
     lookahead_policy,
     1,
@@ -1334,8 +1337,10 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
 #  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
 
+  // NOLINTBEGIN(misc-const-correctness)
   int num_stages = 1;
   int smem_size  = smem_size_1_stage;
+  // NOLINTEND(misc-const-correctness)
 
   // When launched from the host, maximize the number of stages that we can fit inside the shared memory.
   NV_IF_TARGET(

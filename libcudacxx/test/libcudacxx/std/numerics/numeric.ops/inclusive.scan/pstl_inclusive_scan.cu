@@ -51,14 +51,14 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type
-    auto res = cuda::std::inclusive_scan(policy, input.begin(), input.end(), output.begin());
+    const auto res = cuda::std::inclusive_scan(policy, input.begin(), input.end(), output.begin());
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different output type
-    auto res = cuda::std::inclusive_scan(
+    const auto res = cuda::std::inclusive_scan(
       policy, cuda::counting_iterator{short{1}}, cuda::counting_iterator{short{size + 1}}, output.begin());
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));

@@ -329,7 +329,7 @@ _CCCL_HOST_API inline void __verify_device_supports_export_handle_type(
                 "Requested IPC memory handle type not supported "
                 "for the given location");
   }
-  auto __supported_handles = __device.attribute(::cuda::device_attributes::memory_pool_supported_handle_types);
+  const auto __supported_handles = __device.attribute(::cuda::device_attributes::memory_pool_supported_handle_types);
   if ((static_cast<int>(__handle_type) & __supported_handles) != static_cast<int>(__handle_type))
   {
     _CCCL_THROW(
@@ -448,7 +448,7 @@ struct memory_pool_properties
   const ::cudaError_t __error = ::cuda::__driver::__mempoolCreateNoThrow(&__cuda_pool_handle, &__pool_properties);
   if (__error != ::cudaSuccess)
   {
-    auto __device = __location.type == ::CU_MEM_LOCATION_TYPE_DEVICE ? __location.id : 0;
+    const auto __device = __location.type == ::CU_MEM_LOCATION_TYPE_DEVICE ? __location.id : 0;
     // Mempool creation failed, lets try to figure out why
     ::cuda::__verify_device_supports_stream_ordered_allocations(__location, __allocation_type);
     ::cuda::__verify_device_supports_export_handle_type(__device, __properties.allocation_handle_type, __location);

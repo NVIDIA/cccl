@@ -45,7 +45,7 @@ CUB_TEST("DeviceSegmentedReduce handles INT32_MAX segments with a non-power-of-t
   // Segment i consists of the single element i, so the expected result of segment i is i
   const auto in_it = cuda::counting_iterator{value_t{0}};
   detail::large_problem_test_helper helper(static_cast<std::size_t>(num_segments));
-  auto out_it = helper.get_flagging_output_iterator(cuda::counting_iterator{value_t{0}});
+  const auto out_it = helper.get_flagging_output_iterator(cuda::counting_iterator{value_t{0}});
 
   SECTION("fixed size segments")
   {

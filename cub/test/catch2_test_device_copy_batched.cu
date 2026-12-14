@@ -11,6 +11,7 @@
 
 #include <cuda/iterator>
 #include <cuda/std/functional>
+#include <cuda/std/type_traits>
 
 #include <algorithm>
 #include <cstddef>
@@ -163,12 +164,13 @@ try
 
   // Prepare d_range_srcs
   const offset_to_constant_it<std::uint8_t> offset_to_index_op{};
-  auto d_range_srcs = cuda::transform_iterator(cuda::counting_iterator(range_offset_t{0}), offset_to_index_op);
+  const auto d_range_srcs = cuda::transform_iterator(cuda::counting_iterator(range_offset_t{0}), offset_to_index_op);
 
   // Prepare d_range_dsts
   const offset_to_transform_it<std::uint8_t*> dst_transform_op{
-    static_cast<std::uint8_t*>(thrust::raw_pointer_cast(d_out.data()))};
-  auto d_range_dsts = cuda::transform_iterator(d_range_dst_offsets.begin(), dst_transform_op);
+    static_cast<std::uint8_t*>(thrust::raw_pointer_cast(d_out.data())),
+  };
+  const auto d_range_dsts = cuda::transform_iterator(d_range_dst_offsets.begin(), dst_transform_op);
 
   SECTION("With environment")
   {
@@ -178,8 +180,8 @@ try
     // Prepare CPU-side result for verification
     for (range_offset_t i = 0; i < num_ranges; i++)
     {
-      auto out_begin = h_out.begin() + h_dst_offsets[i];
-      auto out_end   = out_begin + h_range_sizes[i];
+      const auto out_begin = h_out.begin() + h_dst_offsets[i];
+      const auto out_end   = out_begin + h_range_sizes[i];
       std::fill(out_begin, out_end, static_cast<std::uint8_t>(i));
     }
     REQUIRE(d_out == h_out);
@@ -188,7 +190,7 @@ try
 #if TEST_LAUNCH == 0
   SECTION("With user provided memory and environment")
   {
-    auto test_copy_batched = [&](const auto& env) {
+    const auto test_copy_batched = [&](const auto& env) {
       size_t num_bytes = 0;
       auto error       = cub::DeviceCopy::Batched(
         static_cast<void*>(nullptr), num_bytes, d_range_srcs, d_range_dsts, d_range_sizes.begin(), num_ranges, env);
@@ -208,8 +210,8 @@ try
       // Prepare CPU-side result for verification
       for (range_offset_t i = 0; i < num_ranges; i++)
       {
-        auto out_begin = h_out.begin() + h_dst_offsets[i];
-        auto out_end   = out_begin + h_range_sizes[i];
+        const auto out_begin = h_out.begin() + h_dst_offsets[i];
+        const auto out_end   = out_begin + h_range_sizes[i];
         std::fill(out_begin, out_end, static_cast<std::uint8_t>(i));
       }
       REQUIRE(d_out == h_out);
@@ -238,17 +240,17 @@ try
   const byte_offset_t num_items = large_target_copy_size;
 
   // Input iterator for the items of a single range
-  auto input_data_it = cuda::counting_iterator(data_t{42});
+  const auto input_data_it = cuda::counting_iterator(data_t{42});
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(input_data_it);
+  auto check_result_helper   = detail::large_problem_test_helper(num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(input_data_it);
 
   // Run test
-  const auto num_buffers = 1;
-  auto d_buffer_srcs     = cuda::constant_iterator(input_data_it);
-  auto d_buffer_dsts     = cuda::constant_iterator(check_result_it);
-  auto d_buffer_sizes    = cuda::constant_iterator(num_items);
+  const auto num_buffers    = 1;
+  const auto d_buffer_srcs  = cuda::constant_iterator(input_data_it);
+  const auto d_buffer_dsts  = cuda::constant_iterator(check_result_it);
+  const auto d_buffer_sizes = cuda::constant_iterator(num_items);
   copy_batched(d_buffer_srcs, d_buffer_dsts, d_buffer_sizes, num_buffers);
 
   // Verify result
@@ -270,7 +272,7 @@ CUB_TEST("DeviceCopy::Batched works for non-trivial ctors", "[copy]", CUB_SMALL)
   c2h::device_vector<iterator> in_iter{in.begin(), in.begin() + 1, in.begin() + 2};
   c2h::device_vector<iterator> out_iter{out.begin(), out.begin() + 1, out.begin() + 2};
 
-  auto sizes = cuda::constant_iterator(1);
+  const auto sizes = cuda::constant_iterator(1);
 
   copy_batched(in_iter.begin(), out_iter.begin(), sizes, num_buffers);
 
@@ -298,13 +300,16 @@ try
 
   // Prepare iterator that returns empty ranges for the first num_empty_ranges
   const prepend_n_constants_op<decltype(d_range_sizes.cbegin()), range_size_t> skip_first_n_sizes_op{
-    d_range_sizes.cbegin(), range_size_t{0}, num_empty_ranges};
-  auto d_range_sizes_it_skipped =
+    d_range_sizes.cbegin(),
+    range_size_t{0},
+    num_empty_ranges,
+  };
+  const auto d_range_sizes_it_skipped =
     cuda::transform_iterator(cuda::counting_iterator(range_offset_t{0}), skip_first_n_sizes_op);
 
   // Iterator to be used to provide input data
-  auto in_it       = cuda::transform_iterator(cuda::counting_iterator(item_offset_t{42}), mod_n<item_t>{200});
-  using range_it_t = decltype(in_it);
+  const auto in_it = cuda::transform_iterator(cuda::counting_iterator(item_offset_t{42}), mod_n<item_t>{200});
+  using range_it_t = cuda::std::remove_const_t<decltype(in_it)>;
 
   // Generate the offsets into in_it from range_sizes
   c2h::device_vector<item_offset_t> d_range_offsets(num_non_empty_ranges);
@@ -312,25 +317,32 @@ try
 
   // Use the offsets to generate an iterator over the ranges, where each range is an iterator into in_it
   const offset_to_ptr_op<range_it_t> src_transform_op{in_it};
-  auto d_ranges_src_it = cuda::transform_iterator(thrust::raw_pointer_cast(d_range_offsets.data()), src_transform_op);
+  const auto d_ranges_src_it =
+    cuda::transform_iterator(thrust::raw_pointer_cast(d_range_offsets.data()), src_transform_op);
 
   // Wrap the iterator into an iterator that returns empty ranges for the first num_empty_ranges
-  const prepend_n_constants_op<decltype(d_ranges_src_it), range_it_t> src_skip_first_n_op{
-    d_ranges_src_it, in_it, num_empty_ranges};
-  auto d_ranges_src_it_skipped =
+  const prepend_n_constants_op<cuda::std::remove_const_t<decltype(d_ranges_src_it)>, range_it_t> src_skip_first_n_op{
+    d_ranges_src_it,
+    in_it,
+    num_empty_ranges,
+  };
+  const auto d_ranges_src_it_skipped =
     cuda::transform_iterator(cuda::counting_iterator(range_offset_t{0}), src_skip_first_n_op);
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_total_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(in_it);
-  using range_out_it_t     = decltype(check_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(num_total_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(in_it);
+  using range_out_it_t       = cuda::std::remove_const_t<decltype(check_result_it)>;
 
   // Helper iterator that offsets the checking output iterator by the offset for a given range
-  const offset_to_ptr_op<decltype(check_result_it)> dst_transform_op{check_result_it};
-  auto ranges_dst_it = cuda::transform_iterator(d_range_offsets.cbegin(), dst_transform_op);
-  const prepend_n_constants_op<decltype(ranges_dst_it), range_out_it_t> dst_skip_first_n_op{
-    ranges_dst_it, check_result_it, num_empty_ranges};
-  auto d_ranges_dst_it_skipped =
+  const offset_to_ptr_op<range_out_it_t> dst_transform_op{check_result_it};
+  const auto ranges_dst_it = cuda::transform_iterator(d_range_offsets.cbegin(), dst_transform_op);
+  const prepend_n_constants_op<cuda::std::remove_const_t<decltype(ranges_dst_it)>, range_out_it_t> dst_skip_first_n_op{
+    ranges_dst_it,
+    check_result_it,
+    num_empty_ranges,
+  };
+  const auto d_ranges_dst_it_skipped =
     cuda::transform_iterator(cuda::counting_iterator(range_offset_t{0}), dst_skip_first_n_op);
 
   // Invoke device-side algorithm

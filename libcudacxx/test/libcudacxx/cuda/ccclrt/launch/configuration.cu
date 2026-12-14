@@ -46,11 +46,11 @@ void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, v
 
   for (unsigned int i = 0; i < expectedConfig.numAttrs; ++i)
   {
-    auto& expectedAttr = expectedConfig.attrs[i];
+    const auto& expectedAttr = expectedConfig.attrs[i];
     unsigned int j;
     for (j = 0; j < expectedConfig.numAttrs; ++j)
     {
-      auto& actualAttr = config.attrs[j];
+      const auto& actualAttr = config.attrs[j];
       if (expectedAttr.id == actualAttr.id)
       {
         switch (expectedAttr.id)
@@ -130,7 +130,7 @@ template <bool HasCluster, typename... Dims>
 auto configuration_test(
   ::cuda::stream_ref stream, const dim3& grid_dims, const dim3& block_dims, const dim3& cluster_dims = dim3())
 {
-  auto dims              = make_test_dims<HasCluster>(grid_dims, block_dims, cluster_dims);
+  const auto dims        = make_test_dims<HasCluster>(grid_dims, block_dims, cluster_dims);
   expectedConfig         = {};
   expectedConfig.hStream = stream.get();
   if constexpr (HasCluster)
@@ -152,7 +152,7 @@ auto configuration_test(
   SECTION("Simple cooperative launch")
   {
     CUlaunchAttribute attrs[2];
-    auto config                               = cuda::make_config(dims, cuda::cooperative_launch());
+    const auto config                         = cuda::make_config(dims, cuda::cooperative_launch());
     expectedConfig.numAttrs                   = 1 + HasCluster;
     expectedConfig.attrs                      = &attrs[0];
     expectedConfig.attrs[0].id                = CU_LAUNCH_ATTRIBUTE_COOPERATIVE;
@@ -169,7 +169,7 @@ auto configuration_test(
     CUlaunchAttribute attrs[3];
     constexpr int priority = 42;
     constexpr int num_ints = 128;
-    auto config =
+    const auto config =
       cuda::make_config(dims, cuda::launch_priority(priority), cuda::dynamic_shared_memory<int[num_ints]>());
     expectedConfig.sharedMemBytes          = num_ints * sizeof(int);
     expectedConfig.numAttrs                = 1 + HasCluster;
@@ -192,7 +192,7 @@ auto configuration_test(
       int arr[13 * 1024];
     };
     CUlaunchAttribute attrs[2];
-    auto config                   = cuda::make_config(dims, cuda::dynamic_shared_memory<S>(cuda::non_portable));
+    const auto config             = cuda::make_config(dims, cuda::dynamic_shared_memory<S>(cuda::non_portable));
     expectedConfig.sharedMemBytes = sizeof(S);
     expectedConfig.numAttrs       = HasCluster;
     expectedConfig.attrs          = &attrs[0];
@@ -225,33 +225,35 @@ C2H_TEST("Launch configuration", "[launch]")
 
 C2H_TEST("Hierarchy construction in config", "[launch]")
 {
-  auto config = cuda::make_config(cuda::grid_dims<2>(), cuda::cooperative_launch());
+  const auto config = cuda::make_config(cuda::grid_dims<2>(), cuda::cooperative_launch());
   static_assert(cuda::block.count(cuda::grid, config) == 2);
 
-  auto config_larger = cuda::make_config(cuda::grid_dims<2>(), cuda::block_dims(256), cuda::cooperative_launch());
+  const auto config_larger = cuda::make_config(cuda::grid_dims<2>(), cuda::block_dims(256), cuda::cooperative_launch());
   REQUIRE(cuda::gpu_thread.count(cuda::grid, config_larger) == 512);
 
-  auto config_no_options = cuda::make_config(cuda::grid_dims(2), cuda::block_dims<128>());
+  const auto config_no_options = cuda::make_config(cuda::grid_dims(2), cuda::block_dims<128>());
   REQUIRE(cuda::gpu_thread.count(cuda::grid, config_no_options) == 256);
 
-  [[maybe_unused]] auto config_no_dims = cuda::make_config(cuda::cooperative_launch());
+  [[maybe_unused]] const auto config_no_dims = cuda::make_config(cuda::cooperative_launch());
   static_assert(
     cuda::std::is_same_v<::cuda::std::remove_cvref_t<decltype(config_no_dims.hierarchy())>, cuda::__empty_hierarchy>);
 }
 
 C2H_TEST("Configuration combine", "[launch]")
 {
-  auto grid    = cuda::grid_dims<2>;
-  auto cluster = cuda::cluster_dims<2, 2>;
-  auto block   = cuda::block_dims(256);
+  auto grid        = cuda::grid_dims<2>;
+  auto cluster     = cuda::cluster_dims<2, 2>;
+  const auto block = cuda::block_dims(256);
   SECTION("Combine with no overlap")
   {
-    auto config_part1                         = cuda::make_config(grid);
-    auto config_part2                         = cuda::make_config(block, cuda::launch_priority(2));
+    const auto config_part1 = cuda::make_config(grid);
+    const auto config_part2 = cuda::make_config(block, cuda::launch_priority(2));
+    // NOLINTBEGIN(misc-const-correctness)
     auto combined                             = config_part1.combine(config_part2);
     [[maybe_unused]] auto combined_other_way  = config_part2.combine(config_part1);
     [[maybe_unused]] auto combined_with_empty = combined.combine(cuda::make_config());
     [[maybe_unused]] auto empty_with_combined = cuda::make_config().combine(combined);
+    // NOLINTEND(misc-const-correctness)
     static_assert(
       cuda::std::is_same_v<decltype(combined), decltype(cuda::make_config(grid, block, cuda::launch_priority(2)))>);
     static_assert(cuda::std::is_same_v<decltype(combined), decltype(combined_other_way)>);
@@ -261,17 +263,18 @@ C2H_TEST("Configuration combine", "[launch]")
   }
   SECTION("Combine with overlap")
   {
-    auto config_part1 = make_config(grid, cluster, cuda::launch_priority(2));
-    auto config_part2 = make_config(cuda::cluster_dims<256>(), block, cuda::launch_priority(42));
-    auto combined     = config_part1.combine(config_part2);
+    const auto config_part1 = make_config(grid, cluster, cuda::launch_priority(2));
+    const auto config_part2 = make_config(cuda::cluster_dims<256>(), block, cuda::launch_priority(42));
+    const auto combined     = config_part1.combine(config_part2);
     REQUIRE(cuda::gpu_thread.count(cuda::grid, combined) == 2048);
     REQUIRE(cuda::std::get<0>(combined.options()).priority == 2);
 
-    auto replaced_one_option = cuda::make_config(cuda::launch_priority(3)).combine(combined);
+    const auto replaced_one_option = cuda::make_config(cuda::launch_priority(3)).combine(combined);
     REQUIRE(cuda::gpu_thread.count(cuda::grid, replaced_one_option) == 2048);
     REQUIRE(cuda::std::get<0>(replaced_one_option.options()).priority == 3);
 
-    [[maybe_unused]] auto combined_with_extra_option = combined.combine(cuda::make_config(cuda::cooperative_launch()));
+    [[maybe_unused]] const auto combined_with_extra_option =
+      combined.combine(cuda::make_config(cuda::cooperative_launch()));
     static_assert(
       cuda::std::is_same_v<decltype(combined.hierarchy()), decltype(combined_with_extra_option.hierarchy())>);
     static_assert(

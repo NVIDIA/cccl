@@ -47,8 +47,8 @@ struct sample_kernel
     const cuda::counting_iterator<cuda::std::size_t> first{0};
     const cuda::counting_iterator<cuda::std::size_t> last{n_};
 
-    auto end   = cuda::sample(first, last, out.begin(), k_, rng_);
-    written[0] = end - out.begin();
+    const auto end = cuda::sample(first, last, out.begin(), k_, rng_);
+    written[0]     = end - out.begin();
   }
 };
 
@@ -57,8 +57,8 @@ struct sample_kernel
 template <class Rng = cuda::std::philox4x64>
 std::vector<cuda::std::size_t> device_sample(cuda::std::size_t n, cuda::std::size_t k, Rng rng = Rng{})
 {
-  auto stream   = cuda::stream{cuda::device_ref{0}};
-  auto resource = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto stream = cuda::stream{cuda::device_ref{0}};
+  auto resource     = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   const auto expected = cuda::std::min(k, n);
 
@@ -131,8 +131,8 @@ template <class Rng = cuda::std::philox4x64>
 std::vector<cuda::std::size_t>
 device_sample_batch(cuda::std::size_t n, cuda::std::size_t k, cuda::std::size_t iterations, Rng rng = Rng{})
 {
-  auto stream   = cuda::stream{cuda::device_ref{0}};
-  auto resource = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto stream = cuda::stream{cuda::device_ref{0}};
+  auto resource     = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   auto out = cuda::make_buffer<cuda::std::size_t>(stream, resource, iterations * k, static_cast<cuda::std::size_t>(-1));
 
@@ -350,7 +350,7 @@ C2H_TEST("cuda::sample covers a large population uniformly", "[algorithm][sample
   const double expected = static_cast<double>(iterations) * static_cast<double>(s.k_) / static_cast<double>(s.n_);
 
   double stat = 0.0;
-  for (auto count : hits)
+  for (const auto count : hits)
   {
     const double delta = static_cast<double>(count) - expected;
     stat += (delta * delta) / expected;
@@ -409,7 +409,7 @@ C2H_TEST("cuda::sample spreads a sample across a large population", "[algorithm]
   check_sample(sample, n);
 
   int in_last_quarter = 0;
-  for (auto index : sample)
+  for (const auto index : sample)
   {
     if (index >= (n / 4) * 3)
     {

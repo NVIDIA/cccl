@@ -2569,7 +2569,7 @@ public:
     static_assert(::cuda::std::indirectly_readable<InitValueIterT>, "The deferred value must model an iterator");
     using __init_value_type = typename ::cuda::std::remove_cvref_t<decltype(init_value)>::__element_type;
 
-    auto __fut = FutureValue<__init_value_type, InitValueIterT>{::cuda::args::__unwrap(init_value)};
+    const auto __fut = FutureValue<__init_value_type, InitValueIterT>{::cuda::args::__unwrap(init_value)};
 
     return scan_impl_single_phase<ForceInclusive::Yes>(
       d_in, d_out, scan_op, detail::InputValue<__init_value_type, InitValueIterT>(__fut), num_items, env);
@@ -2677,7 +2677,7 @@ public:
     static_assert(::cuda::std::indirectly_readable<InitValueIterT>, "The deferred value must model an iterator");
     using __init_value_type = typename ::cuda::std::remove_cvref_t<decltype(init_value)>::__element_type;
 
-    auto __fut = FutureValue<__init_value_type, InitValueIterT>{::cuda::args::__unwrap(init_value)};
+    const auto __fut = FutureValue<__init_value_type, InitValueIterT>{::cuda::args::__unwrap(init_value)};
 
     return scan_impl_two_phase<ForceInclusive::Yes>(
       d_temp_storage,

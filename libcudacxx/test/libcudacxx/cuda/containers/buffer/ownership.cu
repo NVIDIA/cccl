@@ -221,7 +221,7 @@ C2H_CCCLRT_TEST("cuda::buffer release, acquire and byte conversion", "[container
       const ::cuda::std::size_t alignment = ::cuda::mr::default_cuda_malloc_alignment / 2;
       const auto env                      = ::cuda::std::execution::prop{::cuda::allocation_alignment, alignment};
 
-      auto check = [&](auto tag) {
+      const auto check = [&](auto tag) {
         using Byte = typename decltype(tag)::type;
 
         Buffer buf{stream, resource, {T(1), T(42), T(1337), T(0), T(12), T(-1)}, env};
@@ -363,8 +363,8 @@ C2H_CCCLRT_TEST("cuda::__resizable_buffer release, acquire and byte conversion",
 
     SECTION("byte conversion preserves spare capacity with every byte type")
     {
-      const auto size = GENERATE(cuda::std::size_t{0}, cuda::std::size_t{3}, cuda::std::size_t{6});
-      auto check      = [&](auto tag) {
+      const auto size  = GENERATE(cuda::std::size_t{0}, cuda::std::size_t{3}, cuda::std::size_t{6});
+      const auto check = [&](auto tag) {
         using Byte = typename decltype(tag)::type;
         Buffer buf{stream, resource, {T(1), T(42), T(1337), T(0), T(12), T(-1)}, env};
         const void* allocation = buf.data();

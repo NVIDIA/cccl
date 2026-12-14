@@ -67,7 +67,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<int>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
@@ -75,7 +75,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type, converting binary op
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy, input.begin(), input.end(), output.begin(), cuda::std::plus<long>{}, plus_two<int>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
@@ -83,7 +83,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type, converting unary op
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<long>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
@@ -91,7 +91,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type, conversion with binary op
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy, input.begin(), input.end(), output.begin(), cuda::std::plus<long>{}, plus_two<int>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
@@ -99,7 +99,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different output type
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},
@@ -112,7 +112,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different output type, converting binary op
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},
@@ -125,7 +125,7 @@ void test_inclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different output type, converting unary op
-    auto res = cuda::std::transform_inclusive_scan(
+    const auto res = cuda::std::transform_inclusive_scan(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},

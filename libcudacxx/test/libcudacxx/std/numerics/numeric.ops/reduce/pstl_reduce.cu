@@ -35,6 +35,7 @@ template <class Policy>
 void test_reduce(const Policy& policy, const thrust::device_vector<int>& data)
 {
   { // empty should not access anything
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res = cuda::std::reduce(policy, static_cast<int*>(nullptr), static_cast<int*>(nullptr));
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -43,7 +44,7 @@ void test_reduce(const Policy& policy, const thrust::device_vector<int>& data)
   }
 
   { // same type
-    decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end());
+    decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end()); // NOLINT(misc-const-correctness)
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), int>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
@@ -92,6 +93,7 @@ template <class Policy>
 void test_reduce_init(const Policy& policy, const thrust::device_vector<int>& data)
 {
   { // empty should not access anything
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res = cuda::std::reduce(policy, static_cast<int*>(nullptr), static_cast<int*>(nullptr), 42);
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -100,7 +102,7 @@ void test_reduce_init(const Policy& policy, const thrust::device_vector<int>& da
   }
 
   { // same type
-    decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end(), 42);
+    decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end(), 42); // NOLINT(misc-const-correctness)
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), int>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
@@ -110,6 +112,7 @@ void test_reduce_init(const Policy& policy, const thrust::device_vector<int>& da
   }
 
   { // convertible type
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end(), static_cast<unsigned long>(42));
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), unsigned long>);
@@ -167,6 +170,7 @@ template <class Policy>
 void test_reduce_init_fn(const Policy& policy, const thrust::device_vector<int>& data)
 {
   { // empty should not access anything
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res =
       cuda::std::reduce(policy, static_cast<int*>(nullptr), static_cast<int*>(nullptr), 42, plus_two{});
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
@@ -176,6 +180,7 @@ void test_reduce_init_fn(const Policy& policy, const thrust::device_vector<int>&
   }
 
   { // same type
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res = cuda::std::reduce(policy, data.begin(), data.end(), 42, plus_two{});
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
     static_assert(cuda::std::is_same_v<decltype(res), int>);
@@ -186,6 +191,7 @@ void test_reduce_init_fn(const Policy& policy, const thrust::device_vector<int>&
   }
 
   { // convertible type
+    // NOLINTNEXTLINE(misc-const-correctness)
     decltype(auto) res =
       cuda::std::reduce(policy, data.begin(), data.end(), static_cast<unsigned long>(42), plus_two{});
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 5)

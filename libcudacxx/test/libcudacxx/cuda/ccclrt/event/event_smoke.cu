@@ -203,7 +203,7 @@ C2H_CCCLRT_TEST("can take the difference of two timed_event objects", "[event]")
   end.sync();
   REQUIRE(end.is_done());
   REQUIRE(*i == 42);
-  auto elapsed = end - start;
+  auto elapsed = end - start; // NOLINT(misc-const-correctness)
   REQUIRE(elapsed.count() >= 0);
   STATIC_REQUIRE(::cuda::std::is_same_v<decltype(elapsed), ::cuda::std::chrono::nanoseconds>);
   stream.sync();

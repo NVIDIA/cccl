@@ -28,6 +28,7 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__mdspan/extents.h>
 #  include <cuda/std/__type_traits/is_integer.h>
+#  include <cuda/std/__type_traits/remove_const.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -185,8 +186,8 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto grid_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
-  return hierarchy_level_desc<grid_level, decltype(__translated_dims)>(__translated_dims);
+  const auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
+  return hierarchy_level_desc<grid_level, ::cuda::std::remove_const_t<decltype(__translated_dims)>>(__translated_dims);
 }
 
 /**
@@ -210,8 +211,9 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto cluster_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
-  return hierarchy_level_desc<cluster_level, decltype(__translated_dims)>(__translated_dims);
+  const auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
+  return hierarchy_level_desc<cluster_level, ::cuda::std::remove_const_t<decltype(__translated_dims)>>(
+    __translated_dims);
 }
 
 /**
@@ -235,8 +237,8 @@ template <class _Dims>
 [[nodiscard]] _CCCL_API constexpr auto block_dims(_Dims __dims) noexcept
 {
   static_assert(__detail::__dimensions_handler<_Dims>::__is_type_supported);
-  auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
-  return hierarchy_level_desc<block_level, decltype(__translated_dims)>(__translated_dims);
+  const auto __translated_dims = ::cuda::__detail::__dimensions_handler<_Dims>::__translate(__dims);
+  return hierarchy_level_desc<block_level, ::cuda::std::remove_const_t<decltype(__translated_dims)>>(__translated_dims);
 }
 _CCCL_END_NAMESPACE_CUDA
 

@@ -30,7 +30,7 @@ compute_alloc(size_t offset, const cuda::std::array<IdxT, Rank>& shape, const cu
   int64_t max_pos = static_cast<int64_t>(offset);
   for (size_t i = 0; i < Rank; ++i)
   {
-    auto delta = static_cast<ptrdiff_t>(shape[i] - 1) * strides[i];
+    const auto delta = static_cast<ptrdiff_t>(shape[i] - 1) * strides[i];
     if (delta > 0)
     {
       max_pos += delta;

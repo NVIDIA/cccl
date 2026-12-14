@@ -65,7 +65,7 @@ TEMPLATE_TEST_CASE_METHOD(
       ++expected.move_count;
       CHECK(this->counts == expected);
 
-      auto mr2 = mr;
+      const auto mr2 = mr;
       expected.new_count += is_big;
       ++expected.copy_count;
       ++expected.object_count;
@@ -75,7 +75,7 @@ TEMPLATE_TEST_CASE_METHOD(
       expected.equal_to_count += 2;
       CHECK(this->counts == expected);
 
-      auto mr3 = std::move(mr);
+      const auto mr3 = std::move(mr);
       expected.move_count += !is_big; // for big resources, move is a pointer swap
       CHECK(this->counts == expected);
       CHECK((mr2 == mr3));
@@ -297,11 +297,11 @@ TEMPLATE_TEST_CASE_METHOD(
       CHECK(data.has_value());
       CHECK(data.value() == 42);
 
-      auto host = try_get_property(mr2, extra_property{});
+      auto host = try_get_property(mr2, extra_property{}); // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(host), bool>);
       CHECK(host);
 
-      auto unused = try_get_property(mr2, unused_property{});
+      auto unused = try_get_property(mr2, unused_property{}); // NOLINT(misc-const-correctness)
       static_assert(cuda::std::is_same_v<decltype(unused), bool>);
       CHECK(!unused);
     }

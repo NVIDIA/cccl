@@ -333,7 +333,7 @@ private:
    */
   _CCCL_DEVICE_API _CCCL_FORCEINLINE PackedCounter Upsweep()
   {
-    auto& smem_raking_ptr = temp_storage.aliasable.raking_grid[linear_tid];
+    const auto& smem_raking_ptr = temp_storage.aliasable.raking_grid[linear_tid];
     if constexpr (MemoizeOuterScan)
     {
       // Copy data into registers

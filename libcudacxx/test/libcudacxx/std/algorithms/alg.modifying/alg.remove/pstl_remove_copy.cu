@@ -56,8 +56,8 @@ void test_remove_copy(const Policy& policy,
     CHECK(res == nullptr);
   }
 
-  auto mid_in  = cuda::std::next(input.begin(), 43);
-  auto mid_out = cuda::std::next(output.begin(), 42);
+  const auto mid_in  = cuda::std::next(input.begin(), 43);
+  const auto mid_out = cuda::std::next(output.begin(), 42);
 
   cuda::std::fill(policy, output.begin(), output.end(), 0);
   { // contiguous iterator

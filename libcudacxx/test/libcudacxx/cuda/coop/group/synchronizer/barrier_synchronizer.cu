@@ -56,6 +56,7 @@ __device__ void test_synchronizer_instance(
 {
   const auto& hierarchy = parent_group.hierarchy();
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto synchronizer_instance = synchronizer.make_instance(cuda::gpu_thread, parent_group, mapping_result);
 
   using SynchronizerInstance = decltype(synchronizer_instance);

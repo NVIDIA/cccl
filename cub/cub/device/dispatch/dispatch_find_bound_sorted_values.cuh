@@ -162,7 +162,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   auto* range_beg_offsets = static_cast<Offset*>(allocations[0]);
 
-  auto partition_comp = Mode::make_partition_comp(comp);
+  const auto partition_comp = Mode::make_partition_comp(comp);
 
   int max_dim_x;
   if (const auto error = CubDebug(launcher_factory.MaxGridDimX(max_dim_x)))

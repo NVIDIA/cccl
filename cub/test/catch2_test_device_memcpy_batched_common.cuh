@@ -69,7 +69,7 @@ auto get_shuffled_buffer_offsets(const c2h::device_vector<BufferSizeT>& buffer_s
 
   c2h::device_vector<ByteOffsetT> permuted_offsets(num_buffers);
   // TODO(opavlyk): using cuda::make_permutation_iterator cause build break
-  auto permuted_buffer_sizes_it = thrust::make_permutation_iterator(buffer_sizes.begin(), pmt_idxs.begin());
+  const auto permuted_buffer_sizes_it = thrust::make_permutation_iterator(buffer_sizes.begin(), pmt_idxs.begin());
   thrust::exclusive_scan(permuted_buffer_sizes_it, permuted_buffer_sizes_it + num_buffers, permuted_offsets.begin());
 
   c2h::device_vector<BufferOffsetT> scatter_idxs(num_buffers);

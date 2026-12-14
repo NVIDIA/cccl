@@ -122,14 +122,14 @@ C2H_TEST("Dynamic shared memory preserves the function limit", "[launch]")
     SKIP("per-launch shared memory mode requires a CUDA 13.2 driver");
   }
 
-  cuda::device_ref device = cuda::devices[0];
-  cuda::stream stream{device};
+  const cuda::device_ref device = cuda::devices[0];
+  const cuda::stream stream{device};
   REQUIRE_CUDART(cudaFuncSetAttribute(shared_memory_mode_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, 0));
 
-  auto dims = cuda::make_hierarchy(cuda::block_dims<1>(), cuda::grid_dims<1>());
+  const auto dims = cuda::make_hierarchy(cuda::block_dims<1>(), cuda::grid_dims<1>());
   SECTION("Portable shared memory")
   {
-    auto config = cuda::make_config(dims, cuda::dynamic_shared_memory<int[128]>());
+    const auto config = cuda::make_config(dims, cuda::dynamic_shared_memory<int[128]>());
     cuda::launch(stream, config, shared_memory_mode_kernel);
   }
   SECTION("Non-portable shared memory")
@@ -141,7 +141,7 @@ C2H_TEST("Dynamic shared memory preserves the function limit", "[launch]")
     {
       SKIP("device does not support the requested non-portable shared memory size");
     }
-    auto config = cuda::make_config(dims, cuda::dynamic_shared_memory<int[num_ints]>(cuda::non_portable));
+    const auto config = cuda::make_config(dims, cuda::dynamic_shared_memory<int[num_ints]>(cuda::non_portable));
     cuda::launch(stream, config, shared_memory_mode_kernel);
   }
   stream.sync();

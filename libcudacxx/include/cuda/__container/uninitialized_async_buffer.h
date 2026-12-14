@@ -308,7 +308,7 @@ public:
     // TODO should we make sure we move the mr only once by moving it to the if
     // above? It won't work for 0 count buffers, so we would probably need a
     // separate bool to track it
-    auto __tmp_mr = ::cuda::std::move(__mr_);
+    const auto __tmp_mr = ::cuda::std::move(__mr_);
   }
 
   //! @brief Destroys an \c __uninitialized_async_buffer, deallocates the buffer

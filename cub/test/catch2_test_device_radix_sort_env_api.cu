@@ -103,7 +103,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs env-based API", "[radix_sort][env]", C
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairs(
+  const auto error = cub::DeviceRadixSort::SortPairs(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -139,7 +139,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending env-based API", "[radix_sort
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceRadixSort::SortPairsDescending(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -173,7 +173,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys env-based API", "[radix_sort][env]", CU
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeys(
+  const auto error = cub::DeviceRadixSort::SortKeys(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), 0, sizeof(int) * 8, stream_ref);
 
   if (error != cudaSuccess)
@@ -200,7 +200,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DoubleBuffer env-based API", "[radix_so
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DeviceRadixSort::SortKeys(d_keys, static_cast<int>(keys_buf0.size()), 0, sizeof(int) * 8, stream_ref);
 
   if (error != cudaSuccess)
@@ -213,7 +213,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DoubleBuffer env-based API", "[radix_so
   // example-end radix-sort-keys-db-env
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -226,7 +226,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending env-based API", "[radix_sort]
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), 0, sizeof(int) * 8, stream_ref);
 
   if (error != cudaSuccess)
@@ -253,7 +253,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DoubleBuffer env-based API", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     d_keys, static_cast<int>(keys_buf0.size()), 0, sizeof(int) * 8, stream_ref);
 
   if (error != cudaSuccess)
@@ -266,7 +266,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DoubleBuffer env-based API", 
   // example-end radix-sort-keys-descending-db-env
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -281,7 +281,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs decomposer with bits env-based API", "
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairs(
+  const auto error = cub::DeviceRadixSort::SortPairs(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -316,7 +316,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs decomposer env-based API", "[radix_sor
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairs(
+  const auto error = cub::DeviceRadixSort::SortPairs(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -352,7 +352,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs DoubleBuffer decomposer env-based API"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairs(
+  const auto error = cub::DeviceRadixSort::SortPairs(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}, stream_ref);
   if (error != cudaSuccess)
   {
@@ -362,10 +362,10 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs DoubleBuffer decomposer env-based API"
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const thrust::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const thrust::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -386,7 +386,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs DoubleBuffer decomposer with bits env-
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairs(
+  const auto error = cub::DeviceRadixSort::SortPairs(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}, 0, sizeof(int) * 8, stream_ref);
   if (error != cudaSuccess)
   {
@@ -396,10 +396,10 @@ CUB_TEST("cub::DeviceRadixSort::SortPairs DoubleBuffer decomposer with bits env-
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const thrust::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const thrust::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -413,7 +413,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys decomposer+bits env-based API", "[radix
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeys(
+  const auto error = cub::DeviceRadixSort::SortKeys(
     keys_in.data().get(),
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
@@ -439,7 +439,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys decomposer env-based API", "[radix_sort
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeys(
+  const auto error = cub::DeviceRadixSort::SortKeys(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), keys_decomposer_t{}, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
@@ -461,7 +461,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DB decomposer env-based API", "[radix_s
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DeviceRadixSort::SortKeys(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
@@ -469,7 +469,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DB decomposer env-based API", "[radix_s
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -484,7 +484,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DB decomposer+bits env-based API", "[ra
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeys(
+  const auto error = cub::DeviceRadixSort::SortKeys(
     d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, sizeof(int) * 8, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
@@ -492,7 +492,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeys DB decomposer+bits env-based API", "[ra
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -505,7 +505,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending decomposer+bits env-based API
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     keys_in.data().get(),
     keys_out.data().get(),
     static_cast<int>(keys_in.size()),
@@ -531,7 +531,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending decomposer env-based API", "[
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), keys_decomposer_t{}, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
@@ -553,7 +553,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DB decomposer env-based API",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
@@ -561,7 +561,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DB decomposer env-based API",
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -576,7 +576,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DB decomposer+bits env-based 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceRadixSort::SortKeysDescending(
     d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, sizeof(int) * 8, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
@@ -584,7 +584,7 @@ CUB_TEST("cub::DeviceRadixSort::SortKeysDescending DB decomposer+bits env-based 
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -599,7 +599,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending decomposer+bits env-based AP
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceRadixSort::SortPairsDescending(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -631,7 +631,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending decomposer env-based API", "
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceRadixSort::SortPairsDescending(
     keys_in.data().get(),
     keys_out.data().get(),
     values_in.data().get(),
@@ -664,7 +664,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending DB decomposer env-based API"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceRadixSort::SortPairsDescending(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
@@ -673,8 +673,8 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending DB decomposer env-based API"
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }
@@ -693,7 +693,7 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending DB decomposer+bits env-based
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceRadixSort::SortPairsDescending(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, sizeof(int) * 8, stream_ref);
 
   const thrust::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
@@ -702,8 +702,8 @@ CUB_TEST("cub::DeviceRadixSort::SortPairsDescending DB decomposer+bits env-based
   stream.sync();
 
   REQUIRE(error == cudaSuccess);
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }

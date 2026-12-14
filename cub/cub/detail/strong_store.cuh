@@ -27,7 +27,7 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(uint4* ptr, uint4 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(uint4* ptr, uint4 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.relaxed.gpu.v4.u32 [%0], {%1, %2, %3, %4};"
                :
@@ -35,12 +35,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(uint4* ptr, uint4 val)
                : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(ulonglong2* ptr, ulonglong2 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(ulonglong2* ptr, ulonglong2 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.relaxed.gpu.v2.u64 [%0], {%1, %2};" : : "l"(ptr), "l"(val.x), "l"(val.y) : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(ushort4* ptr, ushort4 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(ushort4* ptr, ushort4 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.relaxed.gpu.v4.u16 [%0], {%1, %2, %3, %4};"
                :
@@ -48,30 +48,30 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(ushort4* ptr, ushort4 val)
                : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(uint2* ptr, uint2 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(uint2* ptr, uint2 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.relaxed.gpu.v2.u32 [%0], {%1, %2};" : : "l"(ptr), "r"(val.x), "r"(val.y) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(unsigned long long* ptr, unsigned long long val)
 {
   asm volatile("st.relaxed.gpu.u64 [%0], %1;" : : "l"(ptr), "l"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(unsigned int* ptr, unsigned int val)
 {
   asm volatile("st.relaxed.gpu.u32 [%0], %1;" : : "l"(ptr), "r"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(unsigned short* ptr, unsigned short val)
 {
   asm volatile("st.relaxed.gpu.u16 [%0], %1;" : : "l"(ptr), "h"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(unsigned char* ptr, unsigned char val)
 {
   asm volatile(
@@ -85,7 +85,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_relaxed(unsigned char* ptr, unsign
     : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(uint4* ptr, uint4 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(uint4* ptr, uint4 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.release.gpu.v4.u32 [%0], {%1, %2, %3, %4};"
                :
@@ -93,12 +93,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(uint4* ptr, uint4 val)
                : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(ulonglong2* ptr, ulonglong2 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(ulonglong2* ptr, ulonglong2 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.release.gpu.v2.u64 [%0], {%1, %2};" : : "l"(ptr), "l"(val.x), "l"(val.y) : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(ushort4* ptr, ushort4 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(ushort4* ptr, ushort4 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.release.gpu.v4.u16 [%0], {%1, %2, %3, %4};"
                :
@@ -106,30 +106,30 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(ushort4* ptr, ushort4 val)
                : "memory");
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(uint2* ptr, uint2 val)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(uint2* ptr, uint2 val) // NOLINT(misc-const-correctness)
 {
   asm volatile("st.release.gpu.v2.u32 [%0], {%1, %2};" : : "l"(ptr), "r"(val.x), "r"(val.y) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(unsigned long long* ptr, unsigned long long val)
 {
   asm volatile("st.release.gpu.u64 [%0], %1;" : : "l"(ptr), "l"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(unsigned int* ptr, unsigned int val)
 {
   asm volatile("st.release.gpu.u32 [%0], %1;" : : "l"(ptr), "r"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(unsigned short* ptr, unsigned short val)
 {
   asm volatile("st.release.gpu.u16 [%0], %1;" : : "l"(ptr), "h"(val) : "memory");
 }
 
-// NOLINTNEXTLINE(readability-non-const-parameter)
+// NOLINTNEXTLINE(readability-non-const-parameter, misc-const-correctness)
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void store_release(unsigned char* ptr, unsigned char val)
 {
   asm volatile(

@@ -207,7 +207,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     const auto grid_size = ::cuda::ceil_div(static_cast<int>(num_segments_per_invocation), segments_per_block);
 
-    auto launcher = launcher_factory(grid_size, block_size, 0, stream);
+    const auto launcher = launcher_factory(grid_size, block_size, 0, stream);
 
     // Cast is safe, since OffsetT is integral with sizeof(OffsetT) >= 4, and num_segments_per_invocation
     // fits in int32_t by construction

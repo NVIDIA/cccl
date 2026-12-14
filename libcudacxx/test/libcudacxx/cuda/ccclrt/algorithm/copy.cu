@@ -152,16 +152,16 @@ C2H_CCCLRT_TEST("copy_bytes uses the stream device when current device differs",
   }
 
 #if _CCCL_CTK_AT_LEAST(13, 0)
-  cuda::device_ref current_device{0};
-  cuda::device_ref explicit_device{1};
+  const cuda::device_ref current_device{0};
+  const cuda::device_ref explicit_device{1};
   if (!explicit_device.attribute(cuda::device_attributes::memory_pools_supported))
   {
     return;
   }
 
-  cuda::stream stream{explicit_device};
+  const cuda::stream stream{explicit_device};
 
-  int expected = get_expected_value(fill_byte);
+  const int expected = get_expected_value(fill_byte);
   int result{};
 
   {
@@ -174,17 +174,17 @@ C2H_CCCLRT_TEST("copy_bytes uses the stream device when current device differs",
     host_dst.get_unsynchronized(0) = 0;
 
     {
-      cuda::__ensure_current_context guard(explicit_device);
+      const cuda::__ensure_current_context guard(explicit_device);
       cuda::copy_bytes(stream, host_src, src);
     }
 
     {
-      cuda::__ensure_current_context guard(current_device);
+      const cuda::__ensure_current_context guard(current_device);
       cuda::copy_bytes(stream, src, dst);
     }
 
     {
-      cuda::__ensure_current_context guard(explicit_device);
+      const cuda::__ensure_current_context guard(explicit_device);
       cuda::copy_bytes(stream, dst, host_dst);
     }
 
@@ -206,7 +206,7 @@ C2H_CCCLRT_TEST("copy_bytes can copy between peer device buffers", "[algorithm][
   }
 
   const cuda::device_ref source_device{0};
-  auto peers = source_device.peers();
+  const auto peers = source_device.peers();
   // This test exercises direct peer memory access; non-peer topologies have no legal device-to-device path to cover.
   if (peers.empty())
   {
@@ -309,16 +309,16 @@ C2H_CCCLRT_TEST("Mdspan copy", "[algorithm]")
 
   SECTION("Different extents")
   {
-    auto static_extents = cuda::std::extents<size_t, 3, 4>();
+    const auto static_extents = cuda::std::extents<size_t, 3, 4>();
     test_mdspan_copy_bytes(stream, static_extents, static_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, static_extents);
 
-    auto dynamic_extents = cuda::std::dims<2>(3, 4);
+    const auto dynamic_extents = cuda::std::dims<2>(3, 4);
     test_mdspan_copy_bytes(stream, dynamic_extents, dynamic_extents);
     test_mdspan_copy_bytes(stream, static_extents, dynamic_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, dynamic_extents);
 
-    auto mixed_extents = cuda::std::extents<int, cuda::std::dynamic_extent, 4>(3);
+    const auto mixed_extents = cuda::std::extents<int, cuda::std::dynamic_extent, 4>(3);
     test_mdspan_copy_bytes(stream, dynamic_extents, mixed_extents);
     test_mdspan_copy_bytes(stream, mixed_extents, static_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, mixed_extents, static_extents);

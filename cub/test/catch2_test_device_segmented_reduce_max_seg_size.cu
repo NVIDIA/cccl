@@ -44,7 +44,7 @@ CUB_TEST("Device segmented reduce works with dynamic max segment sizes",
 
   cuda::compute_capability cc{};
   REQUIRE(cudaSuccess == cub::detail::ptx_compute_cap(cc));
-  auto full_policy = cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}(cc);
+  const auto full_policy = cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}(cc);
 
   const int small_segment_size  = full_policy.small_reduce.items_per_tile();
   const int medium_segment_size = full_policy.medium_reduce.items_per_tile();

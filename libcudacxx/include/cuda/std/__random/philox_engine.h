@@ -264,7 +264,7 @@ public:
   _CCCL_HOST_DEVICE_API constexpr void discard(unsigned long long __z) noexcept
   {
     // Advance __j_ until we are at n - 1
-    auto __advance = ::cuda::std::min(__z, static_cast<unsigned long long>(word_count - 1 - __j_));
+    const auto __advance = ::cuda::std::min(__z, static_cast<unsigned long long>(word_count - 1 - __j_));
     __j_ += static_cast<size_t>(__advance);
     __z -= __advance;
 
@@ -499,7 +499,7 @@ private:
     if constexpr (word_size == 32 || word_size == 64)
     {
       using _Up       = __make_nbit_uint_t<word_size>;
-      auto __hi       = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
+      const auto __hi = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
       const auto __lo = (__a * __b) & max();
       return pair{__hi, __lo};
     }

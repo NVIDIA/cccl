@@ -108,7 +108,7 @@ squadDispatch(SpecialRegisters sr, const SquadDesc (&squads)[NumSquads], F f, in
   if (NumSquads == 1)
   {
     // Leaf
-    SquadDesc squad = squads[0];
+    const SquadDesc squad = squads[0];
 
     if (static_cast<unsigned>(warpIdxStart) <= sr.warpIdx
         && sr.warpIdx < static_cast<unsigned>(warpIdxStart + squad.warpCount()))

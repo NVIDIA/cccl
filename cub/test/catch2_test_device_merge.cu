@@ -315,7 +315,7 @@ CUB_TEST("DeviceMerge::MergePairs iterators", "[merge][device]", CUB_SMALL)
   const auto larger_size  = std::max(size1, size2);
   const auto smaller_size = std::min(size1, size2);
 
-  auto test = [&](auto key1_it, auto value1_it, auto key2_it, auto value2_it) {
+  const auto test = [&](auto key1_it, auto value1_it, auto key2_it, auto value2_it) {
     // compute CUB result
     c2h::device_vector<key_t> result_keys_d(size1 + size2);
     c2h::device_vector<value_t> result_values_d(size1 + size2);
@@ -350,8 +350,8 @@ CUB_TEST("DeviceMerge::MergePairs iterators", "[merge][device]", CUB_SMALL)
     }
   };
 
-  auto key_it   = cuda::counting_iterator<key_t>{};
-  auto value_it = cuda::counting_iterator<key_t>{values_start};
+  const auto key_it   = cuda::counting_iterator<key_t>{};
+  const auto value_it = cuda::counting_iterator<key_t>{values_start};
 
   c2h::device_vector<key_t> keys_vec(larger_size);
   thrust::sequence(keys_vec.begin(), keys_vec.end());

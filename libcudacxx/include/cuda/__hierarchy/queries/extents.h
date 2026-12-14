@@ -270,8 +270,8 @@ struct __extents_query<warp_level, _Level>
   template <class _Tp, class _Hierarchy>
   [[nodiscard]] _CCCL_API static constexpr auto __call(const _Hierarchy& __hier) noexcept
   {
-    auto __block_exts = __extents_query<thread_level, block_level>::template __call<_Tp>(__hier);
-    using _BlockExts  = decltype(__block_exts);
+    const auto __block_exts = __extents_query<thread_level, block_level>::template __call<_Tp>(__hier);
+    using _BlockExts        = decltype(__block_exts);
 
     if constexpr (_BlockExts::rank_dynamic() == 0)
     {

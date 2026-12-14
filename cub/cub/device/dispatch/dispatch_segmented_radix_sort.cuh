@@ -778,7 +778,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_passes(
   // Number of radix sort invocations until all segments have been processed
   const auto num_invocations = ::cuda::ceil_div(num_segments, max_num_segments_per_invocation);
 
-  auto invoke_pass =
+  const auto invoke_pass =
     [&](const KeyT* d_keys_in,
         KeyT* d_keys_out,
         const ValueT* d_values_in,
@@ -932,7 +932,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   static_assert(segmented_radix_sort_policy_selector<policy_selector_t>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-  auto kernel_source = DeviceSegmentedRadixSortKernelSource<
+  const auto kernel_source = DeviceSegmentedRadixSortKernelSource<
     policy_selector_t,
     Order,
     KeyT,
@@ -941,7 +941,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     EndOffsetIteratorT,
     SegmentSizeT,
     DecomposerT>{};
-  auto launcher_factory = KernelLauncherFactory{};
+  const auto launcher_factory = KernelLauncherFactory{};
 
   if (num_items == 0 || num_segments == 0 || (begin_bit == end_bit && is_overwrite_okay))
   {

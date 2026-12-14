@@ -36,14 +36,14 @@
 CUB_TEST("cub::DeviceScan::ExclusiveScan accepts run_to_run determinism requirements", "[scan][env]", CUB_SMALL)
 {
   // example-begin exclusive-scan-env-determinism
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<int>{0, 1, 2, 3};
-  auto output = thrust::device_vector<int>(4);
-  auto init   = 0;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<int>{0, 1, 2, 3};
+  auto output     = thrust::device_vector<int>(4);
+  const auto init = 0;
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceScan::ExclusiveScan(input.begin(), output.begin(), op, init, input.size(), env);
+  const auto error = cub::DeviceScan::ExclusiveScan(input.begin(), output.begin(), op, init, input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::ExclusiveScan failed with status: " << error << '\n';
@@ -59,17 +59,17 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan accepts run_to_run determinism requirem
 CUB_TEST("cub::DeviceScan::ExclusiveScan accepts stream and not_guaranteed determinism", "[scan][env]", CUB_SMALL)
 {
   // example-begin exclusive-scan-env-stream
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
-  auto output = thrust::device_vector<float>(4);
-  auto init   = 1.0f;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<float>{0.0f, 1.0f, 2.0f, 3.0f};
+  auto output     = thrust::device_vector<float>(4);
+  const auto init = 1.0f;
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
-  auto env     = cuda::std::execution::env{stream_ref, req_env};
+  const auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env     = cuda::std::execution::env{stream_ref, req_env};
 
-  auto error = cub::DeviceScan::ExclusiveScan(input.begin(), output.begin(), op, init, input.size(), env);
+  const auto error = cub::DeviceScan::ExclusiveScan(input.begin(), output.begin(), op, init, input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::ExclusiveScan failed with status: " << error << '\n';
@@ -89,9 +89,9 @@ CUB_TEST("cub::DeviceScan::ExclusiveSum accepts run_to_run determinism requireme
   auto input  = thrust::device_vector<int>{0, 1, 2, 3};
   auto output = thrust::device_vector<int>(4);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::ExclusiveSum failed with status: " << error << '\n';
@@ -112,10 +112,10 @@ CUB_TEST("cub::DeviceScan::ExclusiveSum accepts stream and not_guaranteed determ
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
-  auto env     = cuda::std::execution::env{stream_ref, req_env};
+  const auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env     = cuda::std::execution::env{stream_ref, req_env};
 
-  auto error = cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::ExclusiveSum failed with status: " << error << '\n';
@@ -135,9 +135,9 @@ CUB_TEST("cub::DeviceScan::InclusiveSum accepts run_to_run determinism requireme
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceScan::InclusiveSum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceScan::InclusiveSum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveSum failed with status: " << error << '\n';
@@ -158,10 +158,10 @@ CUB_TEST("cub::DeviceScan::InclusiveSum accepts stream and not_guaranteed determ
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
-  auto env     = cuda::std::execution::env{stream_ref, req_env};
+  const auto req_env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env     = cuda::std::execution::env{stream_ref, req_env};
 
-  auto error = cub::DeviceScan::InclusiveSum(input.begin(), output.begin(), input.size(), env);
+  const auto error = cub::DeviceScan::InclusiveSum(input.begin(), output.begin(), input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveSum failed with status: " << error << '\n';
@@ -181,12 +181,12 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts environment", 
   auto input  = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto output = thrust::device_vector<int>(7);
 
-  auto init_value_vec = thrust::device_vector<int>{5};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = thrust::device_vector<int>{5};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error =
+  const auto error =
     cub::DeviceScan::ExclusiveScan(input.begin(), output.begin(), cuda::std::plus{}, future_init, input.size(), env);
   if (error != cudaSuccess)
   {
@@ -206,13 +206,13 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts stream environ
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
 
-  auto init_value_vec = thrust::device_vector<int>{10};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = thrust::device_vector<int>{10};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::ExclusiveScan(
+  const auto error = cub::DeviceScan::ExclusiveScan(
     input.begin(), output.begin(), cuda::std::plus{}, future_init, input.size(), stream_ref);
   if (error != cudaSuccess)
   {
@@ -230,11 +230,11 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts stream environ
 CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-env
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<int>{1, 2, 3, 4};
-  auto output = thrust::device_vector<int>(4);
+  const auto op = cuda::std::plus{};
+  auto input    = thrust::device_vector<int>{1, 2, 3, 4};
+  auto output   = thrust::device_vector<int>(4);
 
-  auto error = cub::DeviceScan::InclusiveScan(input.begin(), output.begin(), op, input.size());
+  const auto error = cub::DeviceScan::InclusiveScan(input.begin(), output.begin(), op, input.size());
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveScan failed with status: " << error << '\n';
@@ -250,14 +250,14 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CU
 CUB_TEST("cub::DeviceScan::InclusiveScan accepts stream environment", "[scan][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-env-stream
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
-  auto output = thrust::device_vector<float>(4);
+  const auto op = cuda::std::plus{};
+  auto input    = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
+  auto output   = thrust::device_vector<float>(4);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::InclusiveScan(input.begin(), output.begin(), op, input.size(), stream_ref);
+  const auto error = cub::DeviceScan::InclusiveScan(input.begin(), output.begin(), op, input.size(), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveScan failed with status: " << error << '\n';
@@ -274,12 +274,12 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts stream environment", "[scan][en
 CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-init-env
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<int>{1, 2, 3, 4};
-  auto output = thrust::device_vector<int>(4);
-  auto init   = 10;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<int>{1, 2, 3, 4};
+  auto output     = thrust::device_vector<int>(4);
+  const auto init = 10;
 
-  auto error = cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, init, input.size());
+  const auto error = cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, init, input.size());
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveScanInit failed with status: " << error << '\n';
@@ -295,16 +295,17 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]"
 CUB_TEST("cub::DeviceScan::InclusiveScanInit with args::deferred accepts environment", "[scan][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-future-init-env
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<int>{1, 2, 3, 4};
-  auto output = thrust::device_vector<int>(4);
+  const auto op = cuda::std::plus{};
+  auto input    = thrust::device_vector<int>{1, 2, 3, 4};
+  auto output   = thrust::device_vector<int>(4);
 
-  auto init_value_vec = thrust::device_vector<int>{10};
-  auto future_init    = cuda::args::deferred(init_value_vec.begin());
+  auto init_value_vec    = thrust::device_vector<int>{10};
+  const auto future_init = cuda::args::deferred(init_value_vec.begin());
 
-  auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto env = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
-  auto error = cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, future_init, input.size(), env);
+  const auto error =
+    cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, future_init, input.size(), env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveScanInit (FutureValue) failed with status: " << error << '\n';
@@ -320,15 +321,16 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit with args::deferred accepts environ
 CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts stream environment", "[scan][env]", CUB_SMALL)
 {
   // example-begin inclusive-scan-init-env-stream
-  auto op     = cuda::std::plus{};
-  auto input  = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
-  auto output = thrust::device_vector<float>(4);
-  auto init   = 10.0f;
+  const auto op   = cuda::std::plus{};
+  auto input      = thrust::device_vector<float>{1.0f, 2.0f, 3.0f, 4.0f};
+  auto output     = thrust::device_vector<float>(4);
+  const auto init = 10.0f;
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, init, input.size(), stream_ref);
+  const auto error =
+    cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), op, init, input.size(), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveScanInit failed with status: " << error << '\n';
@@ -350,7 +352,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveSum in-place accepts stream", "[scan][env]",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::ExclusiveSum(data.begin(), static_cast<int>(data.size()), stream_ref);
+  const auto error = cub::DeviceScan::ExclusiveSum(data.begin(), static_cast<int>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::ExclusiveSum in-place failed with status: " << error << '\n';
@@ -372,7 +374,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan in-place accepts stream", "[scan][env]"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DeviceScan::ExclusiveScan(data.begin(), cuda::std::plus{}, 42, static_cast<int>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
@@ -392,13 +394,13 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue in-place accepts strea
   // example-begin exclusive-scan-future-inplace-env
   auto data = thrust::device_vector<int>{1, 2, 3, 4};
 
-  auto init_value_vec = thrust::device_vector<int>{10};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = thrust::device_vector<int>{10};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::ExclusiveScan(
+  const auto error = cub::DeviceScan::ExclusiveScan(
     data.begin(), cuda::std::plus{}, future_init, static_cast<int>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
@@ -421,7 +423,7 @@ CUB_TEST("cub::DeviceScan::InclusiveSum in-place accepts stream", "[scan][env]",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceScan::InclusiveSum(data.begin(), static_cast<int>(data.size()), stream_ref);
+  const auto error = cub::DeviceScan::InclusiveSum(data.begin(), static_cast<int>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceScan::InclusiveSum in-place failed with status: " << error << '\n';
@@ -443,7 +445,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScan in-place accepts stream", "[scan][env]"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error =
+  const auto error =
     cub::DeviceScan::InclusiveScan(data.begin(), cuda::std::plus{}, static_cast<int>(data.size()), stream_ref);
   if (error != cudaSuccess)
   {

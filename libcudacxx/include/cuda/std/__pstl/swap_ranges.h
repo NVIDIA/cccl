@@ -37,6 +37,7 @@
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__type_traits/is_execution_policy.h>
 #  include <cuda/std/__type_traits/is_swappable.h>
+#  include <cuda/std/__type_traits/remove_const.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/__utility/swap.h>
 #  include <cuda/std/tuple>
@@ -84,10 +85,11 @@ _CCCL_HOST_API _InputIterator2 swap_ranges(
 {
   // We can optimize to using DeviceTransform if neither of the iterators specializes `iter_swap` and there is a
   // transform dispatch
-  [[maybe_unused]] auto __transform_dispatch =
+  [[maybe_unused]] const auto __transform_dispatch =
     ::cuda::std::execution::__pstl_select_dispatch<::cuda::std::execution::__pstl_algorithm::__transform, _Policy>();
   if constexpr (!::cuda::std::__iter_swap::__unqualified_iter_swap<_InputIterator1, _InputIterator2>
-                && ::cuda::std::execution::__pstl_can_dispatch<decltype(__transform_dispatch)>)
+                && ::cuda::std::execution::__pstl_can_dispatch<
+                  ::cuda::std::remove_const_t<decltype(__transform_dispatch)>>)
   {
     _CCCL_NVTX_RANGE_SCOPE("cuda::std::swap_ranges");
 

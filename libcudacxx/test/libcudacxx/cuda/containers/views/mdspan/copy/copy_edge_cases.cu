@@ -41,8 +41,8 @@ TEST_CASE("copy d2d single element different types", "[copy][d2d][0d][mixed_type
 {
   thrust::device_vector<float> d_src(1, 42.5f);
   thrust::device_vector<double> d_dst(1, 0.0);
-  auto* src_ptr = thrust::raw_pointer_cast(d_src.data());
-  auto* dst_ptr = thrust::raw_pointer_cast(d_dst.data());
+  const auto* src_ptr = thrust::raw_pointer_cast(d_src.data());
+  auto* dst_ptr       = thrust::raw_pointer_cast(d_dst.data());
 
   SECTION("rank 0")
   {

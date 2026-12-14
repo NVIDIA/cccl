@@ -323,7 +323,7 @@ C2H_CCCLRT_TEST("shared_managed_memory_pool satisfies resource_with", "[memory_r
   test::skip_if_unsupported_memory_pool<cuda::shared_managed_memory_pool>();
 
   cuda::shared_managed_memory_pool pool{};
-  cuda::mr::resource_ref<cuda::mr::device_accessible, cuda::mr::host_accessible> ref = pool;
+  const cuda::mr::resource_ref<cuda::mr::device_accessible, cuda::mr::host_accessible> ref = pool;
   (void) ref;
 }
 #endif // _CCCL_CTK_AT_LEAST(13, 0) && !_CCCL_OS(WINDOWS)

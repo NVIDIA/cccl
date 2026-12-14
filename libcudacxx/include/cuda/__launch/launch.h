@@ -35,6 +35,7 @@
 #  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__type_traits/is_function.h>
 #  include <cuda/std/__type_traits/is_pointer.h>
+#  include <cuda/std/__type_traits/remove_const.h>
 #  include <cuda/std/__utility/forward.h>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -515,9 +516,9 @@ _CCCL_HOST_API auto launch(_Submitter&& __submitter,
                            _Args&&... __args)
 {
   const __ensure_current_context __dev_setter{__submitter};
-  auto __combined = __conf.combine_with_default(__kernel);
+  const auto __combined = __conf.combine_with_default(__kernel);
   auto __launcher = ::cuda::__get_kernel_launcher<_Kernel,
-                                                  decltype(__combined),
+                                                  ::cuda::std::remove_const_t<decltype(__combined)>,
                                                   ::cuda::std::decay_t<transformed_device_argument_t<_Args>>...>();
   return ::cuda::__launch_impl(
     ::cuda::__forward_or_cast_to_stream_ref<_Submitter>(__submitter),

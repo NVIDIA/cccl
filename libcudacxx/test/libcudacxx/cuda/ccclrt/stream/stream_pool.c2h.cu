@@ -615,7 +615,7 @@ C2H_CCCLRT_TEST("Stream pool on a green context", "[stream][stream_pool][logical
 
   SECTION("The pool reports the green context and the device owning it")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::__stream_pool pool{ldev, 2};
 
     REQUIRE(pool.device() == device);
@@ -625,7 +625,7 @@ C2H_CCCLRT_TEST("Stream pool on a green context", "[stream][stream_pool][logical
 
   SECTION("Streams are created on the green context and run work")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::__stream_pool pool{ldev, 2};
 
     for (cuda::std::size_t i = 0; i < pool.size(); ++i)
@@ -652,7 +652,7 @@ C2H_CCCLRT_TEST("Stream pool on a green context", "[stream][stream_pool][logical
 
   SECTION("Eager creation creates every slot on the green context")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::__stream_pool pool{ldev, 2, cuda::__stream_pool_creation::eager};
 
     for (cuda::std::size_t i = 0; i < pool.size(); ++i)
@@ -673,7 +673,7 @@ C2H_CCCLRT_TEST("Stream pool on a green context", "[stream][stream_pool][logical
 
   SECTION("The streams are created on the green context while the calling thread captures")
   {
-    auto ldev = ::make_logical_device(device);
+    const auto ldev = ::make_logical_device(device);
     const cuda::__stream_pool pool{ldev, 1, cuda::__stream_pool_creation::lazy};
     const cuda::stream capturing{device};
     REQUIRE(begin_capture(capturing.get(), ::CU_STREAM_CAPTURE_MODE_GLOBAL) == ::CUDA_SUCCESS);

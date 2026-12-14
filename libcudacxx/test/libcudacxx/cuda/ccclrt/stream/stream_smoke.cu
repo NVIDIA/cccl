@@ -80,7 +80,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 {
   REQUIRE(waiter != waitee);
 
-  auto verify_dependency = [&](const auto& insert_dependency) {
+  const auto verify_dependency = [&](const auto& insert_dependency) {
     ::test::pinned<int> i(0);
     ::cuda::atomic_ref atomic_i(*i); // NOLINT(misc-const-correctness)
 
@@ -106,7 +106,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
   SECTION("Stream wait returned event")
   {
     verify_dependency([&] {
-      auto ev = waitee.record_event();
+      const auto ev = waitee.record_event();
       waiter.wait(ev);
     });
   }
@@ -114,7 +114,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
   SECTION("Stream wait returned timed event")
   {
     verify_dependency([&] {
-      auto ev = waitee.record_timed_event();
+      const auto ev = waitee.record_timed_event();
       waiter.wait(ev);
     });
   }
@@ -141,7 +141,7 @@ C2H_CCCLRT_TEST("Stream priority", "[stream]")
   const cuda::stream stream_default_prio{cuda::device_ref{0}};
   REQUIRE(stream_default_prio.priority() == cuda::stream::default_priority);
 
-  auto priority = cuda::stream::default_priority - 1;
+  const auto priority = cuda::stream::default_priority - 1;
   const cuda::stream stream{cuda::device_ref{0}, priority};
   REQUIRE(stream.priority() == priority);
 }
@@ -154,9 +154,9 @@ C2H_CCCLRT_TEST("Stream get device", "[stream]")
   const cuda::__ensure_current_context guard(cuda::device_ref{*std::prev(cuda::devices.end())});
   cudaStream_t stream_handle;
   REQUIRE_CUDART(cudaStreamCreate(&stream_handle));
-  auto stream_cudart = cuda::stream::from_native_handle(stream_handle);
+  const auto stream_cudart = cuda::stream::from_native_handle(stream_handle);
   REQUIRE(stream_cudart.device() == *std::prev(cuda::devices.end()));
-  auto stream_ref_cudart = cuda::stream_ref(stream_handle);
+  const auto stream_ref_cudart = cuda::stream_ref(stream_handle);
   REQUIRE(stream_ref_cudart.device() == *std::prev(cuda::devices.end()));
 }
 
@@ -170,7 +170,7 @@ C2H_CCCLRT_TEST("Stream construction uses the explicit device", "[stream][multi_
   const cuda::device_ref current_device{0};
   cuda::device_ref explicit_device{1};
 
-  auto stream = [&] {
+  const auto stream = [&] {
     const cuda::__ensure_current_context guard(current_device);
     return cuda::stream{explicit_device};
   }();
@@ -220,8 +220,8 @@ C2H_CCCLRT_TEST("Stream ID", "[stream]")
   const cuda::stream stream2{cuda::device_ref{0}};
 
   // Test that id() returns a valid ID
-  auto id1 = stream1.id();
-  auto id2 = stream2.id();
+  const auto id1 = stream1.id();
+  const auto id2 = stream2.id();
 
   // Test that different streams have different IDs
 #if _CCCL_COMPILER(NVHPC, <, 25, 11)
@@ -276,7 +276,7 @@ C2H_CCCLRT_TEST("Stream hash", "[stream]")
   REQUIRE(std::hash<cuda::stream>{}(stream) == std::hash<cuda::stream_ref>{}(ref));
 
   // A moved-to stream owns the same underlying stream, so the hash follows it.
-  auto hash_before = std::hash<cuda::stream>{}(stream);
+  const auto hash_before = std::hash<cuda::stream>{}(stream);
   const cuda::stream moved{cuda::std::move(stream)};
   REQUIRE(std::hash<cuda::stream>{}(moved) == hash_before);
 }

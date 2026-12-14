@@ -59,6 +59,7 @@ __device__ void test_take(Config config, const NonExhaustive&... non_exhaustive)
                       non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const coop::take mapping{cuda::std::cw<N>};
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto result  = mapping.map(non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result);
       using Result = decltype(result);
 
@@ -116,6 +117,7 @@ __device__ void test_take(Config config, const NonExhaustive&... non_exhaustive)
                       non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result))>);
 
       const Mapping mapping{n};
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto result  = mapping.map(non_exhaustive..., cuda::gpu_thread, parent_group, prev_mapping_result);
       using Result = decltype(result);
 

@@ -324,7 +324,7 @@ _CCCL_DEVICE_API inline void __bulk_store_unaligned(
   const auto __mask_end = static_cast<::cuda::std::uint16_t>(__full_mask >> ((16 - __tail_bytes) % 16));
 
   // stores a subset of 16 bytes at a 16-byte aligned position
-  auto __store_masked =
+  const auto __store_masked =
     [&](char* __block_dst,
         const char* __block_src,
         ::cuda::std::uint16_t __mask,

@@ -48,15 +48,15 @@ enum class __dot_shfl_mode
 _CCCL_DEVICE_API inline uint32_t
 __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, uint32_t __clamp_segmask)
 {
-  auto __lane     = ::cuda::ptx::get_sreg_laneid();
-  auto __clamp    = __clamp_segmask & 0b11111;
-  auto __segmask  = __clamp_segmask >> 8;
-  auto __max_lane = (__lane & __segmask) | (__clamp & ~__segmask);
-  uint32_t __j    = 0;
+  auto __lane           = ::cuda::ptx::get_sreg_laneid();
+  const auto __clamp    = __clamp_segmask & 0b11111;
+  const auto __segmask  = __clamp_segmask >> 8;
+  const auto __max_lane = (__lane & __segmask) | (__clamp & ~__segmask);
+  uint32_t __j          = 0;
   if (__shfl_mode == __dot_shfl_mode::__idx)
   {
-    auto __min_lane = __lane & __segmask;
-    __j             = __min_lane | (__lane_idx_offset & ~__segmask);
+    const auto __min_lane = __lane & __segmask;
+    __j                   = __min_lane | (__lane_idx_offset & ~__segmask);
   }
   else if (__shfl_mode == __dot_shfl_mode::__up)
   {
@@ -74,9 +74,9 @@ __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, ui
   {
     __j = __lane ^ __lane_idx_offset;
   }
-  auto __dst = __shfl_mode == __dot_shfl_mode::__up
-               ? (__j >= __max_lane ? __j : __lane) //
-               : (__j <= __max_lane ? __j : __lane);
+  const auto __dst = __shfl_mode == __dot_shfl_mode::__up
+                     ? (__j >= __max_lane ? __j : __lane) //
+                     : (__j <= __max_lane ? __j : __lane);
   return (1u << __dst);
 }
 
@@ -142,7 +142,7 @@ template <typename _Tp>
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
-  auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
+  const auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   int __pred1;
   uint32_t __ret;
   asm volatile(
@@ -162,7 +162,7 @@ template <typename _Tp>
 shfl_sync_up(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
-  auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
+  const auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
   asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
@@ -175,7 +175,7 @@ template <typename _Tp>
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
-  auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
+  const auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   int __pred1;
   uint32_t __ret;
   asm volatile(
@@ -195,7 +195,7 @@ template <typename _Tp>
 shfl_sync_down(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
-  auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
+  const auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
   asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)

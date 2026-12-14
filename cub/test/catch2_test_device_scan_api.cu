@@ -100,7 +100,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan FutureValue non-env overload is not amb
   thrust::device_vector<int> input(1);
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> init_storage(1, 5);
-  auto future_init          = cub::FutureValue<int>(thrust::raw_pointer_cast(init_storage.data()));
+  const auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_storage.data()));
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveScan(
@@ -113,7 +113,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan FutureValue non-env in-place overload i
 {
   thrust::device_vector<int> data(1);
   thrust::device_vector<int> init_storage(1, 5);
-  auto future_init          = cub::FutureValue<int>(thrust::raw_pointer_cast(init_storage.data()));
+  const auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_storage.data()));
   size_t temp_storage_bytes = 0;
   REQUIRE(
     cudaSuccess
@@ -170,7 +170,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit args::deferred non-env overload is 
   thrust::device_vector<int> input(1);
   thrust::device_vector<int> out(1);
   thrust::device_vector<int> init_storage(1, 5);
-  auto deferred_init        = cuda::args::deferred(init_storage.begin());
+  const auto deferred_init  = cuda::args::deferred(init_storage.begin());
   size_t temp_storage_bytes = 0;
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScanInit(
@@ -183,7 +183,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit args::deferred non-env overload wor
   thrust::device_vector<int> input{0, -1, 2, -3, 4, -5, 6};
   thrust::device_vector<int> out(input.size());
   thrust::device_vector<int> init_storage{1};
-  auto deferred_init = cuda::args::deferred(init_storage.begin());
+  const auto deferred_init = cuda::args::deferred(init_storage.begin());
 
   size_t temp_storage_bytes{};
   const auto query_error = cub::DeviceScan::InclusiveScanInit(
@@ -230,7 +230,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts a runtime-bounded deferred 
   c2h::device_vector<int> single_phase_output(input.size());
   c2h::device_vector<int> two_phase_output(input.size());
   c2h::device_vector<int> init_storage{10};
-  auto init           = cuda::args::deferred{init_storage.begin(), cuda::args::bounds(0, 10)};
+  const auto init     = cuda::args::deferred{init_storage.begin(), cuda::args::bounds(0, 10)};
   const int num_items = static_cast<int>(input.size());
   const c2h::device_vector<int> expected{11, 13, 16, 20};
 

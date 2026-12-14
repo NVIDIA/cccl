@@ -460,8 +460,8 @@ dispatch_impl(T val, [[maybe_unused]] supported_options<T, Opts...> __supported_
 template <typename ParamT, typename SegmentIndexT, typename Functor>
 [[nodiscard]] _CCCL_HOST_DEVICE_API bool dispatch_discrete(ParamT param, SegmentIndexT segment_id, Functor&& f)
 {
-  using supported_list = typename ParamT::supported_options_t;
-  auto param_value     = param.get_param(segment_id);
+  using supported_list   = typename ParamT::supported_options_t;
+  const auto param_value = param.get_param(segment_id);
   return _CUB::detail::params::dispatch_impl(param_value, supported_list{}, ::cuda::std::forward<Functor>(f));
 }
 } // namespace detail::params

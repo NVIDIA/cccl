@@ -39,7 +39,8 @@ void test_reverse(const Policy& policy, c2h::device_vector<T>& input)
     cuda::std::reverse(policy, static_cast<T*>(nullptr), static_cast<T*>(nullptr));
   }
 
-  auto expected = cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{size - 1}, -1}, cast_to<T>{}};
+  const auto expected =
+    cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{size - 1}, -1}, cast_to<T>{}};
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
   { // contiguous

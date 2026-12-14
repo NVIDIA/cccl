@@ -41,9 +41,9 @@ void test_remove(const Policy& policy, c2h::device_vector<T>& input)
     CHECK(res == nullptr);
   }
 
-  auto expected     = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
-  auto mid_expected = cuda::transform_iterator{cuda::counting_iterator{43}, cast_to<T>{}};
-  auto mid_in       = cuda::std::next(input.begin(), 42);
+  const auto expected     = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
+  const auto mid_expected = cuda::transform_iterator{cuda::counting_iterator{43}, cast_to<T>{}};
+  const auto mid_in       = cuda::std::next(input.begin(), 42);
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
   { // contiguous iterator
@@ -54,8 +54,8 @@ void test_remove(const Policy& policy, c2h::device_vector<T>& input)
   }
 
   thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
-  T* raw_pointer = thrust::raw_pointer_cast(input.data());
-  auto mid_raw   = random_access_iterator{raw_pointer + 42};
+  T* raw_pointer     = thrust::raw_pointer_cast(input.data());
+  const auto mid_raw = random_access_iterator{raw_pointer + 42};
   { // random access iterator
     const auto res = cuda::std::remove(
       policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size}, static_cast<T>(42));
