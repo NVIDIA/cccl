@@ -41,9 +41,13 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access input wrapper for dereferencing array values using a PTX cache load
  *        modifier.
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - CacheModifiedInputIterator is a random-access input iterator that wraps a native
@@ -226,8 +230,6 @@ public:
 #endif // _CCCL_HOSTED()
 };
 
-namespace detail
-{
 template <CacheLoadModifier LoadModifier, typename Iterator>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE auto try_make_cache_modified_iterator(Iterator it)
 {
@@ -246,5 +248,13 @@ template <CacheLoadModifier LoadModifier, typename Iterator>
 using try_make_cache_modified_iterator_t =
   decltype(_CUB::detail::try_make_cache_modified_iterator<LoadModifier>(::cuda::std::declval<Iterator>()));
 } // namespace detail
+
+//! Deprecated [Since 3.7]
+template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
+using CacheModifiedInputIterator
+  CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
+                          "loads with the desired PTX "
+                          "instruction, e.g., from <cuda/ptx>") =
+    detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

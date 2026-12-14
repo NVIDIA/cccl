@@ -260,7 +260,7 @@ struct AgentSelectIf
   // or directly use the supplied input iterator type
   using WrappedInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<AgentSelectIfPolicyT::LOAD_MODIFIER, InputT, OffsetT>,
+                               detail::CacheModifiedInputIterator<AgentSelectIfPolicyT::LOAD_MODIFIER, InputT, OffsetT>,
                                InputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier) for values
@@ -268,7 +268,7 @@ struct AgentSelectIf
   // or directly use the supplied input iterator type
   using WrappedFlagsInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<FlagsInputIteratorT>,
-                               CacheModifiedInputIterator<AgentSelectIfPolicyT::LOAD_MODIFIER, FlagT, OffsetT>,
+                               detail::CacheModifiedInputIterator<AgentSelectIfPolicyT::LOAD_MODIFIER, FlagT, OffsetT>,
                                FlagsInputIteratorT>;
 
   // The selection flagging, scan and scatter require the items in a blocked arrangement
