@@ -367,7 +367,7 @@ private:
 
 public:
   static constexpr const result_type _Min = _Cv == 0u ? 1u : 0u;
-  static constexpr const result_type _Max = _Mv - _UIntType(1u);
+  static constexpr const result_type _Max = static_cast<result_type>(_Mv - _UIntType(1u));
   static_assert(_Min < _Max, "linear_congruential_engine invalid parameters");
 
   // engine characteristics
