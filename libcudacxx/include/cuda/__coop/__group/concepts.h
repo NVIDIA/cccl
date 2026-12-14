@@ -48,7 +48,7 @@ _CCCL_CONCEPT group = _CCCL_REQUIRES_EXPR((_Group), _Group&& __g, const _Group&&
   requires(__is_hierarchy_v<typename _Group::hierarchy_type>),
 
   // Getters.
-  _Same_as(const typename _Group::hierarchy_type&) __cg.hierarchy(),
+  _Same_as(typename _Group::hierarchy_type) __cg.hierarchy(),
 
   // Synchronization.
   _Same_as(void) __g.sync(),

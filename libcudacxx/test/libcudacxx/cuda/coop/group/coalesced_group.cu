@@ -16,7 +16,6 @@
 #include <cuda/launch>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
-#include <cuda/std/utility>
 #include <cuda/stream>
 
 #include "group_testing.h"
@@ -28,7 +27,7 @@ __device__ void test_coalesced_group(Config config)
 
   // Test coalesced group constructoed by all threads in a warp.
   {
-    coop::coalesced_group group{config};
+    const coop::coalesced_group group{config};
     using Group = decltype(group);
 
     static_assert(coop::group<Group>);
@@ -41,11 +40,7 @@ __device__ void test_coalesced_group(Config config)
     static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
     static_assert(cuda::std::is_same_v<cuda::warp_level, typename Group::boundary_level>);
 
-    // Test that the group can be queried for it's hierarchy.
-    {
-      decltype(auto) hierarchy = cuda::std::as_const(group).hierarchy();
-      static_assert(cuda::std::is_same_v<decltype(hierarchy), const typename Config::hierarchy_type&>);
-    }
+    static_assert(cuda::std::is_same_v<decltype(group.hierarchy()), typename Config::hierarchy_type>);
 
     static_assert(!Group::is_always_contiguous());
 
@@ -74,7 +69,7 @@ __device__ void test_coalesced_group(Config config)
   // Test coalesced group constructoed by first half threads in a warp.
   if (rank < 16)
   {
-    coop::coalesced_group group{config};
+    const coop::coalesced_group group{config};
     using Group = decltype(group);
 
     static_assert(coop::group<Group>);
@@ -87,11 +82,7 @@ __device__ void test_coalesced_group(Config config)
     static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
     static_assert(cuda::std::is_same_v<cuda::warp_level, typename Group::boundary_level>);
 
-    // Test that the group can be queried for it's hierarchy.
-    {
-      decltype(auto) hierarchy = cuda::std::as_const(group).hierarchy();
-      static_assert(cuda::std::is_same_v<decltype(hierarchy), const typename Config::hierarchy_type&>);
-    }
+    static_assert(cuda::std::is_same_v<decltype(group.hierarchy()), typename Config::hierarchy_type>);
 
     static_assert(!Group::is_always_contiguous());
 
@@ -120,7 +111,7 @@ __device__ void test_coalesced_group(Config config)
   // Test coalesced group constructoed by all even threads in a warp.
   if (rank % 2 == 0)
   {
-    coop::coalesced_group group{config};
+    const coop::coalesced_group group{config};
     using Group = decltype(group);
 
     static_assert(coop::group<Group>);
@@ -133,11 +124,7 @@ __device__ void test_coalesced_group(Config config)
     static_assert(cuda::std::is_same_v<cuda::thread_level, typename Group::unit_level>);
     static_assert(cuda::std::is_same_v<cuda::warp_level, typename Group::boundary_level>);
 
-    // Test that the group can be queried for it's hierarchy.
-    {
-      decltype(auto) hierarchy = cuda::std::as_const(group).hierarchy();
-      static_assert(cuda::std::is_same_v<decltype(hierarchy), const typename Config::hierarchy_type&>);
-    }
+    static_assert(cuda::std::is_same_v<decltype(group.hierarchy()), typename Config::hierarchy_type>);
 
     static_assert(!Group::is_always_contiguous());
 
