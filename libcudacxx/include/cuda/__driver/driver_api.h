@@ -723,7 +723,7 @@ struct __ctx_from_stream
   enum class __kind
   {
     __device,
-    __green
+    __green,
   };
 
   __kind __ctx_kind_;

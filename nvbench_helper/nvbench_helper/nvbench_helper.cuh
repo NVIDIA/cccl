@@ -165,7 +165,7 @@ enum class bit_entropy
   _0_544 = 2,
   _0_337 = 3,
   _0_201 = 4,
-  _0_000 = 4200
+  _0_000 = 4200,
 };
 NVBENCH_DECLARE_TYPE_STRINGS(bit_entropy, "BE", "bit entropy");
 

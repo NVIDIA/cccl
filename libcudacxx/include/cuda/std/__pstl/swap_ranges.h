@@ -132,7 +132,9 @@ _CCCL_HOST_API _InputIterator2 swap_ranges(
         ::cuda::counting_iterator<iter_difference_t<_InputIterator1>>{0},
         __count,
         __swap_ranges_iter_swap_fn<_InputIterator1, _InputIterator2>{
-          ::cuda::std::move(__first1), ::cuda::std::move(__first2)});
+          ::cuda::std::move(__first1),
+          ::cuda::std::move(__first2),
+        });
       return __ret;
     }
     else

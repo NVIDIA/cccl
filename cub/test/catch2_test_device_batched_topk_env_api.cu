@@ -45,7 +45,8 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys env-alloc example", "[batched_topk][de
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
   // The env-based overload allocates and frees the temporary storage internally.
   const auto error = cub::DeviceBatchedTopK::MaxKeys(
@@ -88,7 +89,8 @@ CUB_TEST("cub::DeviceBatchedTopK::MinKeys env-alloc example", "[batched_topk][de
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
   const auto error = cub::DeviceBatchedTopK::MinKeys(
     d_keys_in,
@@ -134,7 +136,8 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxPairs env-alloc example", "[batched_topk][d
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
   const auto error = cub::DeviceBatchedTopK::MaxPairs(
     d_keys_in,
@@ -200,7 +203,8 @@ CUB_TEST("cub::DeviceBatchedTopK::MinPairs env-alloc example", "[batched_topk][d
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
-    cuda::stream_ref{stream}};
+    cuda::stream_ref{stream},
+  };
 
   const auto error = cub::DeviceBatchedTopK::MinPairs(
     d_keys_in,

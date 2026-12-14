@@ -129,8 +129,10 @@ struct __pstl_dispatch<__pstl_algorithm::__partition_copy, __execution_backend::
 
     __stream.sync();
     const auto __num_not_selected = __count - static_cast<iter_difference_t<_InputIterator>>(__num_selected);
-    return pair{__result_true + static_cast<iter_difference_t<_OutputIterator1>>(__num_selected),
-                __result_false + static_cast<iter_difference_t<_OutputIterator2>>(__num_not_selected)};
+    return pair{
+      __result_true + static_cast<iter_difference_t<_OutputIterator1>>(__num_selected),
+      __result_false + static_cast<iter_difference_t<_OutputIterator2>>(__num_not_selected),
+    };
   }
 
   _CCCL_TEMPLATE(class _Policy, class _InputIterator, class _OutputIterator1, class _OutputIterator2, class _UnaryPred)

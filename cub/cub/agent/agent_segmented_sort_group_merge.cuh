@@ -64,8 +64,10 @@ struct group_merge_expansion
   {
     const int thread_config_idx = bin_idx / ipt_choices;
     const int ipt_config_idx    = bin_idx % ipt_choices;
-    return {policy.min_threads_per_segment * ::cuda::ipow(2, thread_config_idx),
-            policy.min_items_per_thread + ipt_config_idx};
+    return {
+      policy.min_threads_per_segment * ::cuda::ipow(2, thread_config_idx),
+      policy.min_items_per_thread + ipt_config_idx,
+    };
   }
 
   // Select each pair once and reuse it for its capacity and configuration type.

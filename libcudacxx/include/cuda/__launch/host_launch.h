@@ -158,7 +158,8 @@ _CCCL_HOST_API void host_launch(stream_ref __stream, _Callable __callable, _Args
   {
     using _CallbackData = __stream_callback_data<_Callable, _Args...>;
     __stream_callback_guard<_CallbackData> __guard{
-      _CallbackData::__create(::cuda::std::move(__callable), ::cuda::std::move(__args)...)};
+      _CallbackData::__create(::cuda::std::move(__callable), ::cuda::std::move(__args)...),
+    };
 
     // We use the callback here to have it execute even on stream error, because it needs to free the above allocation
     ::cuda::__driver::__streamAddCallback(

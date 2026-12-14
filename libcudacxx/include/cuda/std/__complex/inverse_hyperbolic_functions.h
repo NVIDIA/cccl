@@ -701,8 +701,10 @@ _CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
     }
     if (::cuda::std::isinf(__x.real()) || ::cuda::std::isinf(__x.imag()))
     {
-      return complex<_Tp>{::cuda::std::copysign(_Tp{0}, __x.real()),
-                          ::cuda::std::copysign(_Tp{0.5} * __pi, __x.imag())};
+      return complex<_Tp>{
+        ::cuda::std::copysign(_Tp{0}, __x.real()),
+        ::cuda::std::copysign(_Tp{0.5} * __pi, __x.imag()),
+      };
     }
   }
 

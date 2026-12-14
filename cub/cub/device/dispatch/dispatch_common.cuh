@@ -21,14 +21,14 @@ CUB_NAMESPACE_BEGIN
 enum class MayAlias
 {
   Yes,
-  No
+  No,
 };
 
 //! @brief Options for specifying sorting order.
 enum class SortOrder
 {
   Ascending,
-  Descending
+  Descending,
 };
 
 //! @brief Options for specifying the behavior of the stream compaction algorithm.
@@ -39,14 +39,14 @@ enum class SelectImpl
   //! Stream compaction, discarding rejected items. Memory of the input may be identical to the memory of the output.
   SelectPotentiallyInPlace,
   //! Partition, keeping rejected items. It's required that memory of input and output are disjoint.
-  Partition
+  Partition,
 };
 
 //! @brief Options for forcing inclusive prefix-scan even when initial value has been provided
 enum class ForceInclusive
 {
   Yes,
-  No
+  No,
 };
 
 // Options for specifying selection direction (e.g., for top-k selection).
@@ -57,7 +57,7 @@ enum class select
   // Select the elements with the lowest values
   min,
   // Select the elements with the highest values
-  max
+  max,
 };
 } // namespace detail::topk
 

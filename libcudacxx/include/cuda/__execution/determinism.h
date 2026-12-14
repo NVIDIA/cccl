@@ -37,7 +37,7 @@ enum class __determinism_t
 {
   __not_guaranteed,
   __run_to_run,
-  __gpu_to_gpu
+  __gpu_to_gpu,
 };
 
 template <__determinism_t _Guarantee>

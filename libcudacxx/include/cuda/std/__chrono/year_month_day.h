@@ -338,7 +338,8 @@ public:
       chrono::day{30},
       chrono::day{31},
       chrono::day{30},
-      chrono::day{31}};
+      chrono::day{31},
+    };
 
     // nvcc doesn't allow ODR using constexpr globals. Therefore,
     // make a temporary initialized from the global

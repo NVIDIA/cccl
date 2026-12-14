@@ -151,7 +151,7 @@ enum CCCL_DEPRECATED_BECAUSE("Use std::errc instead") errc_t // NOLINT(cppcoregu
   too_many_links                     = EMLINK,
   too_many_symbolic_link_levels      = ELOOP,
   value_too_large                    = EOVERFLOW,
-  wrong_protocol_type                = EPROTOTYPE
+  wrong_protocol_type                = EPROTOTYPE,
 }; // end errc_t
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH

@@ -65,9 +65,11 @@ struct _CCCL_DECLSPEC_EMPTY_BASES _CCCL_TYPE_VISIBILITY_DEFAULT __basic_vtable
 
   template <class _Tp, class _VPtr>
   _CCCL_HOST_DEVICE_API constexpr __basic_vtable(__tag<_Tp>, _VPtr __vptr) noexcept
-      : __basic_vtable{__vptr,
-                       __overrides_for_t<interface_type, _Tp>(),
-                       __unique_interfaces<interface_type, ::cuda::std::__type_quote<__tag>>()}
+      : __basic_vtable{
+          __vptr,
+          __overrides_for_t<interface_type, _Tp>(),
+          __unique_interfaces<interface_type, ::cuda::std::__type_quote<__tag>>(),
+        }
   {}
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API auto __query_interface(interface_type) const noexcept

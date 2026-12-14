@@ -117,7 +117,7 @@ enum class candidate_class
   // The given candidate may or may not be amongst the top-k items
   candidate,
   // The given candidate is definitely not amongst the top-k items
-  rejected
+  rejected,
 };
 
 // Used in the bin ID calculation to exclude bits unrelated to the current pass

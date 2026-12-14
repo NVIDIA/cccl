@@ -43,7 +43,7 @@ public:
   enum class kinds : ::cuda::std::uint8_t
   {
     device,
-    green_context
+    green_context,
   };
 
   __logical_device_ref()                                   = delete;

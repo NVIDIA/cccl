@@ -244,7 +244,8 @@ struct __fn : __range_adaptor_closure<__fn>
     (!__is_reverse_view<remove_cvref_t<_Range>>) _CCCL_AND(!__is_sized_reverse_subrange<remove_cvref_t<_Range>>)
       _CCCL_AND(!__is_unsized_reverse_subrange<remove_cvref_t<_Range>>))
   [[nodiscard]] _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(_Range&& __range) noexcept(noexcept(reverse_view{
-    ::cuda::std::forward<_Range>(__range)})) -> reverse_view<all_t<_Range>>
+    ::cuda::std::forward<_Range>(__range),
+  })) -> reverse_view<all_t<_Range>>
   {
     return reverse_view{::cuda::std::forward<_Range>(__range)};
   }

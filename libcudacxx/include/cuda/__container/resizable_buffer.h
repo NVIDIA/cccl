@@ -107,7 +107,8 @@ private:
       reinterpret_cast<_Up*>(__alloc.ptr),
       __alloc.capacity * sizeof(_Tp) / sizeof(_Up),
       __alloc.size * sizeof(_Tp) / sizeof(_Up),
-      __alloc.alignment};
+      __alloc.alignment,
+    };
     _CCCL_TRY
     {
       return ::cuda::__acquire_resizable_buffer<_Up, _Properties...>(::cuda::std::move(__new_alloc));
@@ -324,8 +325,10 @@ template <class _Tp, class... _Properties>
   {
     _CCCL_THROW_STD(invalid_argument, "cuda::__acquire_resizable_buffer: size must not exceed capacity");
   }
-  ::cuda::__resizable_buffer<_Tp, _Properties...> __ret{::cuda::__acquire_buffer<_Tp, _Properties...>(
-    {__info.stream, ::cuda::std::move(__info.mr), __info.ptr, __info.capacity, __info.capacity, __info.alignment})};
+  ::cuda::__resizable_buffer<_Tp, _Properties...> __ret{
+    ::cuda::__acquire_buffer<_Tp, _Properties...>(
+      {__info.stream, ::cuda::std::move(__info.mr), __info.ptr, __info.capacity, __info.capacity, __info.alignment}),
+  };
   __ret.resize_unsynchronized(__info.size, ::cuda::no_init);
   return __ret;
 }

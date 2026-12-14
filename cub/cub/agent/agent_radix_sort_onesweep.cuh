@@ -61,7 +61,7 @@ enum RadixSortStoreAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
    * goes through its elements and tries to write them while minimizing the number of
    * memory transactions. This results in fewer memory transactions, but more
    * instructions and less writes in flight at a given moment. */
-  RADIX_SORT_STORE_ALIGNED
+  RADIX_SORT_STORE_ALIGNED,
 };
 
 #if _CCCL_HOSTED()

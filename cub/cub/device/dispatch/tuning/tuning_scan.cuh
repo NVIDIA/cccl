@@ -59,7 +59,7 @@ CUB_NAMESPACE_BEGIN
 enum class ScanAlgorithm
 {
   lookback,
-  lookahead
+  lookahead,
 };
 
 #if _CCCL_HOSTED()
@@ -279,26 +279,26 @@ namespace detail::scan
 enum class keep_rejects
 {
   no,
-  yes
+  yes,
 };
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
 enum class primitive_accum
 {
   no,
-  yes
+  yes,
 };
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
 enum class primitive_op
 {
   no,
-  yes
+  yes,
 };
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
 enum class offset_size
 {
   _4,
   _8,
-  unknown
+  unknown,
 };
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
 enum class value_size
@@ -308,7 +308,7 @@ enum class value_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
 enum class accum_size
@@ -318,7 +318,7 @@ enum class accum_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 
 // TODO(bgruber): remove this in CCCL 4.0 when we remove the public scan dispatcher
@@ -831,8 +831,10 @@ _CCCL_HOST_DEVICE_API constexpr auto make_mem_scaled_lookback_scan_policy(
       store_algorithm,
       scan_algorithm,
       delay_constructor,
-      tiles_per_batch},
-    ScanLookaheadPolicy{}};
+      tiles_per_batch,
+    },
+    ScanLookaheadPolicy{},
+  };
 }
 
 _CCCL_HOST_DEVICE_API constexpr warpspeed::SquadDesc squad_reduce(const ScanLookaheadPolicy& policy)
@@ -1465,8 +1467,10 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 268, 1180}},
-              ScanLookaheadPolicy{}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 268, 1180},
+              },
+              ScanLookaheadPolicy{},
+            };
           case type_t::float32:
             return ScanPolicy{
               ScanAlgorithm::lookback,
@@ -1477,8 +1481,10 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 724, 1050}},
-              ScanLookaheadPolicy{}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 724, 1050},
+              },
+              ScanLookaheadPolicy{},
+            };
           case type_t::int64:
             return ScanPolicy{
               ScanAlgorithm::lookback,
@@ -1489,8 +1495,10 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 716, 785}},
-              ScanLookaheadPolicy{}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 716, 785},
+              },
+              ScanLookaheadPolicy{},
+            };
           case type_t::float64:
             return ScanPolicy{
               ScanAlgorithm::lookback,
@@ -1501,8 +1509,10 @@ struct policy_selector
                 LOAD_DEFAULT,
                 BLOCK_STORE_WARP_TRANSPOSE,
                 BLOCK_SCAN_WARP_SCANS,
-                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 388, 1100}},
-              ScanLookaheadPolicy{}};
+                LookbackDelayPolicy{LookbackDelayAlgorithm::fixed_delay, 388, 1100},
+              },
+              ScanLookaheadPolicy{},
+            };
           default:
             break;
         }
@@ -1726,7 +1736,8 @@ struct policy_selector_from_types
       ::cuda::std::is_default_constructible_v<OutputValueT>,
       accum_is_primitive_or_trivially_copy_constructible,
       StableReductionOrder,
-      IsDeferred};
+      IsDeferred,
+    };
     return policies(cc);
   }
 };

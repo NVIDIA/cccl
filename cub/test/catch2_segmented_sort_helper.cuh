@@ -53,7 +53,7 @@
 enum class test_algorithm
 {
   existing,
-  lrb
+  lrb,
 };
 inline constexpr bool test_host_launch = TEST_LAUNCH == 0;
 

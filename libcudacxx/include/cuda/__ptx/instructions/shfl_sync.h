@@ -41,7 +41,7 @@ enum class __dot_shfl_mode
   __up,
   __down,
   __bfly,
-  __idx
+  __idx,
 };
 
 [[maybe_unused]]

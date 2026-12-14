@@ -131,7 +131,8 @@ struct policy_selector
         LOAD_DEFAULT,
         BLOCK_STORE_WARP_TRANSPOSE,
         can_bulk_keys && should_bl2sh,
-        can_bulk_values && should_bl2sh};
+        can_bulk_values && should_bl2sh,
+      };
     }
 
     if (cc >= ::cuda::compute_capability{8, 0})
@@ -147,7 +148,8 @@ struct policy_selector
         LOAD_DEFAULT,
         BLOCK_STORE_WARP_TRANSPOSE,
         can_bulk_keys && should_bl2sh,
-        can_bulk_values && should_bl2sh};
+        can_bulk_values && should_bl2sh,
+      };
     }
 
     if (cc >= ::cuda::compute_capability{6, 0})
@@ -186,7 +188,8 @@ struct policy_selector_from_types
       THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ItemsIt1>
         && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ItemsIt2>,
       ::cuda::std::is_same_v<item_t, it_value_t<ItemsIt2>>,
-      int{sizeof(OffsetT)}}(cc);
+      int{sizeof(OffsetT)},
+    }(cc);
   }
 };
 } // namespace detail::merge

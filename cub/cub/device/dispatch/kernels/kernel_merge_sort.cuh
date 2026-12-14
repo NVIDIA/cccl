@@ -225,7 +225,8 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceMergeSortPartitionKernel(
       compare_op,
       target_merged_tiles_number,
       items_per_tile,
-      num_partitions}
+      num_partitions,
+    }
       .Process();
   }
 }

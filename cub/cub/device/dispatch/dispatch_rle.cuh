@@ -496,7 +496,8 @@ struct CCCL_DEPRECATED_BECAUSE("Please use DeviceRunLengthEncode") DeviceRleDisp
           &tmp_prefix[buffer_selector],
           &tmp_prefix[buffer_selector ^ 0x01],
           &tmp_num_uniques[buffer_selector],
-          &tmp_num_uniques[buffer_selector ^ 0x01]};
+          &tmp_num_uniques[buffer_selector ^ 0x01],
+        };
 
         error = CubDebug(
           detail::TripleChevronFactory{}(num_current_tiles, threads_per_block, 0, stream)
@@ -771,7 +772,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
           &tmp_prefix[buffer_selector],
           &tmp_prefix[buffer_selector ^ 0x01],
           &tmp_num_uniques[buffer_selector],
-          &tmp_num_uniques[buffer_selector ^ 0x01]};
+          &tmp_num_uniques[buffer_selector ^ 0x01],
+        };
       }
       else
       {

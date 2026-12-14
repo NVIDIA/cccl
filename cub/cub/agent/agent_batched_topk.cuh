@@ -352,7 +352,12 @@ struct agent_batched_topk_worker_per_segment
           select_directions,
           segment_id,
           small_segment_topk_op<is_full_tile, decltype(segment_size)>{
-            temp_storage, thread_keys, thread_values, k, segment_size});
+            temp_storage,
+            thread_keys,
+            thread_values,
+            k,
+            segment_size,
+          });
         _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
 
         __syncthreads();

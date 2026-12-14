@@ -44,7 +44,7 @@ enum class __tie_break_t
 {
   __unspecified, //!< Any (implementation-defined) deterministic tie-break is acceptable.
   __prefer_smaller_index, //!< Among elements that compare equal, prefer the one(s) with the smaller source index.
-  __prefer_larger_index //!< Among elements that compare equal, prefer the one(s) with the larger source index.
+  __prefer_larger_index, //!< Among elements that compare equal, prefer the one(s) with the larger source index.
 };
 
 template <__tie_break_t _Preference>

@@ -37,17 +37,22 @@ CUB_TEST("cub::DeviceMemcpy::Batched accepts env with stream", "[memcpy][env]", 
   auto d_src_ptrs = thrust::device_vector<const int*>{
     thrust::raw_pointer_cast(d_src.data()) + 0,
     thrust::raw_pointer_cast(d_src.data()) + 2,
-    thrust::raw_pointer_cast(d_src.data()) + 5};
+    thrust::raw_pointer_cast(d_src.data()) + 5,
+  };
 
   // Destination pointers: buffers 0,1 go to d_dst_a, buffer 2 goes to d_dst_b
   auto d_dst_ptrs = thrust::device_vector<int*>{
     thrust::raw_pointer_cast(d_dst_a.data()) + 0,
     thrust::raw_pointer_cast(d_dst_a.data()) + 2,
-    thrust::raw_pointer_cast(d_dst_b.data()) + 0};
+    thrust::raw_pointer_cast(d_dst_b.data()) + 0,
+  };
 
   // Sizes in bytes for each buffer
   auto d_sizes = thrust::device_vector<int>{
-    2 * static_cast<int>(sizeof(int)), 3 * static_cast<int>(sizeof(int)), 1 * static_cast<int>(sizeof(int))};
+    2 * static_cast<int>(sizeof(int)),
+    3 * static_cast<int>(sizeof(int)),
+    1 * static_cast<int>(sizeof(int)),
+  };
 
   const int num_buffers = 3;
 

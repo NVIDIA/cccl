@@ -80,7 +80,11 @@ struct TestKernel
       test_group(warp, cuda::gpu_thread, cuda::warp);
 
       const coop::generic_group lanes{
-        cuda::gpu_thread, warp, coop::group_by{cuda::std::cw<4>}, coop::lane_synchronizer{}};
+        cuda::gpu_thread,
+        warp,
+        coop::group_by{cuda::std::cw<4>},
+        coop::lane_synchronizer{},
+      };
       static_assert(!can_elect_one<cuda::warp_level, decltype(lanes)>);
       if (lanes.rank(warp) == 1)
       {
@@ -105,7 +109,11 @@ struct TestKernel
 
       auto& barriers = get_barriers<2>(cuda::block);
       const coop::generic_group warps{
-        cuda::warp, block, coop::group_by{cuda::std::cw<2>}, coop::barrier_synchronizer{barriers}};
+        cuda::warp,
+        block,
+        coop::group_by{cuda::std::cw<2>},
+        coop::barrier_synchronizer{barriers},
+      };
       static_assert(!can_elect_one<cuda::block_level, decltype(warps)>);
       if (warps.rank(block) == 1)
       {

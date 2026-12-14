@@ -223,7 +223,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
         __partial_tensor<_Tp, __tile_extent_t, _MaxRankUZ, ::cuda::std::default_accessor<_Tp>>;
       const __partial_tensor_src __src_tensor{__src_ptr, __src_perm_src_strides, __src_accessor};
       const __partial_tensor_smem __smem_tensor{
-        __smem, __tile_src_perm_smem_strides, ::cuda::std::default_accessor<_Tp>{}};
+        __smem,
+        __tile_src_perm_smem_strides,
+        ::cuda::std::default_accessor<_Tp>{},
+      };
 
       for (auto __i = __tid; __i < __tile_total_size; __i += __block_stride)
       {
@@ -256,7 +259,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
         __partial_tensor<_Tp, __tile_extent_t, _MaxRankUZ, ::cuda::std::default_accessor<_Tp>>;
       const __partial_tensor_dst __dst_tensor{__dst_ptr, __dst_perm_dst_strides, __dst_accessor};
       const __partial_tensor_smem __smem_dst_tensor{
-        __smem, __tile_dst_perm_smem_strides, ::cuda::std::default_accessor<_Tp>{}};
+        __smem,
+        __tile_dst_perm_smem_strides,
+        ::cuda::std::default_accessor<_Tp>{},
+      };
 
       for (auto __i = __tid; __i < __tile_total_size; __i += __block_stride)
       {

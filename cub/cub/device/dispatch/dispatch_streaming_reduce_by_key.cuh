@@ -231,7 +231,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming(
         &tmp_prefix[buffer_selector],
         &tmp_prefix[buffer_selector ^ 0x01],
         &tmp_num_uniques[buffer_selector],
-        &tmp_num_uniques[buffer_selector ^ 0x01]};
+        &tmp_num_uniques[buffer_selector ^ 0x01],
+      };
       if (const auto error = CubDebug(
             detail::TripleChevronFactory{}(num_current_tiles, threads_per_block, 0, stream)
               .doit(reduce_by_key_kernel,

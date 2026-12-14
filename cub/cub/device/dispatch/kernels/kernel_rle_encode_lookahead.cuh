@@ -124,9 +124,11 @@ struct tile_partial_state_t
 
   static _CCCL_DEVICE_API _CCCL_FORCEINLINE tile_partial_state_t pack(int run_count, int open_len)
   {
-    return {(static_cast<::cuda::std::uint64_t>(tile_published) << 32)
-            | (static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(open_len)) << 16)
-            | static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(run_count))};
+    return {
+      (static_cast<::cuda::std::uint64_t>(tile_published) << 32)
+        | (static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(open_len)) << 16)
+        | static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(run_count)),
+    };
   }
 };
 
@@ -168,8 +170,9 @@ struct prefix_t<OffT, false>
 
   static _CCCL_DEVICE_API _CCCL_FORCEINLINE prefix_t pack(OffT run_count, OffT open_len)
   {
-    return {(static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(open_len)) << 32)
-            | static_cast<unsigned>(run_count)};
+    return {
+      (static_cast<::cuda::std::uint64_t>(static_cast<unsigned>(open_len)) << 32) | static_cast<unsigned>(run_count),
+    };
   }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE OffT run_count() const

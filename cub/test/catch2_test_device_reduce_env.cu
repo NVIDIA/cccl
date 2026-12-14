@@ -482,8 +482,10 @@ struct reduce_by_key_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ReduceByKeyPolicy
   {
-    return {cub::ReduceByKeyAlgorithm::lookback,
-            {BlockThreads, ItemsPerThread, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::BLOCK_SCAN_WARP_SCANS, {}}};
+    return {
+      cub::ReduceByKeyAlgorithm::lookback,
+      {BlockThreads, ItemsPerThread, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::BLOCK_SCAN_WARP_SCANS, {}},
+    };
   }
 };
 
@@ -688,7 +690,8 @@ CUB_TEST("Device reduce uses environment", "[reduce][device]", CUB_SMALL, requir
             int, // always used with int offset
             op_t,
             init_value_t,
-            accumulator_t>)};
+            accumulator_t>),
+      };
     }
     else if constexpr (cub::detail::is_non_deterministic_v<determinism_t>)
     {
@@ -709,18 +712,20 @@ CUB_TEST("Device reduce uses environment", "[reduce][device]", CUB_SMALL, requir
           /* stream */ nullptr,
           transform_t{}));
 
-      return cuda::std::array<void*, 1>{reinterpret_cast<void*>(
-        cub::detail::reduce::DeviceReduceKernel<
-          policy_t,
-          /* StableReductionOrder */ false,
-          input_it_t,
-          decltype(raw_ptr),
-          offset_t,
-          offset_t,
-          op_t,
-          accumulator_t,
-          init_value_t,
-          transform_t>)};
+      return cuda::std::array<void*, 1>{
+        reinterpret_cast<void*>(
+          cub::detail::reduce::DeviceReduceKernel<
+            policy_t,
+            /* StableReductionOrder */ false,
+            input_it_t,
+            decltype(raw_ptr),
+            offset_t,
+            offset_t,
+            op_t,
+            accumulator_t,
+            init_value_t,
+            transform_t>),
+      };
     }
     else
     {
@@ -757,7 +762,10 @@ CUB_TEST("Device reduce uses environment", "[reduce][device]", CUB_SMALL, requir
       // UNSCOPED_CAPTURE(c2h::type_name<decltype(k1)>(), c2h::type_name<decltype(k2)>(),
       // c2h::type_name<decltype(k3)>());
       return cuda::std::array<void*, 3>{
-        reinterpret_cast<void*>(k1), reinterpret_cast<void*>(k2), reinterpret_cast<void*>(k3)};
+        reinterpret_cast<void*>(k1),
+        reinterpret_cast<void*>(k2),
+        reinterpret_cast<void*>(k3),
+      };
     }
   }();
 
@@ -859,7 +867,8 @@ CUB_TEST("Device sum uses environment", "[reduce][device]", CUB_SMALL, requireme
             int, // always used with int offset
             op_t,
             init_value_t,
-            accumulator_t>)};
+            accumulator_t>),
+      };
     }
     else if constexpr (cub::detail::is_non_deterministic_v<determinism_t>)
     {
@@ -880,18 +889,20 @@ CUB_TEST("Device sum uses environment", "[reduce][device]", CUB_SMALL, requireme
           /* stream */ nullptr,
           transform_t{}));
 
-      return cuda::std::array<void*, 1>{reinterpret_cast<void*>(
-        cub::detail::reduce::DeviceReduceKernel<
-          policy_t,
-          /* StableReductionOrder */ false,
-          input_it_t,
-          decltype(raw_ptr),
-          offset_t,
-          offset_t,
-          op_t,
-          accumulator_t,
-          init_value_t,
-          transform_t>)};
+      return cuda::std::array<void*, 1>{
+        reinterpret_cast<void*>(
+          cub::detail::reduce::DeviceReduceKernel<
+            policy_t,
+            /* StableReductionOrder */ false,
+            input_it_t,
+            decltype(raw_ptr),
+            offset_t,
+            offset_t,
+            op_t,
+            accumulator_t,
+            init_value_t,
+            transform_t>),
+      };
     }
     else
     {
@@ -928,7 +939,10 @@ CUB_TEST("Device sum uses environment", "[reduce][device]", CUB_SMALL, requireme
       // UNSCOPED_CAPTURE(c2h::type_name<decltype(k1)>(), c2h::type_name<decltype(k2)>(),
       // c2h::type_name<decltype(k3)>());
       return cuda::std::array<void*, 3>{
-        reinterpret_cast<void*>(k1), reinterpret_cast<void*>(k2), reinterpret_cast<void*>(k3)};
+        reinterpret_cast<void*>(k1),
+        reinterpret_cast<void*>(k2),
+        reinterpret_cast<void*>(k3),
+      };
     }
   }();
 
@@ -1016,7 +1030,8 @@ CUB_TEST("Device reduce not_guaranteed falls back when output type differs from 
         int, // always used with int offset
         op_t,
         init_value_t,
-        accumulator_t>)};
+        accumulator_t>),
+  };
 
   const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed),
@@ -1080,7 +1095,8 @@ CUB_TEST("Device sum not_guaranteed falls back when output type differs from acc
         int, // always used with int offset
         op_t,
         init_value_t,
-        accumulator_t>)};
+        accumulator_t>),
+  };
 
   const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed),

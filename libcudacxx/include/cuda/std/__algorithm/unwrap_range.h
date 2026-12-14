@@ -108,8 +108,10 @@ _CCCL_EXEC_CHECK_DISABLE
 template <class _Iter, class _Unwrapped = decltype(::cuda::std::__unwrap_iter(::cuda::std::declval<_Iter>()))>
 _CCCL_API constexpr ::cuda::std::ranges::in_in_result<_Unwrapped, _Unwrapped> __unwrap_range(_Iter __first, _Iter __last)
 {
-  return {::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
-          ::cuda::std::__unwrap_iter(::cuda::std::move(__last))};
+  return {
+    ::cuda::std::__unwrap_iter(::cuda::std::move(__first)),
+    ::cuda::std::__unwrap_iter(::cuda::std::move(__last)),
+  };
 }
 
 _CCCL_EXEC_CHECK_DISABLE

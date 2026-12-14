@@ -63,7 +63,8 @@ CUB_TEST("Device inclusive scan works with non-commutative operator", "[scan][de
 
   c2h::device_vector<pair_t> input{
     {0, 1}, {2, 3}, {4, 1}, {2, 5}, {7, 1}, {1, 1}, {0, 4}, {3, 1}, {1, 2}, {3, 2}, {4, 5}, {3, 5},
-    {1, 9}, {0, 1}, {0, 1}, {0, 1}, {1, 0}, {1, 0}, {1, 0}, {2, 2}, {2, 2}, {0, 0}, {1, 1}, {2, 3}};
+    {1, 9}, {0, 1}, {0, 1}, {0, 1}, {1, 0}, {1, 0}, {1, 0}, {2, 2}, {2, 2}, {0, 0}, {1, 1}, {2, 3},
+  };
   c2h::device_vector<pair_t> output(input.size());
 
   pair_t* d_input  = thrust::raw_pointer_cast(input.data());

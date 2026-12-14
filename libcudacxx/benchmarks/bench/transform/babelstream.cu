@@ -144,9 +144,11 @@ static void nstream(nvbench::state& state, nvbench::type_list<T>)
                  cuda::make_zip_iterator(a.begin(), b.begin(), c.begin()),
                  cuda::make_zip_iterator(a.end(), b.end(), c.end()),
                  a.begin(),
-                 cuda::zip_function{[=] _CCCL_HOST_DEVICE(const T& ai, const T& bi, const T& ci) {
-                   return ai + bi + scalar * ci;
-                 }}));
+                 cuda::zip_function{
+                   [=] _CCCL_HOST_DEVICE(const T& ai, const T& bi, const T& ci) {
+                     return ai + bi + scalar * ci;
+                   },
+                 }));
              });
 }
 

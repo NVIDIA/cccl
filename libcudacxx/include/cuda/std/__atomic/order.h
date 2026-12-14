@@ -59,7 +59,7 @@ enum __legacy_memory_order // NOLINT(cppcoreguidelines-use-enum-class)
   __mo_acquire,
   __mo_release,
   __mo_acq_rel,
-  __mo_seq_cst
+  __mo_seq_cst,
 };
 
 using __memory_order_underlying_t _CCCL_NODEBUG = underlying_type_t<__legacy_memory_order>;

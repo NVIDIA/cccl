@@ -183,7 +183,8 @@ public:
     else
     {
       return ::cuda::tabulate_output_iterator{
-        __temporary_storage_construct_result<_StoredType>{static_cast<_StoredType*>(__storage_[_Index])}};
+        __temporary_storage_construct_result<_StoredType>{static_cast<_StoredType*>(__storage_[_Index])},
+      };
     }
   }
 

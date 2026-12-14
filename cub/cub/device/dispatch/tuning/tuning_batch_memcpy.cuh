@@ -139,7 +139,7 @@ struct BatchedCopyLookbackPolicy
 //! The algorithm used by the batched-copy policy.
 enum class BatchedCopyAlgorithm
 {
-  lookback
+  lookback,
 };
 
 #if _CCCL_HOSTED()
@@ -221,7 +221,8 @@ private:
         /* .block_level_threshold = */ 8 * 1024,
         // BufferOffsetT and BlockOffsetT are primitive/trivially copyable
         /* .buffer_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true),
-        /* .block_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true)},
+        /* .block_lookback_delay = */ _CUB::detail::default_delay_constructor_policy(true),
+      },
       large,
     };
   }

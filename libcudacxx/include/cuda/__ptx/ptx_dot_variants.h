@@ -71,7 +71,7 @@ enum class dot_sem
   relaxed,
   release,
   sc,
-  weak
+  weak,
 };
 
 // https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#state-spaces
@@ -98,7 +98,7 @@ enum class dot_scope
   cta,
   cluster,
   gpu,
-  sys
+  sys,
 };
 
 enum class dot_op
@@ -112,13 +112,13 @@ enum class dot_op
   or_op,
   xor_op,
   cas,
-  exch
+  exch,
 };
 
 enum class dot_cta_group
 {
   cta_group_1,
-  cta_group_2
+  cta_group_2,
 };
 
 enum class dot_kind
@@ -129,19 +129,19 @@ enum class dot_kind
   mxf4,
   mxf4nvf4,
   mxf8f6f4,
-  tf32
+  tf32,
 };
 
 enum class dot_layout
 {
   v0,
-  v1
+  v1,
 };
 
 enum class dot_phase_type
 {
   primary,
-  conditional
+  conditional,
 };
 
 enum class dot_report_mechanism

@@ -353,7 +353,9 @@ public:
     }
 
     const ::cuda::std::span<OffsetT> cum_sizes{
-      temp_storage.logical_segment_offsets, static_cast<::cuda::std::size_t>(n_segments)};
+      temp_storage.logical_segment_offsets,
+      static_cast<::cuda::std::size_t>(n_segments),
+    };
 
     const OffsetT items_per_block = cum_sizes[n_segments - 1];
 

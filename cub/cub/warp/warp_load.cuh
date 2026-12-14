@@ -110,7 +110,7 @@ enum WarpLoadAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //! - The local reordering incurs slightly longer latencies and throughput than the direct
   //!   ``cub::WARP_LOAD_DIRECT`` and ``cub::WARP_LOAD_VECTORIZE`` alternatives.
   //! @endrst
-  WARP_LOAD_TRANSPOSE
+  WARP_LOAD_TRANSPOSE,
 };
 
 #if _CCCL_HOSTED()

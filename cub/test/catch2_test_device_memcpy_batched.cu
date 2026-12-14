@@ -227,7 +227,10 @@ try
   const auto d_buffer_sizes_skipped = cuda::transform_iterator(
     cuda::counting_iterator(buffer_offset_t{0}),
     prepend_n_constants_op<decltype(d_buffer_sizes.cbegin()), buffer_size_t>{
-      d_buffer_sizes.cbegin(), buffer_size_t{0}, num_empty_buffers});
+      d_buffer_sizes.cbegin(),
+      buffer_size_t{0},
+      num_empty_buffers,
+    });
 
   // Invoke device-side algorithm
   memcpy_batched(d_buffer_srcs_skipped, d_buffer_dsts_skipped, d_buffer_sizes_skipped, num_buffers);

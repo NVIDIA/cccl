@@ -30,7 +30,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 enum class _CCCL_TYPE_VISIBILITY_DEFAULT subrange_kind : bool
 {
   unsized,
-  sized
+  sized,
 };
 
 #if _CCCL_HAS_CONCEPTS()

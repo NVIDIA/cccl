@@ -362,7 +362,9 @@ normalize_param(const ::cuda::args::__immediate_sequence<Arg, StaticBounds>& __a
 {
   using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, StaticBounds>;
   return ::cuda::args::__immediate_sequence<Arg, __bounds_t>{
-    ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+    ::cuda::args::__access::__arg(__arg),
+    ::cuda::args::__access::__runtime_bounds(__arg),
+  };
 }
 
 template <class Arg, class Bounds>
@@ -377,7 +379,9 @@ normalize_param(const ::cuda::args::deferred<Arg, Bounds>& __arg) noexcept
   {
     using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, Bounds>;
     return ::cuda::args::deferred<Arg, __bounds_t>{
-      ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+      ::cuda::args::__access::__arg(__arg),
+      ::cuda::args::__access::__runtime_bounds(__arg),
+    };
   }
 }
 
@@ -393,7 +397,9 @@ normalize_param(const ::cuda::args::deferred_sequence<Arg, Bounds>& __arg) noexc
   {
     using __bounds_t = __retype_static_bounds_t<::cuda::args::__element_type_of_t<Arg>, Bounds>;
     return ::cuda::args::deferred_sequence<Arg, __bounds_t>{
-      ::cuda::args::__access::__arg(__arg), ::cuda::args::__access::__runtime_bounds(__arg)};
+      ::cuda::args::__access::__arg(__arg),
+      ::cuda::args::__access::__runtime_bounds(__arg),
+    };
   }
 }
 
