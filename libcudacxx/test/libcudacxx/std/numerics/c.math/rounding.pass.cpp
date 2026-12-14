@@ -394,6 +394,13 @@ TEST_FUNC void test_nexttoward(T val)
       eq(cuda::std::nexttoward(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<long double>::infinity()),
          cuda::std::numeric_limits<T>::infinity()));
     assert(cuda::std::isnan(cuda::std::nexttoward(one, cuda::std::numeric_limits<long double>::quiet_NaN())));
+    assert(cuda::std::isnan(cuda::std::nexttoward(cuda::std::numeric_limits<T>::quiet_NaN(), 1.0L)));
+    const T zero = val - val;
+    assert(eq(cuda::std::nexttoward(zero, 1.0L), cuda::std::numeric_limits<T>::denorm_min()));
+    assert(eq(cuda::std::nexttoward(-zero, -1.0L), -cuda::std::numeric_limits<T>::denorm_min()));
+    assert(cuda::std::signbit(cuda::std::nexttoward(zero, -0.0L)));
+    assert(!cuda::std::signbit(cuda::std::nexttoward(-zero, 0.0L)));
+    assert(eq(cuda::std::nexttoward(cuda::std::numeric_limits<T>::denorm_min(), 0.0L), zero));
     if constexpr (cuda::std::numeric_limits<T>::digits < cuda::std::numeric_limits<double>::digits)
     {
       // T can not represent this destination, so it must not be converted to T before the comparison
