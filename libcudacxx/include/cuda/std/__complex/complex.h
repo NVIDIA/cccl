@@ -608,15 +608,16 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
     __c      = ::cuda::std::__constexpr_scalbn(__c, -__ilogbw);
     __d      = ::cuda::std::__constexpr_scalbn(__d, -__ilogbw);
   }
-  // Scale the dividend too, so that the partial products can neither overflow nor become subnormal. The special case
-  // handling below keeps using the unscaled __a and __b.
-  int __ilogbz = 0;
-  _Tp __as     = __a;
-  _Tp __bs     = __b;
-  _Tp __logbz  = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__a), ::cuda::std::fabs(__b)));
-  if (::cuda::std::isfinite(__logbz))
+  // A dividend so small that the partial products would be subnormal is scaled up, which is exact. A large dividend is
+  // scaled down only if the partial products overflow (see below), because scaling it down can lose a much smaller
+  // component. The special case handling below keeps using the unscaled __a and __b.
+  int __ilogbz       = 0;
+  _Tp __as           = __a;
+  _Tp __bs           = __b;
+  const _Tp __max_ab = ::cuda::std::fmax(::cuda::std::fabs(__a), ::cuda::std::fabs(__b));
+  if (__max_ab > _Tp(0) && __max_ab < (numeric_limits<_Tp>::min)() / numeric_limits<_Tp>::epsilon())
   {
-    __ilogbz = static_cast<int>(__logbz);
+    __ilogbz = static_cast<int>(::cuda::std::logb(__max_ab));
     __as     = ::cuda::std::__constexpr_scalbn(__a, -__ilogbz);
     __bs     = ::cuda::std::__constexpr_scalbn(__b, -__ilogbz);
   }
@@ -674,6 +675,16 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   _Tp __denom = __denom_vec.__a + __denom_vec.__b;
   _Tp __x     = ::cuda::std::__constexpr_scalbn((__partials.__ac + __partials.__bd) / __denom, __ilogbz - __ilogbw);
   _Tp __y     = ::cuda::std::__constexpr_scalbn((__partials.__bc - __partials.__ad) / __denom, __ilogbz - __ilogbw);
+  // A large dividend can overflow the partial products although the quotient is finite. Scaling it down by 2^-3 keeps
+  // the partial products and their sums finite, because the scaled divisor components are below 2.
+  if (!(::cuda::std::isfinite(__x) && ::cuda::std::isfinite(__y)) && ::cuda::std::isfinite(__a)
+      && ::cuda::std::isfinite(__b) && ::cuda::std::isfinite(__logbw))
+  {
+    __partials = ::cuda::std::__complex_calculate_partials(
+      ::cuda::std::__constexpr_scalbn(__a, -3), ::cuda::std::__constexpr_scalbn(__b, -3), __c, __d);
+    __x = ::cuda::std::__constexpr_scalbn((__partials.__ac + __partials.__bd) / __denom, 3 - __ilogbw);
+    __y = ::cuda::std::__constexpr_scalbn((__partials.__bc - __partials.__ad) / __denom, 3 - __ilogbw);
+  }
 #ifndef LIBCUDACXX_ENABLE_SIMPLIFIED_COMPLEX_DIVISION
   if (::cuda::std::isnan(__x) && ::cuda::std::isnan(__y))
   {
