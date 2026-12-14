@@ -23,47 +23,11 @@
 #include <cuda/fpmp>
 #include <fpmp_lib.h>
 
-// Kernels of the high accuracy level that not every revision of the headers
-// defines. The build detects them and sets these macros. Where one is missing,
-// the wrapper of that level calls the default kernel, so the library has the
-// same entry points with every revision.
-#if !defined(FPDEV_CCCL_HAS_CVT_LEVELS) || !FPDEV_CCCL_HAS_CVT_LEVELS
-#  define __fpmp2_high_from_double __fpmp2_from_double
-#  define __fpmp2_high_to_double __fpmp2_to_double
-#endif
-#if !defined(FPDEV_CCCL_HAS_REMAINDER_LEVELS) || !FPDEV_CCCL_HAS_REMAINDER_LEVELS
-#  define __fpmp2_high_fmod __fpmp2_fmod
-#  define __fpmp2_high_remainder __fpmp2_remainder
-#  define __fpmp2_high_remquo __fpmp2_remquo
-#endif
-#if !defined(FPDEV_CCCL_HAS_HIGH_SQRT_LEVELS) || !FPDEV_CCCL_HAS_HIGH_SQRT_LEVELS
-#  define __fpmp2_high_sqrt __fpmp2_sqrt
-#  define __fpmp2_high_rsqrt __fpmp2_rsqrt
-#endif
-#if !defined(FPDEV_CCCL_HAS_HIGH_MATH_LEVELS) || !FPDEV_CCCL_HAS_HIGH_MATH_LEVELS
-#  define __fpmp2_high_acos __fpmp2_acos
-#  define __fpmp2_high_asin __fpmp2_asin
-#  define __fpmp2_high_atan __fpmp2_atan
-#  define __fpmp2_high_atanh __fpmp2_atanh
-#  define __fpmp2_high_cos __fpmp2_cos
-#  define __fpmp2_high_cospi __fpmp2_cospi
-#  define __fpmp2_high_erfc __fpmp2_erfc
-#  define __fpmp2_high_erfcx __fpmp2_erfcx
-#  define __fpmp2_high_expm1 __fpmp2_expm1
-#  define __fpmp2_high_log1p __fpmp2_log1p
-#  define __fpmp2_high_normcdf __fpmp2_normcdf
-#  define __fpmp2_high_sin __fpmp2_sin
-#  define __fpmp2_high_sinh __fpmp2_sinh
-#  define __fpmp2_high_sinpi __fpmp2_sinpi
-#  define __fpmp2_high_tan __fpmp2_tan
-#  define __fpmp2_high_tanh __fpmp2_tanh
-#  define __fpmp2_high_atan2 __fpmp2_atan2
-#  define __fpmp2_high_sincos __fpmp2_sincos
-#  define __fpmp2_high_sincospi __fpmp2_sincospi
-#  define __fpmp2_high_norm3d __fpmp2_norm3d
-#  define __fpmp2_high_rnorm3d __fpmp2_rnorm3d
-#  define __fpmp2_high_norm4d __fpmp2_norm4d
-#  define __fpmp2_high_rnorm4d __fpmp2_rnorm4d
+// The entry points are the interface of the library: they keep the default
+// symbol visibility where the build hides symbols (-fvisibility=hidden), so a
+// shared library exports them.
+#if !_CCCL_COMPILER(MSVC)
+#  pragma GCC visibility push(default)
 #endif
 
 _CCCL_BEGIN_NAMESPACE_CUDA
@@ -1484,5 +1448,9 @@ _CCCL_FPMP_BUILTIN_DECL void __fp64mp2_high_rnorm4d(const double a_hi, const dou
 }
 
 _CCCL_END_NAMESPACE_CUDA
+
+#if !_CCCL_COMPILER(MSVC)
+#  pragma GCC visibility pop
+#endif
 
 // clang-format on

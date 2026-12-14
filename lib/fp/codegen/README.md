@@ -1,8 +1,9 @@
 # Generator of the fp library sources
 
-`gen_lib_src.py` writes `lib/fp/src/fpmp_lib.cpp`, the source of `libfpmp`. The
-source is checked in, so building the library needs no Python. The script needs
-Python 3.10 or newer and nothing outside the standard library.
+`gen_lib_src.py` writes `lib/fp/src/fpmp_lib.cpp`, the source of `libfpmp`, and
+`lib/fp/src/fpmp_lib.cu`, which includes it for the CUDA compiler. Both are
+checked in, so building the library needs no Python. The script needs Python
+3.10 or newer and nothing outside the standard library.
 
 ## Usage
 
@@ -15,7 +16,8 @@ python3 lib/fp/codegen/gen_lib_src.py --check   # write nothing, compare
 a diff if they are not, and with 2 if the input is wrong. `--output-dir <dir>`
 writes or checks the sources in another directory.
 
-The same from a build tree configured with `-DCCCL_FP_ENABLE_CODEGEN=ON`:
+The same from a build tree: `-DCCCL_FP_ENABLE_CODEGEN=ON` adds the target,
+`-DCCCL_FP_ENABLE_TESTING=ON` the test:
 
 ```bash
 cmake --build build --target cccl.fp.codegen
@@ -49,7 +51,7 @@ library.
 `COMPONENTS`, at the end of the script, has one `Wrappers` entry per library.
 The source of a component gets one definition per entry point declared in
 `src/<component>_lib.h`, and each definition calls a kernel of the headers.
-`fpmp` is the only entry today.
+`src/<component>_lib.cu` includes that source. `fpmp` is the only entry today.
 
 A library for another component, `<cuda/fpemu>` for example, needs:
 
@@ -71,7 +73,6 @@ A library for another component, `<cuda/fpemu>` for example, needs:
    )
    ```
 
-   `kept_guards`, `before_includes`, `preamble` and `expected` are optional;
-   see the comments of `Wrappers`.
-3. `fpemu` in `cccl_fp_get_components()` of `lib/fp/CMakeLists.txt`, which adds
-   the targets `cccl.fpemu.host`, `cccl.fpemu.static` and `cccl.fpemu.lto`.
+   `kept_guards`, `before_includes`, `preamble`, `epilogue` and `expected` are
+   optional; see the comments of `Wrappers`.
+3. Its targets in `lib/fp/CMakeLists.txt`, next to those of `fpmp`.

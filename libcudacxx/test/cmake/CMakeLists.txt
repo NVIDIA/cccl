@@ -12,7 +12,7 @@ add_test(
 # Configure and build lib/fp, the library behind CCCL_FPMP_LIB=1 of <cuda/fpmp>,
 # the way a user does: as a project of its own, with the compilers of this
 # build. The device archives are built where the CUDA compiler is nvcc. The test
-# of that project checks that the generated source of the library is up to
+# of that project checks that the generated sources of the library are up to
 # date; it runs where Python is recent enough for the generator. The
 # configuration under test is passed on: a multi-config generator builds it and
 # finds the test of that project only when it is named.
@@ -41,6 +41,7 @@ if (Python_VERSION VERSION_GREATER_EQUAL 3.10)
   list(
     APPEND fp_lib_options
     "-DCCCL_FP_ENABLE_CODEGEN=ON"
+    "-DCCCL_FP_ENABLE_TESTING=ON"
     "-DPython3_EXECUTABLE=${Python_EXECUTABLE}"
   )
   set(
