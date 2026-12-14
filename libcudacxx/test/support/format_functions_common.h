@@ -24,7 +24,10 @@
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "literal.h"
+#include "test_macros.h"
 
 // Formatting uses char and wchar_t. NVCC can rewrite an unused u8 literal into byte escapes that MSVC diagnoses.
 template <class CharT>

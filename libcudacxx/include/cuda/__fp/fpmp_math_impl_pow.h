@@ -29,6 +29,7 @@
 #include <cuda/__fp/fpmp_math_impl.h>
 // Sibling families whose kernels this family calls (exp/log are used by pow).
 #include <cuda/__fp/fpmp_math_impl_exp.h>
+#include <cuda/std/__bit/countl.h> // countl_zero for a subnormal double limb
 #include <cuda/std/__floating_point/constants.h>
 
 #include <nv/target>
@@ -352,6 +353,11 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
  * Any other host keeps exp2f and log2f: with fmaf a library call, the
  * polynomial seeds make cbrt 9% and rcbrt 14% slower on x86-64.
  *
+ * The fp64mp2 kernel takes the polynomial seed of rcbrt on every host and
+ * on the device, so that its results are the same on all of them. Against
+ * the SFU pair that costs the device 8% where FP64 runs at half the FP32
+ * rate, and nothing measurable where FP64 is slower than that.
+ *
  * Polynomials: Sollya 8.0,
  *   fpminimax(x^(1/3),  4, [|single...|], [1/4; 2], relative, floating)
  *   fpminimax(x^(-1/3), 3, [|single...|], [1/4; 2], relative, floating)
@@ -365,6 +371,24 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
 #  else
 #    define _CCCL_FPMP_HOST_SEED_POLY 0
 #  endif
+
+/* Polynomial seed for rcbrt: two division-free steps s (1 + u/3 + 2u^2/9),
+ * u = 1 - r s^3, on the cubic. A relative error e becomes 14/3 e^3:
+ * 2.2e-5 after the first step and 5e-14 after the second. */
+[[nodiscard]] _CCCL_FPMP_CORE_API float __internal_fpmp2_rcbrt_seed_poly(const float __r) noexcept
+{
+  float __s = ::cuda::__fpmp_fma_rn(-0x1.092b32p-2f, __r, 0x1.2a688p+0f);
+  __s       = ::cuda::__fpmp_fma_rn(__s, __r, -0x1.e31ca6p+0f);
+  __s       = ::cuda::__fpmp_fma_rn(__s, __r, 0x1.f6b196p+0f);
+
+  for (int __i = 0; __i < 2; ++__i)
+  {
+    const float __u  = ::cuda::__fpmp_fma_rn(-__r, (__s * __s) * __s, 1.0f);
+    const float __hf = ::cuda::__fpmp_fma_rn(0x1.c71c72p-3f, __u, 0x1.555556p-2f);
+    __s              = ::cuda::__fpmp_fma_rn(__u * __s, __hf, __s);
+  }
+  return __s;
+}
 
 #  if _CCCL_FPMP_HOST_SEED_POLY
 
@@ -386,24 +410,6 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
   return ::cuda::__fpmp_fma_rn(-__s, __numer / __denom, __s);
 }
 
-/* Host seed for rcbrt: two division-free steps s (1 + u/3 + 2u^2/9),
- * u = 1 - r s^3, on the cubic. A relative error e becomes 14/3 e^3:
- * 2.2e-5 after the first step and 5e-14 after the second. */
-[[nodiscard]] _CCCL_FPMP_CORE_API float __internal_fpmp2_rcbrt_seed_host(const float __r) noexcept
-{
-  float __s = ::cuda::__fpmp_fma_rn(-0x1.092b32p-2f, __r, 0x1.2a688p+0f);
-  __s       = ::cuda::__fpmp_fma_rn(__s, __r, -0x1.e31ca6p+0f);
-  __s       = ::cuda::__fpmp_fma_rn(__s, __r, 0x1.f6b196p+0f);
-
-  for (int __i = 0; __i < 2; ++__i)
-  {
-    const float __u  = ::cuda::__fpmp_fma_rn(-__r, (__s * __s) * __s, 1.0f);
-    const float __hf = ::cuda::__fpmp_fma_rn(0x1.c71c72p-3f, __u, 0x1.555556p-2f);
-    __s              = ::cuda::__fpmp_fma_rn(__u * __s, __hf, __s);
-  }
-  return __s;
-}
-
 #  endif // _CCCL_FPMP_HOST_SEED_POLY
 
 [[nodiscard]] _CCCL_FPMP_CORE_API float __internal_fpmp2_cbrt_seed(const float __r) noexcept
@@ -422,11 +428,315 @@ _CCCL_FPMP_MATH_DISPATCH_2A(pow)
 #  if _CCCL_FPMP_HOST_SEED_POLY
   NV_IF_ELSE_TARGET(NV_IS_DEVICE,
                     (return ::cuda::__fpmp_fast_exp2(-0x1.555556p-2f * ::cuda::__fpmp_fast_log2(__r));),
-                    (return ::cuda::__internal_fpmp2_rcbrt_seed_host(__r);))
+                    (return ::cuda::__internal_fpmp2_rcbrt_seed_poly(__r);))
 #  else // ^^^ _CCCL_FPMP_HOST_SEED_POLY ^^^ / vvv !_CCCL_FPMP_HOST_SEED_POLY vvv
   return ::cuda::__fpmp_fast_exp2(-0x1.555556p-2f * ::cuda::__fpmp_fast_log2(__r));
 #  endif // ^^^ !_CCCL_FPMP_HOST_SEED_POLY ^^^
 }
+
+/*
+ * ====================================================================
+ * cbrt(x), rcbrt(x) - kernel for either limb type
+ * ====================================================================
+ *
+ * One kernel serves rcbrt for fp32mp2 and fp64mp2 and cbrt for fp64mp2.
+ * It has no division: an FP64 division costs a GPU many FP64 multiply-adds.
+ *
+ *   1. Special cases. cbrt returns +-0, +-Inf and NaN unchanged; rcbrt
+ *      maps +-0 to +-Inf, +-Inf to +-0 and NaN to NaN.
+ *   2. Operate on |x|; both functions are odd, the sign is restored at the end.
+ *   3. A subnormal high limb is scaled by 2^24 (2^54 for double), a
+ *      multiple of 3 that the final scaling undoes, on its bits: no
+ *      floating-point operation takes the subnormal limb, so the result
+ *      is the same where subnormal operands are treated as zero
+ *      (--use_fast_math on the device, DAZ on the host).
+ *   4. Argument reduction:  ax = r * 2^(3*nexpo)  with
+ *      nexpo = round((expo - bias + 1) / 3).  The reduced r lies in
+ *      [1/4, 2): ax = m * 2^(expo - bias + 1) with m in [1/2, 1), and
+ *      (expo - bias + 1) - 3 nexpo is -1, 0 or 1.
+ *   5. Seed s0 ~ r_hi^(-1/3) in single precision, about 2^-22:
+ *      __internal_fpmp2_rcbrt_seed for float. For double it is the
+ *      polynomial seed on the host and the device alike, which makes the
+ *      fp64mp2 results the same on both.
+ *   6. rcbrt. The seed is polished in the limb type with u0 = 1 - r_hi s0^3,
+ *      so that s1 is within an ulp of 1/cbrt(r) whatever the seed did: one
+ *      Newton step s0 (1 + u0/3) for float; for double, where that would
+ *      leave 2^-43, the cubic step s0 (1 + u0/3 + (2/9) u0^2), which
+ *      leaves 2^-63. Then one Halley step on s1 with the residual exact:
+ *          u     = 1 - r s1^3        (error-free pair: exact cube pieces,
+ *                                     1 - (r s1^3)_hi exact, the four
+ *                                     ulp-sized remainders by two two_sums)
+ *          t_new = s1 + u s1 (1/3 + (2/9) u)
+ *      u s1 and (u s1)/3 as exact products with 1/3 as a pair; the Halley
+ *      term and the remainders go to the low word.
+ *   7. cbrt (double). cbrt(r) = r s0^2 (1 - u0)^(-2/3) with u0 = 1 - r s0^3.
+ *      s0 has 24 bits, so s0^2 is exact, s0^2 s0 and r_hi s0^2 are exact
+ *      products and u0 is known to 2^-73:
+ *          c1    = fl(r s0^2 (1 + (2/3) u0 + (5/9) u0^2))
+ *      is the double nearest cbrt(r), or its neighbor for the few r whose
+ *      root lies within 2^-8 ulp of a rounding tie. Then one Halley step
+ *      on c1, again with the residual exact:
+ *          v     = r - c1^3          (error-free pair: exact cube pieces,
+ *                                     r_hi - (c1^3)_hi exact, one two_sum)
+ *          t_new = c1 + d - d^2 / c1,   d = v / (3 c1^2)
+ *      The quotient is a product: with e = 1 - c1 s0,
+ *          1 / (3 c1^2) = s0^2 (1 + 2 e + 3 e^2) / 3 + O(e^3),
+ *      1/3 as a pair, and d^2 / c1 = d^2 s0 to the accuracy that term
+ *      needs. A root that is a double is c1 itself: v and d are then zero
+ *      and the result is exact, low limb zero.
+ *   8. Multiply the result back by 2^(+-nexpo -+ denorm_div3) using a
+ *      power-of-two scale factor (exact, no rounding), and restore the sign.
+ *
+ * Against MPFR over the whole range of x, subnormal high limbs included
+ * (u = 2^-24 or 2^-53): cbrt 1.5 u^2 worst, 0.16 mean; rcbrt 1.8 u^2
+ * worst, 0.18 mean.  The largest rcbrt errors come from a low limb of
+ * half an ulp of the high limb.
+ */
+template <typename _FpType>
+struct __fpmp2_cbrt_consts;
+
+template <>
+struct __fpmp2_cbrt_consts<float>
+{
+  using __uint                        = uint32_t;
+  static constexpr int __mant_bits    = 23;
+  static constexpr int __exp_bias     = 127;
+  static constexpr int __denorm_shift = 24;
+
+  // 1/3 = __third + __third_lo, and 2/9
+  static constexpr float __third      = 0x1.555556p-2f;
+  static constexpr float __third_lo   = -0x1.555556p-27f;
+  static constexpr float __two_ninths = 0x1.c71c72p-3f;
+};
+
+template <>
+struct __fpmp2_cbrt_consts<double>
+{
+  using __uint                        = uint64_t;
+  static constexpr int __mant_bits    = 52;
+  static constexpr int __exp_bias     = 1023;
+  static constexpr int __denorm_shift = 54;
+
+  static constexpr double __third      = 0x1.5555555555555p-2;
+  static constexpr double __third_lo   = 0x1.5555555555555p-56;
+  static constexpr double __two_ninths = 0x1.c71c71c71c71cp-3;
+};
+
+template <typename _FpType, bool _Reciprocal>
+_CCCL_FPMP_CORE_API void
+__internal_fpmp2_cbrt_kernel(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  using _Cp = __fpmp2_cbrt_consts<_FpType>;
+  using _Up = typename _Cp::__uint;
+
+  constexpr int __mant      = _Cp::__mant_bits;
+  constexpr int __bias      = _Cp::__exp_bias;
+  constexpr int __top_bit   = static_cast<int>(sizeof(_Up) * 8) - 1;
+  constexpr _Up __sign_mask = _Up(1) << __top_bit;
+  constexpr _Up __inf_bits  = _Up(2 * __bias + 1) << __mant;
+
+  const _Up __xbits   = ::cuda::std::bit_cast<_Up>(__x_hi);
+  const _Up __absbits = __xbits & ~__sign_mask;
+  const _Up __signbit = __xbits & __sign_mask;
+
+  if (__absbits == 0u || __absbits >= __inf_bits)
+  {
+    // fp64mp2: x_hi + x_lo is a NaN exactly when the pair is one, as cuda::isnan classifies
+    // it: a NaN limb, or two infinities of opposite sign. fp32mp2 keeps the results of its
+    // cbrt kernel, which reads the high limb alone.
+    _FpType __sum   = __x_hi;
+    bool __pair_nan = false;
+    if constexpr (!__fpmp2_is_fp32_v<_FpType>)
+    {
+      __sum      = __x_hi + __x_lo;
+      __pair_nan = ::cuda::__fpmp_internal_isnan(__sum);
+    }
+    if constexpr (_Reciprocal)
+    {
+      *__res_hi = (__pair_nan || __absbits > __inf_bits)
+                  ? __sum
+                  : ::cuda::std::bit_cast<_FpType>(__signbit | (__absbits == 0u ? __inf_bits : _Up(0)));
+      *__res_lo = _FpType(0);
+    }
+    else
+    {
+      *__res_hi = __pair_nan ? __sum : __x_hi;
+      *__res_lo = (__pair_nan || __absbits >= __inf_bits) ? _FpType(0) : __x_lo;
+    }
+    return;
+  }
+
+  /* Operate on |x|; sign of x_lo follows the sign of x_hi. */
+  _FpType __ax_lo = (__signbit != 0u) ? -__x_lo : __x_lo;
+
+  /* A subnormal high limb is m 2^(e_min - mant) with the integer m its bits,
+   * and its scaled value m 2^(e_min - mant + denorm_shift) is formed from m
+   * without an operation on the subnormal limb. float: m converts exactly
+   * to a normal float, whose exponent field is then lowered. double: the
+   * leading bit of m, at position p < mant, is shifted to position mant,
+   * where it carries into the exponent field; the device runs this block
+   * for every argument, and converting m to double there made the kernel
+   * 4% slower. */
+  int __denorm_div3    = 0;
+  _Up __scaled_absbits = __absbits;
+  if ((__absbits >> __mant) == 0u)
+  {
+    if constexpr (__fpmp2_is_fp32_v<_FpType>)
+    {
+      __scaled_absbits = ::cuda::std::bit_cast<_Up>(static_cast<_FpType>(static_cast<int32_t>(__absbits)))
+                       - (static_cast<_Up>(__bias - 1 + __mant - _Cp::__denorm_shift) << __mant);
+    }
+    else
+    {
+      const int __p = __top_bit - ::cuda::std::countl_zero(__absbits);
+      __scaled_absbits =
+        (__absbits << (__mant - __p)) + (static_cast<_Up>(__p + _Cp::__denorm_shift - __mant) << __mant);
+    }
+    __ax_lo *= ::cuda::std::bit_cast<_FpType>(static_cast<_Up>(__bias + _Cp::__denorm_shift) << __mant);
+    __denorm_div3 = _Cp::__denorm_shift / 3;
+  }
+
+  /* Reduce: ax = r * 2^(3 * nexpo), with nexpo chosen so r ~= 1.  The
+   * quotient is at least 1/6 away from a rounding tie and below 400 in
+   * magnitude, so the float product rounds to the same integer. */
+  const int __expo  = static_cast<int>(__scaled_absbits >> __mant);
+  const int __nexpo = ::cuda::__fpmp_fp2int_rn(0x1.555556p-2f * static_cast<float>(__expo - (__bias - 1)));
+
+  /* r_hi = ax_hi * 2^(-3*nexpo): exact, by exponent-field subtraction. */
+  const int __delta_exp = 3 * __nexpo;
+  const _FpType __r_hi =
+    ::cuda::std::bit_cast<_FpType>(static_cast<_Up>(__scaled_absbits - (static_cast<_Up>(__delta_exp) << __mant)));
+
+  /* r_lo: scale by 2^(-3*nexpo) via multiplication.  The power is not
+   * always a normal number, so it is split into two factors that are. */
+  const int __half_pow    = -__delta_exp / 2;
+  const int __rest_pow    = -__delta_exp - __half_pow;
+  const _FpType __scale_a = ::cuda::std::bit_cast<_FpType>(static_cast<_Up>(__bias + __half_pow) << __mant);
+  const _FpType __scale_b = ::cuda::std::bit_cast<_FpType>(static_cast<_Up>(__bias + __rest_pow) << __mant);
+  const _FpType __r_lo    = (__ax_lo * __scale_a) * __scale_b;
+
+  /* Seed, about 2^-22 relative. */
+  _FpType __s0;
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    __s0 = ::cuda::__internal_fpmp2_rcbrt_seed(__r_hi);
+  }
+  else
+  {
+    __s0 = ::cuda::__internal_fpmp2_rcbrt_seed_poly(static_cast<float>(__r_hi));
+  }
+
+  _FpType __t_hi, __t_l, __t_lo;
+  if constexpr (_Reciprocal)
+  {
+    /* Polish: u0 = 1 - r s0^3 is 3 times the relative error of s0. */
+    const _FpType __c0 = (__s0 * __s0) * __s0;
+    const _FpType __e0 = ::cuda::__fpmp_fma_rn(-__r_hi, __c0, _FpType(1));
+    _FpType __s1;
+    if constexpr (__fpmp2_is_fp32_v<_FpType>)
+    {
+      __s1 = ::cuda::__fpmp_fma_rn(__e0 * _Cp::__third, __s0, __s0);
+    }
+    else
+    {
+      __s1 = ::cuda::__fpmp_fma_rn(__e0 * __s0, ::cuda::__fpmp_fma_rn(__e0, _Cp::__two_ninths, _Cp::__third), __s0);
+    }
+
+    /* Residual u = 1 - r s1^3 as an error-free pair: s1^2, s1^2 s1 and
+     * r_hi (s1^3)_hi are exact products, 1 minus the last is exact, and the four
+     * ulp-sized remainders enter the HIGH word through two two_sums (left for
+     * the low word they would cost an ulp of it in the final addition). */
+    _FpType __l2, __l3, __p_l, __u_l, __u_l2;
+    const _FpType __h2  = ::cuda::__fpmp_two_mult_fma(__s1, __s1, &__l2);
+    const _FpType __h3  = ::cuda::__fpmp_two_mult_fma(__h2, __s1, &__l3);
+    const _FpType __m3  = __l2 * __s1;
+    const _FpType __p_h = ::cuda::__fpmp_two_mult_fma(__r_hi, __h3, &__p_l);
+    const _FpType __d   = _FpType(1) - __p_h;
+    const _FpType __w1  = ::cuda::__fpmp_fma_rn(__r_hi, __l3, __p_l);
+    const _FpType __w2  = ::cuda::__fpmp_fma_rn(__r_lo, __h3, __r_hi * __m3);
+    _FpType __u         = ::cuda::__fpmp_two_sum(__d, -__w1, &__u_l);
+    __u                 = ::cuda::__fpmp_two_sum(__u, -__w2, &__u_l2);
+    __u_l += __u_l2;
+
+    /* Halley: 1/cbrt(r) = s1 + u s1 (1/3 + (2/9) u) + O(u^3).  u s1 and (u s1)/3
+     * are exact products with 1/3 as a pair; the Halley term and all remainders
+     * go to the low word. */
+    _FpType __us_l, __pp_e;
+    const _FpType __us  = ::cuda::__fpmp_two_mult_fma(__u, __s1, &__us_l);
+    __us_l              = ::cuda::__fpmp_fma_rn(__u_l, __s1, __us_l);
+    const _FpType __pp  = ::cuda::__fpmp_two_mult_fma(__us, _Cp::__third, &__pp_e);
+    _FpType __pp_l      = ::cuda::__fpmp_fma_rn(__us, _Cp::__third_lo, __pp_e);
+    __pp_l              = ::cuda::__fpmp_fma_rn(__us_l, _Cp::__third, __pp_l);
+    __pp_l              = ::cuda::__fpmp_fma_rn(__us * __u, _Cp::__two_ninths, __pp_l);
+    const _FpType __t_h = ::cuda::__fpmp_fast_two_sum(__s1, __pp, &__t_l);
+    __t_hi              = ::cuda::__fpmp_fast_two_sum(__t_h, __t_l + __pp_l, &__t_lo);
+  }
+  else
+  {
+    static_assert(__fpmp2_is_fp64_v<_FpType>, "the cbrt branch takes the square of the float seed as exact");
+    constexpr _FpType __two_thirds  = 0x1.5555555555555p-1;
+    constexpr _FpType __five_ninths = 0x1.1c71c71c71c72p-1;
+
+    /* c1 = fl(r s0^2 (1 + (2/3) u0 + (5/9) u0^2)), u0 = 1 - r s0^3: s0^2 is
+     * exact, s0^2 s0 and r_hi s0^2 are exact products. */
+    _FpType __l3, __p_l;
+    const _FpType __q0  = __s0 * __s0;
+    const _FpType __h3  = ::cuda::__fpmp_two_mult_fma(__q0, __s0, &__l3);
+    const _FpType __m0  = ::cuda::__fpmp_fma_rn(__r_hi, __l3, ::cuda::__fpmp_fma_rn(__r_hi, __h3, _FpType(-1)));
+    const _FpType __u0  = -::cuda::__fpmp_fma_rn(__r_lo, __h3, __m0);
+    const _FpType __p_h = ::cuda::__fpmp_two_mult_fma(__r_hi, __q0, &__p_l);
+    __p_l               = ::cuda::__fpmp_fma_rn(__r_lo, __q0, __p_l);
+    const _FpType __hf  = ::cuda::__fpmp_fma_rn(__u0, __five_ninths, __two_thirds);
+    const _FpType __c1  = __p_h + ::cuda::__fpmp_fma_rn(__p_h * __u0, __hf, __p_l);
+
+    /* 1 / c1^2 = s0^2 (1 + f), f = 2 e + 3 e^2 with e = 1 - c1 s0. */
+    const _FpType __e = ::cuda::__fpmp_fma_rn(-__c1, __s0, _FpType(1));
+    const _FpType __f = __e * ::cuda::__fpmp_fma_rn(__e, _FpType(3), _FpType(2));
+
+    /* Residual v = r - c1^3 as an error-free pair: c1^2 and c1^2 c1 are exact
+     * products, r_hi minus the cube's high word is exact (Sterbenz), the
+     * ulp-sized remainders are gathered in one double and the two parts are
+     * joined by a two_sum (their order is not known). */
+    _FpType __j2, __j3, __n_e;
+    const _FpType __k2    = ::cuda::__fpmp_two_mult_fma(__c1, __c1, &__j2);
+    const _FpType __k3    = ::cuda::__fpmp_two_mult_fma(__k2, __c1, &__j3);
+    const _FpType __d     = __r_hi - __k3;
+    const _FpType __small = ::cuda::__fpmp_fma_rn(-__j2, __c1, __r_lo - __j3);
+    const _FpType __n_h   = ::cuda::__fpmp_two_sum(__d, __small, &__n_e);
+
+    /* Halley: cbrt(r) = c1 + d - d^2 s0 + O(v^3), d = v s0^2 (1 + f) / 3.
+     * v s0^2 and (v s0^2)/3 are exact products with 1/3 as a pair; the f
+     * term, the Halley term and all remainders go to the low word. */
+    _FpType __a_l, __b_e;
+    const _FpType __a   = ::cuda::__fpmp_two_mult_fma(__n_h, __q0, &__a_l);
+    __a_l               = ::cuda::__fpmp_fma_rn(__n_e, __q0, __a_l);
+    const _FpType __b   = ::cuda::__fpmp_two_mult_fma(__a, _Cp::__third, &__b_e);
+    _FpType __b_l       = ::cuda::__fpmp_fma_rn(__a, _Cp::__third_lo, __b_e);
+    __b_l               = ::cuda::__fpmp_fma_rn(__a_l, _Cp::__third, __b_l);
+    __b_l               = ::cuda::__fpmp_fma_rn(__b, __f, __b_l);
+    __b_l               = ::cuda::__fpmp_fma_rn(-(__b * __b), __s0, __b_l);
+    const _FpType __t_h = ::cuda::__fpmp_fast_two_sum(__c1, __b, &__t_l);
+    __t_hi              = ::cuda::__fpmp_fast_two_sum(__t_h, __t_l + __b_l, &__t_lo);
+  }
+
+  /* Scale back by 2^(nexpo - denorm_div3), or by its reciprocal for rcbrt,
+   * via an exact power-of-two multiply.  The power lies within +-49
+   * (float) or +-359 (double), so the scale factor is a normal number. */
+  const int __back_shift     = _Reciprocal ? __denorm_div3 - __nexpo : __nexpo - __denorm_div3;
+  const _FpType __scale_back = ::cuda::std::bit_cast<_FpType>(static_cast<_Up>(__bias + __back_shift) << __mant);
+  _FpType __t_hi_back        = __t_hi * __scale_back;
+  _FpType __t_lo_back        = __t_lo * __scale_back;
+
+  /* Restore sign (cbrt and rcbrt are odd functions). */
+  if (__signbit != 0u)
+  {
+    __t_hi_back = -__t_hi_back;
+    __t_lo_back = -__t_lo_back;
+  }
+
+  *__res_hi = __t_hi_back;
+  *__res_lo = __t_lo_back;
+} // __internal_fpmp2_cbrt_kernel
 
 /*
  * ====================================================================
@@ -494,10 +804,8 @@ __internal_fpmp2_cbrt(const float __x_hi, const float __x_lo, float* __res_hi, f
   float __ax_lo = (__signbit != 0u) ? -__x_lo : __x_lo;
 
   /* Denormal pre-scaling by 2^24 (chosen so the offset is divisible by
-   * 3 -> denorm_div3 = 8 unscales the result later). The high limb's bits
-   * are converted to float as an integer, m 2^0, and the exponent field is
-   * lowered to give m 2^(-149 + 24): no floating-point operation takes the
-   * subnormal limb. */
+   * 3 -> denorm_div3 = 8 unscales the result later), from the integer
+   * value of the high limb's bits as in the kernel above. */
   int __denorm_div3         = 0;
   uint32_t __scaled_absbits = __absbits;
   if ((__absbits >> 23) == 0u)
@@ -598,19 +906,13 @@ __internal_fpmp2_cbrt(const float __x_hi, const float __x_lo, float* __res_hi, f
 
 /*
  * --------------------------------------------------------------------
- * Cube root cbrt(x) (fp64mp2) - binary128 wrapper
+ * Cube root cbrt(x) (fp64mp2) - the kernel above
  * --------------------------------------------------------------------
  */
 _CCCL_FPMP_CORE_API void
 __internal_fpmp2_cbrt(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
 {
-#  if (_CCCL_FPMP_FP128_MATH_FALLBACK == 1)
-  __fpmp_fp128 __res = _CCCL_FPMP_CBRTQ(::cuda::__fpmp2_to_quad(__x_hi, __x_lo));
-  ::cuda::__fpmp2_from_quad(__res, __res_hi, __res_lo);
-#  else
-  double __res = ::cuda::std::cbrt(::cuda::__fpmp2_to_double(__x_hi, __x_lo));
-  ::cuda::__fpmp2_from_double(__res, __res_hi, __res_lo);
-#  endif
+  ::cuda::__internal_fpmp2_cbrt_kernel<double, false>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 _CCCL_FPMP_MATH_DISPATCH_1A(cbrt)
@@ -623,183 +925,16 @@ _CCCL_FPMP_MATH_DISPATCH_1A(cbrt)
 
 /*
  * --------------------------------------------------------------------
- * Reciprocal cube root rcbrt(x) = 1/cbrt(x) (fp32mp2) - dedicated implementation
+ * Reciprocal cube root rcbrt(x) = 1/cbrt(x) (fp32mp2, fp64mp2) - the kernel above
  * --------------------------------------------------------------------
- *   1. Special cases:
- *        cbrt(+-0)   = +-Inf  (result inherits the sign of x)
- *        cbrt(+-Inf) = +-0
- *        cbrt(NaN)  = NaN
- *   2. Operate on |x|; rcbrt is odd, sign is restored at the end.
- *   3. Pre-scale denormal inputs by 2^24 (= 2^(3*8)) so the exponent
- *      extraction sees a normal float; the +8 offset ends up as a
- *      +8 shift on the back-scale (denorm_div3 = 8). The scaling works on
- *      the bits of the high limb, so it also holds where subnormal
- *      operands are treated as zero.
- *   4. Argument reduction:  ax = r * 2^(3*nexpo) with
- *      nexpo = round((expo - 126) / 3).  The reduced r lies in
- *      [1/4, 2), as for cbrt.
- *   5. Seed s0 ~ r_hi^(-1/3) in single precision
- *      (__internal_fpmp2_rcbrt_seed: the SFU lg2/ex2 pair on the device,
- *      ~2^-22; a refined polynomial on a host with hardware fma),
- *      polished by one Newton step in float (no reciprocal needed), so
- *      s1 is within an ulp of 1/cbrt(r) whatever the seed did.
- *   6. One Halley step on s1 with the residual exact:
- *          u     = 1 - r s1^3        (error-free pair: exact cube pieces,
- *                                     1 - (r s1^3)_hi exact, the four
- *                                     2^-24-sized remainders by two two_sums)
- *          t_new = s1 + u s1 (1/3 + (2/9) u)
- *      u s1 and (u s1)/3 as exact products with 1/3 as a pair; the Halley
- *      term and the remainders go to the low word.  Host model against
- *      binary128: 1.4 u^2 worst, 0.18 mean, independent of the seed
- *      (3 u^2 before, with the correction rounded in fp32mp2 arithmetic).
- *   7. Multiply the result back by 2^(-nexpo + denorm_div3) using a
- *      power-of-two scale factor (exact, no rounding).
- *   8. Restore the sign.
- *
- * No fp64 operations.  No final reciprocal: the algorithm targets 1/cbrt
- * directly, which is why it is faster than cbrt(x) followed by a divide.
- * --------------------------------------------------------------------
+ * No final reciprocal: the kernel targets 1/cbrt directly, which is why
+ * it is faster than cbrt(x) followed by a divide.
  */
+template <typename _FpType>
 _CCCL_FPMP_CORE_API void
-__internal_fpmp2_rcbrt(const float __x_hi, const float __x_lo, float* __res_hi, float* __res_lo) noexcept
+__internal_fpmp2_rcbrt(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  // 1/3 and 2/9 in single precision (round-to-nearest). nexpo rounds as
-  // in cbrt.
-  constexpr float __third_f      = 0x1.555556p-2f; // ~= 1/3
-  constexpr float __two_ninths_f = 0x1.c71c72p-3f; // ~= 2/9
-
-  const uint32_t __xbits   = ::cuda::std::bit_cast<uint32_t>(__x_hi);
-  const uint32_t __absbits = __xbits & 0x7FFFFFFFu;
-  const uint32_t __signbit = __xbits & 0x80000000u;
-
-  /* Special inputs:
-   *   +-0   -> +-Inf
-   *   +-Inf -> +-0
-   *   NaN  -> NaN  (propagated via x_hi)
-   */
-  if (__absbits == 0u || __absbits >= 0x7F800000u)
-  {
-    if (__absbits == 0u)
-    {
-      *__res_hi = ::cuda::std::bit_cast<float>(__signbit | 0x7F800000u);
-    }
-    else if (__absbits == 0x7F800000u)
-    {
-      *__res_hi = ::cuda::std::bit_cast<float>(__signbit);
-    }
-    else
-    {
-      *__res_hi = __x_hi; // NaN
-    }
-    *__res_lo = 0.0f;
-    return;
-  }
-
-  /* Operate on |x|; sign of x_lo follows the sign of x_hi. */
-  float __ax_lo = (__signbit != 0u) ? -__x_lo : __x_lo;
-
-  /* Denormal pre-scaling by 2^24, on the bits of the high limb as in cbrt. */
-  int __denorm_div3         = 0;
-  uint32_t __scaled_absbits = __absbits;
-  if ((__absbits >> 23) == 0u)
-  {
-    __scaled_absbits =
-      ::cuda::std::bit_cast<uint32_t>(static_cast<float>(static_cast<int32_t>(__absbits))) - (125u << 23);
-    __ax_lo *= 0x1.0p24f;
-    __denorm_div3 = 8;
-  }
-
-  /* Reduce: ax = r * 2^(3 * nexpo), with nexpo chosen so r ~= 1. */
-  const int __expo  = static_cast<int>(__scaled_absbits >> 23);
-  const int __nexpo = ::cuda::__fpmp_fp2int_rn(__third_f * static_cast<float>(__expo - 126));
-
-  /* r_hi = ax_hi * 2^(-3*nexpo): exact, by exponent-field subtraction.
-   * Use multiplication by 2^23 instead of left-shift to avoid UB
-   * when (3 * nexpo) is negative. */
-  constexpr int __exp_shift = 1 << 23;
-  const int __delta_exp     = 3 * __nexpo;
-  const int __new_bits      = static_cast<int>(__scaled_absbits) - __delta_exp * __exp_shift;
-  const float __r_hi        = ::cuda::std::bit_cast<float>(static_cast<uint32_t>(__new_bits));
-
-  /* r_lo: scale by 2^(-3*nexpo) via float multiply.  Split into two
-   * normal-range factors to keep each biased exponent in roughly
-   * [62, 190] for all valid float inputs. */
-  const int __half_pow  = -__delta_exp / 2;
-  const int __rest_pow  = -__delta_exp - __half_pow;
-  const float __scale_a = ::cuda::std::bit_cast<float>(static_cast<uint32_t>((127 + __half_pow) * __exp_shift));
-  const float __scale_b = ::cuda::std::bit_cast<float>(static_cast<uint32_t>((127 + __rest_pow) * __exp_shift));
-  const float __r_lo    = (__ax_lo * __scale_a) * __scale_b;
-
-  /* Seed: about 2^-22 relative on the device, 2^-23 on a host with hardware fma. */
-  const float __s0 = ::cuda::__internal_fpmp2_rcbrt_seed(__r_hi);
-
-  /* Float polish, one Newton step s1 = s0 (1 + (1 - r s0^3) / 3): no reciprocal
-   * needed, and s1 lands within an ulp of 1/cbrt(r) whatever the seed did. */
-  const float __c0 = (__s0 * __s0) * __s0;
-  const float __e0 = ::cuda::__fpmp_fma_rn(-__r_hi, __c0, 1.0f);
-  const float __s1 = ::cuda::__fpmp_fma_rn(__e0 * __third_f, __s0, __s0);
-
-  /* Residual u = 1 - r s1^3 as an error-free pair: s1^2, s1^2 s1 and
-   * r_hi (s1^3)_hi are exact products, 1 minus the last is exact, and the four
-   * 2^-24-sized remainders enter the HIGH word through two two_sums (left for
-   * the low word they would cost 2^-47 in the final addition). */
-  float __l2, __l3, __p_l, __u_l, __u_l2;
-  const float __h2  = ::cuda::__fpmp_two_mult_fma(__s1, __s1, &__l2);
-  const float __h3  = ::cuda::__fpmp_two_mult_fma(__h2, __s1, &__l3);
-  const float __m3  = __l2 * __s1;
-  const float __p_h = ::cuda::__fpmp_two_mult_fma(__r_hi, __h3, &__p_l);
-  const float __d   = 1.0f - __p_h;
-  const float __w1  = ::cuda::__fpmp_fma_rn(__r_hi, __l3, __p_l);
-  const float __w2  = ::cuda::__fpmp_fma_rn(__r_lo, __h3, __r_hi * __m3);
-  float __u         = ::cuda::__fpmp_two_sum(__d, -__w1, &__u_l);
-  __u               = ::cuda::__fpmp_two_sum(__u, -__w2, &__u_l2);
-  __u_l += __u_l2;
-
-  /* Halley: 1/cbrt(r) = s1 + u s1 (1/3 + (2/9) u) + O(u^3).  u s1 and (u s1)/3
-   * are exact products with 1/3 as a pair; the Halley term and all remainders
-   * go to the low word. */
-  constexpr float __third_lo_f = -0x1.555556p-27f; // 1/3 - third_f
-  float __us_l, __pp_e, __t_l, __t_lo;
-  const float __us   = ::cuda::__fpmp_two_mult_fma(__u, __s1, &__us_l);
-  __us_l             = ::cuda::__fpmp_fma_rn(__u_l, __s1, __us_l);
-  const float __pp   = ::cuda::__fpmp_two_mult_fma(__us, __third_f, &__pp_e);
-  float __pp_l       = ::cuda::__fpmp_fma_rn(__us, __third_lo_f, __pp_e);
-  __pp_l             = ::cuda::__fpmp_fma_rn(__us_l, __third_f, __pp_l);
-  __pp_l             = ::cuda::__fpmp_fma_rn(__us * __u, __two_ninths_f, __pp_l);
-  const float __t_h  = ::cuda::__fpmp_fast_two_sum(__s1, __pp, &__t_l);
-  const float __t_hi = ::cuda::__fpmp_fast_two_sum(__t_h, __t_l + __pp_l, &__t_lo);
-
-  /* Scale back by 2^(-nexpo + denorm_div3) via an exact power-of-two
-   * float multiply.  back_shift stays in [-43, +49] for all valid
-   * float inputs, so the biased exponent is always in [84, 176]. */
-  const int __back_shift   = -__nexpo + __denorm_div3;
-  const float __scale_back = ::cuda::std::bit_cast<float>(static_cast<uint32_t>((127 + __back_shift) * __exp_shift));
-  float __t_hi_back        = __t_hi * __scale_back;
-  float __t_lo_back        = __t_lo * __scale_back;
-
-  /* Restore sign (rcbrt is an odd function). */
-  if (__signbit != 0u)
-  {
-    __t_hi_back = -__t_hi_back;
-    __t_lo_back = -__t_lo_back;
-  }
-
-  *__res_hi = __t_hi_back;
-  *__res_lo = __t_lo_back;
-} // __internal_fpmp2_rcbrt
-
-/*
- * --------------------------------------------------------------------
- * Reciprocal cube root rcbrt(x) = 1/cbrt(x) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void
-__internal_fpmp2_rcbrt(const double __x_hi, const double __x_lo, double* __res_hi, double* __res_lo) noexcept
-{
-  double __xd = ::cuda::__fpmp2_to_double(__x_hi, __x_lo);
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE,
-                    (::cuda::__fpmp2_from_double(::rcbrt(__xd), __res_hi, __res_lo);),
-                    (::cuda::__fpmp2_from_double(1.0 / ::cuda::std::cbrt(__xd), __res_hi, __res_lo);))
+  ::cuda::__internal_fpmp2_cbrt_kernel<_FpType, true>(__x_hi, __x_lo, __res_hi, __res_lo);
 }
 
 _CCCL_FPMP_MATH_DISPATCH_1A(rcbrt)

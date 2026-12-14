@@ -24,6 +24,7 @@
 #if _CCCL_HAS_CTK()
 
 #  include <cuda/__memory_resource/properties.h>
+#  include <cuda/std/__fwd/pointer_traits.h>
 #  include <cuda/std/__iterator/iterator_traits.h>
 #  include <cuda/std/__memory/pointer_traits.h>
 #  include <cuda/std/__type_traits/is_const.h>
@@ -432,6 +433,17 @@ struct pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#  if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <class _Tp, class... _Properties>
+struct pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
+    : ::cuda::std::pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#  endif // _CCCL_HAS_HOST_STD_LIB()
 
 #  include <cuda/std/__cccl/epilogue.h>
 

@@ -29,7 +29,7 @@
 #include <cuda/std/cstdint>
 #include <cuda/stream>
 
-#include "test_macros.h"
+#include <nv/target>
 
 #if _CCCL_CUDA_COMPILATION()
 #  include <cooperative_groups.h>

@@ -10,6 +10,7 @@
 
 // class transform_view::<sentinel>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "../types.h"

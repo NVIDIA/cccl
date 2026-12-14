@@ -192,7 +192,7 @@ def test_result_dtype_validated():
         _radix_sort._CubRadixRequest(replace(request.plan, result=result))
 
 
-def test_prefix_alias_rejected_before_snapshot():
+def test_prefix_alias_rejected():
     keys = ThreadData(items_per_thread=1, dtype=cutlass.Int32, values=[2])
     with pytest.raises(ValueError, match="distinct"):
         radix_rank_keys(this_block(), keys, exclusive_digit_prefix=keys)

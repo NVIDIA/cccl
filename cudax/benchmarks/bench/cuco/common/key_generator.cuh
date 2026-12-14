@@ -47,7 +47,7 @@ struct uniform
   _CCCL_HOST_API explicit uniform(double multiplicity)
       : multiplicity{multiplicity}
   {
-    if (!cuda::std::isfinite(multiplicity) || multiplicity < 1.0)
+    if (!::cuda::std::isfinite(multiplicity) || multiplicity < 1.0)
     {
       throw ::std::invalid_argument{"Multiplicity must be finite and at least 1"};
     }
@@ -75,7 +75,7 @@ struct generate_uniform_fn
     rng.seed(seed + (idx * 1664525ull) + 1013904223ull);
 
     const auto num_unique_keys_unclamped =
-      static_cast<cuda::std::size_t>(cuda::std::ceil(static_cast<double>(num) / dist.multiplicity));
+      static_cast<cuda::std::size_t>(::cuda::std::ceil(static_cast<double>(num) / dist.multiplicity));
     const auto num_unique_keys =
       num_unique_keys_unclamped < cuda::std::size_t{1} ? cuda::std::size_t{1} : num_unique_keys_unclamped;
     thrust::uniform_int_distribution<Key> key_dist{Key{0}, static_cast<Key>(num_unique_keys - 1)};
@@ -97,7 +97,7 @@ struct dropout_fn
   _CCCL_HOST_DEVICE_API Key operator()(cuda::std::size_t seed) const noexcept
   {
     Rng rng;
-    thrust::uniform_int_distribution<Key> dist{static_cast<Key>(num), cuda::std::numeric_limits<Key>::max()};
+    thrust::uniform_int_distribution<Key> dist{static_cast<Key>(num), ::cuda::std::numeric_limits<Key>::max()};
     rng.seed(seed);
     return dist(rng);
   }
@@ -171,15 +171,15 @@ public:
 
     if constexpr (cuda::std::is_same_v<Distribution, distribution::unique>)
     {
-      thrust::sequence(exec_policy, out_begin, out_end, value_type{0});
-      thrust::shuffle(exec_policy, out_begin, out_end, rng);
+      ::thrust::sequence(exec_policy, out_begin, out_end, value_type{0});
+      ::thrust::shuffle(exec_policy, out_begin, out_end, rng);
     }
     else if constexpr (cuda::std::is_same_v<Distribution, distribution::uniform>)
     {
-      const auto num_keys = static_cast<cuda::std::size_t>(cuda::std::distance(out_begin, out_end));
+      const auto num_keys = static_cast<cuda::std::size_t>(::cuda::std::distance(out_begin, out_end));
       const auto seed     = static_cast<cuda::std::size_t>(rng());
 
-      thrust::transform(
+      ::thrust::transform(
         exec_policy,
         cuda::counting_iterator<cuda::std::size_t>{0},
         cuda::counting_iterator<cuda::std::size_t>{num_keys},
@@ -234,10 +234,10 @@ public:
 
     if (keep_prob < 1.0)
     {
-      const auto num_keys = static_cast<cuda::std::size_t>(cuda::std::distance(begin, end));
+      const auto num_keys = static_cast<cuda::std::size_t>(::cuda::std::distance(begin, end));
       const cuda::counting_iterator<cuda::std::size_t> seeds{static_cast<cuda::std::size_t>(rng())};
 
-      thrust::transform_if(
+      ::thrust::transform_if(
         exec_policy,
         seeds,
         seeds + num_keys,
@@ -246,7 +246,7 @@ public:
         detail::dropout_pred<Rng>{keep_prob});
     }
 
-    thrust::shuffle(exec_policy, begin, end, rng);
+    ::thrust::shuffle(exec_policy, begin, end, rng);
   }
 
 private:

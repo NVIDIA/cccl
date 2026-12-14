@@ -1875,6 +1875,13 @@ __internal_fpmp2_log1p_core(const _FpType __x_hi, const _FpType __x_lo, _FpType*
   __s_hi         = ::cuda::__fpmp_fast_two_sum(__s_hi, ::cuda::__fpmp_add_rn(__s_lo, __x_lo), &__s_lo);
   if (!(__abs_hi >= __small && __s_hi >= _Cp::__min_normal && __s_hi < ::cuda::std::__fp_inf<_FpType>()))
   {
+    // A finite x next to the overflow threshold rounds 1 + x up to infinity. log1p(x) is log(x)
+    // there to far below the last bit: they differ by log(1 + 1/x) < 1/x, and x is above 2^127.
+    if (__s_hi == ::cuda::std::__fp_inf<_FpType>() && __x_hi < __s_hi)
+    {
+      __s_hi = __x_hi;
+      __s_lo = __x_lo;
+    }
     if (__abs_hi < _Cp::__tiny)
     {
       *__res_hi = __x_hi;
@@ -1897,7 +1904,7 @@ __internal_fpmp2_log1p_core(const _FpType __x_hi, const _FpType __x_lo, _FpType*
         ::cuda::__internal_fpmp2_small_series<4>(__x_hi, __x_lo, __c, __res_hi, __res_lo);
       }
     }
-    else if (__s_hi > _FpType(0) && __s_hi < ::cuda::std::__fp_inf<_FpType>()) // 1 + x is subnormal
+    else if (__s_hi > _FpType(0) && __s_hi < ::cuda::std::__fp_inf<_FpType>()) // 1 + x is subnormal, or the x above
     {
       ::cuda::__internal_fpmp2_log(__s_hi, __s_lo, __res_hi, __res_lo);
     }

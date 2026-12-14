@@ -20,7 +20,7 @@
 
 // The host standard library and the CUDA Toolkit do not guard against such macros, so include everything that libcu++
 // headers include from them first. If this test fails inside one of those headers, add it here.
-#include <cuda/std/__floating_point/cuda_fp_types.h>
+#include "cuda_fp_types.h"
 
 #if _CCCL_HAS_CTK()
 #  include <cuda.h>

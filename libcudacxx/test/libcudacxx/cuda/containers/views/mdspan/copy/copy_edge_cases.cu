@@ -11,10 +11,12 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/climits>
 #include <cuda/std/linalg>
-#include <cuda/std/type_traits>
 
+#include <cstddef>
 #include <stdexcept>
 
 #include "copy_common.cuh"

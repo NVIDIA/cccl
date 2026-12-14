@@ -10,6 +10,7 @@
 #ifndef TEST_STD_RANGES_RANGE_ADAPTORS_RANGE_ZIP_TYPES_H
 #define TEST_STD_RANGES_RANGE_ADAPTORS_RANGE_ZIP_TYPES_H
 
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 

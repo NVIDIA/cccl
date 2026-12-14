@@ -234,9 +234,9 @@ struct AgentHistogram
   // Wrap the native input pointer with CacheModifiedInputIterator or directly use the supplied input iterator type
   // TODO(bgruber): we can wrap all contiguous iterators, not just pointers
   using WrappedSampleIteratorT =
-    ::cuda::std::_If<::cuda::std::is_pointer_v<SampleIteratorT>,
-                     CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
-                     SampleIteratorT>;
+    ::cuda::std::conditional_t<::cuda::std::is_pointer_v<SampleIteratorT>,
+                               CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
+                               SampleIteratorT>;
   using WrappedItemIteratorT = CacheModifiedInputIterator<load_modifier, ItemT, OffsetT>;
   using WrappedVecsIteratorT = CacheModifiedInputIterator<load_modifier, VecT, OffsetT>;
   using BlockLoadSampleT =
@@ -316,7 +316,7 @@ struct AgentHistogram
 
         if (output_bin >= 0)
         {
-          atomicAdd(&d_output_histograms[ch][output_bin], count);
+          ::atomicAdd(&d_output_histograms[ch][output_bin], count);
         }
       }
     }
@@ -353,7 +353,7 @@ struct AgentHistogram
           if (bins[item] >= 0)
           {
             NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                              (atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
+                              (::atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
                               (atomicAdd(privatized_histograms[ch] + bins[item], accumulator);));
           }
 
@@ -366,7 +366,7 @@ struct AgentHistogram
       if (bins[items_per_thread - 1] >= 0)
       {
         NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                          (atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
+                          (::atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
                           (atomicAdd(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);));
       }
     }
@@ -391,7 +391,7 @@ struct AgentHistogram
         if (bin >= 0)
         {
           NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                            (atomicAdd_block(privatized_histograms[ch] + bin, 1);),
+                            (::atomicAdd_block(privatized_histograms[ch] + bin, 1);),
                             (atomicAdd(privatized_histograms[ch] + bin, 1);));
         }
       }

@@ -105,7 +105,7 @@ _CCCL_REQUIRES(is_integral_v<_Tp> _CCCL_AND is_signed_v<_Tp>)
       }
       else
       {
-        _CCCL_DISPATCH_NVVM_LATEST_TARGET(return ::cuda::std::simd::__abs_8bit_x4(__x);)
+        _CCCL_IF_NVVM_LATEST_TARGET(return ::cuda::std::simd::__abs_8bit_x4(__x);)
       }
     }
   }

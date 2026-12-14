@@ -1,5 +1,6 @@
 #include <cuda/std/__simd/load.h>
 #include <cuda/std/__simd/store.h>
+#include <cuda/std/simd>
 
 #if _CCCL_HAS_NVBF16()
 

@@ -19,6 +19,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // Green contexts require CTK 12.5, so locality domains are only available from that version on.

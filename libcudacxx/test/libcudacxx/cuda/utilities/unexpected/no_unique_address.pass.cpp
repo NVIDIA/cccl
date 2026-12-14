@@ -10,7 +10,10 @@
 // UNSUPPORTED: nvrtc
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/expected>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

@@ -5,8 +5,6 @@
 #define CHECKED_ENV_DEFAULT_QUERIES_H
 
 #include <cuda/execution>
-#include <cuda/std/functional>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

@@ -24,28 +24,11 @@ from tests.runtime_support import (
     device_array,
     values_for,
 )
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
+)
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
-
-
-class _Readonly:
-    """Expose run items and metadata without a writable payload interface.
-
-    Both values and lengths can use this tuple snapshot. Original payloads
-    remain available for preservation checks after decoding.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread = source.items_per_thread
-        self.dtype = source.dtype
-        self.alignment = source.alignment
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _run(
@@ -62,7 +45,7 @@ def _run(
     blocks=2,
     capacity=512,
     empty=False,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     sharing=None,
     alignment=64,
@@ -142,8 +125,11 @@ def _run(
             index = block * run_tile + thread * items_per_thread + item
             values[item] = sources[index]
             lengths[item] = counts_tensor[index]
-        if cutlass.const_expr(readonly):
-            value_input, length_input = _Readonly(values), _Readonly(lengths)
+        if cutlass.const_expr(rebuilt):
+            value_input, length_input = (
+                rebuilt_payload(values),
+                rebuilt_payload(lengths),
+            )
         else:
             value_input, length_input = values, lengths
         storage = (
@@ -352,8 +338,8 @@ def test_empty_runs(bulk):
 
 
 @pytest.mark.parametrize("bulk", (False, True))
-def test_readonly_and_inferred(bulk):
-    _run(bulk=bulk, readonly=True, inferred=True)
+def test_rebuilt_and_inferred(bulk):
+    _run(bulk=bulk, rebuilt=True, inferred=True)
 
 
 @pytest.mark.parametrize("sharing", ("shared", "exclusive"))

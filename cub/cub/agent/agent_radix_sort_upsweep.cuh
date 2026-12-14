@@ -321,7 +321,7 @@ struct AgentRadixSortUpsweep
     __syncthreads();
 
     // Bucket tile of keys
-    cuda::static_for<KEYS_PER_THREAD>([&](int ic) {
+    ::cuda::static_for<KEYS_PER_THREAD>([&](int ic) {
       Bucket(keys[ic]);
     });
   }

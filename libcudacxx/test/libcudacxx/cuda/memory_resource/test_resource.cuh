@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 
 #include <cuda_runtime_api.h>
 #include <testing.cuh>

@@ -25,10 +25,9 @@
 //  double reference where one is in ISO <cmath>.
 //
 //  Left out on purpose:
-//    - sqrt and rsqrt take no branch for special arguments and return NaN
-//      for +inf, a negative argument, NaN and (on the device) a subnormal;
-//      that is documented with the function list in
-//      docs/libcudacxx/extended_api/fp/fpmp.rst.
+//    - sqrt and rsqrt return NaN for +inf, a negative argument, NaN and, on
+//      the device below fpmp2_accuracy::high, a subnormal; that is documented
+//      with the function list in docs/libcudacxx/extended_api/fp/fpmp.rst.
 //    - the sign of a zero result of the other functions, which fpmp2 does not
 //      track; the same docs page has the note on the sign of zero.
 //
@@ -724,6 +723,16 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   D frd = frexp(D(0.0, -0x1p-600), &n);
   assert(frd.hi() == -0.5 && frd.lo() == 0.0 && n == -599);
   assert(ilogb(w) == -2 && logb(-w).hi() == -2.0);
+  // fp64mp2_low cbrt and rcbrt read their argument as the norms do: a zero high limb of either sign
+  // over a low limb of either sign, and a high limb far below the low one
+  assert(approx_eq(static_cast<double>(cbrt(w)), 0.62996052494743658));
+  assert(approx_eq(static_cast<double>(rcbrt(-w)), -1.5874010519681994));
+  assert(approx_eq(static_cast<double>(cbrt(D(-0.0, 0.25))), 0.62996052494743658));
+  assert(approx_eq(static_cast<double>(rcbrt(D(0x1p-600, 0.25))), 1.5874010519681994));
+  D cr = cbrt(D(0.0, -0x1p-600));
+  assert(cr.hi() == -0x1p-200 && cr.lo() == 0.0);
+  cr = rcbrt(D(0.0, 0x1p-600));
+  assert(cr.hi() == 0x1p200 && cr.lo() == 0.0);
   // fp64mp2_low hypot, rhypot and the norms, also next to an operand whose high limb is far below it
   assert(approx_eq(static_cast<double>(hypot(w, D(0.0))), 0.25));
   assert(approx_eq(static_cast<double>(hypot(w, D(0x1p-600))), 0.25));
@@ -827,6 +836,39 @@ TEST_HOST_DEVICE_FUNC void test_loose_zero_high_limb()
   assert(is_neg_zero(expm1(D(-0.0))) && is_neg_zero(log1p(D(-0.0))) && is_neg_zero(sin(D(-0.0))));
   assert(is_neg_zero(tan(D(-0.0))) && is_neg_zero(asin(D(-0.0))) && is_neg_zero(atan(D(-0.0))));
   assert(is_nan(expm1(D(0.0, cuda::std::numeric_limits<double>::quiet_NaN()))));
+
+  // An infinity in the low limb alone, which a low-accuracy operation can leave, is that
+  // infinity to the functions that repair their argument; in fp64mp2 a NaN in the low limb
+  // alone is a NaN to them.
+  assert(is_pos_inf(log(T(0.0f, finf))) && is_pos_inf(log1p(T(5.0f, finf))) && is_pos_inf(expm1(T(-0.0f, finf))));
+  assert(is_nan(log(T(0.0f, -finf))) && approx_eq(static_cast<double>(expm1(T(0.0f, -finf))), -1.0));
+  assert(is_pos_inf(log(D(0.0, dinf))) && is_pos_inf(log2(D(5.0, dinf))) && is_pos_inf(log10(D(-0.0, dinf))));
+  assert(is_pos_inf(log1p(D(0.0, dinf))) && is_pos_inf(expm1(D(0.0, dinf))) && is_nan(log(D(0.0, -dinf))));
+  assert(approx_eq(static_cast<double>(expm1(D(5.0, -dinf))), -1.0));
+  assert(approx_eq(static_cast<double>(atan(D(0.0, dinf))), 1.5707963267948966));
+  assert(is_nan(log(D(0.0, cuda::std::numeric_limits<double>::quiet_NaN()))));
+}
+
+// ---- log1p at the top of the range ------------------------------------------------
+//
+// A finite pair can sum with 1 to a value that rounds up to infinity: (max, half an ulp of max)
+// lies halfway between max and 2^128 (fp32mp2) or 2^1024 (fp64mp2). log1p of it is log of it,
+// just below 128 ln 2 or 1024 ln 2.
+
+template <class T, class F>
+TEST_HOST_DEVICE_FUNC void test_log1p_top()
+{
+  const F maxn = (cuda::std::numeric_limits<F>::max)();
+  if constexpr (sizeof(F) == 4)
+  {
+    assert(approx_eq(static_cast<double>(log1p(T(maxn, F(0x1p103f)))), 88.722839111673));
+    assert(approx_eq(static_cast<double>(log1p(T(maxn))), 88.72283905206835));
+  }
+  else
+  {
+    assert(approx_eq(static_cast<double>(log1p(T(maxn, F(0x1p970)))), 709.782712893384));
+    assert(approx_eq(static_cast<double>(log1p(T(maxn))), 709.782712893384));
+  }
 }
 
 // ---- llrint and llround at the ends of long long --------------------------------
@@ -1077,6 +1119,10 @@ int main(int, char**)
   test_erfc_ends<cuda::fp32mp2_low>();
   test_erfc_ends<cuda::fp32mp2_high>();
   test_loose_zero_high_limb();
+  test_log1p_top<cuda::fp32mp2, float>();
+  test_log1p_top<cuda::fp32mp2_high, float>();
+  test_log1p_top<cuda::fp64mp2, double>();
+  test_log1p_top<cuda::fp64mp2_high, double>();
   test_llrint_ends();
   test_modf_and_classify();
   test_ldexp_frexp<cuda::fp32mp2>();

@@ -16,6 +16,8 @@
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 
+#include "test_iterators.h"
+#include "test_macros.h"
 #include "types.h"
 
 #if TEST_STD_VER >= 2020

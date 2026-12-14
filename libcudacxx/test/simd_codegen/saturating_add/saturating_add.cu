@@ -53,6 +53,10 @@ extern "C" __device__ cuda::std::uint32_t test_saturating_add_s8_x4(cuda::std::u
 /*
 
 ; SMXX-LABEL: Function : test_saturating_add_s8_x4
+; SM90: {{.*}} IMAD.IADD {{.*}}
+; SM90-NEXT: {{.*}} LOP3.LUT {{.*}}
+; SM90-NEXT: {{.*}} LOP3.LUT {{.*}}
+; SM90-NEXT: {{.*}} PRMT {{.*}}
 ; SM100: {{.*}} PRMT {{.*}}
 ; SM100-NEXT: {{.*}} IMAD.IADD {{.*}}
 ; SM100-NEXT: {{.*}} LOP3.LUT {{.*}}
@@ -60,6 +64,10 @@ extern "C" __device__ cuda::std::uint32_t test_saturating_add_s8_x4(cuda::std::u
 ; SM120f: {{.*}} VIADD.S8x4.ISAT {{.*}}
 
 ; SMXX-LABEL: Function : test_saturating_add_u8_x4
+; SM90: {{.*}} IMAD.IADD {{.*}}
+; SM90-NEXT: {{.*}} LOP3.LUT {{.*}}
+; SM90-NEXT: {{.*}} LOP3.LUT {{.*}}
+; SM90-NEXT: {{.*}} PRMT {{.*}}
 ; SM100: {{.*}} IMAD.IADD {{.*}}
 ; SM100: {{.*}} PRMT {{.*}}
 ; SM100-NEXT: {{.*}} LOP3.LUT {{.*}}

@@ -16,7 +16,10 @@
 
 #include <cuda/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"

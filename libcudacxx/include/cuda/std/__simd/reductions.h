@@ -424,7 +424,7 @@ _CCCL_REQUIRES(same_as<_Tp, bool>)
 
 _CCCL_TEMPLATE(typename _Tp)
 _CCCL_REQUIRES(same_as<_Tp, bool>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_min_index(const _Tp __x) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_min_index([[maybe_unused]] const _Tp __x) noexcept
 {
   _CCCL_ASSERT(__x, "No bits are set");
   return 0;
@@ -432,7 +432,7 @@ _CCCL_REQUIRES(same_as<_Tp, bool>)
 
 _CCCL_TEMPLATE(typename _Tp)
 _CCCL_REQUIRES(same_as<_Tp, bool>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_max_index(const _Tp __x) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_max_index([[maybe_unused]] const _Tp __x) noexcept
 {
   _CCCL_ASSERT(__x, "No bits are set");
   return 0;
