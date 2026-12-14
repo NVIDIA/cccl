@@ -23,18 +23,17 @@
 
 #if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
-#  include <cuda/__numeric/narrow.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__iterator/distance.h>
 #  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__ranges/access.h>
 #  include <cuda/std/__ranges/concepts.h>
-#  include <cuda/std/__type_traits/is_convertible.h>
-#  include <cuda/std/__type_traits/is_integral.h>
+#  include <cuda/std/__type_traits/is_integer.h>
 #  include <cuda/std/__type_traits/is_valid_expansion.h>
 #  include <cuda/std/__type_traits/remove_cv.h>
 #  include <cuda/std/__type_traits/remove_cvref.h>
+#  include <cuda/std/__utility/cmp.h>
 #  include <cuda/std/__utility/constant_wrapper.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/array>
@@ -44,7 +43,7 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 
 _CCCL_TEMPLATE(class _Tp, class _Int, _Int... _Values)
-_CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp>)
+_CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND ::cuda::std::__cccl_is_cv_integer_v<_Int>)
 [[nodiscard]] _CCCL_API constexpr ::cuda::std::array<::cuda::std::remove_cv_t<_Int>, sizeof...(_Values)>
 __static_range_values(const ::cuda::std::integer_sequence<_Int, _Values...>*)
 {
@@ -81,8 +80,8 @@ _CCCL_TEMPLATE(class _Tp,
                class _Range = decltype((_Wrapper::value)),
                auto _Size   = ::cuda::__coop::__static_range_size(static_cast<const _Wrapper*>(nullptr)))
 _CCCL_REQUIRES((_Size >= 0)
-                 _CCCL_AND ::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::ranges::forward_range<_Range>
-                   _CCCL_AND ::cuda::std::is_convertible_v<::cuda::std::ranges::range_value_t<_Range>, _Tp>)
+                 _CCCL_AND ::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND ::cuda::std::ranges::forward_range<_Range>
+                   _CCCL_AND ::cuda::std::__cccl_is_integer_v<::cuda::std::ranges::range_value_t<_Range>>)
 [[nodiscard]] _CCCL_API constexpr auto __static_range_values(const _Wrapper* __wrapper)
 {
   // Deduce the array type here to keep the dependent size out of the return type emitted by NVCC 12.0.
@@ -115,9 +114,11 @@ template <class _Tp, class _StaticRange>
 _CCCL_CONCEPT __can_to_integer_sequence =
   ::cuda::std::_IsValidExpansion<__static_range_source_t, _Tp, _StaticRange>::value;
 
-template <class _Tp, class _Array, ::cuda::std::size_t... _Is>
+// Keep out-of-range values a substitution failure for constructor constraints. Deduction guides diagnose them below.
+_CCCL_TEMPLATE(class _Tp, class _Array, ::cuda::std::size_t... _Is)
+_CCCL_REQUIRES((::cuda::std::in_range<_Tp>(_Array::value[_Is]) && ...))
 _CCCL_DEVICE_API auto __array_to_integer_sequence(::cuda::std::index_sequence<_Is...>)
-  -> ::cuda::std::integer_sequence<_Tp, ::cuda::narrow<_Tp>(_Array::value[_Is])...>;
+  -> ::cuda::std::integer_sequence<_Tp, static_cast<_Tp>(_Array::value[_Is])...>;
 
 template <class _Tp, class _Array>
 using __array_to_integer_sequence_t _CCCL_NODEBUG = decltype(::cuda::__coop::__array_to_integer_sequence<_Tp, _Array>(
