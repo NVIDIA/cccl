@@ -81,12 +81,12 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT tuple
 
 public:
   // Share the storage accessors across all indices and both value categories.
-  [[nodiscard]] _CCCL_TRIVIAL_API constexpr _BaseT& __base() noexcept
+  [[nodiscard]] _CCCL_API constexpr _BaseT& __base() noexcept
   {
     return __base_;
   }
 
-  [[nodiscard]] _CCCL_TRIVIAL_API constexpr const _BaseT& __base() const noexcept
+  [[nodiscard]] _CCCL_API constexpr const _BaseT& __base() const noexcept
   {
     return __base_;
   }

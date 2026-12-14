@@ -145,18 +145,17 @@ _CCCL_END_NAMESPACE_STD
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <size_t _Ip, class... _Tp>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr tuple_element_t<_Ip, tuple<_Tp...>>& get(tuple<_Tp...>&) noexcept;
+[[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, tuple<_Tp...>>& get(tuple<_Tp...>&) noexcept;
 
 template <size_t _Ip, class... _Tp>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const tuple_element_t<_Ip, tuple<_Tp...>>& get(const tuple<_Tp...>&) noexcept;
+[[nodiscard]] _CCCL_API constexpr const tuple_element_t<_Ip, tuple<_Tp...>>& get(const tuple<_Tp...>&) noexcept;
 
 template <size_t _Ip, class... _Tp>
 // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved) Only the selected element is forwarded.
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr tuple_element_t<_Ip, tuple<_Tp...>>&& get(tuple<_Tp...>&&) noexcept;
+[[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, tuple<_Tp...>>&& get(tuple<_Tp...>&&) noexcept;
 
 template <size_t _Ip, class... _Tp>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const tuple_element_t<_Ip, tuple<_Tp...>>&&
-get(const tuple<_Tp...>&&) noexcept;
+[[nodiscard]] _CCCL_API constexpr const tuple_element_t<_Ip, tuple<_Tp...>>&& get(const tuple<_Tp...>&&) noexcept;
 
 template <size_t _Ip, class _T1, class _T2>
 [[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, pair<_T1, _T2>>& get(pair<_T1, _T2>&) noexcept;

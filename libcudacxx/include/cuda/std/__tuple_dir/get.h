@@ -32,22 +32,21 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <size_t _Ip, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr tuple_element_t<_Ip, tuple<_Types...>>& get(tuple<_Types...>& __t) noexcept
+[[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, tuple<_Types...>>& get(tuple<_Types...>& __t) noexcept
 {
   using _Tp _CCCL_NODEBUG = tuple_element_t<_Ip, tuple<_Types...>>;
   return static_cast<__tuple_leaf<_Ip, _Tp>&>(__t.__base()).__get();
 }
 
 template <size_t _Ip, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const tuple_element_t<_Ip, tuple<_Types...>>&
-get(const tuple<_Types...>& __t) noexcept
+[[nodiscard]] _CCCL_API constexpr const tuple_element_t<_Ip, tuple<_Types...>>& get(const tuple<_Types...>& __t) noexcept
 {
   using _Tp _CCCL_NODEBUG = tuple_element_t<_Ip, tuple<_Types...>>;
   return static_cast<const __tuple_leaf<_Ip, _Tp>&>(__t.__base()).__get();
 }
 
 template <size_t _Ip, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr tuple_element_t<_Ip, tuple<_Types...>>&&
+[[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, tuple<_Types...>>&&
 get(tuple<_Types...>&& __t) noexcept // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
 {
   using _Tp _CCCL_NODEBUG = tuple_element_t<_Ip, tuple<_Types...>>;
@@ -55,7 +54,7 @@ get(tuple<_Types...>&& __t) noexcept // NOLINT(cppcoreguidelines-rvalue-referenc
 }
 
 template <size_t _Ip, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const tuple_element_t<_Ip, tuple<_Types...>>&&
+[[nodiscard]] _CCCL_API constexpr const tuple_element_t<_Ip, tuple<_Types...>>&&
 get(const tuple<_Types...>&& __t) noexcept
 {
   using _Tp _CCCL_NODEBUG = tuple_element_t<_Ip, tuple<_Types...>>;
@@ -68,7 +67,7 @@ inline constexpr size_t __not_found = ~size_t(0);
 inline constexpr size_t __ambiguous = __not_found - 1;
 
 template <size_t _Np>
-[[nodiscard]] _CCCL_TRIVIAL_API _CCCL_CONSTEVAL size_t __find_idx(const bool (&__matches)[_Np]) noexcept
+[[nodiscard]] _CCCL_API _CCCL_CONSTEVAL size_t __find_idx(const bool (&__matches)[_Np]) noexcept
 {
   size_t __result = __not_found;
   for (size_t __i = 0; __i < _Np; ++__i)
@@ -106,26 +105,26 @@ template <class _Tp, class... _Types>
 using __tuple_leaf_by_type _CCCL_NODEBUG = __tuple_leaf<__find_exactly_one_t<_Tp, _Types...>::value, _Tp>;
 
 template <class _Tp, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr _Tp& get(tuple<_Types...>& __t) noexcept
+[[nodiscard]] _CCCL_API constexpr _Tp& get(tuple<_Types...>& __t) noexcept
 {
   return static_cast<__tuple_leaf_by_type<_Tp, _Types...>&>(__t.__base()).__get();
 }
 
 template <class _Tp, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const _Tp& get(const tuple<_Types...>& __t) noexcept
+[[nodiscard]] _CCCL_API constexpr const _Tp& get(const tuple<_Types...>& __t) noexcept
 {
   return static_cast<const __tuple_leaf_by_type<_Tp, _Types...>&>(__t.__base()).__get();
 }
 
 template <class _Tp, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr _Tp&&
+[[nodiscard]] _CCCL_API constexpr _Tp&&
 get(tuple<_Types...>&& __t) noexcept // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
 {
   return static_cast<_Tp&&>(static_cast<__tuple_leaf_by_type<_Tp, _Types...>&>(__t.__base()).__get());
 }
 
 template <class _Tp, class... _Types>
-[[nodiscard]] _CCCL_TRIVIAL_API constexpr const _Tp&& get(const tuple<_Types...>&& __t) noexcept
+[[nodiscard]] _CCCL_API constexpr const _Tp&& get(const tuple<_Types...>&& __t) noexcept
 {
   return static_cast<const _Tp&&>(static_cast<const __tuple_leaf_by_type<_Tp, _Types...>&>(__t.__base()).__get());
 }
