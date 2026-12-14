@@ -9,14 +9,17 @@ points.
 
 ```
 lib/fp/
-├── CMakeLists.txt         the libraries, cccl_fp_add_custom_objects()
+├── CMakeLists.txt         the libraries, cccl_fp_add_custom_objects(), the tests
 ├── codegen/
 │   ├── gen_lib_src.py     writes src/fpmp_lib.cpp and src/fpmp_lib.cu
 │   └── README.md          how to run and extend it
-└── src/
-    ├── fpmp_lib.cpp       definitions of the fpmp entry points (generated)
-    ├── fpmp_lib.cu        includes fpmp_lib.cpp for the CUDA compiler (generated)
-    └── fpmp_lib.h         their declarations
+├── src/
+│   ├── fpmp_lib.cpp       definitions of the fpmp entry points (generated)
+│   ├── fpmp_lib.cu        includes fpmp_lib.cpp for the CUDA compiler (generated)
+│   └── fpmp_lib.h         their declarations
+└── test/
+    ├── fpmp_host.cpp      a program that uses the host library
+    └── fpmp_device.cu     a program that uses a device archive
 ```
 
 The header in `src/` is private to the library. A program that uses the library
@@ -29,12 +32,15 @@ change to `src/fpmp_lib.h`, write them again with
 
 ## Building
 
-The project is self-contained:
+The project is self-contained and needs CMake 4.0 or newer:
 
 ```bash
 cmake -S lib/fp -B build -DCMAKE_BUILD_TYPE=Release -DCCCL_FP_ENABLE_DEVICE=ON
 cmake --build build
+cmake --install build --prefix <prefix>
 ```
+
+The last command copies the libraries that were built to `<prefix>/lib`.
 
 | Target | Output in `build/lib` | Contents |
 |---|---|---|
@@ -44,8 +50,7 @@ cmake --build build
 
 `CCCL_FP_ENABLE_HOST` (default `ON`) and `CCCL_FP_ENABLE_DEVICE` (default `OFF`)
 select what is built. The device archives carry the host code as well. They
-need nvcc as the CUDA compiler and CMake 3.25 or newer; the host library builds
-with CMake 3.21.
+need nvcc as the CUDA compiler.
 
 The device archives are built for `CMAKE_CUDA_ARCHITECTURES`. LTO-IR of an
 architecture serves the newer ones as well. In the LTO archive an architecture
@@ -65,17 +70,18 @@ reference:
 The host library needs the math library, and on x86 hosts that have
 libquadmath also that one: there the fp64mp2 math functions compute in binary128
 through it. `libfpmp_host.so` names both, so a program links it alone. A program
-that links `libfpmp_host.a` adds them: `-lfpmp_host -lquadmath -lm`. The entry
-points keep the default symbol visibility, so the shared library exports them
-also where the build hides symbols (`-fvisibility=hidden`).
+that links `libfpmp_host.a` adds them: `-lfpmp_host -lquadmath -lm`. A CMake
+target that links `cccl.fpmp.host` gets them from that target. The entry points
+keep the default symbol visibility, so the shared library exports them also
+where the build hides symbols (`-fvisibility=hidden`).
 
 Every build of the library is compiled with `-ffp-contract=off`: its error-free
 transformations give wrong results if the compiler fuses a multiply and an add.
-The build adds the option for GCC and Clang, and hands it to the host compiler
-of nvcc except on Windows. Where the build does not add it, whoever builds the
-library passes the equivalent of the compiler: in `CMAKE_CXX_FLAGS` for the host
-library, and in `CMAKE_CUDA_FLAGS`, behind `-Xcompiler`, for the host code of
-the device archives on Windows.
+The build adds the option for GCC and Clang, and for nvcc, which hands it to its
+host compiler, except on Windows. Where the build does not add it, whoever
+builds the library passes the equivalent of the compiler: in `CMAKE_CXX_FLAGS`
+for the host library, and in `CMAKE_CUDA_FLAGS`, behind `-Xcompiler`, for the
+host code of the device archives on Windows.
 
 The macros of `<cuda/fpmp>` that select an implementation take effect where the
 entry points are compiled: `CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`,
@@ -90,26 +96,38 @@ cmake -S lib/fp -B build -DCMAKE_CXX_FLAGS=-DCCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP=
 
 ## Testing
 
+`-DCCCL_FP_ENABLE_TESTING=ON` adds the tests of this project to the build; they
+need Python 3.10. `ctest --test-dir build` runs them:
+
+| Test | Checks |
+|---|---|
+| `cccl.fp.test.codegen.diff` | the sources in `src/` are what the generator writes |
+| `cccl.fp.test.fpmp.host` | a program compiled with `CCCL_FPMP_LIB=1` and linked with the host library computes with fp32mp2 and fp64mp2 |
+| `cccl.fp.test.fpmp.static`, `cccl.fp.test.fpmp.lto` | the same for a kernel and host code linked with one device archive; the LTO one is linked with `-dlto` |
+
+The device tests need a GPU that runs code of `CMAKE_CUDA_ARCHITECTURES`. CTest
+reports them as skipped on a machine without a GPU. The unit tests of
+`<cuda/fpmp>` in the libcu++ test suite cover the arithmetic; these tests cover
+the libraries as a user links them.
+
 `libcudacxx.test.cmake.fp_lib`, a CTest of the libcu++ test suite, configures
 and builds this project as above with the compilers of that build, with the
-device archives where the CUDA compiler is nvcc. Where Python 3.10 is available
-it also runs `cccl.fp.test.codegen.diff`, the check that the sources in `src/`
-are what the generator writes. That test is part of this project only with
-`-DCCCL_FP_ENABLE_TESTING=ON`. In CI a change under `lib/fp` runs the libcu++
-jobs.
+device archives, for `sm_75`, where the CUDA compiler is nvcc. Where Python 3.10
+is available it runs the tests above. The test is part of that suite where
+CMake is 4.0 or newer. In CI a change under `lib/fp` runs the libcu++ jobs.
 
 ## Other builds
 
-`cccl_fp_add_custom_objects(<name> [LANGUAGE <CXX|CUDA>] [OPTIONS <string>])`
-creates an object library from the source of `libfpmp` with the settings every
-build needs, followed by the options of the caller. Those come last, so they win
-over the settings of the build: they must not let the compiler fuse a multiply
-and an add again (`-ffp-contract=fast`). A project that needs a build none of
-the targets above covers adds this directory and calls it:
+`cccl_fp_add_custom_objects(<name> [LANGUAGE <CXX|CUDA>])` creates an object
+library from the source of `libfpmp` with the settings every build needs. A
+project that needs a build none of the targets above covers adds this directory,
+calls it, and gives the target its own options. Those come before the settings
+of the build on the command line, so `-ffp-contract=off` stays in force:
 
 ```cmake
 add_subdirectory(<cccl>/lib/fp fp)
-cccl_fp_add_custom_objects(my_objects OPTIONS "<compiler options>")
+cccl_fp_add_custom_objects(my_objects)
+target_compile_options(my_objects PRIVATE <compiler options>)
 # $<TARGET_OBJECTS:my_objects> are the objects
 ```
 
