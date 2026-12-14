@@ -82,11 +82,7 @@ target_compile_options(libcudacxx.lit PRIVATE -UNDEBUG)
 message(STATUS "Lit enabled CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
 
 if (LIBCUDACXX_TEST_WITH_NVRTC)
-  target_compile_options(libcudacxx.lit PRIVATE -device-int128 -device-float128)
-  # NVRTC needs the toolkit includes that the offline compiler finds implicitly.
-  foreach (include_dir IN LISTS CUDAToolkit_INCLUDE_DIRS)
-    target_compile_options(libcudacxx.lit PRIVATE "-I${include_dir}")
-  endforeach()
+  set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "True")
 
   # TODO: Use project properties to get path to binary.
   # Should also set up dependency on the project when NVRTC is enabled
@@ -95,30 +91,45 @@ if (LIBCUDACXX_TEST_WITH_NVRTC)
     "${CMAKE_BINARY_DIR}/libcudacxx/test/utils/nvidia/nvrtc/nvrtcc"
   )
   set(LIBCUDACXX_CUDA_COMPILER_ARG1 "")
-  set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "True")
   # Use the NVRTCC utility to run the built test outputs
   set(
     LIBCUDACXX_EXECUTOR
     "PrefixExecutor(['${LIBCUDACXX_CUDA_COMPILER}'], LocalExecutor())"
   )
+
+  target_compile_options(libcudacxx.lit PRIVATE -device-int128 -device-float128)
+  # NVRTC needs the toolkit includes explicitly. We can't just do
+  #
+  # target_include_directories(libcudacxx.lit PRIVATE ${CUDAToolkit_INCLUDE_DIRS})
+  #
+  # Because cmake tries to be smart and will remove target include directories that it
+  # thinks the compiler will already implicitly include.
+  #
+  # In this case cmake believes we will use either clang or nvcc to compile cuda and so
+  # considers any CTK includes originating from the same CTK as the compiler to be
+  # implicit. There also seems to be no way to override the compiler to be used for a
+  # specific target.
+  foreach (dir IN LISTS CUDAToolkit_INCLUDE_DIRS)
+    target_compile_options(libcudacxx.lit PRIVATE "-I${dir}")
+  endforeach()
 else() # NOT LIBCUDACXX_TEST_WITH_NVRTC
-  if (CMAKE_CUDA_COMPILER_ID MATCHES "^(NVIDIA|Clang)$")
-    target_compile_options(
-      libcudacxx.lit
-      PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/force_include.h"
-    )
-  endif()
-  set(LIBCUDACXX_CUDA_COMPILER "${CMAKE_CUDA_COMPILER}")
   set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "False")
+
+  set(LIBCUDACXX_CUDA_COMPILER "${CMAKE_CUDA_COMPILER}")
+
+  target_compile_options(
+    libcudacxx.lit
+    PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/force_include.h"
+  )
 endif()
 
-if (${CMAKE_CUDA_COMPILER_ID} STREQUAL "Clang")
+if ("${CMAKE_CUDA_COMPILER_ID}" STREQUAL "Clang")
   # The imported runtime target supplies the CUDA runtime for this link.
   set_property(TARGET libcudacxx.lit PROPERTY CUDA_RUNTIME_LIBRARY None)
   target_link_libraries(libcudacxx.lit PRIVATE CUDA::cuda_driver CUDA::cudart)
   target_compile_options(libcudacxx.lit PRIVATE -Wno-unused-parameter)
 elseif (
-  CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA"
+  "${CMAKE_CUDA_COMPILER_ID}" STREQUAL "NVIDIA"
   AND NOT LIBCUDACXX_TEST_WITH_NVRTC
 )
   target_compile_options(libcudacxx.lit PRIVATE --extended-lambda)
@@ -130,12 +141,19 @@ elseif (
     )
     target_compile_options(
       libcudacxx.lit
-      PRIVATE -Xcompiler=/wd4100,/wd4127,/wd4180,/wd4309,/wd4996
+      PRIVATE
+        -Xcompiler=/wd4100
+        -Xcompiler=/wd4127
+        -Xcompiler=/wd4180
+        -Xcompiler=/wd4309
+        -Xcompiler=/wd4996
     )
   else()
     target_compile_options(
       libcudacxx.lit
-      PRIVATE -Xcompiler=-Wno-unused-parameter,-Wno-deprecated-declarations
+      PRIVATE
+        -Xcompiler=-Wno-unused-parameter
+        -Xcompiler=-Wno-deprecated-declarations
     )
     if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
       target_compile_options(
@@ -149,7 +167,7 @@ elseif (
       )
     endif()
   endif()
-elseif (${CMAKE_CUDA_COMPILER_ID} STREQUAL "NVHPC")
+elseif ("${CMAKE_CUDA_COMPILER_ID}" STREQUAL "NVHPC")
   target_compile_options(libcudacxx.lit PRIVATE -stdpar)
   target_link_options(libcudacxx.lit PRIVATE -stdpar)
 endif()
