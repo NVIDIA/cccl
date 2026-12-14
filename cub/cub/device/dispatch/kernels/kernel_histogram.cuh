@@ -83,7 +83,7 @@ struct Transforms
       // or Directly use the supplied input iterator type
       using WrappedLevelIteratorT =
         ::cuda::std::conditional_t<::cuda::std::is_pointer_v<LevelIteratorT>,
-                                   CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
+                                   detail::CacheModifiedInputIterator<LoadModifier, LevelT, OffsetT>,
                                    LevelIteratorT>;
 
       const WrappedLevelIteratorT wrapped_levels(d_levels);

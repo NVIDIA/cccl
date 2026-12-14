@@ -79,6 +79,8 @@
 #define _CCCL_END_NAMESPACE_CUDA_DEVICE_EXPERIMENTAL   _CCCL_END_NAMESPACE(cuda::device::experimental)
 #define _CCCL_BEGIN_NAMESPACE_CUDA_DRIVER              _CCCL_BEGIN_NAMESPACE(cuda::__driver)
 #define _CCCL_END_NAMESPACE_CUDA_DRIVER                _CCCL_END_NAMESPACE(cuda::__driver)
+#define _CCCL_BEGIN_NAMESPACE_CUDA_COOP                _CCCL_BEGIN_NAMESPACE(cuda::__coop)
+#define _CCCL_END_NAMESPACE_CUDA_COOP                  _CCCL_END_NAMESPACE(cuda::__coop)
 
 // Namespaces related to <simd>
 #define _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD _CCCL_BEGIN_NAMESPACE(cuda::std::simd)
