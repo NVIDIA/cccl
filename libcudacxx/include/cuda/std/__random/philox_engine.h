@@ -141,7 +141,7 @@ public:
   static constexpr size_t round_count       = _NumRounds;
   static constexpr auto multipliers         = __multipliers();
   static constexpr auto round_consts        = __round_consts();
-  static constexpr result_type default_seed = 20111115u;
+  static constexpr result_type default_seed = static_cast<result_type>(20111115u);
 
   //! The smallest value this engine may potentially produce.
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type min() noexcept
