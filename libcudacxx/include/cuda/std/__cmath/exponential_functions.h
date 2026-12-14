@@ -680,29 +680,34 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
 {
-#if _CCCL_HAS_CONSTEXPR_BIT_CAST()
-  constexpr auto __fmt = __fp_format_of_v<_Tp>;
-  using _Storage       = __fp_storage_t<__fmt>;
-  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
-    (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
-    | __fp_explicit_bit_mask_v<__fmt>));
-#else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
-  const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
-  _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
-  _Tp __result      = _Tp(1);
-  for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
   {
-    if (__i & 1)
+    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
+    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
+    _Tp __result      = _Tp(1);
+    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
     {
-      __result *= __base;
+      if (__i & 1)
+      {
+        __result *= __base;
+      }
+      if (__i > 1)
+      { // a square that is not needed might overflow
+        __base *= __base;
+      }
     }
-    if (__i > 1)
-    { // a square that is not needed might overflow
-      __base *= __base;
-    }
+    return __result;
   }
-  return __result;
+  else
 #endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    using _Storage       = __fp_storage_t<__fmt>;
+    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
+      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
+      | __fp_explicit_bit_mask_v<__fmt>));
+  }
 }
 
 //! @brief Implements @c scalbn so that it can be evaluated in a constant expression.

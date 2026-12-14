@@ -25,6 +25,7 @@
 #include <cuda/std/__complex/vector_support.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__floating_point/cast.h>
+#include <cuda/std/__floating_point/decompose.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__fwd/complex.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -592,6 +593,27 @@ template <class _Tp>
   return __t;
 }
 
+//! @brief Returns the unbiased exponent field of the larger part, which is much cheaper on the device than @c logb.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr int __complex_exponent(_Tp __re, _Tp __im) noexcept
+{
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  {
+    if (!::cuda::std::isfinite(__re) || !::cuda::std::isfinite(__im))
+    {
+      return numeric_limits<_Tp>::max_exponent;
+    }
+    const _Tp __logb = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__re), ::cuda::std::fabs(__im)));
+    return ::cuda::std::isfinite(__logb) ? static_cast<int>(__logb) : numeric_limits<_Tp>::min_exponent - 2;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    return (::cuda::std::max) (::cuda::std::__fp_get_exp(__re), ::cuda::std::__fp_get_exp(__im));
+  }
+}
+
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
 [[nodiscard]] _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
@@ -608,22 +630,6 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
     __ilogbw = static_cast<int>(__logbw);
     __c      = ::cuda::std::__constexpr_scalbn(__c, -__ilogbw);
     __d      = ::cuda::std::__constexpr_scalbn(__d, -__ilogbw);
-  }
-  // Scale the dividend too, so that the partial products can neither overflow nor become subnormal. Its larger
-  // component is scaled as far up as the sums of two partial products allow, which keeps the bits of the smaller one.
-  // The special case handling below keeps using the unscaled __a and __b.
-  int __ilogbz = 0;
-  _Tp __as     = __a;
-  _Tp __bs     = __b;
-  _Tp __logbz  = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__a), ::cuda::std::fabs(__b)));
-  if (::cuda::std::isfinite(__logbz))
-  {
-    // |__c| and |__d| are below 2, so the sums are finite if the dividend is below 2^(__max - 2). A scale above
-    // 2^__max is not needed to make a subnormal number normal.
-    constexpr int __max = numeric_limits<_Tp>::max_exponent - 1;
-    __ilogbz            = (::cuda::std::max) (static_cast<int>(__logbz) - (__max - 3), -__max);
-    __as                = ::cuda::std::__constexpr_scalbn(__a, -__ilogbz);
-    __bs                = ::cuda::std::__constexpr_scalbn(__b, -__ilogbz);
   }
 
 #ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
@@ -672,6 +678,26 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
     }
   }
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
+
+  // Scale the dividend too, so that the partial products can neither overflow nor become subnormal. Its larger
+  // component is scaled far up, which keeps the bits of the smaller one. The special case handling below keeps using
+  // the unscaled __a and __b.
+  int __ilogbz        = 0;
+  _Tp __as            = __a;
+  _Tp __bs            = __b;
+  constexpr int __max = numeric_limits<_Tp>::max_exponent - 1;
+  const int __expz    = ::cuda::std::__complex_exponent(__a, __b);
+  if (__expz <= __max)
+  {
+    // |__c| and |__d| are below 2, so the sums are finite if the dividend is below 2^(__max - 2): a larger one is
+    // scaled down to there. A smaller one is only scaled up to 2^(__max - 8), which keeps the quotients below
+    // 2^(__max - 6): above that the device calls a slow division for double. A scale above 2^__max is not needed to
+    // make a subnormal number normal, so the scale is a single normal factor.
+    __ilogbz          = (::cuda::std::max) (__expz - ::cuda::std::clamp(__expz, __max - 9, __max - 3), -__max);
+    const _Tp __scale = ::cuda::std::__constexpr_exp2<_Tp>(-__ilogbz);
+    __as              = __a * __scale;
+    __bs              = __b * __scale;
+  }
 
   __abcd_results<_Tp> __partials = ::cuda::std::__complex_calculate_partials(__as, __bs, __c, __d);
   __ab_results<_Tp> __denom_vec  = ::cuda::std::__complex_piecewise_mul(__c, __d, __c, __d);
