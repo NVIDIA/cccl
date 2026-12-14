@@ -59,6 +59,93 @@ template <uint64_t _Mp>
   }
 }
 
+struct __lce_u128
+{
+  uint64_t __hi;
+  uint64_t __lo;
+};
+
+// The full 128-bit product of two 64-bit values.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __lce_u128 __lce_mul128(uint64_t __a, uint64_t __b) noexcept
+{
+#if _CCCL_HAS_INT128()
+  using _Up     = __make_nbit_uint_t<128>;
+  const _Up __p = static_cast<_Up>(__a) * __b;
+  return {static_cast<uint64_t>(__p >> 64), static_cast<uint64_t>(__p)};
+#else // ^^^ _CCCL_HAS_INT128() ^^^ / vvv !_CCCL_HAS_INT128() vvv
+  constexpr uint64_t __mask = 0xFFFFFFFFull;
+  const uint64_t __p00      = (__a & __mask) * (__b & __mask);
+  const uint64_t __p01      = (__a & __mask) * (__b >> 32);
+  const uint64_t __p10      = (__a >> 32) * (__b & __mask);
+  const uint64_t __p11      = (__a >> 32) * (__b >> 32);
+  const uint64_t __mid      = (__p00 >> 32) + (__p01 & __mask) + (__p10 & __mask);
+  return {__p11 + (__p01 >> 32) + (__p10 >> 32) + (__mid >> 32), (__mid << 32) | (__p00 & __mask)};
+#endif // !_CCCL_HAS_INT128()
+}
+
+// Number of leading zero bits of a non-zero value, at compile time.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint32_t __lce_clz64(uint64_t __x) noexcept
+{
+  uint32_t __n = 0;
+  for (; (__x >> 63) == 0; __x <<= 1)
+  {
+    ++__n;
+  }
+  return __n;
+}
+
+// floor((2^128 - 1) / __d) - 2^64 for __d >= 2^63, the reciprocal of Moeller and Granlund, "Improved division by
+// invariant integers", by restoring division of (~__d, 2^64 - 1) by __d.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_reciprocal(uint64_t __d) noexcept
+{
+  uint64_t __r = ~__d;
+  uint64_t __q = 0;
+  for (int __i = 0; __i < 64; ++__i)
+  {
+    const bool __carry = (__r >> 63) != 0;
+    __r                = (__r << 1) | 1;
+    __q <<= 1;
+    if (__carry || __r >= __d)
+    {
+      __r -= __d;
+      __q |= 1;
+    }
+  }
+  return __q;
+}
+
+// (__hi * 2^64 + __lo) mod _Mp for __hi < _Mp, with a reciprocal computed at compile time (algorithm 4 of the paper
+// above, which needs only the remainder). No 128-bit division, so it also serves device code and compilers without
+// __int128.
+template <uint64_t _Mp>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_mod128(uint64_t __hi, uint64_t __lo) noexcept
+{
+  constexpr uint32_t __s = __lce_clz64(_Mp);
+  constexpr uint64_t __d = _Mp << __s; // normalized divisor
+  constexpr uint64_t __v = __lce_reciprocal(__d);
+
+  uint64_t __u1 = __hi;
+  uint64_t __u0 = __lo;
+  if constexpr (__s != 0)
+  {
+    __u1 = (__hi << __s) | (__lo >> (64 - __s));
+    __u0 = __lo << __s;
+  }
+  const __lce_u128 __q = ::cuda::std::__lce_mul128(__v, __u1);
+  const uint64_t __q0  = __q.__lo + __u0;
+  const uint64_t __q1  = __q.__hi + __u1 + (__q0 < __u0) + 1;
+  uint64_t __r         = __u0 - __q1 * __d;
+  if (__r > __q0)
+  {
+    __r += __d;
+  }
+  if (__r >= __d)
+  {
+    __r -= __d;
+  }
+  return __r >> __s;
+}
+
 // (__a * __b) mod _Mp for __a, __b < _Mp, without overflow. _Mp == 0 means 2^64: the product wraps.
 template <uint64_t _Mp>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __lce_mulmod(uint64_t __a, uint64_t __b) noexcept
@@ -67,27 +154,18 @@ template <uint64_t _Mp>
   {
     return __a * __b;
   }
+  else if constexpr ((_Mp & (_Mp - 1)) == 0)
+  {
+    return (__a * __b) & (_Mp - 1);
+  }
   else if constexpr (_Mp <= (uint64_t{1} << 32))
   {
     return (__a * __b) % _Mp;
   }
   else
   {
-#if _CCCL_HAS_INT128()
-    using _Up = __make_nbit_uint_t<128>;
-    return static_cast<uint64_t>((static_cast<_Up>(__a) * __b) % _Mp);
-#else // ^^^ _CCCL_HAS_INT128() ^^^ / vvv !_CCCL_HAS_INT128() vvv
-    uint64_t __r = 0;
-    for (; __b != 0; __b >>= 1)
-    {
-      if (__b & 1)
-      {
-        __r = ::cuda::std::__lce_addmod<_Mp>(__r, __a);
-      }
-      __a = ::cuda::std::__lce_addmod<_Mp>(__a, __a);
-    }
-    return __r;
-#endif // !_CCCL_HAS_INT128()
+    const __lce_u128 __p = ::cuda::std::__lce_mul128(__a, __b);
+    return ::cuda::std::__lce_mod128<_Mp>(__p.__hi, __p.__lo);
   }
 }
 

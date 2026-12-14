@@ -100,6 +100,23 @@ TEST_HOST_DEVICE_FUNC void test()
                                                      18446744073709551614ull>>(610852608410523033ull);
   test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint32_t, 2147483649u, 1, 4294967294u>>(524287u);
 
+  // moduli above 2^32 that need the reciprocal-based reduction: m just above 2^32, m below and above 2^63, m near 2^64
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t, 123456789ull, 987654321ull, 4294967311ull>>(
+    2569569716ull);
+  test_10000th<
+    cuda::std::linear_congruential_engine<cuda::std::uint64_t, 555666287370ull, 3037000493ull, 1000000000039ull>>(
+    682185750120ull);
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t,
+                                                     6364136223846793005ull,
+                                                     1442695040888963407ull,
+                                                     9223372036854775837ull>>(4872734681426551150ull);
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t,
+                                                     6364136223846793005ull,
+                                                     1442695040888963407ull,
+                                                     18446744073709551557ull>>(7296185396979924818ull);
+  // a power of two above 2^32, where discard reduces with a mask
+  test_10000th<cuda::std::linear_congruential_engine<cuda::std::uint64_t, 3, 5, 1099511627776ull>>(443955120993ull);
+
   // unchanged
   test_10000th<cuda::std::minstd_rand>(399268537u);
   test_10000th<cuda::std::minstd_rand0>(1043618065u);
