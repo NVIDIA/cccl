@@ -42,6 +42,7 @@ _CCCL_BEGIN_NAMESPACE_CPO(__for_each)
 struct __fn
 {
 private:
+  _CCCL_EXEC_CHECK_DISABLE
   template <class _Iter, class _Sent, class _Proj, class _Func>
   _CCCL_API constexpr static for_each_result<_Iter, _Func>
   __for_each_impl(_Iter __first, _Sent __last, _Func& __func, _Proj& __proj)

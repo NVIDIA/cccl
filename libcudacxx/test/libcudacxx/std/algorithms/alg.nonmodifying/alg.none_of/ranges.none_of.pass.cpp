@@ -25,6 +25,7 @@
 
 #include "almost_satisfies_types.h"
 #include "boolean_testable.h"
+#include "host_device_types.h"
 #include "test_iterators.h"
 
 struct Predicate
@@ -219,6 +220,23 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   return true;
 }
 
+#if !TEST_CUDA_COMPILER(NVRTC)
+// The projection returns a type with a host-only destructor, so a call from host code must not need the
+// callables to be usable on the device.
+void test_host_only_callables()
+{
+  int a[]         = {1, 2, 3};
+  const auto proj = [](int x) {
+    return host_only_type{x};
+  };
+  const auto is_four = [](const host_only_type& x) {
+    return x == host_only_type{4};
+  };
+  assert(cuda::std::ranges::none_of(a, a + 3, is_four, proj));
+  assert(cuda::std::ranges::none_of(a, is_four, proj));
+}
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
 int main(int, char**)
 {
   test();
@@ -227,6 +245,10 @@ int main(int, char**)
 #if !TEST_COMPILER(GCC, <, 10)
   static_assert(test_projection());
 #endif // !TEST_COMPILER(GCC, <, 10)
+
+#if !TEST_CUDA_COMPILER(NVRTC)
+  NV_IF_TARGET(NV_IS_HOST, (test_host_only_callables();))
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

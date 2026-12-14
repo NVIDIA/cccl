@@ -24,6 +24,7 @@
 #include <cuda/std/ranges>
 
 #include "almost_satisfies_types.h"
+#include "host_device_types.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -206,12 +207,36 @@ TEST_FUNC constexpr bool test()
   return true;
 }
 
+#if !TEST_CUDA_COMPILER(NVRTC)
+// The projection returns a type with a host-only destructor, so a call from host code must not need the
+// callables to be usable on the device.
+void test_host_only_callables()
+{
+  int a[]         = {1, 2, 3};
+  const auto proj = [](int x) {
+    return host_only_type{x};
+  };
+  int sum        = 0;
+  const auto add = [&sum](const host_only_type& x) {
+    sum += x.val_;
+  };
+  cuda::std::ranges::for_each(a, a + 3, add, proj);
+  assert(sum == 6);
+  cuda::std::ranges::for_each(a, add, proj);
+  assert(sum == 12);
+}
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
 int main(int, char**)
 {
   test();
 #if !TEST_COMPILER(GCC, <, 10) // accessing value of 'a' through a 'int' glvalue in a constant expression
   static_assert(test());
 #endif // !TEST_COMPILER(GCC, <, 10)
+
+#if !TEST_CUDA_COMPILER(NVRTC)
+  NV_IF_TARGET(NV_IS_HOST, (test_host_only_callables();))
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }
