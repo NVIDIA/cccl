@@ -43,8 +43,6 @@ class CXXCompiler(object):
         self.source_lang = "c++"
         self.path = path
         self.first_arg = first_arg or ""
-        self.cmake_compile_flags = []
-        self.cmake_link_flags = []
         self.flags = list(flags or [])
         self.compile_flags = list(compile_flags or [])
         self.link_flags = list(link_flags or [])
@@ -195,10 +193,10 @@ class CXXCompiler(object):
     def baseFlags(self, mode):
         flags = []
         if mode in (self.CM_Link, self.CM_Default):
-            flags += self.cmake_link_flags
+            flags += self.link_flags
         # Compile options must still override driver defaults in a combined command.
         if mode != self.CM_Link:
-            flags += self.cmake_compile_flags
+            flags += self.compile_flags
         if self.treat_warnings_as_errors is False:
             filtered = []
             for flag in flags:
@@ -234,7 +232,7 @@ class CXXCompiler(object):
                     "-Xcompiler=" + host_flag,
                     "--compiler-options=" + host_flag,
                 }.intersection(flags):
-                    flags.extend(["-Xcompiler", host_flag])
+                    flags.append("-Xcompiler=" + host_flag)
             else:
                 flag = "/WX" if self.type == "msvc" else "-Werror"
                 if flag not in flags:
@@ -266,16 +264,8 @@ class CXXCompiler(object):
             assert mode in [self.CM_Default, self.CM_Compile]
         if self.use_modules:
             cmd += self.modules_flags
-        if mode != self.CM_Link:
-            cmd += self.compile_flags
-            if self.use_warnings:
-                cmd += self.warning_flags
-        if (
-            mode != self.CM_PreProcess
-            and mode != self.CM_Compile
-            and mode != self.CM_CheckCompileFlag
-        ):
-            cmd += self.link_flags
+        if mode != self.CM_Link and self.use_warnings:
+            cmd += self.warning_flags
         cmd += flags
         if out is not None:
             cmd += ["/link", '/out:"{}"'.format(out)]
@@ -317,16 +307,8 @@ class CXXCompiler(object):
             assert mode in [self.CM_Default, self.CM_Compile]
         if self.use_modules:
             cmd += self.modules_flags
-        if mode != self.CM_Link:
-            cmd += self.compile_flags
-            if self.use_warnings:
-                cmd += self.warning_flags
-        if (
-            mode != self.CM_PreProcess
-            and mode != self.CM_Compile
-            and mode != self.CM_CheckCompileFlag
-        ):
-            cmd += self.link_flags
+        if mode != self.CM_Link and self.use_warnings:
+            cmd += self.warning_flags
         cmd += flags
         return cmd
 

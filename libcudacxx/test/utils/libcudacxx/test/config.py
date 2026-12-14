@@ -290,10 +290,12 @@ class Configuration(object):
             self.config.cmake_target,
             self.cxx.type,
         )
-        self.cxx.cmake_compile_flags = cmake.compile_flags(target["compileGroups"][0])
-        self.cxx.cmake_link_flags = cmake.link_flags(
+        self.cxx.compile_flags[:0] = cmake.compile_flags(target["compileGroups"][0])
+        self.cxx.link_flags[:0] = cmake.link_flags(
             target["link"], self.config.project_obj_root
         )
+        self.cxx.compile_flags += shlex.split(self.get_lit_conf("compile_flags", ""))
+        self.cxx.link_flags += shlex.split(self.get_lit_conf("link_flags", ""))
         self.configure_cuda_architectures()
         self.configure_no_execute()
         self.configure_execute_external()
@@ -318,15 +320,10 @@ class Configuration(object):
         self.lit_config.note("Using flags: %s" % self.cxx.flags)
         if self.cxx.use_modules:
             self.lit_config.note("Using modules flags: %s" % self.cxx.modules_flags)
-        self.lit_config.note(
-            "Using compile flags: %s"
-            % (self.cxx.cmake_compile_flags + self.cxx.compile_flags)
-        )
+        self.lit_config.note("Using compile flags: %s" % self.cxx.compile_flags)
         if len(self.cxx.warning_flags):
             self.lit_config.note("Using warnings: %s" % self.cxx.warning_flags)
-        self.lit_config.note(
-            "Using link flags: %s" % (self.cxx.cmake_link_flags + self.cxx.link_flags)
-        )
+        self.lit_config.note("Using link flags: %s" % self.cxx.link_flags)
         # Print as list to prevent "set([...])" from being printed.
         self.lit_config.note(
             "Using available_features: %s" % list(self.config.available_features)
@@ -695,10 +692,10 @@ class Configuration(object):
         if self.cxx.hasCompileFlag("-fdelayed-template-parsing"):
             self.config.available_features.add("fdelayed-template-parsing")
 
-        if "--enable-tile" in self.cxx.cmake_compile_flags:
+        if "--enable-tile" in self.cxx.compile_flags:
             self.config.available_features.add("enable-tile")
 
-        if "-DCCCL_FORCE_TILE_TESTS" in self.cxx.cmake_compile_flags:
+        if "-DCCCL_FORCE_TILE_TESTS" in self.cxx.compile_flags:
             self.config.available_features.add("force-tile")
 
         if "msvc" not in self.config.available_features:
@@ -742,15 +739,10 @@ class Configuration(object):
 
     def configure_compile_flags(self):
         self.configure_default_compile_flags()
-        # Configure extra flags
-        compile_flags_str = self.get_lit_conf("compile_flags", "")
-        self.cxx.compile_flags += shlex.split(compile_flags_str)
 
         if self.cxx.type in ("nvcc", "nvrtcc") and any(
             flag in ("--use_fast_math", "-use_fast_math")
-            for flag in self.cxx.cmake_compile_flags
-            + self.cxx.flags
-            + self.cxx.compile_flags
+            for flag in self.cxx.flags + self.cxx.compile_flags
         ):
             self.config.available_features.add("fast-math")
             self.cxx.compile_flags += ["-DTEST_HAS_CUDA_FAST_MATH=1"]
@@ -758,11 +750,11 @@ class Configuration(object):
             self.config.available_features.add("nvrtc")
 
         # Keep assertions enabled even when the configured flags define NDEBUG.
-        for flags in (self.cxx.cmake_compile_flags, self.cxx.compile_flags):
-            while "-DNDEBUG" in flags:
-                flags.remove("-DNDEBUG")
-            while "-UNDEBUG" in flags:
-                flags.remove("-UNDEBUG")
+        self.cxx.compile_flags = [
+            flag
+            for flag in self.cxx.compile_flags
+            if flag not in ("-DNDEBUG", "-UNDEBUG")
+        ]
         self.cxx.compile_flags.append("-UNDEBUG")
 
     def configure_cuda_architectures(self):
@@ -782,7 +774,7 @@ class Configuration(object):
                 self.cxx.type == "nvrtcc"
                 and not any(
                     f.startswith(("-gencode", "--generate-code"))
-                    for f in self.cxx.cmake_compile_flags
+                    for f in self.cxx.compile_flags
                 )
             )
             flags = set()
@@ -802,11 +794,11 @@ class Configuration(object):
 
             if flags:
                 # GPU architecture flags accumulate across the command line.
-                self.cxx.cmake_compile_flags = cmake.without_cuda_architectures(
-                    self.cxx.cmake_compile_flags, self.cxx.type
+                self.cxx.compile_flags = cmake.without_cuda_architectures(
+                    self.cxx.compile_flags, self.cxx.type
                 )
-                self.cxx.cmake_link_flags = cmake.without_cuda_architectures(
-                    self.cxx.cmake_link_flags, self.cxx.type
+                self.cxx.link_flags = cmake.without_cuda_architectures(
+                    self.cxx.link_flags, self.cxx.type
                 )
                 self.cxx.flags.extend(sorted(flags))
 
@@ -838,15 +830,11 @@ class Configuration(object):
             )
         if "std" in self.lit_config.params:
             dialect_options = ("-std=", "--std=", "/std:")
-            self.cxx.cmake_compile_flags = [
-                f
-                for f in self.cxx.cmake_compile_flags
-                if not f.startswith(dialect_options)
+            self.cxx.compile_flags = [
+                f for f in self.cxx.compile_flags if not f.startswith(dialect_options)
             ]
-            self.cxx.cmake_link_flags = [
-                f
-                for f in self.cxx.cmake_link_flags
-                if not f.startswith(dialect_options)
+            self.cxx.link_flags = [
+                f for f in self.cxx.link_flags if not f.startswith(dialect_options)
             ]
             probe = [stdflag]
             if self.cxx.type == "clang":
@@ -854,7 +842,7 @@ class Configuration(object):
             if not self.cxx.hasCompileFlag(probe):
                 raise OSError(f"Configured compiler does not support flag {stdflag}")
             self.cxx.flags.append(stdflag)
-        elif self.cxx.type == "nvrtcc" and stdflag not in self.cxx.cmake_compile_flags:
+        elif self.cxx.type == "nvrtcc" and stdflag not in self.cxx.compile_flags:
             # CMake can omit the offline compiler's default dialect. NVRTC has its own default.
             self.cxx.compile_flags.append(stdflag)
         feature = (
@@ -870,13 +858,10 @@ class Configuration(object):
         # Configure feature flags.
         if (
             self.cxx.type == "nvrtcc"
-            or "-DCCCL_DISABLE_EXCEPTIONS" in self.cxx.cmake_compile_flags
+            or "-DCCCL_DISABLE_EXCEPTIONS" in self.cxx.compile_flags
         ):
             self.config.available_features.add("libcpp-no-exceptions")
-        if (
-            self.cxx.type == "nvrtcc"
-            or "-DCCCL_DISABLE_RTTI" in self.cxx.cmake_compile_flags
-        ):
+        if self.cxx.type == "nvrtcc" or "-DCCCL_DISABLE_RTTI" in self.cxx.compile_flags:
             self.config.available_features.add("libcpp-no-rtti")
         self.configure_compile_flags_abi_version()
         # Use verbose output for better errors
@@ -1052,9 +1037,6 @@ class Configuration(object):
         else:
             self.lit_config.fatal("invalid stdlib under test")
 
-        link_flags_str = self.get_lit_conf("link_flags", "")
-        self.cxx.link_flags += shlex.split(link_flags_str)
-
     def configure_link_flags_cxx_library_path(self):
         if self.cxx_library_root:
             self.cxx.link_flags += ["-L" + self.cxx_library_root]
@@ -1148,28 +1130,13 @@ class Configuration(object):
         sub.append(("%cxx", cxx_path))
         sub.append(("%libcxx_src_root", self.libcudacxx_src_root))
         # Configure flags substitutions
-        compile_flags_str = shlex.join(
-            self.cxx.baseFlags(self.cxx.CM_Compile) + self.cxx.compile_flags
-        )
-        link_flags_str = shlex.join(
-            self.cxx.baseFlags(self.cxx.CM_Link) + self.cxx.link_flags
-        )
-        all_flags = shlex.join(
-            self.cxx.baseFlags(self.cxx.CM_Default)
-            + self.cxx.compile_flags
-            + self.cxx.link_flags
-        )
+        compile_flags_str = shlex.join(self.cxx.baseFlags(self.cxx.CM_Compile))
+        link_flags_str = shlex.join(self.cxx.baseFlags(self.cxx.CM_Link))
+        all_flags = shlex.join(self.cxx.baseFlags(self.cxx.CM_Default))
         sub.append(("%flags %compile_flags", compile_flags_str))
         sub.append(("%flags %link_flags", link_flags_str))
-        sub.append(
-            (
-                "%compile_flags",
-                shlex.join(self.cxx.cmake_compile_flags + self.cxx.compile_flags),
-            )
-        )
-        sub.append(
-            ("%link_flags", shlex.join(self.cxx.cmake_link_flags + self.cxx.link_flags))
-        )
+        sub.append(("%compile_flags", shlex.join(self.cxx.compile_flags)))
+        sub.append(("%link_flags", shlex.join(self.cxx.link_flags)))
         sub.append(("%all_flags", all_flags))
         sub.append(("%flags", shlex.join(self.cxx.flags)))
         if self.cxx.isVerifySupported():
