@@ -39,6 +39,11 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
+// MSVC warns about implicit conversions in unevaluated INVOKE expressions.
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_MSVC(4244) // possible loss of data
+_CCCL_DIAG_SUPPRESS_MSVC(4267) // conversion from size_t
+
 // These declarations model the [func.require] expressions in unevaluated contexts.
 // The dispatch tags also select the matching expression in __invoke.
 //
@@ -133,11 +138,11 @@ struct __invoke_member_dispatch<_Member _Class::*, _Arg, _Args...>
 {};
 
 template <class _Fn, class... _Args>
-using __invoke_member_dispatch_t _CCCL_NODEBUG = typename __invoke_member_dispatch<remove_cvref_t<_Fn>, _Args...>::type;
+using __invoke_member_tag_t _CCCL_NODEBUG = typename __invoke_member_dispatch<remove_cvref_t<_Fn>, _Args...>::type;
 
 template <class _Fn, class... _Args>
-using __invoke_member_result_t _CCCL_NODEBUG = decltype(__invoke_member_dispatch_t<_Fn, _Args...>::__call(
-  ::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
+using __invoke_member_expr_t _CCCL_NODEBUG =
+  decltype(__invoke_member_tag_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
 
 // Share the result and dispatch tag across invoke_result and the invocability traits.
 template <class _Result, class _Dispatch>
@@ -162,11 +167,11 @@ struct __invoke_member_result
 };
 
 template <class _Fn, class... _Args>
-struct __invoke_member_result<void_t<__invoke_member_result_t<_Fn, _Args...>>, _Fn, _Args...>
-    : __invocable_result<__invoke_member_result_t<_Fn, _Args...>, __invoke_member_dispatch_t<_Fn, _Args...>>
+struct __invoke_member_result<void_t<__invoke_member_expr_t<_Fn, _Args...>>, _Fn, _Args...>
+    : __invocable_result<__invoke_member_expr_t<_Fn, _Args...>, __invoke_member_tag_t<_Fn, _Args...>>
 {
   static constexpr bool __is_nothrow = noexcept(
-    __invoke_member_dispatch_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
+    __invoke_member_tag_t<_Fn, _Args...>::__call(::cuda::std::declval<_Fn>(), ::cuda::std::declval<_Args>()...));
 };
 
 // Try [func.require]/1.7 first. An ordinary call can never succeed for a pointer to member,
@@ -176,18 +181,14 @@ struct __invoke_result : __invoke_member_result<void, _Fn, _Args...>
 {};
 
 template <class _Fn, class... _Args>
-using __invoke_callable_result_t _CCCL_NODEBUG =
-  decltype(::cuda::std::declval<_Fn>()(::cuda::std::declval<_Args>()...));
+using __invoke_callable_expr_t _CCCL_NODEBUG = decltype(::cuda::std::declval<_Fn>()(::cuda::std::declval<_Args>()...));
 
 template <class _Fn, class... _Args>
-struct __invoke_result<void_t<__invoke_callable_result_t<_Fn, _Args...>>, _Fn, _Args...>
-    : __invocable_result<__invoke_callable_result_t<_Fn, _Args...>, __invoke_callable>
+struct __invoke_result<void_t<__invoke_callable_expr_t<_Fn, _Args...>>, _Fn, _Args...>
+    : __invocable_result<__invoke_callable_expr_t<_Fn, _Args...>, __invoke_callable>
 {
   static constexpr bool __is_nothrow = noexcept(::cuda::std::declval<_Fn>()(::cuda::std::declval<_Args>()...));
 };
-
-template <class _Fn, class... _Args>
-using __invoke_result_t _CCCL_NODEBUG = typename __invoke_result<void, _Fn, _Args...>::type;
 
 template <class _Fn, class... _Args>
 using __invoke_dispatch_t _CCCL_NODEBUG = typename __invoke_result<void, _Fn, _Args...>::__dispatch;
@@ -265,12 +266,15 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT
 is_nothrow_invocable_r : bool_constant<is_nothrow_invocable_r_v<_Ret, _Fn, _Args...>>
 {};
 
+_CCCL_DIAG_POP
+
 // Internal callers such as proclaim_return_type bypass the extended lambda checks in invoke_result.
+// Deduce both return types so NVCC 12 does not expose private callable types in generated host code.
 // Evaluate the selected expression here to avoid an extra call when inlining is limited.
 _CCCL_EXEC_CHECK_DISABLE
 _CCCL_TEMPLATE(class _Fn, class... _Args)
 _CCCL_REQUIRES(is_same_v<__invoke_dispatch_t<_Fn, _Args...>, __invoke_callable>)
-_CCCL_TRIVIAL_API constexpr __invoke_result_t<_Fn, _Args...>
+_CCCL_TRIVIAL_API constexpr decltype(auto)
 __invoke(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_invocable_v<_Fn, _Args...>)
 {
   return static_cast<_Fn&&>(__f)(static_cast<_Args&&>(__args)...);
@@ -282,7 +286,7 @@ __invoke(_Fn&& __f, _Args&&... __args) noexcept(is_nothrow_invocable_v<_Fn, _Arg
 _CCCL_EXEC_CHECK_DISABLE
 _CCCL_TEMPLATE(class _Fn, class _Arg, class... _Args, class _Dispatch = __invoke_dispatch_t<_Fn, _Arg, _Args...>)
 _CCCL_REQUIRES((!is_same_v<_Dispatch, __invoke_callable>) )
-_CCCL_TRIVIAL_HOST_DEVICE_API constexpr __invoke_result_t<_Fn, _Arg, _Args...>
+_CCCL_TRIVIAL_HOST_DEVICE_API constexpr decltype(auto)
 __invoke(_Fn&& __f, _Arg&& __arg, _Args&&... __args) noexcept(is_nothrow_invocable_v<_Fn, _Arg, _Args...>)
 {
   if constexpr (is_same_v<_Dispatch, __invoke_direct<true>>)
