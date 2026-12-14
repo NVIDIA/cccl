@@ -10,11 +10,11 @@
 
 // UNSUPPORTED: libcpp-has-no-threads
 
-// <cuda/ptxs/tcgen05_mma.h>
+// <cuda/ptxs/tcgen05_commit.h>
 
-#include <cuda/ptxs/tcgen05_mma.h>
+#include <cuda/ptxs/tcgen05_commit.h>
 
-#include "generated/tcgen05_mma_cta_group_2.h"
+#include "generated/tcgen05_commit.h"
 
 int main(int, char**)
 {

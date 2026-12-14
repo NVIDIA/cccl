@@ -1052,7 +1052,8 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
 #endif // __cccl_ptx_isa >= 930
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1068,9 +1069,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1087,9 +1090,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1105,9 +1110,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1124,9 +1131,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1142,9 +1151,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1161,9 +1172,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1179,9 +1192,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1198,9 +1213,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1216,9 +1233,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1235,9 +1254,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1253,9 +1274,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1272,9 +1295,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1290,9 +1315,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1309,9 +1336,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1327,9 +1356,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1346,7 +1377,8 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
@@ -1496,7 +1528,8 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
 #endif // __cccl_ptx_isa >= 930
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1512,9 +1545,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1531,9 +1566,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1549,9 +1586,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1568,9 +1607,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __half*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1586,9 +1627,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1605,9 +1648,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1623,9 +1668,11 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -1642,7 +1689,8 @@ __global__ void test_fabric_try_red(void** fn_ptr)
                                const __nv_bfloat16*,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_red_multimem_counted));));
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
