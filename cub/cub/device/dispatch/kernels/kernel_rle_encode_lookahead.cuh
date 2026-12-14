@@ -237,7 +237,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE warp_tile_run_scan_t
 scan_warp_tile_run_counts(const int* slot_warp_run_counts, int lane_id)
 {
   const int lane_run_count = (lane_id < ComputeWarps) ? slot_warp_run_counts[lane_id] : 0;
-  typename WarpScan<int>::TempStorage warp_scan_storage;
+  WarpScan<int>::TempStorage warp_scan_storage;
   int lane_scan;
   WarpScan<int>(warp_scan_storage).ExclusiveSum(lane_run_count, lane_scan);
   return {lane_run_count, lane_scan};
