@@ -20,11 +20,11 @@
 
 #include <cub/block/specializations/block_scan_raking.cuh>
 #include <cub/block/specializations/block_scan_warp_scans.cuh>
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__host_stdlib/iosfwd>
