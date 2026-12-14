@@ -677,43 +677,42 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 template <class _Tp>
 _CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
 {
-#if !_CCCL_TILE_COMPILATION()
-  _CCCL_IF_CONSTEVAL
-#endif // !_CCCL_TILE_COMPILATION()
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    if (__x == _Tp(0))
+    _CCCL_CUDA_TARGET_IF(SIMT)
     {
-      return __x;
+      return ::cuda::std::scalbn(__x, __exp);
     }
-
-    if (::cuda::std::isinf(__x))
-    {
-      return __x;
-    }
-
-    if (_Tp(__exp) == _Tp(0))
-    {
-      return __x;
-    }
-
-    if (::cuda::std::isnan(__x))
-    {
-      return numeric_limits<_Tp>::quiet_NaN();
-    }
-
-    // Multiply by the radix one step at a time. Squaring the factor would overflow it for large exponents.
-    const bool __up    = __exp > 0;
-    unsigned __n       = __up ? static_cast<unsigned>(__exp) : 0u - static_cast<unsigned>(__exp);
-    const _Tp __factor = __up ? _Tp(numeric_limits<_Tp>::radix) : _Tp(1) / _Tp(numeric_limits<_Tp>::radix);
-    for (; __n > 0 && __x != _Tp(0) && !::cuda::std::isinf(__x); --__n)
-    {
-      __x *= __factor;
-    }
+  }
+  if (__x == _Tp(0))
+  {
     return __x;
   }
-#if !_CCCL_TILE_COMPILATION()
-  return ::cuda::std::scalbn(__x, __exp);
-#endif // !_CCCL_TILE_COMPILATION()
+
+  if (::cuda::std::isinf(__x))
+  {
+    return __x;
+  }
+
+  if (_Tp(__exp) == _Tp(0))
+  {
+    return __x;
+  }
+
+  if (::cuda::std::isnan(__x))
+  {
+    return numeric_limits<_Tp>::quiet_NaN();
+  }
+
+  // Multiply by the radix one step at a time. Squaring the factor would overflow it for large exponents.
+  const bool __up    = __exp > 0;
+  unsigned __n       = __up ? static_cast<unsigned>(__exp) : 0u - static_cast<unsigned>(__exp);
+  const _Tp __factor = __up ? _Tp(numeric_limits<_Tp>::radix) : _Tp(1) / _Tp(numeric_limits<_Tp>::radix);
+  for (; __n > 0 && __x != _Tp(0) && !::cuda::std::isinf(__x); --__n)
+  {
+    __x *= __factor;
+  }
+  return __x;
 }
 
 // pow
