@@ -36,14 +36,11 @@ from ._bindings import (
     CommonData,
     Iterator,
     IteratorKind,
-    IteratorState,
     Op,
     OpKind,
-    Pointer,
     TypeEnum,
     TypeInfo,
     Value,
-    make_pointer_object,
 )
 from ._caching import _PerCCBuildResults
 from ._utils.protocols import get_data_pointer, get_dtype, is_contiguous
@@ -243,11 +240,7 @@ def set_cccl_iterator_state(cccl_it: Iterator, input_it):
     if cccl_it.is_ptr_kind:
         cccl_it.bind_pointer_state(get_data_pointer(input_it))
     else:
-        state_ = input_it.state
-        if isinstance(state_, (IteratorState, Pointer)):
-            cccl_it.state = state_
-        else:
-            cccl_it.state = make_pointer_object(state_)
+        cccl_it.state = input_it.state
 
 
 @functools.lru_cache()

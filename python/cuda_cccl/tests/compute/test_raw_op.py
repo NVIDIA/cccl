@@ -13,7 +13,15 @@ from cuda.core import Program, ProgramOptions
 
 import cuda.compute
 from cuda.compute import types
+from cuda.compute._bindings import DeviceUnaryTransform
+from cuda.compute._cccl_interop import (
+    call_build,
+    get_value_type,
+    to_cccl_input_iter,
+    to_cccl_output_iter,
+)
 from cuda.compute._cpp_compile import _get_include_paths
+from cuda.compute._utils.protocols import validate_and_get_stream
 from cuda.compute._utils.temp_storage_buffer import TempStorageBuffer
 from cuda.compute.op import RawOp
 
@@ -529,6 +537,67 @@ def test_merge_sort_factory_keeps_independent_comparators(with_values):
         assert_order(sorter, order)
     for restored in _restore_executors_with_state(second, call_args, op=descending):
         assert_order(restored, descending_order)
+
+
+@pytest.mark.parametrize(
+    "separate_module", [False, True], ids=["inline", "extra-ltoir"]
+)
+def test_cpp_stateful_op_clone(cuda_stream, separate_module):
+    helper_source = """
+    extern "C" __device__ int apply_offset(int value, int offset) {
+        return value + offset;
+    }
+    """
+    op_source = """
+    extern "C" __device__ int apply_offset(int value, int offset);
+
+    extern "C" __device__ void add_offset(void* state, void* input, void* out) {
+        *static_cast<int*>(out) = apply_offset(
+            *static_cast<const int*>(input), *static_cast<const int*>(state)
+        );
+    }
+    """
+    arch = get_arch()
+    extra_ltoirs = []
+    if separate_module:
+        extra_ltoirs.append(compile_to_ltoir(helper_source, arch))
+    else:
+        op_source = helper_source + op_source
+
+    h_in = np.array([-2, 0, 5], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_out = DeviceArray.empty(h_in.shape, h_in.dtype, stream=cuda_stream)
+    value_type = get_value_type(d_in)
+    op = RawOp(
+        ltoir=compile_to_ltoir(op_source, arch),
+        name="add_offset",
+        state=struct.pack("=i", 7),
+        state_alignment=4,
+        extra_ltoirs=extra_ltoirs,
+    ).compile((value_type,), value_type)
+
+    cloned = op._clone()
+    op.state = struct.pack("=i", 99)
+    del op, extra_ltoirs
+
+    # Pass the clone directly to the native build and launch so neither call
+    # can compile a fresh Op from the RawOp and bypass the clone.
+    input_iter = to_cccl_input_iter(d_in)
+    output_iter = to_cccl_output_iter(d_out)
+    transform = call_build(
+        DeviceUnaryTransform,
+        input_iter,
+        output_iter,
+        cloned,
+        cc=get_compute_capability(),
+    )
+    stream_handle = validate_and_get_stream(cuda_stream)
+    transform.compute(input_iter, output_iter, h_in.size, cloned, stream_handle)
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), h_in + 7)
+
+    cloned.state = struct.pack("=i", -4)
+    transform.compute(input_iter, output_iter, h_in.size, cloned, stream_handle)
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), h_in - 4)
 
 
 @pytest.mark.serialization

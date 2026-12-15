@@ -102,6 +102,33 @@ def test_Op_params_stateful():
     assert res.ltoir == fake_ltoir
 
 
+@pytest.mark.parametrize("state", [b"", b"\x42", b"\x01\x00\x02\x03"])
+def test_Op_clone(state):
+    op = bindings.Op(
+        name="clone_test",
+        operator_type=bindings.OpKind.STATEFUL if state else bindings.OpKind.STATELESS,
+        ltoir=b"main\x00code",
+        extra_ltoirs=[b"first\x00module", b"second module"],
+        state=state,
+        state_alignment=4,
+    )
+
+    cloned = op._clone()
+
+    assert cloned is not op
+    assert cloned.name == op.name
+    assert cloned.operator_type == op.operator_type
+    assert cloned.state_alignment == op.state_alignment
+    assert cloned.code == op.code
+    assert cloned.ltoir is op.ltoir
+    assert cloned.extra_code == op.extra_code
+    assert cloned.state == state
+    if state:
+        assert cloned.state is not op.state
+        op.state = b"\xff" * len(state)
+        assert cloned.state == state
+
+
 def test_TypeInfo_ctor(cccl_type_enum):
     ti = bindings.TypeInfo(4, 1, cccl_type_enum)
     assert isinstance(ti, bindings.TypeInfo)
@@ -122,6 +149,25 @@ def test_Value_ctor():
     state = bytearray(ctypes.c_uint64(2**63 + 17))
     v = bindings.Value(ti, state)
     assert isinstance(v, bindings.Value)
+
+
+def test_Value_clone():
+    type_info = bindings.TypeInfo(4, 2, bindings.TypeEnum.STORAGE)
+    state = bytearray(b"abcd")
+    value = bindings.Value(type_info, state)
+
+    cloned = value._clone()
+
+    assert cloned is not value
+    assert cloned.type.size == type_info.size
+    assert cloned.type.alignment == type_info.alignment
+    assert cloned.type.typenum == type_info.typenum
+    assert bytes(cloned.state) == bytes(value.state) == b"abcd"
+
+    cloned.state[0] = ord("x")
+    assert bytes(value.state) == b"abcd"
+    state[1] = ord("y")
+    assert bytes(cloned.state) == b"xbcd"
 
 
 def test_Iterator_ctor1():
@@ -152,6 +198,68 @@ def test_Iterator_ctor2():
         ),
     )
     assert isinstance(cccl_it, bindings.Iterator)
+
+
+def test_Iterator_clone_custom_state():
+    type_info = bindings.TypeInfo(4, 2, bindings.TypeEnum.STORAGE)
+    advance = bindings.Op(
+        name="advance",
+        operator_type=bindings.OpKind.STATEFUL,
+        ltoir=b"advance code",
+        state=b"a",
+    )
+    dereference = bindings.Op(name="dereference", ltoir=b"dereference code")
+    state = bytearray(b"abcd")
+    iterator = bindings.Iterator(
+        8,
+        bindings.IteratorKind.ITERATOR,
+        advance,
+        dereference,
+        type_info,
+        bindings.IteratorState(state),
+    )
+
+    cloned = iterator._clone()
+
+    assert cloned is not iterator
+    assert cloned.type == bindings.IteratorKind.ITERATOR
+    assert cloned.alignment == iterator.alignment
+    assert cloned.value_type.size == type_info.size
+    assert cloned.value_type.alignment == type_info.alignment
+    assert cloned.value_type.typenum == type_info.typenum
+    assert cloned.advance_op.code == advance.code
+    assert cloned.dereference_or_assign_op.code == dereference.code
+    assert cloned.advance_op.state == advance.state
+    assert bytes(cloned.state) == bytes(iterator.state) == b"abcd"
+
+    cloned.state[0] = ord("x")
+    assert bytes(iterator.state) == b"abcd"
+    state[1] = ord("y")
+    assert bytes(cloned.state) == b"xbcd"
+
+    cloned.advance_op.state = b"z"
+    assert iterator.advance_op.state == b"a"
+
+
+def test_Iterator_clone_pointer_starts_unbound():
+    iterator = bindings.Iterator(
+        8,
+        bindings.IteratorKind.POINTER,
+        bindings.Op(),
+        bindings.Op(),
+        bindings.TypeInfo(4, 4, bindings.TypeEnum.INT32),
+        state=0x1000,
+    )
+
+    cloned = iterator._clone()
+
+    assert cloned is not iterator
+    assert cloned.type == bindings.IteratorKind.POINTER
+    assert cloned.state == 0
+
+    cloned.bind_pointer_state(0x2000)
+    assert cloned.state == 0x2000
+    assert iterator.state == 0x1000
 
 
 def test_CommonData():
