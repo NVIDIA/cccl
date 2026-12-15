@@ -142,8 +142,13 @@ class __physical_device
 
     for (::cuda::std::size_t __i = 0; __i < __domain_count; ++__i)
     {
-      auto& __param            = __params.emplace_back();
-      __param.flags            = ::CU_DEV_SM_RESOURCE_GROUP_LOCALITY_DOMAIN_ID;
+      // Must be 0-initialized
+      auto& __param = __params.emplace_back(::CU_DEV_SM_RESOURCE_GROUP_PARAMS{});
+
+      __param.flags = ::CU_DEV_SM_RESOURCE_GROUP_LOCALITY_DOMAIN_ID;
+#    if _CCCL_CTK_AT_LEAST(13, 5)
+      __param.flags |= ::CU_DEV_SM_RESOURCE_GROUP_LOCALITY_DOMAIN_SUPPLEMENTAL_SMS;
+#    endif
       __param.localityDomainId = static_cast<unsigned int>(__i);
     }
 
