@@ -834,7 +834,11 @@ cdef class Iterator:
 
     cdef readonly bint is_ptr_kind
 
-    def __cinit__(self,
+    def __cinit__(self):
+        memset(&self.iter_data, 0, sizeof(cccl_iterator_t))
+        self.iter_data.alignment = 1
+
+    def __init__(self,
         int alignment,
         cccl_iterator_kind_t iterator_type,
         Op advance_fn,
@@ -1013,21 +1017,24 @@ cdef class Iterator:
             raise ValueError
 
     cdef object _clone_ptr(self):
-        cdef int alignment = self.iter_data.alignment
-        return Iterator(
-            alignment, cccl_iterator_kind_t.POINTER, self.advance, self.dereference, self.value_type
-        )
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.iter_data.state = NULL
+        _clone.is_ptr_kind = True
+        _clone.advance = self.advance
+        _clone.dereference = self.dereference
+        return _clone
 
     cdef object _clone_iter(self):
-        cdef int alignment = self.iter_data.alignment
-        cdef cccl_iterator_kind_t iterator_type = self.iter_data.type
-        cdef Op cloned_advance_fn = self.advance._clone()
-        cdef Op cloned_dereference_fn = self.dereference._clone()
-        cdef object cloned_state = _clone_iterator_state(self.is_ptr_kind, self.iter_data.size, self.state_obj)
-        return Iterator(
-            alignment, iterator_type, cloned_advance_fn, cloned_dereference_fn, self.value_type,
-            state=cloned_state, host_advance_fn=self.host_advance_obj
-        )
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.advance = self.advance._clone()
+        _clone.iter_data.advance = _clone.advance.op_data
+        _clone.dereference = self.dereference._clone()
+        _clone.iter_data.dereference = _clone.dereference.op_data
+        _clone.host_advance_obj = self.host_advance_obj
+        _clone.state = _clone_iterator_state(self.is_ptr_kind, self.iter_data.size, self.state_obj)
+        return _clone
 
     def _clone(self):
         if self.is_ptr_kind:
