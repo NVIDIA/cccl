@@ -10,6 +10,7 @@
 
 #include <thrust/device_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
@@ -20,6 +21,7 @@
 #include <cuda/std/utility>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 #include "catch2_large_problem_helper.cuh"
@@ -116,7 +118,8 @@ struct index_to_input_key_op
 auto large_input_iterators(std::int64_t size1, std::int64_t size2)
 {
   const auto smaller_size = std::min(size1, size2);
-  const auto stride       = (size1 + size2) / smaller_size;
+  REQUIRE(smaller_size > 0);
+  const auto stride = (size1 + size2) / smaller_size;
   const index_to_sorted_key_op sorted_key{size1 + size2};
   const index_to_input_key_op input1_key{sorted_key, smaller_size, stride, size1 <= size2};
   const index_to_input_key_op input2_key{sorted_key, smaller_size, stride, size1 > size2};
