@@ -125,7 +125,8 @@ struct device_buffer_equals_matcher : Catch::Matchers::MatcherGenericBase
         && (comparison_result.total_mismatches == 0);
   }
 
-protected:
+  // See the note on CustomEqualsRangeMatcher::describe in catch2_test_helper.h.
+  // NOLINTNEXTLINE(misc-override-with-different-visibility)
   std::string describe() const override
   {
     std::stringstream ss;
