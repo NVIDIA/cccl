@@ -187,6 +187,7 @@ else:
         | numpy.uint32
         | numpy.int64
         | numpy.uint64
+        | numpy.float16
         | numpy.float32
         | numpy.float64
         | CompilerScalarLike
