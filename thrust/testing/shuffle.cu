@@ -6,8 +6,10 @@
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
+#include <thrust/fill.h>
 #include <thrust/gather.h>
 #include <thrust/host_vector.h>
+#include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/permutation_iterator.h>
 #include <thrust/iterator/shuffle_iterator.h>
@@ -237,6 +239,70 @@ TEST_CASE("TestFeistelBijectionLength", "[shuffle]")
   REQUIRE(f.size() == uint64_t(256));
 }
 
+// The bijection should produce odd and even permutations with equal probability
+template <class BijectionFunc, typename T>
+void test_bijection_has_uniform_parity_base(size_t m)
+{
+  const size_t num_samples = 200;
+  thrust::default_random_engine g(0xD5);
+
+  const size_t total_length = BijectionFunc(m, g).size();
+  if (static_cast<double>(total_length) >= static_cast<double>(std::numeric_limits<T>::max()) || total_length < 2)
+  {
+    return;
+  }
+
+  thrust::device_vector<T> device_perm(total_length);
+  thrust::host_vector<T> perm(total_length);
+  thrust::host_vector<bool> visited(total_length);
+  size_t num_odd = 0;
+  for (size_t sample = 0; sample < num_samples; ++sample)
+  {
+    const BijectionFunc f(m, g);
+    thrust::transform(thrust::make_counting_iterator(T(0)),
+                      thrust::make_counting_iterator(static_cast<T>(total_length)),
+                      device_perm.begin(),
+                      f);
+    perm = device_perm;
+
+    // A permutation of n elements with c cycles has parity (n - c) mod 2
+    thrust::fill(visited.begin(), visited.end(), false);
+    size_t num_cycles = 0;
+    for (size_t i = 0; i < total_length; ++i)
+    {
+      if (visited[i])
+      {
+        continue;
+      }
+      ++num_cycles;
+      for (size_t j = i; !visited[j]; j = static_cast<size_t>(perm[j]))
+      {
+        visited[j] = true;
+      }
+    }
+    num_odd += (total_length - num_cycles) % 2;
+  }
+
+  // Two-sided binomial z-test against p = 0.5, conservative to account for the many sizes tested
+  const double mu    = num_samples / 2.0;
+  const double sigma = cuda::std::sqrt(num_samples / 4.0);
+  const double z     = cuda::std::abs(static_cast<double>(num_odd) - mu) / sigma;
+  REQUIRE(z < 4.0);
+}
+
+template <typename T>
+void test_bijection_has_uniform_parity(size_t m)
+{
+  test_bijection_has_uniform_parity_base<thrust::detail::feistel_bijection, T>(m);
+}
+template <typename T>
+void test_bijection_has_uniform_parity_iterator(size_t m)
+{
+  test_bijection_has_uniform_parity_base<thrust::detail::random_bijection<uint64_t>, T>(m);
+}
+DECLARE_INTEGRAL_VARIABLE_UNITTEST(test_bijection_has_uniform_parity);
+DECLARE_INTEGRAL_VARIABLE_UNITTEST(test_bijection_has_uniform_parity_iterator);
+
 struct zero_shuffle_rng
 {
   using result_type = std::uint32_t;
@@ -440,7 +506,7 @@ void test_shuffle_uniform_permutation_base()
   using T = typename Vector::value_type;
 
   const size_t m                  = 5;
-  const size_t num_samples        = 1000;
+  const size_t num_samples        = 2000;
   const size_t total_permutations = 1 * 2 * 3 * 4 * 5;
   std::map<thrust::host_vector<T>, size_t, vector_compare> permutation_counts;
   Vector sequence(m);
