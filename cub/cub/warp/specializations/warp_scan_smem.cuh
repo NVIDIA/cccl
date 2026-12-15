@@ -169,7 +169,8 @@ struct WarpScanSmem
   {
     if constexpr (::cuda::has_identity_element_v<ScanOp, T>)
     {
-      constexpr T identity = ::cuda::identity_element<ScanOp, T>();
+      // In CCCL 3, complex values with half or bfloat16 components require runtime construction.
+      const T identity = ::cuda::identity_element<ScanOp, T>();
       _CUB::ThreadStore<STORE_VOLATILE>(&temp_storage[lane_id], identity);
       ::__syncwarp(member_mask);
     }

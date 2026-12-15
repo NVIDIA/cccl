@@ -10,7 +10,15 @@
 
 #include <cuda/cmath>
 #include <cuda/functional>
+#include <cuda/std/complex>
 #include <cuda/std/limits>
+
+#if _LIBCUDACXX_HAS_NVFP16()
+#  include <cuda_fp16.h>
+#endif // _LIBCUDACXX_HAS_NVFP16()
+#if _LIBCUDACXX_HAS_NVBF16()
+#  include <cuda_bf16.h>
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #include <algorithm>
 #include <cstddef>
@@ -399,6 +407,29 @@ CUB_TEST("Warp scan by key uses logical lane IDs", "[scan][warp]", CUB_SMALL)
   c2h::device_vector<pair_t> d_out(num_items);
   warp_scan<logical_warp_threads, total_warps>(d_in, d_out, reduce_by_key_sum_op_t{});
 
+  REQUIRE(h_expected == d_out);
+}
+
+using complex_components = c2h::type_list<
+#if _LIBCUDACXX_HAS_NVFP16()
+  __half,
+#endif // _LIBCUDACXX_HAS_NVFP16()
+#if _LIBCUDACXX_HAS_NVBF16()
+  __nv_bfloat16,
+#endif // _LIBCUDACXX_HAS_NVBF16()
+  float>;
+
+CUB_TEST("Warp scan uses the complex sum identity in shared memory", "[scan][warp]", CUB_SMALL, complex_components)
+{
+  using T = c2h::get<0, TestType>;
+  using C = cuda::std::complex<T>;
+  static_assert(cuda::has_identity_element_v<cuda::std::plus<>, C>);
+
+  c2h::device_vector<C> d_in(3, C{T{1}, T{-2}});
+  c2h::device_vector<C> d_out(3);
+  warp_scan<3, 1>(d_in, d_out, sum_op_t<scan_mode::inclusive>{});
+
+  c2h::host_vector<C> h_expected{{T{1}, T{-2}}, {T{2}, T{-4}}, {T{3}, T{-6}}};
   REQUIRE(h_expected == d_out);
 }
 
