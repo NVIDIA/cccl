@@ -71,7 +71,6 @@ check_streams_device_is_current([[maybe_unused]] ::cudaStream_t stream) noexcept
                    return error;
                  }
 
-                 // stream_ref::device() goes through the driver API layer, which handles drivers older than the CTK.
                  int stream_device = -1;
                  _CCCL_TRY
                  {
@@ -82,7 +81,6 @@ check_streams_device_is_current([[maybe_unused]] ::cudaStream_t stream) noexcept
                    return CubDebug(static_cast<::cudaError_t>(e.status()));
                  }
 
-                 // Many users ignore CUB's return codes, so hard assert to make sure that they notice.
                  _CCCL_ASSERT(
                    stream_device == current_device,
                    "CUB stream must belong to the current CUDA device. Define CCCL_DISABLE_STREAM_DEVICE_CHECK to "

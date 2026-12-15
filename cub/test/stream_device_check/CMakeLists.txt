@@ -3,7 +3,6 @@
 # the assertion message. The test source lives in this subdirectory so it is excluded from the GPU test auto-glob in the
 # parent CMakeLists.txt.
 
-# Keep in sync with skip_exit_code in foreign_stream_assert.cu.
 set(skip_exit_code 77)
 
 cccl_add_executable(
@@ -17,7 +16,7 @@ target_link_libraries(
 # The check is only active with assertions enabled.
 target_compile_definitions(
   cub.test.stream_device_check.foreign_stream
-  PRIVATE CCCL_ENABLE_ASSERTIONS
+  PRIVATE CCCL_ENABLE_ASSERTIONS "SKIP_EXIT_CODE=${skip_exit_code}"
 )
 
 # CTest treats a process killed by a signal as a failure, even if PASS_REGULAR_EXPRESSION matches. Therefore, the

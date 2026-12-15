@@ -16,19 +16,16 @@
 
 #include <cstdio>
 
-// Keep in sync with skip_exit_code in CMakeLists.txt.
-constexpr int skip_exit_code = 77;
-
 int main()
 {
 #ifdef CCCL_DISABLE_STREAM_DEVICE_CHECK
   std::printf("Skipping: the stream device check is disabled by CCCL_DISABLE_STREAM_DEVICE_CHECK\n");
-  return skip_exit_code;
+  return SKIP_EXIT_CODE;
 #else // ^^^ CCCL_DISABLE_STREAM_DEVICE_CHECK ^^^ / vvv !CCCL_DISABLE_STREAM_DEVICE_CHECK vvv
   if (cuda::devices.size() < 2)
   {
     std::printf("Skipping: at least 2 CUDA devices are required\n");
-    return skip_exit_code;
+    return SKIP_EXIT_CODE;
   }
 
   // Create a stream on device 1, but make device 0 the current device. Errors throw (or are reported below) and fail
