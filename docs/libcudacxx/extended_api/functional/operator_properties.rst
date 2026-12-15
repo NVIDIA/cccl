@@ -195,20 +195,15 @@ exists for the given operator and type combination, it returns an internal senti
      - N/A
    * - ``cuda::minimum``
      - ``numeric_limits<T>::max()``
-     - ``NaN``
+     - ``+infinity``
    * - ``cuda::maximum``
      - ``numeric_limits<T>::lowest()``
-     - ``NaN``
+     - ``-infinity``
 
 .. note::
 
    For floating-point ``plus``, the identity element is negative zero (``-0.0``) rather than positive zero.
    This preserves the sign when adding: ``-0.0 + (-0.0) == -0.0``.
-
-.. note::
-
-   For floating-point ``cuda::minimum`` and ``cuda::maximum``, the identity element is NaN rather than an infinity.
-   Both operators ignore NaN, so combining NaN with an infinity would give the infinity instead of NaN.
 
 .. note::
 

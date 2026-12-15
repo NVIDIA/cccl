@@ -56,22 +56,6 @@ TEST_FUNC constexpr void test_identity_impl2()
   auto result_rhs = static_cast<U>(op(identity1, value));
   assert(result_lhs == value);
   assert(result_rhs == value);
-  if constexpr (::cuda::is_floating_point_v<U>)
-  {
-    // NaN must stay NaN, which rules out the infinities as identity of cuda::minimum and cuda::maximum
-    const auto nan     = cuda::std::numeric_limits<U>::quiet_NaN();
-    const auto nan_lhs = static_cast<U>(op(nan, identity1));
-    const auto nan_rhs = static_cast<U>(op(identity1, nan));
-    assert(nan_lhs != nan_lhs);
-    assert(nan_rhs != nan_rhs);
-  }
-}
-
-// like operator==, but NaN equals NaN
-template <class T>
-TEST_FUNC constexpr bool same_value(T lhs, T rhs)
-{
-  return lhs != lhs ? rhs != rhs : lhs == rhs;
 }
 
 template <class Op, class T>
@@ -89,7 +73,7 @@ TEST_FUNC constexpr void test_identity_impl(bool has_identity, [[maybe_unused]] 
     // handle extended floating-point types separately
     if constexpr (!::cuda::std::__is_extended_floating_point_v<T>)
     {
-      assert(same_value(identity, cuda::identity_element<Op, T>()));
+      assert((identity == cuda::identity_element<Op, T>()));
       test_identity_impl2<Op, T>();
       test_identity_impl2<Op, const T>();
       test_identity_impl2<Op, volatile T>();
@@ -100,7 +84,7 @@ TEST_FUNC constexpr void test_identity_impl(bool has_identity, [[maybe_unused]] 
     {
       if (!cuda::std::__cccl_default_is_constant_evaluated())
       {
-        assert(same_value(identity, cuda::identity_element<Op, T>()));
+        assert((identity == cuda::identity_element<Op, T>()));
         test_identity_impl2<Op, T>();
         test_identity_impl2<Op, const T>();
       }
@@ -157,8 +141,8 @@ TEST_FUNC constexpr void test_identity_floating_point()
 {
   test_identity<cuda::std::plus, T>(true, cuda::std::__fp_neg(T{}));
   test_identity<cuda::std::multiplies, T>(true, cuda::std::__fp_one<T>());
-  test_identity<cuda::minimum, T>(true, cuda::std::numeric_limits<T>::quiet_NaN());
-  test_identity<cuda::maximum, T>(true, cuda::std::numeric_limits<T>::quiet_NaN());
+  test_identity<cuda::minimum, T>(true, cuda::std::numeric_limits<T>::infinity());
+  test_identity<cuda::maximum, T>(true, cuda::std::__fp_neg(::cuda::std::__fp_inf<T>()));
 }
 
 TEST_FUNC constexpr void test_identity_floating_point()

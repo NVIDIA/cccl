@@ -565,8 +565,7 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      // cuda::minimum ignores NaN, so combining NaN with an infinity would not give NaN
-      return ::cuda::std::numeric_limits<_Up>::quiet_NaN();
+      return ::cuda::std::numeric_limits<_Up>::infinity();
     }
     else
     {
@@ -581,8 +580,7 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      // cuda::maximum ignores NaN, so combining NaN with an infinity would not give NaN
-      return ::cuda::std::numeric_limits<_Up>::quiet_NaN();
+      return ::cuda::std::__fp_neg(::cuda::std::__fp_inf<_Up>());
     }
     else
     {
