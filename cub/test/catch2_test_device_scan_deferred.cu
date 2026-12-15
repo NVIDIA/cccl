@@ -8,7 +8,9 @@
 #include <cub/detail/delay_constructor.cuh> // IWYU pragma: keep
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/input_value.cuh> // IWYU pragma: keep
+#include <cub/detail/launcher/cuda_runtime.cuh> // IWYU pragma: keep
 #include <cub/detail/null_type.cuh> // IWYU pragma: keep
+#include <cub/detail/ptx_version.cuh>
 #include <cub/device/device_scan.cuh>
 #include <cub/device/device_select.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
@@ -34,6 +36,8 @@
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream> // IWYU pragma: keep
+
+#include <nv/target>
 
 #include <cstddef>
 #include <cstdint>
