@@ -16,6 +16,7 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+#include <thrust/system/detail/sequential/copy.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 
@@ -30,7 +31,8 @@ OutputIterator copy(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
                     InputIterator last,
                     OutputIterator result)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
+  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::copy(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -39,9 +41,13 @@ OutputIterator copy(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
       ::thrust::try_unwrap_contiguous_iterator(result));
     return detail::rewrap_contiguous_iterator(res, result);
   }
-  else
+  else if constexpr (::hpx::traits::is_iterator_v<InputIterator> && ::hpx::traits::is_iterator_v<OutputIterator>)
   {
     return ::hpx::copy(first, last, result);
+  }
+  else
+  {
+    return thrust::system::detail::sequential::copy(exec, first, last, result);
   }
 }
 
@@ -49,7 +55,8 @@ template <typename DerivedPolicy, typename InputIterator, typename Size, typenam
 OutputIterator
 copy_n(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator first, Size n, OutputIterator result)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
+  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::copy_n(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -58,9 +65,13 @@ copy_n(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator fir
       ::thrust::try_unwrap_contiguous_iterator(result));
     return detail::rewrap_contiguous_iterator(res, result);
   }
-  else
+  else if constexpr (::hpx::traits::is_iterator_v<InputIterator> && ::hpx::traits::is_iterator_v<OutputIterator>)
   {
     return ::hpx::copy_n(first, n, result);
+  }
+  else
+  {
+    return thrust::system::detail::sequential::copy_n(exec, first, n, result);
   }
 }
 } // end namespace system::hpx::detail
