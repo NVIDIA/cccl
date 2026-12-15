@@ -252,18 +252,18 @@ _CCCL_HOST_API cudaError_t max_dynamic_smem_size_for_fixed(int& max_dynamic_smem
 {
   max_dynamic_smem_bytes = -1;
   int device_id          = 0;
-  if (const auto error = CubDebug(cudaGetDevice(&device_id)))
+  if (const auto error = CubDebug(::cudaGetDevice(&device_id)))
   {
     return error;
   }
   int max_smem_optin_bytes = 0;
   if (const auto error =
-        CubDebug(cudaDeviceGetAttribute(&max_smem_optin_bytes, cudaDevAttrMaxSharedMemoryPerBlockOptin, device_id)))
+        CubDebug(::cudaDeviceGetAttribute(&max_smem_optin_bytes, cudaDevAttrMaxSharedMemoryPerBlockOptin, device_id)))
   {
     return error;
   }
   cudaFuncAttributes kernel_attrs{};
-  if (const auto error = CubDebug(cudaFuncGetAttributes(&kernel_attrs, kernel_ptr)))
+  if (const auto error = CubDebug(::cudaFuncGetAttributes(&kernel_attrs, kernel_ptr)))
   {
     return error;
   }

@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// The hash algorithms are host/device functions. They load through memcpy, which is not tile code.
+
 #include <cuda/functional>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
@@ -20,7 +23,7 @@ TEST_NV_DIAG_SUPPRESS(23) // integer constant is too large
 
 #if _CCCL_HAS_INT128()
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   using namespace test_integer_literals;
 

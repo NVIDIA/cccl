@@ -9,8 +9,12 @@
 //===----------------------------------------------------------------------===//
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
 #include <optional> // std::optional
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <cuda_runtime.h>
@@ -18,6 +22,7 @@
 #include "algorithm_execution.h"
 #include "build_result_caching.h"
 #include "test_util.h"
+#include <cccl/c/types.h>
 #include <cccl/c/unique_by_key.h>
 
 using key_types = c2h::type_list<uint8_t, int16_t, uint32_t, int64_t>;
@@ -512,8 +517,8 @@ extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
     input_pairs.emplace_back(input_keys[i], input_values[i]);
   }
 
-  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& a, const auto& b) {
-    return a.first == b.first;
+  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& lhs, const auto& rhs) {
+    return lhs.first == rhs.first;
   });
 
   const int num_selected = output_num_selected_it[0];
@@ -587,8 +592,8 @@ extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
     input_pairs.emplace_back(input_keys[i], input_values[i]);
   }
 
-  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& a, const auto& b) {
-    return a.first == b.first;
+  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& lhs, const auto& rhs) {
+    return lhs.first == rhs.first;
   });
 
   const int num_selected = output_num_selected_it[0];

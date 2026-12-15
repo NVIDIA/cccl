@@ -21,12 +21,15 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "../types.h"
 #include "test_macros.h"
+#include "test_range.h"
 
 template <class Base = int*>
 struct convertible_forward_sized_iterator

@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/atomic>
 #include <cuda/barrier>
 #include <cuda/std/type_traits>
 

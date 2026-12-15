@@ -229,7 +229,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #  if _CCCL_HAS_SIMD_8BIT_PTX()
     if constexpr (sizeof(_Tp) == sizeof(::cuda::std::int8_t))
     {
-      _CCCL_DISPATCH_SIMD_8BIT_TARGET(
+      _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(
         return __simd_min_max_relu_impl(__lhs, __rhs, __max_relu_operation<_Tp, _Abi>{});) // ADL
     }
     else
@@ -261,7 +261,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #  if _CCCL_HAS_SIMD_8BIT_PTX()
     if constexpr (sizeof(_Tp) == sizeof(::cuda::std::int8_t))
     {
-      _CCCL_DISPATCH_SIMD_8BIT_TARGET(
+      _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(
         return __simd_min_max_relu_impl(__lhs, __rhs, __min_relu_operation<_Tp, _Abi>{});) // ADL
     }
     else
@@ -296,7 +296,7 @@ max_relu(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
 #  if _CCCL_HAS_SIMD_8BIT_PTX()
     if constexpr (sizeof(_Tp) == sizeof(::cuda::std::int8_t))
     {
-      _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::simd::max_relu(::cuda::simd::max_relu(__a, __b), __c);)
+      _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::simd::max_relu(::cuda::simd::max_relu(__a, __b), __c);)
     }
     else
 #  endif // _CCCL_HAS_SIMD_8BIT_PTX()
@@ -331,7 +331,7 @@ min_relu(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
 #  if _CCCL_HAS_SIMD_8BIT_PTX()
     if constexpr (sizeof(_Tp) == sizeof(::cuda::std::int8_t))
     {
-      _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::cuda::simd::min_relu(::cuda::simd::min_relu(__a, __b), __c);)
+      _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::simd::min_relu(::cuda::simd::min_relu(__a, __b), __c);)
     }
     else
 #  endif // _CCCL_HAS_SIMD_8BIT_PTX()

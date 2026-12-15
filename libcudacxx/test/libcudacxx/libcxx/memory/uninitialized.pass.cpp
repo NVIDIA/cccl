@@ -10,6 +10,7 @@
 
 #include <cuda/__memory/uninitialized.h>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/memory>
 #include <cuda/std/type_traits>
 

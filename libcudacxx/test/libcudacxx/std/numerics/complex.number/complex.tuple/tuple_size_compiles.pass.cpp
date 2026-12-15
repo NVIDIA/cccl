@@ -13,6 +13,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "cuda_fp_types.h"

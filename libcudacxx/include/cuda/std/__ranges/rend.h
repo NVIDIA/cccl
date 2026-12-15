@@ -80,6 +80,7 @@ _CCCL_CONCEPT __unqualified_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
   requires(__can_borrow<_Tp>),
   requires(__class_or_enum<remove_cvref_t<_Tp>>),
   typename(decltype(::cuda::std::ranges::rbegin(__t))),
+  // NOLINTNEXTLINE(cccl-avoid-adl)
   _Satisfies(sentinel_for, decltype(::cuda::std::ranges::rbegin(__t))) _LIBCUDACXX_AUTO_CAST(rend(__t)));
 
 template <class _Tp>
@@ -107,9 +108,9 @@ public:
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_rend<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rend(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rend(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(rend(__t));
+    return _LIBCUDACXX_AUTO_CAST(rend(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE

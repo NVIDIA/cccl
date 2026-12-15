@@ -12,6 +12,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if _CCCL_CUDACC_AT_LEAST(12, 3)

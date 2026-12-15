@@ -151,6 +151,30 @@ struct ScanLookbackPolicy
 #endif // _CCCL_HOSTED()
 };
 
+//! How the items of a tile are loaded from shared memory to registers.
+enum class __smem_access
+{
+  items, //!< Each thread loads its items one by one
+  words, //!< Each thread loads 4 byte words and shifts its items into place. Only for items of 1 and 2 bytes
+};
+
+#if _CCCL_HOSTED()
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, __smem_access access)
+{
+  switch (access)
+  {
+    case __smem_access::items:
+      return os << "__smem_access::items";
+    case __smem_access::words:
+      return os << "__smem_access::words";
+    default:
+      return os << "<unknown __smem_access: " << static_cast<int>(access) << ">";
+  }
+}
+#endif // _CCCL_HOSTED()
+
 //! The tuning policy for the lookahead scan algorithm in @ref DeviceScan.
 // block_idx_stages is [[deprecated]] below, which also makes the compiler-generated copy/move constructors of this
 // struct (used wherever a ScanLookaheadPolicy is copied or returned by value) trigger -Wdeprecated-declarations, so
@@ -175,6 +199,8 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
+  __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
+
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
     return items_per_thread * reduce_and_scan_warps * cub::detail::warp_threads;
@@ -185,7 +211,8 @@ struct ScanLookaheadPolicy
   {
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
-        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages;
+        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
+        && lhs.__smem_load == rhs.__smem_load;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -202,7 +229,8 @@ struct ScanLookaheadPolicy
     return os
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
-        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages << " }";
+        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
+        << ", .__smem_load = " << p.__smem_load << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -945,6 +973,24 @@ _CCCL_HOST_DEVICE_API constexpr auto smem_for_stages(
   return static_cast<int>(smemAllocator.sizeBytes());
 }
 
+//! Returns the k-th smallest number of items per thread (k >= 1) for which the threads of a warp access shared memory
+//! with the fewest bank conflicts, when each thread owns a contiguous run of items of \p size bytes. Threads hit
+//! different banks if the items of a thread span an odd number of 4 byte words. This is possible if \p size is not a
+//! multiple of 8. Otherwise, an odd number of items keeps the number of threads per bank at its minimum.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int bank_conflict_optimal_items(int size, int k) noexcept
+{
+  if (size % 2 == 1) // sizeof(InputT) is 1, 3, 5, 7, ... bytes
+  {
+    return (8 * k) - 4; // 1, 3, 5, ... bytes
+  }
+  if (size % 4 == 2) // sizeof(InputT) is 2, 6, 10, 14, 18 ... bytes
+  {
+    return (4 * k) - 2; // 2, 6, 10, ... bytes
+  }
+  // sizeof(InputT) is a multiple of 4
+  return (2 * k) - 1; // 4, 8, 12, ... bytes
+}
+
 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct policy_selector
 {
@@ -976,20 +1022,28 @@ struct policy_selector
     lookahead_policy.lookahead_items_per_thread = accum_size == 2 ? 3 : 4;
 
     // manual tuning based on cub.bench.scan.exclusive.sum.base
-    // 256 / sizeof(InputValueT) - 1 should minimize bank conflicts (and fits into 48KiB SMEM)
-    // 2-byte types and double needed special handling
-    lookahead_policy.items_per_thread = (::cuda::std::max) ((256 / (input_value_size == 2 ? 2 : accum_size)) - 1, 1);
-    // TODO(bgruber): the special handling of double below is a LOT faster on B200, but exceeds 48KiB SMEM
+    // TODO(bgruber): 64 - 1 items for double is a LOT faster on B200, but exceeds 48KiB SMEM:
     // clang-format off
-      // |   F64   |      I64      |     72576      |  12.301 us |       8.18% |  12.987 us |       5.75% |     0.686 us |   5.58% |   SAME   |
-      // |   F64   |      I64      |    1056384     |  16.775 us |       5.70% |  16.091 us |       6.14% |    -0.684 us |  -4.08% |   SAME   |
-      // |   F64   |      I64      |    16781184    |  66.970 us |       1.41% |  58.024 us |       3.17% |    -8.946 us | -13.36% |   FAST   |
-      // |   F64   |      I64      |   268442496    | 863.826 us |       0.23% | 676.465 us |       0.98% |  -187.360 us | -21.69% |   FAST   |
-      // |   F64   |      I64      |   1073745792   |   3.419 ms |       0.11% |   2.664 ms |       0.48% |  -755.409 us | -22.09% |   FAST   |
-      // |   F64   |      I64      |   4294975104   |  13.641 ms |       0.05% |  10.575 ms |       0.24% | -3065.815 us | -22.48% |   FAST   |
+    // |   F64   |      I64      |     72576      |  12.301 us |       8.18% |  12.987 us |       5.75% |     0.686 us |   5.58% |   SAME   |
+    // |   F64   |      I64      |    1056384     |  16.775 us |       5.70% |  16.091 us |       6.14% |    -0.684 us |  -4.08% |   SAME   |
+    // |   F64   |      I64      |    16781184    |  66.970 us |       1.41% |  58.024 us |       3.17% |    -8.946 us | -13.36% |   FAST   |
+    // |   F64   |      I64      |   268442496    | 863.826 us |       0.23% | 676.465 us |       0.98% |  -187.360 us | -21.69% |   FAST   |
+    // |   F64   |      I64      |   1073745792   |   3.419 ms |       0.11% |   2.664 ms |       0.48% |  -755.409 us | -22.09% |   FAST   |
+    // |   F64   |      I64      |   4294975104   |  13.641 ms |       0.05% |  10.575 ms |       0.24% | -3065.815 us | -22.48% |   FAST   |
     // clang-format on
-    // (256 / (sizeof(InputValueT) == 2 ? 2 : (::cuda::std::is_same_v<InputValueT, double> ? 4 : sizeof(AccumT))) -
-    // 1);
+    if (input_value_size == 2)
+    {
+      lookahead_policy.items_per_thread = 128 - 2;
+    }
+    else
+    {
+      // 256 / sizeof(InputValueT) items fit into 48KiB SMEM. We take the largest number of items up to that which
+      // minimizes bank conflicts.
+      const int step                    = _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 2)
+                                        - _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 1);
+      lookahead_policy.items_per_thread = _CUB::detail::scan::bank_conflict_optimal_items(
+        input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
+    }
 
     return lookahead_policy;
   }
@@ -1029,7 +1083,7 @@ struct policy_selector
             if (input_type == type_t::other)
             {
               // wrps_6.lbi_8.ipt_104.lbs_2.bis_2 ()  1.249803  1.041534  1.270719  1.566667
-              return ScanLookaheadPolicy{6, 104 - 1, 8, 2};
+              return ScanLookaheadPolicy{6, 104 - 2, 8, 2};
             }
             break;
           case 4:
@@ -1064,9 +1118,7 @@ struct policy_selector
         {
           case 1:
             // wrps_4.lbi_8.ipt_160 ()  1.264254  1.264254  1.264254  1.264254
-            // The threads of a warp only access different banks of shared memory if the items of a thread span an odd
-            // number of 4 byte words
-            return ScanLookaheadPolicy{4, 156, 8};
+            return ScanLookaheadPolicy{4, 160 - 4, 8};
             // TODO(gonidelis): we found this tuning but it regressed:
             // wrps_3.lbi_4.ipt_96 ()  1.454824  1.247212  1.450590  1.560418
             // return ScanLookaheadPolicy{3, 96 - 1, 4};
@@ -1082,7 +1134,7 @@ struct policy_selector
             //|   I16   |      I64      |      2^32      |   3.238 ms |       0.53% |   3.429 ms |       0.53% |   191.299 us |   5.91% |   SLOW   |
             // clang-format on
             // wrps_6.lbi_2.ipt_96 ()  1.167633  1.167633  1.167633  1.167633
-            return ScanLookaheadPolicy{6, 94, 2};
+            return ScanLookaheadPolicy{6, 96 - 2, 2};
           case 4:
             if (input_type == type_t::float32)
             {
@@ -1107,7 +1159,9 @@ struct policy_selector
             return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
           case 16:
             // wrps_5.lbi_8.ipt_16 ()  1.159883  1.000000  1.143709  1.275821
-            return ScanLookaheadPolicy{5, 16 - 1, 8};
+            // retuned for larger tiles, which amortize the cost per tile of exchanging tile aggregates that do not fit
+            // into a 16 byte atomic: wrps_3.lbi_8.ipt_30
+            return ScanLookaheadPolicy{3, 30 - 1, 8};
             // TODO(bgruber): tune for more data types
           default:
             break;
@@ -1617,6 +1671,13 @@ struct policy_selector
         // once nvhpc can properly inline a function again.
         lookahead_policy_opt->reduce_and_scan_warps = 2;
 #endif // _CCCL_COMPILER(NVHPC)
+
+        // 2 byte items unpack from words at no extra cost. 1 byte items only do if the operator does not need them
+        // sign or zero extended.
+        if (input_value_size == 2 || (input_value_size == 1 && operation_t == op_kind_t::plus))
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words;
+        }
 
         return {ScanAlgorithm::lookahead, get_lookback_scan_policy(cc).lookback, *lookahead_policy_opt};
       }

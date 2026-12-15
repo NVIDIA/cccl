@@ -8,6 +8,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/mdspan>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

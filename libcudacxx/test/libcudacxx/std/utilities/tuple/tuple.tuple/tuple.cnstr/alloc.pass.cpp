@@ -22,6 +22,8 @@
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "../alloc_constexpr_types.h"
 #include "allocators.h"
 #include "DefaultOnly.h"

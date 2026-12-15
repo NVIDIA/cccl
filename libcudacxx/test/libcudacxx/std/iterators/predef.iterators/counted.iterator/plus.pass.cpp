@@ -16,6 +16,7 @@
 // constexpr counted_iterator& operator+=(iter_difference_t<I> n)
 //     requires random_access_iterator<I>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

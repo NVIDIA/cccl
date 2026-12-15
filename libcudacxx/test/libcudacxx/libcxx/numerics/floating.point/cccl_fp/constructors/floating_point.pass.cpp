@@ -13,7 +13,6 @@
 
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
-#include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 
 #include "cuda_fp_types.h"

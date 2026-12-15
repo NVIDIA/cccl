@@ -53,6 +53,8 @@
 #include <cuda/std/__algorithm/in_in_result.h>
 #include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/includes.h>
+#include <cuda/std/__algorithm/ranges_all_of.h>
+#include <cuda/std/__algorithm/ranges_any_of.h>
 #include <cuda/std/__algorithm/ranges_find_if.h>
 #include <cuda/std/__algorithm/ranges_find_if_not.h>
 #ifdef _CCCL_HAS_SORTING_ALGORITHMS
@@ -98,6 +100,7 @@
 #include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__algorithm/ranges_min.h>
 #include <cuda/std/__algorithm/ranges_min_element.h>
+#include <cuda/std/__algorithm/ranges_none_of.h>
 #include <cuda/std/__algorithm/remove.h>
 #include <cuda/std/__algorithm/remove_copy.h>
 #include <cuda/std/__algorithm/remove_copy_if.h>

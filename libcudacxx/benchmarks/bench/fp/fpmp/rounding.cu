@@ -11,7 +11,10 @@
 // fpmp rounding functions and remainders. These are exact on the pair (the remainders on the
 // pair rounded to 53 bits at the default level), so u2 reads 0 unless something broke.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(floor, cuda::floor(a), ::floor(a), (fpb::logr(1e-3, 1e6, true)), FPB_PERF_DEFAULT)
 FPB_OP1(ceil, cuda::ceil(a), ::ceil(a), (fpb::logr(1e-3, 1e6, true)), FPB_PERF_DEFAULT)

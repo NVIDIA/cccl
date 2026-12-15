@@ -14,11 +14,12 @@
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
-#include <cuda/std/__memory/unique_ptr.h>
+#include <cuda/std/__memory/unique_ptr.h> // IWYU pragma: keep
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <cuda.h>
 #include <testing.cuh>
 
 // Green contexts require CTK 12.5, so locality domains are only available from that version on.

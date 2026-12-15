@@ -47,8 +47,8 @@
 
     Power:
     - pow(x,y)  : Power function x^y - dedicated fp32mp2
-    - cbrt(x)   : Cube root - dedicated fp32mp2
-    - rcbrt(x)  : Reciprocal cube root 1/cbrt(x) - dedicated fp32mp2
+    - cbrt(x)   : Cube root - dedicated fp32mp2 and fp64mp2
+    - rcbrt(x)  : Reciprocal cube root 1/cbrt(x) - dedicated fp32mp2 and fp64mp2
 
     Trigonometric:
     - sin(x)    : Sine - dedicated fp32mp2
@@ -264,6 +264,18 @@
       sign is restored at the end.  A subnormal high limb is scaled on
       its bits, so the result is the same where subnormal operands are
       treated as zero (--use_fast_math, DAZ).
+
+    cbrt(x), rcbrt(x) for fp64mp2:
+      The same reduction and no division.  rcbrt is the fp32mp2 kernel
+      with double limbs, its polish a cubic step.  cbrt forms
+      c = r s^2 (1 - u)^(-2/3), u = 1 - r s^3, from the float seed s,
+      whose square is exact in a double: c is the double nearest the
+      root but for a rounding tie.  One Halley step follows with
+      r - c^3 as an error-free pair and 1/(3 c^2) as a product of s^2,
+      so the cube root of a cube is exact.  Both take the polynomial
+      seed on the host and the device and return the same results on
+      both.  Largest errors measured: 1.5u^2 (cbrt) and 1.8u^2
+      (rcbrt), u = 2^-53.
 
     sinh(x), cosh(x), tanh(x) for fp32mp2:
       On the reduction and tables of exp and expm1: |x| is reduced to a
@@ -591,9 +603,9 @@
       limb, +0 when they cancel.
 
     fp64mp2 implementations:
-    - exp, exp2, exp10, expm1, log, log2, log10, log1p, sin, cos, tan, sincos, asin, acos,
-      atan and atan2 are the double-double kernels described above, the same on the host
-      and the device. The functions that have no kernel of their own:
+    - exp, exp2, exp10, expm1, log, log2, log10, log1p, cbrt, rcbrt, sin, cos, tan, sincos,
+      asin, acos, atan and atan2 are the double-double kernels described above, the same on
+      the host and the device. The functions that have no kernel of their own:
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=1, route through __float128 (libquadmath
       on host, CUDA fp128 intrinsics on device) for ~113-bit accuracy.
     - When _CCCL_FPMP_FP128_MATH_FALLBACK=0, fall back to double-precision math.
@@ -785,7 +797,7 @@ __fpmp2_math_arg_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpT
  * without a branch. A zero keeps its sign. The fp32mp2 atan2 does the same for its operands at
  * every level. The fp64mp2 kernels are long enough for the test above, so their arguments and
  * the operands of atan2 go through __fpmp2_math_arg instead. For rhypot and the norms see
- * __fpmp2_norm_arg. sqrt, rsqrt, cbrt, rcbrt, the fp32mp2 hypot, pow and fmod read the high
+ * __fpmp2_norm_arg. sqrt, rsqrt, and the fp32mp2 cbrt, rcbrt, hypot, pow and fmod read the high
  * limb alone.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
@@ -837,7 +849,8 @@ __fpmp2_math_arg_zero_high_fp32(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __
  * the same, and the sign of a zero does not matter to a norm.
  *
  * frexp, ilogb and logb take the exponent from the high limb and read their argument the same
- * way. Two zero limbs are not exchanged, so a zero keeps its sign.
+ * way, as do the fp64mp2 cbrt and rcbrt. Two zero limbs are not exchanged, so a zero keeps its
+ * sign.
  *
  * The fp64mp2 test is on the bits: an FP64 comparison costs as much as an FP64 multiplication
  * on a GPU with a reduced FP64 rate.
@@ -865,6 +878,29 @@ __fpmp2_norm_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
     }
     *__x_hi = __loose ? __x.lo() : __x.hi();
     *__x_lo = __loose ? __x.hi() : __x.lo();
+  }
+}
+
+/*
+ * The argument of cbrt and rcbrt. The fp64mp2 kernel takes the special cases and the size of the
+ * argument from the high limb, so at fpmp2_accuracy::low it reads its argument as the norms do: a
+ * zero high limb over a nonzero low limb is not taken for a zero. The test costs no measurable
+ * throughput, where the renormalization of __fpmp2_math_arg cost the fp64mp2_low kernels 11% on
+ * GPUs with a reduced FP64 rate. The fp32mp2 kernels read the high limb alone, as sqrt and rsqrt
+ * do.
+ */
+template <typename _FpType, fpmp2_accuracy _TypeAcc>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
+__fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* __x_lo) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    *__x_hi = __x.hi();
+    *__x_lo = __x.lo();
+  }
+  else
+  {
+    ::cuda::__fpmp2_norm_arg(__x, __x_hi, __x_lo);
   }
 }
 
@@ -931,8 +967,9 @@ pow(const fpmp2<_FpType, _TypeAcc>& __x, const fpmp2<_FpType, _TypeAcc>& __y) no
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> cbrt(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_cbrt(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_cbrt_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_cbrt(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1476,8 +1513,9 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> normcdf(const f
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> rcbrt(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_rcbrt(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_cbrt_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_rcbrt(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

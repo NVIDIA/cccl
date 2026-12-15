@@ -21,10 +21,10 @@
 #include <cub/block/specializations/block_reduce_raking.cuh>
 #include <cub/block/specializations/block_reduce_raking_commutative_only.cuh>
 #include <cub/block/specializations/block_reduce_warp_reductions.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -320,14 +320,14 @@ class BlockReduce
   using Raking                = detail::BlockReduceRaking<T, BlockDimX, BlockDimY, BlockDimZ>;
 
   /// Internal specialization type
-  using InternalBlockReduce =
-    ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
-                     WarpReductions,
-                     ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
-                                      WarpReductionsNondeterministic,
-                                      ::cuda::std::_If<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
-                                                       RakingCommutativeOnly,
-                                                       Raking>>>; // BlockReduceRaking
+  using InternalBlockReduce = ::cuda::std::conditional_t<
+    Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
+    WarpReductions,
+    ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
+                               WarpReductionsNondeterministic,
+                               ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
+                                                          RakingCommutativeOnly,
+                                                          Raking>>>; // BlockReduceRaking
 
   /// Shared memory storage layout type for BlockReduce
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockReduce::TempStorage;
