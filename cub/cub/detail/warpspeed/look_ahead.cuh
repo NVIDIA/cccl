@@ -138,6 +138,16 @@ _CCCL_DEVICE_API tile_state_t<AccumT> loadTileAggregate(tile_state_t<AccumT>* pt
   return res;
 }
 
+// Whether the lookahead adds up all loaded tile aggregates inside each thread first and then reduces the warp once,
+// instead of reducing the warp once per 32 tile aggregates. This reorders the operands, so the operator must be
+// commutative, and pads missing tile aggregates with the identity. The lookahead is latency bound and a warp reduction
+// by shuffles is a chain of dependent instructions. A REDUX instruction already reduces the warp cheaply, so those
+// cases did not benefit.
+template <typename ScanOpT, typename AccumT>
+inline constexpr bool lookahead_reduces_warp_once_v =
+  ::cuda::has_identity_element_v<ScanOpT, AccumT> && ::cuda::is_commutative_v<ScanOpT, AccumT>
+  && !is_warp_redux_op_supported_sm80<ScanOpT, AccumT>;
+
 // warpLoadLookahead loads tmp states:
 //   idxTileCur + [0; 32 * NumTileStatesPerThread[
 //
@@ -217,61 +227,90 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
     tile_state_t<AccumT> regTmpStates[NumTileStatesPerThread];
     _CUB::detail::warpspeed::warpLoadLookahead(laneIdx, regTmpStates, ptrTileStates, idxTileCur, idxTileNext, num_tiles);
 
-    for (int idx = 0; idx < NumTileStatesPerThread; ++idx)
+    if constexpr (lookahead_reduces_warp_once_v<ScanOpT, AccumT>)
     {
-      // Bitmask with 1 bits indicating which lane has a tile aggregate
-      const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
-
-      // Bitmask with 1 bits for all rightmost lanes having a tile aggregate
-      const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
-
-      // Cannot reduce if no rightmost tile aggregates
-      if (warp_right_aggregates_mask == 0)
+      // Each lane holds the tile aggregates idxTileCur + lane + 32 * idx. Add up those within the leading run of
+      // available tile aggregates inside each thread, then reduce the warp once.
+      AccumT thread_aggr   = ::cuda::identity_element<ScanOpT, AccumT>();
+      int num_aggregates   = 0;
+      bool all_before_used = true; // warp-uniform: all tile aggregates of the previous idx were available
+      for (int idx = 0; idx < NumTileStatesPerThread; ++idx)
       {
-        break;
+        const ::cuda::std::uint32_t warp_has_aggregate_mask =
+          ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+        const ::cuda::std::uint32_t warp_right_aggregates_mask =
+          warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
+        const bool use_value = all_before_used && (lanemaskEq & warp_right_aggregates_mask);
+        const AccumT value   = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
+        thread_aggr          = idx == 0 ? value : scan_op(thread_aggr, value);
+        num_aggregates += all_before_used ? ::cuda::std::popcount(warp_right_aggregates_mask) : 0;
+        all_before_used = all_before_used && warp_right_aggregates_mask == 0xffffffffu;
       }
-
-      const ::cuda::std::uint32_t warp_right_aggregates_count = ::cuda::std::popcount(warp_right_aggregates_mask);
-
-      // Accumulate the rightmost tile aggregates
-      AccumT local_aggr;
-      NV_IF_ELSE_TARGET(
-        NV_PROVIDES_SM_80,
-        ({ // NOTE: Inlined from warp_reduce_shfl
-          // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper than
-          // a reduction of a runtime number of lanes. 128-bit integers are excluded, since they got slower.
-          if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
-          {
-            const bool use_value = lanemaskEq & warp_right_aggregates_mask;
-            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
-            if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>)
-            {
-              local_aggr = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
-            }
-            else
-            {
-              local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
-            }
-          }
-          else
-          {
-            // TODO(bgruber): this generates a LOT of SASS. I think it can do better.
-            local_aggr =
-              warp_reduce_t{temp_storage}.Reduce(regTmpStates[idx].value, scan_op, warp_right_aggregates_count);
-          }
-        }),
-        (local_aggr =
-           warp_reduce_t{temp_storage}.Reduce(regTmpStates[idx].value, scan_op, warp_right_aggregates_count);))
+      const AccumT local_aggr = warp_reduce_t{temp_storage}.Reduce(thread_aggr, scan_op);
 
       // We never initialized aggrExclusiveCtaCur when starting look ahead at tile 0
       aggrExclusiveCtaCur = idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
-      idxTileCur += warp_right_aggregates_count;
-
-      // we can only continue on the next 32 tile states, if we consumed all 32 of this iteration
-      if (warp_right_aggregates_count < 32)
+      idxTileCur += num_aggregates;
+    }
+    else
+    {
+      for (int idx = 0; idx < NumTileStatesPerThread; ++idx)
       {
-        break;
+        // Bitmask with 1 bits indicating which lane has a tile aggregate
+        const ::cuda::std::uint32_t warp_has_aggregate_mask =
+          ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+
+        // Bitmask with 1 bits for all rightmost lanes having a tile aggregate
+        const ::cuda::std::uint32_t warp_right_aggregates_mask =
+          warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
+
+        // Cannot reduce if no rightmost tile aggregates
+        if (warp_right_aggregates_mask == 0)
+        {
+          break;
+        }
+
+        const ::cuda::std::uint32_t warp_right_aggregates_count = ::cuda::std::popcount(warp_right_aggregates_mask);
+
+        // Accumulate the rightmost tile aggregates
+        AccumT local_aggr;
+        NV_IF_ELSE_TARGET(
+          NV_PROVIDES_SM_80,
+          ({ // NOTE: Inlined from warp_reduce_shfl
+            // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper
+            // than a reduction of a runtime number of lanes. 128-bit integers are excluded, since they got slower.
+            if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
+            {
+              const bool use_value = lanemaskEq & warp_right_aggregates_mask;
+              const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+              if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>)
+              {
+                local_aggr = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
+              }
+              else
+              {
+                local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+              }
+            }
+            else
+            {
+              // TODO(bgruber): this generates a LOT of SASS. I think it can do better.
+              local_aggr =
+                warp_reduce_t{temp_storage}.Reduce(regTmpStates[idx].value, scan_op, warp_right_aggregates_count);
+            }
+          }),
+          (local_aggr =
+             warp_reduce_t{temp_storage}.Reduce(regTmpStates[idx].value, scan_op, warp_right_aggregates_count);))
+
+        // We never initialized aggrExclusiveCtaCur when starting look ahead at tile 0
+        aggrExclusiveCtaCur = idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
+        idxTileCur += warp_right_aggregates_count;
+
+        // we can only continue on the next 32 tile states, if we consumed all 32 of this iteration
+        if (warp_right_aggregates_count < 32)
+        {
+          break;
+        }
       }
     }
   }
