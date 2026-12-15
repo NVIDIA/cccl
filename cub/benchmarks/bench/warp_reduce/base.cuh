@@ -24,16 +24,13 @@ struct benchmark_op_t
 #endif // PARTIAL_REDUCE()
 
   template <typename T>
-  _CCCL_DEVICE_API __forceinline__ T operator()(T thread_data) const
+  _CCCL_DEVICE_API
+  __forceinline__ T operator()(typename cub::WarpReduce<T>::TempStorage& temp_storage, T thread_data) const
   {
-    using WarpReduce  = cub::WarpReduce<T>;
-    using TempStorage = typename WarpReduce::TempStorage;
-    __shared__ TempStorage temp_storage[32];
-    auto warp_id = threadIdx.x / 32;
 #if PARTIAL_REDUCE()
-    return WarpReduce{temp_storage[warp_id]}.Reduce(thread_data, op_t{}, valid_items);
+    return cub::WarpReduce<T>{temp_storage}.Reduce(thread_data, op_t{}, valid_items);
 #else // PARTIAL_REDUCE()
-    return WarpReduce{temp_storage[warp_id]}.Reduce(thread_data, op_t{});
+    return cub::WarpReduce<T>{temp_storage}.Reduce(thread_data, op_t{});
 #endif // PARTIAL_REDUCE()
   }
 };
@@ -44,10 +41,14 @@ inline constexpr int rounds = 1 << 14;
 template <int BlockSize, int Rounds, typename Action, typename T>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
 {
+  using temp_storage_t = typename cub::WarpReduce<T>::TempStorage;
+  __shared__ temp_storage_t temp_storage[BlockSize / 32]; // one per warp
+  temp_storage_t& warp_temp_storage = temp_storage[threadIdx.x / 32];
+
   T data = generate_per_thread_data<T>();
   for (int i = 0; i < Rounds; ++i)
   {
-    data = action(data);
+    data = action(warp_temp_storage, data);
   }
   sink(data);
 }
