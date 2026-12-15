@@ -13,7 +13,10 @@
 // 0.01 + tid * 1e-5 leaves them at tid > 10^5). boys_f0 has no double counterpart in CUDA's
 // math library; its reference is the closed form sqrt(pi / x) erf(sqrt(x)) / 2.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(erf, cuda::erf(a), ::erf(a), (fpb::lin(-6.0, 6.0)), (fpb::perf(0.01f, 1e-5f)))
 FPB_OP1(erfc, cuda::erfc(a), ::erfc(a), (fpb::lin(-6.0, 6.0)), (fpb::perf(0.01f, 1e-5f)))

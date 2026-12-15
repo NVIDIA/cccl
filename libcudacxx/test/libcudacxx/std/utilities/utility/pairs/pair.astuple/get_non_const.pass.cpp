@@ -15,7 +15,6 @@
 //     get(pair<T1, T2>&);
 
 #include <cuda/std/cassert>
-#include <cuda/std/tuple>
 #include <cuda/std/utility>
 
 #include "test_macros.h"

@@ -22,8 +22,6 @@
 #include <algorithm>
 #include <cstdint>
 
-#include <test_util.h>
-
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"

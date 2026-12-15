@@ -14,13 +14,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/integer_utility.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_intrinsics.cuh>
+#include <cub/detail/warp_mask.cuh>
 #include <cub/thread/thread_operators.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl_ptx.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
@@ -30,12 +31,14 @@
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
+#include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integer.h>
@@ -64,6 +67,23 @@ inline constexpr bool has_16bit_member_v = is_16bit_integer_v<T>;
 
 template <typename K, typename V>
 inline constexpr bool has_16bit_member_v<KeyValuePair<K, V>> = is_16bit_integer_v<K> || is_16bit_integer_v<V>;
+
+// The value that a lane without a valid item contributes to a reduction, which must not change the result.
+// cuda::minimum and cuda::maximum ignore NaN for floating-point types, so only NaN leaves a reduction of nothing but
+// NaN items at NaN. cuda::identity_element returns an infinity for them, which would replace that result.
+template <typename ReductionOp, typename T>
+[[nodiscard]] _CCCL_API constexpr T warp_reduce_identity() noexcept
+{
+  if constexpr (::cuda::is_floating_point_v<T> && ::cuda::std::numeric_limits<T>::has_quiet_NaN
+                && is_cuda_minimum_maximum_v<ReductionOp, T>)
+  {
+    return ::cuda::std::numeric_limits<T>::quiet_NaN();
+  }
+  else
+  {
+    return ::cuda::identity_element<ReductionOp, T>();
+  }
+}
 
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
 template <typename T, int LogicalWarpThreads>
@@ -293,11 +313,11 @@ struct WarpReduceShfl
 
     if constexpr (is_warp_vote_any_op<ReductionOp, T>)
     {
-      return __any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
+      return ::__any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
     }
     else if constexpr (is_warp_vote_all_op<ReductionOp, T>)
     {
-      return __all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
+      return ::__all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
     }
     else
     {
@@ -307,7 +327,7 @@ struct WarpReduceShfl
       {
         if constexpr (!AllValidLanes)
         {
-          reduce_value = lane_id <= last_lane ? input : ::cuda::identity_element<ReductionOp, T>();
+          reduce_value = lane_id <= last_lane ? input : _CUB::detail::warp_reduce_identity<ReductionOp, T>();
         }
         if (const auto output = _CUB::detail::warp_redux(reduce_value, member_mask, reduction_op))
         {
@@ -335,11 +355,12 @@ struct WarpReduceShfl
   SegmentedReduce(const T input, const FlagT flag, ReductionOp reduction_op)
   {
     // Get the start flags for each thread in the warp.
-    unsigned warp_flags = __ballot_sync(member_mask, flag);
+    unsigned warp_flags = ::__ballot_sync(member_mask, flag);
     // Convert to tail-segmented
     warp_flags >>= HeadSegmented;
     // Mask out the bits below the current thread
-    warp_flags &= ::cuda::ptx::get_sreg_lanemask_ge();
+    const auto lane_mask = ::cuda::ptx::get_sreg_lanemask_ge();
+    warp_flags &= lane_mask;
 
     // Mask of physical lanes outside the logical warp and convert to logical lanemask
     if constexpr (!is_full_warp)
@@ -348,11 +369,30 @@ struct WarpReduceShfl
     }
     // Mask in the last lane of logical warp
     warp_flags |= 1u << (LogicalWarpThreads - 1);
-    // Find the next set flag
-    const int last_lane = ::cuda::std::countr_zero(warp_flags);
-    T output            = input;
-    ShuffleReduce(output, reduction_op, last_lane);
-    return output;
+    if constexpr (is_full_warp && (is_warp_vote_any_op<ReductionOp, T> || is_warp_vote_all_op<ReductionOp, T>) )
+    {
+      // The lowest set bit in warp_flags marks the tail of this lane's segment
+      // XOR sets all bits through that tail. lane_mask removes the bits below this lane
+      const auto segment_mask = (warp_flags ^ (warp_flags - 1u)) & lane_mask;
+      const auto value_mask   = ::__ballot_sync(0xFFFFFFFF, input);
+
+      if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+      {
+        return (value_mask & segment_mask) != 0;
+      }
+      else
+      {
+        return (value_mask & segment_mask) == segment_mask;
+      }
+    }
+    else
+    {
+      // Find the next set flag
+      const int last_lane = ::cuda::std::countr_zero(warp_flags);
+      T output            = input;
+      ShuffleReduce(output, reduction_op, last_lane);
+      return output;
+    }
   }
 };
 } // namespace detail

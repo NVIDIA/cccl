@@ -21,6 +21,9 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
+#include <cuda/std/iterator>
+
+#include <nv/target>
 
 #include "../cases.h"
 #include "test_iterators.h"

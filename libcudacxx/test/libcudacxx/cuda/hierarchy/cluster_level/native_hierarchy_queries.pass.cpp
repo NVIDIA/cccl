@@ -16,6 +16,8 @@
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "hierarchy_queries.h"
 #include "test_macros.h"
 

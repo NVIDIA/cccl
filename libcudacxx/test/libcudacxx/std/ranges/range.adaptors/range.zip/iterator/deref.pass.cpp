@@ -13,6 +13,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "../types.h"
 #include "test_macros.h"

@@ -17,6 +17,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/limits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_DEVICE_FUNC void test()

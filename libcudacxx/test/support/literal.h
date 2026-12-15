@@ -11,7 +11,6 @@
 #ifndef TEST_SUPPORT_LITERAL_H
 #define TEST_SUPPORT_LITERAL_H
 
-#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

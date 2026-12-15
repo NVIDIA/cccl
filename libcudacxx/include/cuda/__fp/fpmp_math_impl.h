@@ -1052,9 +1052,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // the crt header can declare the overloads under (__float128 on x86_64,
 // or _Float128 on AArch64 with GCC >= 13.1). Serves both x86_64 and
 // AArch64 devices: true binary128 via native __nv_fp128_* for every
-// function that has one. Of the rest, cbrt is composed from the native
-// pow/fabs/copysign and so stays in binary128, while erf and erfc widen
-// through double unless _CCCL_FPMP_FP128_QUAD_ERF.
+// function that has one. Of the rest, erf and erfc widen through double
+// unless _CCCL_FPMP_FP128_QUAD_ERF.
 // ----------------------------------------------------------------------
 #    if _CCCL_DEVICE_COMPILATION() && defined(_CCCL_FPMP_CUDA_FP128_INTRINSICS) \
       && (defined(_CCCL_FLOAT128_CPP_SPELLING_ENABLED) || defined(__FLOAT128_C_SPELLING_ENABLED__))
@@ -1074,8 +1073,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ROUNDQ(x)        __nv_fp128_round(x)
 #      define _CCCL_FPMP_RINTQ(x)         __nv_fp128_rint(x)
 #      define _CCCL_FPMP_NEARBYINTQ(x)    __nv_fp128_rint(x)
-#      define _CCCL_FPMP_CBRTQ(x) \
-        __nv_fp128_copysign(__nv_fp128_pow(__nv_fp128_fabs(x), (__fpmp_fp128) 1 / (__fpmp_fp128) 3), (x))
 // erf/erfc have no __nv_fp128_* intrinsic to call; see _CCCL_FPMP_FP128_QUAD_ERF above.
 #      if _CCCL_FPMP_FP128_QUAD_ERF
 #        define _CCCL_FPMP_ERFQ(x)  __nv_fp128_erf(x)
@@ -1101,7 +1098,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ACOSHQ(x)        acoshq(x)
 #      define _CCCL_FPMP_ATANHQ(x)        atanhq(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtq(x)
-#      define _CCCL_FPMP_CBRTQ(x)         cbrtq(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powq((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodq((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderq((x), (y))
@@ -1132,7 +1128,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ATANHQ(x)        atanhl(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtl(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powl((x), (y))
-#      define _CCCL_FPMP_CBRTQ(x)         cbrtl(x)
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodl((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderl((x), (y))
 #      define _CCCL_FPMP_ERFQ(x)          erfl(x)
@@ -1168,7 +1163,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ATANHQ(x)        ((__fpmp_fp128)::atanh((double) (x)))
 #      define _CCCL_FPMP_SQRTQ(x)         ((__fpmp_fp128)::sqrt((double) (x)))
 #      define _CCCL_FPMP_POWQ(x, y)       ((__fpmp_fp128)::pow((double) (x), (double) (y)))
-#      define _CCCL_FPMP_CBRTQ(x)         ((__fpmp_fp128)::cbrt((double) (x)))
 #      define _CCCL_FPMP_FMODQ(x, y)      ((__fpmp_fp128)::fmod((double) (x), (double) (y)))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) ((__fpmp_fp128)::remainder((double) (x), (double) (y)))
 #      define _CCCL_FPMP_ERFQ(x)          ((__fpmp_fp128)::erf((double) (x)))

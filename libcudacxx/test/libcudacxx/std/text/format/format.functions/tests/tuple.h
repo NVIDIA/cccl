@@ -16,7 +16,13 @@
 #  include <utility>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+#include <cuda/std/cassert>
+#include <cuda/std/string_view>
+
+#include <nv/target>
+
 #include "format_functions_common.h"
+#include "literal.h"
 #include "test_macros.h"
 
 // Provided by the selected checker.

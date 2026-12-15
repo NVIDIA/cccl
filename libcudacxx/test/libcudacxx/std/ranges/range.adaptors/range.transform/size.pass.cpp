@@ -11,6 +11,7 @@
 // constexpr auto size() requires sized_range<V>
 // constexpr auto size() const requires sized_range<const V>
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "test_macros.h"
