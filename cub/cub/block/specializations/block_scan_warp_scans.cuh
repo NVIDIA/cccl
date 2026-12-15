@@ -28,6 +28,7 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
+#include <cuda/std/__utility/move.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -334,7 +335,7 @@ struct BlockScanWarpScans
       exclusive_output = scan_op(warp_prefix, exclusive_output);
       if (lane_id == 0)
       {
-        exclusive_output = warp_prefix;
+        exclusive_output = ::cuda::std::move(warp_prefix);
       }
     }
   }
@@ -420,7 +421,7 @@ struct BlockScanWarpScans
         // Share the prefix with all threads
         _CUB::detail::uninitialized_copy_single(&temp_storage.block_prefix, block_prefix);
 
-        exclusive_output = block_prefix; // The block prefix is the exclusive output for tid0
+        exclusive_output = ::cuda::std::move(block_prefix); // The block prefix is the exclusive output for tid0
       }
     }
 

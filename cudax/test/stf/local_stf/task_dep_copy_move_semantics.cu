@@ -60,6 +60,7 @@ void test_copy_move_semantics(const T& original)
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- the copy is what this test exercises
     T temp(original); // Create a temporary to assign to
     T copy_assigned(original); // Initialize with copy constructor first
+    // NOLINTNEXTLINE(performance-use-std-move) -- the copy assignment is what this test exercises
     copy_assigned = temp; // Then test copy assignment
     (void) copy_assigned; // Suppress unused variable warning
   }
