@@ -24,6 +24,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <type_traits>
 
 #include <unittest/unittest.h>
 

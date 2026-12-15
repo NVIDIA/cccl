@@ -62,6 +62,9 @@
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   if (const std::string error = pinned_pools_error(); !error.empty())
   {
     std::printf("LIBCUDACXX_PRETTY_PRINTER_SKIP: pinned memory pools are not supported: %s\n", error.c_str());

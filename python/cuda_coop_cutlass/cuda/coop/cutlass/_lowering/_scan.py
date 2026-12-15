@@ -43,10 +43,13 @@ from cuda.coop.cutlass._planning.block import BlockScanAlgorithm
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Uint32
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _storage, _types
-from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
+from .._compiler._types import (
+    ALL_PROVIDER_TYPES,
+    TYPE_SPECIFICATIONS,
+    provider_ffi,
+)
 from .._device_operator import DeviceOperator
 from .._group_reduce import _classify_valid_items
 from .._operators import (
@@ -775,16 +778,6 @@ def _typed_value(value, value_type, *, name="value", initial=False):
     """
 
     typed_numpy = isinstance(value, np.generic)
-    if typed_numpy:
-        if (
-            initial
-            and _provider_types.canonical_dsl_type(value) is not value_type
-        ):
-            raise TypeError(
-                "cuda.coop.cutlass.scan initial_value dtype must match "
-                "value dtype"
-            )
-        value = value.item()
     converted = _provider_types.coerce_plain_scalar(
         value,
         value_type,
@@ -964,7 +957,7 @@ def _materialize_scan(
                     requirement_key=request.scratch_requirement_key,
                 )
             )
-        result = ffi(
+        result = provider_ffi(
             name=request.symbol_name,
             params_types=[
                 *([value_type] * len(values)),
