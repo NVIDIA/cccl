@@ -43,6 +43,7 @@ jobs:
       workflow: ${{ steps.build-workflow.outputs.workflow }}
       override: ${{ steps.build-workflow.outputs.override }}
       matrix_enabled: ${{ steps.export-flags.outputs.matrix_enabled }}
+      python_dirty: ${{ contains(format(' {0} {1} ', steps.build-workflow.outputs.full_build_projects, steps.build-workflow.outputs.lite_build_projects), ' python ') }}
       windows_arm64_gpu_requested: ${{ contains(fromJSON(steps.get-pr-info.outputs.pr-info).labels.*.name, 'test-win-arm64-gpu') }}
       bench_enabled: ${{ steps.build-bench-matrix.outputs.bench_enabled }}
       bench_matrix: ${{ steps.build-bench-matrix.outputs.bench_matrix }}
@@ -274,6 +275,7 @@ jobs:
     if: >-
       ${{
         needs.build-workflow.outputs.matrix_enabled == 'true' &&
+        needs.build-workflow.outputs.python_dirty == 'true' &&
         !github.event.repository.fork &&
         contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner)
       }}
