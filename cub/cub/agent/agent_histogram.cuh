@@ -328,7 +328,7 @@ struct AgentHistogram
     SampleT samples[items_per_thread][NumChannels],
     bool is_valid[items_per_thread],
     TwoDimSubscriptableCounterT& privatized_histograms,
-    ::cuda::std::true_type)
+    ::cuda::std::true_type /* is_rle_compress */)
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int ch = 0; ch < NumActiveChannels; ++ch)
@@ -378,7 +378,7 @@ struct AgentHistogram
     SampleT samples[items_per_thread][NumChannels],
     bool is_valid[items_per_thread],
     TwoDimSubscriptableCounterT& privatized_histograms,
-    ::cuda::std::false_type)
+    ::cuda::std::false_type /* is_rle_compress */)
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
@@ -522,7 +522,7 @@ struct AgentHistogram
     OffsetT row_stride_samples,
     int tiles_per_row,
     GridQueue<int> tile_queue,
-    ::cuda::std::true_type)
+    ::cuda::std::true_type /* is_work_stealing */)
   {
     int num_tiles                = num_rows * tiles_per_row;
     int tile_idx                 = static_cast<int>((blockIdx.y * gridDim.x) + blockIdx.x);
