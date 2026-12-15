@@ -9,7 +9,10 @@ points.
 
 ```
 lib/fp/
-├── CMakeLists.txt         the libraries, cccl_fp_add_custom_objects(), the tests
+├── CMakeLists.txt         the libraries and the tests
+├── cmake/
+│   └── CCCLFpAddCustomObjects.cmake
+│                          cccl_fp_add_custom_objects() and the settings of every build
 ├── codegen/
 │   ├── gen_lib_src.py     writes src/fpmp_lib.cpp and src/fpmp_lib.cu
 │   └── README.md          how to run and extend it
@@ -103,6 +106,7 @@ need Python 3.10. `ctest --test-dir build` runs them:
 |---|---|
 | `cccl.fp.test.codegen.diff` | the sources in `src/` are what the generator writes |
 | `cccl.fp.test.fpmp.host` | a program compiled with `CCCL_FPMP_LIB=1` and linked with the host library computes with fp32mp2 and fp64mp2 |
+| `cccl.fp.test.fpmp.custom` | the same program with the objects of `cccl_fp_add_custom_objects()` in place of the host library |
 | `cccl.fp.test.fpmp.static`, `cccl.fp.test.fpmp.lto` | the same for a kernel and host code linked with one device archive; the LTO one is linked with `-dlto` |
 
 The device tests need a GPU that runs code of `CMAKE_CUDA_ARCHITECTURES`. CTest
@@ -119,13 +123,16 @@ CMake is 4.0 or newer. In CI a change under `lib/fp` runs the libcu++ jobs.
 ## Other builds
 
 `cccl_fp_add_custom_objects(<name> [LANGUAGE <CXX|CUDA>])` creates an object
-library from the source of `libfpmp` with the settings every build needs. A
-project that needs a build none of the targets above covers adds this directory,
-calls it, and gives the target its own options. Those come before the settings
-of the build on the command line, so `-ffp-contract=off` stays in force:
+library from the source of `libfpmp` with the settings every build needs. It is
+in `cmake/CCCLFpAddCustomObjects.cmake`, which needs CMake 4.0 or newer. A
+project that needs a build none of the targets above covers includes that file,
+calls the function, and gives the target its own options. It does not add this
+directory, so its build has none of the targets above. Its options come before
+the settings of the build on the command line, so `-ffp-contract=off` stays in
+force:
 
 ```cmake
-add_subdirectory(<cccl>/lib/fp fp)
+include(<cccl>/lib/fp/cmake/CCCLFpAddCustomObjects.cmake)
 cccl_fp_add_custom_objects(my_objects)
 target_compile_options(my_objects PRIVATE <compiler options>)
 # $<TARGET_OBJECTS:my_objects> are the objects
