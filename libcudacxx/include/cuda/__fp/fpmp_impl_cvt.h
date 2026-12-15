@@ -1221,6 +1221,57 @@ _CCCL_FPMP_FP128_API inline __fpmp_fp128 __fpmp2_to_quad<double>(const double __
 #  endif // _CCCL_FPMP_FP128_ENABLE == 1
 
 #endif // _CCCL_FPMP_USE_LIB
+
+/*
+// -----------------------------------------------------------------------
+// __fpmp2_from_long_double: Convert long double → fpmp2 (hi, lo) pair
+// -----------------------------------------------------------------------
+// The split of the long double constructor of fpmp2, the one a floating-point literal
+// operator goes through. The same in both modes: it is constexpr, with plain casts in
+// both evaluations, so that the compiler folds a literal wherever it is written, and has
+// no library counterpart. fp32mp2 rounds the source to double first.
+//
+// The x87 format reaches 10^4932, so a source beyond the range of _FpType is an ordinary
+// input here. It gives the infinity as the head and a +0 tail, where the difference of
+// the split would be an infinity of the other sign. The test comes before the cast,
+// because the cast of a finite value that rounds to an infinity is not a constant
+// expression for NVRTC. A source rounds to an infinity when its magnitude reaches
+// max + ulp(max) / 2. The test is a difference, which is exact up to 2 * max and cannot
+// overflow where long double is no wider than _FpType. A NaN is kept out of the test and
+// out of the tail by an equality test alone: arithmetic on a NaN is not a constant
+// expression for Clang, and neither is an ordered comparison of one for GCC 7.
+//
+// nvcc treats a long double as a double in device code and reports each function that
+// computes with one (#20208). The warning is silenced here, at namespace scope, and not
+// around the constructor: inside the body of the class template the pragmas break the
+// front end of CUDA 12 under MSVC (an internal assertion in 12.0, an unmatched
+// 'diagnostic pop' in 12.9). The constructor only passes the value on and needs none.
+*/
+_CCCL_BEGIN_NV_DIAG_SUPPRESS(20208) // long double treated as double
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API constexpr void
+__fpmp2_from_long_double(const long double __x, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  const long double __src      = __fpmp2_is_fp32_v<_FpType> ? static_cast<long double>(static_cast<double>(__x)) : __x;
+  constexpr _FpType __max_limb = (::cuda::std::numeric_limits<_FpType>::max)();
+  // ulp(max) / 2. max is 2^emax * (2 - eps), so the quotient is 2^emax exactly.
+  constexpr _FpType __max_half_ulp = __max_limb / (2 - ::cuda::std::numeric_limits<_FpType>::epsilon())
+                                   * (::cuda::std::numeric_limits<_FpType>::epsilon() / 2);
+  if (__src == __src
+      && (__src < 0 ? -__src : __src) - static_cast<long double>(__max_limb)
+           >= static_cast<long double>(__max_half_ulp))
+  {
+    *__res_hi =
+      __src < 0 ? -::cuda::std::numeric_limits<_FpType>::infinity() : ::cuda::std::numeric_limits<_FpType>::infinity();
+    *__res_lo = _FpType(0);
+    return;
+  }
+  const _FpType __hi = static_cast<_FpType>(__src);
+  *__res_hi          = __hi;
+  *__res_lo          = __src != __src ? _FpType(0) : static_cast<_FpType>(__src - static_cast<long double>(__hi));
+}
+_CCCL_END_NV_DIAG_SUPPRESS()
+
 _CCCL_END_NAMESPACE_CUDA
 
 #include <cuda/std/__cccl/epilogue.h>

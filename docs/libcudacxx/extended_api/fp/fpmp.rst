@@ -396,7 +396,9 @@ where its significand fits the pair, and rounds it to the pair where it is binar
 ``fp64mp2`` literal is therefore accurate to the 64 significand bits of the x87 format on
 Linux/x86, not to the 106 of the pair, to the pair on aarch64, and to 53 bits where
 ``long double`` is a ``double``. A value beyond the range of the limb type is an infinity with a
-``+0`` tail, and a NaN stays a NaN.
+``+0`` tail, and a NaN stays a NaN. The constructor takes a ``long double`` and nothing that
+converts to one: a value of another type, or an object of a class that converts to a scalar, does
+not reach it.
 
 The conversion is a constant expression that the compiler folds where the literal is written, in
 device code as well. A ``long double`` that is not a constant is a ``double`` in device code, as

@@ -55,6 +55,32 @@ static_assert(::cuda::std::is_constructible_v<ddouble, double>);
 static_assert(::cuda::std::is_constructible_v<ffloat, long double>);
 static_assert(::cuda::std::is_constructible_v<ddouble, long double>);
 
+// That constructor takes a long double and nothing that converts to one. Otherwise a
+// class type converting to any scalar would build an fp64mp2 through it wherever fp64mp2
+// has no other constructor with a fixed parameter type (MSVC), and an int64 would lose
+// its low bits on the way. (Without the 128-bit integers, the binary128 constructor is
+// alone in taking such a source, hence the condition.)
+struct to_int64
+{
+  TEST_HOST_DEVICE_FUNC constexpr operator long long() const
+  {
+    return (1LL << 60) + 1;
+  }
+};
+struct to_float
+{
+  TEST_HOST_DEVICE_FUNC constexpr operator float() const
+  {
+    return 1.5f;
+  }
+};
+#if _CCCL_HAS_INT128() || _CCCL_FPMP_FP128_ENABLE == 0
+static_assert(!::cuda::std::is_constructible_v<ddouble, to_int64>,
+              "a class type converting to a scalar must not reach the long double constructor");
+static_assert(!::cuda::std::is_constructible_v<ddouble, to_float>,
+              "a class type converting to a scalar must not reach the long double constructor");
+#endif // _CCCL_HAS_INT128() || _CCCL_FPMP_FP128_ENABLE == 0
+
 // Exact for every value of the source type, so implicit under both settings.
 static_assert(::cuda::std::is_convertible_v<float, ffloat>);
 static_assert(::cuda::std::is_convertible_v<float, ddouble>);
@@ -140,6 +166,12 @@ constexpr double kDblInf = ::cuda::std::numeric_limits<double>::infinity();
 
 // A user-defined floating-point literal arrives as long double, and the pair it makes is
 // a constant.
+// nvcc passes operator""_x to the host compiler as operator "" _x, which was deprecated in CWG 2521 (nvbug 5507437)
+// clang 20 already warns about this, so we need to suppress the warning here
+_CCCL_DIAG_PUSH
+#if _CCCL_COMPILER(CLANG, >=, 20)
+_CCCL_DIAG_SUPPRESS_CLANG("-Wdeprecated-literal-operator")
+#endif // _CCCL_COMPILER(CLANG, >=, 20)
 TEST_HOST_DEVICE_FUNC constexpr ffloat operator""_ff(long double v) noexcept
 {
   return ffloat(v);
@@ -148,6 +180,7 @@ TEST_HOST_DEVICE_FUNC constexpr ddouble operator""_dd(long double v) noexcept
 {
   return ddouble(v);
 }
+_CCCL_DIAG_POP
 
 // fp32mp2 takes it through double, so this literal is the pair of the same double literal.
 constexpr ffloat kLitFF = 1.2345678901234567_ff;
@@ -161,12 +194,12 @@ static_assert(kLitFFWide.hi() == 1.0f && kLitFFWide.lo() == 0.0f, "fp32mp2 must 
 // fp64mp2 holds a long double exactly wherever its significand fits the pair: the 64 bits
 // of the x87 format, or the 53 of a long double that is a double. Binary128 (aarch64) is
 // rounded to the pair by the same constructor, which is the library's fp128 type there.
-constexpr long double kLdTenth   = 0.1L;
-constexpr long double kLdAllBits = 1.0000000000000000001L; // 1 + 2^-63, or 1 as a double
-constexpr ddouble kLitDD         = 0.1_dd;
-constexpr ddouble kLitDDAllBits  = 1.0000000000000000001_dd;
+constexpr long double kLdTenth  = 0.1L;
+constexpr ddouble kLitDD        = 0.1_dd;
+constexpr ddouble kLitDDAllBits = 1.0000000000000000001_dd;
 static_assert(kLitDD.hi() == 0.1, "the high limb of an fp64mp2 literal is the double literal");
 #if TEST_LDBL_MANT_DIG <= 2 * DBL_MANT_DIG
+constexpr long double kLdAllBits = 1.0000000000000000001L; // 1 + 2^-63, or 1 as a double
 static_assert(static_cast<long double>(kLitDD.hi()) + static_cast<long double>(kLitDD.lo()) == kLdTenth,
               "fp64mp2 must hold a long double exactly");
 static_assert(static_cast<long double>(kLitDDAllBits.hi()) + static_cast<long double>(kLitDDAllBits.lo()) == kLdAllBits,

@@ -787,15 +787,21 @@ public:
   // Plain casts with no run-time primitive behind them, so that the compiler folds a
   // literal wherever it is written: nvcc reports a long double that survives into device
   // code (#20208) at the place that names it, which for a literal that is not folded is
-  // the user's. The same warning is silenced here, where the constructor itself is
-  // compiled for the device. Gated by CCCL_FPMP_EXPLICIT_CASTS like the other sources
-  // that need both limbs.
+  // the user's. The same warning about the split itself is silenced where the split is
+  // defined, __fpmp2_from_long_double. Gated by CCCL_FPMP_EXPLICIT_CASTS like the other
+  // sources that need both limbs.
+  //
+  // A template that only long double matches. With a fixed parameter type the constructor
+  // would also take whatever converts to long double, a class type that converts to a
+  // scalar included, wherever no other constructor with a fixed parameter competes for
+  // it: MSVC has neither a 128-bit integer nor binary128, so a wrapper of an int64_t
+  // would build an fp64mp2 there and lose bits.
   */
-  _CCCL_BEGIN_NV_DIAG_SUPPRESS(20208) // long double treated as double
-  _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2(long double __d) noexcept
+  _CCCL_TEMPLATE(typename _Tp)
+  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, long double>)
+  _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2(_Tp __d) noexcept
       : fpmp2(__split_long_double(__d))
   {}
-  _CCCL_END_NV_DIAG_SUPPRESS()
 
   // Constructor from any standard integer type (int / long / long long + unsigned).
   // __set_from_integer canonicalizes the value to the fixed-width builtin and fills both
@@ -1480,38 +1486,15 @@ private:
     }
   }
 
-  // Plain casts in both evaluations, see the long double constructor. fp32mp2 rounds the
-  // source to double first.
-  //
-  // The x87 format reaches 10^4932, so a source beyond the range of _FpType is an ordinary
-  // input here. It gives the infinity as the head and a +0 tail, where the difference of
-  // the split would be an infinity of the other sign. The test comes before the cast,
-  // because the cast of a finite value that rounds to an infinity is not a constant
-  // expression for NVRTC. A source rounds to an infinity when its magnitude reaches
-  // max + ulp(max) / 2. The test is a difference, which is exact up to 2 * max and cannot
-  // overflow where long double is no wider than _FpType. A NaN is kept out of the test and
-  // out of the tail by an equality test alone: arithmetic on a NaN is not a constant
-  // expression for Clang, and neither is an ordered comparison of one for GCC 7.
-  _CCCL_BEGIN_NV_DIAG_SUPPRESS(20208) // long double treated as double
+  // The split is __fpmp2_from_long_double, constexpr itself: plain casts in both
+  // evaluations, see the long double constructor.
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpmp2 __split_long_double(long double __d) noexcept
   {
-    const long double __src = __fpmp2_is_fp32_v<_FpType> ? static_cast<long double>(static_cast<double>(__d)) : __d;
-    constexpr _FpType __max_limb = (::cuda::std::numeric_limits<_FpType>::max)();
-    // ulp(max) / 2. max is 2^emax * (2 - eps), so the quotient is 2^emax exactly.
-    constexpr _FpType __max_half_ulp = __max_limb / (2 - ::cuda::std::numeric_limits<_FpType>::epsilon())
-                                     * (::cuda::std::numeric_limits<_FpType>::epsilon() / 2);
-    if (__src == __src
-        && (__src < 0 ? -__src : __src) - static_cast<long double>(__max_limb)
-             >= static_cast<long double>(__max_half_ulp))
-    {
-      return fpmp2{__src < 0 ? -::cuda::std::numeric_limits<_FpType>::infinity()
-                             : ::cuda::std::numeric_limits<_FpType>::infinity(),
-                   _FpType(0)};
-    }
-    const _FpType __hi = static_cast<_FpType>(__src);
-    return fpmp2{__hi, __src != __src ? _FpType(0) : static_cast<_FpType>(__src - static_cast<long double>(__hi))};
+    _FpType __hi{};
+    _FpType __lo{};
+    ::cuda::__fpmp2_from_long_double(__d, &__hi, &__lo);
+    return fpmp2{__hi, __lo};
   }
-  _CCCL_END_NV_DIAG_SUPPRESS()
 
 #if _CCCL_FPMP_FP128_ENABLE == 1
 #  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0 // otherwise __split_long_double is the split
