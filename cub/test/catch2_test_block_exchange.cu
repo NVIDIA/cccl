@@ -23,6 +23,15 @@ enum class block_exchange_op
   scatter_to_striped_flagged
 };
 
+template <typename T, int ItemsPerThread>
+__device__ void copy_items(const T (&src)[ItemsPerThread], T (&dst)[ItemsPerThread])
+{
+  for (int item = 0; item < ItemsPerThread; ++item)
+  {
+    dst[item] = src[item];
+  }
+}
+
 template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, bool InPlace, typename T>
 __global__ void block_exchange_kernel(T* data)
 {
@@ -35,8 +44,6 @@ __global__ void block_exchange_kernel(T* data)
   const int thread_offset = tid * ItemsPerThread;
 
   T items[ItemsPerThread];
-  T output[ItemsPerThread];
-  T(&result)[ItemsPerThread] = InPlace ? items : output;
   for (int item = 0; item < ItemsPerThread; ++item)
   {
     items[item] = data[thread_offset + item];
@@ -52,7 +59,9 @@ __global__ void block_exchange_kernel(T* data)
     }
     else
     {
+      T output[ItemsPerThread];
       exchange.StripedToBlocked(items, output);
+      copy_items(output, items);
     }
   }
   else if constexpr (Op == block_exchange_op::blocked_to_striped)
@@ -63,7 +72,9 @@ __global__ void block_exchange_kernel(T* data)
     }
     else
     {
+      T output[ItemsPerThread];
       exchange.BlockedToStriped(items, output);
+      copy_items(output, items);
     }
   }
   else if constexpr (Op == block_exchange_op::warp_striped_to_blocked)
@@ -74,7 +85,9 @@ __global__ void block_exchange_kernel(T* data)
     }
     else
     {
+      T output[ItemsPerThread];
       exchange.WarpStripedToBlocked(items, output);
+      copy_items(output, items);
     }
   }
   else if constexpr (Op == block_exchange_op::blocked_to_warp_striped)
@@ -85,7 +98,9 @@ __global__ void block_exchange_kernel(T* data)
     }
     else
     {
+      T output[ItemsPerThread];
       exchange.BlockedToWarpStriped(items, output);
+      copy_items(output, items);
     }
   }
   else
@@ -131,7 +146,7 @@ __global__ void block_exchange_kernel(T* data)
 
   for (int item = 0; item < ItemsPerThread; ++item)
   {
-    data[thread_offset + item] = result[item];
+    data[thread_offset + item] = items[item];
   }
 }
 
