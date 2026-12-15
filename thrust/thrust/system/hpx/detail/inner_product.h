@@ -17,14 +17,13 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/system/detail/generic/inner_product.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
 
 #include <cuda/std/__functional/operations.h>
 
-#include <hpx/parallel/algorithms/inner_product.hpp>
+#include <hpx/parallel/algorithms/transform_reduce.hpp>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::hpx::detail
@@ -55,7 +54,7 @@ OutputType inner_product(
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
                 && ::hpx::traits::is_forward_iterator_v<InputIterator2>)
   {
-    return ::hpx::inner_product(
+    return ::hpx::transform_reduce(
       hpx::detail::to_hpx_execution_policy(exec),
       ::thrust::try_unwrap_contiguous_iterator(first1),
       ::thrust::try_unwrap_contiguous_iterator(last1),
@@ -66,7 +65,7 @@ OutputType inner_product(
   }
   else
   {
-    return ::hpx::inner_product(first1, last1, first2, init, wrapped_op1, wrapped_op2);
+    return ::hpx::transform_reduce(first1, last1, first2, init, wrapped_op1, wrapped_op2);
   }
 }
 

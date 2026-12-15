@@ -25,6 +25,7 @@
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <hpx/parallel/algorithms/remove.hpp>
+#include <hpx/parallel/algorithms/remove_copy.hpp>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::hpx::detail
