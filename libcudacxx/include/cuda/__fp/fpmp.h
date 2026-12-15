@@ -665,24 +665,17 @@ public:
   // explicit one and is ill-formed, as without the macro.
   // How a run-time argument is rejected is described at _CCCL_FPMP_CONSTANT_CTOR in
   // fpmp_impl.h.
+  //
+  // There is no assignment operator for a double on purpose. `x = c` converts c with this
+  // constructor and copy-assigns, so assignment accepts what initialization accepts: a
+  // constant, and not a run-time double. The copy assignment wins over the assignment
+  // from fp64mp2, which is a template.
   */
   _CCCL_TEMPLATE(typename _Tp, typename _Up = _FpType)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
   _CCCL_HOST_DEVICE_API _CCCL_FPMP_CONSTANT_CTOR fpmp2(_Tp __d) noexcept
       : fpmp2(__split_double(::cuda::__fpmp2_constant_double(__d)))
   {}
-
-  // Assignment from a double, so that `x = d` compiles for a run-time double d as it does
-  // without the macro, where it goes through fp64mp2 and the narrowing assignment.
-  // Without this operator it would pick the constructor above, which rejects d. A
-  // template for the same reason as the constructor: a float or an integer must keep
-  // reaching its own conversion.
-  _CCCL_TEMPLATE(typename _Tp, typename _Up = _FpType)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
-  _CCCL_HOST_DEVICE_API constexpr fpmp2& operator=(_Tp __d) noexcept
-  {
-    return *this = __split_double(__d);
-  }
 #endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
 //  __fpmp_fp128  operations, both directions restricted to FpType == double

@@ -8,11 +8,13 @@
 //  With the macro a double constant converts to fp32mp2 implicitly while
 //  CCCL_FPMP_EXPLICIT_CASTS stays 1, in every place copy-initialization occurs:
 //  a declaration, an argument, a return value, a braced list. The value is the one
-//  the written-out cast gives. Everything else keeps its behavior: the other
-//  narrowing sources stay explicit, a run-time double still converts through the
-//  cast, through assignment and in mixed arithmetic, and fp64mp2 is not affected.
+//  the written-out cast gives. Assignment follows initialization: it takes a
+//  constant. Everything else keeps its behavior: the other narrowing sources stay
+//  explicit, a run-time double still converts through the cast and in mixed
+//  arithmetic, and fp64mp2 is not affected.
 //
-//  That a run-time double is rejected is checked in implicit_constants.fail.cpp.
+//  That a run-time double is rejected is checked in implicit_constants.fail.cpp
+//  for initialization and in implicit_constants_assign.fail.cpp for assignment.
 //
 //===----------------------------------------------------------------------===//
 
@@ -99,6 +101,14 @@ TEST_HOST_DEVICE_FUNC constexpr ffloat defaulted(ffloat x = 0.5)
 }
 
 template <class ffloat>
+TEST_HOST_DEVICE_FUNC constexpr ffloat assigned()
+{
+  ffloat x(1.5f);
+  x = 0.1;
+  return x;
+}
+
+template <class ffloat>
 TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr()
 {
   // Both limbs are populated, exactly as by the cast.
@@ -119,6 +129,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr()
   static_assert(same(by_value<ffloat>(0.1), ffloat(0.1)));
   static_assert(same(defaulted<ffloat>(), ffloat(0.5)));
   static_assert(same(returns_constant<ffloat>(), ffloat(0.1)));
+  static_assert(same(assigned<ffloat>(), ffloat(0.1)));
   constexpr ffloat table[3] = {0.1, 1.0 / 3.0, -0.5};
   static_assert(same(table[0], ffloat(0.1)) && same(table[1], ffloat(1.0 / 3.0)) && same(table[2], ffloat(-0.5)));
   constexpr pair_of<ffloat> p = {kPi, 0.25};
@@ -158,11 +169,14 @@ TEST_HOST_DEVICE_FUNC void test_runtime(double d)
   ffloat huge = 1e300;
   assert(huge.hi() == ::cuda::std::numeric_limits<float>::infinity() && huge.lo() == 0.0f);
 
-  // Assignment takes a constant and a run-time double alike, and gives the cast's value.
+  // Assignment follows initialization: it takes a constant and gives the cast's value.
+  // A run-time double needs the cast; implicit_constants_assign.fail.cpp checks that.
   ffloat x(1.5f);
   x = 0.1;
   assert(same(x, ffloat(0.1)));
-  x = d;
+  x = kPi;
+  assert(same(x, ffloat(kPi)));
+  x = ffloat(d);
   assert(same(x, ffloat(d)));
 
   // A float and an integer still reach their own conversions through assignment.

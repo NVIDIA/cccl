@@ -57,13 +57,16 @@ TEST_HOST_DEVICE_FUNC void test(double d)
   s *= d;
   assert(same(b, s));
 
-  // A run-time double still converts through the cast and through assignment, to both limbs.
+  // A run-time double still converts through the cast, to both limbs.
   assert(same(stat_t(d), base_t(d)));
-  s = d;
-  assert(same(s, base_t(d)));
-  assert(s.lo() != 0.0f);
+  assert(stat_t(d).lo() != 0.0f);
+
+  // Assignment follows initialization, as in fpmp2: it takes a constant.
+  b = 0.1;
   s = 0.1;
-  assert(same(s, base_t(0.1)));
+  assert(same(s, b));
+  s = stat_t(d);
+  assert(same(s, base_t(d)));
 }
 
 int main(int, char**)

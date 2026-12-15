@@ -392,14 +392,18 @@ they are:
    fp32mp2 f(fp32mp2 x);
    fp32mp2 b = f(0.5);              // accepted: an argument is copy-initialized too
    a += 0.1;                        // accepted, as a + 0.1 always was
+   a = 0.1;                         // accepted: assignment follows initialization
 
    fp32mp2 c = d;                   // rejected for a run-time double d
+   a = d;                           // rejected as well
    fp32mp2 e = fp32mp2(d);          // write the cast, as without the macro
+   a = fp32mp2(d);
 
 The conversions from ``fp64mp2``, from 64-bit integers and from the 128-bit types stay explicit,
-and so does the conversion of a run-time ``double``; the cast, assignment (``x = d``) and mixed
-arithmetic (``x * d``) take one as before. The value is the one the cast gives. How strictly a
-run-time ``double`` is rejected depends on the dialect:
+and so does the conversion of a run-time ``double``; the cast and mixed arithmetic (``x * d``)
+take one as before. Assignment accepts what initialization accepts, a constant and not a run-time
+``double``. The value is the one the cast gives. How strictly a run-time ``double`` is rejected
+depends on the dialect:
 
 - In C++20 the converting constructor is ``consteval`` where the compiler implements that
   (``__cpp_consteval``), so the conversion is a compile error wherever it is written, in host and
@@ -425,7 +429,8 @@ run-time ``double`` is rejected depends on the dialect:
 The macro is off by default because it changes overload resolution. ``double`` becomes implicitly
 convertible to ``fp32mp2``, so a call that resolved to another overload taking a type a ``double``
 also converts to can become ambiguous, and ``x += d`` compiles for a run-time ``double``, as
-``x + d`` does. ``cond ? x : 0.1`` is ambiguous with it, since each operand converts to the
+``x + d`` does. ``x = d``, which compiles without the macro through ``fp64mp2``, is rejected.
+``cond ? x : 0.1`` is ambiguous with it, since each operand converts to the
 other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks whether a ``double``
 converts and then converts one at run time, as ``std::function<fp32mp2(double)>`` does with a
 callable returning ``double``, is told yes and then fails to compile in C++20. Under

@@ -976,8 +976,17 @@ public:
 #endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
   //! @brief Assignment from a scalar, through the wrapped type's own assignment
+  //!
+  //! Under `CCCL_FPMP_IMPLICIT_CONSTANTS` a `double` assigned to a float pair is left to the
+  //! converting constructor above, as in `fpmp2`: the parameter of this operator is not a constant.
   _CCCL_TEMPLATE(class _Tp)
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+  _CCCL_REQUIRES(
+    ::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND(!(::cuda::std::is_same_v<_Tp, double> && __fpmp2_is_fp32_v<_FpType>) )
+      _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)
+#else // ^^^ _CCCL_FPMP_CONSTANT_CASTS == 1 ^^^ / vvv _CCCL_FPMP_CONSTANT_CASTS == 0 vvv
   _CCCL_REQUIRES(::cuda::std::is_arithmetic_v<_Tp> _CCCL_AND ::cuda::std::is_assignable_v<base_type&, _Tp>)
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 0
   _CCCL_HOST_DEVICE_API constexpr fpmp2_stat& operator=(_Tp __v) noexcept
   {
     __stat_v_ = __v;

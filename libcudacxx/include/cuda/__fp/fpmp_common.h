@@ -118,6 +118,7 @@
 //   fp32mp2 a = 0.1;                // accepted
 //   fp32mp2 t[2] = {pi, 1.0 / 3.0}; // accepted, pi being a constexpr double
 //   fp32mp2 b = d;                  // rejected for a run-time double d: write fp32mp2(d)
+// Assignment follows initialization: `a = 0.1;` is accepted and `a = d;` is rejected.
 // The other narrowing conversions (fp64mp2, 64-bit integers, __float128) stay explicit.
 //
 // How strictly a run-time double is rejected depends on the dialect:
@@ -131,8 +132,9 @@
 //     silently and convert through the same two-limb path as the cast.
 //
 // Default is 0, because the macro changes overload resolution: double becomes implicitly
-// convertible to fp32mp2, which can make a call ambiguous that resolved before, and
-// `x += d` compiles, as `x + d` does. It has no effect under CCCL_FPMP_EXPLICIT_CASTS=0,
+// convertible to fp32mp2, which can make a call ambiguous that resolved before,
+// `x += d` compiles, as `x + d` does, and `x = d`, which compiles without the macro
+// through fp64mp2, is rejected. It has no effect under CCCL_FPMP_EXPLICIT_CASTS=0,
 // where every conversion is implicit already.
 #ifndef CCCL_FPMP_IMPLICIT_CONSTANTS
 #  define CCCL_FPMP_IMPLICIT_CONSTANTS 0
