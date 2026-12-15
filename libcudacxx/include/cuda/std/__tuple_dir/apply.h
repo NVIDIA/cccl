@@ -93,7 +93,7 @@ struct __apply_impl<tuple<_Types...>, false, __tuple_indices<_Id...>>
 };
 
 template <class _Fn, class _Tuple>
-using __apply_impl_t _CCCL_NODEBUG = __apply_impl<remove_cvref_t<_Tuple>, is_member_pointer_v<remove_cvref_t<_Fn>>>;
+using __apply_dispatch_t _CCCL_NODEBUG = __apply_impl<remove_cvref_t<_Tuple>, is_member_pointer_v<remove_cvref_t<_Fn>>>;
 
 // tuple_of_iterator_references provides tuple_size and get, but it is not __tuple_like.
 template <class _Fn,
@@ -108,10 +108,10 @@ inline constexpr bool __can_apply<_Fn, _Tuple, true> =
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Fn, class _Tuple>
-_CCCL_API constexpr decltype(auto) apply(_Fn&& __f, _Tuple&& __t)
-  _LIBCUDACXX_NOEXCEPT_RETURN(__apply_impl_t<_Fn, _Tuple>::__call(static_cast<_Fn&&>(__f), static_cast<_Tuple&&>(__t)))
+_CCCL_API constexpr decltype(auto) apply(_Fn&& __f, _Tuple&& __t) _LIBCUDACXX_NOEXCEPT_RETURN(
+  __apply_dispatch_t<_Fn, _Tuple>::__call(static_cast<_Fn&&>(__f), static_cast<_Tuple&&>(__t)))
 
-    _CCCL_EXEC_CHECK_DISABLE
+  _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Tuple, size_t... _Idx>
 _CCCL_API constexpr _Tp __make_from_tuple_impl(_Tuple&& __t, __tuple_indices<_Idx...>) _LIBCUDACXX_NOEXCEPT_RETURN(
   // NOLINTBEGIN(bugprone-use-after-move)
