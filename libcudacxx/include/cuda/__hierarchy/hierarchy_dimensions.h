@@ -31,9 +31,10 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__tuple_dir/apply.h>
 #  include <cuda/std/__tuple_dir/get.h>
-#  include <cuda/std/__tuple_dir/tie.h>
 #  include <cuda/std/__tuple_dir/tuple.h>
 #  include <cuda/std/__tuple_dir/tuple_cat.h>
+#  include <cuda/std/__tuple_dir/tuple_indices.h>
+#  include <cuda/std/__tuple_dir/tuple_leaf.h>
 #  include <cuda/std/__type_traits/conditional.h>
 #  include <cuda/std/__type_traits/fold.h>
 #  include <cuda/std/__type_traits/is_same.h>
@@ -58,119 +59,78 @@ template <typename _LevelFn>
 {
   return {};
 }
-} // namespace __detail
 
-namespace __detail
-{
-template <class... _Levels>
-struct __can_stack_checker
-{
-  template <class... _LevelsShifted>
-  static constexpr bool __can_stack = (__detail::__can_rhs_stack_on_lhs<_LevelsShifted, _Levels> && ...);
-};
+template <class _Unit, class _Level, class...>
+inline constexpr bool __can_stack = __can_rhs_stack_on_lhs<_Unit, _Level>;
 
-template <class _LUnit, class _L1, class... _Levels>
-inline constexpr bool __can_stack =
-  __can_stack_checker<__level_type_of<_L1>,
-                      __level_type_of<_Levels>...>::template __can_stack<__level_type_of<_Levels>..., _LUnit>;
+template <class _Unit, class _Upper, class _Lower, class... _Rest>
+inline constexpr bool __can_stack<_Unit, _Upper, _Lower, _Rest...> =
+  __can_rhs_stack_on_lhs<_Lower, _Upper> && __can_stack<_Unit, _Lower, _Rest...>;
 
-template <::cuda::std::size_t... _Id>
-_CCCL_API constexpr auto __reverse_indices(::cuda::std::index_sequence<_Id...>) noexcept
-{
-  return ::cuda::std::index_sequence<(sizeof...(_Id) - 1 - _Id)...>();
-}
+template <class _Unit, class _Bottom>
+using __hierarchy_unit_t _CCCL_NODEBUG =
+  ::cuda::std::conditional_t<::cuda::std::is_void_v<_Unit>, __default_unit_below<_Bottom>, _Unit>;
 
-template <class _LUnit, bool _Reversed = false>
-struct __make_hierarchy
-{
-  template <class _Levels, ::cuda::std::size_t... _Ids>
-  [[nodiscard]] _CCCL_NODEBUG_API static constexpr auto
-  __apply_reverse(const _Levels& __ls, ::cuda::std::index_sequence<_Ids...>) noexcept
-  {
-    return __make_hierarchy<_LUnit, true>()(::cuda::std::get<_Ids>(__ls)...);
-  }
-
-  template <class... _Levels2>
-  [[nodiscard]] _CCCL_API constexpr auto operator()(const _Levels2&... __ls) const noexcept
-  {
-    using _UnitOrDefault = ::cuda::std::conditional_t<
-      ::cuda::std::is_void_v<_LUnit>,
-      __default_unit_below<::cuda::std::__type_index_c<sizeof...(_Levels2) - 1, __level_type_of<_Levels2>...>>,
-      _LUnit>;
-    if constexpr (__can_stack<_UnitOrDefault, _Levels2...>)
-    {
-      return hierarchy(_UnitOrDefault{}, __ls...);
-    }
-    else if constexpr (!_Reversed)
-    {
-      return __apply_reverse(::cuda::std::tie(__ls...),
-                             ::cuda::__detail::__reverse_indices(::cuda::std::index_sequence_for<_Levels2...>()));
-    }
-    else
-    {
-      static_assert(__can_stack<_UnitOrDefault, _Levels2...>,
-                    "Provided levels can't create a valid hierarchy when "
-                    "stacked in the provided order or reversed");
-      _CCCL_UNREACHABLE();
-    }
-  }
-};
-
-template <class _LUnit>
-[[nodiscard]] _CCCL_API constexpr auto __get_levels_range_end() noexcept
-{
-  return ::cuda::std::make_tuple();
-}
-
-// Find LUnit in Levels... and discard the rest
-// maybe_unused needed for MSVC
-template <class _LUnit, class _LDims, class... _Levels>
+// Reverse the prefix directly to avoid building a tuple of references.
+template <class _Unit, class... _Prefix, class _First, class... _Rest>
 [[nodiscard]] _CCCL_API constexpr auto
-__get_levels_range_end(const _LDims& __lvl, [[maybe_unused]] const _Levels&... __levels) noexcept
+__reverse_hierarchy(const _Prefix&... __prefix, const _First& __first, const _Rest&... __rest) noexcept
 {
-  if constexpr (::cuda::std::is_same_v<_LUnit, __level_type_of<_LDims>>)
+  if constexpr (sizeof...(_Rest) == 0)
   {
-    return ::cuda::std::make_tuple();
+    return hierarchy<_Unit, _First, _Prefix...>{__first, __prefix...};
   }
   else
   {
-    return ::cuda::std::tuple_cat(
-      ::cuda::std::tie(__lvl), ::cuda::__detail::__get_levels_range_end<_LUnit>(__levels...));
+    return ::cuda::__detail::__reverse_hierarchy<_Unit, _First, _Prefix...>(__first, __prefix..., __rest...);
   }
 }
 
-// Find the LTop in Levels... and discard the preceding ones
-template <class _LTop, class _LUnit, class _LTopDims, class... _Levels>
-[[nodiscard]] _CCCL_API constexpr auto
-__get_levels_range_start(const _LTopDims& __ltop, const _Levels&... __levels) noexcept
+template <class _Unit, class _First, class... _Rest>
+[[nodiscard]] _CCCL_API constexpr auto __make_hierarchy(const _First& __first, const _Rest&... __rest) noexcept
 {
-  if constexpr (::cuda::std::is_same_v<_LTop, __level_type_of<_LTopDims>>)
+  static_assert(__is_hierarchy_level_desc_v<_First> && (__is_hierarchy_level_desc_v<_Rest> && ...),
+                "make_hierarchy requires a hierarchy level descriptor for each level");
+
+  using _Bottom _CCCL_NODEBUG =
+    ::cuda::std::__type_index_c<sizeof...(_Rest), __level_type_of<_First>, __level_type_of<_Rest>...>;
+  using _ActualUnit _CCCL_NODEBUG = __hierarchy_unit_t<_Unit, _Bottom>;
+
+  if constexpr (sizeof...(_Rest) == 0 || __can_stack<_ActualUnit, __level_type_of<_First>, __level_type_of<_Rest>...>)
   {
-    return ::cuda::__detail::__get_levels_range_end<_LUnit>(__ltop, __levels...);
+    return hierarchy<_ActualUnit, _First, _Rest...>{__first, __rest...};
   }
   else
   {
-    return ::cuda::__detail::__get_levels_range_start<_LTop, _LUnit>(__levels...);
+    using _ReverseUnit _CCCL_NODEBUG = __hierarchy_unit_t<_Unit, __level_type_of<_First>>;
+    return ::cuda::__detail::__reverse_hierarchy<_ReverseUnit, _First>(__first, __rest...);
   }
 }
 
-// Creates a new hierarchy from Levels... cutting out levels between LTop and
-// LUnit
-template <class _LTop, class _LUnit, class... _Levels>
-[[nodiscard]] _CCCL_API constexpr auto __get_levels_range(const _Levels&... __levels) noexcept
+template <::cuda::std::size_t _Index, class _Desc>
+[[nodiscard]] _CCCL_API constexpr const _Desc&
+__get_desc(const ::cuda::std::__tuple_leaf<_Index, _Desc>& __leaf) noexcept
 {
-  return ::cuda::__detail::__get_levels_range_start<_LTop, _LUnit>(__levels...);
+  return __leaf.__get();
 }
 
-// Returns a tuple of all levels but the first one
-struct __drop_first_level_helper
+template <class _Unit, class... _Levels>
+[[nodiscard]] _CCCL_API constexpr auto __from_levels(const _Levels&... __levels) noexcept
 {
-  template <class _First, class... _Rest>
-  [[nodiscard]] _CCCL_API constexpr auto operator()(const _First&, const _Rest&... __rest) const
-  {
-    return ::cuda::std::make_tuple(__rest...);
-  }
-};
+  return hierarchy<_Unit, _Levels...>{__levels...};
+}
+
+// Join a prefix of one hierarchy and a suffix of another, skipping any overlap.
+template <class _Unit, class _Upper, class _Lower, ::cuda::std::size_t... _Is, ::cuda::std::size_t... _Js>
+[[nodiscard]] _CCCL_API constexpr auto __join_hierarchies(
+  const _Upper& __upper,
+  const _Lower& __lower,
+  ::cuda::std::__tuple_indices<_Is...>,
+  ::cuda::std::__tuple_indices<_Js...>)
+{
+  return ::cuda::__detail::__from_levels<_Unit>(
+    ::cuda::__detail::__get_desc<_Is>(__upper)..., ::cuda::__detail::__get_desc<_Js>(__lower)...);
+}
 } // namespace __detail
 
 // Artificial empty hierarchy to make it possible for the config type to be
@@ -220,43 +180,66 @@ struct __empty_hierarchy
 template <class _BottomUnit, class... _LevelDescs>
 class hierarchy
 {
-  static_assert(__is_hierarchy_level_v<_BottomUnit>);
-  static_assert(__detail::__can_stack<_BottomUnit, typename _LevelDescs::level_type...>);
+  static_assert(__is_hierarchy_level_v<_BottomUnit>, "The bottom unit must be a hierarchy level");
+  static_assert(__detail::__can_stack<_BottomUnit, typename _LevelDescs::level_type...>,
+                "Provided levels can't create a valid hierarchy when stacked in the provided order or reversed");
 
   template <class, class...>
   friend class hierarchy;
 
-  ::cuda::std::tuple<_LevelDescs...> __descs_;
+  using _Indices _CCCL_NODEBUG = ::cuda::std::__make_tuple_indices_t<sizeof...(_LevelDescs)>;
+  using _BottomLevel _CCCL_NODEBUG =
+    ::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, typename _LevelDescs::level_type...>;
 
-  // This being static is a bit of a hack to make extents_type working without
-  // incomplete class member access
-  template <class _Unit, class _Level>
-  [[nodiscard]] _CCCL_API static constexpr auto
-  __levels_range_static(const ::cuda::std::tuple<_LevelDescs...>& __levels) noexcept
+  // Keep the storage layout of cuda::std::tuple without instantiating its converting constructors.
+  ::cuda::std::__tuple_impl<_Indices, _LevelDescs...> __descs_;
+
+  template <::cuda::std::size_t... _Is>
+  [[nodiscard]] _CCCL_API constexpr bool
+  __equal(const hierarchy& __other, ::cuda::std::__tuple_indices<_Is...>) const noexcept
   {
-    static_assert(hierarchy::has_level<_Level>());
-    static_assert(__has_bottom_unit_or_level_v<_Unit, hierarchy<_BottomUnit, _LevelDescs...>>);
-    static_assert(__detail::__legal_unit_for_level<_Unit, _Level>);
-    auto __fn = __detail::__get_levels_range<_Level, _Unit, _LevelDescs...>;
-    return ::cuda::std::apply(__fn, __levels);
+    return ((::cuda::__detail::__get_desc<_Is>(__descs_) == ::cuda::__detail::__get_desc<_Is>(__other.__descs_))
+            && ...);
   }
 
-  // TODO is this useful enough to expose?
-  template <class _Unit, class _Level>
-  [[nodiscard]] _CCCL_API constexpr auto __levels_range() const noexcept
+  template <class _Unit, ::cuda::std::size_t... _Is>
+  [[nodiscard]] _CCCL_API constexpr auto __fragment(::cuda::std::__tuple_indices<_Is...>) const noexcept
   {
-    return __levels_range_static<_Unit, _Level>(__descs_);
+    return ::cuda::__detail::__from_levels<_Unit>(::cuda::__detail::__get_desc<_Is>(__descs_)...);
   }
 
-  template <class _Unit>
-  struct __fragment_helper
+  // A custom level may occur more than once. Start the search at the beginning of the requested range.
+  template <class _Level>
+  [[nodiscard]] _CCCL_API static constexpr ::cuda::std::size_t __find_level(::cuda::std::size_t __first = 0) noexcept
   {
-    template <class... _Selected>
-    [[nodiscard]] _CCCL_API constexpr auto operator()(const _Selected&... __levels) const noexcept
+    constexpr bool __matches[] = {::cuda::std::is_same_v<_Level, typename _LevelDescs::level_type>...};
+
+    while (__first < sizeof...(_LevelDescs) && !__matches[__first])
     {
-      return hierarchy<_Unit, _Selected...>(__levels...);
+      ++__first;
     }
-  };
+    return __first;
+  }
+
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
+  template <class _Desc, ::cuda::std::size_t... _Is>
+  [[nodiscard]] _CCCL_API constexpr auto __add_level(const _Desc& __desc, ::cuda::std::__tuple_indices<_Is...>) const
+  {
+    using _Level _CCCL_NODEBUG = __level_type_of<_Desc>;
+
+    if constexpr (__detail::__can_rhs_stack_on_lhs<top_level_type, _Level>)
+    {
+      return hierarchy<_BottomUnit, _Desc, _LevelDescs...>{__desc, ::cuda::__detail::__get_desc<_Is>(__descs_)...};
+    }
+    else
+    {
+      static_assert(__detail::__can_rhs_stack_on_lhs<_Level, _BottomLevel>,
+                    "Not supported order of levels in hierarchy");
+      return hierarchy<__detail::__default_unit_below<_Level>, _LevelDescs..., _Desc>{
+        ::cuda::__detail::__get_desc<_Is>(__descs_)..., __desc};
+    }
+  }
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 public:
   template <class _Level>
@@ -276,33 +259,33 @@ public:
   }
 
   _CCCL_API constexpr hierarchy(const _LevelDescs&... __lds) noexcept
-      : __descs_(__lds...)
+      : __descs_(::cuda::std::__tuple_variadic_constructor_tag{}, __lds...)
   {}
 
   _CCCL_TEMPLATE(class _BottomUnit2 = _BottomUnit)
   _CCCL_REQUIRES((!::cuda::std::is_void_v<_BottomUnit2>) )
   _CCCL_API constexpr hierarchy(const _BottomUnit2&, const _LevelDescs&... __lds) noexcept
-      : __descs_(__lds...)
+      : __descs_(::cuda::std::__tuple_variadic_constructor_tag{}, __lds...)
   {}
 
   _CCCL_API constexpr hierarchy(const ::cuda::std::tuple<_LevelDescs...>& __lds) noexcept
-      : __descs_(__lds)
+      : __descs_(__lds.__base())
   {}
 
   _CCCL_TEMPLATE(class _BottomUnit2 = _BottomUnit)
   _CCCL_REQUIRES((!::cuda::std::is_void_v<_BottomUnit2>) )
   _CCCL_API constexpr hierarchy(const _BottomUnit2&, const ::cuda::std::tuple<_LevelDescs...>& __lds) noexcept
-      : __descs_(__lds)
+      : __descs_(__lds.__base())
   {}
 
   [[nodiscard]] _CCCL_API friend constexpr bool operator==(const hierarchy& __lhs, const hierarchy& __rhs) noexcept
   {
-    return __lhs.__descs_ == __rhs.__descs_;
+    return __lhs.__equal(__rhs, _Indices{});
   }
 
   [[nodiscard]] _CCCL_API friend constexpr bool operator!=(const hierarchy& __lhs, const hierarchy& __rhs) noexcept
   {
-    return __lhs.__descs_ != __rhs.__descs_;
+    return !__lhs.__equal(__rhs, _Indices{});
   }
 
   /**
@@ -334,11 +317,17 @@ public:
   template <typename _Unit, typename _Level>
   _CCCL_API constexpr auto fragment(const _Unit& = _Unit(), const _Level& = _Level()) const noexcept
   {
-    auto __selected = __levels_range<_Unit, _Level>();
-    // TODO fragment can't do constexpr queries because we use references here,
-    // can we create copies of the levels in some cases and move to the
-    // constructor?
-    return ::cuda::std::apply(__fragment_helper<_Unit>(), __selected);
+    static_assert(hierarchy::has_level<_Level>(), "The hierarchy must contain the fragment's top level");
+    static_assert(__has_bottom_unit_or_level_v<_Unit, hierarchy>,
+                  "The fragment's unit must be a level in the hierarchy or its bottom unit");
+    static_assert(__detail::__legal_unit_for_level<_Unit, _Level>,
+                  "The fragment's unit must be valid below its top level");
+
+    constexpr auto __first = __find_level<_Level>();
+    constexpr auto __last  = __find_level<_Unit>(__first);
+    static_assert(__first < __last, "A hierarchy fragment must contain at least one level");
+
+    return __fragment<_Unit>(::cuda::std::__make_tuple_indices_t<__last, __first>{});
   }
 
   /**
@@ -368,8 +357,8 @@ public:
   template <typename _Level>
   [[nodiscard]] _CCCL_API constexpr const level_desc_type<_Level>& level(const _Level&) const noexcept
   {
-    static_assert(hierarchy::has_level<_Level>());
-    return ::cuda::std::get<__level_idx<_Level>>(__descs_);
+    static_assert(hierarchy::has_level<_Level>(), "The hierarchy must contain the requested level");
+    return ::cuda::__detail::__get_desc<__level_idx<_Level>>(__descs_);
   }
 
   //! @brief Returns a new hierarchy with combined levels of this and the other
@@ -387,47 +376,49 @@ public:
   template <class _OtherUnit, class... _OtherLevels>
   [[nodiscard]] _CCCL_API constexpr auto combine(const hierarchy<_OtherUnit, _OtherLevels...>& __other) const
   {
-    using _BottomLevel    = __level_type_of<::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, _LevelDescs...>>;
-    using _OtherHierarchy = hierarchy<_OtherUnit, _OtherLevels...>;
-    using _OtherTopLevel  = typename _OtherHierarchy::top_level_type;
-    using _OtherBottomLevel =
-      __level_type_of<::cuda::std::__type_index_c<sizeof...(_OtherLevels) - 1, _OtherLevels...>>;
+    using _OtherHierarchy _CCCL_NODEBUG   = hierarchy<_OtherUnit, _OtherLevels...>;
+    using _OtherTopLevel _CCCL_NODEBUG    = typename _OtherHierarchy::top_level_type;
+    using _OtherBottomLevel _CCCL_NODEBUG = typename _OtherHierarchy::_BottomLevel;
+
     if constexpr (__detail::__can_rhs_stack_on_lhs<_OtherTopLevel, _BottomLevel>)
     {
-      // Easily stackable case, example this is (grid), other is (cluster,
-      // block)
-      return ::cuda::std::apply(__fragment_helper<_OtherUnit>(), ::cuda::std::tuple_cat(__descs_, __other.__descs_));
+      // The other hierarchy starts immediately below this one.
+      return ::cuda::__detail::__join_hierarchies<_OtherUnit>(
+        __descs_, __other.__descs_, _Indices{}, typename _OtherHierarchy::_Indices{});
     }
     else if constexpr (_OtherHierarchy::template has_level<_BottomLevel>()
                        && (!_OtherHierarchy::template has_level<top_level_type>()
                            || ::cuda::std::is_same_v<top_level_type, _OtherTopLevel>) )
     {
-      // Overlap with this on the top, e.g. this is (grid, cluster), other is
-      // (cluster, block), can fully overlap Do we have some CCCL tuple utils
-      // that can select all but the first?
-      auto __to_add_with_one_too_many = __other.template __levels_range<_OtherUnit, _BottomLevel>();
-      auto __to_add = ::cuda::std::apply(::cuda::__detail::__drop_first_level_helper{}, __to_add_with_one_too_many);
-      return ::cuda::std::apply(__fragment_helper<_OtherUnit>(), ::cuda::std::tuple_cat(__descs_, __to_add));
+      // Keep this hierarchy and append the other levels below the overlap.
+      static_assert(__detail::__legal_unit_for_level<_OtherUnit, _BottomLevel>,
+                    "The other hierarchy's bottom unit must be valid below this hierarchy's lowest level");
+
+      constexpr auto __offset = _OtherHierarchy::template __find_level<_BottomLevel>() + 1;
+      return ::cuda::__detail::__join_hierarchies<_OtherUnit>(
+        __descs_,
+        __other.__descs_,
+        _Indices{},
+        ::cuda::std::__make_tuple_indices_t<sizeof...(_OtherLevels), __offset>{});
+    }
+    else if constexpr (__detail::__can_rhs_stack_on_lhs<top_level_type, _OtherBottomLevel>)
+    {
+      return ::cuda::__detail::__join_hierarchies<_BottomUnit>(
+        __other.__descs_, __descs_, typename _OtherHierarchy::_Indices{}, _Indices{});
     }
     else
     {
-      if constexpr (__detail::__can_rhs_stack_on_lhs<top_level_type, _OtherBottomLevel>)
-      {
-        // Easily stackable case again, just reversed
-        return ::cuda::std::apply(__fragment_helper<_BottomUnit>(), ::cuda::std::tuple_cat(__other.__descs_, __descs_));
-      }
-      else
-      {
-        // Overlap with this on the bottom, e.g. this is (cluster, block), other
-        // is (grid, cluster), can fully overlap
-        static_assert(hierarchy::has_level<_OtherBottomLevel>()
-                        && (!_OtherHierarchy::template has_level<_BottomLevel>()
-                            || ::cuda::std::is_same_v<_BottomLevel, _OtherBottomLevel>),
-                      "Can't combine the hierarchies");
+      // Prepend only the other levels above the overlap.
+      static_assert(hierarchy::has_level<_OtherBottomLevel>()
+                      && (!_OtherHierarchy::template has_level<_BottomLevel>()
+                          || ::cuda::std::is_same_v<_BottomLevel, _OtherBottomLevel>),
+                    "Can't combine the hierarchies");
+      static_assert(__detail::__legal_unit_for_level<top_level_type, _OtherTopLevel>,
+                    "This hierarchy's top level must be valid below the other hierarchy's top level");
 
-        auto __to_add = __other.template __levels_range<top_level_type, _OtherTopLevel>();
-        return ::cuda::std::apply(__fragment_helper<_BottomUnit>(), ::cuda::std::tuple_cat(__to_add, __descs_));
-      }
+      constexpr auto __count = _OtherHierarchy::template __find_level<top_level_type>();
+      return ::cuda::__detail::__join_hierarchies<_BottomUnit>(
+        __other.__descs_, __descs_, ::cuda::std::__make_tuple_indices_t<__count>{}, _Indices{});
     }
   }
 
@@ -499,7 +490,8 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES hierarchy(const _BottomUnit&, const ::cuda::std
 template <class _LUnit = void, class _L1, class... _LevelDescs>
 _CCCL_API constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
 {
-  return __detail::__make_hierarchy<_LUnit>()(::cuda::__detail::__as_level(__l1), ::cuda::__detail::__as_level(__ls)...);
+  return ::cuda::__detail::__make_hierarchy<_LUnit>(
+    ::cuda::__detail::__as_level(__l1), ::cuda::__detail::__as_level(__ls)...);
 }
 
 /**
@@ -529,24 +521,8 @@ _CCCL_API constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
 template <class _NewLevel, class _Unit, class... _LevelDescs>
 _CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs...>& __hierarchy, _NewLevel __lnew)
 {
-  auto __new_level     = ::cuda::__detail::__as_level(__lnew);
-  using __added_level  = decltype(__new_level);
-  using __top_level    = __level_type_of<::cuda::std::__type_index_c<0, _LevelDescs...>>;
-  using __bottom_level = __level_type_of<::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, _LevelDescs...>>;
-
-  if constexpr (__detail::__can_rhs_stack_on_lhs<__top_level, __level_type_of<__added_level>>)
-  {
-    return hierarchy<_Unit, __added_level, _LevelDescs...>(
-      ::cuda::std::tuple_cat(::cuda::std::make_tuple(__new_level), __hierarchy.__descs_));
-  }
-  else
-  {
-    static_assert(__detail::__can_rhs_stack_on_lhs<__level_type_of<__added_level>, __bottom_level>,
-                  "Not supported order of levels in hierarchy");
-    using __new_unit = __detail::__default_unit_below<__level_type_of<__added_level>>;
-    return hierarchy<__new_unit, _LevelDescs..., __added_level>(
-      ::cuda::std::tuple_cat(__hierarchy.__descs_, ::cuda::std::make_tuple(__new_level)));
-  }
+  return __hierarchy.__add_level(
+    ::cuda::__detail::__as_level(__lnew), typename hierarchy<_Unit, _LevelDescs...>::_Indices{});
 }
 #  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
