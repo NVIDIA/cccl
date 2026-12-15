@@ -78,7 +78,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if !defined(_CCCL_NO_TYPEID) && !defined(_CCCL_USE_TYPEID_FALLBACK)
 
 #  define _CCCL_TYPEID _CCCL_STD_TYPEID
-using type_info                      = ::std::type_info;
+using ::std::type_info;
 using __type_info_ptr _CCCL_NODEBUG  = type_info const*;
 using __type_info_ref _CCCL_NODEBUG  = type_info const&;
 using __type_info_ref_ _CCCL_NODEBUG = type_info const&;
