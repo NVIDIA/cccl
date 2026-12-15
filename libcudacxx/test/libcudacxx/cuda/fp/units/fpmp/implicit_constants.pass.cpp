@@ -66,7 +66,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_traits()
   static_assert(::cuda::std::is_convertible_v<float, ffloat>);
   static_assert(::cuda::std::is_convertible_v<int, ffloat>);
 
-  // A double is convertible, so the compound operators take it, as the binary ones do.
+  // The compound operators take a double, as the binary ones do, with the macro or without.
   static_assert(has_plus_equal_v<ffloat, double>);
   return true;
 }

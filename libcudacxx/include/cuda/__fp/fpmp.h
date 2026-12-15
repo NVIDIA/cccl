@@ -226,7 +226,6 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
-#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
@@ -1059,33 +1058,33 @@ public:
     return *this;
   }
 
-  // Compound assignment with a wide scalar, so that a constant that fits one limb reaches the
-  // single-limb kernels through the mixed operators instead of being converted to a pair for
-  // operator+=(const fpmp2&). Constrained to the scalars the pair converts from implicitly, so
-  // these accept nothing that operator rejects.
+  // Compound assignment with a wide scalar: the binary operator followed by an assignment, so
+  // that `x += c` compiles exactly where `x + c` does and gives its value. A constant that fits
+  // one limb reaches the single-limb kernels through the mixed operators; any other value is
+  // converted to a pair with both limbs there, as the cast converts it.
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, fpmp2>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator+=(const _Tp __c) noexcept
   {
     *this = *this + __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, fpmp2>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator-=(const _Tp __c) noexcept
   {
     *this = *this - __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, fpmp2>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator*=(const _Tp __c) noexcept
   {
     *this = *this * __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> _CCCL_AND ::cuda::std::is_convertible_v<_Tp, fpmp2>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator/=(const _Tp __c) noexcept
   {
     *this = *this / __c;

@@ -49,7 +49,7 @@ TEST_HOST_DEVICE_FUNC void test(double d)
   assert(same(table[1], base_t(0.7)));
   assert(same(by_value(0.3), base_t(0.3)));
 
-  // The compound operators forward to the wrapped type's, which take a double now.
+  // The compound operators forward to the wrapped type's, which take a double.
   b += 0.3;
   s += 0.3;
   assert(same(b, s));

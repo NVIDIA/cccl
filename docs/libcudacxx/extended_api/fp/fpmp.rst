@@ -365,12 +365,11 @@ on x86. This second spelling requires GCC 13, the first release to accept the to
 offers no distinct type — it either rejects the token or aliases it to ``long double`` — so there
 the ``__fpmp_fp128`` conversions are the only ones.
 
-The same rule reaches the compound forms: ``+=``, ``-=``, ``*=`` and ``/=`` have overloads taking
-a scalar that one limb holds exactly, and they are constrained the same way. ``acc += 1.5f`` on an
-``fp32mp2`` takes the single-limb path, and so does ``acc += 2``: an integer the pair converts
-from implicitly is accepted, and this constant fits one limb. ``acc += 1.5`` is rejected, because
-a ``double`` generally needs both limbs; under ``CCCL_FPMP_EXPLICIT_CASTS=0`` it compiles and
-takes the single-limb path, since a ``float`` holds the value of the constant ``1.5`` exactly.
+The compound forms follow the binary operators: ``acc += c``, ``-=``, ``*=`` and ``/=`` compile
+wherever ``acc + c`` and the others do, and give the same value. ``acc += 1.5f`` on an ``fp32mp2``
+takes the single-limb path, and so do ``acc += 2`` and ``acc += 1.5`` where the compiler sees the
+constant, since a ``float`` holds both exactly. A ``double`` known only at run time, as in
+``acc += d``, is converted to the pair with both limbs first, as in ``acc + d``.
 
 Setting ``CCCL_FPMP_EXPLICIT_CASTS=0`` restores the fully implicit model, which is worth
 considering when ``fpmp2`` is being dropped into a large existing ``double`` codebase and the edit
@@ -391,7 +390,6 @@ they are:
    fp32mp2 t[2] = {pi, 1.0 / 3.0};  // accepted: constant expressions
    fp32mp2 f(fp32mp2 x);
    fp32mp2 b = f(0.5);              // accepted: an argument is copy-initialized too
-   a += 0.1;                        // accepted, as a + 0.1 always was
    a = 0.1;                         // accepted: assignment follows initialization
 
    fp32mp2 c = d;                   // rejected for a run-time double d
@@ -428,10 +426,9 @@ depends on the dialect:
 
 The macro is off by default because it changes overload resolution. ``double`` becomes implicitly
 convertible to ``fp32mp2``, so a call that resolved to another overload taking a type a ``double``
-also converts to can become ambiguous, and ``x += d`` compiles for a run-time ``double``, as
-``x + d`` does. ``x = d``, which compiles without the macro through ``fp64mp2``, is rejected.
-``cond ? x : 0.1`` is ambiguous with it, since each operand converts to the
-other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks whether a ``double``
+also converts to can become ambiguous. ``x = d``, which compiles without the macro through
+``fp64mp2``, is rejected. ``cond ? x : 0.1`` is ambiguous with it, since each operand converts to
+the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks whether a ``double``
 converts and then converts one at run time, as ``std::function<fp32mp2(double)>`` does with a
 callable returning ``double``, is told yes and then fails to compile in C++20. Under
 ``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
