@@ -82,6 +82,18 @@ struct urng_traits
     return uniform_random_number_generator_max<UniformRandomNumberGenerator>();
   }
 };
+
+//! Presents an engine with static min/max members as a standard uniform random bit generator.
+template <typename UniformRandomNumberGenerator>
+struct urbg_adaptor : urng_traits<UniformRandomNumberGenerator>
+{
+  UniformRandomNumberGenerator& urng;
+
+  _CCCL_HOST_DEVICE_API typename UniformRandomNumberGenerator::result_type operator()()
+  {
+    return urng();
+  }
+};
 } // namespace random::detail
 
 THRUST_NAMESPACE_END

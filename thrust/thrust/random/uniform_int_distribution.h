@@ -16,10 +16,9 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
-#include <thrust/random/detail/random_core_access.h>
 
-#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__random/uniform_int_distribution.h>
 #include <cuda/std/__utility/pair.h>
 
 THRUST_NAMESPACE_BEGIN
@@ -78,22 +77,15 @@ namespace random
  *  \endcode
  */
 template <typename IntType = int>
-class uniform_int_distribution
+class uniform_int_distribution : public ::cuda::std::uniform_int_distribution<IntType>
 {
+  using base_type = ::cuda::std::uniform_int_distribution<IntType>;
+
 public:
-  // types
-
-  /*! \typedef result_type
-   *  \brief The type of the integer produced by this \p uniform_int_distribution.
-   */
-  using result_type = IntType;
-
   /*! \typedef param_type
    *  \brief The type of the object encapsulating this \p uniform_int_distribution's parameters.
    */
   using param_type = ::cuda::std::pair<IntType, IntType>;
-
-  // constructors and reset functions
 
   /*! This constructor creates a new \p uniform_int_distribution from two values defining the
    *  range of the distribution.
@@ -112,19 +104,13 @@ public:
    */
   _CCCL_HOST_DEVICE_API explicit uniform_int_distribution(const param_type& parm);
 
-  /*! This does nothing.  It is included to conform to the requirements of the RandomDistribution concept.
-   */
-  _CCCL_HOST_DEVICE_API void reset();
-
-  // generating functions
-
   /*! This method produces a new uniform random integer drawn from this \p uniform_int_distribution's
    *  range using a \p UniformRandomNumberGenerator as a source of randomness.
    *
    *  \param urng The \p UniformRandomNumberGenerator to use as a source of randomness.
    */
   template <typename UniformRandomNumberGenerator>
-  _CCCL_HOST_DEVICE_API result_type operator()(UniformRandomNumberGenerator& urng);
+  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng);
 
   /*! This method produces a new uniform random integer as if by creating a new \p uniform_int_distribution
    *  from the given \p param_type object, and calling its <tt>operator()</tt> method with the given
@@ -135,23 +121,7 @@ public:
    *              to draw from.
    */
   template <typename UniformRandomNumberGenerator>
-  _CCCL_HOST_DEVICE_API result_type operator()(UniformRandomNumberGenerator& urng, const param_type& parm);
-
-  // property functions
-
-  /*! This method returns the value of the parameter with which this \p uniform_int_distribution
-   *  was constructed.
-   *
-   *  \return The lower bound of this \p uniform_int_distribution's range.
-   */
-  _CCCL_HOST_DEVICE_API result_type a() const;
-
-  /*! This method returns the value of the parameter with which this \p uniform_int_distribution
-   *  was constructed.
-   *
-   *  \return The upper bound of this \p uniform_int_distribution's range.
-   */
-  _CCCL_HOST_DEVICE_API result_type b() const;
+  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng, const param_type& parm);
 
   /*! This method returns a \p param_type object encapsulating the parameters with which this
    *  \p uniform_int_distribution was constructed.
@@ -166,73 +136,7 @@ public:
    *  \param parm A \p param_type object encapsulating the new range of this \p uniform_int_distribution.
    */
   _CCCL_HOST_DEVICE_API void param(const param_type& parm);
-
-  /*! This method returns the smallest integer this \p uniform_int_distribution can potentially produce.
-   *
-   *  \return The lower bound of this \p uniform_int_distribution's range.
-   */
-  _CCCL_HOST_DEVICE_API result_type min THRUST_PREVENT_MACRO_SUBSTITUTION() const;
-
-  /*! This method returns the largest integer this \p uniform_int_distribution can potentially produce.
-   *
-   *  \return The upper bound of this \p uniform_int_distribution's range.
-   */
-  _CCCL_HOST_DEVICE_API result_type max THRUST_PREVENT_MACRO_SUBSTITUTION() const;
-
-  /*! \cond
-   */
-
-private:
-  param_type m_param;
-
-  friend struct thrust::random::detail::random_core_access;
-
-  _CCCL_HOST_DEVICE_API bool equal(const uniform_int_distribution& rhs) const;
-
-  template <typename CharT, typename Traits>
-  std::basic_ostream<CharT, Traits>& stream_out(std::basic_ostream<CharT, Traits>& os) const;
-
-  template <typename CharT, typename Traits>
-  std::basic_istream<CharT, Traits>& stream_in(std::basic_istream<CharT, Traits>& is);
-  /*! \endcond
-   */
 }; // end uniform_int_distribution
-
-/*! This function checks two \p uniform_int_distributions for equality.
- *  \param lhs The first \p uniform_int_distribution to test.
- *  \param rhs The second \p uniform_int_distribution to test.
- *  \return \c true if \p lhs is equal to \p rhs; \c false, otherwise.
- */
-template <typename IntType>
-_CCCL_HOST_DEVICE_API bool
-operator==(const uniform_int_distribution<IntType>& lhs, const uniform_int_distribution<IntType>& rhs);
-
-/*! This function checks two \p uniform_int_distributions for inequality.
- *  \param lhs The first \p uniform_int_distribution to test.
- *  \param rhs The second \p uniform_int_distribution to test.
- *  \return \c true if \p lhs is not equal to \p rhs; \c false, otherwise.
- */
-template <typename IntType>
-_CCCL_HOST_DEVICE_API bool
-operator!=(const uniform_int_distribution<IntType>& lhs, const uniform_int_distribution<IntType>& rhs);
-
-/*! This function streams a uniform_int_distribution to a \p std::basic_ostream.
- *  \param os The \p basic_ostream to stream out to.
- *  \param d The \p uniform_int_distribution to stream out.
- *  \return \p os
- */
-template <typename IntType, typename CharT, typename Traits>
-_CCCL_HOST_API std::basic_ostream<CharT, Traits>&
-operator<<(std::basic_ostream<CharT, Traits>& os, const uniform_int_distribution<IntType>& d);
-
-/*! This function streams a uniform_int_distribution in from a std::basic_istream.
- *  \param is The \p basic_istream to stream from.
- *  \param d The \p uniform_int_distribution to stream in.
- *  \return \p is
- */
-template <typename IntType, typename CharT, typename Traits>
-_CCCL_HOST_API std::basic_istream<CharT, Traits>&
-operator>>(std::basic_istream<CharT, Traits>& is, uniform_int_distribution<IntType>& d);
 
 /*! \} // end random_number_distributions
  */
