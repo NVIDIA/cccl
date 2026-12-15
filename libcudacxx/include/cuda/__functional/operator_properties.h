@@ -23,14 +23,19 @@
 
 #include <cuda/__functional/maximum.h>
 #include <cuda/__functional/minimum.h>
+#include <cuda/__fwd/complex.h>
 #include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/std/__floating_point/arithmetic.h>
 #include <cuda/std/__floating_point/constants.h>
+#include <cuda/std/__floating_point/nvfp16.h>
+#include <cuda/std/__floating_point/traits.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__fwd/complex.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_extended_floating_point.h>
+#include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_cv.h>
@@ -38,6 +43,30 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
+
+// Only cuda::complex supports integer components.
+template <class _Tp>
+inline constexpr bool __is_integer_complex_v = false;
+
+template <class _Tp>
+inline constexpr bool __is_integer_complex_v<complex<_Tp>> = ::cuda::std::__cccl_is_integer_v<_Tp>;
+
+template <class _Tp>
+inline constexpr bool __is_arithmetic_complex_v = false;
+
+template <class _Tp>
+inline constexpr bool __is_arithmetic_complex_v<complex<_Tp>> =
+  __is_integer_complex_v<complex<_Tp>> || ::cuda::std::__cccl_is_floating_point_v<_Tp>
+  || ::cuda::std::__is_ext_compiler_fp_v<_Tp>;
+
+template <class _Tp>
+inline constexpr bool __is_arithmetic_complex_v<::cuda::std::complex<_Tp>> =
+  ::cuda::std::__cccl_is_floating_point_v<_Tp> || ::cuda::std::__is_nvfp16_v<_Tp>;
+
+#if _CCCL_HAS_HOST_STD_LIB()
+template <class _Tp>
+inline constexpr bool __is_arithmetic_complex_v<::std::complex<_Tp>> = ::cuda::std::__cccl_is_floating_point_v<_Tp>;
+#endif // _CCCL_HAS_HOST_STD_LIB()
 
 /***********************************************************************************************************************
  * Associativity
@@ -57,6 +86,10 @@ inline constexpr bool
   __is_associative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::is_floating_point_v<_Tp>>> = false;
 
 template <class _Tp>
+inline constexpr bool
+  __is_associative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<__is_integer_complex_v<_Tp>>> = true;
+
+template <class _Tp>
 inline constexpr bool __is_associative_v<::cuda::std::plus<>, _Tp> =
   __is_associative_v<::cuda::std::plus<_Tp>, _Tp, void>;
 
@@ -69,6 +102,10 @@ template <class _Tp>
 inline constexpr bool
   __is_associative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::is_floating_point_v<_Tp>>> =
     false;
+
+template <class _Tp>
+inline constexpr bool
+  __is_associative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<__is_integer_complex_v<_Tp>>> = true;
 
 template <class _Tp>
 inline constexpr bool __is_associative_v<::cuda::std::multiplies<>, _Tp> =
@@ -197,6 +234,10 @@ inline constexpr bool
   __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::is_floating_point_v<_Tp>>> = true;
 
 template <class _Tp>
+inline constexpr bool
+  __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, ::cuda::std::enable_if_t<__is_arithmetic_complex_v<_Tp>>> = true;
+
+template <class _Tp>
 inline constexpr bool __is_commutative_v<::cuda::std::plus<>, _Tp> =
   __is_commutative_v<::cuda::std::plus<_Tp>, _Tp, void>;
 
@@ -208,6 +249,11 @@ inline constexpr bool
 template <class _Tp>
 inline constexpr bool
   __is_commutative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<::cuda::is_floating_point_v<_Tp>>> =
+    true;
+
+template <class _Tp>
+inline constexpr bool
+  __is_commutative_v<::cuda::std::multiplies<_Tp>, _Tp, ::cuda::std::enable_if_t<__is_arithmetic_complex_v<_Tp>>> =
     true;
 
 template <class _Tp>
@@ -492,6 +538,11 @@ template <class _Op, class _Tp>
     {
       return ::cuda::std::__fp_neg(_Up{}); // -0.0 to preserve negative zero: -0.0 + (-0.0) = -0.0
     }
+    else if constexpr (__is_arithmetic_complex_v<_Up> && __is_cuda_std_plus_v<_Op, _Up>)
+    {
+      const auto __zero = ::cuda::identity_element<::cuda::std::plus<>, typename _Up::value_type>();
+      return _Up{__zero, __zero};
+    }
     else
     {
       return __no_identity_element{};
@@ -507,6 +558,10 @@ template <class _Op, class _Tp>
     else if constexpr (::cuda::std::__is_extended_floating_point_v<_Up>)
     {
       return ::cuda::std::__fp_one<_Up>();
+    }
+    else if constexpr (__is_arithmetic_complex_v<_Up> && __is_cuda_std_multiplies_v<_Op, _Up>)
+    {
+      return _Up{::cuda::identity_element<::cuda::std::multiplies<>, typename _Up::value_type>()};
     }
     else
     {
@@ -618,7 +673,8 @@ template <class _Op, class _Tp>
   {
     // Multiplication has no absorbing element for floating-point due to NaN, infinity,
     // and -1.0 * +0.0 = -0.0 (!= +0.0).
-    if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>)
+    if constexpr (::cuda::std::__cccl_is_integer_v<_Up> || ::cuda::std::is_same_v<_Up, char>
+                  || (__is_integer_complex_v<_Up> && __is_cuda_std_multiplies_v<_Op, _Up>) )
     {
       return _Up{};
     }
