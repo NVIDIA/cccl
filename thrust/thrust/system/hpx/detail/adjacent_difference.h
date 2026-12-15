@@ -17,7 +17,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/system/detail/generic/adjacent_difference.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>

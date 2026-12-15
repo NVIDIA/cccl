@@ -17,7 +17,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/system/detail/generic/logical.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -31,6 +30,11 @@ template <typename ExecutionPolicy, typename InputIterator, typename Predicate>
 bool all_of(
   execution_policy<ExecutionPolicy>& exec [[maybe_unused]], InputIterator first, InputIterator last, Predicate pred)
 {
+  if (first == last)
+  {
+    return true;
+  }
+
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
@@ -51,6 +55,11 @@ template <typename ExecutionPolicy, typename InputIterator, typename Predicate>
 bool any_of(
   execution_policy<ExecutionPolicy>& exec [[maybe_unused]], InputIterator first, InputIterator last, Predicate pred)
 {
+  if (first == last)
+  {
+    return false;
+  }
+
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
@@ -71,6 +80,11 @@ template <typename ExecutionPolicy, typename InputIterator, typename Predicate>
 bool none_of(
   execution_policy<ExecutionPolicy>& exec [[maybe_unused]], InputIterator first, InputIterator last, Predicate pred)
 {
+  if (first == last)
+  {
+    return true;
+  }
+
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)

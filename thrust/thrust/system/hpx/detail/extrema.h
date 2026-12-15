@@ -18,7 +18,6 @@
 #endif // no system header
 
 #include <thrust/iterator/iterator_traits.h>
-#include <thrust/system/detail/generic/extrema.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
