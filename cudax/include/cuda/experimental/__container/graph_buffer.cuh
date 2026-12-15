@@ -28,6 +28,8 @@
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/__type_traits/is_trivially_copyable.h>
 #  include <cuda/__utility/no_init.h>
+#  include <cuda/std/__cstring/memcpy.h>
+#  include <cuda/std/__new/allocate.h>
 #  include <cuda/std/__utility/exchange.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/cstddef>
@@ -35,11 +37,14 @@
 #  include <cuda/std/initializer_list>
 #  include <cuda/std/span>
 
+#  include <cuda/experimental/__driver/driver_api.cuh>
 #  include <cuda/experimental/__graph/copy_bytes.cuh>
 #  include <cuda/experimental/__graph/fill_bytes.cuh>
 #  include <cuda/experimental/__graph/graph_memory_resource.cuh>
 #  include <cuda/experimental/__graph/graph_node_ref.cuh>
 #  include <cuda/experimental/__graph/path_builder.cuh>
+
+#  include <cuda.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -86,6 +91,26 @@ private:
   [[nodiscard]] _CCCL_HOST_API pointer __get_data() const noexcept
   {
     return __buf_;
+  }
+
+  _CCCL_HOST_API static void CUDA_CB __delete_host_copy(void* __copy)
+  {
+    ::cuda::std::__cccl_deallocate_unsized(__copy, alignof(_Tp));
+  }
+
+  //! @brief Copies \p __ilist into storage that the graph owns, because the graph reads the elements when it runs.
+  [[nodiscard]] _CCCL_HOST_API static ::cuda::std::span<const _Tp>
+  __retain_host_copy(path_builder& __pb, ::cuda::std::initializer_list<_Tp> __ilist)
+  {
+    if (__ilist.size() == 0)
+    {
+      return {};
+    }
+    const auto __bytes = __ilist.size() * sizeof(_Tp);
+    void* __copy       = ::cuda::std::__cccl_allocate(__bytes, alignof(_Tp));
+    ::cuda::std::memcpy(__copy, __ilist.begin(), __bytes);
+    ::cuda::experimental::__driver::__graphRetainUserObject(__pb.get_native_graph_handle(), __copy, __delete_host_copy);
+    return {static_cast<const _Tp*>(__copy), __ilist.size()};
   }
 
   //! @brief Causes the buffer to be treated as a span when passed to cudax::launch.
@@ -149,7 +174,7 @@ public:
 
   //! @brief Allocates storage and copies from an initializer list.
   _CCCL_HOST_API graph_buffer(path_builder& __pb, graph_memory_resource __mr, ::cuda::std::initializer_list<_Tp> __ilist)
-      : graph_buffer(__pb, ::cuda::std::move(__mr), ::cuda::std::span<const _Tp>{__ilist.begin(), __ilist.size()})
+      : graph_buffer(__pb, ::cuda::std::move(__mr), __retain_host_copy(__pb, __ilist))
   {}
 
   graph_buffer(const graph_buffer&)            = delete;
@@ -308,6 +333,14 @@ template <class _Tp>
 make_buffer(path_builder& __pb, graph_memory_resource __mr, ::cuda::std::span<const _Tp> __src)
 {
   return graph_buffer<_Tp>{__pb, ::cuda::std::move(__mr), __src};
+}
+
+//! @brief Create a graph_buffer from an initializer list.
+template <class _Tp>
+[[nodiscard]] _CCCL_HOST_API graph_buffer<_Tp>
+make_buffer(path_builder& __pb, graph_memory_resource __mr, ::cuda::std::initializer_list<_Tp> __ilist)
+{
+  return graph_buffer<_Tp>{__pb, ::cuda::std::move(__mr), __ilist};
 }
 } // namespace cuda::experimental
 
