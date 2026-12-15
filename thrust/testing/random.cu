@@ -748,15 +748,14 @@ TEST_CASE("TestUniformIntDistributionSaveRestore", "[random]")
   test_distribution_save_restore<uint_dist>();
 }
 
-// Regression test for https://github.com/NVIDIA/cccl/issues/758: wide ranges used to leave the low bits zero.
-template <typename T>
+template <typename T, typename Engine>
 void test_uniform_int_distribution_full_range_bits()
 {
   using U            = ::cuda::std::make_unsigned_t<T>;
   constexpr int bits = ::cuda::std::numeric_limits<U>::digits;
   constexpr int n    = 4096;
 
-  cuda::std::philox4x32 rng;
+  Engine rng;
   thrust::uniform_int_distribution<T> dist(
     (::cuda::std::numeric_limits<T>::min)(), (::cuda::std::numeric_limits<T>::max)());
 
@@ -787,11 +786,21 @@ void test_uniform_int_distribution_full_range_bits()
   }
 }
 
+template <typename Engine>
+void test_uniform_int_distribution_full_range_bits_with_engine()
+{
+  test_uniform_int_distribution_full_range_bits<std::uint64_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::int64_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::uint32_t, Engine>();
+}
+
 TEST_CASE("TestUniformIntDistributionFullRangeBits", "[random]")
 {
-  test_uniform_int_distribution_full_range_bits<std::uint64_t>();
-  test_uniform_int_distribution_full_range_bits<std::int64_t>();
-  test_uniform_int_distribution_full_range_bits<std::uint32_t>();
+  // Covers engines narrower than the result type.
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::minstd_rand>();
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux24>();
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux48>();
+  test_uniform_int_distribution_full_range_bits_with_engine<cuda::std::philox4x32>();
 }
 
 TEST_CASE("TestUniformRealDistributionMin", "[random]")
