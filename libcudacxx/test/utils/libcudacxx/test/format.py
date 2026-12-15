@@ -264,7 +264,8 @@ class LibcxxTestFormat(object):
             test_cxx.link_flags += [
                 flag
                 for flag in test_cxx.compile_flags
-                if flag.startswith("-gencode=") or flag.startswith("--generate-code=")
+                if flag.startswith(("-gencode=", "--generate-code="))
+                and flag not in test_cxx.link_flags
             ]
 
         # Dispatch the test based on its suffix.

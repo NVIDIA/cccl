@@ -13,7 +13,7 @@ CMAKE_OPTIONS=("-DCMAKE_CXX_STANDARD=${CXX_STANDARD}" "-DCMAKE_CUDA_STANDARD=${C
 TRACE_TESTS=$TRACE_COMPILES
 TRACE_COMPILES=false
 if $TRACE_TESTS; then
-    CMAKE_OPTIONS+=("-DLIBCUDACXX_TEST_COMPILER_FLAGS=--fdevice-time-trace=-")
+    export LIT_OPTS="${LIT_OPTS:+${LIT_OPTS} }-Dcompile_flags=--fdevice-time-trace=-"
 fi
 
 configure_and_build_preset "libcudacxx NVRTC" "$PRESET" "${CMAKE_OPTIONS[@]}"
