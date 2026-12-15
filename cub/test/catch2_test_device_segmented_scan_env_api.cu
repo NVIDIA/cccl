@@ -349,7 +349,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum (fixed size) accepts s
   ::cuda::std::int64_t num_segments = 2;
   const int segment_size            = 4;
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
@@ -378,7 +378,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan (fixed size) accepts 
   ::cuda::std::int64_t num_segments = 2;
   const int segment_size            = 4;
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
@@ -408,7 +408,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum (fixed size) accepts s
   // The segment size can also be annotated, here as a compile-time constant
   constexpr auto segment_size = cuda::args::constant<4>{};
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
@@ -437,7 +437,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan (fixed size) accepts 
   ::cuda::std::int64_t num_segments = 2;
   const int segment_size            = 4;
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
@@ -466,7 +466,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit (fixed size) acce
   ::cuda::std::int64_t num_segments = 2;
   const int segment_size            = 4;
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
@@ -543,7 +543,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan (fixed size) accepts 
   ::cuda::std::int64_t num_segments = 3;
   int segment_size                  = 3;
   thrust::device_vector<int> d_in{8, 6, 7, 5, 3, 0, 9, 1, 2};
-  thrust::device_vector<int> d_out(d_in.size());
+  thrust::device_vector<int> d_out(d_in.size(), thrust::no_init);
 
   const auto error = cub::DeviceSegmentedScan::ExclusiveSegmentedScan(
     d_in.begin(),

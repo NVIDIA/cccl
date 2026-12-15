@@ -60,7 +60,7 @@ _CCCL_HOST_API void fixed_size_segmented_scan(nvbench::state& state, nvbench::ty
 }
 
 NVBENCH_BENCH_TYPES(fixed_size_segmented_scan, NVBENCH_TYPE_AXES(benched_value_types, offset_types))
-  .set_name("fixed_size_segments")
+  .set_name("base")
   .set_type_axes_names({"T{ct}", "OffsetT{ct}"})
   .add_int64_power_of_two_axis("Elements{io}", nvbench::range(18, 26, 4))
   .add_int64_axis("SegmentSize{io}", {1, 7, 32, 51, 123, 233, 513, 1337, 4417});
