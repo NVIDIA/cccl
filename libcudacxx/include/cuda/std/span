@@ -84,8 +84,9 @@ _CCCL_CONCEPT __span_compatible_range = _CCCL_REQUIRES_EXPR((_Range, _ElementTyp
 template <class _It, class = void>
 inline constexpr bool __span_contiguous_iterator_v = contiguous_iterator<_It>;
 
-// Object pointers already provide contiguous traversal. Volatile elements can fail the
-// common reference requirements, and specialized iterator traits can change the associated types.
+// _ITER_CONCEPT selects contiguous_iterator_tag for pointers even when iterator_traits is specialized.
+// Specializations can still change the value and difference types. Volatile elements can fail the
+// common reference requirements.
 template <class _Tp>
 inline constexpr bool __span_contiguous_iterator_v<_Tp*, enable_if_t<!is_volatile_v<_Tp>>> =
   _CCCL_REQUIRES_EXPR((_Tp), _Tp* __ptr)(
@@ -640,7 +641,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES span(const ::std::array<_Tp, _Sz>&) -> span<con
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
 _CCCL_TEMPLATE(class _It, class _EndOrSize)
-_CCCL_REQUIRES(contiguous_iterator<_It>)
+_CCCL_REQUIRES(__span_contiguous_iterator_v<_It>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES span(_It, _EndOrSize)
   -> span<remove_reference_t<iter_reference_t<_It>>, __maybe_static_ext<_EndOrSize>>;
 
