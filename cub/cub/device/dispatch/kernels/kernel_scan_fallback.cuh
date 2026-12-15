@@ -24,6 +24,7 @@
 #endif // no system header
 
 #include <cub/detail/null_type.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
 #include <cub/util_namespace.cuh>
 
 #include <cuda/std/__algorithm/min.h>
