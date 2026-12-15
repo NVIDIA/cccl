@@ -14,13 +14,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/integer_utility.cuh>
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_intrinsics.cuh>
+#include <cub/detail/warp_mask.cuh>
 #include <cub/thread/thread_operators.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl_ptx.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
