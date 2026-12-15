@@ -20,6 +20,7 @@
 
 #include <cuda/mdspan>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include "test_macros.h"

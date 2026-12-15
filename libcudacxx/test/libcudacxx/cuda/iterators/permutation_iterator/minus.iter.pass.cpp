@@ -11,6 +11,7 @@
 // friend constexpr iter_difference_t operator-(const permutation_iterator& x, const permutation_iterator& y);
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_iterators.h"
 #include "test_macros.h"

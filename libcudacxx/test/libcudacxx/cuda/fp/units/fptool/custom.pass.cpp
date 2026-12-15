@@ -36,6 +36,8 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 // Host-side allocation and launch machinery, which NVRTC's device-only translation unit has
 // no use for and cannot parse; everything that needs it is guarded the same way.
 #if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)

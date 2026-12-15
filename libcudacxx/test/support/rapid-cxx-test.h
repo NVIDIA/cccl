@@ -1,6 +1,8 @@
 #ifndef RAPID_CXX_TEST_H
 #define RAPID_CXX_TEST_H
 
+#include <cuda/__cccl_config>
+
 #include <cassert>
 #include <cstddef>
 #include <cstdio>

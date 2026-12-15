@@ -12,6 +12,7 @@
 // cuda::std::ranges::empty
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 

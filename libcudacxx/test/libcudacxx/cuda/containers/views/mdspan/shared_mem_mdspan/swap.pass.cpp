@@ -22,6 +22,8 @@
 #include <cuda/std/concepts>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "../CustomTestLayouts.h"
 #include "../MinimalElementType.h"
 #include "test_macros.h"

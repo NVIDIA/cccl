@@ -18,6 +18,8 @@
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <class Hierarchy, class GridExts, class ClusterExts, class BlockExts>

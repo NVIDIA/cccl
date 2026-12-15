@@ -22,11 +22,14 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/expected>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "MoveOnly.h"
 #include "test_macros.h"

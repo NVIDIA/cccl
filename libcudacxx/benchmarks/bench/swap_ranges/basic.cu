@@ -15,6 +15,8 @@
 #include <cuda/std/execution>
 #include <cuda/stream>
 
+#include <cstddef>
+
 #include "nvbench_helper.cuh"
 
 template <typename T>

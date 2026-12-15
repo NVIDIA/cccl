@@ -12,6 +12,9 @@
 // error: calling a __device__ function("__isShared(const void *)") is not allowed
 
 #include <cuda/mdspan>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

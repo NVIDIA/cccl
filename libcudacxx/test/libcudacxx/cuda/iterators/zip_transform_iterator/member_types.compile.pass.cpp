@@ -10,6 +10,7 @@
 // Iterator traits and member typedefs in zip_view::<iterator>.
 
 #include <cuda/iterator>
+#include <cuda/std/cstdint>
 #include <cuda/std/tuple>
 
 #include "test_iterators.h"

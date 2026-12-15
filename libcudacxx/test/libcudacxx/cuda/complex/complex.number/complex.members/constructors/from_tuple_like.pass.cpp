@@ -23,6 +23,8 @@
 #  include <tuple>
 #endif // _CCCL_HOSTED()
 
+#include <nv/target>
+
 #include "test_macros.h"
 // vvv MyPair & tuple protocol for MyPair vvv
 

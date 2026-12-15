@@ -20,7 +20,6 @@
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
@@ -32,7 +31,6 @@
 #include <utility.cuh>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 inline constexpr int size = 1000;

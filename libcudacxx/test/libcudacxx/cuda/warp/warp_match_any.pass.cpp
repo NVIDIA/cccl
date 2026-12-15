@@ -17,6 +17,8 @@
 #include <cuda/std/cstring>
 #include <cuda/warp>
 
+#include <nv/target>
+
 #include "clear_padding_test_helpers.h"
 #include "test_macros.h"
 

@@ -15,8 +15,10 @@
 #  include <cuda/std/compare>
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
 #include "test_macros.h"
-#include "types.h"
 
 template <typename CountingIteratorType, typename OtherIteratorType = CountingIteratorType>
 TEST_FUNC constexpr void test()
