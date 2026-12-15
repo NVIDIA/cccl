@@ -95,14 +95,14 @@ public:
    *           the platform.
    */
   _CCCL_HOST_DEVICE_API explicit uniform_int_distribution(
-    IntType a = 0, IntType b = (::cuda::std::numeric_limits<IntType>::max)());
+    IntType a = 0, IntType b = (::cuda::std::numeric_limits<IntType>::max)()) noexcept;
 
   /*! This constructor creates a new \p uniform_int_distribution from a \p param_type object
    *  encapsulating the range of the distribution.
    *
    *  \param parm A \p param_type object encapsulating the parameters (i.e., the range) of the distribution.
    */
-  _CCCL_HOST_DEVICE_API explicit uniform_int_distribution(const param_type& parm);
+  _CCCL_HOST_DEVICE_API explicit uniform_int_distribution(const param_type& parm) noexcept;
 
   /*! This method produces a new uniform random integer drawn from this \p uniform_int_distribution's
    *  range using a \p UniformRandomNumberGenerator as a source of randomness.
@@ -110,7 +110,7 @@ public:
    *  \param urng The \p UniformRandomNumberGenerator to use as a source of randomness.
    */
   template <typename UniformRandomNumberGenerator>
-  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng);
+  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng) noexcept;
 
   /*! This method produces a new uniform random integer as if by creating a new \p uniform_int_distribution
    *  from the given \p param_type object, and calling its <tt>operator()</tt> method with the given
@@ -121,21 +121,21 @@ public:
    *              to draw from.
    */
   template <typename UniformRandomNumberGenerator>
-  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng, const param_type& parm);
+  _CCCL_HOST_DEVICE_API IntType operator()(UniformRandomNumberGenerator& urng, const param_type& parm) noexcept;
 
   /*! This method returns a \p param_type object encapsulating the parameters with which this
    *  \p uniform_int_distribution was constructed.
    *
    *  \return A \p param_type object enapsulating the range of this \p uniform_int_distribution.
    */
-  _CCCL_HOST_DEVICE_API param_type param() const;
+  _CCCL_HOST_DEVICE_API param_type param() const noexcept;
 
   /*! This method changes the parameters of this \p uniform_int_distribution using the values encapsulated
    *  in a given \p param_type object.
    *
    *  \param parm A \p param_type object encapsulating the new range of this \p uniform_int_distribution.
    */
-  _CCCL_HOST_DEVICE_API void param(const param_type& parm);
+  _CCCL_HOST_DEVICE_API void param(const param_type& parm) noexcept;
 }; // end uniform_int_distribution
 
 /*! \} // end random_number_distributions
