@@ -57,7 +57,7 @@ int main()
       return lnew;
     };
 
-    auto ltmp2 = run_once(size_t(k % 4))->*[&](size_t val) {
+    auto ltmp2 = run_once(k % 4)->*[&](size_t val) {
       // fprintf(stderr, "COMPUTE FOR %ld\n", val);
 
       auto lnew = ctx.logical_data(lres.shape());
