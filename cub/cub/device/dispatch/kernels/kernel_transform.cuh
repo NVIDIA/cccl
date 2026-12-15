@@ -640,9 +640,10 @@ struct ldgsts_transform_op
   template <typename... Its>
   _CCCL_DEVICE_API void operator()(const Its&... rebound_inputs) const
   {
-    if (pred(rebound_inputs[idx]...))
+    // a rebound iterator may still produce Thrust's proxy references, which we unwrap like the prefetch kernel does
+    if (pred(THRUST_NS_QUALIFIER::raw_reference_cast(rebound_inputs[idx])...))
     {
-      out[idx] = f(rebound_inputs[idx]...);
+      out[idx] = f(THRUST_NS_QUALIFIER::raw_reference_cast(rebound_inputs[idx])...);
     }
   }
 };
