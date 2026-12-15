@@ -55,10 +55,11 @@ Terms
    payload
       One thread's items, held in a ``ThreadData``. ``load`` returns a
       payload in each thread, and ``ThreadData(K)`` makes a payload of ``K``
-      items for the kernel to fill. Primitives other than ``load`` and
-      ``store`` also read a CuTe register tensor or a ``TensorSSA`` as a
-      payload. A warp scan takes one scalar per thread in place of a
-      payload. See :ref:`ThreadData <coop-thread-data>`.
+      items for the kernel to fill. Every primitive that reads a payload
+      also reads a CuTe register tensor or a ``TensorSSA`` as one. A warp
+      scan takes one scalar per thread in place of a payload. Primitives
+      read the stored items, so do not subclass ``ThreadData``. See
+      :ref:`ThreadData <coop-thread-data>`.
 
    phi
       An operation in a compiler's intermediate representation (IR) that
@@ -76,11 +77,11 @@ Terms
       reference and the :doc:`explorer <visualizations/reduce-batched>`.
 
    bin
-      One counter of :func:`~cuda.coop.cutlass.histogram`. A sample with
-      value ``b`` adds one to bin ``b``, so every sample must be at least 0
-      and less than ``bins``. The counters come back in :term:`striped`
-      order: on a block of ``G`` threads, item ``i`` of the thread with rank
-      ``t`` holds the count of bin ``t + i * G``. See
+      A counter for one sample value. A sample with value ``b`` adds one to
+      bin ``b``, so every sample must be at least zero and less than ``bins``.
+      :func:`~cuda.coop.cutlass.histogram` returns counters in :term:`striped`
+      order. :func:`~cuda.coop.cutlass.histogram_composite` updates
+      ``counters[b]`` in shared memory. See
       :ref:`Histogram <coop-cutlass-histogram>` in the API reference and the
       :doc:`explorer <visualizations/histogram>`.
 

@@ -16,6 +16,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
@@ -105,7 +108,7 @@ TEST_HOST_DEVICE_FUNC double draw(cuda::std::minstd_rand& rng, const double* spe
 
 // Exhaustively compares every ordered pair of the representative special values
 // (covers the NaN / inf / zero / subnormal corners) across all three surfaces.
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   const double specials[] = {
     0.0,

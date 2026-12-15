@@ -13,7 +13,7 @@
 // dangling reference to the copied-from object. This test ensures that we do not
 // propagate the cache on copy.
 
-#include <cuda/std/cstddef>
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "test_macros.h"

@@ -19,6 +19,8 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
 
+#include <cstddef>
+
 #include "test_macros.h"
 
 struct invalid_argument

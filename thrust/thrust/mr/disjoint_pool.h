@@ -28,6 +28,7 @@
 #include <thrust/mr/pool_options.h>
 #include <thrust/mr/validator.h>
 
+#include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__memory/is_valid_alignment.h> // IWYU pragma: keep
 #include <cuda/std/__algorithm/max.h>
@@ -439,8 +440,11 @@ public:
       std::size_t n = bucket.previous_allocated_count;
       if (n == 0)
       {
-        n = (::cuda::std::max) (m_options.min_blocks_per_chunk, //
-                                m_options.min_bytes_per_chunk >> bytes_log2);
+        // round the number of blocks needed for min_bytes_per_chunk up, and always take at least one block, since
+        // min_blocks_per_chunk may be zero
+        n = (::cuda::std::max) ({m_options.min_blocks_per_chunk, //
+                                 ::cuda::ceil_div(m_options.min_bytes_per_chunk, bucket_size),
+                                 std::size_t{1}});
       }
       else
       {

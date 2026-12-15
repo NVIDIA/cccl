@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 
 #  include <cuda/std/cstdint>
 
@@ -56,9 +56,9 @@ __vsub_16x2([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32
 __vadd_8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vadd4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vadd4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("add.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -72,9 +72,9 @@ __vadd_8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_
 __vsub_8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vsub4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vsub4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("sub.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -127,9 +127,9 @@ __vmax_s16x2([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint3
 __vmin_u8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vminu4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vminu4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("min.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -143,9 +143,9 @@ __vmin_u8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32
 __vmin_s8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vmins4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vmins4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("min.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -159,9 +159,9 @@ __vmin_s8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32
 __vmax_u8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vmaxu4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vmaxu4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("max.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -175,9 +175,9 @@ __vmax_u8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32
 __vmax_s8x4([[maybe_unused]] const uint32_t __lhs, [[maybe_unused]] const uint32_t __rhs) noexcept
 {
 #    if _CCCL_HAS_SIMD_8BIT_INTRINSICS()
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET(return ::__vmaxs4(__lhs, __rhs);)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::__vmaxs4(__lhs, __rhs);)
 #    else // ^^^ _CCCL_HAS_SIMD_8BIT_INTRINSICS() ^^^ / vvv !_CCCL_HAS_SIMD_8BIT_INTRINSICS() vvv
-  _CCCL_DISPATCH_SIMD_8BIT_TARGET({
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
     uint32_t __result{};
     asm("max.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
     return __result;
@@ -193,5 +193,5 @@ _CCCL_END_NAMESPACE_CUDA_STD_SIMD
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 #endif // _CUDA_STD___SIMD_SPECIALIZATIONS_SIMD_INTRINSICS_H

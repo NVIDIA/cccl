@@ -25,6 +25,7 @@
 #include <cuda/std/__memory_>
 
 #include "deduction_guides_sfinae_checks.h"
+#include "test_macros.h"
 
 struct Deleter
 {

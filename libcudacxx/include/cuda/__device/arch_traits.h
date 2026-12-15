@@ -163,7 +163,7 @@ struct arch_traits_t
   __traits.max_block_dim_x                  = 1024;
   __traits.max_block_dim_y                  = 1024;
   __traits.max_block_dim_z                  = 64;
-  __traits.max_grid_dim_x                   = ::cuda::std::numeric_limits<::cuda::std::int32_t>::max();
+  __traits.max_grid_dim_x                   = (::cuda::std::numeric_limits<::cuda::std::int32_t>::max)();
   __traits.max_grid_dim_y                   = (64 * 1024) - 1;
   __traits.max_grid_dim_z                   = (64 * 1024) - 1;
   __traits.max_shared_memory_per_block      = 48 * 1024;
@@ -201,6 +201,7 @@ struct arch_traits_t
 template <arch_id _Id>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits() noexcept;
 
+//! @cond
 template <>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_50>() noexcept
 {
@@ -514,6 +515,8 @@ template <>
   __traits.arch_id = arch_id::sm_121a;
   return __traits;
 };
+
+//! @endcond
 
 //! @brief Gets the architecture traits for the given architecture id \c __id.
 //!

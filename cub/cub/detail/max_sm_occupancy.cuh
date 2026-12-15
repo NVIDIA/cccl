@@ -21,7 +21,7 @@
 #include <cub/util_debug.cuh>
 #include <cub/util_namespace.cuh>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -40,27 +40,27 @@ MaxPotentialDynamicSmemBytes(int& max_dyn_smem_bytes, KernelPtr kernel_ptr) noex
   max_dyn_smem_bytes = -1;
 
   cudaFuncAttributes kernel_attrs{};
-  if (const auto error = CubDebug(cudaFuncGetAttributes(&kernel_attrs, kernel_ptr)))
+  if (const auto error = CubDebug(::cudaFuncGetAttributes(&kernel_attrs, kernel_ptr)))
   {
     return error;
   }
 
   int curr_device{};
-  if (const auto error = CubDebug(cudaGetDevice(&curr_device)))
+  if (const auto error = CubDebug(::cudaGetDevice(&curr_device)))
   {
     return error;
   }
 
   int reserved_smem_size{};
   if (const auto error =
-        CubDebug(cudaDeviceGetAttribute(&reserved_smem_size, cudaDevAttrReservedSharedMemoryPerBlock, curr_device)))
+        CubDebug(::cudaDeviceGetAttribute(&reserved_smem_size, cudaDevAttrReservedSharedMemoryPerBlock, curr_device)))
   {
     return error;
   }
 
   int max_smem_size_optin{};
   if (const auto error =
-        CubDebug(cudaDeviceGetAttribute(&max_smem_size_optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, curr_device)))
+        CubDebug(::cudaDeviceGetAttribute(&max_smem_size_optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, curr_device)))
   {
     return error;
   }
@@ -118,10 +118,10 @@ template <typename KernelPtr>
 _CCCL_VISIBILITY_HIDDEN CUB_RUNTIME_FUNCTION inline cudaError_t
 MaxSmOccupancy(int& max_sm_occupancy, KernelPtr kernel_ptr, int threads_per_block, int dynamic_smem_bytes = 0)
 {
-  return CubDebug(cudaOccupancyMaxActiveBlocksPerMultiprocessor(
+  return CubDebug(::cudaOccupancyMaxActiveBlocksPerMultiprocessor(
     &max_sm_occupancy, kernel_ptr, threads_per_block, dynamic_smem_bytes));
 }
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

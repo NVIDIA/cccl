@@ -8,18 +8,20 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <algorithm>
 #include <cassert>
-#include <deque>
+#include <fstream>
 #include <functional>
 #include <regex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <cuda.h>
 #include <stdio.h>
 
 #include "nvrtcc_build.h"
+#include "nvrtcc_common.h"
 #include "nvrtcc_run.h"
 #include "utils/platform.h"
 
@@ -29,9 +31,10 @@ std::string outputDir;
 std::string outputFile;
 std::string inputFile;
 
-bool skipOutput = false;
-bool building   = false;
-bool execute    = false;
+bool skipOutput    = false;
+bool building      = false;
+bool execute       = false;
+bool traceCompiles = false;
 
 ExecutionConfig executionConfig;
 
@@ -163,6 +166,12 @@ ArgPair argHandlers[] = {
      nvrtcArguments.emplace_back("-G");
      return NORMAL;
    }},
+  {// Matches --fdevice-time-trace=-, which makes nvcc write a compile-time trace next to its output
+   std::regex("^--?fdevice-time-trace=-$"),
+   [](const std::smatch&) {
+     traceCompiles = true;
+     return NORMAL;
+   }},
   {// Matches --device-int128/-device-int128
    std::regex("^(?:--device-int128|-device-int128)$"),
    [](const std::smatch&) {
@@ -263,8 +272,11 @@ int main(int argc, char** argv)
   // Load the input file and execute
   if (execute)
   {
-    fprintf(
-      stderr, "Executing %s with %i threads\r\n", executionConfig.builds[0].c_str(), executionConfig.rc.threadCount);
+    fprintf(stderr,
+            "Executing %s with %i threads in %i blocks\r\n",
+            executionConfig.builds[0].c_str(),
+            executionConfig.rc.threadCount,
+            executionConfig.rc.clusterSize);
     load_and_run_gpu_code(executionConfig.builds[0], executionConfig.rc);
     fprintf(stderr, "Execution Passed\r\n");
     return 0;
@@ -301,13 +313,20 @@ int main(int argc, char** argv)
     std::ofstream ostr(outputTemplate + ".build.yml");
     ostr << "cuda_thread_count: " << runConfig.threadCount << '\n';
     ostr << "cuda_block_shmem_size: " << runConfig.shmemSize << '\n';
+    ostr << "cuda_cluster_size: " << runConfig.clusterSize << '\n';
 
     // Do a build for each arch and add it to the build list
     ostr << "builds:\n";
     for (const auto& build : buildList)
     {
-      auto gpuCode            = nvrtc_build_prog(testCu, build, nvrtcArguments);
       std::string gpuCodeFile = outputTemplate + "." + archString(build) + ".gpu";
+      ArgList buildArguments  = nvrtcArguments;
+      if (traceCompiles)
+      {
+        // NVRTC appends ".json" to the name
+        buildArguments.emplace_back("--fdevice-time-trace=" + gpuCodeFile);
+      }
+      auto gpuCode = nvrtc_build_prog(testCu, build, buildArguments);
       write_output_file(gpuCode.data(), gpuCode.size(), gpuCodeFile);
       ostr << "  - ";
       ostr << '\'' << gpuCodeFile << '\'';

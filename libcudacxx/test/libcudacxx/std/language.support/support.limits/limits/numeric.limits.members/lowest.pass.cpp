@@ -44,9 +44,9 @@ int main(int, char**)
 
   test<signed char>(SCHAR_MIN);
   test<unsigned char>(0);
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<wchar_t>(WCHAR_MIN);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if _CCCL_HAS_CHAR8_T()
   test<char8_t>(0);
 #endif // _CCCL_HAS_CHAR8_T()

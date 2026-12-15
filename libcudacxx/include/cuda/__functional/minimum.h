@@ -40,7 +40,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT minimum
   {
     if constexpr (::cuda::std::__is_extended_arithmetic_v<_Tp>)
     {
-      return ::cuda::min(__lhs, __rhs);
+      return (::cuda::min) (__lhs, __rhs);
     }
     else
     {
@@ -60,7 +60,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT minimum<void>
   {
     if constexpr (::cuda::std::__is_extended_arithmetic_v<_Common>)
     {
-      return ::cuda::min(static_cast<_Common>(__lhs), static_cast<_Common>(__rhs));
+      return (::cuda::min) (static_cast<_Common>(__lhs), static_cast<_Common>(__rhs));
     }
     else
     {

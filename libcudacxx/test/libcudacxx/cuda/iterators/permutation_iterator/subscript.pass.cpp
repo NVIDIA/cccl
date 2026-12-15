@@ -11,6 +11,7 @@
 // constexpr decltype(auto) operator[](iter_difference_t<I> n) const;
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_iterators.h"
 #include "test_macros.h"

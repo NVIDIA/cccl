@@ -15,6 +15,8 @@
 
 #include <cuda/std/tuple>
 
+#include <nv/target>
+
 // cuda::std::string not supported
 // #include <cuda/std/string>
 #include <cuda/std/cassert>

@@ -12,8 +12,6 @@
 
 #include <cuda/std/atomic>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::memory_order_relaxed == cuda::std::memory_order::relaxed);
