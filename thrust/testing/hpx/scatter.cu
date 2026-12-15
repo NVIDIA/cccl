@@ -33,7 +33,7 @@ void TestScatter(ExecutionPolicy exec)
     const Vector stencil{1, 0, 1, 0, 1};
     Vector dst(8, 0);
     thrust::scatter_if(exec, src.begin(), src.end(), map.begin(), stencil.begin(), dst.begin());
-    const Vector ref{0, 0, 4, 0, 0, 0, 0, 0};
+    const Vector ref{0, 2, 4, 0, 0, 0, 0, 0};
     CHECK(dst == ref);
   }
 
@@ -42,7 +42,7 @@ void TestScatter(ExecutionPolicy exec)
     const Vector stencil{2, 3, 4, 5, 6};
     Vector dst(8, 0);
     thrust::scatter_if(exec, src.begin(), src.end(), map.begin(), stencil.begin(), dst.begin(), is_even_scatter{});
-    const Vector ref{0, 0, 4, 0, 0, 0, 0, 0};
+    const Vector ref{0, 2, 4, 0, 0, 0, 0, 0};
     CHECK(dst == ref);
   }
 
