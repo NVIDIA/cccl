@@ -20,6 +20,8 @@
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
 
+#include <cuda/std/iterator>
+
 #include <hpx/parallel/algorithms/for_each.hpp>
 
 THRUST_NAMESPACE_BEGIN
@@ -31,6 +33,8 @@ InputIterator for_each(
 {
   // wrap f
   hpx_wrapped_function<UnaryFunction> wrapped_f{f};
+
+  const auto n = ::cuda::std::distance(first, last);
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
   {
@@ -45,7 +49,7 @@ InputIterator for_each(
     (void) ::hpx::for_each(first, last, wrapped_f);
   }
 
-  return last;
+  return ::cuda::std::next(first, n);
 }
 
 template <typename DerivedPolicy, typename InputIterator, typename Size, typename UnaryFunction>
