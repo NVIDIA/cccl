@@ -1236,10 +1236,15 @@ _CCCL_HOST_DEVICE_API inline fpemu<_FpType, _Acc>::fpemu(float __d) noexcept
 {
   __bits_ = ::cuda::__fp64emu_from_float(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu<double, _Acc> __float2double(float __x) noexcept
+// Free-function conversions to the packed type. The result type is the explicit template
+// argument, e.g. `__int2double<fp64emu_high>(5)`: there is no fpemu argument to deduce the
+// representation or the accuracy from, and the packed and unpacked overloads must not
+// differ in their return type alone (every call would be ambiguous).
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __float2double(float __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu<double, _Acc>>(::cuda::__fp64emu_from_float(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_from_float(__x));
 }
 // from int32_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1247,10 +1252,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu<_FpType, _Acc>::__set_from_int32(int32_t
 {
   __bits_ = ::cuda::__fp64emu_from_int(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu<double, _Acc> __int2double(int32_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __int2double(int32_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu<double, _Acc>>(::cuda::__fp64emu_from_int(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_from_int(__x));
 }
 // from uint32_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1258,10 +1264,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu<_FpType, _Acc>::__set_from_int32(uint32_
 {
   __bits_ = ::cuda::__fp64emu_from_uint(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu<double, _Acc> __uint2double(uint32_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __uint2double(uint32_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu<double, _Acc>>(::cuda::__fp64emu_from_uint(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_from_uint(__x));
 }
 // from int64_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1269,10 +1276,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu<_FpType, _Acc>::__set_from_int64(int64_t
 {
   __bits_ = ::cuda::__fp64emu_from_ll(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu<double, _Acc> __ll2double(int64_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __ll2double(int64_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu<double, _Acc>>(::cuda::__fp64emu_from_ll(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_from_ll(__x));
 }
 // from uint64_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1280,10 +1288,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu<_FpType, _Acc>::__set_from_int64(uint64_
 {
   __bits_ = ::cuda::__fp64emu_from_ull(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu<double, _Acc> __ull2double(uint64_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __ull2double(uint64_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu<double, _Acc>>(::cuda::__fp64emu_from_ull(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_from_ull(__x));
 }
 
 /*
@@ -1454,10 +1463,13 @@ _CCCL_HOST_DEVICE_API inline fpemu_unpacked<_FpType, _Acc>::fpemu_unpacked(float
 {
   __bits_ = ::cuda::__fp64emu_unpacked_from_float(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu_unpacked<double, _Acc> __float2double(float __x) noexcept
+// Free-function conversions to the unpacked type; the result type is the explicit template
+// argument, e.g. `__int2double<fp64emu_unpacked_high>(5)` (see the packed overloads above).
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_unpacked_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __float2double(float __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu_unpacked<double, _Acc>>(::cuda::__fp64emu_unpacked_from_float(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_unpacked_from_float(__x));
 }
 // from int32_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1465,10 +1477,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu_unpacked<_FpType, _Acc>::__set_from_int3
 {
   __bits_ = ::cuda::__fp64emu_unpacked_from_int(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu_unpacked<double, _Acc> __int2double(int32_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_unpacked_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __int2double(int32_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu_unpacked<double, _Acc>>(::cuda::__fp64emu_unpacked_from_int(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_unpacked_from_int(__x));
 }
 // from uint32_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1476,10 +1489,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu_unpacked<_FpType, _Acc>::__set_from_int3
 {
   __bits_ = ::cuda::__fp64emu_unpacked_from_uint(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu_unpacked<double, _Acc> __uint2double(uint32_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_unpacked_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __uint2double(uint32_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu_unpacked<double, _Acc>>(::cuda::__fp64emu_unpacked_from_uint(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_unpacked_from_uint(__x));
 }
 // from int64_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1487,10 +1501,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu_unpacked<_FpType, _Acc>::__set_from_int6
 {
   __bits_ = ::cuda::__fp64emu_unpacked_from_ll(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu_unpacked<double, _Acc> __ll2double(int64_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_unpacked_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __ll2double(int64_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu_unpacked<double, _Acc>>(::cuda::__fp64emu_unpacked_from_ll(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_unpacked_from_ll(__x));
 }
 // from uint64_t
 template <typename _FpType, fpemu_accuracy _Acc>
@@ -1498,10 +1513,11 @@ _CCCL_HOST_DEVICE_API inline void fpemu_unpacked<_FpType, _Acc>::__set_from_int6
 {
   __bits_ = ::cuda::__fp64emu_unpacked_from_ull(__d);
 }
-template <fpemu_accuracy _Acc>
-_CCCL_HOST_DEVICE_API inline fpemu_unpacked<double, _Acc> __ull2double(uint64_t __x) noexcept
+_CCCL_TEMPLATE(class _Fp)
+_CCCL_REQUIRES(__is_fpemu_unpacked_double_v<_Fp>)
+_CCCL_HOST_DEVICE_API inline _Fp __ull2double(uint64_t __x) noexcept
 {
-  return ::cuda::std::bit_cast<fpemu_unpacked<double, _Acc>>(::cuda::__fp64emu_unpacked_from_ull(__x));
+  return ::cuda::std::bit_cast<_Fp>(::cuda::__fp64emu_unpacked_from_ull(__x));
 }
 
 /*

@@ -48,8 +48,8 @@
 //!                        infinities, NaNs, and subnormals
 //!   - fpemu_accuracy::mid  — up to 1-2 least significant mantissa bits of error,
 //!                        limited INF, NaN and subnormal support
-//!   - fpemu_accuracy::low  — up to half of the mantissa bits may be lost,
-//!                        limited INF, NaN and subnormal support
+//!   - fpemu_accuracy::low  — about float precision (the top 24 of 53 significand
+//!                        bits are used), limited INF, NaN and subnormal support
 //!   - fpemu_accuracy::def  — default selector; equals high (IEEE-correct)
 //!
 //! The API supports both host and device code through appropriate decorators and
@@ -888,6 +888,21 @@ template <class _FpType, fpemu_accuracy _Acc>
 inline constexpr bool __is_fpemu_v<fpemu<_FpType, _Acc>> = true;
 template <class _FpType, fpemu_accuracy _Acc>
 inline constexpr bool __is_fpemu_v<fpemu_unpacked<_FpType, _Acc>> = true;
+
+// __is_fpemu_double_v / __is_fpemu_unpacked_double_v detect the packed / unpacked
+// binary64 emulation types specifically. The integer and float -> fpemu free functions
+// (__int2double, __float2double, ...) have no fpemu argument to dispatch on, so they
+// take the result type as an explicit template argument and use these to select the
+// packed or the unpacked implementation.
+template <class _Tp>
+inline constexpr bool __is_fpemu_double_v = false;
+template <fpemu_accuracy _Acc>
+inline constexpr bool __is_fpemu_double_v<fpemu<double, _Acc>> = true;
+
+template <class _Tp>
+inline constexpr bool __is_fpemu_unpacked_double_v = false;
+template <fpemu_accuracy _Acc>
+inline constexpr bool __is_fpemu_unpacked_double_v<fpemu_unpacked<double, _Acc>> = true;
 
 template <class... _Ts>
 inline constexpr bool __fpemu_mixed_v = (__is_fpemu_v<_Ts> || ...) && (::cuda::std::is_arithmetic_v<_Ts> || ...);
