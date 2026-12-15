@@ -608,8 +608,10 @@ an exact operation is exact however it is written, and the limb pair is the chea
 write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an infinity and a value
 outside the integer type to the ``double`` function of the platform, so that the argument keeps
 the value the platform reports for it; where ``long`` has 32 bits, ``lrint`` and ``lround`` round
-the pair to a ``double`` for that. The remaining names are present with the same signatures, but implemented generically
-rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
+the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``, ``lrint`` and ``llrint``
+round to the nearest integer with ties to even: they do not read the rounding direction of the
+floating-point environment, which a host program can change with ``fesetround``. The remaining names are present with the same signatures, but implemented
+generically rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
 ``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
 for the transcendentals among them that means evaluation through the backend covered in the next
 section.
