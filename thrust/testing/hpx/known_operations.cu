@@ -82,11 +82,10 @@ static_assert(traits::binary_operation_of_v<::cuda::maximum<>, float> == traits:
 // identity projections
 static_assert(traits::is_identity_projection_v<::cuda::std::identity>);
 
-
 void TestKnownOperationsUnwrap()
 {
   wrapped<::cuda::std::less<int>> const w{::cuda::std::less<int>{}};
-  ASSERT_EQUAL(&traits::unwrap_function(w), &w.m_f);
+  CHECK(&traits::unwrap_function(w) == &w.m_f);
 }
 
 #else
@@ -95,4 +94,7 @@ void TestKnownOperationsUnwrap() {}
 
 #endif // HPX_VERSION_FULL >= 0x020100
 
-DECLARE_UNITTEST(TestKnownOperationsUnwrap);
+TEST_CASE("TestKnownOperationsUnwrap", "[known_operations]")
+{
+  TestKnownOperationsUnwrap();
+}
