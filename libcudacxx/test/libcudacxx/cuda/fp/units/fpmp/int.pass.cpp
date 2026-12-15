@@ -65,8 +65,11 @@ static_assert(::cuda::std::is_constructible_v<_Float128, cuda::fp64mp2>, "");
 // fp32mp2 carries ~48 bits, fewer than a double, so quad is not its interchange
 // type: both directions are deliberately deleted, like the 128-bit integers above.
 // Without the deletions the constructor would report an ambiguity and the
-// conversion would silently route through operator double().
+// conversion would silently route through operator double(). Where __fpmp_fp128 is long
+// double the constructor is the long double one, which fp32mp2 has for literal operators.
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
 static_assert(!::cuda::std::is_constructible_v<ffloat, cuda::__fpmp_fp128>, "");
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
 static_assert(!::cuda::std::is_constructible_v<cuda::__fpmp_fp128, ffloat>, "");
 #  if _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
 static_assert(!::cuda::std::is_constructible_v<ffloat, _Float128>, "");

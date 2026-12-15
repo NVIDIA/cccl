@@ -275,6 +275,10 @@ disturbed:
      - **cast required**
      - implicit
 
+   * - ``long double``
+     - **cast required**
+     - **cast required**
+
 So ``fp64mp2 acc = 0;`` and ``fp32mp2 t = some_float;`` compile as expected, while
 ``fp32mp2 t = some_double;`` does not. The cast is ``constexpr``, so full-precision coefficient
 tables can be built at compile time.
@@ -363,7 +367,8 @@ Quad interchange sits outside that table. ``fp64mp2`` converts both ways with th
 directions are explicit, and both are deleted on ``fp32mp2``: a double-float holds about 48
 significand bits, fewer than a ``double``, so ``double`` is its interchange type and a quad image
 is asked for through one — ``(__fpmp_fp128) (double) x`` — which is exact for any pair meeting the
-double-float contract.
+double-float contract. Where the 128-bit type is ``long double`` itself, ``fp32mp2`` is not left
+without a constructor from it: that is the ``long double`` constructor below.
 
 On GCC, ``_Float128`` is frequently a *second* binary128 type: the same format as
 ``__fpmp_fp128``, but a distinct type with no implicit conversion between the two spellings. The
@@ -373,11 +378,39 @@ on x86. This second spelling requires GCC 13, the first release to accept the to
 offers no distinct type — it either rejects the token or aliases it to ``long double`` — so there
 the ``__fpmp_fp128`` conversions are the only ones.
 
+``long double`` converts **into** either type with the cast, whatever its format on the host,
+because a floating-point literal operator can take nothing else:
+
+.. code-block:: cuda
+
+    constexpr cuda::fp32mp2 operator""_mp(long double v) noexcept
+    {
+      return cuda::fp32mp2(v);
+    }
+
+    const cuda::fp32mp2 third = 0.3333333333333333_mp;
+
+``fp32mp2`` takes the value through ``double``, its interchange type: the literal is the pair of
+the ``double`` that the ``long double`` rounds to. ``fp64mp2`` holds a ``long double`` exactly
+where its significand fits the pair, and rounds it to the pair where it is binary128. An
+``fp64mp2`` literal is therefore accurate to the 64 significand bits of the x87 format on
+Linux/x86, not to the 106 of the pair, to the pair on aarch64, and to 53 bits where
+``long double`` is a ``double``. A value beyond the range of the limb type is an infinity with a
+``+0`` tail, and a NaN stays a NaN.
+
+The conversion is a constant expression that the compiler folds where the literal is written, in
+device code as well. A ``long double`` that is not a constant is a ``double`` in device code, as
+nvcc reports (warning 20208) at the place that uses one. On aarch64 ``long double`` is the
+128-bit type of the paragraphs above, and this constructor is the conversion from it for both
+types: unlike the rest of the quad interchange it is callable in device code, so a literal works
+there as it does on x86.
+
 The compound forms follow the binary operators: ``acc += c``, ``-=``, ``*=`` and ``/=`` compile
 wherever ``acc + c`` and the others do, and give the same value. ``acc += 1.5f`` on an ``fp32mp2``
 takes the single-limb path, and so do ``acc += 2`` and ``acc += 1.5`` where the compiler sees the
 constant, since a ``float`` holds both exactly. A ``double`` known only at run time, as in
-``acc += d``, is converted to the pair with both limbs first, as in ``acc + d``.
+``acc += d``, is converted to the pair with both limbs first, as in ``acc + d``, and so is a
+``long double``.
 
 Setting ``CCCL_FPMP_EXPLICIT_CASTS=0`` restores the fully implicit model, which is worth
 considering when ``fpmp2`` is being dropped into a large existing ``double`` codebase and the edit

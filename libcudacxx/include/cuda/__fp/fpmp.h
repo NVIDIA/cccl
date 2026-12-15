@@ -224,6 +224,7 @@
 #include <cuda/__fp/fpmp_impl_muladd.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_integer.h>
@@ -700,11 +701,15 @@ public:
   // Compile-time evaluation uses plain casts; at run time the split goes through
   // __fpmp2_from_quad. Delegates to a static helper for the same reason as the
   // double constructor above.
+  // Where __fpmp_fp128 is long double itself (aarch64), this constructor is the long
+  // double one below, which is host-device: a literal operator has to work in device code.
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   _CCCL_TEMPLATE(typename _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up>)
   _CCCL_FPMP_FP128_API constexpr _CCCL_FPMP_EXPLICIT fpmp2(__fpmp_fp128 __d) noexcept
       : fpmp2(__split_quad(__d))
   {}
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   // Explicit conversion to __fpmp_fp128
   _CCCL_TEMPLATE(typename _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp64_v<_Up>)
@@ -718,9 +723,13 @@ public:
   // would report an ambiguity (quad converts to both float and double equally
   // well) and the conversion would silently succeed through operator double().
   // Callers who want the double image can spell it: (__fpmp_fp128) (double) x.
+  // Where __fpmp_fp128 is long double itself, the constructor is not deleted: it is the long
+  // double constructor below, which every floating-point literal operator needs.
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   _CCCL_TEMPLATE(typename _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
   _CCCL_FPMP_FP128_API _CCCL_FPMP_EXPLICIT fpmp2(__fpmp_fp128) = delete;
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
   _CCCL_TEMPLATE(typename _Up = _FpType)
   _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
   _CCCL_FPMP_FP128_API explicit operator __fpmp_fp128() const = delete;
@@ -750,6 +759,43 @@ public:
   _CCCL_FPMP_FP128_API explicit operator _Float128() const = delete;
 #  endif // _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
 #endif // _CCCL_FPMP_FP128_ENABLE == 1
+
+  /*
+  // Constructor from long double.
+  //
+  // A floating-point literal operator can only take long double, so this is the source of
+  // every user-defined literal of the pair: `constexpr fp32mp2 operator""_x(long double v)
+  // { return fp32mp2(v); }`. Without a constructor of its own a long double reaches the
+  // double one, the 128-bit floating-point ones and the deleted 128-bit integer ones by a
+  // conversion apiece, and the call is ambiguous.
+  //
+  // fp32mp2 takes the value through double, its interchange type, so the pair of a long
+  // double is the pair of the double it rounds to. fp64mp2 holds the x87 80-bit format
+  // exactly (64 significand bits against 106) and gets a zero low limb where long double
+  // is a double (Windows, and device code, where the compiler treats long double as
+  // double). Where long double is binary128 (aarch64) it is __fpmp_fp128, and this is the
+  // constructor from it for both types: fp64mp2 rounds the 113 bits to the pair with the
+  // split of __fpmp2_from_quad, fp32mp2 goes through double here as well. The rest of the
+  // fp128 interchange is host-only below sm_100; this constructor is not, because nvcc
+  // only warns about a host function reached from device code (#20013) and the pair of a
+  // literal that it does not fold would be left unset.
+  //
+  // A source that is not finite or beyond the range of _FpType, which the x87 format and
+  // binary128 both reach, gives the infinity or the NaN as the head and a +0 tail, as the
+  // double constructor does in a constant expression.
+  //
+  // Plain casts with no run-time primitive behind them, so that the compiler folds a
+  // literal wherever it is written: nvcc reports a long double that survives into device
+  // code (#20208) at the place that names it, which for a literal that is not folded is
+  // the user's. The same warning is silenced here, where the constructor itself is
+  // compiled for the device. Gated by CCCL_FPMP_EXPLICIT_CASTS like the other sources
+  // that need both limbs.
+  */
+  _CCCL_BEGIN_NV_DIAG_SUPPRESS(20208) // long double treated as double
+  _CCCL_HOST_DEVICE_API constexpr _CCCL_FPMP_EXPLICIT fpmp2(long double __d) noexcept
+      : fpmp2(__split_long_double(__d))
+  {}
+  _CCCL_END_NV_DIAG_SUPPRESS()
 
   // Constructor from any standard integer type (int / long / long long + unsigned).
   // __set_from_integer canonicalizes the value to the fixed-width builtin and fills both
@@ -1061,30 +1107,31 @@ public:
   // Compound assignment with a wide scalar: the binary operator followed by an assignment, so
   // that `x += c` compiles exactly where `x + c` does and gives its value. A constant that fits
   // one limb reaches the single-limb kernels through the mixed operators; any other value is
-  // converted to a pair with both limbs there, as the cast converts it.
+  // converted to a pair with both limbs there, as the cast converts it. A long double is
+  // converted there too, so it is accepted here as well.
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> || ::cuda::std::is_same_v<_Tp, long double>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator+=(const _Tp __c) noexcept
   {
     *this = *this + __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> || ::cuda::std::is_same_v<_Tp, long double>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator-=(const _Tp __c) noexcept
   {
     *this = *this - __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> || ::cuda::std::is_same_v<_Tp, long double>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator*=(const _Tp __c) noexcept
   {
     *this = *this * __c;
     return *this;
   }
   _CCCL_TEMPLATE(typename _Tp)
-  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType>)
+  _CCCL_REQUIRES(__fpmp2_is_wide_scalar_v<_Tp, _FpType> || ::cuda::std::is_same_v<_Tp, long double>)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2& operator/=(const _Tp __c) noexcept
   {
     *this = *this / __c;
@@ -1433,7 +1480,41 @@ private:
     }
   }
 
+  // Plain casts in both evaluations, see the long double constructor. fp32mp2 rounds the
+  // source to double first.
+  //
+  // The x87 format reaches 10^4932, so a source beyond the range of _FpType is an ordinary
+  // input here. It gives the infinity as the head and a +0 tail, where the difference of
+  // the split would be an infinity of the other sign. The test comes before the cast,
+  // because the cast of a finite value that rounds to an infinity is not a constant
+  // expression for NVRTC. A source rounds to an infinity when its magnitude reaches
+  // max + ulp(max) / 2. The test is a difference, which is exact up to 2 * max and cannot
+  // overflow where long double is no wider than _FpType. A NaN is kept out of the test and
+  // out of the tail by an equality test alone: arithmetic on a NaN is not a constant
+  // expression for Clang, and neither is an ordered comparison of one for GCC 7.
+  _CCCL_BEGIN_NV_DIAG_SUPPRESS(20208) // long double treated as double
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpmp2 __split_long_double(long double __d) noexcept
+  {
+    const long double __src = __fpmp2_is_fp32_v<_FpType> ? static_cast<long double>(static_cast<double>(__d)) : __d;
+    constexpr _FpType __max_limb = (::cuda::std::numeric_limits<_FpType>::max)();
+    // ulp(max) / 2. max is 2^emax * (2 - eps), so the quotient is 2^emax exactly.
+    constexpr _FpType __max_half_ulp = __max_limb / (2 - ::cuda::std::numeric_limits<_FpType>::epsilon())
+                                     * (::cuda::std::numeric_limits<_FpType>::epsilon() / 2);
+    if (__src == __src
+        && (__src < 0 ? -__src : __src) - static_cast<long double>(__max_limb)
+             >= static_cast<long double>(__max_half_ulp))
+    {
+      return fpmp2{__src < 0 ? -::cuda::std::numeric_limits<_FpType>::infinity()
+                             : ::cuda::std::numeric_limits<_FpType>::infinity(),
+                   _FpType(0)};
+    }
+    const _FpType __hi = static_cast<_FpType>(__src);
+    return fpmp2{__hi, __src != __src ? _FpType(0) : static_cast<_FpType>(__src - static_cast<long double>(__hi))};
+  }
+  _CCCL_END_NV_DIAG_SUPPRESS()
+
 #if _CCCL_FPMP_FP128_ENABLE == 1
+#  if _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0 // otherwise __split_long_double is the split
   [[nodiscard]] _CCCL_FPMP_FP128_API static constexpr fpmp2 __split_quad(__fpmp_fp128 __d) noexcept
   {
     _CCCL_IF_CONSTEVAL_DEFAULT
@@ -1448,6 +1529,7 @@ private:
       return fpmp2{__hi, __lo};
     }
   }
+#  endif // _CCCL_FPMP_FP128_IS_LONG_DOUBLE == 0
 
 #  if _CCCL_FPMP_HAS_IEC_FLOAT128 == 1
   // Dekker split in _Float128. Cannot reuse __split_quad: GCC does not convert

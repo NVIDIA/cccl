@@ -311,6 +311,15 @@ using __fpmp_fp128 = long double;
 static_assert(sizeof(__fpmp_fp128) == 16, "__fpmp_fp128 must be a 128-bit floating-point type");
 #endif
 
+// Whether __fpmp_fp128 is long double itself (aarch64, s390x, PowerPC with IEEE long double).
+// fpmp2 has its own constructor from long double, and the fp128 one gives way to it there:
+// the two would be the same declaration.
+#if (_CCCL_FPMP_FP128_ENABLE == 1) && (_CCCL_FPMP_HAS_FLOAT128_TYPE != 1)
+#  define _CCCL_FPMP_FP128_IS_LONG_DOUBLE 1
+#else
+#  define _CCCL_FPMP_FP128_IS_LONG_DOUBLE 0
+#endif
+
 // IEC 60559 _Float128. GCC often treats this as a distinct binary128 type from
 // __fpmp_fp128 (__float128 on x86, long double on aarch64 IEEE-128) with no
 // implicit conversion. Declared when the compiler offers the type so fpmp2 can
