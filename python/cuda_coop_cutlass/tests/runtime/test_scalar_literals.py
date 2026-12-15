@@ -5,8 +5,8 @@
 """Convert integer literals to a floating-point payload dtype while tracing.
 
 A partial Load fills its 13-item tail with the literal 0. ``exclusive_scan``
-then starts from the literal 2. Quarter-step inputs show that Float32 and
-Float64 results keep their fractions through Load, Scan, and Store.
+then starts from the literal 2. Quarter-step inputs show that floating-point
+results keep their fractions through Load, Scan, and Store.
 """
 
 import cutlass
@@ -15,12 +15,12 @@ import pytest
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
-from tests.runtime_support import device_array
+from tests.runtime_support import FLOAT_DTYPES, device_array
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 
-@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("items_per_thread", (1, 4))
 def test_integer_default_and_seed(dtype, items_per_thread):
     @cute.kernel
@@ -48,7 +48,11 @@ def test_integer_default_and_seed(dtype, items_per_thread):
     ):
         kernel(source, output, items_per_thread).launch(grid=1, block=64)
 
-    source = np.arange(64 * items_per_thread, dtype=dtype) / dtype(4)
+    steps = np.arange(64 * items_per_thread)
+    if np.dtype(dtype).itemsize == 2:
+        # Keep every prefix a quarter multiple within 8 significant bits.
+        steps %= 2
+    source = steps.astype(dtype) / dtype(4)
     observed = np.zeros_like(source)
     values = source.copy()
     values[-13:] = 0

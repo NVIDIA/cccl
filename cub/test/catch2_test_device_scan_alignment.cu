@@ -11,6 +11,7 @@
 
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
+#include <cuda/functional>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
@@ -73,11 +74,17 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
 
   REQUIRE_THAT_QUIET(out_result_vec, Equals(expected_result));
 
+  // the elements before and after the output must not be overwritten
+  if (out_offset > 0)
+  {
+    REQUIRE(out_result[out_offset - 1] == out_sentinel_value);
+  }
   const output_t out_sentinel = out_result[out_offset + num_items]; // NOLINT(bugprone-misplaced-widening-cast)
   REQUIRE(out_sentinel == out_sentinel_value);
 }
 
-// The lookahead scan loads and stores 2 byte items as 4 byte words, so cover odd and even numbers of items per thread
+// The lookahead scan loads and stores 1 and 2 byte items as 4 byte words, so cover numbers of items per thread that
+// are and are not multiples of a word
 template <int ItemsPerThread>
 struct lookahead_items_per_thread
 {
@@ -89,12 +96,16 @@ struct lookahead_items_per_thread
   }
 };
 
-using items_per_thread_ts = c2h::enum_type_list<int, 3, 10, 11>;
+using items_per_thread_ts = c2h::enum_type_list<int, 3, 10, 11, 12>;
+using small_value_types   = c2h::type_list<int8_t, int16_t>;
 
-CUB_TEST(
-  "Device scan works with 2 byte items and any items per thread", "[scan][device]", CUB_SMALL, items_per_thread_ts)
+CUB_TEST("Device scan works with 1 and 2 byte items and any items per thread",
+         "[scan][device]",
+         CUB_SMALL,
+         items_per_thread_ts,
+         small_value_types)
 {
-  using input_t  = int16_t;
+  using input_t  = c2h::get<1, TestType>;
   using output_t = input_t;
   using op_t     = cuda::std::plus<>;
 
@@ -129,4 +140,64 @@ CUB_TEST(
   const c2h::host_vector<output_t> scan_result(
     host_result.cbegin() + out_offset + 1, host_result.cbegin() + out_offset + 1 + num_items);
   REQUIRE_THAT_QUIET(scan_result, Equals(expected_result));
+}
+
+// Force loading small items as 4 byte words, also for operators where that is not the default
+struct lookahead_word_loads
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ScanPolicy policy) const
+    -> cub::ScanPolicy
+  {
+    policy.lookahead.__smem_load = cub::__smem_access::words;
+    return policy;
+  }
+};
+
+using extended_value_types = c2h::type_list<int8_t, uint8_t, int16_t, uint16_t>;
+using extending_ops        = c2h::type_list<cuda::std::plus<>, cuda::maximum<>>;
+
+// A wider accumulator and output observe whether items loaded as words are sign or zero extended
+CUB_TEST("Device scan sign and zero extends 1 and 2 byte items loaded as words",
+         "[scan][device]",
+         CUB_SMALL,
+         extended_value_types,
+         extending_ops)
+{
+  using input_t  = c2h::get<0, TestType>;
+  using op_t     = c2h::get<1, TestType>;
+  using output_t = int32_t;
+
+  constexpr int max_num_items = 8192;
+  const int offset            = GENERATE(0, 1, 2, 3);
+  const int num_items         = GENERATE_COPY(values({1, 2, 3, max_num_items}), take(8, random(4, max_num_items - 1)));
+  CAPTURE(num_items, offset);
+
+  c2h::device_vector<input_t> in_items(num_items + offset, thrust::no_init);
+  c2h::gen(C2H_SEED(1), in_items);
+
+  // an initial value between the smallest and largest item, so that a wrong extension changes the result of both
+  // operators
+  constexpr output_t init_value = -42;
+  const c2h::host_vector<input_t> host_items(in_items);
+  c2h::host_vector<output_t> expected_result(num_items, thrust::no_init);
+  output_t aggregate = init_value;
+  for (int i = 0; i < num_items; ++i)
+  {
+    expected_result[i] = aggregate;
+    aggregate          = op_t{}(aggregate, static_cast<output_t>(host_items[offset + i]));
+  }
+
+  c2h::device_vector<output_t> out_result(num_items, thrust::no_init);
+  const auto env = cuda::execution::tune(lookahead_word_loads{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceScan::ExclusiveScan(
+      thrust::raw_pointer_cast(in_items.data()) + offset,
+      thrust::raw_pointer_cast(out_result.data()),
+      op_t{},
+      init_value,
+      num_items,
+      env));
+
+  REQUIRE_THAT_QUIET(out_result, Equals(expected_result));
 }

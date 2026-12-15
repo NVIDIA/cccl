@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cuda/__cccl_config>
@@ -32,4 +32,5 @@ using value_types = nvbench::type_list<
   cuda::std::complex<double>>;
 
 using op_t = ::cuda::std::plus<>;
-#include "warp_reduce_base.cuh" // IWYU pragma: keep
+#define PARTIAL_REDUCE() 1
+#include "base.cuh" // IWYU pragma: keep
