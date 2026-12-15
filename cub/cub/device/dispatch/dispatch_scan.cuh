@@ -1424,8 +1424,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
                "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
 #  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
-  // The lookahead scan cannot run if the device does not provide enough shared memory for a single stage. We only
-  // know this at runtime, so we always compile a simple and slow fallback next to it.
+  // The scan kernel asserts at compile time that a single stage fits into the shared memory of the target architecture.
+  // But we only know at runtime how much the device really provides, so we always compile a simple and slow fallback
+  // next to the lookahead scan.
   if (smem_size_1_stage > max_dynamic_smem_size)
   {
     return _CUB::detail::scan::invoke_fallback(

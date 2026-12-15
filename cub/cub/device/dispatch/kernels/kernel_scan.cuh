@@ -38,6 +38,8 @@
 
 #include <cuda/__atomic/atomic.h>
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/arch_traits.h>
+#include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__atomic/order.h>
 #include <cuda/std/__atomic/scopes.h>
@@ -190,6 +192,10 @@ template <typename PolicySelector>
   return policy.lookback.threads_per_block;
 }
 
+// a variable template, so the error message of a failing static_assert contains the required and the available SMEM
+template <int SMemSizeForSingleStage, int SMemSizePerBlock>
+inline constexpr bool lookahead_smem_fits = SMemSizeForSingleStage <= SMemSizePerBlock;
+
 // need a variable template for clang in CUDA mode to avoid:
 // error: 'launch_bounds' attribute requires parameter 0 to be an integer constant
 template <typename PolicySelector>
@@ -279,6 +285,18 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     static_assert(::cuda::std::__always_false_v<InputIteratorT>,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead when compiling for < sm_90");
 #  endif
+#  if defined(__CUDA_ARCH__)
+    // A single stage has to fit into the shared memory, which the target architecture provides per thread block. The
+    // dispatch still checks at runtime what the device provides, and falls back to a slow scan if that is less.
+    static_assert(
+      lookahead_smem_fits<
+        _CUB::detail::scan::smem_for_stages<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>(
+          active_policy.lookahead, 1),
+        static_cast<int>(
+          ::cuda::arch_traits_for(::cuda::compute_capability{__CUDA_ARCH__ / 10}).max_shared_memory_per_block_optin)>,
+      "ScanPolicy: a single stage of the lookahead scan exceeds the shared memory per thread block of the target "
+      "architecture");
+#  endif // defined(__CUDA_ARCH__)
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
         auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{

@@ -1,8 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+// Should precede any includes
+struct no_dynamic_smem_factory_t;
+#define CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY no_dynamic_smem_factory_t
+
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/device/device_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan_fallback.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
@@ -14,6 +19,8 @@
 #include <cuda/execution.tune.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
+
+#include <nv/target>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -78,10 +85,24 @@ constexpr auto make_value(cuda::std::int64_t i, large_t*) -> large_t
   return {static_cast<cuda::std::uint64_t>(i) + 1, {}};
 }
 
-// Selects the lookahead scan, wherever it is available, with a single pipeline stage that needs more shared memory
-// than any GPU provides, so the scan has to fall back.
+// counts how often the lookahead scan asked for the available shared memory
+inline int num_smem_queries = 0;
+
+// Pretends that the device provides no dynamic shared memory, so the lookahead scan has to fall back.
+struct no_dynamic_smem_factory_t : cub::detail::TripleChevronFactory
+{
+  template <typename Kernel>
+  CUB_RUNTIME_FUNCTION cudaError_t max_dynamic_smem_size_for(int& max_dynamic_smem_size, Kernel)
+  {
+    NV_IF_TARGET(NV_IS_HOST, (++num_smem_queries;));
+    max_dynamic_smem_size = 0;
+    return cudaSuccess;
+  }
+};
+
+// Selects the lookahead scan wherever it is available, also for types where CUB would not select it by default.
 template <typename T>
-struct oversized_lookahead_selector
+struct lookahead_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const -> cub::ScanPolicy
   {
@@ -96,13 +117,8 @@ struct oversized_lookahead_selector
       return policy;
     }
 
-    constexpr int reduce_and_scan_warps = 12;
-    constexpr int min_tile_bytes        = 256 * 1024;
-    const int items_per_thread =
-      (min_tile_bytes / (reduce_and_scan_warps * cub::detail::warp_threads * int{sizeof(T)})) + 1;
-    return {cub::ScanAlgorithm::lookahead,
-            cub::ScanLookbackPolicy{},
-            cub::ScanLookaheadPolicy{reduce_and_scan_warps, items_per_thread, 4}};
+    // a small tile, so a single stage fits into the shared memory of any architecture for all tested types
+    return {cub::ScanAlgorithm::lookahead, cub::ScanLookbackPolicy{}, cub::ScanLookaheadPolicy{1, 2, 1}};
   }
 };
 
@@ -110,17 +126,8 @@ template <typename T>
 bool expect_fallback()
 {
   const auto device = cuda::devices[0];
-  const auto policy = oversized_lookahead_selector<T>{}(device.attribute(cuda::device_attributes::compute_capability));
-  if (policy.algorithm != cub::ScanAlgorithm::lookahead)
-  {
-    return false;
-  }
-  const int smem_size_1_stage = cub::detail::scan::smem_for_stages(
-    policy.lookahead, 1, int{sizeof(T)}, int{alignof(T)}, int{alignof(T)}, int{sizeof(T)}, int{alignof(T)});
-  int max_smem_size = 0;
-  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&max_smem_size, cudaDevAttrMaxSharedMemoryPerBlockOptin, 0));
-  REQUIRE(smem_size_1_stage > max_smem_size);
-  return true;
+  const auto policy = lookahead_selector<T>{}(device.attribute(cuda::device_attributes::compute_capability));
+  return policy.algorithm == cub::ScanAlgorithm::lookahead;
 }
 
 template <typename T>
@@ -191,7 +198,8 @@ CUB_TEST("Device scan falls back if the lookahead scan lacks shared memory", "[s
   T* const d_in_ptr           = thrust::raw_pointer_cast(d_in.data());
   T* const d_out_ptr          = in_place ? d_in_ptr : thrust::raw_pointer_cast(d_out.data());
 
-  const auto env = cuda::execution::tune(oversized_lookahead_selector<T>{});
+  const auto env   = cuda::execution::tune(lookahead_selector<T>{});
+  num_smem_queries = 0;
   switch (kind)
   {
     case scan_kind::inclusive:
@@ -205,6 +213,9 @@ CUB_TEST("Device scan falls back if the lookahead scan lacks shared memory", "[s
       REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveScan(d_in_ptr, d_out_ptr, scan_op_t{}, init, num_items, env));
       break;
   }
+
+  // the lookahead scan must have been told that there is no shared memory, so it had to fall back
+  REQUIRE((num_smem_queries > 0) == (expect_fallback<T>() && num_items > 0));
 
   const c2h::host_vector<T> h_out = in_place ? d_in : d_out;
   REQUIRE(h_refe == h_out);
