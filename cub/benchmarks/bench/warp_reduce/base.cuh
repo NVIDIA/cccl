@@ -103,7 +103,7 @@ _CCCL_HOST_API void warp_reduce_latency(nvbench::state& state, nvbench::type_lis
 {
   constexpr int block_size    = 32;
   constexpr int unroll_factor = 128; // same as the base benchmark
-  constexpr int repetitions   = 64;
+  constexpr int repetitions   = 32; // makes this benchmark take about as long as the base benchmark
   const auto& kernel          = warp_reduce_latency_kernel<unroll_factor, repetitions, benchmark_op_t, T>;
   const auto action           = make_action(state);
   const int num_SMs = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
