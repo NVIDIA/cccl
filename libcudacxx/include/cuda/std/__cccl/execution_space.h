@@ -40,6 +40,24 @@
 #  define _CCCL_TILE
 #endif // ^^^ !_CCCL_TILE_COMPILATION() ^^^
 
+// `_CCCL_CUDA_TARGET_IF(SIMT)` keeps the following block on SIMT and
+// `_CCCL_CUDA_TARGET_IF(TILE)` keeps it on tile. The fallback belongs after the
+// statement: the `else` of `[[cuda::target_if]]` must itself be `_CCCL_CUDA_TARGET_IF`.
+// Do not wrap `_CCCL_IF_NOT_CONSTEVAL`: a `[[cuda::target_if]]` statement cannot be
+// evaluated in a constant expression, so the macro belongs inside that guard.
+//
+// NVCC 13.6 is the first version that implements the attribute. It is ill-formed in host
+// context, including the host pass of an `__host__ __device__` function, so that pass uses
+// `if constexpr` as well. SIMT is the taken arm there and TILE is discarded.
+#if _CCCL_CUDA_COMPILER(NVCC, >=, 13, 6) && _CCCL_DEVICE_COMPILATION()
+#  define _CCCL_CUDA_TARGET_IF_SIMT() [[cuda::target_if]] if (::cuda::target::device())
+#  define _CCCL_CUDA_TARGET_IF_TILE() [[cuda::target_if]] if (::cuda::target::tile())
+#else // ^^^ NVCC >= 13.6 device pass ^^^ / vvv no [[cuda::target_if]] vvv
+#  define _CCCL_CUDA_TARGET_IF_SIMT() if constexpr (true)
+#  define _CCCL_CUDA_TARGET_IF_TILE() if constexpr (false)
+#endif // ^^^ no [[cuda::target_if]] ^^^
+#define _CCCL_CUDA_TARGET_IF(_TARGET) _CCCL_CUDA_TARGET_IF_##_TARGET()
+
 // clang-cuda before version 22 requires __host__ __device__ annotations on deduction guides
 #if _CCCL_CUDA_COMPILER(CLANG, <, 22)
 #  define _CCCL_DEDUCTION_GUIDE_ATTRIBUTES _CCCL_HOST_DEVICE

@@ -174,12 +174,12 @@ struct AgentScanByKey
 
   using WrappedKeysInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<KeysInputIteratorT>,
-                               CacheModifiedInputIterator<AgentScanByKeyPolicyT::LOAD_MODIFIER, KeyT, OffsetT>,
+                               detail::CacheModifiedInputIterator<AgentScanByKeyPolicyT::LOAD_MODIFIER, KeyT, OffsetT>,
                                KeysInputIteratorT>;
 
   using WrappedValuesInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<ValuesInputIteratorT>,
-                               CacheModifiedInputIterator<AgentScanByKeyPolicyT::LOAD_MODIFIER, InputT, OffsetT>,
+                               detail::CacheModifiedInputIterator<AgentScanByKeyPolicyT::LOAD_MODIFIER, InputT, OffsetT>,
                                ValuesInputIteratorT>;
 
   using BlockLoadKeysT = BlockLoad<KeyT, BLOCK_THREADS, ITEMS_PER_THREAD, AgentScanByKeyPolicyT::LOAD_ALGORITHM>;
