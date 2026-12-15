@@ -14,7 +14,7 @@
 
 #include <cuda/ptxs/tcgen05_cp.h>
 
-#include "generated/tcgen05_cp_cta_group_2.h"
+#include "generated/tcgen05_cp.h"
 
 int main(int, char**)
 {
