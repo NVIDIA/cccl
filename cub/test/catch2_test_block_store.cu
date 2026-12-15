@@ -424,8 +424,8 @@ CUB_TEST_CASE("BlockStore uses NullType TempStorage when ItemsPerThread is 1", "
 {
   using null_storage_t = cub::Uninitialized<cub::NullType>;
 
-  STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_DIRECT>::TempStorage,
-                                        null_storage_t>);
+  STATIC_REQUIRE(
+    ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_DIRECT>::TempStorage, null_storage_t>);
   STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_STRIPED>::TempStorage,
                                         null_storage_t>);
   STATIC_REQUIRE(::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_VECTORIZE>::TempStorage,
@@ -436,9 +436,8 @@ CUB_TEST_CASE("BlockStore uses NullType TempStorage when ItemsPerThread is 1", "
     ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage,
                            null_storage_t>);
   STATIC_REQUIRE(
-    ::cuda::std::is_same_v<
-      typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>::TempStorage,
-      null_storage_t>);
+    ::cuda::std::is_same_v<typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>::TempStorage,
+                           null_storage_t>);
   STATIC_REQUIRE(sizeof(typename cub::BlockStore<int, 128, 1, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage)
                  == sizeof(null_storage_t));
   STATIC_REQUIRE(

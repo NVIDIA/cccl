@@ -51,12 +51,8 @@ template <int ItemsPerThread,
           typename InputIteratorT,
           typename OutputIteratorT,
           typename T>
-__global__ void kernel(cuda::std::true_type,
-                       InputIteratorT input,
-                       OutputIteratorT output,
-                       int num_items,
-                       bool use_oob_default,
-                       T oob_default)
+__global__ void kernel(
+  cuda::std::true_type, InputIteratorT input, OutputIteratorT output, int num_items, bool use_oob_default, T oob_default)
 {
   using input_t      = cub::detail::it_value_t<InputIteratorT>;
   using block_load_t = cub::BlockLoad<input_t, ThreadsInBlock, ItemsPerThread, LoadAlgorithm>;
@@ -96,12 +92,13 @@ template <int ItemsPerThread,
           typename InputIteratorT,
           typename OutputIteratorT,
           typename T>
-__global__ void kernel(cuda::std::false_type,
-                       InputIteratorT input,
-                       OutputIteratorT output,
-                       int num_items,
-                       bool use_oob_default,
-                       T oob_default)
+__global__ void kernel(
+  cuda::std::false_type,
+  InputIteratorT input,
+  OutputIteratorT output,
+  int num_items,
+  bool use_oob_default,
+  T oob_default)
 {
   using input_t = cub::detail::it_value_t<InputIteratorT>;
   for (int i = 0; i < ItemsPerThread; i++)
