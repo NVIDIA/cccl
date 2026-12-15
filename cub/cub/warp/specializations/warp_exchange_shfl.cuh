@@ -13,10 +13,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
@@ -180,7 +179,7 @@ class WarpExchangeShfl
     // NOTE: Do *NOT* try to refactor this code to use a reference, since nvcc
     //       tends to choke on it and then drop everything into local memory.
     const InputT send_val = (xor_bit_set ? vals[IDX] : vals[IDX + NumEntries]);
-    const InputT recv_val = __shfl_xor_sync(mask, send_val, NumEntries, LogicalWarpThreads);
+    const InputT recv_val = ::__shfl_xor_sync(mask, send_val, NumEntries, LogicalWarpThreads);
     (xor_bit_set ? vals[IDX] : vals[IDX + NumEntries]) = recv_val;
 
     constexpr int next_idx = IDX + 1 + (((IDX + 1) % NumEntries == 0) * NumEntries);

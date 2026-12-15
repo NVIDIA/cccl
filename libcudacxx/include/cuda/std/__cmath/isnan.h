@@ -22,10 +22,12 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__host_stdlib/math.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
 
@@ -37,20 +39,17 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_ISNAN(...) __builtin_isnan(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isnan)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISNAN
-#endif // _CCCL_TILE_COMPILATION()
-
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isnan_impl(_Tp __x) noexcept
 {
   static_assert(is_floating_point_v<_Tp>, "Only standard floating-point types are supported");
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isnan(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isnan(__x);
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   // x != x is the canonical NaN test: it is true only when x is NaN.
   // NOLINTNEXTLINE(misc-redundant-expression)
   return __x != __x;
@@ -58,6 +57,13 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool isnan(float __x) noexcept
 {
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isnan' from tile code
+    {
+      return ::cuda::std::__isnan_impl(__x);
+    }
+  }
 #ifdef _CCCL_BUILTIN_ISNAN
   return _CCCL_BUILTIN_ISNAN(__x);
 #else // ^^^ _CCCL_BUILTIN_ISNAN ^^^ / vvv !_CCCL_BUILTIN_ISNAN vvv
@@ -85,6 +91,10 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isnan_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isnan(float)
+    {
+      return ::cuda::std::__isnan_impl(__x);
+    }
   }
 #ifdef _CCCL_BUILTIN_ISNAN
   return _CCCL_BUILTIN_ISNAN(__x);
@@ -104,13 +114,17 @@ template <class _Tp>
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
+// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, which defers their lookup until the user
+// has included those headers. See <cuda/std/__floating_point/nvfp16.h>.
 #if _CCCL_HAS_NVFP16()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __half>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
 #  if _LIBCUDACXX_HAS_NVFP16()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::__hisnan(__x);
+    return __hisnan(__x); // NOLINT(cccl-avoid-adl)
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -121,12 +135,14 @@ template <class _Tp>
 #endif // _CCCL_HAS_NVFP16()
 
 #if _CCCL_HAS_NVBF16()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
 #  if _LIBCUDACXX_HAS_NVFP16()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::__hisnan(__x);
+    return __hisnan(__x); // NOLINT(cccl-avoid-adl)
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
 
@@ -137,14 +153,18 @@ template <class _Tp>
 #endif // _CCCL_HAS_NVBF16()
 
 #if _CCCL_HAS_NVFP8_E4M3()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp8_e4m3 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e4m3>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
   return (__x.__x & __fp_exp_mant_mask_of_v<__nv_fp8_e4m3>) == __fp_exp_mant_mask_of_v<__nv_fp8_e4m3>;
 }
 #endif // _CCCL_HAS_NVFP8_E4M3()
 
 #if _CCCL_HAS_NVFP8_E5M2()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp8_e5m2 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e5m2>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
   return ((__x.__x & __fp_exp_mask_of_v<__nv_fp8_e5m2>) == __fp_exp_mask_of_v<__nv_fp8_e5m2>)
       && (__x.__x & __fp_mant_mask_of_v<__nv_fp8_e5m2>);
@@ -152,35 +172,45 @@ template <class _Tp>
 #endif // _CCCL_HAS_NVFP8_E5M2()
 
 #if _CCCL_HAS_NVFP8_UE5M3()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp8_ue5m3 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_ue5m3>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
   return __x.__x == __fp_exp_mant_mask_of_v<__nv_fp8_ue5m3>;
 }
 #endif // _CCCL_HAS_NVFP8_UE5M3()
 
 #if _CCCL_HAS_NVFP8_E8M0()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp8_e8m0 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e8m0>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp __x) noexcept
 {
   return (__x.__x & __fp_exp_mask_of_v<__nv_fp8_e8m0>) == __fp_exp_mask_of_v<__nv_fp8_e8m0>;
 }
 #endif // _CCCL_HAS_NVFP8_E8M0()
 
 #if _CCCL_HAS_NVFP6_E2M3()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp6_e2m3) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp6_e2m3>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp) noexcept
 {
   return false;
 }
 #endif // _CCCL_HAS_NVFP6_E2M3()
 
 #if _CCCL_HAS_NVFP6_E3M2()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp6_e3m2) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp6_e3m2>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp) noexcept
 {
   return false;
 }
 #endif // _CCCL_HAS_NVFP6_E3M2()
 
 #if _CCCL_HAS_NVFP4_E2M1()
-[[nodiscard]] _CCCL_API constexpr bool isnan(__nv_fp4_e2m1) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp4_e2m1>)
+[[nodiscard]] _CCCL_API constexpr bool isnan(_Tp) noexcept
 {
   return false;
 }

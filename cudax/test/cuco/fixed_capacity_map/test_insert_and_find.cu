@@ -46,11 +46,15 @@ CUDAX_CUCO_DECLARE_BITWISE_COMPARABLE(float);
 template <int N>
 using int_c = ::cuda::std::integral_constant<int, N>;
 
-using key_types     = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using mapped_types  = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t, float>;
-using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
-using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
-using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
+// %PARAM% TEST_MAPPED_TYPE mapped 0:1:2
+// %PARAM% TEST_PROBING probing 0:1
+
+using key_types        = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using all_mapped_types = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t, float>;
+using mapped_types     = c2h::type_list<c2h::get<TEST_MAPPED_TYPE, all_mapped_types>>;
+using cg_sizes         = c2h::type_list<int_c<1>, int_c<2>>;
+using bucket_sizes     = c2h::type_list<int_c<1>, int_c<2>>;
+using probing_kinds    = c2h::type_list<int_c<TEST_PROBING>>; // 0 = linear probing, 1 = double hashing
 
 inline constexpr ::cuda::std::int32_t initial_payload_offset   = 7;
 inline constexpr ::cuda::std::int32_t duplicate_payload_offset = 107;
@@ -276,7 +280,8 @@ C2H_TEST(
     matches_insertion_status{inserted.data(), false}));
 }
 
-#if _CCCL_HAS_EXCEPTIONS()
+#if TEST_MAPPED_TYPE == 0 && TEST_PROBING == 0
+#  if _CCCL_HAS_EXCEPTIONS()
 C2H_TEST("fixed_capacity_map insert_and_find reports launch failures", "[container]")
 {
   using key_type     = ::cuda::std::int32_t;
@@ -315,7 +320,7 @@ C2H_TEST("fixed_capacity_map insert_and_find reports launch failures", "[contain
   REQUIRE_THROWS_AS(map.insert_and_find(stream, first, last, discard, discard), ::cuda::cuda_error);
   REQUIRE_NOTHROW(map.insert_and_find(stream, first, first + 1, discard, discard));
 }
-#endif // _CCCL_HAS_EXCEPTIONS()
+#  endif // _CCCL_HAS_EXCEPTIONS()
 
 struct nontrivial_default_payload
 {
@@ -406,3 +411,4 @@ C2H_TEST("fixed_capacity_map insert_and_find supports a nontrivial payload defau
   REQUIRE(::cuda::std::all_of(
     policy, first, last, matches_nontrivial_payload_results{found.data(), inserted.data(), initial_offset, false}));
 }
+#endif // TEST_MAPPED_TYPE == 0 && TEST_PROBING == 0

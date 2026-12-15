@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__mdspan/__copy/mdspan_to_raw_tensor.h>
@@ -147,7 +147,7 @@ _CCCL_HOST_API void __copy_bytes_impl(
     using __stride_t =
       ::cuda::std::common_type_t<::cuda::__mdspan_stride_t<_LayoutPolicyIn, decltype(__src.mapping())>,
                                  ::cuda::__mdspan_stride_t<_LayoutPolicyOut, decltype(__dst.mapping())>>;
-    constexpr auto __max_rank = ::cuda::std::max(_ExtentsIn::rank(), _ExtentsOut::rank());
+    constexpr auto __max_rank = (::cuda::std::max) (_ExtentsIn::rank(), _ExtentsOut::rank());
     const auto __src_raw      = ::cuda::__to_raw_tensor<__extent_t, __stride_t, __max_rank>(__src);
     const auto __dst_raw      = ::cuda::__to_raw_tensor<__extent_t, __stride_t, __max_rank>(__dst);
 
@@ -262,5 +262,5 @@ _CCCL_HOST_API void copy_bytes(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutP
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // __CUDAX_COPY_MDSPAN_D2H_H2D_H

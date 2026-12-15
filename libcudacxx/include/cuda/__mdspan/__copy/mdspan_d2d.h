@@ -241,7 +241,7 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
     using __dst_stride_t _CCCL_NODEBUG =
       ::cuda::std::common_type_t<::cuda::__mdspan_stride_t<_LayoutPolicyOut, decltype(__dst.mapping())>, int>;
 
-    static constexpr auto __max_rank = ::cuda::std::max(_ExtentsIn::rank(), _ExtentsOut::rank());
+    static constexpr auto __max_rank = (::cuda::std::max) (_ExtentsIn::rank(), _ExtentsOut::rank());
     const auto __src_raw             = ::cuda::__to_raw_tensor<__common_extent_t, __src_stride_t, __max_rank>(__src);
     const auto __dst_raw             = ::cuda::__to_raw_tensor<__common_extent_t, __dst_stride_t, __max_rank>(__dst);
 
@@ -303,8 +303,8 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
       // (2a) vectorized case
       if constexpr (__are_vectorizable_copy)
       {
-        const auto __op = [__stream](const auto& __src, const auto& __dst) {
-          ::cuda::__launch_copy_contiguous_kernel(__src, __dst, __stream);
+        const auto __op = [__stream](const auto& __src_vec, const auto& __dst_vec) {
+          ::cuda::__launch_copy_contiguous_kernel(__src_vec, __dst_vec, __stream);
         };
         ::cuda::__dispatch_by_vector_size(__src_normalized, __dst_normalized, __op);
       }
@@ -361,8 +361,8 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
           return;
         }
 
-        const auto __op = [__stream](const auto& __src, const auto& __dst) {
-          ::cuda::__copy_optimized(__src, __dst, ::cuda::__total_size(__src), __stream);
+        const auto __op = [__stream](const auto& __src_vec, const auto& __dst_vec) {
+          ::cuda::__copy_optimized(__src_vec, __dst_vec, ::cuda::__total_size(__src_vec), __stream);
         };
         ::cuda::__dispatch_by_vector_size(__src_normalized, __dst_normalized, __op);
         return;

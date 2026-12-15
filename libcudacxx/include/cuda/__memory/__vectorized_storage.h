@@ -73,7 +73,7 @@ struct __vectorized_storage_t
 
   // The chosen alignment determines how the storage is loaded
   static constexpr size_t __alignment =
-    ::cuda::std::max(_MinAlignment, ::cuda::std::min(__max_alignment, _MaxMemoryAccessWidth));
+    (::cuda::std::max) (_MinAlignment, (::cuda::std::min) (__max_alignment, _MaxMemoryAccessWidth));
 
   // A single array, so that a pointer to the first word can be iterated over the whole storage
   alignas(__alignment) _WordType __storage_[_NumVectors * _WordsPerVector];
@@ -132,13 +132,14 @@ template <class _Tp, size_t _Count, size_t _MaxMemoryAccessWidth>
   if constexpr (alignof(_Tp) <= _MaxMemoryAccessWidth)
   { // Arithmetic types use themselves as the word, except for 128-bit integers. The compiler handles those as two
     // 64-bit integers, which breaks the vectorized load.
-    using _Word _CCCL_NODEBUG =
-      ::cuda::std::conditional_t<::cuda::std::is_arithmetic_v<_Tp> && sizeof(_Tp) <= 8ull,
-                                 ::cuda::std::remove_cv_t<_Tp>,
-                                 ::cuda::std::__make_nbit_uint_t<::cuda::std::min(alignof(_Tp), size_t{8}) * CHAR_BIT>>;
+    using _Word _CCCL_NODEBUG = ::cuda::std::conditional_t<
+      ::cuda::std::is_arithmetic_v<_Tp> && sizeof(_Tp) <= 8ull,
+      ::cuda::std::remove_cv_t<_Tp>,
+      ::cuda::std::__make_nbit_uint_t<(::cuda::std::min) (alignof(_Tp), size_t{8}) * CHAR_BIT>>;
     constexpr size_t __num_plain_words = sizeof(_Tp) / sizeof(_Word) * _Count;
     constexpr size_t __words_per_vector =
-      ::cuda::std::min(size_t{1} << ::cuda::std::countr_zero(__num_plain_words), _MaxMemoryAccessWidth / sizeof(_Word));
+      (::cuda::std::min) (size_t{1} << ::cuda::std::countr_zero(__num_plain_words),
+                          _MaxMemoryAccessWidth / sizeof(_Word));
     return __vectorized_storage_t<_Word,
                                   __num_plain_words / __words_per_vector,
                                   __words_per_vector,

@@ -7,10 +7,7 @@
 from __future__ import annotations
 
 import operator
-from numbers import Integral
-from typing import Any, Protocol, SupportsIndex, TypeVar, runtime_checkable
-
-_ItemT = TypeVar("_ItemT")
+from typing import Any, SupportsIndex
 
 
 def _validate_output_region(output: Any, *, name: str) -> None:
@@ -40,23 +37,6 @@ def _validate_output_region(output: Any, *, name: str) -> None:
         if owner.parent is None:
             return
         block = owner.block
-
-
-@runtime_checkable
-class _ReadableThreadDataLike(Protocol[_ItemT]):
-    """Describe a fixed number of readable values owned by one thread.
-
-    ``items_per_thread`` is the fixed extent. ``dtype`` can remain unknown
-    until a supported producer establishes the element type. CuTe supplies
-    the storage and indexed access.
-    """
-
-    items_per_thread: int
-    dtype: object | None
-
-    def __len__(self) -> int: ...
-
-    def __getitem__(self, index: int) -> _ItemT: ...
 
 
 def _is_dtype_selector(value: object) -> bool:
@@ -93,102 +73,6 @@ def _normalize_alignment(alignment: SupportsIndex | None) -> int | None:
     if alignment & (alignment - 1):
         raise ValueError("alignment must be a power of 2")
     return alignment
-
-
-def _thread_data_extent(
-    operation: str,
-    parameter: str,
-    value: _ReadableThreadDataLike[Any],
-) -> int:
-    """Return a positive payload extent known during Python tracing.
-
-    Require a host integer rather than a compiler value, and compare it
-    with the payload's reported length. Both values must agree before
-    callers compute the group tile size from them.
-    """
-
-    extent = value.items_per_thread
-    if isinstance(extent, bool) or not isinstance(extent, Integral):
-        raise TypeError(
-            f"cuda.coop.cutlass.{operation} "
-            f"{parameter}.items_per_thread must be a "
-            "compile-time positive integer"
-        )
-    normalized = int(extent)
-    if normalized <= 0:
-        raise ValueError(
-            f"cuda.coop.cutlass.{operation} "
-            f"{parameter}.items_per_thread must be a "
-            "compile-time positive integer"
-        )
-    if len(value) != normalized:
-        raise ValueError(
-            f"cuda.coop.cutlass.{operation} {parameter}.items_per_thread "
-            "must match the payload item count"
-        )
-    return normalized
-
-
-def _validate_item_dtypes(
-    operation: str, parameter: str, items: list[Any]
-) -> None:
-    """Check that an untyped payload's items agree on one element type."""
-    names = set()
-    for item in items:
-        dtype = getattr(item, "dtype", None)
-        names.add(_numeric_dtype_name(type(item) if dtype is None else dtype))
-        if len(names) > 1:
-            raise TypeError(
-                f"cuda.coop.cutlass.{operation} {parameter} "
-                "items must have one dtype"
-            )
-
-
-def _numeric_dtype_name(dtype: Any) -> str:
-    """Describe a dtype without importing its compiler or NumPy.
-
-    Map Python int and float aliases to 32-bit types. Prefer an
-    explicit numeric name; integer-like compiler types can instead expose
-    width and signedness. Return other names for the policy validator to
-    reject with an operation-specific message. This helper does not establish
-    that the resulting dtype is supported.
-    """
-
-    if dtype is int:
-        return "int32"
-    if dtype is float:
-        return "float32"
-
-    dtype_name = getattr(dtype, "name", None)
-    if not isinstance(dtype_name, str):
-        dtype_name = getattr(dtype, "__name__", None)
-    if isinstance(dtype_name, str):
-        dtype_name = dtype_name.lower()
-        for prefix in ("int", "uint", "float", "complex"):
-            suffix = (
-                dtype_name[len(prefix) :]
-                if dtype_name.startswith(prefix)
-                else ""
-            )
-            if suffix.isdigit():
-                return dtype_name
-        if dtype_name in {"bool", "boolean"}:
-            return dtype_name
-
-    width = getattr(dtype, "width", None)
-    if width is None:
-        width = getattr(dtype, "bitwidth", None)
-    signed = getattr(dtype, "signed", None)
-    if (
-        isinstance(width, Integral)
-        and (not isinstance(width, bool))
-        and isinstance(signed, bool)
-    ):
-        return f"{'int' if signed else 'uint'}{int(width)}"
-
-    if isinstance(dtype_name, str):
-        return dtype_name
-    return str(dtype).lower()
 
 
 def _validate_temp_storage(operation: str, value: Any) -> None:

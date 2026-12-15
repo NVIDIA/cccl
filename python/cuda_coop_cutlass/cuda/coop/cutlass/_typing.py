@@ -5,19 +5,34 @@
 """Provide CUTLASS types for public runtime annotations.
 
 The adjacent stubs retain overload and dtype relationships. These aliases
-also let documentation tools and runtime introspection resolve signatures
-while the CuTe compiler owns runtime validation.
+also let documentation tools and runtime introspection resolve signatures.
+They describe the accepted types; the primitives validate arguments when a
+kernel is compiled.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Protocol,
+    TypeAlias,
+    TypeVar,
+    Union,
+)
 
+from ._compiler._runtime import validate_cutlass_runtime
 from ._planning.thread_group import ThreadGroup
 
 if TYPE_CHECKING:
     import numpy
+
+    from cutlass import cute as _cute
 else:
+    validate_cutlass_runtime()
+    from cutlass import cute as _cute
+
     try:
         import numpy
     except ModuleNotFoundError as exc:
@@ -25,9 +40,8 @@ else:
             raise
         numpy = None
 
-from ._validation import (
-    _ReadableThreadDataLike,
-)
+# Sphinx mocks both classes while importing the API for documentation.
+_RegisterPayload: TypeAlias = Union[_cute.Tensor, _cute.TensorSSA]
 
 BlockLoadStoreAlgorithm: TypeAlias = Literal[
     "direct",
@@ -193,10 +207,7 @@ ValidItems: TypeAlias = IntegerValue
 
 _NumericT = TypeVar("_NumericT", bound=NumericScalar)
 
-ReadableThreadDataLike = _ReadableThreadDataLike
-
 __all__ = [
-    "ReadableThreadDataLike",
     "WritableArrayLike",
     "_NumericT",
 ]

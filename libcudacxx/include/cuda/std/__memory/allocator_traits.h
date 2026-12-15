@@ -417,7 +417,7 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT allocator_traits
     }
     else
     {
-      return numeric_limits<size_type>::max() / sizeof(value_type);
+      return (numeric_limits<size_type>::max)() / sizeof(value_type);
     }
   }
 

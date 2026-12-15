@@ -22,6 +22,7 @@ struct stream_registry_factory_t;
 #include <cuda/execution.require.h>
 #include <cuda/execution.tune.h>
 #include <cuda/iterator>
+#include <cuda/std/concepts>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
@@ -29,6 +30,7 @@ struct stream_registry_factory_t;
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
+#include <sstream>
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
@@ -378,3 +380,43 @@ CUB_TEST("DeviceTopK::MaxKeys env-alloc handles K equal to num_items", "[topk][e
 }
 
 #endif // TEST_LAUNCH != 1
+
+#if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
+CUB_TEST("Test topk_policy properties", "[topk][device]", CUB_SMALL)
+{
+  using cub::detail::topk::topk_policy;
+
+  STATIC_REQUIRE(::cuda::std::semiregular<topk_policy>);
+  STATIC_REQUIRE(::cuda::std::is_aggregate_v<topk_policy>);
+
+  // aggregate init
+  constexpr auto p1 = topk_policy{
+    256, 4, cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE, cub::BlockScanAlgorithm::BLOCK_SCAN_WARP_SCANS, 8};
+
+#  if _CCCL_STD_VER >= 2020
+  // designated init
+  constexpr auto p2 = topk_policy{
+    .threads_per_block = 256,
+    .items_per_thread  = 4,
+    .load_algorithm    = cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE,
+    .scan_algorithm    = cub::BlockScanAlgorithm::BLOCK_SCAN_WARP_SCANS,
+    .bits_per_pass     = 8};
+#  else // _CCCL_STD_VER >= 2020
+  constexpr auto p2 = p1;
+#  endif // _CCCL_STD_VER >= 2020
+
+  // comparison
+  STATIC_REQUIRE(p1 == p2);
+  STATIC_REQUIRE_FALSE(p1 != p2);
+
+  auto to_string = [](const auto& p) {
+    std::ostringstream os;
+    os << p;
+    return os.str();
+  };
+  REQUIRE(
+    to_string(p1)
+    == "topk_policy { .threads_per_block = 256, .items_per_thread = 4, .load_algorithm = BLOCK_LOAD_WARP_TRANSPOSE"
+       ", .scan_algorithm = BLOCK_SCAN_WARP_SCANS, .bits_per_pass = 8 }");
+}
+#endif // _CCCL_COMPILER(GCC, >=, 8)

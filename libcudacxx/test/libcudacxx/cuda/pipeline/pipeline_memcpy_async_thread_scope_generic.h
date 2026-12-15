@@ -11,11 +11,16 @@
 // UNSUPPORTED: pre-sm-70
 
 #include <cuda/pipeline>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include <cooperative_groups.h>
 
 #include "cuda_space_selector.h"
 #include "large_type.h"
+#include "test_macros.h"
 
 template <cuda::thread_scope scope, uint8_t PipelineStages>
 TEST_HOST_DEVICE_FUNC cuda::pipeline<scope> get_pipeline(cuda::pipeline_shared_state<scope, PipelineStages>* pipe_state)

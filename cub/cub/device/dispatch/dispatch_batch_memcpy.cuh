@@ -361,9 +361,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   const auto max_num_tiles   = static_cast<BlockOffsetT>(::cuda::ceil_div(max_num_buffers, tile_size));
 
   using BlevBufferSrcsOutT =
-    ::cuda::std::_If<MemcpyOpt == CopyAlg::Memcpy, const void*, cub::detail::it_value_t<InputBufferIt>>;
+    ::cuda::std::conditional_t<MemcpyOpt == CopyAlg::Memcpy, const void*, cub::detail::it_value_t<InputBufferIt>>;
   using BlevBufferDstOutT =
-    ::cuda::std::_If<MemcpyOpt == CopyAlg::Memcpy, void*, cub::detail::it_value_t<OutputBufferIt>>;
+    ::cuda::std::conditional_t<MemcpyOpt == CopyAlg::Memcpy, void*, cub::detail::it_value_t<OutputBufferIt>>;
   using BlevBufferSrcsOutItT        = BlevBufferSrcsOutT*;
   using BlevBufferDstsOutItT        = BlevBufferDstOutT*;
   using BlevBufferSizesOutItT       = BufferSizeT*;
@@ -461,12 +461,12 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   const auto blev_threads_per_block = static_cast<uint32_t>(active_policy.lookback.large_buffer.threads_per_block);
 
   int device_ordinal;
-  if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+  if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
   {
     return error;
   }
   int sm_count;
-  if (const auto error = CubDebug(cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
+  if (const auto error = CubDebug(::cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
   {
     return error;
   }

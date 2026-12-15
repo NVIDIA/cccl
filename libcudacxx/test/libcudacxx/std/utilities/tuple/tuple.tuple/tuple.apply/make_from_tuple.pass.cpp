@@ -23,6 +23,7 @@
 #  include <cuda/std/string>
 #endif // _LIBCUDACXX_HAS_STRING
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
 #include "type_id.h"

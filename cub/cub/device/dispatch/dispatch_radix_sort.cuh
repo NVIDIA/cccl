@@ -316,7 +316,7 @@ private:
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -389,7 +389,7 @@ public:
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -411,7 +411,7 @@ public:
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -453,7 +453,7 @@ public:
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -635,12 +635,12 @@ private:
     int device                     = -1;
     int num_sms                    = 0;
 
-    if (const auto error = CubDebug(cudaGetDevice(&device)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device)))
     {
       return error;
     }
 
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&num_sms, cudaDevAttrMultiProcessorCount, device)))
+    if (const auto error = CubDebug(::cudaDeviceGetAttribute(&num_sms, cudaDevAttrMultiProcessorCount, device)))
     {
       return error;
     }
@@ -736,7 +736,7 @@ private:
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          (::cuda::std::min) (num_items - portion * PORTION_SIZE, static_cast<OffsetT>(PORTION_SIZE)));
+          (::cuda::std::min) (num_items - (portion * PORTION_SIZE), static_cast<OffsetT>(PORTION_SIZE)));
 
         PortionOffsetT num_blocks       = ::cuda::ceil_div(portion_num_items, ONESWEEP_TILE_ITEMS);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * RADIX_DIGITS;
@@ -758,7 +758,7 @@ private:
         else
         {
           if (const auto error =
-                CubDebug(cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
+                CubDebug(::cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
           {
             return error;
           }
@@ -786,9 +786,9 @@ private:
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * RADIX_DIGITS : nullptr,
-                  d_bins + (portion * num_passes + pass) * RADIX_DIGITS,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * RADIX_DIGITS) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * RADIX_DIGITS),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * PORTION_SIZE),
                   d_values.Alternate(),
@@ -885,14 +885,15 @@ private:
   {
     // Get device ordinal
     int device_ordinal;
-    if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
     {
       return error;
     }
 
     // Get SM count
     int sm_count;
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
+    if (const auto error =
+          CubDebug(::cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
     {
       return error;
     }
@@ -1050,7 +1051,7 @@ public:
 #else // CUB_DEBUG_LOG
     _CUB::detail::log("Invoking async copy of %lld keys on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-    if (const auto error = CubDebug(cudaMemcpyAsync(
+    if (const auto error = CubDebug(::cudaMemcpyAsync(
           d_keys.Alternate(), d_keys.Current(), num_items * kernel_source.KeySize(), cudaMemcpyDefault, stream)))
     {
       return error;
@@ -1071,7 +1072,7 @@ public:
       _CUB::detail::log(
         "Invoking async copy of %lld values on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-      if (const auto error = CubDebug(cudaMemcpyAsync(
+      if (const auto error = CubDebug(::cudaMemcpyAsync(
             d_values.Alternate(), d_values.Current(), num_items * kernel_source.ValueSize(), cudaMemcpyDefault, stream)))
       {
         return error;
@@ -1384,7 +1385,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1418,7 +1419,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 #else // CUB_DEBUG_LOG
     _CUB::detail::log("Invoking async copy of %lld keys on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-    if (const auto error = CubDebug(cudaMemcpyAsync(
+    if (const auto error = CubDebug(::cudaMemcpyAsync(
           d_keys.Alternate(), d_keys.Current(), num_items * kernel_source.KeySize(), cudaMemcpyDefault, stream)))
     {
       return error;
@@ -1439,7 +1440,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       _CUB::detail::log(
         "Invoking async copy of %lld values on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-      if (const auto error = CubDebug(cudaMemcpyAsync(
+      if (const auto error = CubDebug(::cudaMemcpyAsync(
             d_values.Alternate(), d_values.Current(), num_items * kernel_source.ValueSize(), cudaMemcpyDefault, stream)))
       {
         return error;
@@ -1501,7 +1502,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1523,7 +1524,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1565,7 +1566,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1878,7 +1879,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         const PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          (::cuda::std::min) (num_items - portion * portion_size, static_cast<OffsetT>(portion_size)));
+          (::cuda::std::min) (num_items - (portion * portion_size), static_cast<OffsetT>(portion_size)));
 
         const PortionOffsetT num_blocks = ::cuda::ceil_div(portion_num_items, onesweep_tile_items);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * radix_digits;
@@ -1900,7 +1901,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
         else
         {
           if (const auto error =
-                CubDebug(cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
+                CubDebug(::cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
           {
             return error;
           }
@@ -1928,9 +1929,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * radix_digits : nullptr,
-                  d_bins + (portion * num_passes + pass) * radix_digits,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * radix_digits) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * radix_digits),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * portion_size),
                   d_values.Alternate(),

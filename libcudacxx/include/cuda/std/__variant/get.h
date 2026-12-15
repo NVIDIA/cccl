@@ -57,7 +57,7 @@ template <size_t _Ip, class _Vp>
   {
     ::cuda::std::__throw_bad_variant_access();
   }
-  return __variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
+  return ::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
 }
 
 template <size_t _Ip, class... _Types>
@@ -127,7 +127,7 @@ template <size_t _Ip, class _Vp>
 {
   using __variant_detail::__access::__variant;
   return __v && ::cuda::std::__holds_alternative<_Ip>(*__v)
-         ? ::cuda::std::addressof(__variant::__get_alt<_Ip>(*__v).__value)
+         ? ::cuda::std::addressof(::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(*__v).__value)
          : nullptr;
 }
 
@@ -170,7 +170,7 @@ template <size_t _Ip, class _Vp>
 [[nodiscard]] _CCCL_API constexpr auto&& __unchecked_get(_Vp&& __v) noexcept
 {
   using __variant_detail::__access::__variant;
-  return __variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
+  return ::cuda::std::__variant_detail::__access::__variant::__get_alt<_Ip>(::cuda::std::forward<_Vp>(__v)).__value;
 }
 
 template <class _Tp, class... _Types>

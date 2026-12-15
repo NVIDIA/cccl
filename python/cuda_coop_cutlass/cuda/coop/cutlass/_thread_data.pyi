@@ -15,7 +15,7 @@ from typing import Any, Generic, Protocol, TypeAlias, overload
 import numpy as np
 from typing_extensions import TypeVar
 
-from cutlass import Numeric
+from cutlass import Numeric, cute
 
 _ItemT = TypeVar("_ItemT", default=Any)
 _ValueT = TypeVar("_ValueT")
@@ -410,13 +410,13 @@ class ThreadData(Generic[_ItemT]):
         dtype: type[Any] | np.dtype[Any] | None = None,
         shape: object | None = None,
         like: ThreadDataTensorMetadata | None = None,
-    ) -> CutlassTensorSSASample: ...
+    ) -> cute.TensorSSA: ...
     def to_register_tensor(
         self,
         *,
         dtype: type[Any] | np.dtype[Any] | None = None,
         shape: object | None = None,
-    ) -> CutlassTensorSample: ...
+    ) -> cute.Tensor: ...
     def __len__(self) -> int: ...
     def __getitem__(self, index: int) -> _ItemT: ...
     def __setitem__(self, index: int, value: _ItemT) -> None: ...

@@ -24,6 +24,9 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <class T, class U, class V, class = void>

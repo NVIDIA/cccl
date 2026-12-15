@@ -13,7 +13,6 @@
 // constexpr common_type_t<_M,_N> gcd(_M __m, _N __n)
 
 #include <cuda/std/cassert>
-#include <cuda/std/climits>
 #include <cuda/std/cstdint>
 #include <cuda/std/numeric>
 #include <cuda/std/type_traits>

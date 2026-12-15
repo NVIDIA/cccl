@@ -15,6 +15,7 @@
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class T, class U = sentinel_wrapper<T>>
 class UncheckedRange

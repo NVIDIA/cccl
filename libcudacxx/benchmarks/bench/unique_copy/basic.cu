@@ -15,7 +15,8 @@
 
 #include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream_ref>
+
+#include <cstddef>
 
 #include "nvbench_helper.cuh"
 

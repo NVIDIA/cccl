@@ -100,6 +100,9 @@
 #ifndef TEST_COMPILER_MSVC
 #  include "placement_new.h"
 #endif
+
+#include <nv/target>
+
 #include "cuda_space_selector.h"
 
 template <class A, class T, template <typename, typename> class Selector>

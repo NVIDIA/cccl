@@ -19,7 +19,6 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 
 #include "test_macros.h"
 

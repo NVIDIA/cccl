@@ -42,6 +42,26 @@ _ITEMS = 2
 _TILE = _THREADS * _ITEMS
 
 
+def test_store_numpy_scalar_subclass():
+    class Sample(np.int32):
+        pass
+
+    sample = Sample(-17)
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        coop.store(coop.this_block(), destination, sample)
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    output = np.zeros(32, dtype=np.int32)
+    with device_array(output) as destination:
+        launch(destination)
+    np.testing.assert_array_equal(output, np.full_like(output, sample))
+
+
 @pytest.mark.parametrize("items_per_thread", (1, 4))
 @pytest.mark.parametrize("tiles", (1, 3), ids=("zero-trip", "sliding-window"))
 def test_returned_payload_helpers_aliases_and_register_exports(
