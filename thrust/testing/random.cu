@@ -4,7 +4,9 @@
 #include <thrust/random.h>
 #include <thrust/random/detail/urng_traits.h>
 
+#include <cuda/std/limits>
 #include <cuda/std/random>
+#include <cuda/std/type_traits>
 
 #include <cstdint>
 #include <sstream>
@@ -744,6 +746,52 @@ TEST_CASE("TestUniformIntDistributionSaveRestore", "[random]")
 
   test_distribution_save_restore<int_dist>();
   test_distribution_save_restore<uint_dist>();
+}
+
+// Regression test for https://github.com/NVIDIA/cccl/issues/758: wide ranges used to leave the low bits zero.
+template <typename T>
+void test_uniform_int_distribution_full_range_bits()
+{
+  using U            = ::cuda::std::make_unsigned_t<T>;
+  constexpr int bits = ::cuda::std::numeric_limits<U>::digits;
+  constexpr int n    = 4096;
+
+  cuda::std::philox4x32 rng;
+  thrust::uniform_int_distribution<T> dist(
+    (::cuda::std::numeric_limits<T>::min)(), (::cuda::std::numeric_limits<T>::max)());
+
+  U any_set      = 0;
+  U all_set      = static_cast<U>(~U{0});
+  int ones[bits] = {};
+  for (int i = 0; i < n; ++i)
+  {
+    const U u = static_cast<U>(dist(rng));
+    any_set |= u;
+    all_set &= u;
+    for (int bit = 0; bit < bits; ++bit)
+    {
+      ones[bit] += (u >> bit) & 1;
+    }
+  }
+
+  CAPTURE(bits);
+  REQUIRE(any_set == static_cast<U>(~U{0}));
+  REQUIRE(all_set == U{0});
+
+  // Each bit is set in n / 2 draws on average; allow 6 standard deviations.
+  for (int bit = 0; bit < bits; ++bit)
+  {
+    CAPTURE(bit);
+    REQUIRE(ones[bit] > n / 2 - 6 * 32);
+    REQUIRE(ones[bit] < n / 2 + 6 * 32);
+  }
+}
+
+TEST_CASE("TestUniformIntDistributionFullRangeBits", "[random]")
+{
+  test_uniform_int_distribution_full_range_bits<std::uint64_t>();
+  test_uniform_int_distribution_full_range_bits<std::int64_t>();
+  test_uniform_int_distribution_full_range_bits<std::uint32_t>();
 }
 
 TEST_CASE("TestUniformRealDistributionMin", "[random]")
