@@ -330,7 +330,8 @@ struct vector_element_transform_op
   template <typename... InVecs>
   _CCCL_DEVICE_API auto operator()(InVecs&... in_vec) const
   {
-    return f(in_vec[k]...);
+    // a rebound iterator may still produce Thrust's proxy references, which we unwrap like the prefetch kernel does
+    return f(THRUST_NS_QUALIFIER::raw_reference_cast(in_vec[k])...);
   }
 };
 
