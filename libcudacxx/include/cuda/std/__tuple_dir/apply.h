@@ -70,9 +70,20 @@ struct __apply_impl<tuple<_Types...>, false, __tuple_indices<_Id...>>
 {
   // get has no overload for a volatile tuple. An empty tuple needs no element access.
   template <class _Fn, class _Tuple>
-  static constexpr bool __can_apply =
-    (sizeof...(_Types) == 0 || !is_volatile_v<remove_reference_t<_Tuple>>)
-    && is_invocable_v<_Fn, __copy_cvref_t<_Tuple&&, _Types>...>;
+  _CCCL_API static constexpr bool __can_apply_fn()
+  {
+    if constexpr (sizeof...(_Types) != 0 && is_volatile_v<remove_reference_t<_Tuple>>)
+    {
+      return false;
+    }
+    else
+    {
+      return is_invocable_v<_Fn, __copy_cvref_t<_Tuple&&, _Types>...>;
+    }
+  }
+
+  template <class _Fn, class _Tuple>
+  static constexpr bool __can_apply = __can_apply_fn<_Fn, _Tuple>();
 
   _CCCL_EXEC_CHECK_DISABLE
   template <class _Fn, class _Tuple>
@@ -90,8 +101,10 @@ template <class _Fn,
           bool = __tuple_like<_Tuple> || __is_tuple_of_iterator_references_v<remove_cvref_t<_Tuple>>>
 inline constexpr bool __can_apply = false;
 
+// is_invocable_v handles member pointers, so tuple can use the element pack for every callable here.
 template <class _Fn, class _Tuple>
-inline constexpr bool __can_apply<_Fn, _Tuple, true> = __apply_impl_t<_Fn, _Tuple>::template __can_apply<_Fn, _Tuple>;
+inline constexpr bool __can_apply<_Fn, _Tuple, true> =
+  __apply_impl<remove_cvref_t<_Tuple>, false>::template __can_apply<_Fn, _Tuple>;
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Fn, class _Tuple>
