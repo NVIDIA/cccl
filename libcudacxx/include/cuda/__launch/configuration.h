@@ -30,13 +30,16 @@
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/__functional/unwrap_ref.h>
-#  include <cuda/std/__type_traits/conjunction.h>
+#  include <cuda/std/__tuple_dir/get.h>
+#  include <cuda/std/__tuple_dir/tuple.h>
+#  include <cuda/std/__type_traits/conditional.h>
 #  include <cuda/std/__type_traits/is_base_of.h>
 #  include <cuda/std/__type_traits/is_const.h>
 #  include <cuda/std/__type_traits/is_reference.h>
 #  include <cuda/std/__type_traits/is_unbounded_array.h>
 #  include <cuda/std/__type_traits/rank.h>
 #  include <cuda/std/__type_traits/type_list.h>
+#  include <cuda/std/__type_traits/type_list_operations.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/span>
 
@@ -70,36 +73,9 @@ enum class launch_option_kind
   launch_priority
 };
 
-struct option_not_found
-{};
-
-template <__detail::launch_option_kind _Kind>
-struct find_option_in_tuple_impl
-{
-  template <typename _Option, typename... _Options>
-  _CCCL_DEVICE_API auto& operator()(const _Option& opt, const _Options&... rest)
-  {
-    if constexpr (_Option::kind == _Kind)
-    {
-      return opt;
-    }
-    else
-    {
-      return (*this)(rest...);
-    }
-  }
-
-  _CCCL_DEVICE_API auto operator()()
-  {
-    return option_not_found();
-  }
-};
-
-template <__detail::launch_option_kind _Kind, typename... _Options>
-_CCCL_DEVICE_API auto& find_option_in_tuple(const ::cuda::std::tuple<_Options...>& tuple)
-{
-  return ::cuda::std::apply(find_option_in_tuple_impl<_Kind>(), tuple);
-}
+template <bool _Keep, class _Option>
+using __option_if _CCCL_NODEBUG =
+  ::cuda::std::conditional_t<_Keep, ::cuda::std::__type_list<_Option>, ::cuda::std::__type_list<>>;
 
 template <typename _Option, typename... _OptionsList>
 inline constexpr bool __option_present_in_list = ((_Option::kind == _OptionsList::kind) || ...);
@@ -337,9 +313,8 @@ private:
   {}
 };
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_API ::cudaError_t
-__apply_launch_option(const dynamic_shared_memory_option<_Tp>& __opt, ::CUlaunchConfig& __config, ::CUfunction __kernel)
+[[nodiscard]] _CCCL_HOST_API inline ::cudaError_t __apply_dynamic_shared_memory(
+  ::cuda::std::size_t __size, bool __non_portable, ::CUlaunchConfig& __config, ::CUfunction __kernel)
 {
   ::cudaError_t __status = ::cudaSuccess;
 
@@ -362,14 +337,14 @@ __apply_launch_option(const dynamic_shared_memory_option<_Tp>& __opt, ::CUlaunch
     return __status;
   }
 
-  const auto __dyn_smem_size = ::cuda::overflow_cast<int>(__opt.size_bytes());
+  const auto __dyn_smem_size = ::cuda::overflow_cast<int>(__size);
   if (__dyn_smem_size.overflow)
   {
     return ::cudaErrorInvalidValue;
   }
 
   const int __smem_size = __static_smem_size + __dyn_smem_size.value;
-  if (static_cast<::cuda::std::size_t>(__smem_size) > __max_portable_dyn_smem_size && !__opt.__non_portable_)
+  if (static_cast<::cuda::std::size_t>(__smem_size) > __max_portable_dyn_smem_size && !__non_portable)
   {
     return ::cudaErrorInvalidValue;
   }
@@ -381,7 +356,7 @@ __apply_launch_option(const dynamic_shared_memory_option<_Tp>& __opt, ::CUlaunch
     ::CUlaunchAttribute __attr{};
     __attr.id = ::CU_LAUNCH_ATTRIBUTE_SHARED_MEMORY_MODE;
     __attr.value.sharedMemoryMode =
-      __opt.__non_portable_ ? ::CU_SHARED_MEMORY_MODE_ALLOW_NON_PORTABLE : ::CU_SHARED_MEMORY_MODE_REQUIRE_PORTABLE;
+      __non_portable ? ::CU_SHARED_MEMORY_MODE_ALLOW_NON_PORTABLE : ::CU_SHARED_MEMORY_MODE_REQUIRE_PORTABLE;
     __config.attrs[__config.numAttrs++] = __attr;
     __config.sharedMemBytes             = static_cast<unsigned>(__dyn_smem_size.value);
     return ::cudaSuccess;
@@ -408,6 +383,13 @@ __apply_launch_option(const dynamic_shared_memory_option<_Tp>& __opt, ::CUlaunch
 
   __config.sharedMemBytes = static_cast<unsigned>(__dyn_smem_size.value);
   return ::cudaSuccess;
+}
+
+template <class _Tp>
+[[nodiscard]] _CCCL_HOST_API ::cudaError_t
+__apply_launch_option(const dynamic_shared_memory_option<_Tp>& __opt, ::CUlaunchConfig& __config, ::CUfunction __kernel)
+{
+  return ::cuda::__apply_dynamic_shared_memory(__opt.size_bytes(), __opt.__non_portable_, __config, __kernel);
 }
 
 /**
@@ -505,32 +487,15 @@ __apply_launch_option(const launch_priority& __opt, CUlaunchConfig& config, CUfu
   return cudaSuccess;
 }
 
-template <typename... _OptionsToFilter>
-struct __filter_options
+template <class _Hierarchy, class... _Options, class... _OtherOptions, class... _Selected>
+[[nodiscard]] _CCCL_HOST_API kernel_config<_Hierarchy, _Options..., _Selected...> __combine_config_options(
+  const _Hierarchy& __hierarchy,
+  const ::cuda::std::tuple<_Options...>& __options,
+  const ::cuda::std::tuple<_OtherOptions...>& __other,
+  ::cuda::std::__type_list<_Selected...>)
 {
-  template <bool _Pred, typename _Option>
-  [[nodiscard]] _CCCL_HOST_API auto __option_or_empty(const _Option& __option)
-  {
-    if constexpr (_Pred)
-    {
-      return ::cuda::std::tuple(__option);
-    }
-    else
-    {
-      return ::cuda::std::tuple{};
-    }
-  }
-
-  template <typename... _Options>
-  [[nodiscard]] _CCCL_HOST_API auto operator()(const _Options&... __options)
-  {
-    return ::cuda::std::tuple_cat(
-      __option_or_empty<!__detail::__option_present_in_list<_Options, _OptionsToFilter...>>(__options)...);
-  }
-};
-
-template <typename _Dimensions, typename... _Options>
-_CCCL_HOST_API auto __make_config_from_tuple(const _Dimensions& __dims, const ::cuda::std::tuple<_Options...>& __opts);
+  return {__hierarchy, ::cuda::std::get<_Options>(__options)..., ::cuda::std::get<_Selected>(__other)...};
+}
 
 template <typename _Tp>
 inline constexpr bool __is_kernel_config = false;
@@ -563,7 +528,7 @@ struct kernel_config
 
   static constexpr unsigned int __num_attrs = (0u + ... + _Options::needs_attribute_space);
 
-  static_assert(::cuda::std::_And<::cuda::std::is_base_of<__detail::launch_option, _Options>...>::value);
+  static_assert((::cuda::std::is_base_of_v<__detail::launch_option, _Options> && ...));
   static_assert(__detail::no_duplicate_options<_Options...>);
 
   _CCCL_HOST_API constexpr kernel_config(const _Hierarchy& hierarchy, const _Options&... opts)
@@ -596,7 +561,7 @@ struct kernel_config
   [[nodiscard]] _CCCL_HOST_API auto add(const _NewOptions&... new_options) const
   {
     return kernel_config<_Hierarchy, _Options..., _NewOptions...>(
-      __hierarchy, ::cuda::std::tuple_cat(__options, ::cuda::std::make_tuple(new_options...)));
+      __hierarchy, ::cuda::std::get<_Options>(__options)..., new_options...);
   }
 
   /**
@@ -621,11 +586,11 @@ struct kernel_config
   [[nodiscard]] _CCCL_HOST_API auto
   combine(const kernel_config<_OtherDimensions, _OtherOptions...>& __other_config) const
   {
-    // can't use fully qualified kernel_config name here because of nvcc bug,
-    // TODO remove __make_config_from_tuple once fixed
-    return ::cuda::__make_config_from_tuple(
-      __hierarchy.combine(__other_config.hierarchy()),
-      ::cuda::std::tuple_cat(__options, ::cuda::std::apply(__filter_options<_Options...>{}, __other_config.options())));
+    // Filter by option kind before constructing the result so we only build the final tuple.
+    using _Selected = ::cuda::std::__type_concat<
+      __detail::__option_if<!__detail::__option_present_in_list<_OtherOptions, _Options...>, _OtherOptions>...>;
+    return ::cuda::__combine_config_options(
+      __hierarchy.combine(__other_config.hierarchy()), __options, __other_config.options(), _Selected{});
   }
 
   /**
@@ -682,12 +647,6 @@ _CCCL_HOST_API constexpr auto
 operator&(const hierarchy_level_desc<_L1, _Dims1>& l1, const hierarchy_level_desc<_L2, _Dims2>& l2) noexcept
 {
   return kernel_config(::cuda::make_hierarchy(l1, l2));
-}
-
-template <typename _Dimensions, typename... _Options>
-_CCCL_HOST_API auto __make_config_from_tuple(const _Dimensions& __dims, const ::cuda::std::tuple<_Options...>& __opts)
-{
-  return kernel_config(__dims, __opts);
 }
 
 template <typename _Dimensions,
@@ -792,6 +751,10 @@ template <typename... _Args>
   {
     return kernel_config<__empty_hierarchy, _Args...>{__empty_hierarchy{}, __args...};
   }
+  else if constexpr (__num_levels == sizeof...(_Args))
+  {
+    return ::cuda::__make_config_from_levels<_Args...>(__args...);
+  }
   else
   {
     return ::cuda::__make_config(::cuda::std::make_index_sequence<__num_levels>{}, __args...);
@@ -802,23 +765,14 @@ namespace __detail
 {
 template <typename _Dimensions, typename... _Options>
 [[nodiscard]] _CCCL_HOST_API cudaError_t apply_kernel_config(
-  const kernel_config<_Dimensions, _Options...>& config, CUlaunchConfig& cuda_config, CUfunction kernel)
+  const kernel_config<_Dimensions, _Options...>& config, CUlaunchConfig& cuda_config, [[maybe_unused]] CUfunction kernel)
 {
-  return ::cuda::std::apply(
-    [&](auto&... config_options) {
-      cudaError_t __status = cudaSuccess; // NOLINT(misc-const-correctness)
-
-      // Use short-cutting && to skip the rest on error, is this too
-      // convoluted?
-      // For some reason gcc 7 complains about __status capture, so we pass it as a reference
-      (void) (... && [](cudaError_t call_status, cudaError_t& __status_out) {
-        __status_out = call_status;
-        return call_status == cudaSuccess;
-      }(::cuda::__apply_launch_option(config_options, cuda_config, kernel), __status));
-
-      return __status;
-    },
-    config.options());
+  ::cudaError_t __status = ::cudaSuccess;
+  // Launch options have unique kinds, so expand them by type and stop at the first error.
+  (void) (((__status = ::cuda::__apply_launch_option(::cuda::std::get<_Options>(config.options()), cuda_config, kernel))
+           == ::cudaSuccess)
+          && ...);
+  return __status;
 }
 } // namespace __detail
 
@@ -827,13 +781,19 @@ template <typename _Dimensions, typename... _Options>
 template <class _Dims, class... _Opts>
 _CCCL_DEVICE_API decltype(auto) dynamic_shared_memory(const kernel_config<_Dims, _Opts...>& __config) noexcept
 {
-  auto& __opt =
-    ::cuda::__detail::find_option_in_tuple<__detail::launch_option_kind::dynamic_shared_memory>(__config.options());
-  using _Opt = ::cuda::std::remove_reference_t<decltype(__opt)>;
-  static_assert(!::cuda::std::is_same_v<_Opt, __detail::option_not_found>,
-                "Dynamic shared memory option not found in the kernel configuration");
-  extern __shared__ unsigned char __cccl_device_dyn_smem[];
-  return __opt.__make_view(reinterpret_cast<typename _Opt::value_type*>(__cccl_device_dyn_smem));
+  using _SmemOptions = ::cuda::std::__type_concat<
+    __detail::__option_if<_Opts::kind == __detail::launch_option_kind::dynamic_shared_memory, _Opts>...>;
+  if constexpr (_SmemOptions::__size == 0)
+  {
+    static_assert(_SmemOptions::__size != 0, "Dynamic shared memory option not found in the kernel configuration");
+  }
+  else
+  {
+    using _Opt = ::cuda::std::__type_front<_SmemOptions>;
+    extern __shared__ unsigned char __cccl_device_dyn_smem[];
+    return ::cuda::std::get<_Opt>(__config.options())
+      .__make_view(reinterpret_cast<typename _Opt::value_type*>(__cccl_device_dyn_smem));
+  }
 }
 
 #  endif // _CCCL_CUDA_COMPILATION()
