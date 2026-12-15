@@ -25,6 +25,7 @@
 
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__hierarchy/hierarchy_levels.h>
+#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/__launch/configuration.h>
 #  include <cuda/__runtime/api_wrapper.h>
 #  include <cuda/__runtime/ensure_current_context.h>
@@ -32,9 +33,13 @@
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/__exception/cuda_error.h>
 #  include <cuda/std/__exception/exception_macros.h>
+#  include <cuda/std/__functional/invoke.h>
 #  include <cuda/std/__memory/addressof.h>
+#  include <cuda/std/__type_traits/decay.h>
+#  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/__type_traits/is_function.h>
 #  include <cuda/std/__type_traits/is_pointer.h>
+#  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__utility/forward.h>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -413,25 +418,25 @@ __launch_kernel(stream_ref __stream, const _Config& __conf, ::CUfunction __kerne
     _CCCL_THROW(::cuda::cuda_error, __status, "Failed to prepare a launch configuration");
   }
 
-  const auto __grid_dims = block.dims(grid, __conf.hierarchy());
-  __config.gridDimX      = __grid_dims.x;
-  __config.gridDimY      = __grid_dims.y;
-  __config.gridDimZ      = __grid_dims.z;
+  const auto __grid_dims = block.extents(grid, __conf.hierarchy());
+  __config.gridDimX      = __grid_dims.extent(0);
+  __config.gridDimY      = __grid_dims.extent(1);
+  __config.gridDimZ      = __grid_dims.extent(2);
 
-  const auto __block_dims = gpu_thread.dims(block, __conf.hierarchy());
-  __config.blockDimX      = __block_dims.x;
-  __config.blockDimY      = __block_dims.y;
-  __config.blockDimZ      = __block_dims.z;
+  const auto __block_dims = gpu_thread.extents(block, __conf.hierarchy());
+  __config.blockDimX      = __block_dims.extent(0);
+  __config.blockDimY      = __block_dims.extent(1);
+  __config.blockDimZ      = __block_dims.extent(2);
 
   if constexpr (__has_cluster_level)
   {
     ::CUlaunchAttribute __cluster_dims_attr{};
     __cluster_dims_attr.id = ::CU_LAUNCH_ATTRIBUTE_CLUSTER_DIMENSION;
 
-    const auto __cluster_dims              = block.dims(cluster, __conf.hierarchy());
-    __cluster_dims_attr.value.clusterDim.x = __cluster_dims.x;
-    __cluster_dims_attr.value.clusterDim.y = __cluster_dims.y;
-    __cluster_dims_attr.value.clusterDim.z = __cluster_dims.z;
+    const auto __cluster_dims              = block.extents(cluster, __conf.hierarchy());
+    __cluster_dims_attr.value.clusterDim.x = __cluster_dims.extent(0);
+    __cluster_dims_attr.value.clusterDim.y = __cluster_dims.extent(1);
+    __cluster_dims_attr.value.clusterDim.z = __cluster_dims.extent(2);
 
     __config.attrs[__config.numAttrs++] = __cluster_dims_attr;
   }
