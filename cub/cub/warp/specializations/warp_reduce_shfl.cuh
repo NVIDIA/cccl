@@ -31,14 +31,12 @@
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
-#include <cuda/__type_traits/is_floating_point.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integer.h>
@@ -67,22 +65,6 @@ inline constexpr bool has_16bit_member_v = is_16bit_integer_v<T>;
 
 template <typename K, typename V>
 inline constexpr bool has_16bit_member_v<KeyValuePair<K, V>> = is_16bit_integer_v<K> || is_16bit_integer_v<V>;
-
-// The item that a lane without a valid item contributes to a reduction, which must not change the result.
-// cuda::minimum and cuda::maximum ignore NaN for floating-point types, so only NaN leaves a reduction of nothing but
-// NaN items at NaN. The identity element (an infinity) would replace that result.
-template <typename ReductionOp, typename T>
-[[nodiscard]] _CCCL_API constexpr T warp_reduce_padding_item() noexcept
-{
-  if constexpr (::cuda::is_floating_point_v<T> && is_cuda_minimum_maximum_v<ReductionOp, T>)
-  {
-    return ::cuda::std::numeric_limits<T>::quiet_NaN();
-  }
-  else
-  {
-    return ::cuda::identity_element<ReductionOp, T>();
-  }
-}
 
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
 template <typename T, int LogicalWarpThreads>
@@ -326,7 +308,7 @@ struct WarpReduceShfl
       {
         if constexpr (!AllValidLanes)
         {
-          reduce_value = lane_id <= last_lane ? input : _CUB::detail::warp_reduce_padding_item<ReductionOp, T>();
+          reduce_value = lane_id <= last_lane ? input : ::cuda::identity_element<ReductionOp, T>();
         }
         if (const auto output = _CUB::detail::warp_redux(reduce_value, member_mask, reduction_op))
         {
