@@ -6,7 +6,7 @@
 
 struct negate
 {
-  __host__ __device__ int operator()(int x) const
+  _CCCL_HOST_DEVICE int operator()(int x) const
   {
     return -x;
   }

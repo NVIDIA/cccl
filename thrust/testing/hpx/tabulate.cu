@@ -5,7 +5,7 @@
 
 struct square
 {
-  __host__ __device__ int operator()(int i) const
+  _CCCL_HOST_DEVICE int operator()(int i) const
   {
     return i * i;
   }

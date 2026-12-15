@@ -5,7 +5,7 @@
 
 struct greater_than_zero
 {
-  __host__ __device__ bool operator()(int x) const
+  _CCCL_HOST_DEVICE bool operator()(int x) const
   {
     return x > 0;
   }

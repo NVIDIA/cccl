@@ -5,7 +5,7 @@
 
 struct is_even
 {
-  __host__ __device__ bool operator()(int x) const
+  _CCCL_HOST_DEVICE bool operator()(int x) const
   {
     return (x % 2) == 0;
   }
@@ -13,7 +13,7 @@ struct is_even
 
 struct is_true
 {
-  __host__ __device__ bool operator()(int x) const
+  _CCCL_HOST_DEVICE bool operator()(int x) const
   {
     return x != 0;
   }
