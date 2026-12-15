@@ -51,12 +51,9 @@ __global__ void init_kernel(int* ptr, size_t n, int value)
 __global__ void check_kernel(const int* ptr, size_t n, int value, int* result)
 {
   const size_t tid = (blockIdx.x * static_cast<size_t>(blockDim.x)) + threadIdx.x;
-  if (tid < n)
+  if ((tid < n) && (ptr[tid] != value + static_cast<int>(tid % 1024)))
   {
-    if (ptr[tid] != value + static_cast<int>(tid % 1024))
-    {
-      atomicExch(result, 1); // Set error flag
-    }
+    atomicExch(result, 1); // Set error flag
   }
 }
 
