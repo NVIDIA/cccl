@@ -2885,8 +2885,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin reduce-by-key-env
-  //!     :end-before: example-end reduce-by-key-env
+  //!     :start-after: example-begin reduce-by-key-env-determinism
+  //!     :end-before: example-end reduce-by-key-env-determinism
   //!
   //! @endrst
   //!

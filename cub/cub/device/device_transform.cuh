@@ -320,8 +320,8 @@ struct DeviceTransform
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_transform_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin transform-many
-  //!     :end-before: example-end transform-many
+  //!     :start-after: example-begin transform-many-one
+  //!     :end-before: example-end transform-many-one
   //!
   //! @endrst
   //!
@@ -594,8 +594,8 @@ struct DeviceTransform
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_transform_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin transform-if
-  //!     :end-before: example-end transform-if
+  //!     :start-after: example-begin transform-if-many
+  //!     :end-before: example-end transform-if-many
   //!
   //! @endrst
   //!

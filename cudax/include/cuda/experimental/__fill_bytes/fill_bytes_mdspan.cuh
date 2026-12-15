@@ -109,7 +109,7 @@ _CCCL_HOST_API void __fill_bytes_tile(
 //! ``cuda::std::uint8_t{0}`` or ``cuda::std::byte{0}`` for a byte pattern fill. The implementation is optimized to
 //! maximize the contiguous memory regions to fill.
 //!
-//! .. literalinclude:: ../../../../test/fill_bytes/fill_bytes_mdspan_example.cu
+//! .. literalinclude:: ../../../cudax/test/fill_bytes/fill_bytes_mdspan_example.cu
 //!     :language: c++
 //!     :dedent:
 //!     :start-after: example-begin fill-bytes-mdspan

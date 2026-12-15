@@ -632,9 +632,8 @@ that diagram.
 
   ``docs/conf.py`` suppresses docutils warnings, so the Sphinx build passes
   when an include finds no file or marker and leaves the snippet out of the
-  page. CI runs this test when a pull request changes
-  ``python/cuda_coop_cutlass/``. CI skips it for a pull request that
-  changes only files under ``docs/``, so run it by hand.
+  page. ``docs/gen_docs.bash`` runs this test before the build, so CI runs
+  it for each pull request.
 * For compiler changes, check the source map above and the phase and swimlane
   diagrams in ``docs/python/coop_cutlass/visualizations/``. Update both the
   overview and Python-class SVGs, including each ``-mobile.svg`` variant.

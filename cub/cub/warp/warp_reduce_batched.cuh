@@ -182,8 +182,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-reduce
-  //!     :end-before: example-end warp-reduce-batched-reduce
+  //!     :start-after: example-begin warp-reduce-batched-reduce-basic
+  //!     :end-before: example-end warp-reduce-batched-reduce-basic
   //!
   //! @endrst
   //!
@@ -348,8 +348,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-sum
-  //!     :end-before: example-end warp-reduce-batched-sum
+  //!     :start-after: example-begin warp-reduce-batched-sum-basic
+  //!     :end-before: example-end warp-reduce-batched-sum-basic
   //!
   //! @smemwarpreuse
   //!
