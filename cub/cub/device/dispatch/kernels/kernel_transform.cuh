@@ -274,17 +274,16 @@ using contiguous_or_unwrapped_value_t = ::cuda::std::
   conditional_t<is_contiguous_or_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
 
 template <typename It, typename T>
-[[nodiscard]] _CCCL_DEVICE_API auto rebind_iterator(const It& it, T* unwrapped_ptr)
+[[nodiscard]] _CCCL_DEVICE_API auto rebind_to_ptr([[maybe_unused]] It it, T* ptr)
 {
-  if constexpr (is_contiguous_or_can_unwrap<It>)
+  if constexpr (::cuda::__iter_can_unwrap<It>)
   {
-    It rebound = it;
-    ::cuda::__rebind_iterator_adaptor(rebound, unwrapped_ptr);
-    return rebound;
+    ::cuda::__rebind_iterator_adaptor(it, ptr);
+    return it;
   }
   else
   {
-    return unwrapped_ptr;
+    return static_cast<const T*>(ptr);
   }
 }
 
@@ -352,7 +351,7 @@ struct vectorized_tile
     // Benchmarks showed up to 38% slowdown on H200 (some improvements as well), so omitted. See #5249 for details.
     // _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
-    auto rebound_inputs = ::cuda::std::tuple{rebind_iterator(ins, inputs.data())...};
+    auto rebound_inputs = ::cuda::std::tuple{_CUB::detail::transform::rebind_to_ptr(ins, inputs.data())...};
 
     // process
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -1010,16 +1009,15 @@ struct ublkcp_rebind_to_smem_op
   }
 };
 
-// Returns what to read the elements at ptr through: the original iterator rebuilt in place over them (e.g. a
-// transform_iterator), or ptr itself for contiguous iterators. Taking the aligned pointer by value gives us the copy of
-// the iterator to rebuild, and keeps the SASS for contiguous iterators on Hopper.
-template <typename AlignedPtr, typename T>
-[[nodiscard]] _CCCL_DEVICE_API auto rebind_to_ptr([[maybe_unused]] AlignedPtr aligned_ptr, T* ptr)
+// Like rebind_to_ptr for an iterator, but rebuilds the original iterator stored in an aligned pointer. Taking the
+// aligned pointer by value keeps the SASS for contiguous iterators on Hopper.
+template <typename It, bool Unwrappable, typename T>
+[[nodiscard]] _CCCL_DEVICE_API auto
+rebind_to_ptr([[maybe_unused]] aligned_unwrapped_ptr<It, Unwrappable> aligned_ptr, T* ptr)
 {
-  if constexpr (AlignedPtr::unwrappable)
+  if constexpr (Unwrappable)
   {
-    ::cuda::__rebind_iterator_adaptor(aligned_ptr.original, ptr);
-    return aligned_ptr.original;
+    return _CUB::detail::transform::rebind_to_ptr(aligned_ptr.original, ptr);
   }
   else
   {
