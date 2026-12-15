@@ -592,8 +592,12 @@ hardware where FP64 is rationed:
   digits that ``numeric_limits`` describes, and below the rounding error of the arithmetic. Use
   ``nextafter`` for the adjacent value, as in a strict bound, and a multiple of ``epsilon()``
   for a perturbation at the working precision. ``max()`` is the value next to the infinity.
-  With ``--use_fast_math`` the device reads a subnormal ``float`` as zero, so the step from an
-  ``fp32mp2`` whose low limb is zero is lost in the next comparison or arithmetic operation
+  With ``--use_fast_math`` the device reads a subnormal ``float`` as zero. The result is then
+  the adjacent value for normalized ``fp32mp2`` operands only: a pair that is not normalized,
+  which ``fp32mp2_low`` can hold, is brought to that form in ``float`` arithmetic, where a
+  subnormal limb is lost, so the step from ``(0, d)`` toward 1 returns ``d``, the value of that
+  pair. And the step from an ``fp32mp2`` whose low limb is zero is lost in the next comparison
+  or arithmetic operation
 - **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
   ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
   reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to

@@ -316,6 +316,27 @@ TEST_HOST_DEVICE_FUNC void test_loose()
   // A loose y, equal to x and next to it.
   assert(limbs(nextafter(MP2(one, t), MP2(t, one)), one, t));
   assert(limbs(nextafter(MP2(one), MP2(t, one)), one, dm));
+
+  // The largest finite limb in either place of a loose pair, beside a limb that leaves the sum
+  // finite: max - 1.5 ulp(max) is the midpoint below the even limb max - ulp(max).
+  const L mx  = (cuda::std::numeric_limits<L>::max)();
+  const L inf = cuda::std::numeric_limits<L>::infinity();
+  const L ulp =
+    cuda::std::ldexp(one, cuda::std::numeric_limits<L>::max_exponent - cuda::std::numeric_limits<L>::digits);
+  const L half = ulp / 2;
+  const L ph   = half * (one - cuda::std::numeric_limits<L>::epsilon() / 2); // the limb before half
+  const MP2 mid(mx - ulp, -half);
+  const MP2 forms[2] = {MP2(mx, L(-1.5) * ulp), MP2(L(-1.5) * ulp, mx)};
+  for (const MP2& x : forms)
+  {
+    const MP2 neg(-x.hi(), -x.lo());
+    assert(limbs(nextafter(x, MP2(L(0))), mx - 2 * ulp, ph));
+    assert(limbs(nextafter(x, MP2(inf)), mx - ulp, -ph));
+    assert(limbs(nextafter(neg, MP2(L(0))), -(mx - 2 * ulp), -ph));
+    assert(limbs(nextafter(neg, MP2(-inf)), -(mx - ulp), ph));
+    assert(same_limbs(nextafter(mid, x), mid));
+    assert(limbs(nextafter(MP2(mx - ulp, -ph), x), mx - ulp, -half));
+  }
 }
 
 template <class MP2, class L>

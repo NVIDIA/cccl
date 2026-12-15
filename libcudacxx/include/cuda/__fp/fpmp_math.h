@@ -923,10 +923,12 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
  * fpmp2_accuracy::low need not be normalized, and at the other levels |lo| <= ulp(hi)/2 admits
  * two pairs for some values: (1, -u) for (1 - u, 0), and both pairs of a midpoint. So a pair is
  * renormalized at every level. A pair with hi + lo == hi is that pair already and is passed on
- * bit for bit, so that a subnormal low limb survives --use_fast_math on the device. A sum that
- * is not finite becomes the high limb over a zero low limb: an infinity, or the NaN of a NaN
- * limb and of two infinities of opposite sign, as fpmp_isnan has it. A zero low limb is left
- * alone, so that a zero keeps its sign.
+ * bit for bit, so that a subnormal low limb survives --use_fast_math on the device. Any other
+ * pair is renormalized in limb arithmetic, which loses a subnormal limb of fp32mp2 under that
+ * flag: there the result of nextafter is the adjacent value for normalized operands only. A sum
+ * that is not finite becomes the high limb over a zero low limb: an infinity, or the NaN of a
+ * NaN limb and of two infinities of opposite sign, as fpmp_isnan has it. A zero low limb is
+ * left alone, so that a zero keeps its sign.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -944,8 +946,15 @@ __fpmp2_normalized_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _Fp
     }
     else if (__sum != __x.hi())
     {
-      // The low limb goes first: 2Sum is exact unless its first operand is the largest finite limb.
-      *__x_hi = ::cuda::__fpmp_two_sum(__x.lo(), __x.hi(), __x_lo);
+      // The limb larger in magnitude goes first, the limbs compared on their bits with the sign
+      // shifted out, so the fast two-sum keeps its intermediates finite wherever the sum is. A
+      // two-sum of the limbs in either order recovers its first operand as the sum minus the
+      // second, which rounds to an infinity for (1.5 ulp(max), -max) and leaves a NaN low limb.
+      using __bits_t = __fpmp_limb_bits_t<_FpType>;
+      const bool __lo_larger =
+        (::cuda::std::bit_cast<__bits_t>(__x.lo()) << 1) > (::cuda::std::bit_cast<__bits_t>(__x.hi()) << 1);
+      *__x_hi =
+        ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), __x_lo);
     }
   }
 }
