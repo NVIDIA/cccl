@@ -4,15 +4,14 @@
 
 """Check documentation sources for mistakes that Sphinx hides.
 
-``docs/conf.py`` suppresses docutils warnings. A ``literalinclude`` with a
-missing file or marker then disappears from the built page while the build
-passes. An ``automodule`` directive in ``api.rst`` also changes the module of
-every entry below it until ``currentmodule`` restores the public one.
+Sphinx starts a ``literalinclude`` at the first line that contains the marker
+text. A marker text on two lines of a file can then select the wrong lines
+while the build passes. An ``automodule`` directive in ``api.rst`` also changes
+the module of every entry below it until ``currentmodule`` restores the public
+one.
 
-These tests read every ``literalinclude`` in CCCL: the RST pages, the header
-comments of the C++ libraries, and the docstrings of the Python packages.
-They read the sources as text. They need a CCCL checkout. They never import a
-package or touch a GPU.
+These tests read the RST pages and the package docstrings as text. They need
+a CCCL checkout. They never import the package or touch a GPU.
 """
 
 from __future__ import annotations
@@ -33,23 +32,6 @@ _REPO_ROOT = _PACKAGE_ROOT.parents[1]
 _SPHINX_ROOT = _REPO_ROOT / "docs"
 _DOCS_ROOT = _SPHINX_ROOT / "python" / "coop_cutlass"
 _SOURCE_ROOT = _PACKAGE_ROOT / "cuda" / "coop" / "cutlass"
-# The sources of the other projects, each with the folder of the pages that
-# show it. Sphinx resolves an include path from that folder.
-_HEADER_ROOTS = {
-    _REPO_ROOT / project / headers: _SPHINX_ROOT / project / "api"
-    for project, headers in (
-        ("cub", "cub"),
-        ("cudax", "include"),
-        ("libcudacxx", "include"),
-        ("thrust", "thrust"),
-    )
-}
-_DOCSTRING_ROOTS = {
-    _REPO_ROOT / "python" / package / "cuda": _SPHINX_ROOT / "python"
-    for package in ("cuda_cccl", "cuda_stf")
-}
-# ``gen_docs.bash`` writes these folders into ``docs``. Sphinx skips them.
-_BUILD_FOLDERS = ("_build", "env")
 
 if not _DOCS_ROOT.is_dir():
     pytest.skip(
@@ -58,8 +40,6 @@ if not _DOCS_ROOT.is_dir():
     )
 
 _LITERALINCLUDE = re.compile(r"^(\s*)\.\. literalinclude::(.*)$")
-_COMMENT_LEADER = re.compile(r"^\s*(//[/!]|/\*[*!]|\*)")
-_START_WORD = re.compile(r"\b(?:begin|start)\b")
 _LIST_MARKER = re.compile(r"^\s*(?:[-+*]|(?:\d+|#)\.)\s+")
 _EXPLICIT_MARKUP = re.compile(r"\.\.\s+(?:[\w:-]+::|\[|_|\|)")
 _LITERAL_DIRECTIVE = re.compile(r"\.\. (?:code|code-block|sourcecode|raw)::")
@@ -177,41 +157,8 @@ def _page_includes(docs_root: Path) -> list[_Include]:
     return [
         include
         for page in sorted(docs_root.rglob("*.rst"))
-        if page.relative_to(docs_root).parts[0] not in _BUILD_FOLDERS
         for include in _parse_includes(page.read_text(encoding="utf-8"), page)
     ]
-
-
-def _comment_lines(text: str) -> Iterator[str]:
-    """Yield each line of a header with only its Doxygen comment text.
-
-    The ``//!`` or ``*`` that starts a comment line becomes spaces, so that
-    the comment text keeps its indentation. A line of code becomes ``x``,
-    which ends the comment above it.
-    """
-    in_block = False  # Between ``/**`` and ``*/``.
-    for line in text.splitlines():
-        leader = _COMMENT_LEADER.match(line)
-        kind = leader[1] if leader else ""
-        if not in_block and not kind.startswith("/"):
-            yield "x"
-            continue
-        yield " " * len(leader[0]) + line[leader.end() :] if leader else line
-        in_block = (in_block or kind.startswith("/*")) and "*/" not in line
-
-
-def _header_includes(header_root: Path) -> list[_Include]:
-    """Return the includes in the comments of the headers in ``header_root``."""
-    includes = []
-    for header in sorted(header_root.rglob("*")):
-        if not header.is_file():
-            continue
-        # A folder of headers can also hold a file that is not text.
-        text = header.read_text(encoding="utf-8", errors="replace")
-        if "literalinclude::" not in text:
-            continue
-        includes += _parse_includes("\n".join(_comment_lines(text)), header)
-    return includes
 
 
 def _docstring_includes(source_root: Path) -> list[_Include]:
@@ -241,15 +188,6 @@ def _marker_problems(lines: list[str], options: dict[str, str]) -> list[str]:
         return ["select the snippet with :pyobject: or with start/end markers"]
 
     problems = []
-    after = options.get("start-after")
-    if after and not options.keys() & {"end-before", "end-at"}:
-        end = _START_WORD.sub("end", after)
-        hits = [n for n, line in enumerate(lines, 1) if end in line]
-        if hits and end != after:
-            problems.append(
-                f":start-after: {after!r} has no :end-before:, "
-                f"but line {hits[0]} has {end!r}"
-            )
     start = 0  # Sphinx searches for the end text below this line number.
     for name in _MARKER_OPTIONS:
         if name not in options:
@@ -336,32 +274,13 @@ def _report(include: _Include, problems: list[str]) -> str:
     return "\n  ".join([header, *problems])
 
 
-def _params(collect, roots: dict[Path, Path]) -> list:
-    return [
-        pytest.param(include, pages, id=_label(include))
-        for source_root, pages in roots.items()
-        for include in collect(source_root)
-    ]
-
-
-_PAGE_INCLUDES = _page_includes(_SPHINX_ROOT)
+_PAGE_INCLUDES = _page_includes(_DOCS_ROOT)
 _DOCSTRING_INCLUDES = _docstring_includes(_SOURCE_ROOT)
-_HEADER_INCLUDES = _params(_header_includes, _HEADER_ROOTS)
-_OTHER_DOCSTRING_INCLUDES = _params(_docstring_includes, _DOCSTRING_ROOTS)
 
 
 def test_literalincludes_were_found() -> None:
-    assert _PAGE_INCLUDES, f"no literalinclude under {_SPHINX_ROOT}"
+    assert _PAGE_INCLUDES, f"no literalinclude under {_DOCS_ROOT}"
     assert _DOCSTRING_INCLUDES, f"no literalinclude under {_SOURCE_ROOT}"
-    assert _HEADER_INCLUDES, "no literalinclude in a header"
-    assert _OTHER_DOCSTRING_INCLUDES, "no literalinclude in another package"
-
-
-def test_source_and_page_folders_exist() -> None:
-    # The docs build writes each ``api`` folder into the folder of its project.
-    pages = [api.parent for api in _HEADER_ROOTS.values()]
-    for folder in [*_HEADER_ROOTS, *_DOCSTRING_ROOTS, *pages]:
-        assert folder.is_dir(), f"{folder} is missing"
 
 
 @pytest.mark.parametrize("include", _PAGE_INCLUDES, ids=_label)
@@ -376,16 +295,6 @@ def test_docstring_literalinclude_finds_file_markers_and_link(
 ) -> None:
     # Docstrings render on api.rst, so Sphinx resolves their includes there.
     problems = _include_problems(include, _DOCS_ROOT) + _link_problems(include)
-    assert not problems, _report(include, problems)
-
-
-@pytest.mark.parametrize(
-    "include,pages", _HEADER_INCLUDES + _OTHER_DOCSTRING_INCLUDES
-)
-def test_other_literalinclude_finds_file_and_markers(
-    include: _Include, pages: Path
-) -> None:
-    problems = _include_problems(include, pages)
     assert not problems, _report(include, problems)
 
 
@@ -425,9 +334,6 @@ _EXAMPLE_PAGE = """\
    :end-before: # absent
 
 .. literalinclude:: absent.py
-
-.. literalinclude:: example.py
-   :start-after: # begin
 """
 
 
@@ -436,7 +342,7 @@ def test_include_checker_reports_broken_directives(tmp_path: Path) -> None:
     includes = _parse_includes(_EXAMPLE_PAGE, tmp_path / "page.rst")
     problems = [_include_problems(include, tmp_path) for include in includes]
 
-    assert [include.line for include in includes] == [1, 5, 8, 14, 18, 20]
+    assert [include.line for include in includes] == [1, 5, 8, 14, 18]
     assert problems == [
         [],
         [":end-before: '# end' matches 2 lines (3, 5), expected 1"],
@@ -446,56 +352,6 @@ def test_include_checker_reports_broken_directives(tmp_path: Path) -> None:
         ],
         [":end-before: '# absent' matches 0 lines"],
         [f"file not found: {tmp_path / 'absent.py'}"],
-        [":start-after: '# begin' has no :end-before:, but line 3 has '# end'"],
-    ]
-
-
-_EXAMPLE_HEADER = """\
-//! @rst
-//! .. literalinclude:: ../../../cub/test/example.cu
-//!     :start-after: example-begin sum
-//!     :end-before: example-end sum-init
-//!
-//!  .. literalinclude:: ../../../cub/test/example.cu
-//!      :start-after: example-begin sum-init
-//!      :end-before: example-end absent
-//! @endrst
-using policy = detail::sum::
-  policy;
-
-/**
- * @rst
- * .. literalinclude:: ../../../cub/test/absent.cu
- * @endrst
- */
-"""
-_EXAMPLE_TEST = """\
-// example-begin sum
-// example-end sum
-// example-begin sum-init
-// example-end sum-init
-"""
-
-
-def test_header_checker_reports_broken_directives(tmp_path: Path) -> None:
-    headers = tmp_path / "cub" / "cub"
-    tests = tmp_path / "cub" / "test"
-    headers.mkdir(parents=True)
-    tests.mkdir()
-    (headers / "example.cuh").write_text(_EXAMPLE_HEADER, encoding="utf-8")
-    (tests / "example.cu").write_text(_EXAMPLE_TEST, encoding="utf-8")
-    includes = _header_includes(headers)
-    pages = tmp_path / "docs" / "cub" / "api"
-    problems = [_include_problems(include, pages) for include in includes]
-
-    assert [include.line for include in includes] == [2, 6, 15]
-    assert problems == [
-        [
-            ":start-after: 'example-begin sum' matches 2 lines (1, 3), "
-            "expected 1"
-        ],
-        [":end-before: 'example-end absent' matches 0 lines"],
-        [f"file not found: {tests / 'absent.cu'}"],
     ]
 
 

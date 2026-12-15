@@ -1889,9 +1889,10 @@ public:
   //! @rst
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
+  //! @endrst
+  //!
   //! @overload
   //! @note Uses ``cuda::std::less`` as comparison operator
-  //! @endrst
   _CCCL_TEMPLATE(typename InputIteratorT,
                  typename ExtremumOutIteratorT,
                  typename IndexOutIteratorT,

@@ -292,7 +292,7 @@ cases depend on the accuracy level of the type:
   the correctly rounded value of hi + lo (``{1, -2^-53}`` converts to ``1 - 2^-53``). The
   conversion from ``double`` keeps the sign of zero and the infinities in the head with a zero
   tail, rounds a ``double`` below the float range to the float denormal the cast gives, rounds a
-  tail that is a float denormal (|x| < 2\ :sup:`-98`) once, so that the pair always has the value
+  tail that is a float denormal (\|x\| < 2\ :sup:`-98`) once, so that the pair always has the value
   of the cast's pair, and always yields a finite pair for a ``double`` that rounds to a finite
   ``float``: the 8 doubles of either sign right below the float overflow threshold
   2\ :sup:`128` - 2\ :sup:`103` convert to ``{±FLT_MAX, ±2^103}``, and a ``double`` at or beyond

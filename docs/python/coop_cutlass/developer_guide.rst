@@ -630,10 +630,10 @@ that diagram.
 
      python -m pytest -q python/cuda_coop_cutlass/tests/test_docs_sources.py
 
-  ``docs/conf.py`` suppresses docutils warnings, so the Sphinx build passes
-  when an include finds no file or marker and leaves the snippet out of the
-  page. ``docs/gen_docs.bash`` runs this test before the build, so CI runs
-  it for each pull request.
+  The Sphinx build fails when an include finds no file or marker. It passes
+  when a marker text is on two lines of the file, and the page can then show
+  the wrong lines. ``docs/gen_docs.bash`` runs this test before the build,
+  so CI runs it for each pull request.
 * For compiler changes, check the source map above and the phase and swimlane
   diagrams in ``docs/python/coop_cutlass/visualizations/``. Update both the
   overview and Python-class SVGs, including each ``-mobile.svg`` variant.
