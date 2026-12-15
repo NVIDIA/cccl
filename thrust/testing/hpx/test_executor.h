@@ -26,7 +26,8 @@ struct test_sync_executor
   friend decltype(auto)
   tag_invoke(hpx::parallel::execution::sync_execute_t, test_sync_executor const&, F&& f, Ts&&... ts)
   {
-    return hpx::invoke(std::forward<F>(f), std::forward<Ts>(ts)...);
+    auto f_copy = std::forward<F>(f);
+    return hpx::invoke(std::move(f_copy), std::forward<Ts>(ts)...);
   }
 };
 
