@@ -36,6 +36,7 @@
 #include <cub/detail/warpspeed/look_ahead.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
+#include <cub/device/dispatch/kernels/kernel_scan_fallback.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan_lookahead.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
@@ -101,6 +102,20 @@ struct DeviceScanKernelSource
                      EnforceInclusive == ForceInclusive::Yes,
                      StableReductionOrder,
                      IsDeferred>)
+
+  CUB_DEFINE_KERNEL_GETTER(FallbackReduceKernel,
+                           DeviceScanFallbackReduceKernel<UnwrappedInputIteratorT, AccumT, ScanOpT, InitValueT>)
+
+  CUB_DEFINE_KERNEL_GETTER(FallbackPrefixKernel, DeviceScanFallbackPrefixKernel<AccumT, ScanOpT>)
+
+  CUB_DEFINE_KERNEL_GETTER(
+    FallbackScanKernel,
+    DeviceScanFallbackScanKernel<UnwrappedInputIteratorT,
+                                 UnwrappedOutputIteratorT,
+                                 AccumT,
+                                 ScanOpT,
+                                 InitValueT,
+                                 EnforceInclusive == ForceInclusive::Yes>)
 
   CUB_DEFINE_KERNEL_GETTER(BatchInitKernel,
                            DeviceScanBatchInitKernel<batch_policy_selector<PolicySelector>, ScanTileStateT, AccumT>)
@@ -950,13 +965,112 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
 
 namespace detail::scan
 {
-// do check in separate function, so error message contains the required SMEM in the error novel
-template <int SMemSizeForSingleStage>
-CUB_RUNTIME_FUNCTION void check_lookahead_smem()
+#ifndef CUB_DEFINE_RUNTIME_POLICIES
+// Scans with the kernels in kernel_scan_fallback.cuh. Used if the lookahead scan lacks shared memory at runtime.
+template <typename InputIteratorT,
+          typename OutputIteratorT,
+          typename ScanOpT,
+          typename InitValueT,
+          typename OffsetT,
+          typename KernelSource,
+          typename KernelLauncherFactory>
+CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_fallback(
+  void* d_temp_storage,
+  size_t& temp_storage_bytes,
+  InputIteratorT d_in,
+  OutputIteratorT d_out,
+  ScanOpT scan_op,
+  InitValueT init_value,
+  OffsetT num_items,
+  cudaStream_t stream,
+  bool dependent_launch,
+  int sm_count,
+  KernelSource kernel_source,
+  KernelLauncherFactory launcher_factory)
 {
-  static_assert(SMemSizeForSingleStage <= detail::max_smem_per_block,
-                "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
+  using accum_t = typename KernelSource::accum_type;
+
+  // Each thread scans one chunk of items. One thread block per SM is fastest for large inputs. For small inputs, we
+  // use fewer thread blocks, so the chunks do not get too small, because a single thread scans the chunk aggregates.
+  constexpr int min_chunk_size = 256;
+  const auto num_items_u64     = static_cast<::cuda::std::uint64_t>(num_items);
+  const auto grid_dim          = static_cast<int>(
+    (::cuda::std::min) (static_cast<::cuda::std::uint64_t>(sm_count),
+                        ::cuda::ceil_div(num_items_u64,
+                                         ::cuda::std::uint64_t{fallback_scan_block_threads * min_chunk_size})));
+  const auto chunk_size =
+    ::cuda::ceil_div(num_items_u64, ::cuda::std::uint64_t{fallback_scan_block_threads} * grid_dim);
+  // all chunks but the last one have an aggregate
+  const auto num_chunk_aggregates = ::cuda::ceil_div(num_items_u64, chunk_size) - 1;
+
+  size_t allocation_sizes[1] = {static_cast<size_t>(num_chunk_aggregates) * sizeof(accum_t)};
+  void* allocations[1]       = {};
+  if (const auto error =
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+  {
+    return error;
+  }
+
+  if (d_temp_storage == nullptr)
+  {
+    return cudaSuccess;
+  }
+
+  auto* const d_chunk_aggregates = static_cast<accum_t*>(allocations[0]);
+  const auto unwrapped_in        = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_in);
+  const auto unwrapped_out       = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_out);
+
+  _CUB_LOG_KERNEL_LAUNCH("DeviceScanFallbackReduceKernel", grid_dim, 1, 1, fallback_scan_block_threads, 0, stream, "");
+  if (const auto error = CubDebug(
+        launcher_factory(grid_dim, fallback_scan_block_threads, 0, stream, dependent_launch)
+          .doit(kernel_source.FallbackReduceKernel(),
+                unwrapped_in,
+                d_chunk_aggregates,
+                scan_op,
+                init_value,
+                num_items_u64,
+                chunk_size)))
+  {
+    return error;
+  }
+
+  // a single aggregate is already its own prefix
+  if (num_chunk_aggregates > 1)
+  {
+    _CUB_LOG_KERNEL_LAUNCH("DeviceScanFallbackPrefixKernel", 1, 1, 1, 1, 0, stream, "");
+    if (const auto error = CubDebug(
+          launcher_factory(1, 1, 0, stream, dependent_launch)
+            .doit(kernel_source.FallbackPrefixKernel(), d_chunk_aggregates, num_chunk_aggregates, scan_op)))
+    {
+      return error;
+    }
+  }
+
+  _CUB_LOG_KERNEL_LAUNCH("DeviceScanFallbackScanKernel", grid_dim, 1, 1, fallback_scan_block_threads, 0, stream, "");
+  if (const auto error = CubDebug(
+        launcher_factory(grid_dim, fallback_scan_block_threads, 0, stream, dependent_launch)
+          .doit(kernel_source.FallbackScanKernel(),
+                unwrapped_in,
+                unwrapped_out,
+                d_chunk_aggregates,
+                scan_op,
+                init_value,
+                num_items_u64,
+                chunk_size)))
+  {
+    return error;
+  }
+
+  // Check for failure to launch
+  if (const auto error = CubDebug(cudaPeekAtLastError()))
+  {
+    return error;
+  }
+
+  // Sync the stream if specified to flush runtime errors
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES)
 
 template <typename PolicyGetter,
           typename InputIteratorT,
@@ -1282,6 +1396,72 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.lookahead_items_per_thread >= 1,
                                "Lookahead scan policy must look ahead at least 1 item per thread");
 
+  int sm_count = 0;
+  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(sm_count)))
+  {
+    return error;
+  }
+
+  // Maximum dynamic shared memory size that we can use for temporary storage.
+  int max_dynamic_smem_size{};
+  if (const auto error =
+        CubDebug(launcher_factory.max_dynamic_smem_size_for(max_dynamic_smem_size, kernel_source.ScanKernel())))
+  {
+    return error;
+  }
+
+  // Maximize the number of stages that we can fit inside the shared memory, up to the number of stages to have an even
+  // workload across all SMs (improves small problem sizes), assuming 1 CTA per SM. +1 since it tends to improve
+  // performance.
+  // TODO(bgruber): make the +1 a tuning parameter
+  const int max_stages_for_even_workload =
+    static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(sm_count * lookahead_policy.tile_size())) + 1);
+  int num_stages = 0;
+  int smem_size  = 0;
+  while (num_stages <= max_stages_for_even_workload)
+  {
+    const int next_smem_size = _CUB::detail::scan::smem_for_stages(
+      lookahead_policy,
+      num_stages + 1,
+      static_cast<int>(kernel_source.InputSize()),
+      static_cast<int>(kernel_source.InputAlign()),
+      static_cast<int>(kernel_source.OutputAlign()),
+      static_cast<int>(kernel_source.AccumSize()),
+      static_cast<int>(kernel_source.AccumAlign()));
+    if (next_smem_size > max_dynamic_smem_size)
+    {
+      // This number of stages failed, so stay at the current settings
+      break;
+    }
+
+    smem_size = next_smem_size;
+    ++num_stages;
+  }
+
+  // The scan kernel asserts at compile time that a single stage fits into the shared memory of the target architecture.
+  // But we only know at runtime how much the device really provides, so we always compile a simple and slow fallback
+  // next to the lookahead scan.
+  if (num_stages == 0)
+  {
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
+    return CubDebug(cudaErrorInvalidConfiguration); // there is no fallback for runtime policies
+#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
+    return _CUB::detail::scan::invoke_fallback(
+      d_temp_storage,
+      temp_storage_bytes,
+      d_in,
+      d_out,
+      ::cuda::std::move(scan_op),
+      init_value,
+      num_items,
+      stream,
+      dependent_launch,
+      sm_count,
+      kernel_source,
+      launcher_factory);
+#  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
+  }
+
   const int num_tiles =
     static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(lookahead_policy.tile_size())));
 
@@ -1301,71 +1481,11 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
 
   void* d_tile_state                      = allocations[0];
   ::cuda::std::uint32_t* d_atomic_counter = static_cast<::cuda::std::uint32_t*>(allocations[1]);
+  const int scan_grid_dim                 = atomic_scheduling ? (::cuda::std::min) (sm_count, num_tiles) : num_tiles;
 
-  int sm_count = 0;
-  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(sm_count)))
-  {
-    return error;
-  }
-
-  const int scan_grid_dim = atomic_scheduling ? (::cuda::std::min) (sm_count, num_tiles) : num_tiles;
-  // Maximum dynamic shared memory size that we can use for temporary storage.
-  int max_dynamic_smem_size{};
-  if (const auto error =
-        CubDebug(launcher_factory.max_dynamic_smem_size_for(max_dynamic_smem_size, kernel_source.ScanKernel())))
-  {
-    return error;
-  }
-
-  auto scan_kernel                 = kernel_source.ScanKernel();
-  [[maybe_unused]] auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const. eval.
-  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
-    lookahead_policy,
-    1,
-    static_cast<int>(kernel_src.InputSize()),
-    static_cast<int>(kernel_src.InputAlign()),
-    static_cast<int>(kernel_src.OutputAlign()),
-    static_cast<int>(kernel_src.AccumSize()),
-    static_cast<int>(kernel_src.AccumAlign()));
-#  ifdef CUB_DEFINE_RUNTIME_POLICIES
-  _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
-               "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
-#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
-  _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
-#  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
-
-  int num_stages = 1;
-  int smem_size  = smem_size_1_stage;
-
-  // When launched from the host, maximize the number of stages that we can fit inside the shared memory.
+  auto scan_kernel = kernel_source.ScanKernel();
   NV_IF_TARGET(
     NV_IS_HOST, ({
-      // number of stages to have an even workload across all SMs (improves small problem sizes), assuming
-      // 1 CTA per SM +1 since it tends to improve performance
-      // TODO(bgruber): make the +1 a tuning parameter
-      const int max_stages_for_even_workload = static_cast<int>(
-        ::cuda::ceil_div(num_items, static_cast<OffsetT>(sm_count * lookahead_policy.tile_size())) + 1);
-
-      while (num_stages <= max_stages_for_even_workload)
-      {
-        const int next_smem_size = _CUB::detail::scan::smem_for_stages(
-          lookahead_policy,
-          num_stages + 1,
-          static_cast<int>(kernel_source.InputSize()),
-          static_cast<int>(kernel_source.InputAlign()),
-          static_cast<int>(kernel_source.OutputAlign()),
-          static_cast<int>(kernel_source.AccumSize()),
-          static_cast<int>(kernel_source.AccumAlign()));
-        if (next_smem_size > max_dynamic_smem_size)
-        {
-          // This number of stages failed, so stay at the current settings
-          break;
-        }
-
-        smem_size = next_smem_size;
-        ++num_stages;
-      }
-
       // Set scan kernel's max shared memory limit to the max smem value. We might not use all of it, but it prevents
       // multiple kernels from overwriting the max shared memory limit by different values.
       //

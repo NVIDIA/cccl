@@ -38,6 +38,8 @@
 
 #include <cuda/__atomic/atomic.h>
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/arch_traits.h>
+#include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__atomic/order.h>
 #include <cuda/std/__atomic/scopes.h>
@@ -279,6 +281,17 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     static_assert(::cuda::std::__always_false_v<InputIteratorT>,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead when compiling for < sm_90");
 #  endif
+#  if _CCCL_PTX_ARCH() > 0
+    // A single stage has to fit into the shared memory, which the target architecture provides per thread block. The
+    // dispatch still checks at runtime what the device provides, and falls back to a slow scan if that is less.
+    static_assert(
+      _CUB::detail::scan::smem_for_stages<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>(
+        active_policy.lookahead, 1)
+        <= static_cast<int>(
+          ::cuda::arch_traits_for(::cuda::compute_capability{_CCCL_PTX_ARCH() / 10}).max_shared_memory_per_block_optin),
+      "ScanPolicy: a single stage of the lookahead scan exceeds the shared memory per thread block of the target "
+      "architecture");
+#  endif // _CCCL_PTX_ARCH() > 0
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
         auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
