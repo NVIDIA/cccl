@@ -67,21 +67,18 @@ class TuplePrinter:
 
     def __init__(self, value: gdb.Value) -> None:
         value = cccl_common.strip_reference_value(value)
-        self.value = value
         self.type = cccl_common.canonical_type(value.type)
-        # A fully empty tuple (e.g. cuda::std::tuple<>) can compile to a type
-        # with no debug-visible __base_ member at all.
+        # cuda::hierarchy passes __tuple_impl directly. An empty tuple can
+        # also lack __base_, in which case the value has no leaves.
         try:
-            self.leaves = _leaf_fields(value["__base_"].type)
+            self.base = value["__base_"]
         except gdb.error:
-            self.leaves = []
+            self.base = value
+        self.leaves = _leaf_fields(self.base.type)
 
     def children(self) -> Iterator[tuple[str, gdb.Value]]:
-        if not self.leaves:
-            return
-        base_value = self.value["__base_"]
         for index, field in self.leaves:
-            yield f"[{index}]", _leaf_element(base_value, field)
+            yield f"[{index}]", _leaf_element(self.base, field)
 
     def to_string(self) -> str:
         return cccl_common.public_type_name(self.type)
