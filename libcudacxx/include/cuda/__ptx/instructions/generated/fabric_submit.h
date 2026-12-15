@@ -9,7 +9,7 @@
 /*
 // fabric.submit; // PTX ISA 93, SM_100
 template <typename = void>
-__device__ static inline void fabric_submit();
+__device__ void fabric_submit();
 */
 #if __cccl_ptx_isa >= 930
 template <typename = void>
@@ -22,7 +22,7 @@ _CCCL_DEVICE_API void fabric_submit()
 /*
 // fabric.submit.op_restrict::fetching; // PTX ISA 93, SM_100
 template <typename = void>
-__device__ static inline void fabric_submit_op_restrict_fetching();
+__device__ void fabric_submit_op_restrict_fetching();
 */
 #if __cccl_ptx_isa >= 930
 template <typename = void>

@@ -8,12 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__fwd/hierarchy.h>
 #include <cuda/hierarchy>
+#include <cuda/std/mdspan>
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
 
 #include "test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 struct custom_level : public cuda::hierarchy_level_base<custom_level>
 {

@@ -67,7 +67,7 @@ ordered form. ``begin_bit`` and ``end_bit`` are bit positions in that form:
    * - ``Int32``, ``Int64``
      - The key with its sign bit flipped. In this form, bit 31 of an
        ``Int32`` key is 0 for a negative key and 1 for every other key.
-   * - ``Float32``, ``Float64``
+   * - ``Float16``, ``BFloat16``, ``Float32``, ``Float64``
      - The key with its sign bit flipped when that bit is clear, and with
        every bit flipped when it is set. ``-0.0`` is compared as ``+0.0``.
        The two sorts take these keys, and ``radix_rank_keys`` takes
@@ -143,7 +143,7 @@ _KeyT = TypeVar(
         "int | np.int32"
         " | np.uint32 | np.int64"
         " | np.uint64 | CompilerIntegerLike"
-        " | float | np.float32"
+        " | float | np.float16 | np.float32"
         " | np.float64 | CompilerScalarLike"
     ),
 )
@@ -271,11 +271,11 @@ def radix_sort_keys(
         when the kernel is compiled, and so is any other group.
     keys : scalar, ThreadData, CuTe register tensor or TensorSSA
         This thread's keys: one scalar or a payload. The element type is
-        ``Int32``, ``Uint32``, ``Int64``, ``Uint64``, ``Float32`` or
-        ``Float64``, and another type is rejected when the kernel is
-        compiled. The tile is read in :term:`blocked` order: item ``i`` of
-        the thread with rank ``t`` is at position
-        ``t * items_per_thread + i``.
+        ``Int32``, ``Uint32``, ``Int64``, ``Uint64``, ``Float16``,
+        ``BFloat16``, ``Float32`` or ``Float64``, and another type is
+        rejected when the kernel is compiled. The tile is read in
+        :term:`blocked` order: item ``i`` of the thread with rank ``t`` is
+        at position ``t * items_per_thread + i``.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
         result is a ``ThreadData``. A tensor in global or shared memory is
@@ -289,7 +289,7 @@ def radix_sort_keys(
         describes.
     end_bit : int or CuTe integer, optional
         The bit after the highest bit that is compared. The default is the
-        width of the key, 32 or 64 bits, so ``begin_bit=3`` by itself
+        width of the key, 16, 32 or 64 bits, so ``begin_bit=3`` by itself
         compares bit 3 and every bit above it. The two bounds satisfy
         ``0 <= begin_bit < end_bit <= width``.
 
@@ -334,10 +334,10 @@ def radix_sort_keys(
     Notes
     -----
     A sort makes one pass for every four bits it compares, and one more for
-    any bits left over. A whole 32-bit key takes eight passes, a whole
-    64-bit key sixteen, and a range of six bits two.
+    any bits left over. A whole key takes four passes for 16 bits, eight
+    for 32 bits and sixteen for 64 bits. A range of six bits takes two.
 
-    With ``Float32`` or ``Float64`` keys, ``-0.0`` and ``+0.0`` are equal
+    With floating-point keys, ``-0.0`` and ``+0.0`` are equal
     and keep their input order. NaN keys are compared by the bits of their
     ordered form. In an ascending sort of the whole key, a NaN with the
     sign bit set comes before negative infinity, and a NaN with the sign
@@ -404,7 +404,7 @@ def radix_sort_pairs(
         rejected when the kernel is compiled, and so are two payloads with
         different item counts.
 
-        A value has one of the ten element types listed under
+        A value has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`. The value type can differ
         from the key type. A payload of values takes the forms that
         ``keys`` takes, and the two can have different forms, such as a

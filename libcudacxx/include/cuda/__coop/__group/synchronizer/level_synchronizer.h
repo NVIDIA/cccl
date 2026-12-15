@@ -25,7 +25,7 @@
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/synchronizer/arrival_token.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__hierarchy/hierarchy_levels.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/cstdint>

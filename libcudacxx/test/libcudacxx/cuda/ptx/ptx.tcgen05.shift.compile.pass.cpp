@@ -10,11 +10,11 @@
 
 // UNSUPPORTED: libcpp-has-no-threads
 
-// <cuda/ptxs/tcgen05_alloc.h>
+// <cuda/ptxs/tcgen05_shift.h>
 
-#include <cuda/ptxs/tcgen05_alloc.h>
+#include <cuda/ptxs/tcgen05_shift.h>
 
-#include "generated/tcgen05_alloc_cta_group_1.h"
+#include "generated/tcgen05_shift.h"
 
 int main(int, char**)
 {

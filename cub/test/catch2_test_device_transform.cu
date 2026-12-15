@@ -5,26 +5,31 @@
 
 #include <thrust/detail/config.h>
 
-#include <cub/device/device_for.cuh>
+#include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
+#include <cub/device/dispatch/tuning/tuning_transform.cuh> // IWYU pragma: keep
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/thread/thread_store.cuh>
 
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/functional.h>
+#include <thrust/iterator/detail/normal_iterator.h>
 #include <thrust/iterator/transform_output_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/reduce.h>
+#include <thrust/reduce.h> // IWYU pragma: keep
 #include <thrust/sequence.h>
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
-#include <thrust/system/cuda/execution_policy.h>
+#include <thrust/system/cuda/detail/core/triple_chevron_launch.h> // IWYU pragma: keep
+#include <thrust/system/cuda/execution_policy.h> // IWYU pragma: keep
 #include <thrust/zip_function.h>
 
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/cmath>
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
@@ -50,7 +55,7 @@
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/test_util_vec.h>
+#include <c2h/test_util_vec.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
@@ -637,7 +642,7 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type with void value 
   c2h::device_vector<type> b(num_items, 2);
   c2h::device_vector<type> result(num_items, thrust::no_init);
 
-  using it_t = cub::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
+  using it_t = cub::detail::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
   static_assert(cuda::std::is_void_v<it_t::value_type>);
   auto out = it_t{thrust::raw_pointer_cast(result.data())};
   transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, cuda::std::plus<type>{});

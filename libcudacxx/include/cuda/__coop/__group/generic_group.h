@@ -31,7 +31,8 @@
 #  include <cuda/__coop/__group/tags.h>
 #  include <cuda/__coop/__group/traits.h>
 #  include <cuda/__coop/__group/virtual_group.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__fwd/hierarchy.h>
+#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/is_integer.h>

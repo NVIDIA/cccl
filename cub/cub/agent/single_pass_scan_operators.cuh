@@ -964,19 +964,20 @@ struct ScanTileState<T, false>
     {
       delay();
       //_CCCL_IKET_RANGE_PUSH(LoadTileStatus);
-      status = _CUB::detail::load_relaxed(d_tile_status + TILE_STATUS_PADDING + tile_idx);
+      // pairs with the release store of the status in SetInclusive/SetPartial
+      status = _CUB::detail::load_acquire(d_tile_status + TILE_STATUS_PADDING + tile_idx);
       //_CCCL_IKET_RANGE_POP();
-      ::__threadfence();
     } while (::__any_sync(0xffffffff, (status == SCAN_TILE_INVALID)));
 
+    // the acquire load of the status orders the value loads after the writer's value store
     //_CCCL_IKET_RANGE_PUSH(LoadTileAggr);
     if (status == StatusWord(SCAN_TILE_PARTIAL))
     {
-      value = _CUB::ThreadLoad<LOAD_CG>(d_tile_partial + TILE_STATUS_PADDING + tile_idx);
+      value = d_tile_partial[TILE_STATUS_PADDING + tile_idx];
     }
     else if (status == StatusWord(SCAN_TILE_INCLUSIVE))
     {
-      value = _CUB::ThreadLoad<LOAD_CG>(d_tile_inclusive + TILE_STATUS_PADDING + tile_idx);
+      value = d_tile_inclusive[TILE_STATUS_PADDING + tile_idx];
     }
     //_CCCL_IKET_RANGE_POP();
   }

@@ -21,6 +21,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__cmath/min_max.h>
+#include <cuda/std/__algorithm/clamp.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cmath/isinf.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__concepts/concept_macros.h>
@@ -301,6 +304,69 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 #  undef _CCCL_BUILTIN_LDEXPL
 #endif // _CCCL_CUDA_COMPILER(CLANG)
 
+#if _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
+#  define _CCCL_BUILTIN_LDEXPF128(...) __builtin_ldexpf128(__VA_ARGS__)
+#endif // _CCCL_HAS_FLOAT128() && _CCCL_CHECK_BUILTIN(builtin_ldexpf128)
+
+// Clang can lower binary128 scaling to ldexpl, whose ABI differs on x86-64.
+#if _CCCL_COMPILER(CLANG)
+#  if _CCCL_COMPILER(CLANG, <, 19) || !_CCCL_HOST_ARCH(X86_64) || !defined(__is_target_environment)
+#    undef _CCCL_BUILTIN_LDEXPF128
+#  elif !__is_target_environment(gnu)
+#    undef _CCCL_BUILTIN_LDEXPF128
+#  endif
+#endif // _CCCL_COMPILER(CLANG)
+
+// clang-cuda can not call the host builtin on device, and nvcc doesn't implement __builtin_ldexpf128 on device
+#if (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
+#  undef _CCCL_BUILTIN_LDEXPF128
+#endif // (_CCCL_CUDA_COMPILER(CLANG) || _CCCL_CUDA_COMPILER(NVCC)) && _CCCL_DEVICE_COMPILATION()
+
+#if _CCCL_HAS_FLOAT128()
+// Portable ldexp of __float128, used when neither a host builtin nor a device intrinsic is available
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 __ldexp_fp128_impl(__float128 __x, int __e) noexcept
+{
+  constexpr int __exp_min = __fp_exp_min_v<__fp_format_of_v<__float128>>;
+  constexpr int __exp_max = __fp_exp_max_v<__fp_format_of_v<__float128>>;
+  constexpr int __digits  = __fp_digits_v<__fp_format_of_v<__float128>>;
+
+  // x is only ever multiplied by powers of two, so zero, infinity and NaN propagate, and a product is exact unless it
+  // overflows or becomes subnormal, where the multiplication rounds it and raises the floating point exceptions.
+  // 2^e is not representable for every e, so the scaling is split into at most three steps
+  if (__e > __exp_max)
+  {
+    const __float128 __two_max = ::cuda::std::__fp_set_exp(__float128(1), __exp_max);
+    __x *= __two_max;
+    __e -= __exp_max;
+    if (__e > __exp_max)
+    {
+      __x *= __two_max;
+      __e -= __exp_max;
+      // the last factor of at least 2^exp_max overflows any nonzero x left, so clamping e does not change the result
+      __e = ::cuda::min(__e, __exp_max);
+    }
+  }
+  else if (__e < __exp_min)
+  {
+    // Scaling by 2^exp_min could round a subnormal intermediate that the last step rounds a second time. Keeping
+    // digits bits of headroom leaves an intermediate either exact, or so small that the result underflows to zero
+    // (or the smallest subnormal) regardless
+    const __float128 __two_min = ::cuda::std::__fp_set_exp(__float128(1), __exp_min + __digits);
+    __x *= __two_min;
+    __e -= __exp_min + __digits;
+    if (__e < __exp_min)
+    {
+      __x *= __two_min;
+      __e -= __exp_min + __digits;
+      // the last factor of at most 2^exp_min takes any x left below the smallest subnormal, so clamping e does not
+      // change the result
+      __e = ::cuda::max(__e, __exp_min);
+    }
+  }
+  return __x * ::cuda::std::__fp_set_exp(__float128(1), __e);
+}
+#endif // _CCCL_HAS_FLOAT128()
+
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline float ldexp(float __x, int __e) noexcept
 {
 #ifdef _CCCL_BUILTIN_LDEXPF
@@ -356,6 +422,18 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
   return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::ldexpf(::cuda::std::__nvfp16_to_float(__x), __e));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
+
+#if _CCCL_HAS_FLOAT128()
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 ldexp(__float128 __x, int __e) noexcept
+{
+#  ifdef _CCCL_BUILTIN_LDEXPF128
+  return _CCCL_BUILTIN_LDEXPF128(__x, __e);
+#  else // ^^^ _CCCL_BUILTIN_LDEXPF128 ^^^ / vvv !_CCCL_BUILTIN_LDEXPF128 vvv
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET(
+    (return ::__nv_fp128_ldexp(__x, __e);), (return ::cuda::std::__ldexp_fp128_impl(__x, __e);))
+#  endif // ^^^ !_CCCL_BUILTIN_LDEXPF128 ^^^
+}
+#endif // _CCCL_HAS_FLOAT128()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline double ldexp(_Integer __x, int __e) noexcept
@@ -674,8 +752,43 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
   return ::cuda::std::scalbn((double) __x, __y);
 }
 
+//! @brief Returns 2 to the power of @c __exp, which must be the exponent of a normal number.
 template <class _Tp>
-_CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_exp2(int __exp) noexcept
+{
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  {
+    const _Tp __radix = static_cast<_Tp>(numeric_limits<_Tp>::radix);
+    _Tp __base        = __exp < 0 ? _Tp(1) / __radix : __radix;
+    _Tp __result      = _Tp(1);
+    for (int __i = __exp < 0 ? -__exp : __exp; __i > 0; __i >>= 1)
+    {
+      if (__i & 1)
+      {
+        __result *= __base;
+      }
+      if (__i > 1)
+      { // a square that is not needed might overflow
+        __base *= __base;
+      }
+    }
+    return __result;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    using _Storage       = __fp_storage_t<__fmt>;
+    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<_Storage>(
+      (static_cast<_Storage>(__exp + __fp_exp_bias_v<__fmt>) << __fp_mant_nbits_v<__fmt>)
+      | __fp_explicit_bit_mask_v<__fmt>));
+  }
+}
+
+//! @brief Implements @c scalbn so that it can be evaluated in a constant expression.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp) noexcept
 {
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
@@ -684,53 +797,36 @@ _CCCL_API inline constexpr _Tp __constexpr_scalbn(_Tp __x, int __exp)
       return ::cuda::std::scalbn(__x, __exp);
     }
   }
-  if (__x == _Tp(0))
-  {
-    return __x;
+  else
+  { // clang does not accept arithmetic on a NaN in a constant expression
+    if (::cuda::std::isnan(__x))
+    {
+      return __x;
+    }
   }
 
-  if (::cuda::std::isinf(__x))
+  if constexpr (is_integral_v<_Tp>)
   {
-    return __x;
-  }
-
-  if (_Tp(__exp) == _Tp(0))
-  {
-    return __x;
-  }
-
-  if (::cuda::std::isnan(__x))
-  {
-    return numeric_limits<_Tp>::quiet_NaN();
-  }
-
-  _Tp __mult(1);
-  if (__exp > 0)
-  {
-    __mult = numeric_limits<_Tp>::radix;
-    --__exp;
+    return static_cast<_Tp>(::cuda::std::__constexpr_scalbn(static_cast<double>(__x), __exp));
   }
   else
   {
-    ++__exp;
-    __exp = -__exp;
-    __mult /= numeric_limits<_Tp>::radix;
-  }
+    constexpr auto __fmt = __fp_format_of_v<_Tp>;
+    constexpr int __min  = __fp_exp_min_v<__fmt>;
+    constexpr int __max  = __fp_exp_max_v<__fmt>;
+    static_assert((2 * __min) + __max + __fp_digits_v<__fmt> + 2 <= 0 && (2 * __max) + __min > __fp_digits_v<__fmt>,
+                  "The three factors must cover every exponent that does not overflow or underflow");
 
-  while (__exp > 0)
-  {
-    if (!(__exp & 1))
-    {
-      __mult *= __mult;
-      __exp >>= 1;
-    }
-    else
-    {
-      __x *= __mult;
-      --__exp;
-    }
+    // A product with a power of two is only rounded if it is subnormal. 2^__exp is therefore split into three normal
+    // factors: 2^__last, which takes as much of __exp as it can, and 2^__half twice for the rest. 2^__last is applied
+    // last: if an earlier product was rounded, it turns the result into zero, so no result is rounded twice.
+    int __last       = ::cuda::std::clamp(__exp, __min + 1, __max - 1);
+    const int __rest = ::cuda::std::clamp(__exp - __last, 2 * __min, 2 * __max);
+    const int __half = __rest >> 1;
+    __last += __rest & 1;
+    const _Tp __factor = ::cuda::std::__constexpr_exp2<_Tp>(__half);
+    return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
   }
-  return __x;
 }
 
 // pow
