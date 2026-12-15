@@ -153,8 +153,19 @@ merge(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
       static_cast<std::size_t>(std::distance(first1, last1)) + static_cast<std::size_t>(std::distance(first2, last2)));
     ::hpx::execution::experimental::chunking_parameters params = {};
     ::hpx::execution::experimental::collect_chunking_parameters collect_params(params);
-    auto const stackless_policy = ::hpx::execution::experimental::with_stacksize(
-      hpx::detail::to_hpx_execution_policy(exec), ::hpx::threads::thread_stacksize::nostack);
+    auto const hpx_exec         = hpx::detail::to_hpx_execution_policy(exec);
+    auto const stackless_policy = [&]() {
+      if constexpr (std::invocable<::hpx::execution::experimental::with_stacksize_t,
+                                   decltype(hpx_exec),
+                                   ::hpx::threads::thread_stacksize>)
+      {
+        return ::hpx::execution::experimental::with_stacksize(hpx_exec, ::hpx::threads::thread_stacksize::nostack);
+      }
+      else
+      {
+        return hpx_exec;
+      }
+    }();
     if (params.num_cores == 1)
     {
       auto res = ::hpx::merge(
