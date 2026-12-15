@@ -171,6 +171,7 @@ def test_segmented_reduce_struct_type():
 @pytest.mark.no_verify_sass(
     reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
 )
+@pytest.mark.xdist_group("high_gpu_memory")
 def test_large_num_segments_uniform_segment_sizes_nonuniform_input():
     """
     This test verifies that segmented_reduce raises an error when
@@ -241,6 +242,7 @@ def test_large_num_segments_uniform_segment_sizes_nonuniform_input():
 @pytest.mark.no_verify_sass(
     reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
 )
+@pytest.mark.xdist_group("high_gpu_memory")
 def test_large_num_segments_nonuniform_segment_sizes_uniform_input():
     """
     This test verifies that segmented_reduce raises an error when
