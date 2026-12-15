@@ -209,7 +209,7 @@ struct BlockReduceWarpReductions
         const int num_warps =
           FullTile ? warps : (::cuda::std::min) (::cuda::ceil_div(num_valid, logical_warp_size), +warps);
 
-        const T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
+        T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
 
         constexpr int logical_lanes = ::cuda::next_power_of_two(warps);
         WarpReduceShfl<T, logical_lanes> warp_reduce{};
@@ -264,29 +264,31 @@ struct BlockReduceWarpReductions
   template <bool FullTile, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, int num_valid, ReductionOp reduction_op)
   {
-    const int warp_offset = warp_id * logical_warp_size;
-    const int warp_num_valid =
-      ((FullTile && even_warp_multiple) || (warp_offset + logical_warp_size <= num_valid))
-        ? logical_warp_size
-        : num_valid - warp_offset;
+    [[maybe_unused]] const int warp_offset = warp_id * logical_warp_size;
 
     // Warp reduction in every warp
     WarpReduceInternal warp_reduce(temp_storage.warp_reduce[warp_id]);
-    const T warp_aggregate =
-      (FullTile && even_warp_multiple)
-        ? warp_reduce.Reduce(input, reduction_op)
-        : warp_reduce.Reduce(input, reduction_op, warp_num_valid);
+    if constexpr (FullTile && even_warp_multiple)
+    {
+      input = warp_reduce.Reduce(input, reduction_op);
+    }
+    else
+    {
+      const int warp_num_valid =
+        (warp_offset + logical_warp_size <= num_valid) ? logical_warp_size : num_valid - warp_offset;
+      input = warp_reduce.Reduce(input, reduction_op, warp_num_valid);
+    }
 
     // Update outputs and block_aggregate with warp-wide aggregates from lane-0s
     // The atomic accumulation of warp aggregates is only valid for addition
     if constexpr (IsDeterministic || !::cuda::__is_cuda_std_plus_v<ReductionOp, T>)
     {
-      return ApplyWarpAggregates<FullTile>(reduction_op, warp_aggregate, num_valid);
+      return ApplyWarpAggregates<FullTile>(reduction_op, input, num_valid);
     }
     else
     {
       // Warps without valid items contribute the additive identity
-      const T add_value = (FullTile || warp_offset < num_valid) ? warp_aggregate : T{};
+      const T add_value = (FullTile || warp_offset < num_valid) ? input : T{};
       return ApplyWarpAggregatesNonDeterministic(reduction_op, add_value);
     }
   }
