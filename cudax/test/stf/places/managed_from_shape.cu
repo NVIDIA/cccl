@@ -17,7 +17,6 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -50,7 +49,6 @@ int main()
   // Verify whether this device can access memory concurrently from CPU and GPU.
   int dev;
   cuda_safe_call(cudaGetDevice(&dev));
-  assert(dev >= 0);
   cudaDeviceProp prop{};
   cuda_safe_call(cudaGetDeviceProperties(&prop, dev));
   if (!prop.concurrentManagedAccess)

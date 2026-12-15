@@ -11,7 +11,6 @@
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <tuple>
 #include <vector>
@@ -49,10 +48,7 @@ int main()
       for (size_t i = 0; i < sA.extent(0); i++)
       {
         const double expected = (i < 3 && j < 4) ? 13.0 : 42.0;
-        if (sA(i, j) != expected)
-        {
-          fprintf(stderr, "sA(%zu,%zu) = %lf, expected %lf\n", i, j, sA(i, j), expected);
-        }
+        EXPECT(sA(i, j) == expected);
       }
     }
 
@@ -79,10 +75,7 @@ int main()
       for (size_t i = 0; i < sB.extent(0); i++)
       {
         const double expected = (2 <= i && i < 5 && 5 <= j && j < 8) ? 13.0 : 42.0;
-        if (sB(i, j) != expected)
-        {
-          fprintf(stderr, "sB(%zu,%zu) = %lf, expected %lf\n", i, j, sB(i, j), expected);
-        }
+        EXPECT(sB(i, j) == expected);
       }
     }
 
@@ -91,6 +84,6 @@ int main()
 
   ctx.finalize();
 
-  assert(checkedA);
-  assert(checkedB);
+  EXPECT(checkedA);
+  EXPECT(checkedB);
 }

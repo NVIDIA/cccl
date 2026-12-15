@@ -16,7 +16,6 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -245,7 +244,7 @@ public:
 
 class scalar DOT(vector& a, class vector& b)
 {
-  assert(a.nblocks == b.nblocks);
+  EXPECT(a.nblocks == b.nblocks);
   scalar global_res(true);
 
   // Loop over all blocks,
@@ -279,8 +278,8 @@ class scalar DOT(vector& a, class vector& b)
 // Y = Y + alpha * X
 void AXPY(const class scalar& alpha, class vector& x, class vector& y)
 {
-  assert(x.N == y.N);
-  assert(x.nblocks == y.nblocks);
+  EXPECT(x.N == y.N);
+  EXPECT(x.nblocks == y.nblocks);
 
   for (size_t b = 0; b < x.nblocks; b++)
   {
@@ -298,8 +297,8 @@ void AXPY(const class scalar& alpha, class vector& x, class vector& y)
 // Y = alpha*Y + X
 void SCALE_AXPY(const scalar& alpha, const class vector& x, class vector& y)
 {
-  assert(x.N == y.N);
-  assert(x.nblocks == y.nblocks);
+  EXPECT(x.N == y.N);
+  EXPECT(x.nblocks == y.nblocks);
 
   for (size_t b = 0; b < x.nblocks; b++)
   {
@@ -324,11 +323,11 @@ void SCALE_AXPY(const scalar& alpha, const class vector& x, class vector& y)
 // y = alpha Ax + beta y
 void GEMV(double alpha, class matrix& a, class vector& x, double beta, class vector& y)
 {
-  assert(a.N == x.N);
-  assert(x.N == y.N);
+  EXPECT(a.N == x.N);
+  EXPECT(x.N == y.N);
 
   size_t block_size = x.block_size;
-  assert(block_size == y.block_size);
+  EXPECT(block_size == y.block_size);
 
   for (size_t row_y = 0; row_y < y.nblocks; row_y++)
   {
@@ -370,8 +369,8 @@ void cg(matrix& A, vector& X, vector& B)
 {
   int N = A.N;
 
-  assert(N == X.N);
-  assert(N == B.N);
+  EXPECT(N == X.N);
+  EXPECT(N == B.N);
 
   vector R = B;
 

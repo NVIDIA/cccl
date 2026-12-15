@@ -11,7 +11,6 @@
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <cstddef>
 
 using namespace cuda::experimental::stf;
@@ -40,7 +39,7 @@ __global__ void check(T* x, size_t n)
 
   for (int ind = tid; ind < n; ind += nthreads)
   {
-    assert(x[ind] == (2.0 * ind) + 1.0);
+    _CCCL_ASSERT(x[ind] == (2.0 * ind) + 1.0, "data was not written back");
   }
 }
 
@@ -72,6 +71,7 @@ void run()
 
   // Check if data was properly written-back with a blocking kernel
   check<<<16, 128>>>(dX, n);
+  cuda_safe_call(cudaDeviceSynchronize());
 }
 
 int main()

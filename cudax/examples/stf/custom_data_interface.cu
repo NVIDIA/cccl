@@ -20,7 +20,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <vector>
 
@@ -142,7 +141,7 @@ public:
     instance_id_t src_instance_id,
     cudaStream_t stream) override
   {
-    assert(src_memory_node != dst_memory_node);
+    EXPECT(!(src_memory_node == dst_memory_node));
 
     cudaMemcpyKind kind = cudaMemcpyDeviceToDevice;
     if (src_memory_node.is_host())
@@ -326,7 +325,7 @@ int main()
   {
     for (size_t i = 0; i < m; i++)
     {
-      assert(M(i, j) == ((17 * i) + (23 * j)) + (-i + (7 * j)) + ((2 * i) + (6 * j)));
+      EXPECT(M(i, j) == static_cast<int>(((17 * i) + (23 * j)) + (-i + (7 * j)) + ((2 * i) + (6 * j))));
     }
   }
 }

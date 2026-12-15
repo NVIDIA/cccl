@@ -16,7 +16,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 
 using namespace cuda::experimental::stf;
@@ -40,7 +39,7 @@ int main()
 
   // Select an odd number
   const int niter = 19;
-  assert(niter % 2 == 1);
+  static_assert(niter % 2 == 1);
 
   for (int iter = 0; iter < niter; iter++)
   {
@@ -66,7 +65,7 @@ int main()
   // We have exchanged an odd number of times, so they must be inverted
   for (size_t i = 0; i < n; i++)
   {
-    assert(X[i] == (2 * i) - 3);
-    assert(Y[i] == 3 * i);
+    EXPECT(X[i] == static_cast<int>((2 * i) - 3));
+    EXPECT(Y[i] == static_cast<int>(3 * i));
   }
 }

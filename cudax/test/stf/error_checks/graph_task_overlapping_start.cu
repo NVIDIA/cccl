@@ -20,7 +20,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -76,7 +75,7 @@ int main()
   t2.end();
   t1.end();
 
-  assert(0 && "This should not be reached");
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 #else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
   return EXIT_SUCCESS;

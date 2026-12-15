@@ -19,7 +19,6 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -83,8 +82,8 @@ public:
     n  = NCOLS;
     nb = BLOCKSIZE_COLS;
 
-    assert(m % mb == 0);
-    assert(n % nb == 0);
+    EXPECT((m % mb) == 0);
+    EXPECT((n % nb) == 0);
 
     // cuda_safe_call(cudaMallocHost(&h_array, m*n*sizeof(T)));
     // fprintf(stderr, "Allocating %ld x %ld x %ld = %ld bytes (%f GB) on host for %s\n", m, n, sizeof(T), s,
@@ -129,7 +128,7 @@ public:
       }
     }
 
-    assert(grid_p * grid_q == ndevs);
+    EXPECT((grid_p * grid_q) == ndevs);
 
     // std::cout << "FOUND " << ndevs << " DEVICES "
     //          << "p=" << grid_p << " q=" << grid_q << '\n';
@@ -401,11 +400,11 @@ void PDPOTRF(matrix<double>& A)
   reserved::dot::set_current_color("yellow");
 #endif
 
-  assert(A.m == A.n);
-  assert(A.mt == A.nt);
+  EXPECT(A.m == A.n);
+  EXPECT(A.mt == A.nt);
 
   int NBLOCKS = A.mt;
-  assert(A.mb == A.nb);
+  EXPECT(A.mb == A.nb);
 
   cuda_safe_call(cudaSetDevice(0));
 
@@ -451,7 +450,7 @@ void PDTRSM(cublasSideMode_t side,
     if (uplo == CUBLAS_FILL_MODE_UPPER)
     {
       // TODO
-      assert(0);
+      std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
       abort();
     }
     else
@@ -508,6 +507,7 @@ void PDTRSM(cublasSideMode_t side,
   else
   {
     // TODO
+    std::cerr << "PDTRSM: this side/uplo combination is not implemented\n";
     abort();
   }
   cuda_safe_call(cudaSetDevice(0));
@@ -642,7 +642,7 @@ int main(int argc, char** argv)
     check_result = atoi(getenv("CHECK_RESULT"));
   }
 
-  assert(N % NB == 0);
+  EXPECT((N % NB) == 0);
 
   // Use pools of preallocated blocks
   auto fixed_alloc = block_allocator<fixed_size_allocator>(ctx, NB * NB * sizeof(double));
@@ -755,12 +755,13 @@ int main(int argc, char** argv)
 
   if (check_result)
   {
-    if (double residual = sqrt(res_nrm2) / sqrt(Bref_nrm2); residual >= 0.01)
+    const double residual = sqrt(res_nrm2) / sqrt(Bref_nrm2);
+    if (residual >= 0.01)
     {
       std::cerr << "[POTRS] ||AX - B|| : " << sqrt(res_nrm2) << '\n';
       std::cerr << "[POTRS] ||B|| : " << sqrt(Bref_nrm2) << '\n';
       std::cerr << "[POTRS] RESIDUAL (||AX - B||/||B||) : " << residual << '\n';
-      assert(!"Algorithm did not converge.");
     }
+    EXPECT(residual < 0.01);
   }
 }

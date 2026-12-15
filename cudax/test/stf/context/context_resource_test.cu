@@ -14,7 +14,8 @@
 #include <cuda/experimental/__stf/internal/context.cuh>
 
 #include <atomic>
-#include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 using namespace cuda::experimental::stf;
@@ -70,7 +71,8 @@ public:
   void release(cudaStream_t /*stream*/) noexcept override
   {
     // Should not be called for callback resources
-    assert(false && "release() should not be called for callback resources");
+    fprintf(stderr, "release() should not be called for callback resources\n");
+    abort();
   }
 
   bool can_release_in_callback() const noexcept override

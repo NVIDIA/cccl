@@ -15,7 +15,6 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <cassert>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -74,6 +73,6 @@ int main()
   t.start();
   t.end();
 
-  assert(0 && "This should not be reached");
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 }

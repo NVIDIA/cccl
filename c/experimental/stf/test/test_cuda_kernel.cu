@@ -83,7 +83,7 @@ C2H_TEST("axpy with stf cuda_kernel", "[cuda_kernel]")
 
   for (size_t i = 0; i < N; i++)
   {
-    assert(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
-    assert(fabs(X[i] - X0(i)) < 0.0001);
+    REQUIRE(fabs(Y[i] - (Y0(i) + (alpha * X0(i)))) < 0.0001);
+    REQUIRE(fabs(X[i] - X0(i)) < 0.0001);
   }
 }

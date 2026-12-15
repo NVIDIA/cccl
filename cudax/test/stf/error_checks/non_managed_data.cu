@@ -66,7 +66,7 @@ int main()
   int X[128];
   lX = ctx.logical_data(X, data_place::managed());
 
-  assert(0 && "This should not be reached");
+  fprintf(stderr, "Error: the expected abort did not happen\n");
   return EXIT_FAILURE;
 #endif
 }

@@ -13,7 +13,6 @@
  * @brief An example that implements a tiled matrix product over multiple devices using CUBLAS
  */
 
-#include <cassert>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -67,15 +66,15 @@ public:
       , grid_p(0)
       , grid_q(0)
   {
-    assert(m % mb == 0);
-    assert(n % nb == 0);
+    EXPECT((m % mb) == 0);
+    EXPECT((n % nb) == 0);
 
     const size_t s = m * n * sizeof(T);
     // cuda_safe_call(cudaMallocHost(&h_array, m*n*sizeof(T)));
     // fprintf(stderr, "Allocating %ld x %ld x %ld = %ld bytes (%f GB) on host for %s\n", m, n, sizeof(T), s,
     //        s / (1024.0 * 1024.0 * 1024.0), _symbol);
     h_array = static_cast<T*>(malloc(s));
-    assert(h_array);
+    EXPECT(h_array != nullptr);
     cuda_safe_call(cudaHostRegister(h_array, s, cudaHostRegisterPortable));
 
     // Compute the number of blocks
@@ -118,7 +117,7 @@ public:
       }
     }
 
-    assert(grid_p * grid_q == ndevs);
+    EXPECT((grid_p * grid_q) == ndevs);
 
     // std::cout << "FOUND " << ndevs << " DEVICES "
     //           << "p=" << grid_p << " q=" << grid_q << '\n';
@@ -305,7 +304,7 @@ void PDGEMM(stackable_ctx& ctx,
         //================================
         if (transb == CUBLAS_OP_N)
         {
-          assert(A.nt == B.mt);
+          EXPECT(A.nt == B.mt);
           for (size_t k = 0; k < A.nt; k++)
           {
             const double zbeta = k == 0 ? beta : 1.0;
@@ -485,7 +484,7 @@ int main(int argc, char** argv)
     NB = static_cast<size_t>(::std::atoi(argv[2]));
   }
 
-  assert(N % NB == 0);
+  EXPECT((N % NB) == 0);
 
   stackable_ctx ctx;
   run(ctx, N, NB);

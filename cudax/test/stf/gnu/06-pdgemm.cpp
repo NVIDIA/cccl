@@ -18,7 +18,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cstddef>
 #include <cstdlib>
 #include <string>
@@ -61,15 +60,15 @@ public:
     n  = NCOLS;
     nb = BLOCKSIZE_COLS;
 
-    assert(m % mb == 0);
-    assert(n % nb == 0);
+    EXPECT((m % mb) == 0);
+    EXPECT((n % nb) == 0);
 
     size_t s = ((size_t) m) * ((size_t) n) * sizeof(T);
     // cuda_safe_call(cudaMallocHost(&h_array, m*n*sizeof(T)));
     // fprintf(stderr, "Allocating %ld x %ld x %ld = %ld bytes (%f GB) on host for %s\n", m, n, sizeof(T), s,
     //        s / (1024.0 * 1024.0 * 1024.0), _symbol);
     h_array = (T*) malloc(s);
-    assert(h_array);
+    EXPECT(h_array != nullptr);
     cuda_safe_call(cudaHostRegister(h_array, s, cudaHostRegisterPortable));
 
     // Compute the number of blocks
@@ -111,7 +110,7 @@ public:
       }
     }
 
-    assert(grid_p * grid_q == ndevs);
+    EXPECT((grid_p * grid_q) == ndevs);
 
     // std::cout << "FOUND " << ndevs << " DEVICES "
     //           << "p=" << grid_p << " q=" << grid_q << '\n';
@@ -279,7 +278,7 @@ void PDGEMM(Ctx& ctx,
         //================================
         if (transb == CUBLAS_OP_N)
         {
-          assert(A.nt == B.mt);
+          EXPECT(A.nt == B.mt);
           for (size_t k = 0; k < A.nt; k++)
           {
             double zbeta = k == 0 ? beta : 1.0;
@@ -367,7 +366,7 @@ int main(int argc, char** argv)
     NB = atoi(argv[2]);
   }
 
-  assert(N % NB == 0);
+  EXPECT((N % NB) == 0);
 
   run<stream_ctx>(N, NB);
   run<graph_ctx>(N, NB);

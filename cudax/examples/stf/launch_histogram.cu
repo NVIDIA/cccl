@@ -17,7 +17,6 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -90,7 +89,7 @@ int main(int argc, char** argv)
     const size_t block_id = th.rank(0);
 
     const slice<size_t> smem_hist = th.template storage<size_t>(1);
-    assert(smem_hist.size() == (num_levels - 1));
+    _CCCL_ASSERT(smem_hist.size() == (num_levels - 1), "unexpected shared memory size");
 
     /* Thread local histogram */
     size_t local_hist[num_levels - 1];
