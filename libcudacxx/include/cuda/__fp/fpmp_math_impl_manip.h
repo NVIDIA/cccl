@@ -237,12 +237,6 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
  *   a zero result                         ->  the sign of x
  * --------------------------------------------------------------------
  */
-// The unsigned integer that holds the bits of a limb, and the signed one of that width.
-template <typename _FpType>
-using __fpmp_limb_bits_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, uint32_t, uint64_t>;
-template <typename _FpType>
-using __fpmp_limb_key_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, int32_t, int64_t>;
-
 /* A limb that is not a NaN as an integer that orders as the limbs do, with both zeros at 0. */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API __fpmp_limb_key_t<_FpType> __fpmp2_nextafter_key(const _FpType __x) noexcept
