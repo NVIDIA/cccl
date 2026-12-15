@@ -39,7 +39,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE int valid_items_through_smem(volatile int& sm
   {
     smem_valid_items = valid_items;
   }
-  __syncthreads();
+  ::__syncthreads();
   return smem_valid_items;
 }
 
@@ -220,7 +220,9 @@ struct AgentBlockSort
       if constexpr (IsLastTile)
       {
         BlockStoreKeysIt(storage.store_keys_it)
-          .Store(keys_out_it + tile_base, keys_local, valid_items_through_smem(storage.valid_items, num_remaining));
+          .Store(keys_out_it + tile_base,
+                 keys_local,
+                 _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_remaining));
       }
       else
       {
@@ -234,7 +236,9 @@ struct AgentBlockSort
         if constexpr (IsLastTile)
         {
           BlockStoreItemsIt(storage.store_items_it)
-            .Store(items_out_it + tile_base, items_local, valid_items_through_smem(storage.valid_items, num_remaining));
+            .Store(items_out_it + tile_base,
+                   items_local,
+                   _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_remaining));
         }
         else
         {
@@ -247,7 +251,9 @@ struct AgentBlockSort
       if constexpr (IsLastTile)
       {
         BlockStoreKeysRaw(storage.store_keys_raw)
-          .Store(keys_out_raw + tile_base, keys_local, valid_items_through_smem(storage.valid_items, num_remaining));
+          .Store(keys_out_raw + tile_base,
+                 keys_local,
+                 _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_remaining));
       }
       else
       {
@@ -261,7 +267,9 @@ struct AgentBlockSort
         if constexpr (IsLastTile)
         {
           BlockStoreItemsRaw(storage.store_items_raw)
-            .Store(items_out_raw + tile_base, items_local, valid_items_through_smem(storage.valid_items, num_remaining));
+            .Store(items_out_raw + tile_base,
+                   items_local,
+                   _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_remaining));
         }
         else
         {
@@ -637,7 +645,7 @@ struct AgentMerge
         BlockStoreKeysPing(storage.store_keys_ping)
           .Store(keys_out_ping + tile_base,
                  keys_local,
-                 valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
+                 _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
       }
     }
     else
@@ -651,7 +659,7 @@ struct AgentMerge
         BlockStoreKeysPong(storage.store_keys_pong)
           .Store(keys_out_pong + tile_base,
                  keys_local,
-                 valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
+                 _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, num_keys1 + num_keys2));
       }
     }
 
@@ -685,7 +693,9 @@ struct AgentMerge
         else
         {
           BlockStoreItemsPing(storage.store_items_ping)
-            .Store(items_out_ping + tile_base, items_local, valid_items_through_smem(storage.valid_items, count));
+            .Store(items_out_ping + tile_base,
+                   items_local,
+                   _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, count));
         }
       }
       else
@@ -697,7 +707,9 @@ struct AgentMerge
         else
         {
           BlockStoreItemsPong(storage.store_items_pong)
-            .Store(items_out_pong + tile_base, items_local, valid_items_through_smem(storage.valid_items, count));
+            .Store(items_out_pong + tile_base,
+                   items_local,
+                   _CUB::detail::merge_sort::valid_items_through_smem(storage.valid_items, count));
         }
       }
     }
