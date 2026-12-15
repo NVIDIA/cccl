@@ -13,6 +13,7 @@
 // constexpr const Iterator& base() const & noexcept; // From C++20
 // constexpr Iterator base() &&; // From C++20
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 #include <cuda/std/utility>
 

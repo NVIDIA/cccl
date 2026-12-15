@@ -22,9 +22,12 @@
 #include <set>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include <cuda.h>
 #include <testing.cuh>
+#include <utility.cuh>
 
 namespace
 {

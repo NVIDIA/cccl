@@ -23,8 +23,9 @@
 #include <cuda/std/utility>
 #include <cuda/std/variant>
 
+#include <nv/target>
+
 #include "test_macros.h"
-#include "test_workarounds.h"
 #include "variant_test_helpers.h"
 
 TEST_FUNC void test_const_lvalue_get()

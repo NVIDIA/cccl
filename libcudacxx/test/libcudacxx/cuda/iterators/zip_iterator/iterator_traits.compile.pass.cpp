@@ -20,6 +20,8 @@
 #  include <iterator>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <cuda/std/functional>
+
 template <class T>
 _CCCL_CONCEPT HasIterCategory = _CCCL_REQUIRES_EXPR((T))(typename(typename T::iterator_category));
 

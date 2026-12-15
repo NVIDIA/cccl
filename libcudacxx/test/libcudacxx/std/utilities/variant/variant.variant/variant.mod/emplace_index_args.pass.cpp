@@ -17,12 +17,12 @@
 //   variant_alternative_t<I, variant<Types...>>& emplace(Args&&... args);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 // #include <cuda/std/string>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
 #include "archetypes.h"
-#include "test_convertible.h"
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

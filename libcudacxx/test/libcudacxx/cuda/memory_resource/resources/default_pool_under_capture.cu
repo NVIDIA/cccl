@@ -19,6 +19,9 @@
 #include <cuda/std/cstddef>
 #include <cuda/stream>
 
+#include <cstddef>
+
+#include <cuda.h>
 #include <testing.cuh>
 
 #include "pool_availability.cuh"

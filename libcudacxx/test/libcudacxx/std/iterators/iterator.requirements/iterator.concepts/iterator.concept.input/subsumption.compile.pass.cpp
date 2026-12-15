@@ -14,7 +14,6 @@
 // template<class T>
 // concept input_iterator;
 
-#include <cuda/std/concepts>
 #include <cuda/std/iterator>
 
 #include "test_macros.h"

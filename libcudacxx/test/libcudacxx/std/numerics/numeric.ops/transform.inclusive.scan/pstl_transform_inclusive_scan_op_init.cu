@@ -25,8 +25,9 @@
 #include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstdint>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 

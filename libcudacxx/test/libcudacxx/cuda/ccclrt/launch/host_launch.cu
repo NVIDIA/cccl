@@ -13,6 +13,8 @@
 #include <cuda/devices>
 #include <cuda/memory>
 
+#include <string>
+
 #include <cooperative_groups.h>
 #include <testing.cuh>
 

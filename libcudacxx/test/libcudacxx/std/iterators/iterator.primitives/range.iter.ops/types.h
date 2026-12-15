@@ -16,6 +16,7 @@
 #include <cuda/std/utility>
 
 #include "test_iterators.h" // for the fallthrough base() function
+#include "test_macros.h"
 
 class distance_apriori_sentinel
 {

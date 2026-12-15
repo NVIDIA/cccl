@@ -281,7 +281,12 @@ Three things follow from the table before any type-specific advice:
    mostly on additions and divisions. A scalar that one limb holds exactly - ``float`` for
    ``fp32mp2``, ``float`` or ``double`` for ``fp64mp2`` - is cheaper as it is than converted to
    a pair. A constant of a wider type whose value fits one limb, such as those in ``y * 2.0``
-   and ``y + 2``, takes the same path.
+   and ``y + 2``, takes the same path. A term that enters a sum with a weight of 0, ±1 or another
+   power of two, the usual case of a mask, costs an addition and nothing more through
+   :ref:`add_scaled <libcudacxx-extended-api-fp-fpmp-add-scaled>`, where ``x + y * m`` pays for
+   the product as well (11, 17 and 26) and a branch on the weight splits the warp. The weighted
+   term on its own is :ref:`scale_exact <libcudacxx-extended-api-fp-fpmp-scale-exact>`, two
+   instructions at every level against the 3, 6 and 6 of the product by a one-limb scalar.
 
 2. Division is the expensive basic operation, and the one ``high`` makes most expensive.
 

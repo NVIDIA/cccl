@@ -425,7 +425,8 @@ struct lookahead_scan_closure
       const auto* smem_data_start =
         reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_);
       // in the last tile, we load some invalid elements, but don't process them later
-      _CUB::detail::warpspeed::squadLoadSmem(squad, regInput, smem_data_start);
+      _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(
+        squad, regInput, smem_data_start);
 
       // Reduce across thread and warp
       _CCCL_IKET_RANGE_PUSH(ReduceThreadWarp);
@@ -704,7 +705,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
 
     // We are always loading a full tile even for the last tile, so we are loading invalid data
-    _CUB::detail::warpspeed::squadLoadSmem(
+    _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(
       squad, regAggrInclusive, reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_));
 
     _CCCL_IKET_RANGE_PUSH(ThreadScan);

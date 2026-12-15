@@ -65,7 +65,11 @@
 #define _CCCL_HAS_KEYWORD(__x) !(_CCCL_IS_IDENTIFIER(__x))
 
 // https://bugs.llvm.org/show_bug.cgi?id=44517
-#define _CCCL_CHECK_BUILTIN(__x) (_CCCL_HAS_BUILTIN(__##__x) || _CCCL_HAS_KEYWORD(__##__x) || _CCCL_HAS_FEATURE(__x))
+#if defined(__has_feature) || defined(__is_identifier)
+#  define _CCCL_CHECK_BUILTIN(__x) (_CCCL_HAS_BUILTIN(__##__x) || _CCCL_HAS_KEYWORD(__##__x) || _CCCL_HAS_FEATURE(__x))
+#else // ^^^ __has_feature || __is_identifier ^^^ / vvv only __has_builtin vvv
+#  define _CCCL_CHECK_BUILTIN(__x) _CCCL_HAS_BUILTIN(__##__x)
+#endif // ^^^ only __has_builtin ^^^
 
 // libstdc++ conflicts with some of the builtins. Ensure that we do not use them if affected libstdc++ is present.
 #ifdef _CCCL_DISABLE_CONFLICTING_COMPILER_BUILTINS

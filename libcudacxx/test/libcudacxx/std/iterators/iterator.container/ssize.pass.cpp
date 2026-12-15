@@ -19,8 +19,13 @@
 #ifdef _LIBCUDACXX_HAS_LIST
 #  include <cuda/std/list>
 #endif
+
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/initializer_list>
 #include <cuda/std/string_view>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Declare static result types for ``cuda.coop.cutlass.histogram``.
+"""Declare static result types for the block histogram operations.
 
 Histogram returns CuTe counters of the width and signedness selected by
 counter_dtype. An omitted selector or Python int gives Int32 counters.
-The result contains bins_per_thread items.
+The result contains bins_per_thread items. Initialization returns a shared
+tensor. Composite adds a tile to its counters.
 """
 
 from typing import Literal, TypeAlias, overload
@@ -14,7 +15,7 @@ from typing import Literal, TypeAlias, overload
 import numpy as np
 from typing_extensions import TypeVar
 
-from cutlass import Int32, Int64, Uint8, Uint32, Uint64
+from cutlass import Int32, Int64, Uint8, Uint32, Uint64, cute
 
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
@@ -113,3 +114,39 @@ def histogram(
     algorithm: Literal["atomic", "sort"] = "atomic",
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[Uint32]: ...
+@overload
+def histogram_init(
+    group: BlockGroup,
+    /,
+    *,
+    bins: int,
+    counter_dtype: type[
+        int | _Counter | np.int32 | np.uint32 | np.int64 | np.uint64
+    ]
+    | np.dtype[np.int32 | np.uint32 | np.int64 | np.uint64]
+    | None = None,
+) -> cute.Tensor: ...
+@overload
+def histogram_init(
+    group: BlockGroup, counters: cute.Tensor, /
+) -> cute.Tensor: ...
+@overload
+def histogram_composite(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    counters: cute.Tensor,
+    /,
+    *,
+    algorithm: Literal["atomic", "sort"] = "atomic",
+    temp_storage: None = None,
+) -> None: ...
+@overload
+def histogram_composite(
+    group: BlockGroup,
+    samples: _Samples[_SampleT],
+    counters: cute.Tensor,
+    /,
+    *,
+    algorithm: Literal["sort"],
+    temp_storage: TempStorage | None,
+) -> None: ...

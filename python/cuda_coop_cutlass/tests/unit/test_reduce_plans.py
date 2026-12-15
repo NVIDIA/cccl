@@ -260,7 +260,7 @@ def test_failed_ffi_restores_session(monkeypatch):
         "register_deferred_temp_storage_event",
         lambda *args, **kwargs: (0, 128, 1),
     )
-    monkeypatch.setattr(_reduce, "ffi", fail_ffi)
+    monkeypatch.setattr(_reduce, "provider_ffi", fail_ffi)
     with pytest.raises(RuntimeError, match="reduction FFI failed"):
         _reduce.provider_reduce(
             group=this_block(),

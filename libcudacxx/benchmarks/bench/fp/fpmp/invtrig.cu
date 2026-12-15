@@ -11,7 +11,10 @@
 // fpmp inverse trigonometric functions. asin and acos take their performance input inside
 // [-1, 1] (the default 1 + tid * 1e-4 would time the NaN return).
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(asin, cuda::asin(a), ::asin(a), (fpb::lin(-1.0, 1.0)), (fpb::perf(-0.9995f, 3.8e-6f)))
 FPB_OP1(acos, cuda::acos(a), ::acos(a), (fpb::lin(-1.0, 1.0)), (fpb::perf(-0.9995f, 3.8e-6f)))
