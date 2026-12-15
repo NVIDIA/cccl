@@ -280,7 +280,80 @@ exists for the given operator and type combination, it returns an internal senti
 Supported Types
 ---------------
 
+Integer and Floating-point Types
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 The functionality supports all integer and floating-point types, including extended floating-point types.
+
+Complex Numbers
+~~~~~~~~~~~~~~~
+
+The operator properties also support these complex types when the component type is available.
+
+* ``cuda::std::complex<T>`` supports standard floating-point types, ``__half``, and ``__nv_bfloat16``.
+* ``std::complex<T>`` supports standard floating-point types on the host.
+* ``cuda::complex<T>`` supports standard floating-point types, ``__float128``, and integer types.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Operator
+     - Components
+     - Associative
+     - Commutative
+   * - ``cuda::std::plus``
+     - Floating-point
+     - ``false``
+     - ``true``
+   * - ``cuda::std::multiplies``
+     - Floating-point
+     - ``false``
+     - ``true``
+   * - ``cuda::std::plus``
+     - Integer
+     - ``true``
+     - ``true``
+   * - ``cuda::std::multiplies``
+     - Integer
+     - ``true``
+     - ``true``
+   * - ``cuda::std::minus``, ``cuda::std::divides``
+     - Both
+     - ``false``
+     - ``false``
+
+Each pair gives the real part first and the imaginary part second.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Operator
+     - Components
+     - Identity
+     - Absorbing element
+   * - ``cuda::std::plus``
+     - Floating-point
+     - ``(-0, -0)``
+     - None
+   * - ``cuda::std::multiplies``
+     - Floating-point
+     - ``(1, +0)``
+     - None
+   * - ``cuda::std::plus``
+     - Integer
+     - ``(0, 0)``
+     - None
+   * - ``cuda::std::multiplies``
+     - Integer
+     - ``(1, 0)``
+     - ``(0, 0)``
+   * - ``cuda::std::minus``, ``cuda::std::divides``
+     - Both
+     - None
+     - None
+
+The two negative zeros in the additive identity preserve the sign of zero in each component.
+For half and bfloat16 components, the complex identity can require construction at run time.
 
 Example
 -------
