@@ -72,8 +72,8 @@ C2H_TEST("fixed_capacity_set capacity constructors", "[container][capacity]", pr
     2>;
   using static_set =
     cudax::cuco::fixed_capacity_set<int, valid, cuda::thread_scope_device, cuda::std::equal_to<int>, probing_type, 2>;
-  using empty_key       = cudax::cuco::empty_key<int>;
-  using stream_ref      = cuda::stream_ref;
+  using empty_key = cudax::cuco::empty_key<int>;
+  using cuda::stream_ref;
   using memory_resource = cuda::device_memory_pool_ref;
   static_assert(dynamic_set::capacity_v == cuda::std::dynamic_extent);
   static_assert(dynamic_set::ref_type::capacity_v == cuda::std::dynamic_extent);
