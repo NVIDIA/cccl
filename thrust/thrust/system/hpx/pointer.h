@@ -73,6 +73,9 @@ template <typename T>
 using universal_pointer =
   thrust::pointer<T, thrust::system::hpx::tag, typename ::cuda::std::add_lvalue_reference<T>::type>;
 
+template <typename T>
+using universal_host_pinned_pointer = universal_pointer<T>;
+
 /*! \p reference is a wrapped reference to an object stored in memory available
  *  to the \p hpx system. \p reference is the type of the result of
  *  dereferencing a \p hpx::pointer.
@@ -94,6 +97,7 @@ namespace hpx
 {
 using thrust::system::hpx::pointer;
 using thrust::system::hpx::reference;
+using thrust::system::hpx::universal_host_pinned_pointer;
 using thrust::system::hpx::universal_pointer;
 } // namespace hpx
 
