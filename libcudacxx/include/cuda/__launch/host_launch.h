@@ -51,17 +51,23 @@ struct __stream_callback_data
   _Callable __callable_;
   ::cuda::std::__tuple<_Args...> __args_;
 
-  [[nodiscard]] _CCCL_HOST_API static __stream_callback_data* __create(_Callable&& __callable, _Args&&... __args)
+  // Clang 18 and earlier can crash on nested aggregate initialization of an empty [[no_unique_address]] argument.
+  [[nodiscard]] _CCCL_HOST_API static ::cuda::std::__tuple<_Args...> __make_args(_Args&&... __args)
   {
     if constexpr (sizeof...(_Args) <= 8)
     {
-      return new __stream_callback_data{::cuda::std::move(__callable), {::cuda::std::move(__args)...}};
+      return {::cuda::std::move(__args)...};
     }
     else
     {
       // Larger __tuples store each argument in a separate base. Avoid implicit conversions to these bases.
-      return new __stream_callback_data{::cuda::std::move(__callable), {{{::cuda::std::move(__args)}...}}};
+      return {{{::cuda::std::move(__args)}...}};
     }
+  }
+
+  [[nodiscard]] _CCCL_HOST_API static __stream_callback_data* __create(_Callable&& __callable, _Args&&... __args)
+  {
+    return new __stream_callback_data{::cuda::std::move(__callable), __make_args(::cuda::std::move(__args)...)};
   }
 
   // NVCC ignores the host annotation on an explicitly defaulted destructor.
