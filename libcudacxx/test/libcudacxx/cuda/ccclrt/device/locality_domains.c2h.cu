@@ -87,9 +87,9 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Returns at least one domain per device")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto domains = dev.__locality_domains();
+      const auto domains = dev.__locality_domains();
       REQUIRE(!domains.empty());
       REQUIRE(domains.data() != nullptr);
     }
@@ -97,7 +97,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Every domain refers back to the queried device")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -109,7 +109,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Every domain has a non-null driver context")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       for (auto& domain : dev.__locality_domains())
       {
@@ -120,9 +120,9 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Domains on the same device have distinct contexts")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto domains = dev.__locality_domains();
+      const auto domains = dev.__locality_domains();
       for (::cuda::std::size_t i = 0; i < domains.size(); ++i)
       {
         for (::cuda::std::size_t j = i + 1; j < domains.size(); ++j)
@@ -138,9 +138,9 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     // Driver context handles come from a process-wide driver allocator, so no handle may repeat
     // across devices either.
-    for (auto lhs_dev : cuda::devices)
+    for (const auto lhs_dev : cuda::devices)
     {
-      for (auto rhs_dev : cuda::devices)
+      for (const auto rhs_dev : cuda::devices)
       {
         if (lhs_dev == rhs_dev)
         {
@@ -173,9 +173,9 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Second call returns the same span contents (cached)")
   {
-    auto dev    = cuda::devices[0];
-    auto first  = dev.__locality_domains();
-    auto second = dev.__locality_domains();
+    const auto dev    = cuda::devices[0];
+    const auto first  = dev.__locality_domains();
+    const auto second = dev.__locality_domains();
     REQUIRE(first.size() == second.size());
     for (::cuda::std::size_t i = 0; i < first.size(); ++i)
     {
@@ -188,10 +188,10 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
     // Comparing values alone would also pass if the domains were recreated, because the driver may
     // reuse a freed handle. Comparing the pointer proves that no second set of green contexts was
     // built.
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto first  = dev.__locality_domains();
-      auto second = dev.__locality_domains();
+      const auto first  = dev.__locality_domains();
+      const auto second = dev.__locality_domains();
       REQUIRE(first.data() == second.data());
       REQUIRE(first.size() == second.size());
     }
@@ -201,7 +201,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     // The cache lives in the physical device, not in the `device_ref`, so a freshly built ref must
     // observe it.
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       const cuda::device_ref other{dev.get()};
       REQUIRE(other.__locality_domains().data() == dev.__locality_domains().data());
@@ -212,23 +212,23 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     // `peers()`, `name()` and the domains share one physical device object and each has its own
     // `once_flag`. Filling one must not reset another.
-    auto dev    = cuda::devices[0];
-    auto before = dev.__locality_domains();
+    const auto dev    = cuda::devices[0];
+    const auto before = dev.__locality_domains();
 
     static_cast<void>(dev.name());
     static_cast<void>(dev.peers());
     dev.init();
 
-    auto after = dev.__locality_domains();
+    const auto after = dev.__locality_domains();
     REQUIRE(before.data() == after.data());
     REQUIRE(before.size() == after.size());
   }
 
   SECTION("Each domain context is usable on the right device")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto expected_device = cuda::__driver::__deviceGet(dev.get());
+      const auto expected_device = cuda::__driver::__deviceGet(dev.get());
       for (auto& domain : dev.__locality_domains())
       {
         auto ctx = domain.context();
@@ -262,7 +262,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 #  else // ^^^ 13.4+ ^^^ / vvv 13.3- vvv
   SECTION("The single domain is device-backed and holds the primary context")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       auto primary = dev.__primary_context();
       for (auto& domain : dev.__locality_domains())
@@ -278,7 +278,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
   {
     // The fixture checks this at test exit as well, but this pins the failure on this API.
     test::empty_driver_stack();
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
       static_cast<void>(dev.__locality_domains());
     }
@@ -287,9 +287,9 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("A domain never claims more SMs than the device has")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
-      auto device_sms = ::sm_count(dev);
+      const auto device_sms = ::sm_count(dev);
       REQUIRE(device_sms > 0);
       // A partition cannot be larger than the whole, so the domain count is bounded by the SM count.
       REQUIRE(dev.__locality_domains().size() <= static_cast<::cuda::std::size_t>(device_sms));
@@ -298,7 +298,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 
   SECTION("Domain count matches expected count on supported devices")
   {
-    for (auto dev : cuda::devices)
+    for (const auto dev : cuda::devices)
     {
 #  if _CCCL_CTK_AT_LEAST(13, 4)
       const auto expected = static_cast<::cuda::std::size_t>(::cuda::__driver::__deviceGetAttribute(
@@ -306,7 +306,7 @@ C2H_CCCLRT_TEST("locality domains", "[device][locality_domain]")
 #  else // ^^^ 13.4+ ^^^ / vvv 13.3- vvv
       const auto expected = 1;
 #  endif // ^^^ 13.3- ^^^
-      auto domains = dev.__locality_domains();
+      const auto domains = dev.__locality_domains();
 
       REQUIRE(domains.size() == expected);
     }

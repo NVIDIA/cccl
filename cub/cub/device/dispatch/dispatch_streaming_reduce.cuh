@@ -121,7 +121,9 @@ struct local_to_global_op
   operator()(KeyValuePair<PerPartitionOffsetT, AccumT> partition_aggregate)
   {
     return KeyValuePair<GlobalOffsetT, AccumT>{
-      current_partition_offset + static_cast<GlobalOffsetT>(partition_aggregate.key), partition_aggregate.value};
+      current_partition_offset + static_cast<GlobalOffsetT>(partition_aggregate.key),
+      partition_aggregate.value,
+    };
   }
 };
 
@@ -165,10 +167,12 @@ struct local_to_global_minmax_op
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE detail::argminmax_accum_t<T, GlobalOffsetT>
   operator()(const detail::argminmax_accum_t<T, PerPartitionOffsetT>& p) const
   {
-    return {p.min_value,
-            p.max_value,
-            current_partition_offset + static_cast<GlobalOffsetT>(p.min_index),
-            current_partition_offset + static_cast<GlobalOffsetT>(p.max_index)};
+    return {
+      p.min_value,
+      p.max_value,
+      current_partition_offset + static_cast<GlobalOffsetT>(p.min_index),
+      current_partition_offset + static_cast<GlobalOffsetT>(p.max_index),
+    };
   }
 };
 
@@ -247,7 +251,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
   // Reduction operator that enables accumulating per-partition results to a global reduction result
   auto accumulating_out_op =
     accumulating_transform_output_op<GlobalAccumT, PromoteToGlobalOpT, ReductionOpT, ResultOutIteratorT>{
-      true, is_single_partition, nullptr, nullptr, d_result_out, promote_op, reduce_op};
+      true,
+      is_single_partition,
+      nullptr,
+      nullptr,
+      d_result_out,
+      promote_op,
+      reduce_op,
+    };
 
   // Query temporary storage requirements for per-partition reduction
   void* allocations[2]       = {nullptr, nullptr};
@@ -377,7 +388,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
   using arg_index_input_iterator_t = ArgIndexInputIterator<InputIteratorT, PerPartitionOffsetT>;
 
   // Tabulate output iterator that unzips the result and writes it to the user-provided output iterators
-  auto d_result_out = ::cuda::make_tabulate_output_iterator(
+  const auto d_result_out = ::cuda::make_tabulate_output_iterator(
     detail::reduce::unzip_and_write_arg_extremum_op<ExtremumOutIteratorT, IndexOutIteratorT>{d_min_out, d_index_out});
 
   // Initial value for empty problems, according to documented contract
@@ -399,7 +410,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_reduce
       return input_value_t{};
     }
   }();
-  auto initial_value = empty_problem_init_t<per_partition_accum_t>{{PerPartitionOffsetT{1}, empty_problem_extremum}};
+  const auto initial_value =
+    empty_problem_init_t<per_partition_accum_t>{{PerPartitionOffsetT{1}, empty_problem_extremum}};
 
   return _CUB::detail::reduce::dispatch_streaming_arg_reduce_impl<
     per_partition_accum_t,
@@ -477,7 +489,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_streaming_arg_minmax
   using arg_index_input_iterator_t = ArgIndexInputIterator<InputIteratorT, PerPartitionOffsetT>;
 
   // output iterator that splits the accumulator and writes to the four user-provided output iterators
-  auto d_result_out = ::cuda::make_tabulate_output_iterator(
+  const auto d_result_out = ::cuda::make_tabulate_output_iterator(
     write_arg_minmax_result_op<MinExtremumOutIteratorT,
                                MinIndexOutIteratorT,
                                MaxExtremumOutIteratorT,

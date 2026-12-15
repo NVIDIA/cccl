@@ -45,7 +45,7 @@ CUB_TEST("cub::DeviceFind::FindIf accepts env with stream", "[find][env]", CUB_S
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items, stream_ref);
+  const auto error = cub::DeviceFind::FindIf(d_in.begin(), d_out.begin(), predicate, num_items, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFind::FindIf failed with status: " << error << '\n';
@@ -69,7 +69,7 @@ CUB_TEST("cub::DeviceFind::LowerBound accepts env with stream", "[find][env]", C
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFind::LowerBound(
+  const auto error = cub::DeviceFind::LowerBound(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -100,7 +100,7 @@ CUB_TEST("cub::DeviceFind::UpperBound accepts env with stream", "[find][env]", C
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFind::UpperBound(
+  const auto error = cub::DeviceFind::UpperBound(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),

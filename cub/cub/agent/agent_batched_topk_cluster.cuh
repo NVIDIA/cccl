@@ -921,7 +921,8 @@ private:
         // see `pass_result`.
         temp_storage.state.result = pass_result_t{
           static_cast<::cuda::std::uint32_t>(bucket),
-          static_cast<::cuda::std::uint32_t>(static_cast<out_offset_t>(num_remaining_cluster_candidates) == new_k)};
+          static_cast<::cuda::std::uint32_t>(static_cast<out_offset_t>(num_remaining_cluster_candidates) == new_k),
+        };
       }
     }
   }
@@ -1489,7 +1490,9 @@ private:
     _CCCL_ASSERT(temp_storage.tie_offset_counter >= num_cluster_selected,
                  "tie counter must include the seeded region base after the scan");
     const cross_cta_prefixes prefixes{
-      temp_storage.selected_offset_counter, temp_storage.tie_offset_counter - num_cluster_selected};
+      temp_storage.selected_offset_counter,
+      temp_storage.tie_offset_counter - num_cluster_selected,
+    };
     // Every thread must finish snapshotting the primed bases before any lane's `place_one` mutates the same counters:
     // the leading boundary edge in each driver has no barrier of its own before its first placement atomic.
     __syncthreads();
@@ -1506,7 +1509,7 @@ private:
     head_edge,
     resident,
     overflow,
-    tail_edge
+    tail_edge,
   };
 
   // Deterministic final-filter state: the `run()`-local tie-break values (counts, prefixes, region extents) plus the
@@ -2244,7 +2247,13 @@ private:
         : num_local_selected_for_scan;
 
     nondet_filter_state<IdentifyOp, KeyOutIt> state{
-      identify_op, block_keys_out, num_cluster_tie_winners, selected_prefix, num_local_selected, resident_keys};
+      identify_op,
+      block_keys_out,
+      num_cluster_tie_winners,
+      selected_prefix,
+      num_local_selected,
+      resident_keys,
+    };
 
     // The nondet stop poll opens with a block barrier, so `consume_overflow_visit` drops its slot-reuse barrier.
     run_overflow_pass</*PollLeadsWithBarrier=*/true>(
@@ -2352,7 +2361,7 @@ private:
     // selected_prefix` is the remainder it owns.
     const out_offset_t num_local_selected =
       (cluster_block_rank == layout.leader_rank)
-        ? static_cast<out_offset_t>(num_cluster_selected - static_cast<out_offset_t>(selected_prefix))
+        ? num_cluster_selected - static_cast<out_offset_t>(selected_prefix)
         : static_cast<out_offset_t>(num_local_selected_for_scan);
     // This CTA's front slots `[selected_prefix, selected_prefix + num_local_selected)` (the range its primed
     // `selected_offset_counter` walks) must stay within the selected region `[0, num_cluster_selected)`.
@@ -2419,7 +2428,8 @@ private:
       block_selects_all_tied,
       terminal,
       tie_prefix,
-      !block_selects_no_tied};
+      !block_selects_no_tied,
+    };
     // Arrangement dispatch: only the boundary-straddling CTA (neither select-all nor select-no candidates) resolves
     // ties via `emit_indexed`, so it enters `Blocked` (then switches to striped past the boundary; see
     // `process_tiles`). Every other CTA places purely via arrival-order atomics and loads striped throughout.
@@ -2681,7 +2691,7 @@ private:
       {
         none,
         resident,
-        stream
+        stream,
       };
       const offset_t num_local_chunks         = layout.num_local_resident_chunks + layout.num_local_overflow_chunks;
       [[maybe_unused]] int resident_stage     = first_wave_is_forward ? stage_base + static_cast<int>(stage_rot) : 0;
@@ -3009,7 +3019,8 @@ private:
         layout.local_partition = chunk_partition{
           static_cast<offset_t>(cluster_block_rank),
           static_cast<offset_t>(layout.num_logical_cluster_blocks),
-          num_local_chunks};
+          num_local_chunks,
+        };
       }
     }
 

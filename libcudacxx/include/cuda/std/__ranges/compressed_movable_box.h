@@ -662,9 +662,9 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __compressed_movable_box<_Elem1> : __compresse
   _CCCL_HIDE_FROM_ABI constexpr __compressed_movable_box& operator=(__compressed_movable_box&&) = default;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_>)
-  _CCCL_API constexpr __compressed_movable_box() noexcept(is_nothrow_default_constructible_v<_Elem1_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1>)
+  _CCCL_API constexpr __compressed_movable_box() noexcept(is_nothrow_default_constructible_v<_DepElem1>)
       : __base1()
   {}
 
@@ -715,10 +715,10 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __compressed_movable_box<_Elem1, _Elem2>
   _CCCL_HIDE_FROM_ABI constexpr __compressed_movable_box& operator=(__compressed_movable_box&&) = default;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1, class _Elem2_ = _Elem2)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_> _CCCL_AND is_default_constructible_v<_Elem2_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1, class _DepElem2 = _Elem2)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1> _CCCL_AND is_default_constructible_v<_DepElem2>)
   _CCCL_API constexpr __compressed_movable_box() noexcept(
-    is_nothrow_default_constructible_v<_Elem1_> && is_nothrow_default_constructible_v<_Elem2_>)
+    is_nothrow_default_constructible_v<_DepElem1> && is_nothrow_default_constructible_v<_DepElem2>)
       : __base1()
       , __base2()
   {}
@@ -817,12 +817,12 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __compressed_movable_box<_Elem1, _Elem2, _Elem
   _CCCL_HIDE_FROM_ABI constexpr __compressed_movable_box& operator=(__compressed_movable_box&&) = default;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_TEMPLATE(class _Elem1_ = _Elem1, class _Elem2_ = _Elem2, class _Elem3_ = _Elem3)
-  _CCCL_REQUIRES(is_default_constructible_v<_Elem1_> _CCCL_AND is_default_constructible_v<_Elem2_> _CCCL_AND
-                   is_default_constructible_v<_Elem3_>)
+  _CCCL_TEMPLATE(class _DepElem1 = _Elem1, class _DepElem2 = _Elem2, class _DepElem3 = _Elem3)
+  _CCCL_REQUIRES(is_default_constructible_v<_DepElem1> _CCCL_AND is_default_constructible_v<_DepElem2> _CCCL_AND
+                   is_default_constructible_v<_DepElem3>)
   _CCCL_API constexpr __compressed_movable_box() noexcept(
-    is_nothrow_default_constructible_v<_Elem1_> && is_nothrow_default_constructible_v<_Elem2_>
-    && is_nothrow_default_constructible_v<_Elem3_>)
+    is_nothrow_default_constructible_v<_DepElem1> && is_nothrow_default_constructible_v<_DepElem2>
+    && is_nothrow_default_constructible_v<_DepElem3>)
       : __base1()
       , __base2()
       , __base3()

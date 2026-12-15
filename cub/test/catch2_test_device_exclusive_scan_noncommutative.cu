@@ -77,9 +77,9 @@ struct bicyclic_monoid_op
 
   __host__ __device__ pair_t operator()(pair_t v1, pair_t v2) const
   {
-    auto [m, n] = v1;
-    auto [r, s] = v2;
-    auto min_nr = min_t{}(n, r);
+    auto [m, n]       = v1;
+    auto [r, s]       = v2;
+    const auto min_nr = min_t{}(n, r);
     return {m + r - min_nr, s + n - min_nr};
   }
 };
@@ -95,7 +95,8 @@ struct populate_bicyclic_input
     static constexpr pair_t seq[] = {
       {0, 1}, {2, 3}, {4, 1}, {2, 5}, {7, 1}, {1, 1}, {0, 4}, {3, 1}, {1, 2}, {3, 2}, {4, 5}, {3, 5},
       {1, 9}, {0, 1}, {0, 1}, {0, 1}, {1, 0}, {1, 0}, {1, 0}, {2, 2}, {2, 2}, {0, 0}, {1, 1}, {2, 3},
-      {2, 4}, {4, 3}, {1, 3}, {0, 3}, {1, 1}, {5, 1}, {2, 3}, {4, 7}, {2, 6}, {8, 3}, {1, 0}, {0, 8}};
+      {2, 4}, {4, 3}, {1, 3}, {0, 3}, {1, 1}, {5, 1}, {2, 3}, {4, 7}, {2, 6}, {8, 3}, {1, 0}, {0, 8},
+    };
 
     static constexpr size_t nelems = sizeof(seq) / sizeof(pair_t);
     return seq[idx % nelems];

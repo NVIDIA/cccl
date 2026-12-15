@@ -82,7 +82,7 @@ __to_raw_tensor(const ::cuda::std::mdspan<_Tp, _Extents, _LayoutPolicy, _Accesso
   static_assert(_MaxRank >= _Extents::rank(), "_MaxRank must be at least _Extents::rank()");
   using __raw_tensor_t _CCCL_NODEBUG = __raw_tensor<_ExtentT, _StrideT, _Tp, _MaxRank>;
   using __rank_t _CCCL_NODEBUG       = typename _Extents::rank_type;
-  auto* __data                       = __mdspan.data_handle();
+  auto* __data                       = __mdspan.data_handle(); // NOLINT(misc-const-correctness)
   if constexpr (::cuda::__is_layout_stride_relaxed_v<_LayoutPolicy>)
   {
     __data += __mdspan.mapping().offset();

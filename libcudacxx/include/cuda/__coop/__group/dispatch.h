@@ -62,7 +62,9 @@ _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __make_dispatch_view(const _Group& 
       __mapping.group_rank(),
       __mapping.unit_count(),
       __mapping.unit_rank(),
-      __mapping.lane_mask()}};
+      __mapping.lane_mask(),
+    },
+  };
 }
 
 // Number distinct unit counts in order of first appearance so equal-sized groups dispatch to the same callback.

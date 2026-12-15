@@ -48,7 +48,7 @@ using offset_types = c2h::type_list<int32_t, int64_t>;
 enum class gen_data_t
 {
   GEN_TYPE_RANDOM, /// Uniform random data generation
-  GEN_TYPE_CONST /// Constant value as input data
+  GEN_TYPE_CONST, /// Constant value as input data
 };
 
 template <typename OffsetT, typename InputIt, typename Predicate>
@@ -60,8 +60,8 @@ auto compute_find_if_reference(InputIt first, InputIt last, Predicate predicate)
 
 CUB_TEST("Device find_if handles empty input", "[device][find_if]", CUB_SMALL)
 {
-  auto input     = cuda::make_counting_iterator(0);
-  auto predicate = cuda::equal_to_value<int>{0};
+  const auto input     = cuda::make_counting_iterator(0);
+  const auto predicate = cuda::equal_to_value<int>{0};
   c2h::device_vector<int> output(1, -1);
 
   SECTION("contiguous output")
@@ -77,7 +77,7 @@ CUB_TEST("Device find_if handles empty input", "[device][find_if]", CUB_SMALL)
   }
   SECTION("transformed output")
   {
-    auto transformed = cuda::make_transform_output_iterator(output.begin(), cuda::std::negate{});
+    const auto transformed = cuda::make_transform_output_iterator(output.begin(), cuda::std::negate{});
     find_if(input, transformed, predicate, 0);
     REQUIRE(output[0] == 0);
   }
@@ -150,7 +150,7 @@ CUB_TEST("Device find_if works", "[device][find_if]", CUB_SMALL, value_types, of
     val_to_find = cuda::std::numeric_limits<input_t>::max();
   }
 
-  auto predicate = predice_t{val_to_find};
+  const auto predicate = predice_t{val_to_find};
 
   SECTION("Generic find if case")
   {
@@ -218,26 +218,26 @@ CUB_TEST("Device find_if works with non primitive iterator", "[device][find_if]"
   const auto expected_if_found = cuda::std::min(static_cast<offset_t>(val_to_find), num_items);
 
   // counting_iterator input
-  auto c_it = cuda::make_counting_iterator(input_t{0});
+  const auto c_it = cuda::make_counting_iterator(input_t{0});
   {
     c2h::device_vector<offset_t> out_result(1, thrust::no_init);
-    auto predicate = cuda::equal_to_value<input_t>{val_to_find};
+    const auto predicate = cuda::equal_to_value<input_t>{val_to_find};
     find_if(c_it, thrust::raw_pointer_cast(out_result.data()), predicate, num_items);
     REQUIRE(expected_if_found == out_result[0]);
   }
 
   { // transform_iterator of counting_iterator input and thrust device_ptr output
-    auto t_it = cuda::make_transform_iterator(c_it, cuda::std::negate{});
+    const auto t_it = cuda::make_transform_iterator(c_it, cuda::std::negate{});
     c2h::device_vector<offset_t> out_result(1, thrust::no_init);
-    auto predicate = cuda::equal_to_value<input_t>{-val_to_find};
+    const auto predicate = cuda::equal_to_value<input_t>{-val_to_find};
     find_if(t_it, out_result.data(), predicate, num_items);
     REQUIRE(expected_if_found == out_result[0]);
   }
 
   { // counting_iterator input and transform_output_iterator output
     c2h::device_vector<offset_t> out_result(1, thrust::no_init);
-    auto predicate = cuda::equal_to_value<input_t>{val_to_find};
-    auto out_it    = cuda::make_transform_output_iterator(out_result.begin(), cuda::std::negate{});
+    const auto predicate = cuda::equal_to_value<input_t>{val_to_find};
+    const auto out_it    = cuda::make_transform_output_iterator(out_result.begin(), cuda::std::negate{});
     find_if(c_it, out_it, predicate, num_items);
     REQUIRE(-expected_if_found == out_result[0]);
   }
@@ -294,7 +294,7 @@ CUB_TEST("Device find_if works with non default constructible types", "[device][
       min_items,
       max_items,
     }));
-  const auto val_to_find = static_cast<int>(num_items - 1);
+  const auto val_to_find = num_items - 1;
 
   CAPTURE(num_items, val_to_find);
 
@@ -306,7 +306,7 @@ CUB_TEST("Device find_if works with non default constructible types", "[device][
 
   auto it = thrust::raw_pointer_cast(d_vec.data());
   c2h::device_vector<offset_t> out_result(1, thrust::no_init);
-  auto predicate = cuda::equal_to_value<NotDefaultConstructible>{NotDefaultConstructible{val_to_find}};
+  const auto predicate = cuda::equal_to_value<NotDefaultConstructible>{NotDefaultConstructible{val_to_find}};
   find_if(it, thrust::raw_pointer_cast(out_result.data()), predicate, num_items);
   REQUIRE(val_to_find == out_result[0]);
 }

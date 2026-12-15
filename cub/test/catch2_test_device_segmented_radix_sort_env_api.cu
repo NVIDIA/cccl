@@ -41,7 +41,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortPairs env with stream", "[segmented
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortPairs(
+  const auto error = cub::DeviceSegmentedRadixSort::SortPairs(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -80,7 +80,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortPairsDescending env with stream", "
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceSegmentedRadixSort::SortPairsDescending(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -117,7 +117,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortKeys env with stream", "[segmented_
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortKeys(
+  const auto error = cub::DeviceSegmentedRadixSort::SortKeys(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     static_cast<cuda::std::int64_t>(keys_in.size()),
@@ -150,7 +150,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortKeysDescending env with stream", "[
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceSegmentedRadixSort::SortKeysDescending(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     static_cast<cuda::std::int64_t>(keys_in.size()),
@@ -187,7 +187,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortKeys DoubleBuffer env with stream",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortKeys(
+  const auto error = cub::DeviceSegmentedRadixSort::SortKeys(
     d_keys, static_cast<int>(keys_buf.size()), 3, offsets.begin(), offsets.begin() + 1, 0, sizeof(int) * 8, stream_ref);
   if (error != cudaSuccess)
   {
@@ -219,7 +219,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortKeysDescending DoubleBuffer env wit
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortKeysDescending(
+  const auto error = cub::DeviceSegmentedRadixSort::SortKeysDescending(
     d_keys, static_cast<int>(keys_buf.size()), 3, offsets.begin(), offsets.begin() + 1, 0, sizeof(int) * 8, stream_ref);
   if (error != cudaSuccess)
   {
@@ -256,7 +256,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortPairs DoubleBuffer env with stream"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortPairs(
+  const auto error = cub::DeviceSegmentedRadixSort::SortPairs(
     d_keys,
     d_values,
     static_cast<int>(keys_buf.size()),
@@ -304,7 +304,7 @@ CUB_TEST("cub::DeviceSegmentedRadixSort::SortPairsDescending DoubleBuffer env wi
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedRadixSort::SortPairsDescending(
+  const auto error = cub::DeviceSegmentedRadixSort::SortPairsDescending(
     d_keys,
     d_values,
     static_cast<int>(keys_buf.size()),

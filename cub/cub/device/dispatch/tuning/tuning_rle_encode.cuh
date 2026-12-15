@@ -87,7 +87,7 @@ struct RleLookbackPolicy
 enum class RleAlgorithm
 {
   lookback,
-  lookahead
+  lookahead,
 };
 
 #if _CCCL_HOSTED()
@@ -588,7 +588,8 @@ struct policy_selector
       load_mod,
       BLOCK_SCAN_WARP_SCANS,
       _CUB::detail::default_reduce_by_key_delay_constructor_policy(
-        length_size, int{sizeof(int)}, length_is_primitive || length_is_trivially_copyable, true)};
+        length_size, int{sizeof(int)}, length_is_primitive || length_is_trivially_copyable, true),
+    };
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
@@ -605,7 +606,8 @@ struct policy_selector
           BLOCK_LOAD_DIRECT,
           LOAD_CA,
           BLOCK_SCAN_WARP_SCANS,
-          {LookbackDelayAlgorithm::exponential_backon, 468, 300}};
+          {LookbackDelayAlgorithm::exponential_backon, 468, 300},
+        };
       }
       if (key_size == 2)
       {
@@ -615,7 +617,8 @@ struct policy_selector
           BLOCK_LOAD_DIRECT,
           LOAD_DEFAULT,
           BLOCK_SCAN_WARP_SCANS,
-          {LookbackDelayAlgorithm::exponential_backon, 376, 420}};
+          {LookbackDelayAlgorithm::exponential_backon, 376, 420},
+        };
       }
       if (key_size == 4)
       {
@@ -625,7 +628,8 @@ struct policy_selector
           BLOCK_LOAD_DIRECT,
           LOAD_CA,
           BLOCK_SCAN_WARP_SCANS,
-          {LookbackDelayAlgorithm::exponential_backon, 956, 70}};
+          {LookbackDelayAlgorithm::exponential_backon, 956, 70},
+        };
       }
       if (key_size == 8)
       {
@@ -635,7 +639,8 @@ struct policy_selector
           BLOCK_LOAD_WARP_TRANSPOSE,
           LOAD_DEFAULT,
           BLOCK_SCAN_WARP_SCANS,
-          {LookbackDelayAlgorithm::exponential_backoff, 188, 765}};
+          {LookbackDelayAlgorithm::exponential_backoff, 188, 765},
+        };
       }
     }
 
@@ -646,12 +651,24 @@ struct policy_selector
         if (key_is_primitive && key_size == 1)
         {
           return RleLookbackPolicy{
-            256, 13, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 620}};
+            256,
+            13,
+            BLOCK_LOAD_DIRECT,
+            LOAD_DEFAULT,
+            BLOCK_SCAN_WARP_SCANS,
+            {LookbackDelayAlgorithm::no_delay, 0, 620},
+          };
         }
         if (key_is_primitive && key_size == 2)
         {
           return RleLookbackPolicy{
-            128, 22, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 775}};
+            128,
+            22,
+            BLOCK_LOAD_DIRECT,
+            LOAD_DEFAULT,
+            BLOCK_SCAN_WARP_SCANS,
+            {LookbackDelayAlgorithm::no_delay, 0, 775},
+          };
         }
         if (key_is_primitive && key_size == 4)
         {
@@ -661,7 +678,8 @@ struct policy_selector
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::fixed_delay, 284, 480}};
+            {LookbackDelayAlgorithm::fixed_delay, 284, 480},
+          };
         }
         if (key_is_primitive && key_size == 8)
         {
@@ -671,7 +689,8 @@ struct policy_selector
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 515}};
+            {LookbackDelayAlgorithm::no_delay, 0, 515},
+          };
         }
         if (key_t == type_t::int128 || key_t == type_t::uint128)
         {
@@ -681,7 +700,8 @@ struct policy_selector
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::fixed_delay, 428, 930}};
+            {LookbackDelayAlgorithm::fixed_delay, 428, 930},
+          };
         }
       }
 
@@ -701,12 +721,24 @@ struct policy_selector
         if (key_is_primitive && key_size == 1)
         {
           return RleLookbackPolicy{
-            256, 14, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 640}};
+            256,
+            14,
+            BLOCK_LOAD_DIRECT,
+            LOAD_DEFAULT,
+            BLOCK_SCAN_WARP_SCANS,
+            {LookbackDelayAlgorithm::no_delay, 0, 640},
+          };
         }
         if (key_is_primitive && key_size == 2)
         {
           return RleLookbackPolicy{
-            256, 13, BLOCK_LOAD_DIRECT, LOAD_DEFAULT, BLOCK_SCAN_WARP_SCANS, {LookbackDelayAlgorithm::no_delay, 0, 900}};
+            256,
+            13,
+            BLOCK_LOAD_DIRECT,
+            LOAD_DEFAULT,
+            BLOCK_SCAN_WARP_SCANS,
+            {LookbackDelayAlgorithm::no_delay, 0, 900},
+          };
         }
         if (key_is_primitive && key_size == 4)
         {
@@ -716,7 +748,8 @@ struct policy_selector
             BLOCK_LOAD_DIRECT,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 1080}};
+            {LookbackDelayAlgorithm::no_delay, 0, 1080},
+          };
         }
         if (key_is_primitive && key_size == 8)
         {
@@ -726,7 +759,8 @@ struct policy_selector
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 1075}};
+            {LookbackDelayAlgorithm::no_delay, 0, 1075},
+          };
         }
         if (key_t == type_t::int128 || key_t == type_t::uint128)
         {
@@ -736,7 +770,8 @@ struct policy_selector
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_DEFAULT,
             BLOCK_SCAN_WARP_SCANS,
-            {LookbackDelayAlgorithm::no_delay, 0, 630}};
+            {LookbackDelayAlgorithm::no_delay, 0, 630},
+          };
         }
       }
 
@@ -778,7 +813,8 @@ struct policy_selector
       poll_items_per_thread,
       dense_poll_items_per_thread,
       dense_mode_runs_per_tile,
-      flag_staging_threshold};
+      flag_staging_threshold,
+    };
   }
 
   _CCCL_HOST_DEVICE_API constexpr bool can_use_lookahead(
@@ -795,11 +831,7 @@ struct policy_selector
     {
       return false;
     }
-    if (detail::bulk_copy_min_align % key_size != 0 || key_align != key_size)
-    {
-      return false;
-    }
-    return true;
+    return (detail::bulk_copy_min_align % key_size) == 0 && key_align == key_size;
 #endif // __cccl_ptx_isa < 920 || defined(CCCL_DISABLE_WARPSPEED_RLE)
   }
 
@@ -819,8 +851,10 @@ struct policy_selector
           BLOCK_LOAD_DIRECT,
           LOAD_DEFAULT,
           BLOCK_SCAN_WARP_SCANS,
-          LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 60, 155}},
-        RleLookaheadPolicy{}};
+          LookbackDelayPolicy{LookbackDelayAlgorithm::no_delay, 60, 155},
+        },
+        RleLookaheadPolicy{},
+      };
     }
 
     // we first try to get the valid lookahead implementation. if we can't run it, fall back to the lookback impl.
@@ -866,7 +900,8 @@ struct policy_selector_from_types
       THRUST_NS_QUALIFIER::is_contiguous_iterator_v<UniqueOutputIteratorT>,
       THRUST_NS_QUALIFIER::is_contiguous_iterator_v<LengthsOutputIteratorT>,
       THRUST_NS_QUALIFIER::is_contiguous_iterator_v<NumRunsOutputIteratorT>,
-      ::cuda::std::is_same_v<it_value_t<InputIteratorT>, KeyT>};
+      ::cuda::std::is_same_v<it_value_t<InputIteratorT>, KeyT>,
+    };
     return selector(cc);
   }
 };

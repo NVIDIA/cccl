@@ -65,8 +65,9 @@ enum class scan_state : ::cuda::std::uint32_t
   tile_aggregate = 1,
 };
 
+// All callers assign state before reading it. Preserve trivial default construction.
 template <typename AccumT>
-struct tile_state_unaligned_t
+struct tile_state_unaligned_t // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
   scan_state state;
   AccumT value;
@@ -92,13 +93,13 @@ storeTileAggregate(tile_state_t<AccumT>* ptrTileStates, scan_state scanState, Ac
                 && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
   {
     static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
-    tile_state_t<AccumT> tmp{scanState, aggr};
 
 #  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+    tile_state_t<AccumT> tmp{scanState, aggr};
     __nv_atomic_store(ptrTileStates + index, &tmp, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
 #  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
     ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{ptrTileStates[index]}.store(
-      tmp, ::cuda::std::memory_order_relaxed);
+      tile_state_t<AccumT>{scanState, aggr}, ::cuda::std::memory_order_relaxed);
 #  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
   }
   else
@@ -210,7 +211,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
   using warp_reduce_t = WarpReduce<AccumT>;
   static_assert(::cuda::std::is_same_v<typename warp_reduce_t::TempStorage, Uninitialized<NullType>>,
                 "WarpReduce for a full warp must not require temporary storage");
-  [[maybe_unused]] typename warp_reduce_t::TempStorage temp_storage;
+  [[maybe_unused]] typename warp_reduce_t::TempStorage temp_storage; // NOLINT(misc-const-correctness)
 
   while (idxTileCur < idxTileNext)
   {
@@ -244,7 +245,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
           if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
-            const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+            const AccumT value   = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
             if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>)
             {
               local_aggr = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);

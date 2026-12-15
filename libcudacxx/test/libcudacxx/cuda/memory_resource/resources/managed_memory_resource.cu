@@ -60,7 +60,7 @@ Resource get_resource()
   }
 }
 
-static void ensure_managed_ptr(void* ptr)
+static void ensure_managed_ptr(const void* ptr)
 {
   CHECK(ptr != nullptr);
   cudaPointerAttributes attributes{};
@@ -146,7 +146,7 @@ C2H_CCCLRT_TEST_LIST("managed_memory_resource allocation", "[memory_resource]", 
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 42);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 42);
       }
       catch (std::invalid_argument&)
       {
@@ -161,7 +161,7 @@ C2H_CCCLRT_TEST_LIST("managed_memory_resource allocation", "[memory_resource]", 
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 1337);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 1337);
       }
       catch (std::invalid_argument&)
       {
@@ -205,7 +205,7 @@ C2H_CCCLRT_TEST_LIST("managed_memory_resource comparison", "[memory_resource]", 
   else
   {
     // comparison against a managed_memory_pool_ref with a different pool
-    cuda::managed_memory_pool second{};
+    const cuda::managed_memory_pool second{};
     CHECK((first != second));
     CHECK(!(first == second));
   }
@@ -223,7 +223,7 @@ C2H_CCCLRT_TEST_LIST("managed_memory_resource comparison", "[memory_resource]", 
   if constexpr (cuda::mr::resource<managed_resource>)
   { // comparison against a managed_memory_resource wrapped inside a resource_ref
     managed_resource second = get_resource<managed_resource>();
-    cuda::mr::resource_ref<::cuda::mr::device_accessible> second_ref{second};
+    const cuda::mr::resource_ref<::cuda::mr::device_accessible> second_ref{second};
 
     CHECK((first == second_ref));
     CHECK(!(first != second_ref));

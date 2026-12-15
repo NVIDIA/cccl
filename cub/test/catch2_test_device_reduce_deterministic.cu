@@ -98,7 +98,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu",
   const type* d_input_ptr = thrust::raw_pointer_cast(d_input.data());
 
   const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
-  auto error =
+  const auto error =
     cub::DeviceReduce::Reduce(d_input_ptr, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
   REQUIRE(error == cudaSuccess);
 
@@ -153,11 +153,12 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with la
     cuda::std::negate<type>{});
 
   const cyclic_chunk_accessor<type, decltype(d_chunk.data())> wrapper{d_chunk.data(), chunk_size};
-  auto d_input = cuda::transform_iterator(cuda::counting_iterator<size_t>{}, wrapper);
+  const auto d_input = cuda::transform_iterator(cuda::counting_iterator<size_t>{}, wrapper);
   c2h::device_vector<type> d_output(1);
 
   const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
-  auto error = cub::DeviceReduce::Reduce(d_input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
+  const auto error =
+    cub::DeviceReduce::Reduce(d_input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
   REQUIRE(error == cudaSuccess);
 
   // expected sum must be zero, as there would be equal number of positive and negative values
@@ -196,17 +197,21 @@ CUB_TEST("Deterministic Device reduce works with float and double and is determi
   c2h::device_vector<type> d_output_p1(1);
   c2h::device_vector<type> d_output_p2(1);
 
-  auto env1 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
-                                        cuda::execution::tune(custom_policy_selector<1, 128>{})};
+  const auto env1 = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
+    cuda::execution::tune(custom_policy_selector<1, 128>{}),
+  };
 
-  auto env2 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
-                                        cuda::execution::tune(custom_policy_selector<2, 256>{})};
+  const auto env2 = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
+    cuda::execution::tune(custom_policy_selector<2, 256>{}),
+  };
 
-  auto error1 =
+  const auto error1 =
     cub::DeviceReduce::Reduce(d_input.begin(), d_output_p1.begin(), num_items, cuda::std::plus<type>{}, type{}, env1);
   REQUIRE(error1 == cudaSuccess);
 
-  auto error2 =
+  const auto error2 =
     cub::DeviceReduce::Reduce(d_input.begin(), d_output_p2.begin(), num_items, cuda::std::plus<type>{}, type{}, env2);
   REQUIRE(error2 == cudaSuccess);
 
@@ -235,7 +240,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
 
     c2h::device_vector<type> d_output(1);
 
-    auto error =
+    const auto error =
       cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
     REQUIRE(error == cudaSuccess);
 
@@ -248,7 +253,8 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
     const cuda::constant_iterator<type> input(type{1});
     c2h::device_vector<type> d_output(1);
 
-    auto error = cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
+    const auto error =
+      cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
     REQUIRE(error == cudaSuccess);
 
     c2h::host_vector<type> h_expected(1);
@@ -290,7 +296,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
     input, d_output.begin(), num_items, cuda::std::plus<type>{}, transform_t{}, type{}, env);
   REQUIRE(error == cudaSuccess);
 
-  auto h_input = cuda::transform_iterator(input, transform_t{});
+  const auto h_input = cuda::transform_iterator(input, transform_t{});
 
   c2h::host_vector<type> h_expected(1);
   // Requires `cuda::std::accumulate` to produce deterministic result which is required for comparison
@@ -318,7 +324,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
     static_cast<type>(42), cuda::std::numeric_limits<type>::max(), cuda::std::numeric_limits<type>::min());
 
   const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
-  auto error =
+  const auto error =
     cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, init_value, env);
   REQUIRE(error == cudaSuccess);
 
@@ -364,7 +370,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
     {
       c2h::device_vector<type> d_output(1);
 
-      auto error = cub::DeviceReduce::Reduce(
+      const auto error = cub::DeviceReduce::Reduce(
         d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, init_value_t{}, env);
       REQUIRE(error == cudaSuccess);
 
@@ -386,7 +392,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
       const init_value_t init_value{};
 
-      auto error = cub::DeviceReduce::Reduce(
+      const auto error = cub::DeviceReduce::Reduce(
         d_input.begin(), d_output.begin(), num_items, cuda::std::bit_xor<>{}, init_value, env);
       REQUIRE(error == cudaSuccess);
 
@@ -405,7 +411,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
       const init_value_t init_value{};
 
-      auto error = cub::DeviceReduce::Reduce(
+      const auto error = cub::DeviceReduce::Reduce(
         d_input.begin(), d_output.begin(), num_items, cuda::std::logical_or<>{}, init_value, env);
       REQUIRE(error == cudaSuccess);
 
@@ -425,7 +431,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
     const init_value_t init_value{cuda::std::numeric_limits<init_value_t>::max()};
 
-    auto error = cub::DeviceReduce::Reduce(
+    const auto error = cub::DeviceReduce::Reduce(
       d_input.begin(), d_output.begin(), num_items, cuda::minimum<init_value_t>{}, init_value, env);
     REQUIRE(error == cudaSuccess);
 
@@ -443,7 +449,7 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
     const init_value_t init_value{cuda::std::numeric_limits<init_value_t>::min()};
 
-    auto error = cub::DeviceReduce::Reduce(
+    const auto error = cub::DeviceReduce::Reduce(
       d_input.begin(), d_output.begin(), num_items, cuda::maximum<init_value_t>{}, init_value, env);
     REQUIRE(error == cudaSuccess);
 

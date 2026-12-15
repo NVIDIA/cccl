@@ -46,14 +46,14 @@ void test_rotate_copy(const Policy& policy, const c2h::device_vector<T>& input, 
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // Empty first part
-    auto res = cuda::std::rotate_copy(policy, input.begin(), input.begin(), input.end(), output.begin());
+    const auto res = cuda::std::rotate_copy(policy, input.begin(), input.begin(), input.end(), output.begin());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), input.begin()));
     CHECK(res == output.end());
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // Empty second part
-    auto res = cuda::std::rotate_copy(policy, input.begin(), input.end(), input.end(), output.begin());
+    const auto res = cuda::std::rotate_copy(policy, input.begin(), input.end(), input.end(), output.begin());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), input.begin()));
     CHECK(res == output.end());
   }
@@ -62,7 +62,7 @@ void test_rotate_copy(const Policy& policy, const c2h::device_vector<T>& input, 
   const auto expected_second = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // With contiguous iterator
-    auto res = cuda::std::rotate_copy(
+    const auto res = cuda::std::rotate_copy(
       policy, input.begin(), cuda::std::next(input.begin(), count1), input.end(), output.begin());
     CHECK(cuda::std::equal(policy, output.begin(), cuda::std::next(output.begin(), count2), expected_first));
     CHECK(cuda::std::equal(policy, cuda::std::next(output.begin(), count2), output.end(), expected_second));
@@ -72,7 +72,7 @@ void test_rotate_copy(const Policy& policy, const c2h::device_vector<T>& input, 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   const T* raw_pointer = thrust::raw_pointer_cast(input.data());
   { // With random access iterator
-    auto res = cuda::std::rotate_copy(
+    const auto res = cuda::std::rotate_copy(
       policy,
       random_access_iterator{raw_pointer},
       random_access_iterator{raw_pointer + count1},
@@ -86,7 +86,7 @@ void test_rotate_copy(const Policy& policy, const c2h::device_vector<T>& input, 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   T* raw_pointer_out = thrust::raw_pointer_cast(output.data());
   { // With random access output iterator
-    auto res = cuda::std::rotate_copy(
+    const auto res = cuda::std::rotate_copy(
       policy,
       input.begin(),
       cuda::std::next(input.begin(), count1),

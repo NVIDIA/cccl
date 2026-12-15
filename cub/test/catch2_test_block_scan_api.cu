@@ -30,7 +30,7 @@ __global__ void InclusiveBlockScanKernel(int* output)
   const int initial_value = 1;
   int thread_data[]       = {
     +1 * ((int) threadIdx.x * num_items_per_thread), // item 0
-    -1 * (((int) threadIdx.x * num_items_per_thread) + 1) // item 1
+    -1 * (((int) threadIdx.x * num_items_per_thread) + 1), // item 1
   };
   //  input: {[0, -1], [2, -3],[4, -5], ... [126, -127]}
 
@@ -80,7 +80,7 @@ __global__ void InclusiveBlockScanKernelAggregate(int* output, int* d_block_aggr
   const int initial_value = 1;
   int thread_data[]       = {
     +1 * ((int) threadIdx.x * num_items_per_thread), // item 0
-    -1 * (((int) threadIdx.x * num_items_per_thread) + 1) // item 1
+    -1 * (((int) threadIdx.x * num_items_per_thread) + 1), // item 1
   };
   //  input: {[0, -1], [2, -3],[4, -5], ... [126, -127]}
 

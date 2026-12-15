@@ -344,7 +344,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refNextBlockIdxW = phaseNextBlockIdxW.acquireRef();
     NV_IF_ELSE_TARGET(
       NV_PROVIDES_SM_100,
-      (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
+      (_CUB::detail::scan::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
       (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
   }
 
@@ -519,9 +519,11 @@ struct lookahead_scan_closure
     ::cuda::std::size_t idxTileBase) /*const*/ // FIXME(bgruber): this const causes a large SASS diff
   {
     // need to init these to silence nvcc warning about reading uninitialized data
+    // NOLINTBEGIN(misc-const-correctness)
     [[maybe_unused]] int valid_items_this_thread = 0;
     [[maybe_unused]] int valid_threads_this_warp = 0;
     [[maybe_unused]] int valid_warps             = 0;
+    // NOLINTEND(misc-const-correctness)
     if constexpr (IsLastTile)
     {
       valid_items_this_thread =
@@ -556,7 +558,7 @@ struct lookahead_scan_closure
       for (int i = 0; i < squadScan.warpCount(); ++i)
       {
         // We want a predicated unrolled loop here.
-        bool include_warp = i < squad.warpRank();
+        bool include_warp = i < squad.warpRank(); // NOLINT(misc-const-correctness)
         if constexpr (IsLastTile)
         {
           include_warp &= i < valid_warps;
@@ -624,7 +626,7 @@ struct lookahead_scan_closure
       else
       {
         // lane0 has an undefined value for aggrExclusiveIntraWarp, so skip it
-        bool includeIntraWarpAggr = specialRegisters.laneIdx != 0;
+        bool includeIntraWarpAggr = specialRegisters.laneIdx != 0; // NOLINT(misc-const-correctness)
         if constexpr (IsLastTile)
         {
           includeIntraWarpAggr &= specialRegisters.laneIdx < static_cast<uint32_t>(valid_threads_this_warp);
@@ -774,7 +776,7 @@ struct lookahead_scan_closure
     ::cuda::std::size_t idxTileBase) const
   {
     // Wait until the scan squad has written the output tile to shared memory
-    warpspeed::SmemRef refInOutS = phaseInOutS.acquireRef();
+    warpspeed::SmemRef refInOutS = phaseInOutS.acquireRef(); // NOLINT(misc-const-correctness)
     if constexpr (!scanSquadStores)
     {
       const auto storeInfo = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase, 16);

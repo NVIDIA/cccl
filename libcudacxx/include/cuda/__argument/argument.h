@@ -371,8 +371,10 @@ public:
   template <class _BoundsTp>
   _CCCL_API constexpr __immediate_sequence(_Arg __arg, runtime_bounds<_BoundsTp> __rb) noexcept
       : __arg_{::cuda::std::move(__arg)}
-      , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
-                          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
+      , __runtime_bounds_{
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper()),
+        }
   {
     __validate_bounds();
     __validate_value();
@@ -381,8 +383,10 @@ public:
   template <class _BoundsTp>
   _CCCL_API constexpr __immediate_sequence(_Arg __arg, _StaticBounds, runtime_bounds<_BoundsTp> __rb) noexcept
       : __arg_{::cuda::std::move(__arg)}
-      , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
-                          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
+      , __runtime_bounds_{
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper()),
+        }
   {
     __validate_bounds();
     __validate_value();
@@ -450,8 +454,10 @@ public:
   _CCCL_REQUIRES((!::cuda::std::is_same_v<_BoundsT, no_bounds>) )
   _CCCL_API constexpr __deferred_base(_Arg __arg, runtime_bounds<_BoundsTp> __rb) noexcept
       : __arg_{::cuda::std::move(__arg)}
-      , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
-                          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
+      , __runtime_bounds_{
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper()),
+        }
   {
     ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }
@@ -460,8 +466,10 @@ public:
   _CCCL_REQUIRES(__is_static_bounds_v<_BoundsT>)
   _CCCL_API constexpr __deferred_base(_Arg __arg, _Bounds, runtime_bounds<_BoundsTp> __rb) noexcept
       : __arg_{::cuda::std::move(__arg)}
-      , __runtime_bounds_{::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
-                          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper())}
+      , __runtime_bounds_{
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.lower()),
+          ::cuda::args::__runtime_bound_cast<__element_type>(__rb.upper()),
+        }
   {
     ::cuda::args::__validate_bounds_intersection<__element_type, _Bounds>(__runtime_bounds_);
   }

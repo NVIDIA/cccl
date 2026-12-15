@@ -886,7 +886,7 @@ struct ThrowingIterator
     TADecrement,
     TADereference,
     TAAssignment,
-    TAComparison
+    TAComparison,
   };
 
   TEST_FUNC constexpr ThrowingIterator()

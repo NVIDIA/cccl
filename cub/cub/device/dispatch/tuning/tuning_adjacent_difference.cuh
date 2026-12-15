@@ -91,7 +91,8 @@ struct policy_selector
       _CUB::detail::nominal_8B_items_to_items(7, value_type_size),
       BLOCK_LOAD_WARP_TRANSPOSE,
       may_alias ? LOAD_CA : LOAD_LDG,
-      BLOCK_STORE_WARP_TRANSPOSE};
+      BLOCK_STORE_WARP_TRANSPOSE,
+    };
   }
 };
 

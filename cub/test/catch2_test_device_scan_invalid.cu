@@ -172,7 +172,7 @@ CUB_TEST(
   {
     c2h::device_vector<counts> error_counts(1);
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    const auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
 
     // Prepare verification data
     // Need neutral init in this case
@@ -200,7 +200,7 @@ CUB_TEST(
   {
     c2h::device_vector<counts> error_counts(1);
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    const auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 
@@ -228,7 +228,7 @@ CUB_TEST(
   {
     c2h::device_vector<counts> error_counts(1);
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    const auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 
@@ -256,7 +256,7 @@ CUB_TEST(
   {
     c2h::device_vector<counts> error_counts(1);
     // Scan operator
-    auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
+    const auto scan_op = op_t{thrust::raw_pointer_cast(error_counts.data())};
 
     const auto init_value = dangerous_bit_cast<output_t>(segment{0, 1});
 

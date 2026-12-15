@@ -68,7 +68,7 @@ CUB_TEST("cub::DeviceFor::Bulk env-based API", "[for][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFor::Bulk(static_cast<int>(vec.size()), op, stream_ref);
+  const auto error = cub::DeviceFor::Bulk(static_cast<int>(vec.size()), op, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFor::Bulk failed: " << error << '\n';
@@ -91,7 +91,7 @@ CUB_TEST("cub::DeviceFor::ForEachN env-based API", "[for][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFor::ForEachN(vec.begin(), static_cast<int>(vec.size()), op, stream_ref);
+  const auto error = cub::DeviceFor::ForEachN(vec.begin(), static_cast<int>(vec.size()), op, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFor::ForEachN failed: " << error << '\n';
@@ -114,7 +114,7 @@ CUB_TEST("cub::DeviceFor::ForEach env-based API", "[for][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFor::ForEach(vec.begin(), vec.end(), op, stream_ref);
+  const auto error = cub::DeviceFor::ForEach(vec.begin(), vec.end(), op, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFor::ForEach failed: " << error << '\n';
@@ -138,7 +138,7 @@ CUB_TEST("cub::DeviceFor::ForEachCopyN env-based API", "[for][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFor::ForEachCopyN(vec.begin(), static_cast<int>(vec.size()), op, stream_ref);
+  const auto error = cub::DeviceFor::ForEachCopyN(vec.begin(), static_cast<int>(vec.size()), op, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFor::ForEachCopyN failed: " << error << '\n';
@@ -162,7 +162,7 @@ CUB_TEST("cub::DeviceFor::ForEachCopy env-based API", "[for][env]", CUB_SMALL)
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op, stream_ref);
+  const auto error = cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceFor::ForEachCopy failed: " << error << '\n';

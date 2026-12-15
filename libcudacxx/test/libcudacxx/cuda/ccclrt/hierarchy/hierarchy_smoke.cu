@@ -48,7 +48,7 @@ struct basic_test_single_dim
 
   void run() const
   {
-    auto dims = cuda::make_hierarchy(cuda::block_dims<block_size>(), cuda::grid_dims<grid_size>());
+    const auto dims = cuda::make_hierarchy(cuda::block_dims<block_size>(), cuda::grid_dims<grid_size>());
     static_assert(cuda::gpu_thread.dims(cuda::grid, dims).x == grid_size * block_size);
     static_assert(cuda::gpu_thread.count(cuda::grid, dims) == static_cast<unsigned long>(grid_size) * block_size);
     static_assert(
@@ -60,7 +60,7 @@ struct basic_test_single_dim
     static_assert(cuda::block.count(cuda::grid, dims) == grid_size);
     static_assert(cuda::gpu_thread.static_dims(cuda::block, dims)[0] == block_size);
 
-    auto dims_dyn = cuda::make_hierarchy(cuda::block_dims(block_size), cuda::grid_dims(grid_size));
+    const auto dims_dyn = cuda::make_hierarchy(cuda::block_dims(block_size), cuda::grid_dims(grid_size));
 
     test_host_dev(dims_dyn, *this);
 
@@ -68,7 +68,7 @@ struct basic_test_single_dim
     static_assert(cuda::gpu_thread.static_dims(cuda::grid, dims_dyn)[0] == cuda::std::dynamic_extent);
 
     // Test that we can also drop the empty parens in the level constructors:
-    auto config = cuda::make_hierarchy(cuda::block_dims<block_size>, cuda::grid_dims<grid_size>);
+    const auto config = cuda::make_hierarchy(cuda::block_dims<block_size>, cuda::grid_dims<grid_size>);
     REQUIRE(dims == config);
   }
 };
@@ -97,7 +97,7 @@ struct basic_test_multi_dim
 
   void run() const
   {
-    auto dims_multidim = cuda::make_hierarchy(cuda::block_dims<2, 3, 4>(), cuda::grid_dims<16, 4, 1>());
+    const auto dims_multidim = cuda::make_hierarchy(cuda::block_dims<2, 3, 4>(), cuda::grid_dims<16, 4, 1>());
 
     static_assert(cuda::gpu_thread.dims(cuda::grid, dims_multidim) == dim3(32, 12, 4));
     static_assert(cuda::gpu_thread.extents(cuda::grid, dims_multidim).extent(0) == 32);
@@ -113,7 +113,8 @@ struct basic_test_multi_dim
     static_assert(cuda::gpu_thread.static_dims(cuda::block, dims_multidim) == size_t3{2, 3, 4});
     static_assert(cuda::block.static_dims(cuda::grid, dims_multidim) == size_t3{16, 4, 1});
 
-    auto dims_multidim_dyn = cuda::make_hierarchy(cuda::block_dims(dim3(2, 3, 4)), cuda::grid_dims(dim3(16, 4, 1)));
+    const auto dims_multidim_dyn =
+      cuda::make_hierarchy(cuda::block_dims(dim3(2, 3, 4)), cuda::grid_dims(dim3(16, 4, 1)));
 
     test_host_dev(dims_multidim_dyn, *this);
   }
@@ -141,7 +142,7 @@ struct basic_test_mixed
 
   void run() const
   {
-    auto dims_mixed = cuda::make_hierarchy(cuda::block_dims<block_size>(), cuda::grid_dims(dim3(8, 4, 2)));
+    const auto dims_mixed = cuda::make_hierarchy(cuda::block_dims<block_size>(), cuda::grid_dims(dim3(8, 4, 2)));
 
     test_host_dev(dims_mixed, *this);
     static_assert(cuda::gpu_thread.dims(cuda::block, dims_mixed).x == block_size);
@@ -181,7 +182,7 @@ struct basic_test_cluster
   {
     SECTION("Static cluster dims")
     {
-      auto dims = cuda::make_hierarchy(cuda::block_dims<256>(), cuda::cluster_dims<8>(), cuda::grid_dims<512>());
+      const auto dims = cuda::make_hierarchy(cuda::block_dims<256>(), cuda::cluster_dims<8>(), cuda::grid_dims<512>());
 
       static_assert(cuda::gpu_thread.dims(cuda::grid, dims).x == 1024 * 1024);
       static_assert(cuda::gpu_thread.count(cuda::grid, dims) == 1024 * 1024);
@@ -196,7 +197,7 @@ struct basic_test_cluster
     }
     SECTION("Mixed cluster dims")
     {
-      auto dims_mixed = cuda::make_hierarchy(
+      const auto dims_mixed = cuda::make_hierarchy(
         cuda::block_dims<256>(), cuda::cluster_dims(dim3(2, 2, 1)), cuda::grid_dims(dim3(1, 3, 9)));
       test_host_dev(dims_mixed, *this, arch_filter<std::less<int>, 90>);
       static_assert(cuda::gpu_thread.dims(cuda::block, dims_mixed).x == 256);
@@ -287,8 +288,8 @@ C2H_TEST("Replace level", "[hierarchy]")
 template <typename Hierarchy>
 __global__ void kernel(Hierarchy hierarchy)
 {
-  auto grid  = cg::this_grid();
-  auto block = cg::this_thread_block();
+  const auto grid  = cg::this_grid();
+  const auto block = cg::this_thread_block();
 
   REQUIRE_DEVICE(grid.thread_rank() == cuda::gpu_thread.rank(cuda::grid));
   REQUIRE_DEVICE(grid.block_rank() == cuda::block.rank(cuda::grid));
@@ -346,22 +347,22 @@ C2H_TEST("Dims queries indexing and ambient hierarchy", "[hierarchy]")
 template <typename Hierarchy>
 __global__ void rank_kernel_optimized(Hierarchy hierarchy, unsigned int* out) // NOLINT(readability-non-const-parameter)
 {
-  auto thread_id = cuda::gpu_thread.rank(cuda::block, hierarchy);
-  out[thread_id] = thread_id;
+  const auto thread_id = cuda::gpu_thread.rank(cuda::block, hierarchy);
+  out[thread_id]       = thread_id;
 }
 
 template <typename Hierarchy>
 __global__ void rank_kernel(Hierarchy hierarchy, unsigned int* out)
 {
-  auto thread_id = cuda::gpu_thread.rank(cuda::block);
-  out[thread_id] = thread_id;
+  const auto thread_id = cuda::gpu_thread.rank(cuda::block);
+  out[thread_id]       = thread_id;
 }
 
 template <typename Hierarchy>
 __global__ void rank_kernel_cg(Hierarchy hierarchy, unsigned int* out)
 {
-  auto thread_id = cg::thread_block::thread_rank();
-  out[thread_id] = thread_id;
+  const auto thread_id = cg::thread_block::thread_rank();
+  out[thread_id]       = thread_id;
 }
 
 // Testcase mostly for generated code comparison
@@ -384,9 +385,9 @@ template <typename Hierarchy>
 __global__ void examples_kernel(Hierarchy hierarchy)
 {
   {
-    auto thread_index_in_block = cuda::gpu_thread.index(cuda::block, hierarchy);
+    const auto thread_index_in_block = cuda::gpu_thread.index(cuda::block, hierarchy);
     REQUIRE_DEVICE(thread_index_in_block == threadIdx);
-    auto block_index_in_grid = cuda::block.index(cuda::grid, hierarchy);
+    const auto block_index_in_grid = cuda::block.index(cuda::grid, hierarchy);
     REQUIRE_DEVICE(block_index_in_grid == blockIdx);
   }
   {
@@ -415,7 +416,7 @@ __global__ void examples_kernel(Hierarchy hierarchy)
     REQUIRE_DEVICE(cuda::block.dims(cuda::grid) == gridDim);
 
     // Or using the level types as template arguments
-    auto grid_dims_in_threads = cuda::gpu_thread.dims(cuda::grid);
+    const auto grid_dims_in_threads = cuda::gpu_thread.dims(cuda::grid);
   }
   {
     // Can be called with the instances of level types
@@ -423,7 +424,7 @@ __global__ void examples_kernel(Hierarchy hierarchy)
     REQUIRE_DEVICE(cuda::block.index(cuda::grid) == blockIdx);
 
     // Or using the level types as template arguments
-    auto thread_index_in_grid = cuda::gpu_thread.index(cuda::grid);
+    const auto thread_index_in_grid = cuda::gpu_thread.index(cuda::grid);
   }
 }
 
@@ -433,24 +434,27 @@ C2H_TEST("Examples", "[hierarchy]")
   // GCC 7 and 8 complains here that the hierarchy was not declared constexpr
 #if !_CCCL_COMPILER(GCC, <, 9)
   {
-    auto hierarchy = cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
-    auto fragment  = hierarchy.fragment(cuda::block, cuda::grid);
-    auto new_hierarchy = cuda::hierarchy_add_level(fragment, cuda::block_dims<128>());
+    const auto hierarchy =
+      cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
+    const auto fragment      = hierarchy.fragment(cuda::block, cuda::grid);
+    const auto new_hierarchy = cuda::hierarchy_add_level(fragment, cuda::block_dims<128>());
     static_assert(cuda::gpu_thread.count(cuda::block, new_hierarchy) == 128);
   }
   {
-    auto hierarchy = cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
+    const auto hierarchy =
+      cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     static_assert(cuda::gpu_thread.count(cuda::cluster, hierarchy) == 4 * 8 * 8 * 8);
     REQUIRE(cuda::gpu_thread.count(cuda::grid, hierarchy) == 256 * 4 * 8 * 8 * 8);
     REQUIRE(cuda::cluster.count(cuda::grid, hierarchy) == 256);
   }
   {
-    [[maybe_unused]] auto hierarchy =
+    [[maybe_unused]] const auto hierarchy =
       cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     static_assert(cuda::gpu_thread.count(cuda::cluster, hierarchy) == 4 * 8 * 8 * 8);
   }
   {
-    auto hierarchy = cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
+    const auto hierarchy =
+      cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     static_assert(cuda::gpu_thread.extents(cuda::cluster, hierarchy).extent(0) == 4 * 8);
     static_assert(cuda::gpu_thread.extents(cuda::cluster, hierarchy).extent(1) == 8);
     static_assert(cuda::gpu_thread.extents(cuda::cluster, hierarchy).extent(2) == 8);
@@ -459,26 +463,32 @@ C2H_TEST("Examples", "[hierarchy]")
   }
 #endif // !_CCCL_COMPILER(GCC, <, 9)
   {
-    [[maybe_unused]] auto hierarchy =
+    [[maybe_unused]] const auto hierarchy =
       cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     static_assert(decltype(hierarchy.level(cuda::cluster).extents())::static_extent(0) == 4);
   }
   {
-    auto partial1 = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims(256), cuda::cluster_dims<4>());
+    const auto partial1 = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims(256), cuda::cluster_dims<4>());
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto hierarchy1 = cuda::hierarchy_add_level(partial1, cuda::block_dims<8, 8, 8>());
-    auto partial2 = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<8, 8, 8>(), cuda::cluster_dims<4>());
+    const auto partial2 =
+      cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<8, 8, 8>(), cuda::cluster_dims<4>());
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto hierarchy2 = cuda::hierarchy_add_level(partial2, cuda::grid_dims(256));
     static_assert(cuda::std::is_same_v<decltype(hierarchy1), decltype(hierarchy2)>);
   }
   {
+    // NOLINTBEGIN(misc-const-correctness)
     [[maybe_unused]] auto hierarchy1 =
       cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     [[maybe_unused]] auto hierarchy2 =
       cuda::make_hierarchy(cuda::block_dims<8, 8, 8>(), cuda::cluster_dims<4>(), cuda::grid_dims(256));
+    // NOLINTEND(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(hierarchy1), decltype(hierarchy2)>);
   }
   {
-    auto hierarchy = cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
+    const auto hierarchy =
+      cuda::make_hierarchy(cuda::grid_dims(256), cuda::cluster_dims<4>(), cuda::block_dims<8, 8, 8>());
     auto [grid_dimensions, cluster_dimensions, block_dimensions] = cuda::get_launch_dimensions(hierarchy);
     REQUIRE(grid_dimensions.x == 256 * 4);
     REQUIRE(cluster_dimensions.x == 4);
@@ -487,7 +497,7 @@ C2H_TEST("Examples", "[hierarchy]")
     REQUIRE(block_dimensions.z == 8);
   }
   {
-    auto hierarchy                           = cuda::make_hierarchy(cuda::grid_dims(16), cuda::block_dims<8, 8, 8>());
+    const auto hierarchy                     = cuda::make_hierarchy(cuda::grid_dims(16), cuda::block_dims<8, 8, 8>());
     auto [grid_dimensions, block_dimensions] = cuda::get_launch_dimensions(hierarchy);
     examples_kernel<<<grid_dimensions, block_dimensions>>>(hierarchy);
     REQUIRE_CUDART(cudaGetLastError());
@@ -511,7 +521,7 @@ C2H_TEST("cuda::distribute", "[hierarchy]")
 {
   const unsigned numElements    = 50000;
   constexpr int threadsPerBlock = 256;
-  auto config                   = cuda::distribute<threadsPerBlock>(static_cast<int>(numElements));
+  const auto config             = cuda::distribute<threadsPerBlock>(static_cast<int>(numElements));
 
   REQUIRE(cuda::gpu_thread.count(cuda::block, config) == 256);
   REQUIRE(cuda::block.count(cuda::grid, config) == (numElements + threadsPerBlock - 1) / threadsPerBlock);
@@ -521,47 +531,47 @@ C2H_TEST("hierarchy merge", "[hierarchy]")
 {
   SECTION("Non overlapping")
   {
-    auto h1       = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims<2>());
-    auto h2       = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<3>());
-    auto combined = h1.combine(h2);
+    const auto h1 = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims<2>());
+    const auto h2 = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<3>());
+    auto combined = h1.combine(h2); // NOLINT(misc-const-correctness)
     static_assert(cuda::gpu_thread.count(cuda::grid, combined) == 6);
     static_assert(cuda::gpu_thread.count(cuda::block, combined) == 3);
     static_assert(cuda::block.count(cuda::grid, combined) == 2);
-    auto combined_the_other_way = h2.combine(h1);
+    auto combined_the_other_way = h2.combine(h1); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(combined), decltype(combined_the_other_way)>);
     static_assert(cuda::gpu_thread.count(cuda::grid, combined_the_other_way) == 6);
 
-    auto dynamic_values   = cuda::make_hierarchy(cuda::cluster_dims(4), cuda::block_dims(5));
-    auto combined_dynamic = dynamic_values.combine(h1);
+    const auto dynamic_values   = cuda::make_hierarchy(cuda::cluster_dims(4), cuda::block_dims(5));
+    const auto combined_dynamic = dynamic_values.combine(h1);
     REQUIRE(cuda::gpu_thread.count(cuda::grid, combined_dynamic) == 40);
   }
   SECTION("Overlapping")
   {
-    auto h1       = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims<2>(), cuda::cluster_dims<3>());
-    auto h2       = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<4>(), cuda::cluster_dims<5>());
-    auto combined = h1.combine(h2);
+    const auto h1 = cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims<2>(), cuda::cluster_dims<3>());
+    const auto h2 = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<4>(), cuda::cluster_dims<5>());
+    auto combined = h1.combine(h2); // NOLINT(misc-const-correctness)
     static_assert(cuda::gpu_thread.count(cuda::grid, combined) == 24);
     static_assert(cuda::gpu_thread.count(cuda::block, combined) == 4);
     static_assert(cuda::block.count(cuda::grid, combined) == 6);
 
-    auto combined_the_other_way = h2.combine(h1);
+    auto combined_the_other_way = h2.combine(h1); // NOLINT(misc-const-correctness)
     static_assert(!cuda::std::is_same_v<decltype(combined), decltype(combined_the_other_way)>);
     static_assert(cuda::gpu_thread.count(cuda::grid, combined_the_other_way) == 40);
     static_assert(cuda::gpu_thread.count(cuda::block, combined_the_other_way) == 4);
     static_assert(cuda::block.count(cuda::grid, combined_the_other_way) == 10);
 
-    auto ultimate_combination = combined.combine(combined_the_other_way);
+    auto ultimate_combination = combined.combine(combined_the_other_way); // NOLINT(misc-const-correctness)
     static_assert(cuda::std::is_same_v<decltype(combined), decltype(ultimate_combination)>);
     static_assert(cuda::gpu_thread.count(cuda::grid, ultimate_combination) == 24);
 
-    auto block_level_replacement = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<6>());
-    auto with_block_replaced     = block_level_replacement.combine(combined);
+    const auto block_level_replacement = cuda::make_hierarchy<cuda::thread_level>(cuda::block_dims<6>());
+    const auto with_block_replaced     = block_level_replacement.combine(combined);
     static_assert(cuda::gpu_thread.count(cuda::grid, with_block_replaced) == 36);
     static_assert(cuda::gpu_thread.count(cuda::block, with_block_replaced) == 6);
 
-    auto grid_cluster_level_replacement =
+    const auto grid_cluster_level_replacement =
       cuda::make_hierarchy<cuda::block_level>(cuda::grid_dims<7>(), cuda::cluster_dims<8>());
-    auto with_grid_cluster_replaced = grid_cluster_level_replacement.combine(combined);
+    const auto with_grid_cluster_replaced = grid_cluster_level_replacement.combine(combined);
     static_assert(cuda::gpu_thread.count(cuda::grid, with_grid_cluster_replaced) == 7 * 8 * 4);
     static_assert(cuda::block.count(cuda::cluster, with_grid_cluster_replaced) == 8);
     static_assert(cuda::cluster.count(cuda::grid, with_grid_cluster_replaced) == 7);

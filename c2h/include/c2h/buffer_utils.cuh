@@ -67,7 +67,7 @@ void copy_to_host(cuda::stream_ref stream, const DeviceItems& device_items, Host
     const auto device = detail::get_allocation_device(device_items.data());
     detail::assert_current_device(device.get());
     stream.sync();
-    auto copy_stream = cuda::stream{device};
+    const auto copy_stream = cuda::stream{device};
     cuda::copy_bytes(copy_stream, device_items, cuda::std::span<value_t>{host_items.data(), host_items.size()}, config);
     copy_stream.sync();
   }

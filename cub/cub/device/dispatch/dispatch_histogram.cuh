@@ -322,7 +322,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
   auto* typed_allocations = reinterpret_cast<CounterT**>(allocations);
   ::cuda::std::copy(typed_allocations, typed_allocations + NumActiveChannels, d_privatized_histograms_wrapper.begin());
 
-  auto minus_one = ::cuda::proclaim_return_type<int>([](int levels) {
+  const auto minus_one = ::cuda::proclaim_return_type<int>([](int levels) {
     return levels - 1;
   });
   ::cuda::std::transform(
@@ -745,7 +745,8 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> HistogramPolicy
     ap::IS_RLE_COMPRESS,
     ap::MEM_PREFERENCE,
     ap::IS_WORK_STEALING,
-    _CUB::detail::histogram::convert_pdl_trigger<ActivePolicy>(0)};
+    _CUB::detail::histogram::convert_pdl_trigger<ActivePolicy>(0),
+  };
 }
 
 // TODO(bgruber): drop in CCCL 4.0

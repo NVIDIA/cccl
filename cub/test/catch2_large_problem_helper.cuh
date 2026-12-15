@@ -150,7 +150,7 @@ struct large_problem_test_helper
   cuda::tabulate_output_iterator<flag_correct_writes_op<ExpectedValuesItT>>
   get_flagging_output_iterator(ExpectedValuesItT expected_it)
   {
-    auto check_op = make_checking_write_op(
+    const auto check_op = make_checking_write_op(
       expected_it,
       thrust::raw_pointer_cast(correctness_flags.data()),
       thrust::raw_pointer_cast(unexpected_writes.data()),
@@ -168,7 +168,7 @@ struct large_problem_test_helper
       REQUIRE(unexpected.out_of_range == 0);
     }
 
-    auto correctness_flags_end =
+    const auto correctness_flags_end =
       correctness_flags.cbegin() + static_cast<cuda::std::ptrdiff_t>(num_elements / bits_per_element);
     const bool all_correct =
       thrust::equal(correctness_flags.cbegin(), correctness_flags_end, cuda::constant_iterator(0xFFFFFFFFU));
@@ -176,7 +176,8 @@ struct large_problem_test_helper
     if (!all_correct)
     {
       using thrust::placeholders::_1;
-      auto mismatch_it = thrust::find_if_not(correctness_flags.cbegin(), correctness_flags_end, _1 == 0xFFFFFFFFU);
+      const auto mismatch_it =
+        thrust::find_if_not(correctness_flags.cbegin(), correctness_flags_end, _1 == 0xFFFFFFFFU);
       // Sanity check: if thrust::equals previously "failed", then mismatch_it must not be the end iterator
       REQUIRE(mismatch_it != correctness_flags_end);
       cuda::std::uint32_t mismatch_value = *mismatch_it;

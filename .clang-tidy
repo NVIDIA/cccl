@@ -162,6 +162,8 @@ Checks:
   - '-bugprone-dynamic-static-initializers'
 
   - 'misc-*'
+  # Standard library types and public CCCL APIs require implicit conversions.
+  - '-misc-explicit-constructor'
   - '-misc-use-anonymous-namespace'
   - '-misc-use-internal-linkage'
   - '-misc-non-private-member-variables-in-classes'
@@ -226,6 +228,7 @@ Checks:
   - 'portability-*'
   - '-portability-template-virtual-member-function'
   - '-portability-avoid-pragma-once'
+  - '-portability-no-assembler'
 
   - 'google-*'
   # There are probably instances where this is useful, but a lot of these come from
@@ -255,6 +258,8 @@ Checks:
   - '-google-readability-casting'
 
   - 'cppcoreguidelines-*'
+  # Alias of misc-explicit-constructor.
+  - '-cppcoreguidelines-explicit-constructor'
   - '-cppcoreguidelines-pro-bounds-pointer-arithmetic'
   - '-cppcoreguidelines-pro-bounds-constant-array-index'
   - '-cppcoreguidelines-avoid-do-while'

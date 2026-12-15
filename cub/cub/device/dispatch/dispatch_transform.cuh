@@ -180,7 +180,7 @@ public:
 enum class requires_stable_address
 {
   no,
-  yes
+  yes,
 };
 
 // Reduces the items_per_thread when necessary to generate enough blocks to reach the maximum occupancy.
@@ -227,7 +227,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto configure_as
   // pulled outside of the lambda below to make MSVC happy
   CUB_DETAIL_STATIC_ISH_ASSERT(min_items_per_thread <= max_items_per_thread, "invalid policy");
 
-  auto determine_element_counts = [&]() -> cuda_expected<async_config> {
+  const auto determine_element_counts = [&]() -> cuda_expected<async_config> {
     int sm_count = 0;
     auto error   = CubDebug(launcher_factory.MultiProcessorCount(sm_count));
     if (error != cudaSuccess)
@@ -391,7 +391,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_prefetch_or_vectorized
       ? policy.vectorized.threads_per_block
       : policy.prefetch.threads_per_block;
 
-  auto determine_config = [&]() -> cuda_expected<prefetch_config> {
+  const auto determine_config = [&]() -> cuda_expected<prefetch_config> {
     int max_occupancy = 0;
     auto error =
       CubDebug(launcher_factory.MaxSmOccupancy(max_occupancy, kernel_source.TransformKernel(), threads_per_block, 0));
@@ -414,7 +414,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_prefetch_or_vectorized
     return config.error();
   }
 
-  auto can_vectorize = false;
+  auto can_vectorize = false; // NOLINT(misc-const-correctness)
   ::cuda::std::optional<int> ipt;
 
   // the policy already handles the compile-time checks if we can vectorize. Do the remaining alignment check here
@@ -438,7 +438,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_prefetch_or_vectorized
       prefetch_policy.threads_per_block = policy.vectorized.threads_per_block;
     }
 
-    auto loaded_bytes_per_iter           = kernel_source.LoadedBytesPerIteration();
+    const auto loaded_bytes_per_iter     = kernel_source.LoadedBytesPerIteration();
     const auto items_per_thread_no_input = prefetch_policy.items_per_thread_no_input;
     // choose items per thread to reach minimum bytes in flight
     const int items_per_thread =
@@ -656,7 +656,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
       stream,
       kernel_source,
       launcher_factory,
-      cc});
+      cc,
+    });
 }
 } // namespace detail::transform
 CUB_NAMESPACE_END

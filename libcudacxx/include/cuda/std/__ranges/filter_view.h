@@ -376,7 +376,9 @@ struct __fn
   [[nodiscard]] _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(_Range&& __range, _Pred&& __pred) noexcept(noexcept(
     ::cuda::std::ranges::filter_view{::cuda::std::forward<_Range>(__range), ::cuda::std::forward<_Pred>(__pred)}))
     -> decltype(::cuda::std::ranges::filter_view{
-      ::cuda::std::forward<_Range>(__range), ::cuda::std::forward<_Pred>(__pred)})
+      ::cuda::std::forward<_Range>(__range),
+      ::cuda::std::forward<_Pred>(__pred),
+    })
   {
     return ::cuda::std::ranges::filter_view{::cuda::std::forward<_Range>(__range), ::cuda::std::forward<_Pred>(__pred)};
   }

@@ -103,7 +103,7 @@ _CCCL_HOST_DEVICE_API void shuffle_copy(
   const thrust::transform_iterator<construct_key_flag_op, thrust::counting_iterator<std::uint64_t>, key_flag_tuple>
     key_flag_it(indices, construct_key_flag_op(m, bijection));
   const write_output_op<RandomIterator, OutputIterator> write_functor{m, first, result};
-  auto gather_output_it =
+  const auto gather_output_it =
     thrust::make_transform_output_iterator(thrust::discard_iterator<std::size_t>(), write_functor);
   // the feistel_bijection outputs a stream of permuted indices in range [0,n)
   // flag each value < m and compact it, so we have a set of permuted indices in

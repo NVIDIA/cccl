@@ -233,7 +233,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t invok
   // Temporary storage allocation requirements
   void* allocations[1]             = {};
   const size_t allocation_sizes[1] = {
-    reduce_grid_size * sizeof(DeterministicAccumT) // bytes needed for privatized block reductions
+    reduce_grid_size * sizeof(DeterministicAccumT), // bytes needed for privatized block reductions
   };
 
   // Alias the temporary allocations from the single storage blob (or

@@ -41,7 +41,7 @@ class WarpExchangeSmem
 
   // Insert padding if the number of items per thread is a power of two
   // and > 4 (otherwise we can typically use 128b loads)
-  static constexpr bool INSERT_PADDING = (ItemsPerThread > 4) && (::cuda::is_power_of_two(ItemsPerThread));
+  static constexpr bool INSERT_PADDING = (ItemsPerThread > 4) && ::cuda::is_power_of_two(ItemsPerThread);
 
   static constexpr int PADDING_ITEMS = INSERT_PADDING ? (ITEMS_PER_TILE >> LOG_SMEM_BANKS) : 0;
 

@@ -154,8 +154,8 @@ struct __pstl_dispatch<__pstl_algorithm::__sort, __execution_backend::__cuda>
   _CCCL_HOST_API static void
   __merge_sort_impl(const _Policy& __policy, _InputIterator __first, _InputIterator __last, _BinaryPredicate __pred)
   {
-    const auto __count = ::cuda::std::distance(__first, __last);
-    auto __stream      = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{::cudaStream_t{}}, __policy);
+    const auto __count  = ::cuda::std::distance(__first, __last);
+    const auto __stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{::cudaStream_t{}}, __policy);
 
     // Run the kernel
     _CCCL_TRY_RUNTIME_API(

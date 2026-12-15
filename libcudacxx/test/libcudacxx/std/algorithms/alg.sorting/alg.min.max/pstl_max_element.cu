@@ -39,37 +39,37 @@ void test_max_element(const Policy& policy, c2h::device_vector<T>& input)
 
   thrust::sequence(input.begin(), input.end(), 1);
   { // first element is smallest, contiguous iterator
-    auto res = cuda::std::max_element(policy, input.begin(), input.end());
+    const auto res = cuda::std::max_element(policy, input.begin(), input.end());
     CHECK(res == --input.end());
   }
 
   const T* raw_pointer = thrust::raw_pointer_cast(input.data());
   { // first element is smallest, random access iterator
-    auto res =
+    const auto res =
       cuda::std::max_element(policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size});
     CHECK(res == random_access_iterator{raw_pointer + size - 1});
   }
 
   thrust::sequence(input.begin(), input.end(), size, -1);
   { // last element is smallest, contiguous iterator
-    auto res = cuda::std::max_element(policy, input.begin(), input.end());
+    const auto res = cuda::std::max_element(policy, input.begin(), input.end());
     CHECK(res == input.begin());
   }
 
   { // last element is smallest, random access iterator
-    auto res =
+    const auto res =
       cuda::std::max_element(policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size});
     CHECK(res == random_access_iterator{raw_pointer});
   }
 
   cuda::std::fill(policy, input.begin(), input.end(), T{42});
   { // all elements equal, contiguous iterator
-    auto res = cuda::std::max_element(policy, input.begin(), input.end());
+    const auto res = cuda::std::max_element(policy, input.begin(), input.end());
     CHECK(res == input.begin());
   }
 
   { // all elements equal, random access iterator
-    auto res =
+    const auto res =
       cuda::std::max_element(policy, random_access_iterator{raw_pointer}, random_access_iterator{raw_pointer + size});
     CHECK(res == random_access_iterator{raw_pointer});
   }

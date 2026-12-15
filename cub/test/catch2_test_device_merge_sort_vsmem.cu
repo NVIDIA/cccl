@@ -63,7 +63,7 @@ CUB_TEST("DeviceMergeSort::StableSortPairs works for large types", "[merge][sort
   // Prepare host data for verification
   c2h::host_vector<key_t> keys_expected(keys_in_out);
   c2h::host_vector<data_t> values_expected(values_in_out);
-  auto zipped_expected_it = thrust::make_zip_iterator(keys_expected.begin(), values_expected.begin());
+  const auto zipped_expected_it = thrust::make_zip_iterator(keys_expected.begin(), values_expected.begin());
   std::stable_sort(zipped_expected_it, zipped_expected_it + num_items, compare_first_lt_op_t{});
 
   // Perform sort

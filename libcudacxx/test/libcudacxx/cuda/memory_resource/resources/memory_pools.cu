@@ -56,8 +56,8 @@ template void pool_static_asserts<cuda::pinned_memory_pool>();
 template void pool_static_asserts<cuda::device_memory_pool>();
 
 #if _CCCL_CTK_AT_LEAST(13, 0)
-static_assert(cuda::std::is_default_constructible<cuda::managed_memory_pool>::value);
-static_assert(cuda::std::is_default_constructible<cuda::pinned_memory_pool>::value);
+static_assert(cuda::std::is_default_constructible_v<cuda::managed_memory_pool>);
+static_assert(cuda::std::is_default_constructible_v<cuda::pinned_memory_pool>);
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 static_assert(!cuda::std::is_default_constructible_v<cuda::device_memory_pool>);
 
@@ -638,28 +638,28 @@ C2H_CCCLRT_TEST_LIST("device_memory_pool accessors", "[memory_resource]", TEST_T
     stream.sync();
 
     // Ensure that we still hold some memory, otherwise everything is freed
-    auto backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(backing_size >= 4096 * sizeof(int));
 
     // Trim the pool to something smaller than currently held
     pool.trim_to(1024);
 
     // Should be a noop
-    auto noop_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto noop_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(backing_size == noop_backing_size);
 
     // Trim to larger than ever allocated
     pool.trim_to(backing_size * 24);
 
     // Should be a noop
-    auto another_noop_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto another_noop_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(backing_size == another_noop_backing_size);
 
     // Trim to smaller than current backing but larger than current allocated
     pool.trim_to(2560 * sizeof(int));
 
     // Check the backing size again
-    auto new_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto new_backing_size = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(new_backing_size <= backing_size);
     CHECK(new_backing_size >= 4096 * sizeof(int));
 
@@ -668,20 +668,20 @@ C2H_CCCLRT_TEST_LIST("device_memory_pool accessors", "[memory_resource]", TEST_T
     stream.sync();
 
     // By default the pool should not release anything without a trim call
-    auto no_backing = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto no_backing = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(no_backing == new_backing_size);
 
     // We can still trim the pool without effect
     pool.trim_to(2560 * sizeof(int));
 
-    auto still_no_backing = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
+    const auto still_no_backing = pool.attribute(cuda::memory_pool_attributes::reserved_mem_current);
     CHECK(still_no_backing == new_backing_size);
   }
 
   SECTION("memory_pool::as_ref")
   {
     memory_pool pool = construct_pool<memory_pool>();
-    auto ref         = pool.as_ref();
+    auto ref         = pool.as_ref(); // NOLINT(misc-const-correctness)
     static_assert(!cuda::std::copyable<memory_pool>);
     static_assert(cuda::std::copyable<decltype(ref)>);
     CHECK(ref == pool);
@@ -694,7 +694,7 @@ C2H_CCCLRT_TEST("device_memory_pool::enable_access", "[memory_resource]")
 
   if (cuda::devices.size() > 1)
   {
-    auto peers = cuda::devices[0].peers();
+    const auto peers = cuda::devices[0].peers();
     if (!peers.empty())
     {
       cuda::device_memory_pool pool{cuda::devices[0]};
@@ -821,32 +821,32 @@ C2H_CCCLRT_TEST("managed_memory_pool conversion to resource_ref", "[memory_resou
 {
   test::skip_if_unsupported_memory_pool<cuda::managed_memory_pool>();
 
-  int current_device = 0;
-  cuda::__ensure_current_context guard{cuda::device_ref{current_device}};
+  const int current_device = 0;
+  const cuda::__ensure_current_context guard{cuda::device_ref{current_device}};
 
   cuda::managed_memory_pool pool{};
 
   { // host device accessible
-    cuda::mr::resource_ref<cuda::mr::host_accessible, cuda::mr::device_accessible> ref1 = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::host_accessible, cuda::mr::device_accessible> ref1 = pool.as_ref();
 
-    cuda::managed_memory_pool_ref pool_ref                                              = pool.as_ref();
-    cuda::mr::resource_ref<cuda::mr::host_accessible, cuda::mr::device_accessible> ref2 = pool_ref;
+    cuda::managed_memory_pool_ref pool_ref                                                    = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::host_accessible, cuda::mr::device_accessible> ref2 = pool_ref;
     CHECK((ref1 == ref2));
   }
 
   { // host  accessible
-    cuda::mr::resource_ref<cuda::mr::host_accessible> ref1 = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::host_accessible> ref1 = pool.as_ref();
 
-    cuda::managed_memory_pool_ref pool_ref                 = pool.as_ref();
-    cuda::mr::resource_ref<cuda::mr::host_accessible> ref2 = pool_ref;
+    cuda::managed_memory_pool_ref pool_ref                       = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::host_accessible> ref2 = pool_ref;
     CHECK((ref1 == ref2));
   }
 
   { // device accessible
-    cuda::mr::resource_ref<cuda::mr::device_accessible> ref1 = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::device_accessible> ref1 = pool.as_ref();
 
-    cuda::managed_memory_pool_ref pool_ref                   = pool.as_ref();
-    cuda::mr::resource_ref<cuda::mr::device_accessible> ref2 = pool_ref;
+    cuda::managed_memory_pool_ref pool_ref                         = pool.as_ref();
+    const cuda::mr::resource_ref<cuda::mr::device_accessible> ref2 = pool_ref;
     CHECK((ref1 == ref2));
   }
 }
@@ -907,7 +907,7 @@ C2H_CCCLRT_TEST("pinned_memory_pool no_init constructor", "[memory_resource]")
 #if _CCCL_CTK_AT_LEAST(13, 0)
 C2H_CCCLRT_TEST("managed_memory_pool no_init constructor", "[memory_resource]")
 {
-  cuda::managed_memory_pool pool(cuda::no_init);
+  const cuda::managed_memory_pool pool(cuda::no_init);
   CHECK(pool.get() == nullptr);
 }
 #endif // _CCCL_CTK_AT_LEAST(13, 0)

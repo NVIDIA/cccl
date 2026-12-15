@@ -97,7 +97,7 @@ errc_t // NOLINT(cppcoreguidelines-use-enum-class)
   sync_depth_exceeded               = cudaErrorSyncDepthExceeded,
   attempted_operation_not_permitted = cudaErrorNotPermitted,
   attempted_operation_not_supported = cudaErrorNotSupported,
-  startup_failure                   = cudaErrorStartupFailure
+  startup_failure                   = cudaErrorStartupFailure,
 }; // end errc_t
 } // namespace cuda::errc
 

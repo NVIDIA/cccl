@@ -48,7 +48,7 @@ enum BlockHistogramMemoryPreference // NOLINT(cppcoreguidelines-use-enum-class)
 {
   GMEM,
   SMEM,
-  BLEND
+  BLEND,
 };
 
 #if _CCCL_HOSTED()

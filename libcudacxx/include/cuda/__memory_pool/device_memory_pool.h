@@ -120,7 +120,7 @@ struct __default_device_memory_pool
 
   [[nodiscard]] _CCCL_HOST_API device_memory_pool_ref& __get(::cuda::device_ref __device)
   {
-    ::cuda::__call_once(__once_, [this, __device]() {
+    ::cuda::__call_once(__once_, [this, __device] {
       this->__init(__device);
     });
 

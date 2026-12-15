@@ -115,7 +115,7 @@ enum WarpStoreAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //!   direct ``cub::WARP_STORE_DIRECT`` and ``cub::WARP_STORE_VECTORIZE`` alternatives.
   //!
   //! @endrst
-  WARP_STORE_TRANSPOSE
+  WARP_STORE_TRANSPOSE,
 };
 
 #if _CCCL_HOSTED()

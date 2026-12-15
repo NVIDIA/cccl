@@ -39,8 +39,8 @@ struct TestKernel1
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::warp, config);
-    const auto rank   = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::warp, config);
+    const auto rank         = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::virtual_group group1{cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<16>}};
     test_group_membership(group1, 16, rank % 16);
@@ -78,8 +78,8 @@ struct TestKernel2
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::block, config);
-    const auto rank   = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::block, config);
+    const auto rank         = cuda::gpu_thread.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::virtual_group group1{cuda::gpu_thread, parent_group, coop::group_by{cuda::std::cw<32>}};
     test_group_membership(group1, 32, rank % 32);
@@ -113,8 +113,8 @@ struct TestKernel3
   template <class Config>
   __device__ void operator()(Config config) const
   {
-    auto parent_group = coop::make_this_group(cuda::block, config);
-    const auto rank   = cuda::warp.rank_as<cuda::std::uint32_t>(parent_group);
+    const auto parent_group = coop::make_this_group(cuda::block, config);
+    const auto rank         = cuda::warp.rank_as<cuda::std::uint32_t>(parent_group);
 
     const coop::virtual_group group1{cuda::warp, parent_group, coop::group_by{cuda::std::cw<16>}};
     REQUIRE_DEVICE(cuda::warp.count(group1) == 16);

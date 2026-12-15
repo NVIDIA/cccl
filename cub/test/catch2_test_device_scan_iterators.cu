@@ -67,7 +67,7 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
   // Prepare input iterator
   input_t default_constant{};
   init_default_constant(default_constant);
-  auto in_it = cuda::constant_iterator(default_constant);
+  const auto in_it = cuda::constant_iterator(default_constant);
 
   SECTION("inclusive sum")
   {
@@ -158,8 +158,8 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
     auto d_out_it      = thrust::raw_pointer_cast(out_result.data());
     using init_value_t = cub::detail::it_value_t<decltype(unwrap_it(d_out_it))>;
     c2h::device_vector<init_value_t> d_initial_value(1);
-    d_initial_value[0]     = static_cast<init_value_t>(init_value);
-    auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
+    d_initial_value[0]           = static_cast<init_value_t>(init_value);
+    const auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
     device_exclusive_scan(in_it, d_out_it, op_t{}, future_init_value, num_items);
 
     // Verify result
@@ -194,7 +194,7 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
       using device_buffer_t = decltype(d_initial_value);
       using future_t = cub::FutureValue<typename device_buffer_t::value_type, typename device_buffer_t::iterator>;
 
-      auto future_init_value = future_t{d_initial_value.begin()};
+      const auto future_init_value = future_t{d_initial_value.begin()};
 
       device_exclusive_scan(in_it, d_out_it, op_t{}, future_init_value, num_items);
 
@@ -217,10 +217,10 @@ CUB_TEST("Device scan works with transform_output_iterator", "[scan][device]", C
 {
   constexpr int num_items = 20000;
 
-  auto in_it = cuda::constant_iterator(1);
+  const auto in_it = cuda::constant_iterator(1);
 
   c2h::device_vector<int> out_result(num_items, thrust::no_init);
-  auto out_it = cuda::make_transform_output_iterator(thrust::raw_pointer_cast(out_result.data()), times_two_op{});
+  const auto out_it = cuda::make_transform_output_iterator(thrust::raw_pointer_cast(out_result.data()), times_two_op{});
 
   c2h::host_vector<int> expected_result(num_items, thrust::no_init);
 
@@ -362,7 +362,7 @@ CUB_TEST("Device scan works complex accumulator types", "[scan][device]", CUB_SM
   c2h::device_vector<custom_output_t> d_output{static_cast<size_t>(num_items), custom_output_t{nullptr, 0}};
   c2h::device_vector<int> d_ok_count(1);
 
-  auto index_it = cuda::counting_iterator(0);
+  const auto index_it = cuda::counting_iterator(0);
   thrust::transform(
     c2h::device_policy,
     index_it,

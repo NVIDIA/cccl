@@ -157,7 +157,11 @@ private:
     if constexpr (_Holder::__num_chunks > 0)
     {
       ::cuda::std::array<::cuda::std::uint32_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (::cuda::std::uint32_t __chunk = 0; __chunk < _Holder::__num_chunks; ++__chunk)
       {
@@ -214,7 +218,11 @@ private:
     {
       const auto __limit = __size - 16;
       ::cuda::std::array<::cuda::std::uint32_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (; __offset <= __limit; __offset += 16)
       {
@@ -370,7 +378,11 @@ private:
     {
       const auto __limit = __size - 32;
       ::cuda::std::array<::cuda::std::uint64_t, 4> __v{
-        __seed_ + __prime1 + __prime2, __seed_ + __prime2, __seed_, __seed_ - __prime1};
+        __seed_ + __prime1 + __prime2,
+        __seed_ + __prime2,
+        __seed_,
+        __seed_ - __prime1,
+      };
 
       for (; __offset <= __limit; __offset += 32)
       {
@@ -408,7 +420,7 @@ private:
     {
       for (; __offset <= __size - 4; __offset += 4)
       {
-        __h64 ^= (::cuda::__load_chunk<::cuda::std::uint32_t>(__bytes, __offset / 4)) * __prime1;
+        __h64 ^= ::cuda::__load_chunk<::cuda::std::uint32_t>(__bytes, __offset / 4) * __prime1;
         __h64 = (::cuda::std::rotl(__h64, 23) * __prime2) + __prime3;
       }
     }
@@ -419,7 +431,7 @@ private:
     {
       while (__offset < __size)
       {
-        __h64 ^= (::cuda::std::to_integer<::cuda::std::uint32_t>(__bytes[__offset])) * __prime5;
+        __h64 ^= ::cuda::std::to_integer<::cuda::std::uint32_t>(__bytes[__offset]) * __prime5;
         __h64 = ::cuda::std::rotl(__h64, 11) * __prime1;
         ++__offset;
       }

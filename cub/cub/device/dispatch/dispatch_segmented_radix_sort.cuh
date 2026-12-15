@@ -451,7 +451,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
       void* allocations[2]             = {};
       const size_t allocation_sizes[2] = {
         // bytes needed for 3rd keys buffer
-        (is_overwrite_okay) ? 0 : num_items * kernel_source.KeySize(),
+        is_overwrite_okay ? 0 : num_items * kernel_source.KeySize(),
 
         // bytes needed for 3rd values buffer
         (is_overwrite_okay || KEYS_ONLY) ? 0 : num_items * sizeof(ValueT),
@@ -487,13 +487,13 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
 
       DoubleBuffer<KeyT> d_keys_remaining_passes(
         (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : static_cast<KeyT*>(allocations[0]),
-        (is_overwrite_okay) ? d_keys.Current()
+        is_overwrite_okay   ? d_keys.Current()
         : is_num_passes_odd ? static_cast<KeyT*>(allocations[0])
                             : d_keys.Alternate());
 
       DoubleBuffer<ValueT> d_values_remaining_passes(
         (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : static_cast<ValueT*>(allocations[1]),
-        (is_overwrite_okay) ? d_values.Current()
+        is_overwrite_okay   ? d_values.Current()
         : is_num_passes_odd ? static_cast<ValueT*>(allocations[1])
                             : d_values.Alternate());
 
@@ -778,7 +778,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_passes(
   // Number of radix sort invocations until all segments have been processed
   const auto num_invocations = ::cuda::ceil_div(num_segments, max_num_segments_per_invocation);
 
-  auto invoke_pass =
+  const auto invoke_pass =
     [&](const KeyT* d_keys_in,
         KeyT* d_keys_out,
         const ValueT* d_values_in,
@@ -932,7 +932,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   static_assert(segmented_radix_sort_policy_selector<policy_selector_t>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-  auto kernel_source = DeviceSegmentedRadixSortKernelSource<
+  const auto kernel_source = DeviceSegmentedRadixSortKernelSource<
     policy_selector_t,
     Order,
     KeyT,
@@ -941,7 +941,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     EndOffsetIteratorT,
     SegmentSizeT,
     DecomposerT>{};
-  auto launcher_factory = KernelLauncherFactory{};
+  const auto launcher_factory = KernelLauncherFactory{};
 
   if (num_items == 0 || num_segments == 0 || (begin_bit == end_bit && is_overwrite_okay))
   {

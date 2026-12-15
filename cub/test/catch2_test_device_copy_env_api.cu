@@ -47,7 +47,7 @@ CUB_TEST("cub::DeviceCopy::Batched accepts env with stream", "[copy][env]", CUB_
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceCopy::Batched(
+  const auto error = cub::DeviceCopy::Batched(
     thrust::raw_pointer_cast(d_input_ptrs.data()),
     thrust::raw_pointer_cast(d_output_ptrs.data()),
     thrust::raw_pointer_cast(d_sizes.data()),
@@ -155,7 +155,7 @@ CUB_TEST("cub::DeviceCopy::Copy mdspan accepts env with stream", "[copy][env]", 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceCopy::Copy(mdspan_in, mdspan_out, stream_ref);
+  const auto error = cub::DeviceCopy::Copy(mdspan_in, mdspan_out, stream_ref);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceCopy::Copy failed with status: " << error << '\n';

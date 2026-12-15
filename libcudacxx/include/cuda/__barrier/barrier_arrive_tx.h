@@ -66,7 +66,7 @@ extern "C" _CCCL_DEVICE void __cuda_ptx_barrier_arrive_tx_is_not_supported_befor
     (
 
       auto __native_handle = ::cuda::device::barrier_native_handle(__b);
-      auto __bh            = ::__cvta_generic_to_shared(__native_handle);
+      const auto __bh      = ::__cvta_generic_to_shared(__native_handle);
       if (__arrive_count_update == 1) {
         __token = ::cuda::ptx::mbarrier_arrive_expect_tx(
           ::cuda::ptx::sem_release,

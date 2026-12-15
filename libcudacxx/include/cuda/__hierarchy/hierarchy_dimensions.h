@@ -38,6 +38,7 @@
 #  include <cuda/std/__type_traits/fold.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__type_traits/is_void.h>
+#  include <cuda/std/__type_traits/remove_const.h>
 #  include <cuda/std/__type_traits/type_list.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 
@@ -406,7 +407,8 @@ public:
       // (cluster, block), can fully overlap Do we have some CCCL tuple utils
       // that can select all but the first?
       auto __to_add_with_one_too_many = __other.template __levels_range<_OtherUnit, _BottomLevel>();
-      auto __to_add = ::cuda::std::apply(::cuda::__detail::__drop_first_level_helper{}, __to_add_with_one_too_many);
+      const auto __to_add =
+        ::cuda::std::apply(::cuda::__detail::__drop_first_level_helper{}, __to_add_with_one_too_many);
       return ::cuda::std::apply(__fragment_helper<_OtherUnit>(), ::cuda::std::tuple_cat(__descs_, __to_add));
     }
     else
@@ -529,10 +531,10 @@ _CCCL_API constexpr auto make_hierarchy(_L1 __l1, _LevelDescs... __ls) noexcept
 template <class _NewLevel, class _Unit, class... _LevelDescs>
 _CCCL_API constexpr auto hierarchy_add_level(const hierarchy<_Unit, _LevelDescs...>& __hierarchy, _NewLevel __lnew)
 {
-  auto __new_level     = ::cuda::__detail::__as_level(__lnew);
-  using __added_level  = decltype(__new_level);
-  using __top_level    = __level_type_of<::cuda::std::__type_index_c<0, _LevelDescs...>>;
-  using __bottom_level = __level_type_of<::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, _LevelDescs...>>;
+  const auto __new_level = ::cuda::__detail::__as_level(__lnew);
+  using __added_level    = ::cuda::std::remove_const_t<decltype(__new_level)>;
+  using __top_level      = __level_type_of<::cuda::std::__type_index_c<0, _LevelDescs...>>;
+  using __bottom_level   = __level_type_of<::cuda::std::__type_index_c<sizeof...(_LevelDescs) - 1, _LevelDescs...>>;
 
   if constexpr (__detail::__can_rhs_stack_on_lhs<__top_level, __level_type_of<__added_level>>)
   {

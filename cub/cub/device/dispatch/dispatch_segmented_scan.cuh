@@ -49,7 +49,7 @@ namespace detail::segmented_scan
 {
 enum class worker
 {
-  block
+  block,
 };
 
 template <typename PolicySelector,
@@ -167,7 +167,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
   const auto [workers_per_block, block_size, normalized_spw] =
     [&](worker selector) -> ::cuda::std::tuple<int, int, int> {
-    switch (selector)
+    switch (selector) // NOLINT(readability-trivial-switch)
     {
       case worker::block: {
         constexpr int block_workers  = 1;
@@ -207,13 +207,13 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
     const auto grid_size = ::cuda::ceil_div(static_cast<int>(num_segments_per_invocation), segments_per_block);
 
-    auto launcher = launcher_factory(grid_size, block_size, 0, stream);
+    const auto launcher = launcher_factory(grid_size, block_size, 0, stream);
 
     // Cast is safe, since OffsetT is integral with sizeof(OffsetT) >= 4, and num_segments_per_invocation
     // fits in int32_t by construction
     const auto segment_count = static_cast<OffsetT>(num_segments_per_invocation);
 
-    switch (worker_choice)
+    switch (worker_choice) // NOLINT(readability-trivial-switch)
     {
       case worker::block:
         if (const auto error = CubDebug(launcher.doit(

@@ -81,7 +81,7 @@ struct ScanByKeyLookbackPolicy
 //! The algorithm used by the @ref cub::ScanByKeyPolicy "ScanByKeyPolicy".
 enum class ScanByKeyAlgorithm
 {
-  lookback
+  lookback,
 };
 
 #if _CCCL_HOSTED()
@@ -89,7 +89,7 @@ namespace detail
 {
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ScanByKeyAlgorithm algo) noexcept
 {
-  switch (algo)
+  switch (algo) // NOLINT(readability-trivial-switch)
   {
     case ScanByKeyAlgorithm::lookback:
       return "ScanByKeyAlgorithm::lookback";
@@ -156,12 +156,12 @@ namespace detail::scan_by_key
 enum class primitive_accum
 {
   no,
-  yes
+  yes,
 };
 enum class primitive_op
 {
   no,
-  yes
+  yes,
 };
 enum class val_size
 {
@@ -170,7 +170,7 @@ enum class val_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 enum class key_size
 {
@@ -179,7 +179,7 @@ enum class key_size
   _4,
   _8,
   _16,
-  unknown
+  unknown,
 };
 
 template <class AccumT>
@@ -1124,14 +1124,18 @@ template <typename ActivePolicyT>
 _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> ScanByKeyPolicy
 {
   using policy_t = typename ActivePolicyT::ScanByKeyPolicyT;
-  return {ScanByKeyAlgorithm::lookback,
-          {policy_t::BLOCK_THREADS,
-           policy_t::ITEMS_PER_THREAD,
-           policy_t::LOAD_ALGORITHM,
-           policy_t::LOAD_MODIFIER,
-           policy_t::STORE_ALGORITHM,
-           policy_t::SCAN_ALGORITHM,
-           lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>}};
+  return {
+    ScanByKeyAlgorithm::lookback,
+    {
+      policy_t::BLOCK_THREADS,
+      policy_t::ITEMS_PER_THREAD,
+      policy_t::LOAD_ALGORITHM,
+      policy_t::LOAD_MODIFIER,
+      policy_t::STORE_ALGORITHM,
+      policy_t::SCAN_ALGORITHM,
+      lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>,
+    },
+  };
 }
 
 // TODO(griwes): remove in CCCL 4.0 when we drop the scan dispatcher after publishing the tuning API
@@ -1174,7 +1178,7 @@ private:
     const int max_input_bytes  = (::cuda::std::max) (key_size, accum_size);
     const int combined_input_bytes = key_size + accum_size;
 
-    auto default_policy =
+    const auto default_policy =
       [&](CacheLoadModifier load_modifier,
           int delay_ctor_key_size,
           bool delay_ctor_key_is_primitive_or_trivially_copyable) -> ScanByKeyLookbackPolicy {
@@ -1182,272 +1186,311 @@ private:
         max_input_bytes <= 8
           ? 9
           : _CUB::Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 9, combined_input_bytes);
-      return {256,
-              items_per_thread,
-              BLOCK_LOAD_WARP_TRANSPOSE,
-              load_modifier,
-              BLOCK_STORE_WARP_TRANSPOSE,
-              BLOCK_SCAN_WARP_SCANS,
-              _CUB::detail::default_reduce_by_key_delay_constructor_policy(
-                delay_ctor_key_size, sizeof(int), delay_ctor_key_is_primitive_or_trivially_copyable, true)};
+      return {
+        256,
+        items_per_thread,
+        BLOCK_LOAD_WARP_TRANSPOSE,
+        load_modifier,
+        BLOCK_STORE_WARP_TRANSPOSE,
+        BLOCK_SCAN_WARP_SCANS,
+        _CUB::detail::default_reduce_by_key_delay_constructor_policy(
+          delay_ctor_key_size, sizeof(int), delay_ctor_key_is_primitive_or_trivially_copyable, true),
+      };
     };
 
-    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    // tunings from cub/benchmarks/bench/scan/exclusive/by_key.cu. int32 and int64 keys were tuned with value sizes
+    // 1/2/4/8/16 each; the combinations without an entry below (key size 4 with value sizes 1/16, key size 8 with
+    // value sizes 2/4/16) showed no improvement during verification benchmarks. Keys of size 1, 2, and 16 bytes
+    // were not tuned. Untuned shapes fall through to the sm100 tunings below.
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0} && primitive_op
+        && primitive_value)
     {
-      // tunings from cub/benchmarks/bench/scan/exclusive/by_key.cu. int32 and int64 keys were tuned with value sizes
-      // 1/2/4/8/16 each; the combinations without an entry below (key size 4 with value sizes 1/16, key size 8 with
-      // value sizes 2/4/16) showed no improvement during verification benchmarks. Keys of size 1, 2, and 16 bytes
-      // were not tuned. Untuned shapes fall through to the sm100 tunings below.
-      if (primitive_op && primitive_value)
+      switch (key_size)
       {
-        switch (key_size)
-        {
-          case 4:
-            switch (value_size)
-            {
-              case 2:
-                // ipt_20.tpb_224.ns_460.dcid_0.l2w_1195.trp_1.ld_0  1.307715  1.206044  1.337792  1.636066
-                return {224,
-                        20,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<no_delay_constructor_t<1195>>};
-              case 4:
-                // ipt_20.tpb_288.ns_552.dcid_7.l2w_595.trp_1.ld_1  1.229061  1.108666  1.244334  1.371951
-                return {288,
-                        20,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_constructor_t<552, 595>>};
-              case 8:
-                // ipt_19.tpb_128.ns_104.dcid_1.l2w_985.trp_1.ld_1  1.228535  1.098424  1.255085  1.476489
-                return {128,
-                        19,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<fixed_delay_constructor_t<104, 985>>};
-              default:
-                break;
-            }
-            break;
-          case 8:
-            switch (value_size)
-            {
-              case 1:
-                // ipt_13.tpb_320.ns_16.dcid_2.l2w_520.trp_1.ld_0  1.137893  1.009494  1.124837  1.226726
-                return {320,
-                        13,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backoff_constructor_t<16, 520>>};
-              case 8:
-                // ipt_17.tpb_160.ns_92.dcid_5.l2w_515.trp_1.ld_1  1.133580  1.023188  1.150020  1.300613
-                return {160,
-                        17,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<92, 515>>};
-              default:
-                break;
-            }
-            break;
-          default:
-            break;
-        }
+        case 4:
+          switch (value_size)
+          {
+            case 2:
+              // ipt_20.tpb_224.ns_460.dcid_0.l2w_1195.trp_1.ld_0  1.307715  1.206044  1.337792  1.636066
+              return {
+                224,
+                20,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1195>>,
+              };
+            case 4:
+              // ipt_20.tpb_288.ns_552.dcid_7.l2w_595.trp_1.ld_1  1.229061  1.108666  1.244334  1.371951
+              return {
+                288,
+                20,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_constructor_t<552, 595>>,
+              };
+            case 8:
+              // ipt_19.tpb_128.ns_104.dcid_1.l2w_985.trp_1.ld_1  1.228535  1.098424  1.255085  1.476489
+              return {
+                128,
+                19,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<104, 985>>,
+              };
+            default:
+              break;
+          }
+          break;
+        case 8:
+          switch (value_size)
+          {
+            case 1:
+              // ipt_13.tpb_320.ns_16.dcid_2.l2w_520.trp_1.ld_0  1.137893  1.009494  1.124837  1.226726
+              return {
+                320,
+                13,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backoff_constructor_t<16, 520>>,
+              };
+            case 8:
+              // ipt_17.tpb_160.ns_92.dcid_5.l2w_515.trp_1.ld_1  1.133580  1.023188  1.150020  1.300613
+              return {
+                160,
+                17,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<92, 515>>,
+              };
+            default:
+              break;
+          }
+          break;
+        default:
+          break;
       }
     }
-    if (cc >= ::cuda::compute_capability{10, 0})
+    if (cc >= ::cuda::compute_capability{10, 0} && primitive_op && primitive_value)
     {
-      if (primitive_op && primitive_value)
+      switch (key_size)
       {
-        switch (key_size)
-        {
-          case 1:
-            switch (value_size)
-            {
-              case 1:
-                // ipt_13.tpb_288.ns_420.dcid_0.l2w_745.trp_1.ld_0 1.030222  0.998162  1.027506  1.068348
-                return {288,
-                        13,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<no_delay_constructor_t<745>>};
-              case 2:
-                // ipt_13.tpb_288.ns_388.dcid_1.l2w_570.trp_1.ld_0 1.228612   1.0  1.216841  1.416167
-                return {288,
-                        13,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<fixed_delay_constructor_t<388, 570>>};
-              case 4:
-                // ipt_19.tpb_224.ns_1028.dcid_5.l2w_910.trp_1.ld_1 1.163440   1.0  1.146400  1.260684
-                return {224,
-                        19,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1028, 910>>};
-              case 8:
-                // ipt_18.tpb_192.ns_432.dcid_1.l2w_1035.trp_1.ld_1 1.177638  0.985417  1.157164  1.296477
-                return {192,
-                        18,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<fixed_delay_constructor_t<432, 1035>>};
-              default:
-                break;
-            }
-            break;
-          case 2:
-            switch (value_size)
-            {
-              case 1:
-                // ipt_12.tpb_384.ns_1900.dcid_0.l2w_840.trp_1.ld_0 1.010828  0.985782  1.007993  1.048859
-                return {384,
-                        12,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<no_delay_constructor_t<1900>>};
-              case 2:
-                // ipt_14.tpb_160.ns_1736.dcid_7.l2w_170.trp_1.ld_0 1.095207  1.065061  1.100302  1.142857
-                return {160,
-                        14,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_constructor_t<1736, 170>>};
-              case 4:
-                // ipt_14.tpb_160.ns_336.dcid_1.l2w_805.trp_1.ld_0 1.119313  1.095238  1.122013  1.148681
-                return {160,
-                        14,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<fixed_delay_constructor_t<336, 805>>};
-              case 8:
-                return {224,
-                        13,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backoff_constructor_t<348, 735>>};
-              default:
-                break;
-            }
-            break;
-          case 4:
-            switch (value_size)
-            {
-              case 1:
-                // todo(gonidlelis): Significant regression. Search more workloads.
-                // ipt_20.tpb_224.ns_1436.dcid_7.l2w_155.trp_1.ld_1 1.135878  0.866667  1.106600  1.339708
-                return {224,
-                        20,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_constructor_t<1436, 155>>};
-              case 2:
-                // ipt_13.tpb_288.ns_620.dcid_7.l2w_925.trp_1.ld_2 1.050929  1.000000  1.047178  1.115809
-                return {288,
-                        13,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_constructor_t<620, 925>>};
-              case 4:
-                // ipt_20.tpb_224.ns_1856.dcid_5.l2w_280.trp_1.ld_1 1.247248  1.000000  1.220196  1.446328
-                return {224,
-                        20,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1856, 280>>};
-              case 8:
-                // ipt_14.tpb_224.ns_464.dcid_2.l2w_680.trp_1.ld_1 1.070831  1.002088  1.064736  1.105437
-                return {224,
-                        14,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backoff_constructor_t<464, 860>>};
-              default:
-                break;
-            }
-            break;
-          case 8:
-            switch (value_size)
-            {
-              case 1:
-                // ipt_12.tpb_160.ns_532.dcid_0.l2w_850.trp_1.ld_0 1.041966  1.000000  1.037010  1.078399
-                return {160,
-                        12,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<no_delay_constructor_t<532>>};
-              case 2:
-                // todo(gonidlelis): Significant regression. Search more workloads.
-                // ipt_15.tpb_288.ns_988.dcid_7.l2w_335.trp_1.ld_0 1.064413  0.866667  1.045946  1.116803
-                return {288,
-                        15,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_constructor_t<988, 335>>};
-              case 4:
-                // ipt_22.tpb_160.ns_1032.dcid_5.l2w_505.trp_1.ld_2 1.184805  1.000000  1.164843  1.338536
-                return {160,
-                        22,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_CA,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1032, 505>>};
-              case 8:
-                // ipt_23.tpb_256.ns_1232.dcid_0.l2w_810.trp_1.ld_0 1.067631  1.000000  1.059607  1.135646
-                return {256,
-                        23,
-                        BLOCK_LOAD_WARP_TRANSPOSE,
-                        LOAD_DEFAULT,
-                        BLOCK_STORE_WARP_TRANSPOSE,
-                        BLOCK_SCAN_WARP_SCANS,
-                        lookback_delay_policy_from_type<no_delay_constructor_t<1232>>};
-              default:
-                break;
-            }
-            break;
-          default:
-            break;
-        }
+        case 1:
+          switch (value_size)
+          {
+            case 1:
+              // ipt_13.tpb_288.ns_420.dcid_0.l2w_745.trp_1.ld_0 1.030222  0.998162  1.027506  1.068348
+              return {
+                288,
+                13,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<745>>,
+              };
+            case 2:
+              // ipt_13.tpb_288.ns_388.dcid_1.l2w_570.trp_1.ld_0 1.228612   1.0  1.216841  1.416167
+              return {
+                288,
+                13,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<388, 570>>,
+              };
+            case 4:
+              // ipt_19.tpb_224.ns_1028.dcid_5.l2w_910.trp_1.ld_1 1.163440   1.0  1.146400  1.260684
+              return {
+                224,
+                19,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1028, 910>>,
+              };
+            case 8:
+              // ipt_18.tpb_192.ns_432.dcid_1.l2w_1035.trp_1.ld_1 1.177638  0.985417  1.157164  1.296477
+              return {
+                192,
+                18,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<432, 1035>>,
+              };
+            default:
+              break;
+          }
+          break;
+        case 2:
+          switch (value_size)
+          {
+            case 1:
+              // ipt_12.tpb_384.ns_1900.dcid_0.l2w_840.trp_1.ld_0 1.010828  0.985782  1.007993  1.048859
+              return {
+                384,
+                12,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1900>>,
+              };
+            case 2:
+              // ipt_14.tpb_160.ns_1736.dcid_7.l2w_170.trp_1.ld_0 1.095207  1.065061  1.100302  1.142857
+              return {
+                160,
+                14,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_constructor_t<1736, 170>>,
+              };
+            case 4:
+              // ipt_14.tpb_160.ns_336.dcid_1.l2w_805.trp_1.ld_0 1.119313  1.095238  1.122013  1.148681
+              return {
+                160,
+                14,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<336, 805>>,
+              };
+            case 8:
+              return {
+                224,
+                13,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backoff_constructor_t<348, 735>>,
+              };
+            default:
+              break;
+          }
+          break;
+        case 4:
+          switch (value_size)
+          {
+            case 1:
+              // todo(gonidlelis): Significant regression. Search more workloads.
+              // ipt_20.tpb_224.ns_1436.dcid_7.l2w_155.trp_1.ld_1 1.135878  0.866667  1.106600  1.339708
+              return {
+                224,
+                20,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_constructor_t<1436, 155>>,
+              };
+            case 2:
+              // ipt_13.tpb_288.ns_620.dcid_7.l2w_925.trp_1.ld_2 1.050929  1.000000  1.047178  1.115809
+              return {
+                288,
+                13,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_constructor_t<620, 925>>,
+              };
+            case 4:
+              // ipt_20.tpb_224.ns_1856.dcid_5.l2w_280.trp_1.ld_1 1.247248  1.000000  1.220196  1.446328
+              return {
+                224,
+                20,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1856, 280>>,
+              };
+            case 8:
+              // ipt_14.tpb_224.ns_464.dcid_2.l2w_680.trp_1.ld_1 1.070831  1.002088  1.064736  1.105437
+              return {
+                224,
+                14,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backoff_constructor_t<464, 860>>,
+              };
+            default:
+              break;
+          }
+          break;
+        case 8:
+          switch (value_size)
+          {
+            case 1:
+              // ipt_12.tpb_160.ns_532.dcid_0.l2w_850.trp_1.ld_0 1.041966  1.000000  1.037010  1.078399
+              return {
+                160,
+                12,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<532>>,
+              };
+            case 2:
+              // todo(gonidlelis): Significant regression. Search more workloads.
+              // ipt_15.tpb_288.ns_988.dcid_7.l2w_335.trp_1.ld_0 1.064413  0.866667  1.045946  1.116803
+              return {
+                288,
+                15,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_constructor_t<988, 335>>,
+              };
+            case 4:
+              // ipt_22.tpb_160.ns_1032.dcid_5.l2w_505.trp_1.ld_2 1.184805  1.000000  1.164843  1.338536
+              return {
+                160,
+                22,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_CA,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<1032, 505>>,
+              };
+            case 8:
+              // ipt_23.tpb_256.ns_1232.dcid_0.l2w_810.trp_1.ld_0 1.067631  1.000000  1.059607  1.135646
+              return {
+                256,
+                23,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1232>>,
+              };
+            default:
+              break;
+          }
+          break;
+        default:
+          break;
       }
     }
 
@@ -1463,37 +1506,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<650>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<650>>,
+                  };
                 case 2:
-                  return {256,
-                          16,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<124, 995>>};
+                  return {
+                    256,
+                    16,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<124, 995>>,
+                  };
                 case 4:
-                  return {128,
-                          15,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<488, 545>>};
+                  return {
+                    128,
+                    15,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<488, 545>>,
+                  };
                 case 8:
-                  return {224,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<488, 1070>>};
+                  return {
+                    224,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<488, 1070>>,
+                  };
                 default:
                   break;
               }
@@ -1502,37 +1553,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<136, 785>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<136, 785>>,
+                  };
                 case 2:
-                  return {128,
-                          20,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<445>>};
+                  return {
+                    128,
+                    20,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<445>>,
+                  };
                 case 4:
-                  return {128,
-                          22,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<312, 865>>};
+                  return {
+                    128,
+                    22,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<312, 865>>,
+                  };
                 case 8:
-                  return {224,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<352, 1170>>};
+                  return {
+                    224,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<352, 1170>>,
+                  };
                 default:
                   break;
               }
@@ -1541,37 +1600,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<850>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<850>>,
+                  };
                 case 2:
-                  return {256,
-                          14,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<128, 965>>};
+                  return {
+                    256,
+                    14,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<128, 965>>,
+                  };
                 case 4:
-                  return {288,
-                          14,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<700, 1005>>};
+                  return {
+                    288,
+                    14,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<700, 1005>>,
+                  };
                 case 8:
-                  return {224,
-                          14,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<556, 1195>>};
+                  return {
+                    224,
+                    14,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<556, 1195>>,
+                  };
                 default:
                   break;
               }
@@ -1580,37 +1647,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<504, 1010>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<504, 1010>>,
+                  };
                 case 2:
-                  return {224,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<420, 970>>};
+                  return {
+                    224,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<420, 970>>,
+                  };
                 case 4:
-                  return {192,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<500, 1125>>};
+                  return {
+                    192,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<500, 1125>>,
+                  };
                 case 8:
-                  return {224,
-                          11,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<600, 930>>};
+                  return {
+                    224,
+                    11,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<600, 930>>,
+                  };
                 default:
                   break;
               }
@@ -1625,61 +1700,69 @@ private:
           switch (key_size)
           {
             case 1:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {128,
-                          23,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<936, 1105>>};
+                  return {
+                    128,
+                    23,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<936, 1105>>,
+                  };
                 default:
                   break;
               }
               break;
             case 2:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {128,
-                          23,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<504, 1190>>};
+                  return {
+                    128,
+                    23,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<504, 1190>>,
+                  };
                 default:
                   break;
               }
               break;
             case 4:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {128,
-                          23,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<512, 1030>>};
+                  return {
+                    128,
+                    23,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<512, 1030>>,
+                  };
                 default:
                   break;
               }
               break;
             case 8:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {192,
-                          15,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 1085>>};
+                  return {
+                    192,
+                    15,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 1085>>,
+                  };
                 default:
                   break;
               }
@@ -1695,37 +1778,45 @@ private:
           switch (value_size)
           {
             case 1:
-              return {192,
-                      7,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<500, 975>>};
+              return {
+                192,
+                7,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<500, 975>>,
+              };
             case 2:
-              return {224,
-                      10,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<164, 1075>>};
+              return {
+                224,
+                10,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<164, 1075>>,
+              };
             case 4:
-              return {256,
-                      9,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<268, 1120>>};
+              return {
+                256,
+                9,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<268, 1120>>,
+              };
             case 8:
-              return {192,
-                      9,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<320, 1200>>};
+              return {
+                192,
+                9,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<320, 1200>>,
+              };
             default:
               break;
           }
@@ -1733,16 +1824,18 @@ private:
 #if _CCCL_HAS_INT128()
         else if (key_size == 16 && (accum_type == type_t::int128 || accum_type == type_t::uint128))
         {
-          switch (accum_size)
+          switch (accum_size) // NOLINT(readability-trivial-switch)
           {
             case 16:
-              return {128,
-                      23,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 1050>>};
+              return {
+                128,
+                23,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 1050>>,
+              };
             default:
               break;
           }
@@ -1770,37 +1863,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<795>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<795>>,
+                  };
                 case 2:
-                  return {288,
-                          12,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<825>>};
+                  return {
+                    288,
+                    12,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<825>>,
+                  };
                 case 4:
-                  return {256,
-                          15,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<640>>};
+                  return {
+                    256,
+                    15,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<640>>,
+                  };
                 case 8:
-                  return {192,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<124, 1040>>};
+                  return {
+                    192,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<124, 1040>>,
+                  };
                 default:
                   break;
               }
@@ -1809,37 +1910,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {256,
-                          8,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1070>>};
+                  return {
+                    256,
+                    8,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1070>>,
+                  };
                 case 2:
-                  return {320,
-                          14,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<625>>};
+                  return {
+                    320,
+                    14,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<625>>,
+                  };
                 case 4:
-                  return {256,
-                          15,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1055>>};
+                  return {
+                    256,
+                    15,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1055>>,
+                  };
                 case 8:
-                  return {160,
-                          17,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<160, 695>>};
+                  return {
+                    160,
+                    17,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<160, 695>>,
+                  };
                 default:
                   break;
               }
@@ -1848,37 +1957,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          12,
-                          BLOCK_LOAD_DIRECT,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_DIRECT,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1130>>};
+                  return {
+                    128,
+                    12,
+                    BLOCK_LOAD_DIRECT,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_DIRECT,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1130>>,
+                  };
                 case 2:
-                  return {256,
-                          12,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1130>>};
+                  return {
+                    256,
+                    12,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1130>>,
+                  };
                 case 4:
-                  return {256,
-                          15,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1140>>};
+                  return {
+                    256,
+                    15,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1140>>,
+                  };
                 case 8:
-                  return {256,
-                          9,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<888, 635>>};
+                  return {
+                    256,
+                    9,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<888, 635>>,
+                  };
                 default:
                   break;
               }
@@ -1887,37 +2004,45 @@ private:
               switch (value_size)
               {
                 case 1:
-                  return {128,
-                          11,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1120>>};
+                  return {
+                    128,
+                    11,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1120>>,
+                  };
                 case 2:
-                  return {256,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1115>>};
+                  return {
+                    256,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1115>>,
+                  };
                 case 4:
-                  return {224,
-                          13,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<fixed_delay_constructor_t<24, 1060>>};
+                  return {
+                    224,
+                    13,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<fixed_delay_constructor_t<24, 1060>>,
+                  };
                 case 8:
-                  return {224,
-                          10,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1160>>};
+                  return {
+                    224,
+                    10,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1160>>,
+                  };
                 default:
                   break;
               }
@@ -1932,61 +2057,69 @@ private:
           switch (key_size)
           {
             case 1:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {128,
-                          19,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1095>>};
+                  return {
+                    128,
+                    19,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1095>>,
+                  };
                 default:
                   break;
               }
               break;
             case 2:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {160,
-                          14,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1105>>};
+                  return {
+                    160,
+                    14,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1105>>,
+                  };
                 default:
                   break;
               }
               break;
             case 4:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {128,
-                          17,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<1100>>};
+                  return {
+                    128,
+                    17,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<1100>>,
+                  };
                 default:
                   break;
               }
               break;
             case 8:
-              switch (value_size)
+              switch (value_size) // NOLINT(readability-trivial-switch)
               {
                 case 16:
-                  return {320,
-                          8,
-                          BLOCK_LOAD_WARP_TRANSPOSE,
-                          LOAD_DEFAULT,
-                          BLOCK_STORE_WARP_TRANSPOSE,
-                          BLOCK_SCAN_WARP_SCANS,
-                          lookback_delay_policy_from_type<no_delay_constructor_t<220>>};
+                  return {
+                    320,
+                    8,
+                    BLOCK_LOAD_WARP_TRANSPOSE,
+                    LOAD_DEFAULT,
+                    BLOCK_STORE_WARP_TRANSPOSE,
+                    BLOCK_SCAN_WARP_SCANS,
+                    lookback_delay_policy_from_type<no_delay_constructor_t<220>>,
+                  };
                 default:
                   break;
               }
@@ -2002,37 +2135,45 @@ private:
           switch (value_size)
           {
             case 1:
-              return {192,
-                      7,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<144, 1120>>};
+              return {
+                192,
+                7,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<144, 1120>>,
+              };
             case 2:
-              return {192,
-                      7,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 780>>};
+              return {
+                192,
+                7,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<fixed_delay_constructor_t<364, 780>>,
+              };
             case 4:
-              return {256,
-                      7,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<no_delay_constructor_t<1170>>};
+              return {
+                256,
+                7,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1170>>,
+              };
             case 8:
-              return {128,
-                      15,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<no_delay_constructor_t<1030>>};
+              return {
+                128,
+                15,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1030>>,
+              };
             default:
               break;
           }
@@ -2040,16 +2181,18 @@ private:
 #if _CCCL_HAS_INT128()
         else if (key_size == 16 && (accum_type == type_t::int128 || accum_type == type_t::uint128))
         {
-          switch (accum_size)
+          switch (accum_size) // NOLINT(readability-trivial-switch)
           {
             case 16:
-              return {128,
-                      15,
-                      BLOCK_LOAD_WARP_TRANSPOSE,
-                      LOAD_DEFAULT,
-                      BLOCK_STORE_WARP_TRANSPOSE,
-                      BLOCK_SCAN_WARP_SCANS,
-                      lookback_delay_policy_from_type<no_delay_constructor_t<1160>>};
+              return {
+                128,
+                15,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_STORE_WARP_TRANSPOSE,
+                BLOCK_SCAN_WARP_SCANS,
+                lookback_delay_policy_from_type<no_delay_constructor_t<1160>>,
+              };
             default:
               break;
           }
@@ -2070,14 +2213,16 @@ private:
       max_input_bytes <= 8
         ? 6
         : _CUB::Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 6, combined_input_bytes);
-    return {128,
-            items_per_thread,
-            BLOCK_LOAD_WARP_TRANSPOSE,
-            LOAD_CA,
-            BLOCK_STORE_WARP_TRANSPOSE,
-            BLOCK_SCAN_WARP_SCANS,
-            _CUB::detail::default_reduce_by_key_delay_constructor_policy(
-              accum_size, sizeof(int), accum_is_primitive_or_trivially_copyable, true)};
+    return {
+      128,
+      items_per_thread,
+      BLOCK_LOAD_WARP_TRANSPOSE,
+      LOAD_CA,
+      BLOCK_STORE_WARP_TRANSPOSE,
+      BLOCK_SCAN_WARP_SCANS,
+      _CUB::detail::default_reduce_by_key_delay_constructor_policy(
+        accum_size, sizeof(int), accum_is_primitive_or_trivially_copyable, true),
+    };
   }
 
 public:
@@ -2103,7 +2248,8 @@ struct policy_selector_from_types
       classify_type<KeyT>,
       classify_type<ValueT>,
       classify_type<AccumT>,
-      classify_op<ScanOpT>}(cc);
+      classify_op<ScanOpT>,
+    }(cc);
   }
 };
 

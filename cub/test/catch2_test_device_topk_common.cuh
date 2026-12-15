@@ -163,7 +163,10 @@ struct cluster_tuning_selector
       cluster.bits_per_pass = BitsPerPass;
     }
     return cub::detail::batched_topk::topk_policy{
-      cub::detail::batched_topk::topk_algorithm::cluster, cub::detail::batched_topk::make_baseline_policy(), cluster};
+      cub::detail::batched_topk::topk_algorithm::cluster,
+      cub::detail::batched_topk::make_baseline_policy(),
+      cluster,
+    };
   }
 };
 
@@ -358,14 +361,15 @@ class check_unordered_output_helper
   // Checks whether all results have been written correctly
   void check_bit_flags(const c2h::device_vector<std::uint32_t>& flag_vector) const
   {
-    auto correctness_flags_end = flag_vector.cbegin() + static_cast<std::ptrdiff_t>(num_elements / bits_per_element);
+    const auto correctness_flags_end =
+      flag_vector.cbegin() + static_cast<std::ptrdiff_t>(num_elements / bits_per_element);
     const bool all_correct =
       thrust::equal(flag_vector.cbegin(), correctness_flags_end, cuda::constant_iterator(0xFFFFFFFFU));
 
     if (!all_correct)
     {
       using thrust::placeholders::_1;
-      auto mismatch_it = thrust::find_if_not(flag_vector.cbegin(), correctness_flags_end, _1 == 0xFFFFFFFFU);
+      const auto mismatch_it = thrust::find_if_not(flag_vector.cbegin(), correctness_flags_end, _1 == 0xFFFFFFFFU);
       // Sanity check: if thrust::equals previously "failed", then mismatch_it must not be the end iterator
       REQUIRE(mismatch_it != correctness_flags_end);
       std::uint32_t mismatch_value = *mismatch_it;
@@ -407,8 +411,10 @@ public:
   // index
   cuda::tabulate_output_iterator<set_bit_flag_for_write_op> get_flagging_output_iterator()
   {
-    auto check_op = set_bit_flag_for_write_op{
-      thrust::raw_pointer_cast(element_flags.data()), thrust::raw_pointer_cast(index_flags.data())};
+    const auto check_op = set_bit_flag_for_write_op{
+      thrust::raw_pointer_cast(element_flags.data()),
+      thrust::raw_pointer_cast(index_flags.data()),
+    };
     return cuda::make_tabulate_output_iterator(check_op);
   }
 
@@ -585,7 +591,7 @@ void fixed_size_segmented_sort_keys(
   cuda::std::int64_t segment_size,
   cub::detail::topk::select direction)
 {
-  auto segment_offsets_it =
+  const auto segment_offsets_it =
     cuda::make_strided_iterator(cuda::make_counting_iterator<cuda::std::int64_t>(0), segment_size);
 
   // We materialize the offsets to reduce the number of kernel template specializations

@@ -40,7 +40,7 @@ void test_partition(const Policy& policy, thrust::device_vector<int>& input)
   const auto mid = size / 2;
   thrust::sequence(input.begin(), input.end(), 0);
   { // With matching predicate
-    auto res = cuda::std::stable_partition(policy, input.begin(), input.end(), cuda::__is_even{});
+    const auto res = cuda::std::stable_partition(policy, input.begin(), input.end(), cuda::__is_even{});
     CHECK(res == cuda::std::next(input.begin(), mid));
     CHECK(cuda::std::equal(policy, input.begin(), res, cuda::strided_iterator{cuda::counting_iterator{0}, 2}));
     CHECK(cuda::std::equal(policy, res, input.end(), cuda::strided_iterator{cuda::counting_iterator{1}, 2}));
@@ -48,7 +48,7 @@ void test_partition(const Policy& policy, thrust::device_vector<int>& input)
 
   thrust::sequence(input.begin(), input.end(), 0);
   { // With converting predicate
-    auto res = cuda::std::stable_partition(policy, input.begin(), input.end(), cuda::__is_even{});
+    const auto res = cuda::std::stable_partition(policy, input.begin(), input.end(), cuda::__is_even{});
     CHECK(res == cuda::std::next(input.begin(), mid));
     CHECK(cuda::std::equal(policy, input.begin(), res, cuda::strided_iterator{cuda::counting_iterator{0}, 2}));
     CHECK(cuda::std::equal(policy, res, input.end(), cuda::strided_iterator{cuda::counting_iterator{1}, 2}));

@@ -81,7 +81,7 @@ static bool cuda_malloc_host_reports_memory_type(cudaMemoryType type)
   return status == cudaSuccess && free_status == cudaSuccess && attributes.type == type;
 }
 
-static void ensure_pinned_ptr(void* ptr)
+static void ensure_pinned_ptr(const void* ptr)
 {
   CHECK(ptr != nullptr);
   cudaPointerAttributes attributes{};
@@ -153,7 +153,7 @@ C2H_CCCLRT_TEST_LIST("pinned_memory_resource allocation", "[memory_resource]", T
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 42);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 42);
       }
       catch (std::invalid_argument&)
       {
@@ -168,7 +168,7 @@ C2H_CCCLRT_TEST_LIST("pinned_memory_resource allocation", "[memory_resource]", T
     {
       try
       {
-        [[maybe_unused]] auto* ptr = res.allocate_sync(5, 1337);
+        [[maybe_unused]] const auto* ptr = res.allocate_sync(5, 1337);
       }
       catch (std::invalid_argument&)
       {
@@ -185,7 +185,7 @@ C2H_CCCLRT_TEST_LIST("pinned_memory_resource allocation", "[memory_resource]", T
       {
         try
         {
-          [[maybe_unused]] auto* ptr = res.allocate(stream, 5, 42);
+          [[maybe_unused]] const auto* ptr = res.allocate(stream, 5, 42);
         }
         catch (std::invalid_argument&)
         {
@@ -200,7 +200,7 @@ C2H_CCCLRT_TEST_LIST("pinned_memory_resource allocation", "[memory_resource]", T
       {
         try
         {
-          auto* ptr = res.allocate(stream, 5, 1337);
+          const auto* ptr = res.allocate(stream, 5, 1337);
           (void) ptr;
         }
         catch (std::invalid_argument&)

@@ -198,7 +198,8 @@ __launch_bounds__(
     keys_result,
     items_result,
     compare_op,
-    key1_beg_offsets}();
+    key1_beg_offsets,
+  }();
   vsmem_helper_t::discard_temp_storage(temp_storage);
 }
 

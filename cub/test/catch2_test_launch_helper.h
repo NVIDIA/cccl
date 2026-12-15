@@ -406,10 +406,10 @@ void launch_env(ActionT action, Args... args)
 
   static_assert(!cuda::std::execution::__queryable_with<env_t, cuda::mr::get_memory_resource_t>,
                 "Don't specify memory resource for launch tests.");
-  auto mr         = device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated};
-  auto mr_env     = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
-  auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, stream};
-  auto fixed_env  = cuda::std::execution::env{mr_env, stream_env, env};
+  const auto mr         = device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated};
+  const auto mr_env     = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
+  const auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, stream};
+  const auto fixed_env  = cuda::std::execution::env{mr_env, stream_env, env};
 
   auto fixed_args = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
 
@@ -482,13 +482,13 @@ void launch_env(ActionT action, Args... args)
   auto* const d_deallocated_ptr = d_deallocated.data();
 
   // Host-side stream is unusable in device code, force it to be 0
-  auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{cudaStream_t{}}};
+  const auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{cudaStream_t{}}};
 
   static_assert(!cuda::std::execution::__queryable_with<env_t, cuda::mr::get_memory_resource_t>,
                 "Don't specify memory resource for launch tests.");
-  auto mr        = device_side_memory_resource{d_temp_storage.data(), d_allocated_ptr, d_deallocated_ptr};
-  auto mr_env    = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
-  auto fixed_env = cuda::std::execution::env{mr_env, stream_env, env};
+  const auto mr        = device_side_memory_resource{d_temp_storage.data(), d_allocated_ptr, d_deallocated_ptr};
+  const auto mr_env    = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
+  const auto fixed_env = cuda::std::execution::env{mr_env, stream_env, env};
 
   auto fixed_args = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
 
@@ -552,10 +552,10 @@ void launch_env(ActionT action, Args... args)
                 "Don't specify memory resource for launch tests.");
 
   {
-    auto mr         = throwing_memory_resource{};
-    auto mr_env     = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
-    auto fixed_env  = cuda::std::execution::env{mr_env, env};
-    auto fixed_args = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
+    const auto mr        = throwing_memory_resource{};
+    const auto mr_env    = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
+    const auto fixed_env = cuda::std::execution::env{mr_env, env};
+    auto fixed_args      = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
 
     cuda::std::apply(
       [action](auto... inner_args) {
@@ -564,13 +564,13 @@ void launch_env(ActionT action, Args... args)
       fixed_args);
   }
 
-  auto mr         = device_memory_resource{stream, &bytes_allocated, &bytes_deallocated};
-  auto mr_env     = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
-  auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{stream}};
-  auto fixed_env  = cuda::std::execution::env{mr_env, stream_env, env};
+  const auto mr         = device_memory_resource{stream, &bytes_allocated, &bytes_deallocated};
+  const auto mr_env     = cuda::std::execution::prop{cuda::mr::get_memory_resource_t{}, mr};
+  const auto stream_env = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+  const auto fixed_env  = cuda::std::execution::env{mr_env, stream_env, env};
 
-  auto fixed_args = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
-  auto kernels    = cuda::std::execution::__query_or(env, get_allowed_kernels_t{}, cuda::std::span<void*>{});
+  auto fixed_args    = replace_back(cuda::std::make_index_sequence<env_idx>{}, tuple, fixed_env);
+  const auto kernels = cuda::std::execution::__query_or(env, get_allowed_kernels_t{}, cuda::std::span<void*>{});
 
   cuda::std::apply(
     [stream, kernels, action](auto... inner_args) {

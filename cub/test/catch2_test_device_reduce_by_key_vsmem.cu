@@ -58,7 +58,7 @@ CUB_TEST("Device reduce-by-key works with huge keys", "[by_key][reduce][device]"
   auto d_values_it = thrust::raw_pointer_cast(in_values.data());
 
   // Binary reduction operator
-  auto reduction_op = op_t{};
+  const auto reduction_op = op_t{};
 
   // Prepare verification data
   using accum_t = cuda::std::__accumulator_t<op_t, value_t, output_t>;

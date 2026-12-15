@@ -119,7 +119,11 @@ __reshape_vectorized(const __raw_tensor<_ExtentT, _StrideT, _Tp, _MaxRank>& __te
 
   const auto __data = reinterpret_cast<__vector_t*>(__tensor.__data);
   __raw_tensor<_ExtentT, _StrideT, __vector_t, _MaxRank> __result{
-    __data, __tensor.__rank, __tensor.__extents, __tensor.__strides};
+    __data,
+    __tensor.__rank,
+    __tensor.__extents,
+    __tensor.__strides,
+  };
   __result.__extents[0] /= __elems_per_vector;
 
   for (__rank_t __i = 1; __i < __result.__rank; ++__i)

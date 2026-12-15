@@ -85,7 +85,7 @@ TEMPLATE_TEST_CASE_METHOD(test_fixture, "shared_resource", "[container][resource
       ++expected.object_count;
       CHECK(this->counts == expected);
 
-      auto mr2 = mr;
+      const auto mr2 = mr;
       CHECK(this->counts == expected);
       CHECK(mr == mr2); // pointers compare equal, no call to TestResource::operator==
       CHECK(this->counts == expected);
@@ -95,7 +95,7 @@ TEMPLATE_TEST_CASE_METHOD(test_fixture, "shared_resource", "[container][resource
       CHECK(mr == mr3); // pointers compare equal, no call to TestResource::operator==
       CHECK(this->counts == expected);
 
-      auto mr4 = std::move(mr);
+      const auto mr4 = std::move(mr);
       CHECK(this->counts == expected);
       CHECK(mr2 == mr4); // pointers compare equal, no call to TestResource::operator==
       CHECK(this->counts == expected);
@@ -217,7 +217,10 @@ TEMPLATE_TEST_CASE_METHOD(test_fixture, "shared_resource", "[container][resource
       this->bytes(42 * sizeof(int));
       const cuda::stream stream{cuda::device_ref{0}};
       cuda::__uninitialized_async_buffer<int, ::cuda::mr::host_accessible> buffer{
-        cuda::mr::shared_resource<TestResource>(cuda::std::in_place_type<TestResource>, 42, this), stream, 42};
+        cuda::mr::shared_resource<TestResource>(cuda::std::in_place_type<TestResource>, 42, this),
+        stream,
+        42,
+      };
       ++expected.object_count;
       ++expected.allocate_async_count;
       CHECK(this->counts == expected);

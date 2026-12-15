@@ -113,7 +113,7 @@ CUB_TEST_CASE("Device partition three-way works with default environment", "[par
   const less_than_t<int> small_selector{7};
   const greater_than_t<int> large_selector{50};
 
-  auto error = cub::DevicePartition::If(
+  const auto error = cub::DevicePartition::If(
     d_in.begin(),
     d_small_out.begin(),
     d_large_out.begin(),
@@ -155,7 +155,7 @@ CUB_TEST("Device partition uses environment", "[partition][device]", CUB_SMALL)
     == cub::DevicePartition::If(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
 
@@ -190,7 +190,7 @@ CUB_TEST("Device partition flagged uses environment", "[partition][device]", CUB
       d_num_selected.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_partition_flagged(d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), num_items, env);
 
@@ -228,7 +228,7 @@ CUB_TEST("Device partition three-way uses environment", "[partition][device]", C
       small_selector,
       large_selector));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_partition_if(
     d_in.begin(),
@@ -272,8 +272,8 @@ CUB_TEST_CASE("Device partition uses custom stream", "[partition][device]", CUB_
     == cub::DevicePartition::If(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
 
@@ -303,13 +303,17 @@ struct partition_policy_selector
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::PartitionPolicy
   {
-    return {cub::PartitionAlgorithm::lookback,
-            {static_cast<int>(BlockThreads),
-             10,
-             cub::BLOCK_LOAD_DIRECT,
-             cub::LOAD_DEFAULT,
-             cub::BLOCK_SCAN_WARP_SCANS,
-             cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450}}};
+    return {
+      cub::PartitionAlgorithm::lookback,
+      {
+        static_cast<int>(BlockThreads),
+        10,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450},
+      },
+    };
   }
 };
 
@@ -318,13 +322,17 @@ struct three_way_partition_policy_selector
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ThreeWayPartitionPolicy
   {
-    return {cub::ThreeWayPartitionAlgorithm::lookback,
-            {static_cast<int>(BlockThreads),
-             10,
-             cub::BLOCK_LOAD_DIRECT,
-             cub::LOAD_DEFAULT,
-             cub::BLOCK_SCAN_WARP_SCANS,
-             cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450}}};
+    return {
+      cub::ThreeWayPartitionAlgorithm::lookback,
+      {
+        static_cast<int>(BlockThreads),
+        10,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450},
+      },
+    };
   }
 };
 
@@ -363,7 +371,7 @@ CUB_TEST("DevicePartition::If can be tuned", "[partition][device]", CUB_SMALL, b
 
   const block_size_extracting_op<less_than_5_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(partition_policy_selector<target_block_size>{});
+  const auto env = cuda::execution::tune(partition_policy_selector<target_block_size>{});
 
   device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, env);
   REQUIRE(d_num_selected[0] == 4);
@@ -380,7 +388,7 @@ CUB_TEST("DevicePartition::Flagged can be tuned", "[partition][device]", CUB_SMA
 
   const block_size_extracting_constant_iterator flags_begin(1, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(partition_policy_selector<target_block_size>{});
+  const auto env = cuda::execution::tune(partition_policy_selector<target_block_size>{});
 
   device_partition_flagged(d_in.begin(), flags_begin, d_out.begin(), d_num_selected.begin(), 8, env);
   REQUIRE(d_num_selected[0] == 8);
@@ -397,7 +405,7 @@ CUB_TEST_CASE("DevicePartition::If tuning can be modified", "[partition][device]
 
   const block_size_extracting_op<less_than_5_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(partition_policy_transformer<target_block_size>{});
+  const auto env = cuda::execution::tune(partition_policy_transformer<target_block_size>{});
 
   {
     device_partition_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, stdexec::env<>{});
@@ -432,7 +440,7 @@ CUB_TEST("DevicePartition::If three-way can be tuned", "[partition][device]", CU
   const block_size_extracting_op<less_than_7_t> small_selector{thrust::raw_pointer_cast(d_block_size.data())};
   const greater_than_t<int> large_selector{50};
 
-  auto env = cuda::execution::tune(three_way_partition_policy_selector<target_block_size>{});
+  const auto env = cuda::execution::tune(three_way_partition_policy_selector<target_block_size>{});
 
   device_partition_if(
     d_in.begin(),
@@ -462,7 +470,7 @@ CUB_TEST_CASE("DevicePartition::If three-way tuning can be modified", "[partitio
   const block_size_extracting_op<less_than_7_t> small_selector{thrust::raw_pointer_cast(d_block_size.data())};
   const greater_than_t<int> large_selector{50};
 
-  auto env = cuda::execution::tune(three_way_partition_policy_transformer<target_block_size>{});
+  const auto env = cuda::execution::tune(three_way_partition_policy_transformer<target_block_size>{});
 
   {
     device_partition_if(

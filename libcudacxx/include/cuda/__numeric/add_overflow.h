@@ -59,8 +59,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr overflow_result<_Tp> __add_overflow_generic_impl(_Tp __lhs, _Tp __rhs) noexcept
 {
-  using _Up  = ::cuda::std::make_unsigned_t<_Tp>;
-  auto __sum = static_cast<_Tp>(static_cast<_Up>(__lhs) + static_cast<_Up>(__rhs));
+  using _Up        = ::cuda::std::make_unsigned_t<_Tp>;
+  const auto __sum = static_cast<_Tp>(static_cast<_Up>(__lhs) + static_cast<_Up>(__rhs));
   if constexpr (::cuda::std::is_signed_v<_Tp>)
   {
     return {__sum, (__sum < __lhs) == (__rhs >= _Tp{0})};

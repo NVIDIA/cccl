@@ -99,7 +99,7 @@ CUB_TEST("Device bulk works with temporary storage", "[bulk][device]", CUB_SMALL
   d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
 
   // 3) Perform bulk operation
-  auto result = cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, vec.size(), op);
+  const auto result = cub::DeviceFor::Bulk(d_temp_storage, temp_storage_bytes, vec.size(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "Bulk operation failed with error code: " << result << '\n';
@@ -118,7 +118,7 @@ CUB_TEST("Device bulk works without temporary storage", "[bulk][device]", CUB_SM
   c2h::device_vector<int> vec = {1, 2, 3, 4};
   const square_t op{thrust::raw_pointer_cast(vec.data())};
 
-  auto result = cub::DeviceFor::Bulk(vec.size(), op);
+  const auto result = cub::DeviceFor::Bulk(vec.size(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "Bulk operation failed with error code: " << result << '\n';
@@ -168,7 +168,7 @@ CUB_TEST("Device for each n works without temporary storage", "[for_each][device
   c2h::device_vector<int> vec = {1, 2, 3, 4};
   const square_ref_t op{};
 
-  auto result = cub::DeviceFor::ForEachN(vec.begin(), vec.size(), op);
+  const auto result = cub::DeviceFor::ForEachN(vec.begin(), vec.size(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "ForEachN operation failed with error code: " << result << '\n';
@@ -187,10 +187,10 @@ CUB_TEST("Device for each n works with a tabulate output iterator in a thrust zi
   c2h::device_vector<int> input = {1, 2, 3, 4};
   c2h::device_vector<int> output(input.size());
 
-  auto output_it = cuda::tabulate_output_iterator{tabulate_output_op<decltype(output.begin())>{output.begin()}};
-  auto zipped_it = thrust::make_zip_iterator(input.begin(), output_it);
+  const auto output_it = cuda::tabulate_output_iterator{tabulate_output_op<decltype(output.begin())>{output.begin()}};
+  const auto zipped_it = thrust::make_zip_iterator(input.begin(), output_it);
 
-  auto result = cub::DeviceFor::ForEachN(zipped_it, input.size(), assign_zip_value_t{});
+  const auto result = cub::DeviceFor::ForEachN(zipped_it, input.size(), assign_zip_value_t{});
   if (result != cudaSuccess)
   {
     std::cerr << "ForEachN operation failed with error code: " << result << '\n';
@@ -206,10 +206,10 @@ CUB_TEST("Device for each n works with a tabulate output iterator in a cuda zip 
   c2h::device_vector<int> input = {1, 2, 3, 4};
   c2h::device_vector<int> output(input.size());
 
-  auto output_it = cuda::tabulate_output_iterator{tabulate_output_op<decltype(output.begin())>{output.begin()}};
-  auto zipped_it = cuda::make_zip_iterator(input.begin(), output_it);
+  const auto output_it = cuda::tabulate_output_iterator{tabulate_output_op<decltype(output.begin())>{output.begin()}};
+  const auto zipped_it = cuda::make_zip_iterator(input.begin(), output_it);
 
-  auto result = cub::DeviceFor::ForEachN(zipped_it, input.size(), assign_zip_value_t{});
+  const auto result = cub::DeviceFor::ForEachN(zipped_it, input.size(), assign_zip_value_t{});
   if (result != cudaSuccess)
   {
     std::cerr << "ForEachN operation failed with error code: " << result << '\n';
@@ -256,7 +256,7 @@ CUB_TEST("Device for each works without temporary storage", "[for_each][device]"
   c2h::device_vector<int> vec = {1, 2, 3, 4};
   const square_ref_t op{};
 
-  auto result = cub::DeviceFor::ForEach(vec.begin(), vec.end(), op);
+  const auto result = cub::DeviceFor::ForEach(vec.begin(), vec.end(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "ForEach operation failed with error code: " << result << '\n';
@@ -308,7 +308,7 @@ CUB_TEST("Device for each n copy works without temporary storage", "[for_each][d
   c2h::device_vector<int> count(1);
   const odd_count_t op{thrust::raw_pointer_cast(count.data())};
 
-  auto result = cub::DeviceFor::ForEachCopyN(vec.begin(), vec.size(), op);
+  const auto result = cub::DeviceFor::ForEachCopyN(vec.begin(), vec.size(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "ForEachCopyN operation failed with error code: " << result << '\n';
@@ -360,7 +360,7 @@ CUB_TEST("Device for each copy works without temporary storage", "[for_each][dev
   c2h::device_vector<int> count(1);
   const odd_count_t op{thrust::raw_pointer_cast(count.data())};
 
-  auto result = cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op);
+  const auto result = cub::DeviceFor::ForEachCopy(vec.begin(), vec.end(), op);
   if (result != cudaSuccess)
   {
     std::cerr << "ForEachCopy operation failed with error code: " << result << '\n';
@@ -457,7 +457,7 @@ CUB_TEST("DeviceFor::ForEachInLayout two-phase size-query is unambiguous", "[for
   void* d_temp_storage      = nullptr;
   size_t temp_storage_bytes = 0;
   using extents_type        = cuda::std::extents<int, 0>;
-  auto mapping              = cuda::std::layout_right::mapping<extents_type>{};
+  const auto mapping        = cuda::std::layout_right::mapping<extents_type>{};
 
   REQUIRE(
     cudaSuccess == cub::DeviceFor::ForEachInLayout(d_temp_storage, temp_storage_bytes, mapping, noop_extents_t{}));

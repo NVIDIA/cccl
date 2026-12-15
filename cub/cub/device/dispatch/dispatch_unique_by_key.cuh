@@ -474,7 +474,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect::UniqueByKey
       num_items,
       stream,
       kernel_source,
-      launcher_factory};
+      launcher_factory,
+    };
 
     return CubDebug(max_policy.Invoke(ptx_version, dispatch));
   }

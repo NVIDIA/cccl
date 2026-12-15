@@ -54,7 +54,7 @@ CUB_TEST_CASE("Device LowerBoundSortedValues works with default environment", "[
   auto d_values = c2h::device_vector<int>{0, 3, 4, 7};
   auto d_output = c2h::device_vector<int>(4);
 
-  auto error = cub::DeviceFind::LowerBoundSortedValues(
+  const auto error = cub::DeviceFind::LowerBoundSortedValues(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -73,7 +73,7 @@ CUB_TEST_CASE("Device UpperBoundSortedValues works with default environment", "[
   auto d_values = c2h::device_vector<int>{0, 3, 4, 7};
   auto d_output = c2h::device_vector<int>(4);
 
-  auto error = cub::DeviceFind::UpperBoundSortedValues(
+  const auto error = cub::DeviceFind::UpperBoundSortedValues(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -107,7 +107,7 @@ CUB_TEST("Device LowerBoundSortedValues uses environment", "[find][device][binar
       d_output.begin(),
       cuda::std::less{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_lower_bound_sorted_values(
     d_range.begin(),
@@ -141,7 +141,7 @@ CUB_TEST("Device UpperBoundSortedValues uses environment", "[find][device][binar
       d_output.begin(),
       cuda::std::less{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_upper_bound_sorted_values(
     d_range.begin(),

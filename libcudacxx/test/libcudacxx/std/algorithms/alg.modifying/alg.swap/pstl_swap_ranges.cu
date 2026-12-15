@@ -44,7 +44,7 @@ void test_swap_ranges(const Policy& policy, c2h::device_vector<T>& input1, c2h::
     cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{1337}, -1}, cast_to<T>{}};
   const auto expected_second = cuda::transform_iterator{cuda::counting_iterator{42}, cast_to<T>{}};
   { // With contiguous iterator
-    auto res = cuda::std::swap_ranges(policy, input1.begin(), input1.end(), input2.begin());
+    const auto res = cuda::std::swap_ranges(policy, input1.begin(), input1.end(), input2.begin());
     CHECK(res == input2.end());
     CHECK(cuda::std::equal(policy, input1.begin(), input1.end(), expected_first));
     CHECK(cuda::std::equal(policy, input2.begin(), input2.end(), expected_second));
@@ -52,7 +52,7 @@ void test_swap_ranges(const Policy& policy, c2h::device_vector<T>& input1, c2h::
 
   T* raw_pointer1 = thrust::raw_pointer_cast(input1.data());
   { // With random access iterator
-    auto res = cuda::std::swap_ranges(
+    const auto res = cuda::std::swap_ranges(
       policy, random_access_iterator{raw_pointer1}, random_access_iterator{raw_pointer1 + size}, input2.begin());
     CHECK(res == input2.end());
     CHECK(cuda::std::equal(policy, input1.begin(), input1.end(), expected_second));
@@ -61,14 +61,14 @@ void test_swap_ranges(const Policy& policy, c2h::device_vector<T>& input1, c2h::
 
   T* raw_pointer2 = thrust::raw_pointer_cast(input2.data());
   { // With random access iterator
-    auto res = cuda::std::swap_ranges(policy, input1.begin(), input1.end(), random_access_iterator{raw_pointer2});
+    const auto res = cuda::std::swap_ranges(policy, input1.begin(), input1.end(), random_access_iterator{raw_pointer2});
     CHECK(res == random_access_iterator{raw_pointer2 + size});
     CHECK(cuda::std::equal(policy, input1.begin(), input1.end(), expected_first));
     CHECK(cuda::std::equal(policy, input2.begin(), input2.end(), expected_second));
   }
 
   { // With iterator that specializes iter_move
-    auto res = cuda::std::swap_ranges(
+    const auto res = cuda::std::swap_ranges(
       policy,
       cuda::std::reverse_iterator{input1.end()},
       cuda::std::reverse_iterator{input1.begin()},

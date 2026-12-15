@@ -271,7 +271,7 @@ private:
       detail::segmented_reduce::generate_idx_value<InputIteratorT, output_value_t>(d_in, segment_size));
 
     constexpr bool is_min = ::cuda::std::is_same_v<ReductionOpT, cub::detail::arg_min>;
-    auto sentinel         = is_min ? (::cuda::std::numeric_limits<input_value_t>::max)()
+    const auto sentinel   = is_min ? (::cuda::std::numeric_limits<input_value_t>::max)()
                                    : ::cuda::std::numeric_limits<input_value_t>::lowest();
     const init_value_t initial_value{accum_t(1, sentinel)};
 

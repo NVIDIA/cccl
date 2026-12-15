@@ -864,7 +864,7 @@ struct AgentRle
         lengths_and_offsets[ITEM].value = lengths_and_num_runs2[ITEM].value;
         lengths_and_offsets[ITEM].key   = tile_offset + (threadIdx.x * ITEMS_PER_THREAD) + ITEM;
         thread_num_runs_exclusive_in_warp[ITEM] =
-          (lengths_and_num_runs[ITEM].key) ? lengths_and_num_runs2[ITEM].key : // keep
+          lengths_and_num_runs[ITEM].key ? lengths_and_num_runs2[ITEM].key : // keep
             WARP_THREADS * ITEMS_PER_THREAD; // discard
       }
 
@@ -984,7 +984,7 @@ struct AgentRle
         lengths_and_offsets[ITEM].value = lengths_and_num_runs2[ITEM].value;
         lengths_and_offsets[ITEM].key   = tile_offset + (threadIdx.x * ITEMS_PER_THREAD) + ITEM;
         thread_num_runs_exclusive_in_warp[ITEM] =
-          (lengths_and_num_runs[ITEM].key) ? lengths_and_num_runs2[ITEM].key : // keep
+          lengths_and_num_runs[ITEM].key ? lengths_and_num_runs2[ITEM].key : // keep
             WARP_THREADS * ITEMS_PER_THREAD; // discard
       }
 
@@ -1046,7 +1046,7 @@ struct AgentRle
         if constexpr (is_streaming_invocation)
         {
           // Add the number of unique items in this partition to the global aggregate
-          auto total_uniques = streaming_context.add_num_uniques(running_total.key);
+          const auto total_uniques = streaming_context.add_num_uniques(running_total.key);
 
           // If this is the last partition, write out the number of unique items
           if (streaming_context.last_partition)

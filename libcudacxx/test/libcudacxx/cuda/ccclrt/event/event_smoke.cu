@@ -37,7 +37,7 @@ void test_event_uses_explicit_device_when_current_device_differs()
   const cuda::stream explicit_device_stream{explicit_device};
   REQUIRE(explicit_device_stream.device() == explicit_device);
 
-  Event ev = [&]() {
+  Event ev = [&] {
     const cuda::__ensure_current_context guard(current_device);
     return Event(explicit_device);
   }();
@@ -156,7 +156,7 @@ C2H_CCCLRT_TEST("can wait on an event from another device", "[event][multi_gpu]"
   cuda::atomic<int> gate = 0;
   bool waiter_ran        = false;
 
-  cuda::host_launch(event_stream, [&gate]() {
+  cuda::host_launch(event_stream, [&gate] {
     while (gate != 1)
     {
     }
@@ -166,7 +166,7 @@ C2H_CCCLRT_TEST("can wait on an event from another device", "[event][multi_gpu]"
   {
     const cuda::__ensure_current_context guard(event_device);
     waiter_stream.wait(ev);
-    cuda::host_launch(waiter_stream, [&waiter_ran]() {
+    cuda::host_launch(waiter_stream, [&waiter_ran] {
       waiter_ran = true;
     });
   }
@@ -203,7 +203,7 @@ C2H_CCCLRT_TEST("can take the difference of two timed_event objects", "[event]")
   end.sync();
   REQUIRE(end.is_done());
   REQUIRE(*i == 42);
-  auto elapsed = end - start;
+  auto elapsed = end - start; // NOLINT(misc-const-correctness)
   REQUIRE(elapsed.count() >= 0);
   STATIC_REQUIRE(::cuda::std::is_same_v<decltype(elapsed), ::cuda::std::chrono::nanoseconds>);
   stream.sync();

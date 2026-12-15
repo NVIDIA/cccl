@@ -538,7 +538,7 @@ struct AgentMerge
     //
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     [[maybe_unused]] ::cuda::__uninitialized<ValueT[ITEMS_PER_THREAD]> items_storage;
-    [[maybe_unused]] auto& items_local = items_storage.alias();
+    [[maybe_unused]] auto& items_local = items_storage.alias(); // NOLINT(misc-const-correctness)
     if constexpr (!KEYS_ONLY)
     {
       if (ping)

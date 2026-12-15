@@ -122,7 +122,7 @@ struct managed_memory_pool : managed_memory_pool_ref
   //! @param __properties Optional, additional properties of the pool to be
   //! created.
   _CCCL_HOST_API managed_memory_pool(memory_pool_properties __properties = {})
-      : managed_memory_pool_ref(__create_cuda_mempool(
+      : managed_memory_pool_ref(::cuda::__create_cuda_mempool(
           __properties, ::CUmemLocation{::CU_MEM_LOCATION_TYPE_NONE, 0}, ::CU_MEM_ALLOCATION_TYPE_MANAGED))
   {}
 

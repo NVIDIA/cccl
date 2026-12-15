@@ -30,7 +30,7 @@ template <const auto& Attr, ::cudaDeviceAttr ExpectedAttr, class ExpectedResult>
   STATIC_REQUIRE(Attr == ExpectedAttr);
   STATIC_REQUIRE(::cuda::std::is_same_v<cuda::device_attribute_result_t<Attr>, ExpectedResult>);
 
-  auto result = dev0.attribute(Attr);
+  auto result = dev0.attribute(Attr); // NOLINT(readability-redundant-parentheses, misc-const-correctness)
   STATIC_REQUIRE(::cuda::std::is_same_v<decltype(result), ExpectedResult>);
   REQUIRE(result == dev0.attribute<ExpectedAttr>());
   REQUIRE(result == Attr(dev0));
@@ -220,7 +220,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
       STATIC_REQUIRE(::cudaComputeModeProhibited == attributes::compute_mode.prohibited_mode);
       STATIC_REQUIRE(::cudaComputeModeExclusiveProcess == attributes::compute_mode.exclusive_process_mode);
 
-      auto mode = device_ref(0).attribute(attributes::compute_mode);
+      const auto mode = device_ref(0).attribute(attributes::compute_mode);
       REQUIRE((mode == attributes::compute_mode.default_mode || //
                mode == attributes::compute_mode.prohibited_mode || //
                mode == attributes::compute_mode.exclusive_process_mode));
@@ -237,7 +237,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
       constexpr int all_flush_writes_options =
         attributes::gpu_direct_rdma_flush_writes_options.none | attributes::gpu_direct_rdma_flush_writes_options.host
         | attributes::gpu_direct_rdma_flush_writes_options.mem_ops;
-      auto options = device_ref(0).attribute(attributes::gpu_direct_rdma_flush_writes_options);
+      const auto options = device_ref(0).attribute(attributes::gpu_direct_rdma_flush_writes_options);
       REQUIRE(static_cast<unsigned>(options) <= static_cast<unsigned>(all_flush_writes_options));
     }
 
@@ -248,7 +248,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
       STATIC_REQUIRE(
         ::cudaGPUDirectRDMAWritesOrderingAllDevices == attributes::gpu_direct_rdma_writes_ordering.all_devices);
 
-      auto ordering = device_ref(0).attribute(attributes::gpu_direct_rdma_writes_ordering);
+      const auto ordering = device_ref(0).attribute(attributes::gpu_direct_rdma_writes_ordering);
       REQUIRE((ordering == attributes::gpu_direct_rdma_writes_ordering.none || //
                ordering == attributes::gpu_direct_rdma_writes_ordering.owner || //
                ordering == attributes::gpu_direct_rdma_writes_ordering.all_devices));
@@ -274,7 +274,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
         | attributes::memory_pool_supported_handle_types.win32
         | attributes::memory_pool_supported_handle_types.win32_kmt
         | attributes::memory_pool_supported_handle_types.fabric;
-      auto handle_types = device_ref(0).attribute(attributes::memory_pool_supported_handle_types);
+      const auto handle_types = device_ref(0).attribute(attributes::memory_pool_supported_handle_types);
       REQUIRE(static_cast<int>(handle_types) <= static_cast<int>(all_handle_types));
     }
 
@@ -284,7 +284,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
       STATIC_REQUIRE(::cudaDeviceNumaConfigNone == attributes::numa_config.none);
       STATIC_REQUIRE(::cudaDeviceNumaConfigNumaNode == attributes::numa_config.numa_node);
 
-      auto config = device_ref(0).attribute(attributes::numa_config);
+      const auto config = device_ref(0).attribute(attributes::numa_config);
       REQUIRE((config == attributes::numa_config.none || //
                config == attributes::numa_config.numa_node));
     }
@@ -300,7 +300,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
 
     SECTION("Total global memory")
     {
-      auto total_mem = device_ref(0).attribute(attributes::total_global_memory);
+      auto total_mem = device_ref(0).attribute(attributes::total_global_memory); // NOLINT(misc-const-correctness)
       STATIC_REQUIRE(::cuda::std::is_same_v<decltype(total_mem), cuda::std::size_t>);
       REQUIRE(total_mem > 0);
     }
@@ -343,8 +343,8 @@ C2H_CCCLRT_TEST("global devices vector", "[device]")
     REQUIRE(cuda::devices.size() - 1 == static_cast<std::size_t>(std::prev(cuda::devices.end())->get()));
     REQUIRE(cuda::devices.size() - 1 == static_cast<std::size_t>(cuda::devices.end()[-1].get()));
 
-    auto peers = cuda::devices[0].peers();
-    for (auto peer : peers)
+    const auto peers = cuda::devices[0].peers();
+    for (const auto peer : peers)
     {
       REQUIRE(cuda::devices[0].has_peer_access_to(peer));
       REQUIRE(peer.has_peer_access_to(cuda::devices[0]));

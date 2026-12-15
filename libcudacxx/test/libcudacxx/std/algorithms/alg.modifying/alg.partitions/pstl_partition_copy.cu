@@ -42,7 +42,7 @@ void test_partition_copy(const Policy& policy,
                          c2h::device_vector<T>& output_false)
 {
   { // Empty does not access anything
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       static_cast<T*>(nullptr),
       static_cast<T*>(nullptr),
@@ -53,13 +53,15 @@ void test_partition_copy(const Policy& policy,
     CHECK(res.second == nullptr);
   }
 
-  auto expected_true  = cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{0}, 2}, cast_to<T>{}};
-  auto expected_false = cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{1}, 2}, cast_to<T>{}};
+  const auto expected_true =
+    cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{0}, 2}, cast_to<T>{}};
+  const auto expected_false =
+    cuda::transform_iterator{cuda::strided_iterator{cuda::counting_iterator{1}, 2}, cast_to<T>{}};
 
   cuda::std::fill(policy, output_true.begin(), output_true.end(), static_cast<T>(-1));
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   { // contiguous iterators
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy, input.begin(), input.end(), output_true.begin(), output_false.begin(), cuda::__is_even{});
     CHECK(res == cuda::std::pair{output_true.end(), output_false.end()});
     CHECK(cuda::std::equal(policy, output_true.begin(), output_true.end(), expected_true));
@@ -70,7 +72,7 @@ void test_partition_copy(const Policy& policy,
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   const T* raw_in = thrust::raw_pointer_cast(input.data());
   { // random access input
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       random_access_iterator{raw_in},
       random_access_iterator{raw_in + size},
@@ -87,7 +89,7 @@ void test_partition_copy(const Policy& policy,
   T* raw_true  = thrust::raw_pointer_cast(output_true.data());
   T* raw_false = thrust::raw_pointer_cast(output_false.data());
   { // random access outputs
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       input.begin(),
       input.end(),
@@ -104,7 +106,7 @@ void test_partition_copy(const Policy& policy,
   cuda::std::fill(policy, output_true.begin(), output_true.end(), static_cast<T>(-1));
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   { // counting_iterator input
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       cuda::counting_iterator<T>{static_cast<T>(0)},
       cuda::counting_iterator<T>{static_cast<T>(size)},
@@ -119,7 +121,7 @@ void test_partition_copy(const Policy& policy,
   cuda::std::fill(policy, output_true.begin(), output_true.end(), static_cast<T>(-1));
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   { // converting input iterators
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       cuda::counting_iterator<short>{0},
       cuda::counting_iterator<short>{static_cast<short>(size)},
@@ -134,7 +136,7 @@ void test_partition_copy(const Policy& policy,
   cuda::std::fill(policy, output_true.begin(), output_true.end(), static_cast<T>(-1));
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   { // contiguous input, converting predicate
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy, input.begin(), input.end(), output_true.begin(), output_false.begin(), cuda::__is_even{});
     CHECK(res == cuda::std::pair{output_true.end(), output_false.end()});
     CHECK(cuda::std::equal(policy, output_true.begin(), output_true.end(), expected_true));
@@ -144,7 +146,7 @@ void test_partition_copy(const Policy& policy,
   cuda::std::fill(policy, output_true.begin(), output_true.end(), static_cast<T>(-1));
   cuda::std::fill(policy, output_false.begin(), output_false.end(), static_cast<T>(-1));
   { // short iterators, converting predicate
-    auto res = cuda::std::partition_copy(
+    const auto res = cuda::std::partition_copy(
       policy,
       cuda::counting_iterator<short>{0},
       cuda::counting_iterator<short>{static_cast<short>(size)},

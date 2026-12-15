@@ -284,7 +284,10 @@ struct __transposed_layout<layout_stride>
     return __return_mapping_type{
       ::cuda::std::linalg::__detail::__transpose_extents(__orig_map.extents()),
       array<typename __extents_type::index_type, _OriginalExtents::rank() /* __orig_map.rank() */>{
-        __orig_map.stride(1), __orig_map.stride(0)}};
+        __orig_map.stride(1),
+        __orig_map.stride(0),
+      },
+    };
   }
 };
 
@@ -314,7 +317,10 @@ template <class _ElementType, class _Extents, class _Layout, class _Accessor>
   auto __accessor =
     ::cuda::std::linalg::__detail::__transposed_element_accessor<_ElementType, _Accessor>::__accessor(__a.accessor());
   return mdspan<__element_type, typename decltype(__mapping)::extents_type, __layout_type, __accessor_type>{
-    __a.data_handle(), __mapping, __accessor};
+    __a.data_handle(),
+    __mapping,
+    __accessor,
+  };
 }
 } // end namespace linalg
 

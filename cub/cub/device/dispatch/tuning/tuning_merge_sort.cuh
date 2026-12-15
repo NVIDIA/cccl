@@ -161,7 +161,8 @@ struct policy_selector
       _CUB::detail::nominal_4B_items_to_items(17, key_size),
       BLOCK_LOAD_WARP_TRANSPOSE,
       LOAD_DEFAULT,
-      BLOCK_STORE_WARP_TRANSPOSE};
+      BLOCK_STORE_WARP_TRANSPOSE,
+    };
   }
 };
 
@@ -188,7 +189,12 @@ struct policy_selector_from_hub
     using ap = typename PolicyHub::MaxPolicy::ActivePolicy;
     using mp = typename ap::MergeSortPolicy;
     return MergeSortPolicy{
-      mp::BLOCK_THREADS, mp::ITEMS_PER_THREAD, mp::LOAD_ALGORITHM, mp::LOAD_MODIFIER, mp::STORE_ALGORITHM};
+      mp::BLOCK_THREADS,
+      mp::ITEMS_PER_THREAD,
+      mp::LOAD_ALGORITHM,
+      mp::LOAD_MODIFIER,
+      mp::STORE_ALGORITHM,
+    };
   }
 };
 } // namespace detail::merge_sort

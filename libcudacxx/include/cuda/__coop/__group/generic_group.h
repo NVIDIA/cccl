@@ -90,9 +90,11 @@ public:
   _CCCL_DEVICE_API explicit generic_group(
     const _Unit& __unit, const _ParentGroup& __parent, _Mapping&& __mapping, _Synchronizer&& __synchronizer)
       : __mapping_result_{
-          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
+          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping)),
+        }
       , __synchronizer_instance_{
-          ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result_)}
+          ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result_),
+        }
   {}
 
   _CCCL_TEMPLATE(class _ParentUnit, class _ParentMappingResult, class _Mapping, class _Synchronizer)
@@ -112,9 +114,11 @@ public:
     _Mapping&& __mapping,
     _Synchronizer&& __synchronizer)
       : __mapping_result_{
-          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
+          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping)),
+        }
       , __synchronizer_instance_{
-          ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result_)}
+          ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result_),
+        }
   {}
 
   // Internal constructor for make_group(non_exhaustive_t, ...).

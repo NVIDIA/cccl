@@ -128,9 +128,20 @@ struct policy_selector
     return SegmentedReducePolicy{
       rp,
       SegmentedReduceWarpReducePolicy{
-        rp.threads_per_block, medium_threads_per_warp, rp.items_per_thread, rp.vec_size, rp.load_modifier},
+        rp.threads_per_block,
+        medium_threads_per_warp,
+        rp.items_per_thread,
+        rp.vec_size,
+        rp.load_modifier,
+      },
       SegmentedReduceWarpReducePolicy{
-        rp.threads_per_block, small_threads_per_warp, rp.items_per_thread, rp.vec_size, rp.load_modifier}};
+        rp.threads_per_block,
+        small_threads_per_warp,
+        rp.items_per_thread,
+        rp.vec_size,
+        rp.load_modifier,
+      },
+    };
   }
 };
 

@@ -780,7 +780,11 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun), this->__union_.__val_};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+        this->__union_.__val_,
+      };
     }
     return expected<_Res, _Err>{unexpect, this->__union_.__unex_};
   }
@@ -819,7 +823,11 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun), this->__union_.__val_};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+        this->__union_.__val_,
+      };
     }
     return expected<_Res, _Err>{unexpect, this->__union_.__unex_};
   }
@@ -861,7 +869,8 @@ public:
         __expected_construct_from_invoke_tag{},
         in_place_t{},
         ::cuda::std::forward<_Fun>(__fun),
-        ::cuda::std::move(this->__union_.__val_)};
+        ::cuda::std::move(this->__union_.__val_),
+      };
     }
     return expected<_Res, _Err>{unexpect, ::cuda::std::move(this->__union_.__unex_)};
   }
@@ -903,7 +912,8 @@ public:
         __expected_construct_from_invoke_tag{},
         in_place_t{},
         ::cuda::std::forward<_Fun>(__fun),
-        ::cuda::std::move(this->__union_.__val_)};
+        ::cuda::std::move(this->__union_.__val_),
+      };
     }
     return expected<_Res, _Err>{unexpect, ::cuda::std::move(this->__union_.__unex_)};
   }
@@ -928,7 +938,11 @@ public:
       return expected<_Tp, _Res>{in_place_t{}, this->__union_.__val_};
     }
     return expected<_Tp, _Res>{
-      __expected_construct_from_invoke_tag{}, unexpect, ::cuda::std::forward<_Fun>(__fun), this->__union_.__unex_};
+      __expected_construct_from_invoke_tag{},
+      unexpect,
+      ::cuda::std::forward<_Fun>(__fun),
+      this->__union_.__unex_,
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -952,7 +966,11 @@ public:
       return expected<_Tp, _Res>{in_place_t{}, this->__union_.__val_};
     }
     return expected<_Tp, _Res>{
-      __expected_construct_from_invoke_tag{}, unexpect, ::cuda::std::forward<_Fun>(__fun), this->__union_.__unex_};
+      __expected_construct_from_invoke_tag{},
+      unexpect,
+      ::cuda::std::forward<_Fun>(__fun),
+      this->__union_.__unex_,
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -978,7 +996,8 @@ public:
       __expected_construct_from_invoke_tag{},
       unexpect,
       ::cuda::std::forward<_Fun>(__fun),
-      ::cuda::std::move(this->__union_.__unex_)};
+      ::cuda::std::move(this->__union_.__unex_),
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -1005,7 +1024,8 @@ public:
       __expected_construct_from_invoke_tag{},
       unexpect,
       ::cuda::std::forward<_Fun>(__fun),
-      ::cuda::std::move(this->__union_.__unex_)};
+      ::cuda::std::move(this->__union_.__unex_),
+    };
   }
 
   // [expected.object.eq], equality operators
@@ -1604,7 +1624,10 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun)};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+      };
     }
     return expected<_Res, _Err>{unexpect, this->__union_.__unex_};
   }
@@ -1641,7 +1664,10 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun)};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+      };
     }
     return expected<_Res, _Err>{unexpect, this->__union_.__unex_};
   }
@@ -1678,7 +1704,10 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun)};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+      };
     }
     return expected<_Res, _Err>{unexpect, ::cuda::std::move(this->__union_.__unex_)};
   }
@@ -1715,7 +1744,10 @@ public:
     if (this->__has_val_)
     {
       return expected<_Res, _Err>{
-        __expected_construct_from_invoke_tag{}, in_place_t{}, ::cuda::std::forward<_Fun>(__fun)};
+        __expected_construct_from_invoke_tag{},
+        in_place_t{},
+        ::cuda::std::forward<_Fun>(__fun),
+      };
     }
     return expected<_Res, _Err>{unexpect, ::cuda::std::move(this->__union_.__unex_)};
   }
@@ -1739,7 +1771,11 @@ public:
       return expected<void, _Res>{};
     }
     return expected<void, _Res>{
-      __expected_construct_from_invoke_tag{}, unexpect, ::cuda::std::forward<_Fun>(__fun), this->__union_.__unex_};
+      __expected_construct_from_invoke_tag{},
+      unexpect,
+      ::cuda::std::forward<_Fun>(__fun),
+      this->__union_.__unex_,
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -1762,7 +1798,11 @@ public:
       return expected<void, _Res>{};
     }
     return expected<void, _Res>{
-      __expected_construct_from_invoke_tag{}, unexpect, ::cuda::std::forward<_Fun>(__fun), this->__union_.__unex_};
+      __expected_construct_from_invoke_tag{},
+      unexpect,
+      ::cuda::std::forward<_Fun>(__fun),
+      this->__union_.__unex_,
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -1787,7 +1827,8 @@ public:
       __expected_construct_from_invoke_tag{},
       unexpect,
       ::cuda::std::forward<_Fun>(__fun),
-      ::cuda::std::move(this->__union_.__unex_)};
+      ::cuda::std::move(this->__union_.__unex_),
+    };
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -1813,7 +1854,8 @@ public:
       __expected_construct_from_invoke_tag{},
       unexpect,
       ::cuda::std::forward<_Fun>(__fun),
-      ::cuda::std::move(this->__union_.__unex_)};
+      ::cuda::std::move(this->__union_.__unex_),
+    };
   }
 
   // [expected.void.eq], equality operators

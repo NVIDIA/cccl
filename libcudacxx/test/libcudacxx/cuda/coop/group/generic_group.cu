@@ -141,7 +141,7 @@ __device__ void test_group_by_group(Unit unit, Level level, Config config)
 {
   constexpr cuda::std::size_t nbarriers = unit.static_count(level, config) / N;
 
-  auto parent_group = coop::make_this_group(level, config);
+  const auto parent_group = coop::make_this_group(level, config);
 
   {
     auto& barriers = get_barriers<nbarriers, 0>(level);

@@ -33,7 +33,7 @@ CUB_TEST("cub::DeviceFind::LowerBoundSortedValues accepts env with stream", "[fi
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFind::LowerBoundSortedValues(
+  const auto error = cub::DeviceFind::LowerBoundSortedValues(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),
@@ -64,7 +64,7 @@ CUB_TEST("cub::DeviceFind::UpperBoundSortedValues accepts env with stream", "[fi
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceFind::UpperBoundSortedValues(
+  const auto error = cub::DeviceFind::UpperBoundSortedValues(
     d_range.begin(),
     static_cast<int>(d_range.size()),
     d_values.begin(),

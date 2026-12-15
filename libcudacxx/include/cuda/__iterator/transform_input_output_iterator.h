@@ -254,7 +254,10 @@ public:
     noexcept(::cuda::std::is_nothrow_copy_constructible_v<_Iter>)
   {
     return __transform_input_output_proxy{
-      __iter(), const_cast<_InputFn&>(__input_func()), const_cast<_OutputFn&>(__output_func())};
+      __iter(),
+      const_cast<_InputFn&>(__input_func()),
+      const_cast<_OutputFn&>(__output_func()),
+    };
   }
 
   //! @brief Dereferences the @c transform_input_output_iterator. Returns a proxy that transforms values read from the
@@ -277,7 +280,10 @@ public:
              && noexcept(::cuda::std::declval<const _Iter2&>() + __n))
   {
     return __transform_input_output_proxy{
-      __iter() + __n, const_cast<_InputFn&>(__input_func()), const_cast<_OutputFn&>(__output_func())};
+      __iter() + __n,
+      const_cast<_InputFn&>(__input_func()),
+      const_cast<_OutputFn&>(__output_func()),
+    };
   }
 
   //! @brief Subscripts the @c transform_input_output_iterator. Returns a proxy that transforms values read from the

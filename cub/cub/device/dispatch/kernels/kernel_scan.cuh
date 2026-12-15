@@ -281,7 +281,7 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
 #  endif
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
-        auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
+        const auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
           d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
         _CUB::detail::scan::
           device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
@@ -363,7 +363,8 @@ template <int TilesPerBatch, typename AccumT>
   const auto tile_batch_idx = tile_idx / TilesPerBatch;
   if (tile_batch_idx != current_batch_idx)
   {
-    auto batch_idx = ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{batch_state->batch_idx};
+    const auto batch_idx =
+      ::cuda::atomic_ref<::cuda::std::uint64_t, ::cuda::thread_scope_device>{batch_state->batch_idx};
     while (batch_idx.load(::cuda::std::memory_order_acquire) < tile_batch_idx)
     {
     }
@@ -405,7 +406,7 @@ struct batch_completion_op
         batch_state->batched_sum.Alias() = tile_inclusive;
       }
 
-      auto lookbacks_completed =
+      const auto lookbacks_completed =
         ::cuda::atomic_ref<::cuda::std::uint32_t, ::cuda::thread_scope_device>{batch_state->lookbacks_completed};
       const auto completed = lookbacks_completed.fetch_add(1, ::cuda::std::memory_order_acq_rel) + 1;
       reset_batch          = completed == batch_tiles;
@@ -519,7 +520,12 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     // Seed each batch with the preceding batches' prefix.
     const AccumT* const preceding_batched_sum = batch_idx == 0 ? nullptr : &batch_state->batched_sum.Alias();
     const batch_completion_op<ScanTileState, AccumT, tiles_per_batch> completion{
-      tile_state, batch_state, tile_idx, num_tiles, batch_tiles};
+      tile_state,
+      batch_state,
+      tile_idx,
+      num_tiles,
+      batch_tiles,
+    };
 
     if (num_remaining < static_cast<OffsetT>(agent_t::TILE_ITEMS))
     {

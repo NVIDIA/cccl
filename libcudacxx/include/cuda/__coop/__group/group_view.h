@@ -77,9 +77,11 @@ __do_group_view_mapping(const _Unit&, const _Group& __group, ::cuda::std::index_
       return _MappingResult::__invalid();
     }
   }
-  return _MappingResult{__group_mapping_result.group_rank(),
-                        ::cuda::__coop::__rank_query_group<::cuda::std::uint32_t, _Unit>(__group),
-                        __group_mapping_result.lane_mask()};
+  return _MappingResult{
+    __group_mapping_result.group_rank(),
+    ::cuda::__coop::__rank_query_group<::cuda::std::uint32_t, _Unit>(__group),
+    __group_mapping_result.lane_mask(),
+  };
 }
 
 template <class _Unit, class _Group>
@@ -114,7 +116,8 @@ template <class _Unit, class _Group>
         __group_mapping_result.group_rank(),
         ::cuda::__coop::__count_query_group<::cuda::std::uint32_t, _Unit>(__group),
         ::cuda::__coop::__rank_query_group<::cuda::std::uint32_t, _Unit>(__group),
-        __group_mapping_result.lane_mask()};
+        __group_mapping_result.lane_mask(),
+      };
     }
   }
 }

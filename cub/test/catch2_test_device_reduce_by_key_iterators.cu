@@ -61,12 +61,12 @@ CUB_TEST("Device reduce-by-key works with iterators", "[by_key][reduce][device]"
   const offset_t num_segments = static_cast<offset_t>(segment_offsets.size() - 1);
   c2h::device_vector<key_t> segment_keys(num_items);
   c2h::init_key_segments(segment_offsets, segment_keys);
-  auto d_keys_it = segment_keys.cbegin();
+  const auto d_keys_it = segment_keys.cbegin();
 
   // Prepare input data
   value_t default_constant{};
   init_default_constant(default_constant);
-  auto value_it = cuda::constant_iterator(default_constant);
+  const auto value_it = cuda::constant_iterator(default_constant);
 
   using op_t = cuda::std::plus<>;
 
@@ -80,8 +80,8 @@ CUB_TEST("Device reduce-by-key works with iterators", "[by_key][reduce][device]"
   c2h::device_vector<offset_t> num_unique_keys(1);
   c2h::device_vector<key_t> out_unique_keys(num_segments);
   c2h::device_vector<output_t> out_result(num_segments);
-  auto d_result_out_it = thrust::raw_pointer_cast(out_result.data());
-  auto d_keys_out_it   = out_unique_keys.begin();
+  auto d_result_out_it     = thrust::raw_pointer_cast(out_result.data());
+  const auto d_keys_out_it = out_unique_keys.begin();
   device_reduce_by_key(
     d_keys_it,
     d_keys_out_it,

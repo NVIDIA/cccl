@@ -308,7 +308,7 @@ struct agent_batched_topk_worker_per_segment
             : (::cuda::std::numeric_limits<key_t>::max)();
 
         // Dereference iterator-of-iterators to get the segment specific iterator
-        auto block_keys_in = d_key_segments_it[segment_id];
+        const auto block_keys_in = d_key_segments_it[segment_id];
 
         // Load Keys
         key_t thread_keys[items_per_thread];
@@ -330,7 +330,7 @@ struct agent_batched_topk_worker_per_segment
         if constexpr (!is_keys_only)
         {
           __syncthreads();
-          auto block_vals_in = d_value_segments_it[segment_id];
+          const auto block_vals_in = d_value_segments_it[segment_id];
 
           if constexpr (is_full_tile)
           {
@@ -352,7 +352,12 @@ struct agent_batched_topk_worker_per_segment
           select_directions,
           segment_id,
           small_segment_topk_op<is_full_tile, decltype(segment_size)>{
-            temp_storage, thread_keys, thread_values, k, segment_size});
+            temp_storage,
+            thread_keys,
+            thread_values,
+            k,
+            segment_size,
+          });
         _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
 
         __syncthreads();

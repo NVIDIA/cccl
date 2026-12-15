@@ -48,18 +48,19 @@ struct custom_level_test
   {
     // Check extending hierarchy_level_desc with custom info
     custom_level_dims<cuda::block_level, cuda::std::extents<int, 64, 1, 1>> custom_block;
-    custom_block.dummy     = 2;
-    auto custom_dims       = cuda::make_hierarchy(cuda::grid_dims<256>(), cuda::cluster_dims<8>(), custom_block);
-    auto custom_block_back = custom_dims.level(cuda::block);
+    custom_block.dummy           = 2;
+    const auto custom_dims       = cuda::make_hierarchy(cuda::grid_dims<256>(), cuda::cluster_dims<8>(), custom_block);
+    const auto custom_block_back = custom_dims.level(cuda::block);
     REQUIRE(custom_block_back.dummy == 2);
 
-    auto custom_dims_fragment = custom_dims.fragment(cuda::gpu_thread, cuda::block);
-    auto custom_block_back2   = custom_dims_fragment.level(cuda::block);
+    const auto custom_dims_fragment = custom_dims.fragment(cuda::gpu_thread, cuda::block);
+    const auto custom_block_back2   = custom_dims_fragment.level(cuda::block);
     REQUIRE(custom_block_back2.dummy == 2);
 
     // Check creating a custom level type works
-    auto custom_level_dims = cuda::std::extents<cuda::dimensions_index_type, 2, 2, 2>();
-    auto custom_hierarchy  = cuda::make_hierarchy(
+    // NOLINTNEXTLINE(misc-const-correctness)
+    auto custom_level_dims      = cuda::std::extents<cuda::dimensions_index_type, 2, 2, 2>();
+    const auto custom_hierarchy = cuda::make_hierarchy(
       cuda::grid_dims(42),
       cuda::hierarchy_level_desc<custom_level, decltype(custom_level_dims)>(custom_level_dims),
       cuda::block_dims<256>());

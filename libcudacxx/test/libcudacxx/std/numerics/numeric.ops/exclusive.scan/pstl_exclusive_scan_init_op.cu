@@ -57,14 +57,15 @@ void test_exclusive_scan(
   }
 
   { // same init type
-    auto res = cuda::std::exclusive_scan(policy, input.begin(), input.end(), output.begin(), 42, cuda::std::plus<>{});
+    const auto res =
+      cuda::std::exclusive_scan(policy, input.begin(), input.end(), output.begin(), 42, cuda::std::plus<>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different init type
-    auto res =
+    const auto res =
       cuda::std::exclusive_scan(policy, input.begin(), input.end(), output.begin(), short{42}, cuda::std::plus<>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
@@ -72,7 +73,7 @@ void test_exclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different input type
-    auto res = cuda::std::exclusive_scan(
+    const auto res = cuda::std::exclusive_scan(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},
@@ -85,7 +86,7 @@ void test_exclusive_scan(
 
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // different init type
-    auto res = cuda::std::exclusive_scan(
+    const auto res = cuda::std::exclusive_scan(
       policy,
       cuda::counting_iterator{short{1}},
       cuda::counting_iterator{short{size + 1}},

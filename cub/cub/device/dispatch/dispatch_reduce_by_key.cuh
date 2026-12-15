@@ -688,9 +688,11 @@ template <typename PolicyGetter, typename... Args>
 _CCCL_HOST_DEVICE_API auto determine_threads_items_vsmem(PolicyGetter)
 {
   using vsmem_helper_t = typename make_vsmem_helper<PolicyGetter, Args...>::type;
-  return ::cuda::std::tuple{vsmem_helper_t::agent_policy_t::BLOCK_THREADS,
-                            vsmem_helper_t::agent_policy_t::ITEMS_PER_THREAD,
-                            vsmem_helper_t::vsmem_per_block};
+  return ::cuda::std::tuple{
+    vsmem_helper_t::agent_policy_t::BLOCK_THREADS,
+    vsmem_helper_t::agent_policy_t::ITEMS_PER_THREAD,
+    vsmem_helper_t::vsmem_per_block,
+  };
 }
 
 template <typename KeysInputIteratorT,

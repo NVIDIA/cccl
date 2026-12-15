@@ -61,7 +61,7 @@ TEST_CASE("copy d2d 2D row-major to column-major", "[copy][d2d][2d][basic]")
   using cuda::std::layout_right;
   constexpr int M = 4;
   constexpr int N = 8;
-  auto data       = make_iota<int>(M * N);
+  const auto data = make_iota<int>(M * N);
   thrust::host_vector<int> expected(M * N);
   for (int i = 0; i < M; ++i)
   {
@@ -81,7 +81,7 @@ TEST_CASE("copy d2d 2D column-major to row-major", "[copy][d2d][2d][basic]")
   using cuda::std::layout_right;
   constexpr int M = 4;
   constexpr int N = 8;
-  auto data       = make_iota<int>(M * N);
+  const auto data = make_iota<int>(M * N);
   thrust::host_vector<int> expected(M * N);
   for (int i = 0; i < M; ++i)
   {
@@ -128,7 +128,7 @@ TEST_CASE("copy d2d 3D row-major to column-major", "[copy][d2d][3d]")
   constexpr int D1    = 3;
   constexpr int D2    = 4;
   constexpr int total = D0 * D1 * D2;
-  auto data           = make_iota<int>(total);
+  const auto data     = make_iota<int>(total);
   thrust::host_vector<int> expected(total);
   for (int i = 0; i < D0; ++i)
   {

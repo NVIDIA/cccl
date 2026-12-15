@@ -61,8 +61,8 @@ struct mod_op
 
   __host__ __device__ __forceinline__ uint64_t operator()(const uint64_t index) const
   {
-    auto mod = static_cast<ItemT>(index % segment_size);
-    auto div = static_cast<ItemT>(index / segment_size);
+    const auto mod = static_cast<ItemT>(index % segment_size);
+    const auto div = static_cast<ItemT>(index / segment_size);
     return mod == 0 ? div : mod;
   }
 };
@@ -96,9 +96,9 @@ try
 
   // Prepare input (generate a series of: 0, 1, 2, ..., <segment_size-1>,  1, 1, 2, ..., <segment_size-1>, 2, 1, ...)
   const index_t segment_size = GENERATE_COPY(values({offset_t{1000}, offset_t{1}}));
-  auto index_it              = cuda::counting_iterator(index_t{});
-  auto keys_it               = cuda::transform_iterator(index_it, div_op<key_t>{segment_size});
-  auto items_it              = cuda::transform_iterator(index_it, mod_op<item_t>{segment_size});
+  const auto index_it        = cuda::counting_iterator(index_t{});
+  const auto keys_it         = cuda::transform_iterator(index_it, div_op<key_t>{segment_size});
+  const auto items_it        = cuda::transform_iterator(index_it, mod_op<item_t>{segment_size});
 
   // Output memory allocation
   c2h::device_vector<item_t> d_items_out(num_items);
@@ -108,12 +108,12 @@ try
   SECTION("ExclusiveScanByKey")
   {
     [[maybe_unused]] constexpr bool is_exclusive = true;
-    auto initial_value                           = item_t{42};
+    const auto initial_value                     = item_t{42};
     device_exclusive_scan_by_key(
       keys_it, items_it, d_items_out_it, op_t{}, initial_value, num_items, cuda::std::equal_to<>{});
 
     // Ensure that we created the correct output
-    auto expected_out_it = cuda::transform_iterator(
+    const auto expected_out_it = cuda::transform_iterator(
       index_it, expected_sum_op<item_t, is_exclusive>{static_cast<index_t>(segment_size), initial_value});
     const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
     REQUIRE(all_results_correct == true);
@@ -121,11 +121,11 @@ try
   SECTION("InclusiveScanByKey")
   {
     [[maybe_unused]] constexpr bool is_exclusive = false;
-    auto initial_value                           = item_t{0};
+    const auto initial_value                     = item_t{0};
     device_inclusive_scan_by_key(keys_it, items_it, d_items_out_it, op_t{}, num_items, cuda::std::equal_to<>{});
 
     // Ensure that we created the correct output
-    auto expected_out_it = cuda::transform_iterator(
+    const auto expected_out_it = cuda::transform_iterator(
       index_it, expected_sum_op<item_t, is_exclusive>{static_cast<index_t>(segment_size), initial_value});
     const bool all_results_correct = thrust::equal(d_items_out.cbegin(), d_items_out.cend(), expected_out_it);
     REQUIRE(all_results_correct == true);

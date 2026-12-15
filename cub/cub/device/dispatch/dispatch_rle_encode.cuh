@@ -73,12 +73,15 @@ struct policy_selector_adapter
     const RleEncodePolicy policy = PolicySelector{}(cc);
     return ReduceByKeyPolicy{
       ReduceByKeyAlgorithm::lookback,
-      {policy.lookback.threads_per_block,
-       policy.lookback.items_per_thread,
-       policy.lookback.load_algorithm,
-       policy.lookback.load_modifier,
-       policy.lookback.scan_algorithm,
-       policy.lookback.lookback_delay}};
+      {
+        policy.lookback.threads_per_block,
+        policy.lookback.items_per_thread,
+        policy.lookback.load_algorithm,
+        policy.lookback.load_modifier,
+        policy.lookback.scan_algorithm,
+        policy.lookback.lookback_delay,
+      },
+    };
   }
 };
 
@@ -279,7 +282,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
       temp_storage_bytes = 1; // just fulfill the contract that CUB always requires some temporary storage
       return cudaSuccess;
     }
-    return CubDebug(cudaMemsetAsync(
+    return CubDebug(::cudaMemsetAsync(
       THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_num_runs_out), 0, sizeof(num_runs_t), stream));
   }
 
@@ -358,7 +361,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -390,7 +393,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
+    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

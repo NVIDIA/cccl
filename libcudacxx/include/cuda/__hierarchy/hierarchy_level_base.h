@@ -219,8 +219,8 @@ private:
   template <class _Tp, class... _Args>
   [[nodiscard]] _CCCL_API static constexpr auto __dims_as_impl(const _Args&... __args) noexcept
   {
-    auto __exts = _Level::template extents_as<_Tp>(__args...);
-    using _Exts = decltype(__exts);
+    const auto __exts = _Level::template extents_as<_Tp>(__args...);
+    using _Exts       = decltype(__exts);
 
     hierarchy_query_result<_Tp> __ret{1, 1, 1};
     for (::cuda::std::size_t __i = 0; __i < _Exts::rank(); ++__i)

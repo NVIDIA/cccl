@@ -222,7 +222,7 @@ CUB_TEST_CASE("Device radix sort keys DB decomposer works with default environme
     cudaSuccess == cub::DeviceRadixSort::SortKeys(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}));
 
   const c2h::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -240,7 +240,7 @@ CUB_TEST_CASE("Device radix sort keys DB decomposer+bits works with default envi
             d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, static_cast<int>(sizeof(int) * 8)));
 
   const c2h::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -343,7 +343,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer works with defaul
           == cub::DeviceRadixSort::SortKeysDescending(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}));
 
   const c2h::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -361,7 +361,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer+bits works with d
             d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, static_cast<int>(sizeof(int) * 8)));
 
   const c2h::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -435,8 +435,8 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer works with defau
 
   const c2h::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }
@@ -460,8 +460,8 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer+bits works with 
 
   const c2h::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }
@@ -480,10 +480,10 @@ CUB_TEST_CASE("Device radix sort pairs DB decomposer works with default environm
     cudaSuccess
     == cub::DeviceRadixSort::SortPairs(d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}));
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const c2h::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const c2h::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -504,10 +504,10 @@ CUB_TEST_CASE("Device radix sort pairs DB decomposer with bits works with defaul
           == cub::DeviceRadixSort::SortPairs(
             d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}, 0, sizeof(int) * 8));
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const c2h::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const c2h::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -527,9 +527,9 @@ CUB_TEST_CASE("Device radix sort pairs DB works with default environment", "[rad
   const c2h::device_vector<int> expected_keys{0, 3, 5, 6, 7, 8, 9};
   const c2h::device_vector<int> expected_values{5, 4, 3, 1, 2, 0, 6};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(values == expected_values);
 }
 
@@ -549,9 +549,9 @@ CUB_TEST_CASE("Device radix sort pairs descending DB works with default environm
   const c2h::device_vector<int> expected_keys{9, 8, 7, 6, 5, 3, 0};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(values == expected_values);
 }
 
@@ -566,7 +566,7 @@ CUB_TEST_CASE("Device radix sort keys DB works with default environment", "[radi
 
   const c2h::device_vector<int> expected_keys{0, 3, 5, 6, 7, 8, 9};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -581,7 +581,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB works with default environme
 
   const c2h::device_vector<int> expected_keys{9, 8, 7, 6, 5, 3, 0};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -607,7 +607,7 @@ CUB_TEST("Device radix sort pairs uses environment", "[radix_sort][device]", CUB
       values_out.data().get(),
       static_cast<int>(keys_in.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     keys_in.data().get(),
@@ -645,7 +645,7 @@ CUB_TEST("Device radix sort pairs descending uses environment", "[radix_sort][de
       values_out.data().get(),
       static_cast<int>(keys_in.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     keys_in.data().get(),
@@ -675,7 +675,7 @@ CUB_TEST("Device radix sort keys uses environment", "[radix_sort][device]", CUB_
     == cub::DeviceRadixSort::SortKeys(
       nullptr, expected_bytes_allocated, keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(
     keys_in.data().get(),
@@ -707,7 +707,7 @@ CUB_TEST("Device radix sort keys descending uses environment", "[radix_sort][dev
       0,
       static_cast<int>(static_cast<int>(sizeof(int) * 8))));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     keys_in.data().get(),
@@ -748,7 +748,7 @@ CUB_TEST("Device radix sort keys decomposer+bits uses environment", "[radix_sort
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(
     keys_in.data().get(),
@@ -779,7 +779,7 @@ CUB_TEST("Device radix sort keys decomposer uses environment", "[radix_sort][dev
       static_cast<int>(keys_in.size()),
       keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), keys_decomposer_t{}, env);
@@ -800,7 +800,7 @@ CUB_TEST("Device radix sort keys DB decomposer uses environment", "[radix_sort][
           == cub::DeviceRadixSort::SortKeys(
             nullptr, expected_bytes_allocated, d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, env);
 
@@ -828,7 +828,7 @@ CUB_TEST("Device radix sort keys DB decomposer+bits uses environment", "[radix_s
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(
     d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, static_cast<int>(sizeof(int) * 8), env);
@@ -858,7 +858,7 @@ CUB_TEST("Device radix sort pairs decomposer uses environment", "[radix_sort][de
       static_cast<int>(keys_in.size()),
       pairs_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     keys_in.data().get(),
@@ -897,7 +897,7 @@ CUB_TEST("Device radix sort pairs decomposer+bits uses environment", "[radix_sor
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     keys_in.data().get(),
@@ -934,7 +934,7 @@ CUB_TEST("Device radix sort keys descending decomposer+bits uses environment", "
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     keys_in.data().get(),
@@ -965,7 +965,7 @@ CUB_TEST("Device radix sort keys descending decomposer uses environment", "[radi
       static_cast<int>(keys_in.size()),
       keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size()), keys_decomposer_t{}, env);
@@ -986,7 +986,7 @@ CUB_TEST("Device radix sort keys descending DB decomposer uses environment", "[r
           == cub::DeviceRadixSort::SortKeysDescending(
             nullptr, expected_bytes_allocated, d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, env);
 
@@ -1014,7 +1014,7 @@ CUB_TEST("Device radix sort keys descending DB decomposer+bits uses environment"
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, 0, static_cast<int>(sizeof(int) * 8), env);
@@ -1046,7 +1046,7 @@ CUB_TEST("Device radix sort pairs descending decomposer+bits uses environment", 
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     keys_in.data().get(),
@@ -1085,7 +1085,7 @@ CUB_TEST("Device radix sort pairs descending decomposer uses environment", "[rad
       static_cast<int>(keys_in.size()),
       keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     keys_in.data().get(),
@@ -1118,7 +1118,7 @@ CUB_TEST("Device radix sort pairs descending DB decomposer uses environment", "[
     == cub::DeviceRadixSort::SortPairsDescending(
       nullptr, expected_bytes_allocated, d_keys, d_values, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(d_keys, d_values, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, env);
 
@@ -1152,7 +1152,7 @@ CUB_TEST("Device radix sort pairs descending DB decomposer+bits uses environment
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     d_keys,
@@ -1186,7 +1186,7 @@ CUB_TEST("Device radix sort pairs DB decomposer uses environment", "[radix_sort]
     == cub::DeviceRadixSort::SortPairs(
       nullptr, expected_bytes_allocated, d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(d_keys, d_values, static_cast<int>(keys_buf0.size()), pairs_decomposer_t{}, env);
 
@@ -1220,7 +1220,7 @@ CUB_TEST("Device radix sort pairs DB decomposer+bits uses environment", "[radix_
       0,
       static_cast<int>(sizeof(int) * 8)));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     d_keys,
@@ -1253,7 +1253,7 @@ CUB_TEST("Device radix sort pairs DB uses environment", "[radix_sort][device]", 
           == cub::DeviceRadixSort::SortPairs(
             nullptr, expected_bytes_allocated, d_keys, d_values, static_cast<int>(keys_buf0.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), 0, static_cast<int>(sizeof(int) * 8), env);
@@ -1280,7 +1280,7 @@ CUB_TEST("Device radix sort pairs descending DB uses environment", "[radix_sort]
           == cub::DeviceRadixSort::SortPairsDescending(
             nullptr, expected_bytes_allocated, d_keys, d_values, static_cast<int>(keys_buf0.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     d_keys, d_values, static_cast<int>(keys_buf0.size()), 0, static_cast<int>(sizeof(int) * 8), env);
@@ -1304,7 +1304,7 @@ CUB_TEST("Device radix sort keys DB uses environment", "[radix_sort][device]", C
     cudaSuccess
     == cub::DeviceRadixSort::SortKeys(nullptr, expected_bytes_allocated, d_keys, static_cast<int>(keys_buf0.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(d_keys, static_cast<int>(keys_buf0.size()), 0, static_cast<int>(sizeof(int) * 8), env);
 
@@ -1325,7 +1325,7 @@ CUB_TEST("Device radix sort keys descending DB uses environment", "[radix_sort][
           == cub::DeviceRadixSort::SortKeysDescending(
             nullptr, expected_bytes_allocated, d_keys, static_cast<int>(keys_buf0.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     d_keys, static_cast<int>(keys_buf0.size()), 0, static_cast<int>(sizeof(int) * 8), env);
@@ -1359,7 +1359,7 @@ CUB_TEST_CASE("Device radix sort pairs uses custom stream", "[radix_sort][device
       static_cast<int>(keys_in.size())));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs(
     keys_in.data().get(),
@@ -1402,7 +1402,7 @@ CUB_TEST_CASE("Device radix sort pairs descending uses custom stream", "[radix_s
       static_cast<int>(keys_in.size())));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_pairs_descending(
     keys_in.data().get(),
@@ -1437,7 +1437,7 @@ CUB_TEST_CASE("Device radix sort keys uses custom stream", "[radix_sort][device]
       nullptr, expected_bytes_allocated, keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size())));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys(
     keys_in.data().get(),
@@ -1466,7 +1466,7 @@ CUB_TEST_CASE("Device radix sort keys descending uses custom stream", "[radix_so
       nullptr, expected_bytes_allocated, keys_in.data().get(), keys_out.data().get(), static_cast<int>(keys_in.size())));
 
   const cuda::stream_ref stream_ref{custom_stream};
-  auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{stream_ref, expected_allocation_size(expected_bytes_allocated)};
 
   device_radix_sort_keys_descending(
     keys_in.data().get(),
@@ -1529,10 +1529,10 @@ CUB_TEST_CASE("Device radix sort pairs DB decomposer uses custom stream", "[radi
 
   stream.sync();
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const c2h::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const c2h::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -1544,7 +1544,7 @@ CUB_TEST_CASE("Device radix sort keys decomposer+bits uses custom stream", "[rad
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1569,7 +1569,7 @@ CUB_TEST_CASE("Device radix sort keys decomposer uses custom stream", "[radix_so
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(cudaSuccess
           == cub::DeviceRadixSort::SortKeys(
@@ -1589,14 +1589,14 @@ CUB_TEST_CASE("Device radix sort keys DB decomposer uses custom stream", "[radix
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(cudaSuccess
           == cub::DeviceRadixSort::SortKeys(d_keys, static_cast<int>(keys_buf0.size()), keys_decomposer_t{}, env));
 
   stream.sync();
   const c2h::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -1609,7 +1609,7 @@ CUB_TEST_CASE("Device radix sort keys DB decomposer+bits uses custom stream", "[
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1618,7 +1618,7 @@ CUB_TEST_CASE("Device radix sort keys DB decomposer+bits uses custom stream", "[
 
   stream.sync();
   const c2h::device_vector<custom_key_t> expected{{0}, {3}, {5}, {6}, {7}, {8}, {9}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -1629,7 +1629,7 @@ CUB_TEST_CASE("Device radix sort keys descending decomposer+bits uses custom str
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1654,7 +1654,7 @@ CUB_TEST_CASE("Device radix sort keys descending decomposer uses custom stream",
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(cudaSuccess
           == cub::DeviceRadixSort::SortKeysDescending(
@@ -1674,7 +1674,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer uses custom strea
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1682,7 +1682,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer uses custom strea
 
   stream.sync();
   const c2h::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -1697,7 +1697,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer+bits uses custom 
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1706,7 +1706,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB decomposer+bits uses custom 
 
   stream.sync();
   const c2h::device_vector<custom_key_t> expected{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected);
 }
 
@@ -1719,7 +1719,7 @@ CUB_TEST_CASE("Device radix sort pairs descending decomposer+bits uses custom st
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1750,7 +1750,7 @@ CUB_TEST_CASE("Device radix sort pairs descending decomposer uses custom stream"
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1782,7 +1782,7 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer uses custom stre
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(cudaSuccess
           == cub::DeviceRadixSort::SortPairsDescending(
@@ -1791,8 +1791,8 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer uses custom stre
   stream.sync();
   const c2h::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }
@@ -1811,7 +1811,7 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer+bits uses custom
 
   const cuda::stream stream = c2h::make_current_device_stream();
   const cuda::stream_ref stream_ref{stream};
-  auto env = stdexec::env{stream_ref};
+  const auto env = stdexec::env{stream_ref};
 
   REQUIRE(
     cudaSuccess
@@ -1827,8 +1827,8 @@ CUB_TEST_CASE("Device radix sort pairs descending DB decomposer+bits uses custom
   stream.sync();
   const c2h::device_vector<custom_key_t> expected_keys{{9}, {8}, {7}, {6}, {5}, {3}, {0}};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
-  auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& keys   = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(keys == expected_keys);
   REQUIRE(values == expected_values);
 }
@@ -1889,10 +1889,10 @@ CUB_TEST_CASE("Device radix sort pairs DB decomposer+bits uses custom stream", "
 
   stream.sync();
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   const c2h::device_vector<custom_pair_key_t> expected_keys{{1, 200}, {2, 300}, {3, 100}};
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   const c2h::device_vector<int> expected_values{1, 2, 0};
   REQUIRE(values == expected_values);
 }
@@ -1919,9 +1919,9 @@ CUB_TEST_CASE("Device radix sort pairs DB uses custom stream", "[radix_sort][dev
   const c2h::device_vector<int> expected_keys{0, 3, 5, 6, 7, 8, 9};
   const c2h::device_vector<int> expected_values{5, 4, 3, 1, 2, 0, 6};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(values == expected_values);
 }
 
@@ -1947,9 +1947,9 @@ CUB_TEST_CASE("Device radix sort pairs descending DB uses custom stream", "[radi
   const c2h::device_vector<int> expected_keys{9, 8, 7, 6, 5, 3, 0};
   const c2h::device_vector<int> expected_values{6, 0, 2, 1, 3, 4, 5};
 
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
-  auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
+  const auto& values = d_values.selector == 0 ? values_buf0 : values_buf1;
   REQUIRE(values == expected_values);
 }
 
@@ -1970,7 +1970,7 @@ CUB_TEST_CASE("Device radix sort keys DB uses custom stream", "[radix_sort][devi
   stream.sync();
 
   const c2h::device_vector<int> expected_keys{0, 3, 5, 6, 7, 8, 9};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -1991,7 +1991,7 @@ CUB_TEST_CASE("Device radix sort keys descending DB uses custom stream", "[radix
   stream.sync();
 
   const c2h::device_vector<int> expected_keys{9, 8, 7, 6, 5, 3, 0};
-  auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+  const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
   REQUIRE(keys == expected_keys);
 }
 
@@ -2030,9 +2030,11 @@ std::size_t measure_allocated_bytes(CallableT&& run, PolicySelector policy_selec
   const cuda::stream_ref stream{cudaStream_t{}};
   size_t bytes_allocated   = 0;
   size_t bytes_deallocated = 0;
-  auto env                 = stdexec::env{device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated},
-                                          stream,
-                                          cuda::execution::tune(policy_selector)};
+  const auto env           = stdexec::env{
+    device_memory_resource{stream.get(), &bytes_allocated, &bytes_deallocated},
+    stream,
+    cuda::execution::tune(policy_selector),
+  };
   REQUIRE(cudaSuccess == cuda::std::forward<CallableT>(run)(env));
   stream.sync();
   CHECK(bytes_allocated > 0);
@@ -2042,7 +2044,7 @@ std::size_t measure_allocated_bytes(CallableT&& run, PolicySelector policy_selec
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     return cub::DeviceRadixSort::SortPairs(
       data.data().get(),
@@ -2062,7 +2064,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs can be tuned", "[radix_sort][device]",
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs DoubleBuffer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     cub::DoubleBuffer<int> double_buf(data.data().get(), data.data().get());
     return cub::DeviceRadixSort::SortPairs(double_buf, double_buf, static_cast<int>(data.size()), 0, 32, env);
@@ -2075,7 +2077,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs DoubleBuffer can be tuned", "[radix_so
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     return cub::DeviceRadixSort::SortPairsDescending(
       data.data().get(),
@@ -2095,7 +2097,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending can be tuned", "[radix_sort]
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending DoubleBuffer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     cub::DoubleBuffer<int> double_buf(data.data().get(), data.data().get());
     return cub::DeviceRadixSort::SortPairsDescending(double_buf, double_buf, static_cast<int>(data.size()), 0, 32, env);
@@ -2108,7 +2110,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending DoubleBuffer can be tuned", 
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     return cub::DeviceRadixSort::SortKeys(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), 0, 32, env);
@@ -2121,7 +2123,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys can be tuned", "[radix_sort][device]", 
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys DoubleBuffer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     cub::DoubleBuffer<int> double_buf(data.data().get(), data.data().get());
     return cub::DeviceRadixSort::SortKeys(double_buf, static_cast<int>(data.size()), 0, 32, env);
@@ -2134,7 +2136,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys DoubleBuffer can be tuned", "[radix_sor
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     return cub::DeviceRadixSort::SortKeysDescending(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), 0, 32, env);
@@ -2147,7 +2149,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending can be tuned", "[radix_sort][
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DoubleBuffer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<int>(10'000); // must be larger than the single tile path
     cub::DoubleBuffer<int> double_buf(data.data().get(), data.data().get());
     return cub::DeviceRadixSort::SortKeysDescending(double_buf, static_cast<int>(data.size()), 0, 32, env);
@@ -2162,7 +2164,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DoubleBuffer can be tuned", "
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<custom_key_t>(10'000);
     return cub::DeviceRadixSort::SortKeys(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), keys_decomposer_t{}, 0, 32, env);
@@ -2175,7 +2177,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys decomposer+bits can be tuned", "[radix_
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<custom_key_t>(10'000);
     return cub::DeviceRadixSort::SortKeys(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), keys_decomposer_t{}, env);
@@ -2188,7 +2190,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys decomposer can be tuned", "[radix_sort]
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys DB decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto buf0 = c2h::device_vector<custom_key_t>(10'000);
     auto buf1 = c2h::device_vector<custom_key_t>(10'000);
     cub::DoubleBuffer<custom_key_t> d_keys(buf0.data().get(), buf1.data().get());
@@ -2202,7 +2204,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys DB decomposer can be tuned", "[radix_so
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeys DB decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto buf0 = c2h::device_vector<custom_key_t>(10'000);
     auto buf1 = c2h::device_vector<custom_key_t>(10'000);
     cub::DoubleBuffer<custom_key_t> d_keys(buf0.data().get(), buf1.data().get());
@@ -2218,7 +2220,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys DB decomposer+bits can be tuned", "[rad
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<custom_key_t>(10'000);
     return cub::DeviceRadixSort::SortKeysDescending(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), keys_decomposer_t{}, 0, 32, env);
@@ -2231,7 +2233,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending decomposer+bits can be tuned"
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto data = c2h::device_vector<custom_key_t>(10'000);
     return cub::DeviceRadixSort::SortKeysDescending(
       data.data().get(), data.data().get(), static_cast<int>(data.size()), keys_decomposer_t{}, env);
@@ -2244,7 +2246,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending decomposer can be tuned", "[r
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DB decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto buf0 = c2h::device_vector<custom_key_t>(10'000);
     auto buf1 = c2h::device_vector<custom_key_t>(10'000);
     cub::DoubleBuffer<custom_key_t> d_keys(buf0.data().get(), buf1.data().get());
@@ -2258,7 +2260,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DB decomposer can be tuned", 
 
 CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DB decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto buf0 = c2h::device_vector<custom_key_t>(10'000);
     auto buf1 = c2h::device_vector<custom_key_t>(10'000);
     cub::DoubleBuffer<custom_key_t> d_keys(buf0.data().get(), buf1.data().get());
@@ -2275,7 +2277,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeysDescending DB decomposer+bits can be tun
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto kbuf0 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto kbuf1 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vbuf0 = c2h::device_vector<int>(10'000);
@@ -2293,7 +2295,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs decomposer+bits can be tuned", "[radix
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto keys = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vals = c2h::device_vector<int>(10'000);
     return cub::DeviceRadixSort::SortPairs(
@@ -2313,7 +2315,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs decomposer can be tuned", "[radix_sort
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs DB decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto kbuf0 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto kbuf1 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vbuf0 = c2h::device_vector<int>(10'000);
@@ -2330,7 +2332,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs DB decomposer can be tuned", "[radix_s
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairs DB decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto kbuf0 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto kbuf1 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vbuf0 = c2h::device_vector<int>(10'000);
@@ -2350,7 +2352,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairs DB decomposer+bits can be tuned", "[ra
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto keys = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vals = c2h::device_vector<int>(10'000);
     return cub::DeviceRadixSort::SortPairsDescending(
@@ -2372,7 +2374,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending decomposer+bits can be tuned
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto keys = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vals = c2h::device_vector<int>(10'000);
     return cub::DeviceRadixSort::SortPairsDescending(
@@ -2392,7 +2394,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending decomposer can be tuned", "[
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending DB decomposer can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto kbuf0 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto kbuf1 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vbuf0 = c2h::device_vector<int>(10'000);
@@ -2410,7 +2412,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending DB decomposer can be tuned",
 
 CUB_TEST_CASE("DeviceRadixSort::SortPairsDescending DB decomposer+bits can be tuned", "[radix_sort][device]", CUB_SMALL)
 {
-  auto l = [&](auto env) {
+  const auto l = [&](auto env) {
     auto kbuf0 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto kbuf1 = c2h::device_vector<custom_pair_key_t>(10'000);
     auto vbuf0 = c2h::device_vector<int>(10'000);
@@ -2438,7 +2440,7 @@ void test_two_phase_env_kinds(TwoPhaseFn two_phase)
   size_t expected_temp_storage_bytes = 0;
   REQUIRE(cudaSuccess == two_phase(nullptr, expected_temp_storage_bytes, stdexec::env<>{}));
 
-  auto run = [&](const auto& env, cuda::stream_ref expected_stream) {
+  const auto run = [&](const auto& env, cuda::stream_ref expected_stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == two_phase(nullptr, temp_storage_bytes, env));
     REQUIRE(temp_storage_bytes == expected_temp_storage_bytes);
@@ -2917,7 +2919,7 @@ CUB_TEST_CASE("Device radix sort keys two-phase overload accepts null stream arg
   auto keys_in  = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = c2h::device_vector<int>(7);
 
-  auto sort_keys_on = [&](const auto& stream) {
+  const auto sort_keys_on = [&](const auto& stream) {
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess
             == cub::DeviceRadixSort::SortKeys(
@@ -2961,7 +2963,7 @@ CUB_TEST_CASE("Device radix sort keys two-phase overload accepts null stream arg
 template <class ValueT, class TwoPhaseFn>
 void test_two_phase_tuning(TwoPhaseFn two_phase)
 {
-  auto run = [&](auto policy_selector) {
+  const auto run = [&](auto policy_selector) {
     const auto env            = cuda::execution::tune(policy_selector);
     size_t temp_storage_bytes = 0;
     REQUIRE(cudaSuccess == two_phase(nullptr, temp_storage_bytes, env));
@@ -3280,7 +3282,7 @@ CUB_TEST_CASE("DeviceRadixSort::SortKeys tuning can be modified", "[radix_sort][
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(block_size_policy_transformer<target_block_size>{});
+  const auto env = cuda::execution::tune(block_size_policy_transformer<target_block_size>{});
 
   device_radix_sort_keys(
     keys_in.data().get(), keys_out.data().get(), num_items, decomposer, 0, static_cast<int>(sizeof(int) * 8), env);

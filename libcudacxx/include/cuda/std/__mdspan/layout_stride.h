@@ -488,7 +488,7 @@ public:
   template <size_t... _Pos>
   [[nodiscard]] _CCCL_API constexpr index_type __to_total_size(index_sequence<_Pos...>) const noexcept
   {
-    return (index_type{1} * ... * (extents().extent(_Pos)));
+    return (index_type{1} * ... * extents().extent(_Pos));
   }
 
   [[nodiscard]] _CCCL_API constexpr bool is_exhaustive() const noexcept

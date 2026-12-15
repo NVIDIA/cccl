@@ -40,14 +40,14 @@ void test_rotate(const Policy& policy, c2h::device_vector<T>& input, const int s
   const auto expected_none = cuda::transform_iterator{cuda::counting_iterator{0}, cast_to<T>{}};
   thrust::sequence(input.begin(), input.end(), 0);
   { // Empty first part
-    auto res = cuda::std::rotate(policy, input.begin(), input.begin(), input.end());
+    const auto res = cuda::std::rotate(policy, input.begin(), input.begin(), input.end());
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.begin());
   }
 
   thrust::sequence(input.begin(), input.end(), 0);
   { // Empty second part
-    auto res = cuda::std::rotate(policy, input.begin(), input.end(), input.end());
+    const auto res = cuda::std::rotate(policy, input.begin(), input.end(), input.end());
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.begin());
   }
@@ -55,7 +55,7 @@ void test_rotate(const Policy& policy, c2h::device_vector<T>& input, const int s
   thrust::sequence(input.begin(), input.end(), 0);
   const auto expected_first = cuda::transform_iterator{cuda::counting_iterator{count1}, cast_to<T>{}};
   { // With contiguous iterator
-    auto res = cuda::std::rotate(policy, input.begin(), cuda::std::next(input.begin(), count1), input.end());
+    const auto res = cuda::std::rotate(policy, input.begin(), cuda::std::next(input.begin(), count1), input.end());
     CHECK(cuda::std::equal(policy, input.begin(), cuda::std::next(input.begin(), count2), expected_first));
     CHECK(cuda::std::equal(policy, cuda::std::next(input.begin(), count2), input.end(), expected_none));
     CHECK(res == cuda::std::next(input.begin(), count2));
@@ -64,7 +64,7 @@ void test_rotate(const Policy& policy, c2h::device_vector<T>& input, const int s
   thrust::sequence(input.begin(), input.end(), 0);
   T* raw_pointer = thrust::raw_pointer_cast(input.data());
   { // With random access iterator
-    auto res = cuda::std::rotate(
+    const auto res = cuda::std::rotate(
       policy,
       random_access_iterator{raw_pointer},
       random_access_iterator{raw_pointer + count1},

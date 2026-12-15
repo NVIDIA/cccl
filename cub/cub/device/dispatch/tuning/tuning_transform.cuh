@@ -51,7 +51,7 @@ enum class TransformAlgorithm
   prefetch, //!< Uses a transform kernel that relies on prefetching the memory of all contiguous iterators.
   vectorized, //!< Uses a transform kernel that uses load and store vectorization.
   ldgsts, //!< Uses a transform kernel that relies on cp.async/LDGSTS to stage data into shared memory.
-  ublkcp //!< Uses a transform kernel that relies on cp.async.bulk/UBLKCP to stage data into shared memory.
+  ublkcp, //!< Uses a transform kernel that relies on cp.async.bulk/UBLKCP to stage data into shared memory.
 };
 
 #if _CCCL_HOSTED()
@@ -355,20 +355,20 @@ tuned_vectorized_policy(::cuda::compute_capability cc, int store_size, bool fill
   if (filling)
   {
     // manually tuned fill on RTX 5090
-    if (cc >= ::cuda::compute_capability{12, 0})
+    if (cc >= ::cuda::compute_capability{12, 0} && store_size == 8)
     {
-      if (store_size == 8)
-      {
-        return TransformVectorizedPolicy{256, 8, 4};
-      }
-      // otherwise, the tunings for B200 are good
+      return TransformVectorizedPolicy{256, 8, 4};
     }
+    // otherwise, the tunings for B200 are good
 
     // manually tuned fill on B200, same as H200
     if (cc >= ::cuda::compute_capability{9, 0})
     {
       return TransformVectorizedPolicy{
-        store_size > 4 ? 128 : 256, 16, (::cuda::std::max) (8 / store_size, 1) /* 64-bit instructions */};
+        store_size > 4 ? 128 : 256,
+        16,
+        (::cuda::std::max) (8 / store_size, 1),
+        /* 64-bit instructions */};
     }
     // manually tuned fill on A100
     if (cc >= ::cuda::compute_capability{8, 0})
@@ -423,16 +423,14 @@ struct policy_selector
     }
 
     // Rubin
-    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0}
+        && common_value_type_size == 1) // I8
     {
-      if (common_value_type_size == 1) // I8
-      {
-        // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
-        auto async           = TransformAsyncCopyPolicy{128};
-        async.unroll_factor  = 4;
-        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
-        return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
-      }
+      // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
+      auto async           = TransformAsyncCopyPolicy{128};
+      async.unroll_factor  = 4;
+      async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+      return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
     }
 
     // B200 + B300
@@ -494,7 +492,7 @@ struct policy_selector
     {
       const int alignment = _CUB::detail::transform::bulk_copy_alignment(cc);
 
-      auto prefetch = TransformPrefetchPolicy{256};
+      auto prefetch = TransformPrefetchPolicy{256}; // NOLINT(misc-const-correctness)
 #if __cccl_ptx_isa >= 940
       // on SM90+ we prefetch to L1 using 32 bytes
       prefetch.prefetch_byte_stride = 32;
@@ -656,7 +654,8 @@ struct policy_selector_from_types<RequiresStableAddress,
       RequiresStableAddress,
       DenseOutput,
       {_CUB::detail::make_iterator_info<RandomAccessIteratorsIn>()...},
-      _CUB::detail::make_iterator_info<RandomAccessIteratorOut>()};
+      _CUB::detail::make_iterator_info<RandomAccessIteratorOut>(),
+    };
     return policies(cc);
   }
 };

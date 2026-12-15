@@ -84,7 +84,8 @@ _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __binary_parition_map(
     __prev_mapping_result.group_rank() + (__pred ? __prev_mapping_result.group_count() : 0u),
     static_cast<::cuda::std::uint32_t>(::cuda::std::popcount(__match_mask)),
     static_cast<::cuda::std::uint32_t>(::cuda::std::popcount(__match_mask & ::cuda::ptx::get_sreg_lanemask_lt())),
-    ::cuda::device::lane_mask{__match_mask}};
+    ::cuda::device::lane_mask{__match_mask},
+  };
 }
 
 template <class _Fn>

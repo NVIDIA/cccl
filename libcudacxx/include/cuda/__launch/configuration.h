@@ -67,7 +67,7 @@ enum class launch_option_kind
 {
   cooperative_launch,
   dynamic_shared_memory,
-  launch_priority
+  launch_priority,
 };
 
 struct option_not_found

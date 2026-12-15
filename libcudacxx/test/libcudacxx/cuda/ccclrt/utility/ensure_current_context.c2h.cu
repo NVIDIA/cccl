@@ -111,7 +111,7 @@ C2H_CCCLRT_TEST("ensure current context from a green context stream", "[device][
 
   const auto device = cuda::devices[0];
   const auto gctx   = driver::__greenCtxCreate(driver::__deviceGet(device.get()));
-  auto ldev         = cuda::__logical_device::from_native_handle(device, gctx);
+  const auto ldev   = cuda::__logical_device::from_native_handle(device, gctx);
   const cuda::stream str{ldev};
 
   const cuda::stream_ref ref{str.get()};

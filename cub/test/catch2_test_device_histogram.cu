@@ -348,7 +348,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
     }
   }
 
-  auto h_samples = c2h::host_vector<SampleT>(d_samples);
+  const auto h_samples = c2h::host_vector<SampleT>(d_samples);
 
   // Allocate output histogram
   auto d_histogram = array<c2h::device_vector<CounterT>, ActiveChannels>();
@@ -366,6 +366,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
     CAPTURE(lower_level, upper_level);
 
     // Compute reference result
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto fp_scales = array<LevelT, ActiveChannels>{}; // only used when LevelT is floating point
     for (size_t c = 0; c < ActiveChannels; ++c)
     {
@@ -375,7 +376,7 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
       }
     }
 
-    auto sample_to_bin_index = [&](int channel, SampleT sample) {
+    const auto sample_to_bin_index = [&](int channel, SampleT sample) {
       using common_t             = cs::common_type_t<LevelT, SampleT>;
       const auto n               = num_levels[channel];
       const auto max             = static_cast<common_t>(upper_level[channel]);
@@ -525,8 +526,8 @@ void test_even_and_range(LevelT max_level, int max_level_count, OffsetT width, O
         if (true) // NOLINT(readability-simplify-boolean-expr)
         {
           // call new API entry-point
-          auto d_histogram_ptrs = to_array_of_ptrs(d_histogram);
-          auto level_ptrs       = to_array_of_const_ptrs(d_levels);
+          const auto d_histogram_ptrs = to_array_of_ptrs(d_histogram);
+          const auto level_ptrs       = to_array_of_const_ptrs(d_levels);
           multi_histogram_range<Channels, ActiveChannels>(
             sample_ptr, d_histogram_ptrs, num_levels, level_ptrs, width, height, row_pitch);
         }
@@ -604,7 +605,7 @@ CUB_TEST("DeviceHistogram::Histogram* large levels", "[histogram][device]", CUB_
   using sample_t             = c2h::get<0, TestType>;
   using level_t              = sample_t;
   const auto max_level_count = 128;
-  auto max_level             = cuda::std::numeric_limits<level_t>::max();
+  auto max_level             = cuda::std::numeric_limits<level_t>::max(); // NOLINT(misc-const-correctness)
   if constexpr (sizeof(sample_t) > sizeof(int))
   {
     max_level /= static_cast<level_t>(max_level_count - 1); // cf. overflow detection in ScaleTransform::MayOverflow
@@ -665,7 +666,7 @@ CUB_TEST("DeviceHistogram::HistogramEven sample iterator", "[histogram_even][dev
   const auto lower_level = array<int, active_channels>{0, -10, cs::numeric_limits<int>::lowest()};
   const auto upper_level = array<int, active_channels>{total_values, 10, cs::numeric_limits<int>::max()};
 
-  auto sample_iterator = cuda::counting_iterator<sample_t>(0);
+  const auto sample_iterator = cuda::counting_iterator<sample_t>(0);
 
   // Channel #0: 0, 4,  8, 12
   // Channel #1: 1, 5,  9, 13
@@ -711,7 +712,7 @@ CUB_TEST("DeviceHistogram::HistogramRange levels/samples aliasing", "[histogram_
     5,  5,  5, // bin 2
     7,  7,  7,  7, // bin 3
     9,  9,  9,  9,  9, // bin 4
-    11, 11, 11, 11, 11, 11 // bin 5
+    11, 11, 11, 11, 11, 11, // bin 5
   };
 
   auto d_histogram = c2h::device_vector<int>(num_levels - 1);
@@ -743,7 +744,7 @@ try
   constexpr int num_samples = 822702;
   constexpr int num_levels  = num_bins + 1;
 
-  auto sample_iterator = cuda::counting_iterator<sample_t>{0};
+  const auto sample_iterator = cuda::counting_iterator<sample_t>{0};
   array<counter_t*, 1> d_histogram_array{};
   const array<int, 1> num_levels_array  = {num_levels};
   const array<int, 1> lower_level_array = {0};
@@ -781,7 +782,7 @@ CUB_TEST_LIST("DeviceHistogram::HistogramEven bin computation does not overflow"
   constexpr sample_t lower_level = 0;
   constexpr sample_t upper_level = cs::numeric_limits<sample_t>::max();
   constexpr auto num_samples     = 1000;
-  auto d_samples                 = cuda::counting_iterator<sample_t>{0UL};
+  const auto d_samples           = cuda::counting_iterator<sample_t>{0UL};
   auto d_histo_out               = c2h::device_vector<counter_t>(1024);
   const auto num_bins            = GENERATE(1, 2);
 
@@ -834,8 +835,8 @@ CUB_TEST_LIST(
   constexpr level_t upper_level = 100; // Arbitrary valid range
   constexpr auto num_samples    = 1000;
 
-  auto d_samples   = cuda::counting_iterator<sample_t>{0};
-  auto d_histo_out = c2h::device_vector<counter_t>(4096);
+  const auto d_samples = cuda::counting_iterator<sample_t>{0};
+  auto d_histo_out     = c2h::device_vector<counter_t>(4096);
 
   // Test with num_bins that exceeds what LevelT can represent
   // int8_t max = 127, so 128 bins will overflow
@@ -968,7 +969,8 @@ CUB_TEST("DeviceHistogram::HistogramEven bfloat16 bin calculation regression", "
     __float2bfloat16(4.0f), // bin 50
     __float2bfloat16(7.96875f), // bin 99 (last bin)
     __float2bfloat16(8.0f), // out of range (== upper_level)
-    __float2bfloat16(-1.0f)}; // out of range
+    __float2bfloat16(-1.0f),
+  }; // out of range
 
   auto h_histogram_ref = c2h::host_vector<int>(num_levels - 1, 0);
   h_histogram_ref[0]   = 1;

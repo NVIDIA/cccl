@@ -332,22 +332,26 @@ struct policy_selector_from_hub
         lp::LOAD_MODIFIER,
         lp::RANK_ALGORITHM,
         lp::SCAN_ALGORITHM,
-        lp::RADIX_BITS},
+        lp::RADIX_BITS,
+      },
       SegmentedSortSubWarpMergeSortPolicy{
         mp::BLOCK_THREADS,
         mp::WARP_THREADS,
         mp::ITEMS_PER_THREAD,
         mp::LOAD_ALGORITHM,
         mp::LOAD_MODIFIER,
-        mp::STORE_ALGORITHM},
+        mp::STORE_ALGORITHM,
+      },
       SegmentedSortSubWarpMergeSortPolicy{
         sp::BLOCK_THREADS,
         sp::WARP_THREADS,
         sp::ITEMS_PER_THREAD,
         sp::LOAD_ALGORITHM,
         sp::LOAD_MODIFIER,
-        sp::STORE_ALGORITHM},
-      ap::PARTITIONING_THRESHOLD};
+        sp::STORE_ALGORITHM,
+      },
+      ap::PARTITIONING_THRESHOLD,
+    };
   }
 };
 
@@ -647,13 +651,13 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
      */
     detail::device_double_buffer<KeyT> d_keys_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_keys.Alternate() : keys_allocation.get(),
-      (is_overwrite_okay) ? d_keys.Current()
+      is_overwrite_okay   ? d_keys.Current()
       : is_num_passes_odd ? keys_allocation.get()
                           : d_keys.Alternate());
 
     detail::device_double_buffer<ValueT> d_values_double_buffer(
       (is_overwrite_okay || is_num_passes_odd) ? d_values.Alternate() : values_allocation.get(),
-      (is_overwrite_okay) ? d_values.Current()
+      is_overwrite_okay   ? d_values.Current()
       : is_num_passes_odd ? values_allocation.get()
                           : d_values.Alternate());
 
@@ -732,7 +736,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
       kernel_source,
       partition_kernel_source,
       launcher_factory,
-      partition_max_policy};
+      partition_max_policy,
+    };
 
     // Dispatch to chained policy
     return CubDebug(max_policy.Invoke(ptx_version, dispatch));

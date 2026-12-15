@@ -58,7 +58,7 @@ class __per_device_locality_pools
     for (auto&& __domain : __device.__locality_domains())
     {
       const auto [__domain_id, __localized] = __domain.locality_domain();
-      auto __location                       = ::CUmemLocation{};
+      auto __location                       = ::CUmemLocation{}; // NOLINT(misc-const-correctness)
 
       // We got here because the outer logical_device was localized, but now one of its sibling
       // locality domain is not? Something has gone wrong.

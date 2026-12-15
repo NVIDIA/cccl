@@ -286,7 +286,8 @@ void test_env_stream_routing(LaunchFn launch)
     thrust::raw_pointer_cast(count.data()),
     static_cast<int>(vec.size()),
     thrust::raw_pointer_cast(temp_storage.data()),
-    temp_storage.size()};
+    temp_storage.size(),
+  };
 
   stream_capture_guard capture{stream.get()};
 

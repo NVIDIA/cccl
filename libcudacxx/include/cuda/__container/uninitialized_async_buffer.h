@@ -308,7 +308,7 @@ public:
     // TODO should we make sure we move the mr only once by moving it to the if
     // above? It won't work for 0 count buffers, so we would probably need a
     // separate bool to track it
-    auto __tmp_mr = ::cuda::std::move(__mr_);
+    const auto __tmp_mr = ::cuda::std::move(__mr_);
   }
 
   //! @brief Destroys an \c __uninitialized_async_buffer, deallocates the buffer
@@ -452,7 +452,11 @@ public:
     // Create a new buffer with a reference to the stored memory resource and
     // swap allocation information
     __uninitialized_async_buffer __ret{
-      __fake_resource_ref{::cuda::std::addressof(__mr_)}, __stream, __count, __alignment_};
+      __fake_resource_ref{::cuda::std::addressof(__mr_)},
+      __stream,
+      __count,
+      __alignment_,
+    };
     ::cuda::std::swap(__count_, __ret.__count_);
     ::cuda::std::swap(__alignment_, __ret.__alignment_);
     ::cuda::std::swap(__buf_, __ret.__buf_);
@@ -470,7 +474,11 @@ public:
   __adopt_allocation(::cuda::__allocation_info<_Tp, _Properties...>&& __info)
   {
     __uninitialized_async_buffer __ret{
-      ::cuda::std::move(__info.mr), __info.stream, /* __count_ = */ 0, __info.alignment};
+      ::cuda::std::move(__info.mr),
+      __info.stream,
+      /* __count_ = */ 0,
+      __info.alignment,
+    };
     __validate_element_count(__info.capacity, __info.alignment);
     if (__info.ptr == nullptr)
     {
