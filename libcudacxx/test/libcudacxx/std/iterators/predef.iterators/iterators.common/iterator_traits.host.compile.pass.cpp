@@ -18,7 +18,7 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
 
 using common_iter = cuda::std::common_iterator<int*, cuda::std::unreachable_sentinel_t>;
@@ -26,7 +26,7 @@ using common_iter = cuda::std::common_iterator<int*, cuda::std::unreachable_sent
 #  if !_CCCL_HOST_STD_LIB(LIBSTDCXX, <, 10)
 static_assert(sizeof(std::iterator_traits<common_iter>) > 0);
 #  endif // !_CCCL_HOST_STD_LIB(LIBSTDCXX, <, 10)
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

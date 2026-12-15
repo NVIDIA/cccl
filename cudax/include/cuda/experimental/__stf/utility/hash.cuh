@@ -143,9 +143,9 @@ _CCCL_HOST_API size_t hash_all(const Ts&... vals)
   {
     static_assert(sizeof...(Ts) != 0);
     size_t seed = 0;
-    each_in_pack(
+    ::cuda::experimental::stf::each_in_pack(
       [&](auto& val) {
-        hash_combine(seed, val);
+        ::cuda::experimental::stf::hash_combine(seed, val);
       },
       vals...);
     return seed;
@@ -175,7 +175,7 @@ struct hash<::std::pair<T1, T2>>
    */
   _CCCL_HOST_API size_t operator()(const ::std::pair<T1, T2>& p) const
   {
-    return cuda::experimental::stf::hash_all(p.first, p.second);
+    return ::cuda::experimental::stf::hash_all(p.first, p.second);
   }
 };
 

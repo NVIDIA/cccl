@@ -14,7 +14,8 @@
 #endif // no system header
 
 #include <cub/agent/agent_for.cuh>
-#include <cub/util_device.cuh>
+#include <cub/detail/chained_policy.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>

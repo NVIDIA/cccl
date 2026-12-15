@@ -83,6 +83,10 @@ declare -a cmake_args=(
   # Need to define this explicitly, torch's FindCUDA logic adds ancient arches if left undefined:
   "-DTORCH_CUDA_ARCH_LIST=7.5;8.0;9.0;10.0;12.0"
 )
+# PyTorch reads USE_CCACHE as a CMake option and can otherwise install its own launcher.
+if [[ -n "${USE_CCACHE:-}" ]]; then
+    cmake_args+=("-DUSE_CCACHE=$USE_CCACHE")
+fi
 SCCACHE_NO_DIST_COMPILE=1 cmake -S ./pytorch -B ./build -G Ninja "${cmake_args[@]}"
 echo "::endgroup::"
 

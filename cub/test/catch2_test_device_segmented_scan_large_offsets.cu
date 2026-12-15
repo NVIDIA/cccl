@@ -360,7 +360,7 @@ void check_scans_across_the_wrap(
   const auto run = [&, num_segments, total_items, first_items, second_items, first](const auto& schedule_env) {
     for (const bool inclusive : {true, false})
     {
-      detail::large_problem_test_helper helper(static_cast<std::size_t>(total_items));
+      detail::large_problem_test_helper helper(static_cast<cuda::std::size_t>(total_items));
       const auto expected = cuda::transform_iterator(
         cuda::counting_iterator(cuda::std::int64_t{0}),
         expected_three_segment_ones_sum{first_items, second_items, inclusive});
@@ -368,7 +368,7 @@ void check_scans_across_the_wrap(
         detail::make_checking_write_op(
           expected,
           thrust::raw_pointer_cast(helper.correctness_flags.data()),
-          thrust::raw_pointer_cast(helper.out_of_range_writes.data()),
+          thrust::raw_pointer_cast(helper.unexpected_writes.data()),
           total_items),
         first,
         first_items,
@@ -593,7 +593,7 @@ try
   c2h::device_vector<unsigned long long> stray_writes(1);
 
   const auto run = [&](const auto& schedule_env) {
-    detail::large_problem_test_helper helper(static_cast<std::size_t>(total_items));
+    detail::large_problem_test_helper helper(static_cast<cuda::std::size_t>(total_items));
     const auto expected = cuda::transform_iterator(
       cuda::counting_iterator(cuda::std::int64_t{0}),
       expected_back_to_back_ones_sum{cuda::std::int64_t{segment_items}, num_segments - 1});
@@ -601,7 +601,7 @@ try
       detail::make_checking_write_op(
         expected,
         thrust::raw_pointer_cast(helper.correctness_flags.data()),
-        thrust::raw_pointer_cast(helper.out_of_range_writes.data()),
+        thrust::raw_pointer_cast(helper.unexpected_writes.data()),
         total_items),
       first_position,
       total_items,

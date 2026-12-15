@@ -134,7 +134,7 @@ __fmt_format_int_impl(_Tp __value, _OutIt __out_it, __fmt_parsed_spec<_CharT> __
     __out_it                    = ::cuda::std::__fmt_copy(__first, __digits, ::cuda::std::move(__out_it));
     __specs.__std_.__alignment_ = ::cuda::std::to_underlying(__fmt_spec_alignment::__right);
     __specs.__fill_.__data[0]   = _CharT{'0'};
-    __specs.__width_ -= ::cuda::std::min(static_cast<uint32_t>(__digits - __first), __specs.__width_);
+    __specs.__width_ -= (::cuda::std::min) (static_cast<uint32_t>(__digits - __first), __specs.__width_);
     __first = __digits;
   }
   return ::cuda::std::__fmt_write(__first, __last, ::cuda::std::move(__out_it), __specs);

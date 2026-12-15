@@ -204,9 +204,9 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
     assert(h(2, 2, 2) == 9);
   }
 
-#if TEST_COMPILER(NVRTC) // reference_wrapper requires `addressof` which is currently not supported with nvrtc
+#if TEST_CUDA_COMPILER(NVRTC) // reference_wrapper requires `addressof` which is currently not supported with nvrtc
   if (!TEST_IS_CONSTANT_EVALUATED())
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
   {
     auto add = [](cuda::std::reference_wrapper<int> a, cuda::std::reference_wrapper<int> b) {
       return a.get() + b.get();

@@ -17,6 +17,7 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/detail/key_value_pair.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>

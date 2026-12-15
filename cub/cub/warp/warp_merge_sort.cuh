@@ -14,10 +14,9 @@
 #endif // no system header
 
 #include <cub/block/block_merge_sort.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/std/__type_traits/is_same.h>
@@ -131,7 +130,7 @@ public:
 private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void SyncImplementation() const
   {
-    __syncwarp(member_mask);
+    ::__syncwarp(member_mask);
   }
 
   friend BlockMergeSortStrategyT;

@@ -20,13 +20,13 @@
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_scan_load_balanced.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
@@ -391,7 +391,7 @@ CUB_RUNTIME_FUNCTION cudaError_t launch_blocks(
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()); cudaSuccess != error)
+    if (const auto error = CubDebug(::cudaPeekAtLastError()); cudaSuccess != error)
     {
       return error;
     }
@@ -890,7 +890,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
       {
         return error;
       }
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
+      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }

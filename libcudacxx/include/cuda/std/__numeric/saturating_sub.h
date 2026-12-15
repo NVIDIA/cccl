@@ -41,7 +41,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API _Tp __saturating_sub_impl_host(_Tp __x, _Tp __y) noexcept
 {
@@ -110,7 +110,7 @@ template <class _Tp>
   }
 #  endif // ^^^ !_CCCL_BUILTIN_ELEMENTWISE_SUB_SAT ^^^
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #if _CCCL_CUDA_COMPILATION()
 template <class _Tp>
@@ -180,14 +180,15 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__cccl_is_integer_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr _Tp saturating_sub(_Tp __x, _Tp __y) noexcept
 {
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      (return ::cuda::std::__saturating_sub_impl_host(__x, __y);),
-                      (return ::cuda::std::__saturating_sub_impl_device(__x, __y);))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
+    {
+      NV_IF_ELSE_TARGET(NV_IS_HOST,
+                        (return ::cuda::std::__saturating_sub_impl_host(__x, __y);),
+                        (return ::cuda::std::__saturating_sub_impl_device(__x, __y);))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::saturating_sub_overflow(__x, __y).value;
 }
 

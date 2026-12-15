@@ -22,6 +22,7 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__fwd/constant_wrapper.h>
 #include <cuda/std/__type_traits/conditional.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/fold.h>
@@ -42,14 +43,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 // clang-tidy warns about for example _LIBCUDACXX_AUTO_CAST(++_Tp::value) being repeated multiple times in the macro
 // expansion.
 // NOLINTBEGIN(bugprone-macro-repeated-side-effects)
-
-template <auto _Xp, class = remove_cvref_t<decltype(_Xp)>>
-struct _CCCL_TYPE_VISIBILITY_DEFAULT constant_wrapper;
-
-template <class _Tp>
-inline constexpr bool __is_cuda_std_constant_wrapper_v = false;
-template <auto _Xp, class _Tp>
-inline constexpr bool __is_cuda_std_constant_wrapper_v<constant_wrapper<_Xp, _Tp>> = true;
 
 // MSVC 2019 rejects constant pointer arguments in the partial-specialization probe.
 #if _CCCL_COMPILER(MSVC, <, 19, 30)
@@ -344,7 +337,7 @@ struct __cw_operators
     return {};
   }
 
-#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
+#if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
   // EDG loses the pointee's cv-qualifiers when built-in operator->* uses a user-defined conversion. Apply the operator
   // to the stored pointer directly for runtime data-member pointers.
   _CCCL_TEMPLATE(class _Lp, class _Mp, class _Cp)
@@ -355,7 +348,7 @@ struct __cw_operators
   {
     return _Lp::value->*__pm;
   }
-#endif // _CCCL_CUDA_COMPILER(NVCC) || _CCCL_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
+#endif // _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVRTC) || _CCCL_COMPILER(NVHPC)
 };
 
 // MSVC rejects some constant invocations in partial specializations. Probe a default template argument instead.

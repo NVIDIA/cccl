@@ -11,6 +11,7 @@
 // constexpr const I& base() const &;
 // constexpr I base() &&;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

@@ -14,6 +14,7 @@
 // friend constexpr bool operator==(
 //   const counted_iterator& x, default_sentinel_t);
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

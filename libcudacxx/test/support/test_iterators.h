@@ -13,6 +13,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/iterator>
 #include <cuda/std/utility>
 
@@ -2269,7 +2270,7 @@ public:
 };
 static_assert(cuda::std::random_access_iterator<advance_only_iterator>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class It>
 class host_only_iterator
 {
@@ -2396,7 +2397,7 @@ public:
   void operator,(T const&) = delete;
 };
 static_assert(cuda::std::random_access_iterator<host_only_iterator<int*>>);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if TEST_CUDA_COMPILATION()
 template <class It>

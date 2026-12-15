@@ -214,7 +214,7 @@ reduce_min(const basic_vec<_Tp, _Abi>& __x, const typename basic_vec<_Tp, _Abi>:
   }
   if (__first == __x.__size)
   {
-    return numeric_limits<_Tp>::max();
+    return (numeric_limits<_Tp>::max)();
   }
   auto __result = __x[__first];
   for (__simd_size_type __i = __first + 1; __i < __x.__size; ++__i)
@@ -242,7 +242,7 @@ _CCCL_TEMPLATE(typename _Tp, typename _Mask)
 _CCCL_REQUIRES(__is_vectorizable_v<_Tp> _CCCL_AND same_as<_Mask, bool> _CCCL_AND totally_ordered<_Tp>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Tp reduce_min(const _Tp& __x, _Mask __mask) noexcept
 {
-  return __mask ? __x : numeric_limits<_Tp>::max();
+  return __mask ? __x : (numeric_limits<_Tp>::max)();
 }
 
 // [simd.reductions], reduce_max
@@ -424,7 +424,7 @@ _CCCL_REQUIRES(same_as<_Tp, bool>)
 
 _CCCL_TEMPLATE(typename _Tp)
 _CCCL_REQUIRES(same_as<_Tp, bool>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_min_index(const _Tp __x) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_min_index([[maybe_unused]] const _Tp __x) noexcept
 {
   _CCCL_ASSERT(__x, "No bits are set");
   return 0;
@@ -432,7 +432,7 @@ _CCCL_REQUIRES(same_as<_Tp, bool>)
 
 _CCCL_TEMPLATE(typename _Tp)
 _CCCL_REQUIRES(same_as<_Tp, bool>)
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_max_index(const _Tp __x) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr __simd_size_type reduce_max_index([[maybe_unused]] const _Tp __x) noexcept
 {
   _CCCL_ASSERT(__x, "No bits are set");
   return 0;

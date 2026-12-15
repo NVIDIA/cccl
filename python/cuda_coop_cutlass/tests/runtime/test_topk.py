@@ -25,28 +25,11 @@ from tests.runtime_support import (
     device_array,
     values_for,
 )
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
+)
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
-
-
-class _Readonly:
-    """Expose input items and metadata without a writable payload interface.
-
-    The copied item tuple lets inference and result allocation operate on a
-    readable input while the original payload remains available for checks.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread = source.items_per_thread
-        self.dtype = source.dtype
-        self.alignment = source.alignment
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _assert_bits(actual, expected):
@@ -94,7 +77,7 @@ def _run(
     threads=64,
     items_per_thread=2,
     blocks=2,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     reuse=False,
     sharing=None,
@@ -179,8 +162,11 @@ def _run(
         for item in cutlass.range_constexpr(items_per_thread):
             keys[item] = sources[offset + thread * items_per_thread + item]
             values[item] = payloads[offset + thread * items_per_thread + item]
-        if cutlass.const_expr(readonly):
-            key_input, value_input = _Readonly(keys), _Readonly(values)
+        if cutlass.const_expr(rebuilt):
+            key_input, value_input = (
+                rebuilt_payload(keys),
+                rebuilt_payload(values),
+            )
         else:
             key_input, value_input = keys, values
         if cutlass.const_expr(sharing is None):
@@ -417,13 +403,13 @@ def test_mixed_count_bindings(controls, pairs):
 
 
 @pytest.mark.parametrize("pairs", (False, True))
-def test_readonly_inferred_composition(pairs):
+def test_rebuilt_inferred_composition(pairs):
     _run(
         pairs=pairs,
         dtype=np.uint32,
         value_dtype=np.float32,
         valid_items=103,
-        readonly=True,
+        rebuilt=True,
         inferred=True,
         chain=True,
     )

@@ -49,6 +49,7 @@
 
 #include <cub/block/block_scan.cuh>
 #include <cub/block/radix_rank_sort_operations.cuh>
+#include <cub/detail/bulk_copy.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_params.cuh>
@@ -57,7 +58,6 @@
 #include <cub/detail/warpspeed/optimize_smem_ptr.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
@@ -379,7 +379,7 @@ struct agent_batched_topk_cluster
   static_assert(policy.pipeline_stages > 0);
   // `load_phase` tracks one parity bit per stage in a 32-bit mask.
   static_assert(policy.pipeline_stages <= 32, "pipeline_stages must fit in the 32-bit per-stage phase mask");
-  // `__block_elect_one` elects via a full-warp `__shfl_sync` + `elect.sync`, so the block must be whole warps.
+  // `__block_elect_one` elects via a full-warp reduction + `elect.sync`, so the block must be whole warps.
   static_assert(policy.threads_per_block % detail::warp_threads == 0,
                 "threads_per_block must be a multiple of the warp size");
   static_assert(policy.copy_items_per_thread > 0, "copy_items_per_thread must be positive");
@@ -558,12 +558,12 @@ struct agent_batched_topk_cluster
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < Unroll; ++i)
       {
-        regs[i] = keys[tile_base + i * policy.threads_per_block + tid];
+        regs[i] = keys[tile_base + (i * policy.threads_per_block) + tid];
       }
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < Unroll; ++i)
       {
-        const int key_idx = tile_base + i * policy.threads_per_block + tid;
+        const int key_idx = tile_base + (i * policy.threads_per_block) + tid;
         apply(regs[i], key_idx);
       }
     }
@@ -799,11 +799,11 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int r = 0; r < full_rounds; ++r)
     {
-      temp_storage.hist[r * policy.threads_per_block + tid] = 0;
+      temp_storage.hist[(r * policy.threads_per_block) + tid] = 0;
     }
     if constexpr (num_buckets % policy.threads_per_block != 0)
     {
-      if (const int i = full_rounds * policy.threads_per_block + tid; i < num_buckets)
+      if (const int i = (full_rounds * policy.threads_per_block) + tid; i < num_buckets)
       {
         temp_storage.hist[i] = 0;
       }
@@ -999,7 +999,7 @@ private:
     const auto chunk = get_chunk(layout.local_partition.global_index(layout.overflow_base + overflow_idx),
                                  layout.segment_size,
                                  layout.num_cluster_head_items);
-    return smem_keys_t(::cuda::ptr_rebind<key_t>(key_slots + (stream_slot_base + stage) * policy.chunk_bytes),
+    return smem_keys_t(::cuda::ptr_rebind<key_t>(key_slots + ((stream_slot_base + stage) * policy.chunk_bytes)),
                        chunk.num_items);
   }
 
@@ -1046,7 +1046,7 @@ private:
       }
       _CCCL_ASSERT((stream_inflight_mask & (::cuda::std::uint32_t{1} << stage)) == 0,
                    "cannot issue a load into a streaming stage that is still in flight");
-      char* const dst = key_slots + (stream_slot_base + stage) * policy.chunk_bytes;
+      char* const dst = key_slots + ((stream_slot_base + stage) * policy.chunk_bytes);
       issue_bulk_copy(stage, dst, chunk_bulk_src(layout.overflow_base, next_overflow_idx));
       stream_inflight_mask |= (::cuda::std::uint32_t{1} << stage);
     }
@@ -1190,12 +1190,12 @@ private:
         const auto keys = stage_span(stage, overflow_idx);
         for_each_chunk_key<UnrollFactor>(keys.data(), static_cast<int>(keys.size()), consume_key);
       },
-      [&](const auto& chunk) {
+      [&](const chunk_desc& chunk) {
         const int num_iterations = ::cuda::ceil_div(chunk.num_items, policy.threads_per_block);
         _CCCL_PRAGMA_UNROLL(UnrollFactor)
         for (int j = 0; j < num_iterations; ++j)
         {
-          const int item_idx = j * policy.threads_per_block + tid;
+          const int item_idx = (j * policy.threads_per_block) + tid;
           if (item_idx < chunk.num_items)
           {
             consume_key(
@@ -1345,11 +1345,11 @@ private:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int r = 0; r < full_rounds; ++r)
     {
-      reduce_bucket(r * policy.threads_per_block + tid);
+      reduce_bucket((r * policy.threads_per_block) + tid);
     }
     if constexpr (num_buckets % policy.threads_per_block != 0)
     {
-      if (const int i = full_rounds * policy.threads_per_block + tid; i < num_buckets)
+      if (const int i = (full_rounds * policy.threads_per_block) + tid; i < num_buckets)
       {
         reduce_bucket(i);
       }
@@ -1436,7 +1436,7 @@ private:
     // histogram hot path for the scope argument).
     if (is_block_leader)
     {
-      atomicAdd(&temp_storage.tie_offset_counter, num_cluster_selected);
+      ::atomicAdd(&temp_storage.tie_offset_counter, num_cluster_selected);
     }
     // Every working non-leader pushes its counts to every successor. The mbarrier path also sends zeros, since each
     // block expects exactly one 8-byte push per predecessor on its `prefix_mbar`; the barrier path only pushes nonzero
@@ -1584,7 +1584,7 @@ private:
     }
     else
     {
-      return tile_base + i * policy.threads_per_block + tid;
+      return tile_base + (i * policy.threads_per_block) + tid;
     }
   }
 
@@ -1598,7 +1598,7 @@ private:
   place_one(KeyOutIt block_keys_out, bool is_tied, const key_t& key, offset_t seg_idx)
   {
     offset_t* const counter = is_tied ? &temp_storage.tie_offset_counter : &temp_storage.selected_offset_counter;
-    const out_offset_t out  = static_cast<out_offset_t>(atomicAdd(counter, offset_t{1}));
+    const out_offset_t out  = static_cast<out_offset_t>(::atomicAdd(counter, offset_t{1}));
     // The selected counter never overruns the selected region, so only losing candidates may exceed `k`.
     _CCCL_ASSERT(is_tied || out < k, "a strictly-selected key must always land within the top-k output");
     if (out < k)
@@ -1924,7 +1924,7 @@ private:
                       /*Deterministic=*/true,
                       Blocked>(
           state,
-          ::cuda::ptr_rebind<key_t>(key_slots + local_resident_chunk_idx * policy.chunk_bytes),
+          ::cuda::ptr_rebind<key_t>(key_slots + (local_resident_chunk_idx * policy.chunk_bytes)),
           chunk.offset,
           chunk.num_items,
           false);
@@ -1974,7 +1974,7 @@ private:
                       Blocked>(state, keys.data(), base_off, static_cast<int>(keys.size()), false);
       },
       // Generic fallback: read the overflow chunk straight from gmem (full count; the fallback never peels a tail).
-      [&](const auto& chunk) {
+      [&](const chunk_desc& chunk) {
         // FromSmem=false: `smem_src` is unread, so pass nullptr.
         process_tiles<tie_break_items_streamed,
                       /*FromSmem=*/false,
@@ -2048,14 +2048,6 @@ private:
   template <bool Blocked, detail::topk::select SelectDirection>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void run_filter(det_filter_state<SelectDirection>& state)
   {
-    const auto step = [&](auto&& region) {
-      // No explicit barrier: `final_filter_should_stop` self-syncs, isolating its read from `region`'s placement
-      // atomics and the prior region's.
-      if (!final_filter_should_stop(state))
-      {
-        region();
-      }
-    };
     if constexpr (is_tie_reversed)
     {
       process_tail_edge<Blocked>(state);
@@ -2064,13 +2056,18 @@ private:
     {
       process_head_edge<Blocked>(state);
     }
-    step([&] {
+    // No explicit barrier before each region: `final_filter_should_stop` self-syncs, isolating its read from the
+    // region's placement atomics and the prior region's.
+    if (!final_filter_should_stop(state))
+    {
       process_resident<Blocked>(state);
-    });
-    step([&] {
+    }
+    if (!final_filter_should_stop(state))
+    {
       process_overflow<Blocked>(state);
-    });
-    step([&] {
+    }
+    if (!final_filter_should_stop(state))
+    {
       if constexpr (is_tie_reversed)
       {
         process_head_edge<Blocked>(state);
@@ -2079,7 +2076,7 @@ private:
       {
         process_tail_edge<Blocked>(state);
       }
-    });
+    }
   }
 
   // Consume the persistent boundary edges into `apply` (head prefix on rank 0; peeled tail suffix on the tail owner),
@@ -2191,7 +2188,7 @@ private:
                       /*Deterministic=*/false,
                       /*Blocked=*/false>(
           state,
-          ::cuda::ptr_rebind<key_t>(key_slots + static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes),
+          ::cuda::ptr_rebind<key_t>(key_slots + (static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes)),
           chunk.offset,
           chunk.num_items,
           false);
@@ -2266,7 +2263,7 @@ private:
                       /*Blocked=*/false>(state, keys.data(), base_off, static_cast<int>(keys.size()), false);
       },
       // Generic fallback: read the overflow chunk straight from gmem.
-      [&](const auto& chunk) {
+      [&](const chunk_desc& chunk) {
         process_tiles<tie_break_items_streamed,
                       /*FromSmem=*/false,
                       /*Reversed=*/false,
@@ -2460,7 +2457,7 @@ private:
     auto add_first_pass  = [&](const key_t& key) {
       const int bucket = extract_op(key);
       _CCCL_ASSERT(bucket >= 0 && bucket < num_buckets, "histogram bucket index out of range");
-      atomicAdd(hist + bucket, offset_t{1});
+      ::atomicAdd(hist + bucket, offset_t{1});
     };
 
     if constexpr (use_block_load_to_shared)
@@ -2668,7 +2665,7 @@ private:
                   : first_wave_chunk_idx - offset_t{1};
             }
           }
-          issue_bulk_copy(stage, key_slots + dst_slot_idx * policy.chunk_bytes, chunk_bulk_src(src_base, src_idx));
+          issue_bulk_copy(stage, key_slots + (dst_slot_idx * policy.chunk_bytes), chunk_bulk_src(src_base, src_idx));
         }
       }
 
@@ -2799,7 +2796,7 @@ private:
           consume_is_resident ? static_cast<int>(consume_chunk_idx) : stream_slot_base + stage;
         const offset_t consume_base = consume_is_resident ? layout.resident_base : layout.overflow_base;
         wait_stage(stage);
-        const key_t* consume_src = ::cuda::ptr_rebind<key_t>(key_slots + consume_slot_idx * policy.chunk_bytes);
+        const key_t* consume_src = ::cuda::ptr_rebind<key_t>(key_slots + (consume_slot_idx * policy.chunk_bytes));
         const auto consume_chunk_desc =
           get_chunk(layout.local_partition.global_index(consume_base + consume_chunk_idx),
                     layout.segment_size,
@@ -2823,7 +2820,7 @@ private:
           // stranding a lagging waiter.
           __syncthreads();
           issue_bulk_copy(
-            stage, key_slots + refill_slot_idx * policy.chunk_bytes, chunk_bulk_src(refill_base, refill_chunk_idx));
+            stage, key_slots + (refill_slot_idx * policy.chunk_bytes), chunk_bulk_src(refill_base, refill_chunk_idx));
         }
       }
 
@@ -2847,7 +2844,7 @@ private:
                     layout.num_cluster_head_items)
             .num_items);
         const int num_local_resident_items = static_cast<int>(
-          (layout.num_local_resident_chunks - offset_t{1}) * static_cast<offset_t>(max_chunk_items)
+          ((layout.num_local_resident_chunks - offset_t{1}) * static_cast<offset_t>(max_chunk_items))
           + num_last_resident_chunk_items);
         _CCCL_ASSERT(num_local_resident_items % num_load_align_items == 0,
                      "the resident region must end on a load-alignment boundary");
@@ -2887,12 +2884,12 @@ private:
         const offset_t chunk_idx = layout.local_partition.global_index(layout.resident_base + local_resident_chunk_idx);
         const auto chunk         = get_chunk(chunk_idx, layout.segment_size, layout.num_cluster_head_items);
         key_t* const chunk_keys =
-          ::cuda::ptr_rebind<key_t>(key_slots + static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes);
+          ::cuda::ptr_rebind<key_t>(key_slots + (static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes));
         const int num_iterations = ::cuda::ceil_div(chunk.num_items, policy.threads_per_block);
         _CCCL_PRAGMA_UNROLL(histogram_items_per_thread_clamped)
         for (int j = 0; j < num_iterations; ++j)
         {
-          const int item_idx = j * policy.threads_per_block + tid;
+          const int item_idx = (j * policy.threads_per_block) + tid;
           if (item_idx < chunk.num_items)
           {
             const key_t key =
@@ -3007,7 +3004,7 @@ private:
         const offset_t num_local_chunks =
           (cluster_block_rank < layout.num_cluster_chunks)
             ? static_cast<offset_t>(
-                (layout.num_cluster_chunks - 1 - cluster_block_rank) / layout.num_logical_cluster_blocks + 1)
+                ((layout.num_cluster_chunks - 1 - cluster_block_rank) / layout.num_logical_cluster_blocks) + 1)
             : offset_t{0};
         layout.local_partition = chunk_partition{
           static_cast<offset_t>(cluster_block_rank),
@@ -3165,7 +3162,7 @@ private:
           {
             const int bucket = extract_op(key);
             _CCCL_ASSERT(bucket >= 0 && bucket < num_buckets, "histogram bucket index out of range");
-            atomicAdd(hist + bucket, offset_t{1});
+            ::atomicAdd(hist + bucket, offset_t{1});
           }
         };
 
@@ -3188,7 +3185,7 @@ private:
                 layout.local_partition.global_index(layout.resident_base + local_resident_chunk_idx);
               const auto chunk = get_chunk(chunk_idx, layout.segment_size, layout.num_cluster_head_items);
               for_each_chunk_key<histogram_items_per_thread_clamped>(
-                ::cuda::ptr_rebind<key_t>(key_slots + static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes),
+                ::cuda::ptr_rebind<key_t>(key_slots + (static_cast<int>(local_resident_chunk_idx) * policy.chunk_bytes)),
                 chunk.num_items,
                 add_hist);
             }
@@ -3387,7 +3384,7 @@ private:
           if (tid == owner)
           {
             const int slot = bucket - (owner * buckets_per_thread);
-            atomicAdd(&temp_storage.num_local_strictly_selected, local_prefixes[slot]);
+            ::atomicAdd(&temp_storage.num_local_strictly_selected, local_prefixes[slot]);
             temp_storage.num_local_candidates = local_hist_vals[slot];
           }
         }
@@ -3605,6 +3602,17 @@ private:
     return true;
   }
 
+  struct run_op
+  {
+    agent_batched_topk_cluster& self;
+
+    template <typename DirectionTag>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(DirectionTag) const
+    {
+      self.template run<DirectionTag::value>();
+    }
+  };
+
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void process_impl()
   {
     // Raw launched cluster rank/size from the PTX special registers (replaces cooperative_groups' `this_cluster()`),
@@ -3695,10 +3703,7 @@ private:
     cluster_or_block_arrive(is_single_cta);
 
     [[maybe_unused]] const bool is_ok =
-      _CUB::detail::params::dispatch_discrete(select_directions, segment_id, [this](auto direction_tag) {
-        constexpr detail::topk::select Direction = decltype(direction_tag)::value;
-        this->template run<Direction>();
-      });
+      _CUB::detail::params::dispatch_discrete(select_directions, segment_id, run_op{*this});
     _CCCL_ASSERT(is_ok, "Unsupported select direction for cluster top-k");
   }
 };

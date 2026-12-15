@@ -55,7 +55,7 @@ mark_as_advanced(nvbench_helper_ENABLE_TESTING)
 
 if (nvbench_helper_ENABLE_TESTING)
   cccl_get_catch2()
-  cccl_get_boost()
+  cccl_get_boost_math()
 
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cuda DEVICE CUDA)
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cpp DEVICE CPP)

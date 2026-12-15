@@ -13,6 +13,7 @@
 // constexpr auto end() const
 //   requires range<const V>
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "test_macros.h"

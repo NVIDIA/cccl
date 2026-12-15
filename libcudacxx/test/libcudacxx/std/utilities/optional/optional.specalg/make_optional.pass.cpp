@@ -23,8 +23,6 @@
 #endif
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   {

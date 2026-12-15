@@ -84,7 +84,7 @@ public:
     printf("CYCLIC SHAPE\n");
     for (size_t i = 0; i < dimensions; i++)
     {
-      printf("\t%ld:%ld:%ld\n", begins[i], ends[i], strides[i]);
+      ::printf("\t%ld:%ld:%ld\n", begins[i], ends[i], strides[i]);
     }
   }
 
@@ -154,7 +154,7 @@ public:
     {
       index++;
 
-      for (auto dim : each(0, dimensions))
+      for (auto dim : ::cuda::experimental::places::each(0, dimensions))
       {
         current[dim] += shape->strides[dim]; // Increment the current position by the stride
         // fprintf(stderr, "current[%ld] += %ld\n", dim, shape.get_stride(dim));
@@ -196,7 +196,7 @@ public:
   _CCCL_HOST_DEVICE_API iterator end()
   {
     size_t total_positions = 1;
-    for (auto i : each(0, dimensions))
+    for (auto i : ::cuda::experimental::places::each(0, dimensions))
     {
       auto begin  = begins[i]; // included
       auto end    = ends[i]; // excluded

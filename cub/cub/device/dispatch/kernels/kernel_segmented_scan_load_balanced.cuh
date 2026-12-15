@@ -157,8 +157,8 @@ warp_k_way_upper_bound_offset(OffsetIteratorT offsets, OffsetT num_offsets, Valu
       _CUB::detail::segmented_scan::even_split_boundary(count, detail::warp_threads, lane + 1) - OffsetT{1};
     const OffsetT probe     = first + probe_offset;
     const bool before       = offsets[probe] <= value;
-    const unsigned int mask = __ballot_sync(warp_mask, before);
-    const int bucket        = __popc(mask);
+    const unsigned int mask = ::__ballot_sync(warp_mask, before);
+    const int bucket        = ::__popc(mask);
 
     if (bucket == detail::warp_threads)
     {
@@ -215,7 +215,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
     {
       if (count[search] > warp_size)
       {
-        const int bucket = __popc(__ballot_sync(warp_mask, before[search]));
+        const int bucket = ::__popc(::__ballot_sync(warp_mask, before[search]));
         if (bucket == detail::warp_threads)
         {
           first[search] += count[search];
@@ -246,7 +246,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void warp_k_way_upper_bound_offsets(
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int search = 0; search < 2; ++search)
   {
-    first[search] += static_cast<OffsetT>(__popc(__ballot_sync(warp_mask, before[search])));
+    first[search] += static_cast<OffsetT>(::__popc(::__ballot_sync(warp_mask, before[search])));
   }
 }
 
@@ -479,11 +479,11 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(work_index_threads) void device_segmen
         output_begin = static_cast<OffsetT>(output_begin_offsets[index]);
       }
     }
-    OffsetT next_begin = __shfl_down_sync(0xffffffffu, begin, 1);
+    OffsetT next_begin = ::__shfl_down_sync(0xffffffffu, begin, 1);
     [[maybe_unused]] OffsetT next_output_begin{};
     if constexpr (has_output_begins)
     {
-      next_output_begin = __shfl_down_sync(0xffffffffu, output_begin, 1);
+      next_output_begin = ::__shfl_down_sync(0xffffffffu, output_begin, 1);
     }
     const bool has_next = segment + 1 < segments;
     if (has_next && static_cast<int>(threadIdx.x) % detail::warp_threads == detail::warp_threads - 1)
@@ -644,7 +644,7 @@ private:
   using input_value_t  = it_value_t<InputIteratorT>;
   using wrapped_input_iterator_t =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<policy.load_modifier, input_value_t, OffsetT>,
+                               detail::CacheModifiedInputIterator<policy.load_modifier, input_value_t, OffsetT>,
                                InputIteratorT>;
   using block_load_t       = BlockLoad<AccumT, threads_per_block, items_per_thread, policy.load_algorithm>;
   using block_scan_t       = BlockScan<flag_value_t, threads_per_block, policy.scan_algorithm>;
@@ -832,10 +832,10 @@ private:
 
       const bool before_end    = head < tile_end;
       const bool is_head       = before_end && head >= tile_begin && next != head;
-      const unsigned int heads = __ballot_sync(warp_mask, is_head);
+      const unsigned int heads = ::__ballot_sync(warp_mask, is_head);
       if (is_head)
       {
-        const int entry                                 = entry_count + __popc(heads & lanes_before) + 1;
+        const int entry                                 = entry_count + ::__popc(heads & lanes_before) + 1;
         head_flags[static_cast<int>(head - tile_begin)] = 1;
         if (records_input)
         {
@@ -849,13 +849,13 @@ private:
           }
         }
       }
-      entry_count += __popc(heads);
+      entry_count += ::__popc(heads);
 
       // Heads do not decrease, so the lanes before the tile's end are a prefix of the warp.
-      const unsigned int lanes_before_end = __ballot_sync(warp_mask, before_end);
+      const unsigned int lanes_before_end = ::__ballot_sync(warp_mask, before_end);
       if (lanes_before_end != warp_mask)
       {
-        const int stop         = __popc(lanes_before_end);
+        const int stop         = ::__popc(lanes_before_end);
         const work_t stop_head = _CUB::ShuffleIndex<detail::warp_threads>(head, stop, warp_mask);
         if (lane == 0)
         {
@@ -890,7 +890,7 @@ private:
       {
         mismatch = mismatch || table[entry] != reference;
       }
-      const bool any_mismatch = __any_sync(0xffffffffu, mismatch);
+      const bool any_mismatch = ::__any_sync(0xffffffffu, mismatch);
       if (lane == 0)
       {
         uniform_delta = reference;
@@ -948,7 +948,7 @@ private:
       }
     }
     const int entry_count = discover_heads(tile_begin, tile_end, num_segments, records_input, records_output);
-    __syncwarp();
+    ::__syncwarp();
     finish_tile_deltas(entry_count, tile_begin, tile_end);
   }
 
@@ -1240,7 +1240,7 @@ private:
       prefix_op.ProcessWindow(predecessor_idx, predecessor_status, window_aggregate, construct_delay());
 
       flag_value_t exclusive_prefix = window_aggregate;
-      while (__all_sync(0xffffffff, (predecessor_status != status_word_t(SCAN_TILE_INCLUSIVE))))
+      while (::__all_sync(0xffffffff, (predecessor_status != status_word_t(SCAN_TILE_INCLUSIVE))))
       {
         predecessor_idx -= detail::warp_threads;
         prefix_op.ProcessWindow(predecessor_idx, predecessor_status, window_aggregate, construct_delay());
@@ -1639,7 +1639,7 @@ __launch_bounds__(_CUB::detail::current_policy<LoadBalancedPolicySelector>().thr
   const int block = static_cast<int>(blockIdx.x);
   if (threadIdx.x < detail::warp_threads)
   {
-    __syncwarp();
+    ::__syncwarp();
     if (block < split.active_blocks)
     {
       const work_t begin = _CUB::detail::segmented_scan::even_split_boundary(split.total, split.active_blocks, block);

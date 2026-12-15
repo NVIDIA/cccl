@@ -21,6 +21,8 @@
 #  include <cuda/std/memory>
 #endif // _LIBCUDACXX_HAS_MEMORY
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -212,9 +214,9 @@ TEST_FUNC constexpr bool test()
   test<NonTrivialMove*, NonTrivialMove*>();
   test<NonTrivialDestructor*, NonTrivialDestructor*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<int*, host_only_iterator<int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<int*, device_only_iterator<int*>>();))
 #endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS

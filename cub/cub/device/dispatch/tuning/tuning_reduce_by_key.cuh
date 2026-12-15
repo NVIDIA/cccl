@@ -17,11 +17,12 @@
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -1118,6 +1119,17 @@ private:
       if (key_size == 16 && accum_size <= 4)
       {
         return __make_thrust_policy(9, BLOCK_LOAD_DIRECT, LOAD_LDG);
+      }
+      // The SM100 tuning below always sleeps for the L2 write latency, which regresses small inputs (see #3942).
+      // no_delay only sleeps for grids of 500 or more blocks.
+      if (key_size == 4 && accum_size == 4)
+      {
+        return {224,
+                14,
+                BLOCK_LOAD_WARP_TRANSPOSE,
+                LOAD_DEFAULT,
+                BLOCK_SCAN_WARP_SCANS,
+                {LookbackDelayAlgorithm::no_delay, 0, 1005}};
       }
       // otherwise, fall through to the SM100 tunings
     }

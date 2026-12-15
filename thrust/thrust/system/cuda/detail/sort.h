@@ -260,6 +260,10 @@ THRUST_RUNTIME_FUNCTION void radix_sort(execution_policy<Derived>& policy, Key* 
       cuda_cub::copy_n(policy, temp_ptr, items_count, items);
     }
   }
+
+  // the sort must have finished before the temporary storage is returned
+  status = cuda_cub::synchronize_optional(policy);
+  cuda_cub::throw_on_error(status, "radix_sort: failed to synchronize");
 }
 } // namespace __radix_sort
 

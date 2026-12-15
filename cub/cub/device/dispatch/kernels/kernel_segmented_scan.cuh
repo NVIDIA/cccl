@@ -100,7 +100,7 @@ private:
   // or directly use the supplied input iterator type
   using wrapped_input_iterator_t =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
+                               detail::CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
                                InputIteratorT>;
 
   // Using cub::NullType means no initial value is provided
@@ -241,7 +241,7 @@ public:
 
     for (OffsetT chunk_id = 0; chunk_id < n_chunks;)
     {
-      const OffsetT chunk_begin = input_begin_idx + chunk_id * tile_items;
+      const OffsetT chunk_begin = input_begin_idx + (chunk_id * tile_items);
 
       // chunk_size <= TILE_ITEMS, casting to int is safe
       const int chunk_size =
@@ -285,12 +285,12 @@ public:
         block_store_t storer(temp_storage.reused.store);
         if (chunk_size == tile_items)
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values);
         }
         else
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values,
                        chunk_size);
         }

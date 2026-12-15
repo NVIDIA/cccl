@@ -7,10 +7,44 @@
 
 #include <iostream>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 // Sentinels grepped for by ctest. Keep in sync with test/logging/CMakeLists.txt.
 static constexpr auto log_sentinel        = "CCCL_LOG_SENTINEL";
 static constexpr auto log_always_sentinel = "CCCL_LOG_ALWAYS_SENTINEL";
+
+#ifndef CCCL_DISABLE_LOGGING
+// log_stream only accepts the types that it can format. Any other arithmetic or pointer type must be rejected instead
+// of silently converting to one of them.
+template <typename T, typename = void>
+inline constexpr bool can_log = false;
+
+template <typename T>
+inline constexpr bool can_log<T, std::void_t<decltype(std::declval<cub::detail::log_stream&>() << std::declval<T>())>> =
+  true;
+
+static_assert(can_log<const char*>);
+static_assert(can_log<char>);
+static_assert(can_log<bool>);
+static_assert(can_log<short>);
+static_assert(can_log<unsigned short>);
+static_assert(can_log<int>);
+static_assert(can_log<unsigned>);
+static_assert(can_log<long>);
+static_assert(can_log<unsigned long>);
+static_assert(can_log<long long>);
+static_assert(can_log<unsigned long long>);
+static_assert(can_log<double>);
+
+// signed char and unsigned char are not checked: <ostream>, which this test includes through <iostream>, declares
+// inserters for them that apply to every stream of char and forward to the one for char
+static_assert(!can_log<wchar_t>);
+static_assert(!can_log<float>);
+static_assert(!can_log<long double>);
+static_assert(!can_log<void*>);
+static_assert(!can_log<const int*>);
+#endif // !CCCL_DISABLE_LOGGING
 
 int main(int argc, char** argv)
 {

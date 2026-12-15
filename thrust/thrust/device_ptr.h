@@ -22,7 +22,9 @@
 #include <thrust/iterator/detail/device_system_tag.h>
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__iterator/iterator_traits.h> // IWYU pragma: keep
+#include <cuda/std/__memory/pointer_traits.h>
 
 THRUST_NAMESPACE_BEGIN
 template <typename T>
@@ -238,6 +240,17 @@ _CCCL_HOST_DEVICE_API device_ptr<T> device_pointer_cast(device_ptr<T> const& dpt
  */
 
 THRUST_NAMESPACE_END
+
+#if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <typename T>
+struct pointer_traits<THRUST_NS_QUALIFIER::device_ptr<T>>
+    : ::cuda::std::pointer_traits<THRUST_NS_QUALIFIER::device_ptr<T>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HAS_HOST_STD_LIB()
 
 #include <thrust/detail/device_ptr.inl> // IWYU pragma: export
 #include <thrust/detail/raw_pointer_cast.h> // IWYU pragma: export

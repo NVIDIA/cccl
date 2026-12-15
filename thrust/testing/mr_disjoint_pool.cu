@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <vector>
 
 #include <unittest/unittest.h>
@@ -309,6 +310,45 @@ TEST_CASE("TestUnsynchronizedDisjointGlobalPool", "[mr_disjoint_pool]")
 TEST_CASE("TestSynchronizedDisjointGlobalPool", "[mr_disjoint_pool]")
 {
   test_disjoint_global_pool<thrust::mr::disjoint_synchronized_pool_resource>();
+}
+
+template <template <typename, typename> class PoolTemplate>
+void test_disjoint_pool_first_chunk_size(std::size_t min_blocks_per_chunk, std::size_t min_bytes_per_chunk)
+{
+  thrust::mr::new_delete_resource upstream;
+  thrust::mr::new_delete_resource bookkeeper;
+
+  using Pool = PoolTemplate<thrust::mr::new_delete_resource, thrust::mr::new_delete_resource>;
+
+  thrust::mr::pool_options opts = Pool::get_default_options();
+  opts.min_blocks_per_chunk     = min_blocks_per_chunk;
+  opts.min_bytes_per_chunk      = min_bytes_per_chunk;
+  REQUIRE(opts.validate());
+
+  Pool pool(&upstream, &bookkeeper, opts);
+
+  // the first allocation from each bucket allocates the first chunk of that bucket
+  for (std::size_t bytes = opts.smallest_block_size; bytes <= opts.largest_block_size; bytes *= 2)
+  {
+    void* const p = pool.do_allocate(bytes);
+    REQUIRE(p != nullptr);
+    std::memset(p, 0xff, bytes);
+    pool.do_deallocate(p, bytes);
+  }
+}
+
+TEST_CASE("TestDisjointUnsynchronizedPoolFirstChunkSize", "[mr_disjoint_pool]")
+{
+  // buckets bigger than min_bytes_per_chunk need no block for it, the chunk must still hold one block
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_unsynchronized_pool_resource>(0, 1024);
+  // min_bytes_per_chunk that is not a multiple of the block size
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_unsynchronized_pool_resource>(1, 1000);
+}
+
+TEST_CASE("TestDisjointSynchronizedPoolFirstChunkSize", "[mr_disjoint_pool]")
+{
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_synchronized_pool_resource>(0, 1024);
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_synchronized_pool_resource>(1, 1000);
 }
 
 template <template <typename, typename> class PoolTemplate>

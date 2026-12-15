@@ -35,10 +35,10 @@ namespace cuda::experimental
 template <typename _Vp>
 constexpr _Vp __get_reserved_default()
 {
-  return ::std::is_floating_point_v<_Vp> ? -::std::numeric_limits<_Vp>::max()
+  return ::std::is_floating_point_v<_Vp> ? -(::std::numeric_limits<_Vp>::max)()
        : ::std::is_unsigned_v<_Vp>
-         ? ::std::numeric_limits<_Vp>::max()
-         : ::std::numeric_limits<_Vp>::min();
+         ? (::std::numeric_limits<_Vp>::max)()
+         : (::std::numeric_limits<_Vp>::min)();
 }
 
 template <auto _Vp>
