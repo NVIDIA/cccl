@@ -1396,19 +1396,36 @@ CUB_TEST("DeviceTransform::Transform with transform_iterator inputs producing mo
 }
 
 #if TEST_LAUNCH == 0
-// force the LDGSTS kernel
-struct force_ldgsts_policy
+// forces the kernel implementing Algorithm on the architectures that support it, and keeps the default policy otherwise
+template <cub::TransformAlgorithm Algorithm>
+struct force_algorithm_policy
 {
-  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc, cub::TransformPolicy policy) const
     -> cub::TransformPolicy
   {
-    policy.algorithm = cub::TransformAlgorithm::ldgsts;
+    const bool supported =
+      Algorithm == cub::TransformAlgorithm::ublkcp ? cc >= cuda::compute_capability{9, 0}
+      : Algorithm == cub::TransformAlgorithm::ldgsts
+        ? cc >= cuda::compute_capability{8, 0}
+        : true;
+    if (supported)
+    {
+      policy.algorithm = Algorithm;
+    }
     return policy;
   }
 };
 
-CUB_TEST("DeviceTransform::Transform LDGSTS kernel with transform_iterator inputs", "[device][transform]", CUB_SMALL)
+// the kernels that stage unwrappable inputs and read them through the rebound iterators
+using unwrapping_algorithms = c2h::type_list<force_algorithm_policy<cub::TransformAlgorithm::ldgsts>,
+                                             force_algorithm_policy<cub::TransformAlgorithm::ublkcp>>;
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator inputs for each kernel",
+         "[device][transform]",
+         CUB_SMALL,
+         unwrapping_algorithms)
 {
+  using force_algorithm = c2h::get<0, TestType>;
   using thrust::placeholders::_1;
 
   const int num_items = GENERATE(1, 15, 1000, 123457);
@@ -1429,7 +1446,7 @@ CUB_TEST("DeviceTransform::Transform LDGSTS kernel with transform_iterator input
   }
 
   c2h::device_vector<int> result(num_items, thrust::no_init);
-  auto env = cuda::execution::tune(force_ldgsts_policy{});
+  auto env = cuda::execution::tune(force_algorithm{});
   REQUIRE(
     cudaSuccess
     == cub::DeviceTransform::Transform(
