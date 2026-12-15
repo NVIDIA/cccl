@@ -762,7 +762,7 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(dst), "");
 
     unsigned head_padding = 0;
-    if constexpr (alignof(T) < bulk_copy_size_multiple)
+    if constexpr (alignof(T) < BulkCopyAlignment)
     {
       head_padding = aligned_ptr.__head_padding_;
     }
