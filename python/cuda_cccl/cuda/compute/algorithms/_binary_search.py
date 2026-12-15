@@ -124,10 +124,9 @@ class _BinarySearch:
         comp: Operator | None | _Unchanged = UNCHANGED,
         stream=None,
     ):
-        """``comp`` defaults to ``UNCHANGED``: omit it to reuse whatever was
-        last bound (construction, or a previous call that passed it),
-        skipping its re-derivation entirely. For a search built with
-        ``OpKind.LESS``, ``None`` also selects that comparator.
+        """Omit ``comp`` to reuse the comparator passed at construction or the last
+        comparator supplied in a call. For a search built with ``OpKind.LESS``,
+        passing ``None`` selects that comparator.
 
         A stateful comparator must be supplied explicitly after cloning or
         deserializing before later calls can omit it.

@@ -142,9 +142,8 @@ class _SegmentedReduce(Serializable):
         max_segment_size: int | None = None,
         stream=None,
     ):
-        """``op``/``h_init`` default to ``UNCHANGED``: omit them to reuse
-        whatever was last bound (construction, or a previous call that
-        passed them), skipping their re-derivation entirely.
+        """Omit ``op`` or ``h_init`` to reuse the value passed at construction
+        or the last value supplied in a call.
 
         After cloning or deserializing, pass ``h_init`` and any stateful ``op``
         explicitly before omitting them on later calls.

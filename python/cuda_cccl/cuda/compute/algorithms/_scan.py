@@ -210,9 +210,8 @@ class _Scan(Serializable):
         num_items: int,
         stream=None,
     ):
-        """``op``/``init_value`` default to ``UNCHANGED``: omit them to
-        reuse whatever was last bound (construction, or a previous call
-        that passed them), skipping their re-derivation entirely.
+        """Omit ``op`` or ``init_value`` to reuse the value passed at construction
+        or the last value supplied in a call.
 
         A cloned or deserialized executor requires an explicit ``init_value``
         if it uses an initializer, and an explicit ``op`` if the operator

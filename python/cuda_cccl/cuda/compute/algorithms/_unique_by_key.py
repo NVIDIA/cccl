@@ -107,9 +107,8 @@ class _UniqueByKey(Serializable):
         num_items: int,
         stream=None,
     ):
-        """``op`` defaults to ``UNCHANGED``: omit it to reuse whatever was
-        last bound (construction, or a previous call that passed it),
-        skipping its re-derivation entirely.
+        """Omit ``op`` to reuse the operator passed at construction or the last
+        operator supplied in a call.
 
         A stateful operator must be supplied explicitly after cloning or
         deserializing before later calls can omit it.

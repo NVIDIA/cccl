@@ -199,9 +199,8 @@ class _Reduce(Serializable):
         h_init: np.ndarray | GpuStruct | None | _Unchanged = UNCHANGED,
         stream=None,
     ):
-        """``op``/``h_init`` default to ``UNCHANGED``: omit them to reuse
-        whatever was last bound (construction, or a previous call that
-        passed them), skipping their re-derivation entirely.
+        """Omit ``op`` or ``h_init`` to reuse the value passed at construction
+        or the last value supplied in a call.
 
         A cloned or deserialized executor requires an explicit ``h_init``
         if it uses an initializer, and an explicit ``op`` if the operator

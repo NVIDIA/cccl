@@ -308,13 +308,8 @@ def make_op_adapter(op) -> OpAdapter:
     return _get_jit_op_adapter()(op)
 
 
+# Use an enum so type checkers can narrow the optional argument types.
 class _Unchanged(enum.Enum):
-    """Sentinel default for a ``__call__`` arg meaning "reuse the currently
-    bound value" -- distinct from ``None``, which some args (``h_init``,
-    binary_search's ``comp``) give their own meaning. An ``Enum`` (rather
-    than a plain object) so mypy narrows ``is not UNCHANGED`` checks.
-    """
-
     UNCHANGED = enum.auto()
 
 

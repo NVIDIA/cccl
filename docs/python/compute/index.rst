@@ -104,23 +104,19 @@ Use the same array data types and iterator kinds in all three steps.
 For example, if you create a reduction object with ``int32`` input, use ``int32``
 input in each call. The array size can change.
 
-.. _cuda.compute.unchanged:
+.. _cuda.compute.reuse_arguments:
 
 Reuse operators and initializers
 ++++++++++++++++++++++++++++++++
 
-The call operator (``__call__``) of some algorithm objects uses ``UNCHANGED`` as
-the default value for the ``op``, ``comp``, ``h_init``, or ``init_value`` arguments.
-Reduction and scan objects are examples. ``UNCHANGED`` tells the object to use
-the state you last set for that argument.
+When you call an algorithm object, you can omit arguments such as ``op``,
+``comp``, ``h_init``, and ``init_value`` where the algorithm supports reuse.
 
-If a ``make_*`` factory call sets state for an argument, the object uses that
-state when the argument is ``UNCHANGED`` on the first call to the object.
-If you supply a new value in a call to the object, later calls that omit
-the argument use that value. You can supply a new value when you get the
-temporary storage size or run the algorithm.
-
-Passing ``cuda.compute.op.UNCHANGED`` has the same effect as omitting the argument.
+* If you omit an argument, the object uses the value passed to ``make_*`` or
+  the last value you supplied in a call to the object.
+* If you pass an argument, the object uses that value for this call and for
+  later calls that omit it. You can supply a value when you get the temporary
+  storage size or run the algorithm.
 
 Each ``make_*`` call for these algorithms gives you a separate object.
 When you set an argument on one object, the arguments of other objects stay the same.
@@ -449,7 +445,7 @@ On the first call to a clone or a deserialized object, supply the initializer
 if the algorithm uses one. Supply ``op`` or ``comp`` if the operator has runtime
 state, such as a captured device array. The object raises ``ValueError`` if you
 omit an argument that needs its state set. After you set the state, you can
-:ref:`reuse it on later calls <cuda.compute.unchanged>`.
+:ref:`reuse it on later calls <cuda.compute.reuse_arguments>`.
 
 Blobs are versioned and self-describing, but they are not a long-term storage
 format: compatibility across ``cuda-cccl`` versions is not guaranteed, and
