@@ -17,6 +17,8 @@ import numpy as np
 from typing_extensions import TypeVar
 
 from cutlass import (
+    BFloat16,
+    Float16,
     Float32,
     Float64,
     Int8,
@@ -49,7 +51,15 @@ _IntegerKey: TypeAlias = (
     | Uint64
 )
 _SortKey: TypeAlias = (
-    _IntegerKey | float | np.float32 | np.float64 | Float32 | Float64
+    _IntegerKey
+    | float
+    | np.float16
+    | np.float32
+    | np.float64
+    | BFloat16
+    | Float16
+    | Float32
+    | Float64
 )
 _KeyT = TypeVar("_KeyT", bound=_SortKey)
 _RankKeyT = TypeVar("_RankKeyT", bound=_IntegerKey)

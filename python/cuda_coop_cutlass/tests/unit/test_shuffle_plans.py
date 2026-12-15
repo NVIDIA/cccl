@@ -149,7 +149,7 @@ def test_failed_call_rollback(monkeypatch):
     def fail(**kwargs):
         raise RuntimeError("Shuffle FFI failed")
 
-    monkeypatch.setattr(_shuffle, "ffi", fail)
+    monkeypatch.setattr(_shuffle, "provider_ffi", fail)
     with pytest.raises(RuntimeError, match="Shuffle FFI failed"):
         _shuffle.provider_shuffle(
             group=this_block(),

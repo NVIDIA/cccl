@@ -9,4 +9,4 @@
 using value_types = nvbench::type_list<bool>;
 
 using op_t = ::cuda::std::logical_and<>;
-#include "warp_reduce_base.cuh"
+#include "base.cuh"
