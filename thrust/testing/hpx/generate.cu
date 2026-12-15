@@ -22,7 +22,7 @@ void TestGenerate(ExecutionPolicy exec)
     thrust::generate(exec, data.begin(), data.end(), value_generator{});
     for (int i = 0; i < 5; ++i)
     {
-      ASSERT_EQUAL(data[i], 42);
+      CHECK(data[i] == 42);
     }
   }
 
@@ -30,22 +30,22 @@ void TestGenerate(ExecutionPolicy exec)
   {
     Vector data(5, 0);
     auto end = thrust::generate_n(exec, data.begin(), 3, value_generator{});
-    ASSERT_EQUAL(end - data.begin(), 3);
-    ASSERT_EQUAL(data[0], 42);
-    ASSERT_EQUAL(data[1], 42);
-    ASSERT_EQUAL(data[2], 42);
-    ASSERT_EQUAL(data[3], 0);
-    ASSERT_EQUAL(data[4], 0);
+    CHECK(end - data.begin() == 3);
+    CHECK(data[0] == 42);
+    CHECK(data[1] == 42);
+    CHECK(data[2] == 42);
+    CHECK(data[3] == 0);
+    CHECK(data[4] == 0);
   }
 
   // Test 3: empty range
   {
     Vector empty;
     thrust::generate(exec, empty.begin(), empty.end(), value_generator{});
-    ASSERT_EQUAL(empty.size(), 0);
+    CHECK(empty.size() == 0);
 
     auto end = thrust::generate_n(exec, empty.begin(), 0, value_generator{});
-    ASSERT_EQUAL(end - empty.begin(), 0);
+    CHECK(end - empty.begin() == 0);
   }
 }
 
@@ -53,7 +53,10 @@ void TestGeneratePar()
 {
   TestGenerate(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestGeneratePar);
+TEST_CASE("TestGeneratePar", "[generate]")
+{
+  TestGeneratePar();
+}
 
 void TestGenerateParOnSequencedExecutor()
 {
@@ -61,7 +64,10 @@ void TestGenerateParOnSequencedExecutor()
 
   TestGenerate(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateParOnSequencedExecutor);
+TEST_CASE("TestGenerateParOnSequencedExecutor", "[generate]")
+{
+  TestGenerateParOnSequencedExecutor();
+}
 
 void TestGenerateParOnTestSyncExecutor()
 {
@@ -69,7 +75,10 @@ void TestGenerateParOnTestSyncExecutor()
 
   TestGenerate(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateParOnTestSyncExecutor);
+TEST_CASE("TestGenerateParOnTestSyncExecutor", "[generate]")
+{
+  TestGenerateParOnTestSyncExecutor();
+}
 
 void TestGenerateParWithAutoChunkSize()
 {
@@ -77,13 +86,19 @@ void TestGenerateParWithAutoChunkSize()
 
   TestGenerate(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestGenerateParWithAutoChunkSize);
+TEST_CASE("TestGenerateParWithAutoChunkSize", "[generate]")
+{
+  TestGenerateParWithAutoChunkSize();
+}
 
 void TestGenerateParUnseq()
 {
   TestGenerate(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestGenerateParUnseq);
+TEST_CASE("TestGenerateParUnseq", "[generate]")
+{
+  TestGenerateParUnseq();
+}
 
 void TestGenerateParUnseqOnSequencedExecutor()
 {
@@ -91,7 +106,10 @@ void TestGenerateParUnseqOnSequencedExecutor()
 
   TestGenerate(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateParUnseqOnSequencedExecutor);
+TEST_CASE("TestGenerateParUnseqOnSequencedExecutor", "[generate]")
+{
+  TestGenerateParUnseqOnSequencedExecutor();
+}
 
 void TestGenerateParUnseqOnTestSyncExecutor()
 {
@@ -99,7 +117,10 @@ void TestGenerateParUnseqOnTestSyncExecutor()
 
   TestGenerate(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateParUnseqOnTestSyncExecutor);
+TEST_CASE("TestGenerateParUnseqOnTestSyncExecutor", "[generate]")
+{
+  TestGenerateParUnseqOnTestSyncExecutor();
+}
 
 void TestGenerateParUnseqWithAutoChunkSize()
 {
@@ -107,13 +128,19 @@ void TestGenerateParUnseqWithAutoChunkSize()
 
   TestGenerate(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestGenerateParUnseqWithAutoChunkSize);
+TEST_CASE("TestGenerateParUnseqWithAutoChunkSize", "[generate]")
+{
+  TestGenerateParUnseqWithAutoChunkSize();
+}
 
 void TestGenerateSeq()
 {
   TestGenerate(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestGenerateSeq);
+TEST_CASE("TestGenerateSeq", "[generate]")
+{
+  TestGenerateSeq();
+}
 
 void TestGenerateSeqOnSequencedExecutor()
 {
@@ -121,7 +148,10 @@ void TestGenerateSeqOnSequencedExecutor()
 
   TestGenerate(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateSeqOnSequencedExecutor);
+TEST_CASE("TestGenerateSeqOnSequencedExecutor", "[generate]")
+{
+  TestGenerateSeqOnSequencedExecutor();
+}
 
 void TestGenerateSeqOnTestSyncExecutor()
 {
@@ -129,7 +159,10 @@ void TestGenerateSeqOnTestSyncExecutor()
 
   TestGenerate(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateSeqOnTestSyncExecutor);
+TEST_CASE("TestGenerateSeqOnTestSyncExecutor", "[generate]")
+{
+  TestGenerateSeqOnTestSyncExecutor();
+}
 
 void TestGenerateSeqWithAutoChunkSize()
 {
@@ -137,13 +170,19 @@ void TestGenerateSeqWithAutoChunkSize()
 
   TestGenerate(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestGenerateSeqWithAutoChunkSize);
+TEST_CASE("TestGenerateSeqWithAutoChunkSize", "[generate]")
+{
+  TestGenerateSeqWithAutoChunkSize();
+}
 
 void TestGenerateUnseq()
 {
   TestGenerate(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestGenerateUnseq);
+TEST_CASE("TestGenerateUnseq", "[generate]")
+{
+  TestGenerateUnseq();
+}
 
 void TestGenerateUnseqOnSequencedExecutor()
 {
@@ -151,7 +190,10 @@ void TestGenerateUnseqOnSequencedExecutor()
 
   TestGenerate(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateUnseqOnSequencedExecutor);
+TEST_CASE("TestGenerateUnseqOnSequencedExecutor", "[generate]")
+{
+  TestGenerateUnseqOnSequencedExecutor();
+}
 
 void TestGenerateUnseqOnTestSyncExecutor()
 {
@@ -159,7 +201,10 @@ void TestGenerateUnseqOnTestSyncExecutor()
 
   TestGenerate(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGenerateUnseqOnTestSyncExecutor);
+TEST_CASE("TestGenerateUnseqOnTestSyncExecutor", "[generate]")
+{
+  TestGenerateUnseqOnTestSyncExecutor();
+}
 
 void TestGenerateUnseqWithAutoChunkSize()
 {
@@ -167,4 +212,7 @@ void TestGenerateUnseqWithAutoChunkSize()
 
   TestGenerate(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestGenerateUnseqWithAutoChunkSize);
+TEST_CASE("TestGenerateUnseqWithAutoChunkSize", "[generate]")
+{
+  TestGenerateUnseqWithAutoChunkSize();
+}

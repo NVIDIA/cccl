@@ -12,13 +12,13 @@ void TestUnique(ExecutionPolicy exec)
   {
     Vector data{11, 11, 12, 20, 21, 21, 31, 31, 37};
     auto new_last = thrust::unique(exec, data.begin(), data.end());
-    ASSERT_EQUAL(new_last - data.begin(), 6);
-    ASSERT_EQUAL(data[0], 11);
-    ASSERT_EQUAL(data[1], 12);
-    ASSERT_EQUAL(data[2], 20);
-    ASSERT_EQUAL(data[3], 21);
-    ASSERT_EQUAL(data[4], 31);
-    ASSERT_EQUAL(data[5], 37);
+    CHECK(new_last - data.begin() == 6);
+    CHECK(data[0] == 11);
+    CHECK(data[1] == 12);
+    CHECK(data[2] == 20);
+    CHECK(data[3] == 21);
+    CHECK(data[4] == 31);
+    CHECK(data[5] == 37);
   }
 
   // Test 2: unique_copy
@@ -26,26 +26,26 @@ void TestUnique(ExecutionPolicy exec)
     const Vector data{11, 11, 12, 20, 21, 21, 31, 31, 37};
     Vector out(6, 0);
     auto out_end = thrust::unique_copy(exec, data.begin(), data.end(), out.begin());
-    ASSERT_EQUAL(out_end - out.begin(), 6);
-    ASSERT_EQUAL(out[0], 11);
-    ASSERT_EQUAL(out[1], 12);
-    ASSERT_EQUAL(out[2], 20);
-    ASSERT_EQUAL(out[3], 21);
-    ASSERT_EQUAL(out[4], 31);
-    ASSERT_EQUAL(out[5], 37);
+    CHECK(out_end - out.begin() == 6);
+    CHECK(out[0] == 11);
+    CHECK(out[1] == 12);
+    CHECK(out[2] == 20);
+    CHECK(out[3] == 21);
+    CHECK(out[4] == 31);
+    CHECK(out[5] == 37);
   }
 
   // Test 3: unique_count
   {
     const Vector data{11, 11, 12, 20, 21, 21, 31, 31, 37};
-    ASSERT_EQUAL(thrust::unique_count(exec, data.begin(), data.end()), 6);
+    CHECK(thrust::unique_count(exec, data.begin(), data.end()) == 6);
   }
 
   // Test 4: empty range
   {
     Vector empty;
     auto new_last = thrust::unique(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(new_last - empty.begin(), 0);
+    CHECK(new_last - empty.begin() == 0);
   }
 }
 
@@ -53,7 +53,10 @@ void TestUniquePar()
 {
   TestUnique(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestUniquePar);
+TEST_CASE("TestUniquePar", "[unique]")
+{
+  TestUniquePar();
+}
 
 void TestUniqueParOnSequencedExecutor()
 {
@@ -61,7 +64,10 @@ void TestUniqueParOnSequencedExecutor()
 
   TestUnique(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueParOnSequencedExecutor);
+TEST_CASE("TestUniqueParOnSequencedExecutor", "[unique]")
+{
+  TestUniqueParOnSequencedExecutor();
+}
 
 void TestUniqueParOnTestSyncExecutor()
 {
@@ -69,7 +75,10 @@ void TestUniqueParOnTestSyncExecutor()
 
   TestUnique(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueParOnTestSyncExecutor);
+TEST_CASE("TestUniqueParOnTestSyncExecutor", "[unique]")
+{
+  TestUniqueParOnTestSyncExecutor();
+}
 
 void TestUniqueParWithAutoChunkSize()
 {
@@ -77,13 +86,19 @@ void TestUniqueParWithAutoChunkSize()
 
   TestUnique(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueParWithAutoChunkSize);
+TEST_CASE("TestUniqueParWithAutoChunkSize", "[unique]")
+{
+  TestUniqueParWithAutoChunkSize();
+}
 
 void TestUniqueParUnseq()
 {
   TestUnique(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestUniqueParUnseq);
+TEST_CASE("TestUniqueParUnseq", "[unique]")
+{
+  TestUniqueParUnseq();
+}
 
 void TestUniqueParUnseqOnSequencedExecutor()
 {
@@ -91,7 +106,10 @@ void TestUniqueParUnseqOnSequencedExecutor()
 
   TestUnique(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueParUnseqOnSequencedExecutor);
+TEST_CASE("TestUniqueParUnseqOnSequencedExecutor", "[unique]")
+{
+  TestUniqueParUnseqOnSequencedExecutor();
+}
 
 void TestUniqueParUnseqOnTestSyncExecutor()
 {
@@ -99,7 +117,10 @@ void TestUniqueParUnseqOnTestSyncExecutor()
 
   TestUnique(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueParUnseqOnTestSyncExecutor);
+TEST_CASE("TestUniqueParUnseqOnTestSyncExecutor", "[unique]")
+{
+  TestUniqueParUnseqOnTestSyncExecutor();
+}
 
 void TestUniqueParUnseqWithAutoChunkSize()
 {
@@ -107,13 +128,19 @@ void TestUniqueParUnseqWithAutoChunkSize()
 
   TestUnique(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueParUnseqWithAutoChunkSize);
+TEST_CASE("TestUniqueParUnseqWithAutoChunkSize", "[unique]")
+{
+  TestUniqueParUnseqWithAutoChunkSize();
+}
 
 void TestUniqueSeq()
 {
   TestUnique(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestUniqueSeq);
+TEST_CASE("TestUniqueSeq", "[unique]")
+{
+  TestUniqueSeq();
+}
 
 void TestUniqueSeqOnSequencedExecutor()
 {
@@ -121,7 +148,10 @@ void TestUniqueSeqOnSequencedExecutor()
 
   TestUnique(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueSeqOnSequencedExecutor);
+TEST_CASE("TestUniqueSeqOnSequencedExecutor", "[unique]")
+{
+  TestUniqueSeqOnSequencedExecutor();
+}
 
 void TestUniqueSeqOnTestSyncExecutor()
 {
@@ -129,7 +159,10 @@ void TestUniqueSeqOnTestSyncExecutor()
 
   TestUnique(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueSeqOnTestSyncExecutor);
+TEST_CASE("TestUniqueSeqOnTestSyncExecutor", "[unique]")
+{
+  TestUniqueSeqOnTestSyncExecutor();
+}
 
 void TestUniqueSeqWithAutoChunkSize()
 {
@@ -137,13 +170,19 @@ void TestUniqueSeqWithAutoChunkSize()
 
   TestUnique(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueSeqWithAutoChunkSize);
+TEST_CASE("TestUniqueSeqWithAutoChunkSize", "[unique]")
+{
+  TestUniqueSeqWithAutoChunkSize();
+}
 
 void TestUniqueUnseq()
 {
   TestUnique(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestUniqueUnseq);
+TEST_CASE("TestUniqueUnseq", "[unique]")
+{
+  TestUniqueUnseq();
+}
 
 void TestUniqueUnseqOnSequencedExecutor()
 {
@@ -151,7 +190,10 @@ void TestUniqueUnseqOnSequencedExecutor()
 
   TestUnique(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueUnseqOnSequencedExecutor);
+TEST_CASE("TestUniqueUnseqOnSequencedExecutor", "[unique]")
+{
+  TestUniqueUnseqOnSequencedExecutor();
+}
 
 void TestUniqueUnseqOnTestSyncExecutor()
 {
@@ -159,7 +201,10 @@ void TestUniqueUnseqOnTestSyncExecutor()
 
   TestUnique(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueUnseqOnTestSyncExecutor);
+TEST_CASE("TestUniqueUnseqOnTestSyncExecutor", "[unique]")
+{
+  TestUniqueUnseqOnTestSyncExecutor();
+}
 
 void TestUniqueUnseqWithAutoChunkSize()
 {
@@ -167,4 +212,7 @@ void TestUniqueUnseqWithAutoChunkSize()
 
   TestUnique(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueUnseqWithAutoChunkSize);
+TEST_CASE("TestUniqueUnseqWithAutoChunkSize", "[unique]")
+{
+  TestUniqueUnseqWithAutoChunkSize();
+}

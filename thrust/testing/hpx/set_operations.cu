@@ -17,35 +17,35 @@ void TestSetOperations(ExecutionPolicy exec)
   {
     Vector result(5, 0);
     auto end = thrust::set_union(exec, a.begin(), a.end(), b.begin(), b.end(), result.begin());
-    ASSERT_EQUAL(end - result.begin(), 5);
+    CHECK(end - result.begin() == 5);
     const Vector ref{0, 2, 3, 3, 4};
-    ASSERT_EQUAL(result, ref);
+    CHECK(result == ref);
   }
 
   // Test 2: set_intersection
   {
     Vector result(2, 0);
     auto end = thrust::set_intersection(exec, a.begin(), a.end(), b.begin(), b.end(), result.begin());
-    ASSERT_EQUAL(end - result.begin(), 2);
-    ASSERT_EQUAL(result[0], 0);
-    ASSERT_EQUAL(result[1], 4);
+    CHECK(end - result.begin() == 2);
+    CHECK(result[0] == 0);
+    CHECK(result[1] == 4);
   }
 
   // Test 3: set_difference (a - b)
   {
     Vector result(1, 0);
     auto end = thrust::set_difference(exec, a.begin(), a.end(), b.begin(), b.end(), result.begin());
-    ASSERT_EQUAL(end - result.begin(), 1);
-    ASSERT_EQUAL(result[0], 2);
+    CHECK(end - result.begin() == 1);
+    CHECK(result[0] == 2);
   }
 
   // Test 4: set_symmetric_difference
   {
     Vector result(3, 0);
     auto end = thrust::set_symmetric_difference(exec, a.begin(), a.end(), b.begin(), b.end(), result.begin());
-    ASSERT_EQUAL(end - result.begin(), 3);
+    CHECK(end - result.begin() == 3);
     const Vector ref{2, 3, 3};
-    ASSERT_EQUAL(result, ref);
+    CHECK(result == ref);
   }
 
   // Test 5: custom comparator (descending)
@@ -55,9 +55,9 @@ void TestSetOperations(ExecutionPolicy exec)
     Vector result(5, 0);
     auto end = thrust::set_union(
       exec, a_desc.begin(), a_desc.end(), b_desc.begin(), b_desc.end(), result.begin(), thrust::greater<int>());
-    ASSERT_EQUAL(end - result.begin(), 5);
+    CHECK(end - result.begin() == 5);
     const Vector ref{4, 3, 3, 2, 0};
-    ASSERT_EQUAL(result, ref);
+    CHECK(result == ref);
   }
 
   // Test 6: empty ranges
@@ -65,8 +65,8 @@ void TestSetOperations(ExecutionPolicy exec)
     const Vector empty;
     Vector result(3, 0);
     auto end = thrust::set_union(exec, empty.begin(), empty.end(), a.begin(), a.end(), result.begin());
-    ASSERT_EQUAL(end - result.begin(), 3);
-    ASSERT_EQUAL(result, a);
+    CHECK(end - result.begin() == 3);
+    CHECK(result == a);
   }
 }
 
@@ -74,7 +74,10 @@ void TestSetOperationsPar()
 {
   TestSetOperations(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestSetOperationsPar);
+TEST_CASE("TestSetOperationsPar", "[set_operations]")
+{
+  TestSetOperationsPar();
+}
 
 void TestSetOperationsParOnSequencedExecutor()
 {
@@ -82,7 +85,10 @@ void TestSetOperationsParOnSequencedExecutor()
 
   TestSetOperations(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsParOnSequencedExecutor);
+TEST_CASE("TestSetOperationsParOnSequencedExecutor", "[set_operations]")
+{
+  TestSetOperationsParOnSequencedExecutor();
+}
 
 void TestSetOperationsParOnTestSyncExecutor()
 {
@@ -90,7 +96,10 @@ void TestSetOperationsParOnTestSyncExecutor()
 
   TestSetOperations(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsParOnTestSyncExecutor);
+TEST_CASE("TestSetOperationsParOnTestSyncExecutor", "[set_operations]")
+{
+  TestSetOperationsParOnTestSyncExecutor();
+}
 
 void TestSetOperationsParWithAutoChunkSize()
 {
@@ -98,13 +107,19 @@ void TestSetOperationsParWithAutoChunkSize()
 
   TestSetOperations(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestSetOperationsParWithAutoChunkSize);
+TEST_CASE("TestSetOperationsParWithAutoChunkSize", "[set_operations]")
+{
+  TestSetOperationsParWithAutoChunkSize();
+}
 
 void TestSetOperationsParUnseq()
 {
   TestSetOperations(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestSetOperationsParUnseq);
+TEST_CASE("TestSetOperationsParUnseq", "[set_operations]")
+{
+  TestSetOperationsParUnseq();
+}
 
 void TestSetOperationsParUnseqOnSequencedExecutor()
 {
@@ -112,7 +127,10 @@ void TestSetOperationsParUnseqOnSequencedExecutor()
 
   TestSetOperations(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsParUnseqOnSequencedExecutor);
+TEST_CASE("TestSetOperationsParUnseqOnSequencedExecutor", "[set_operations]")
+{
+  TestSetOperationsParUnseqOnSequencedExecutor();
+}
 
 void TestSetOperationsParUnseqOnTestSyncExecutor()
 {
@@ -120,7 +138,10 @@ void TestSetOperationsParUnseqOnTestSyncExecutor()
 
   TestSetOperations(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsParUnseqOnTestSyncExecutor);
+TEST_CASE("TestSetOperationsParUnseqOnTestSyncExecutor", "[set_operations]")
+{
+  TestSetOperationsParUnseqOnTestSyncExecutor();
+}
 
 void TestSetOperationsParUnseqWithAutoChunkSize()
 {
@@ -128,13 +149,19 @@ void TestSetOperationsParUnseqWithAutoChunkSize()
 
   TestSetOperations(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSetOperationsParUnseqWithAutoChunkSize);
+TEST_CASE("TestSetOperationsParUnseqWithAutoChunkSize", "[set_operations]")
+{
+  TestSetOperationsParUnseqWithAutoChunkSize();
+}
 
 void TestSetOperationsSeq()
 {
   TestSetOperations(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestSetOperationsSeq);
+TEST_CASE("TestSetOperationsSeq", "[set_operations]")
+{
+  TestSetOperationsSeq();
+}
 
 void TestSetOperationsSeqOnSequencedExecutor()
 {
@@ -142,7 +169,10 @@ void TestSetOperationsSeqOnSequencedExecutor()
 
   TestSetOperations(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsSeqOnSequencedExecutor);
+TEST_CASE("TestSetOperationsSeqOnSequencedExecutor", "[set_operations]")
+{
+  TestSetOperationsSeqOnSequencedExecutor();
+}
 
 void TestSetOperationsSeqOnTestSyncExecutor()
 {
@@ -150,7 +180,10 @@ void TestSetOperationsSeqOnTestSyncExecutor()
 
   TestSetOperations(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsSeqOnTestSyncExecutor);
+TEST_CASE("TestSetOperationsSeqOnTestSyncExecutor", "[set_operations]")
+{
+  TestSetOperationsSeqOnTestSyncExecutor();
+}
 
 void TestSetOperationsSeqWithAutoChunkSize()
 {
@@ -158,13 +191,19 @@ void TestSetOperationsSeqWithAutoChunkSize()
 
   TestSetOperations(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestSetOperationsSeqWithAutoChunkSize);
+TEST_CASE("TestSetOperationsSeqWithAutoChunkSize", "[set_operations]")
+{
+  TestSetOperationsSeqWithAutoChunkSize();
+}
 
 void TestSetOperationsUnseq()
 {
   TestSetOperations(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestSetOperationsUnseq);
+TEST_CASE("TestSetOperationsUnseq", "[set_operations]")
+{
+  TestSetOperationsUnseq();
+}
 
 void TestSetOperationsUnseqOnSequencedExecutor()
 {
@@ -172,7 +211,10 @@ void TestSetOperationsUnseqOnSequencedExecutor()
 
   TestSetOperations(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsUnseqOnSequencedExecutor);
+TEST_CASE("TestSetOperationsUnseqOnSequencedExecutor", "[set_operations]")
+{
+  TestSetOperationsUnseqOnSequencedExecutor();
+}
 
 void TestSetOperationsUnseqOnTestSyncExecutor()
 {
@@ -180,7 +222,10 @@ void TestSetOperationsUnseqOnTestSyncExecutor()
 
   TestSetOperations(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSetOperationsUnseqOnTestSyncExecutor);
+TEST_CASE("TestSetOperationsUnseqOnTestSyncExecutor", "[set_operations]")
+{
+  TestSetOperationsUnseqOnTestSyncExecutor();
+}
 
 void TestSetOperationsUnseqWithAutoChunkSize()
 {
@@ -188,4 +233,7 @@ void TestSetOperationsUnseqWithAutoChunkSize()
 
   TestSetOperations(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSetOperationsUnseqWithAutoChunkSize);
+TEST_CASE("TestSetOperationsUnseqWithAutoChunkSize", "[set_operations]")
+{
+  TestSetOperationsUnseqWithAutoChunkSize();
+}

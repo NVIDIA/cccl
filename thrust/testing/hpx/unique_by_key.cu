@@ -16,15 +16,15 @@ void TestUniqueByKey(ExecutionPolicy exec)
 
     auto new_last = thrust::unique_by_key(exec, keys.begin(), keys.end(), values.begin());
 
-    ASSERT_EQUAL(new_last.first - keys.begin(), 5);
-    ASSERT_EQUAL(new_last.second - values.begin(), 5);
+    CHECK(new_last.first - keys.begin() == 5);
+    CHECK(new_last.second - values.begin() == 5);
     keys.resize(5);
     values.resize(5);
 
     const Vector keys_ref{11, 21, 20, 21, 37};
     const Vector values_ref{0, 2, 3, 4, 7};
-    ASSERT_EQUAL(keys, keys_ref);
-    ASSERT_EQUAL(values, values_ref);
+    CHECK(keys == keys_ref);
+    CHECK(values == values_ref);
   }
 
   // Test 2: unique_by_key_copy
@@ -38,15 +38,15 @@ void TestUniqueByKey(ExecutionPolicy exec)
     auto new_last =
       thrust::unique_by_key_copy(exec, keys.begin(), keys.end(), values.begin(), out_keys.begin(), out_values.begin());
 
-    ASSERT_EQUAL(new_last.first - out_keys.begin(), 5);
-    ASSERT_EQUAL(new_last.second - out_values.begin(), 5);
+    CHECK(new_last.first - out_keys.begin() == 5);
+    CHECK(new_last.second - out_values.begin() == 5);
     out_keys.resize(5);
     out_values.resize(5);
 
     const Vector keys_ref{11, 21, 20, 21, 37};
     const Vector values_ref{0, 2, 3, 4, 7};
-    ASSERT_EQUAL(out_keys, keys_ref);
-    ASSERT_EQUAL(out_values, values_ref);
+    CHECK(out_keys == keys_ref);
+    CHECK(out_values == values_ref);
   }
 
   // Test 3: empty range
@@ -55,8 +55,8 @@ void TestUniqueByKey(ExecutionPolicy exec)
     Vector empty_values;
 
     auto new_last = thrust::unique_by_key(exec, empty_keys.begin(), empty_keys.end(), empty_values.begin());
-    ASSERT_EQUAL(new_last.first - empty_keys.begin(), 0);
-    ASSERT_EQUAL(new_last.second - empty_values.begin(), 0);
+    CHECK(new_last.first - empty_keys.begin() == 0);
+    CHECK(new_last.second - empty_values.begin() == 0);
   }
 }
 
@@ -64,7 +64,10 @@ void TestUniqueByKeyPar()
 {
   TestUniqueByKey(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestUniqueByKeyPar);
+TEST_CASE("TestUniqueByKeyPar", "[unique_by_key]")
+{
+  TestUniqueByKeyPar();
+}
 
 void TestUniqueByKeyParOnSequencedExecutor()
 {
@@ -72,7 +75,10 @@ void TestUniqueByKeyParOnSequencedExecutor()
 
   TestUniqueByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParOnSequencedExecutor);
+TEST_CASE("TestUniqueByKeyParOnSequencedExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyParOnSequencedExecutor();
+}
 
 void TestUniqueByKeyParOnTestSyncExecutor()
 {
@@ -80,7 +86,10 @@ void TestUniqueByKeyParOnTestSyncExecutor()
 
   TestUniqueByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParOnTestSyncExecutor);
+TEST_CASE("TestUniqueByKeyParOnTestSyncExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyParOnTestSyncExecutor();
+}
 
 void TestUniqueByKeyParWithAutoChunkSize()
 {
@@ -88,13 +97,19 @@ void TestUniqueByKeyParWithAutoChunkSize()
 
   TestUniqueByKey(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParWithAutoChunkSize);
+TEST_CASE("TestUniqueByKeyParWithAutoChunkSize", "[unique_by_key]")
+{
+  TestUniqueByKeyParWithAutoChunkSize();
+}
 
 void TestUniqueByKeyParUnseq()
 {
   TestUniqueByKey(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestUniqueByKeyParUnseq);
+TEST_CASE("TestUniqueByKeyParUnseq", "[unique_by_key]")
+{
+  TestUniqueByKeyParUnseq();
+}
 
 void TestUniqueByKeyParUnseqOnSequencedExecutor()
 {
@@ -102,7 +117,10 @@ void TestUniqueByKeyParUnseqOnSequencedExecutor()
 
   TestUniqueByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParUnseqOnSequencedExecutor);
+TEST_CASE("TestUniqueByKeyParUnseqOnSequencedExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyParUnseqOnSequencedExecutor();
+}
 
 void TestUniqueByKeyParUnseqOnTestSyncExecutor()
 {
@@ -110,7 +128,10 @@ void TestUniqueByKeyParUnseqOnTestSyncExecutor()
 
   TestUniqueByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParUnseqOnTestSyncExecutor);
+TEST_CASE("TestUniqueByKeyParUnseqOnTestSyncExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyParUnseqOnTestSyncExecutor();
+}
 
 void TestUniqueByKeyParUnseqWithAutoChunkSize()
 {
@@ -118,13 +139,19 @@ void TestUniqueByKeyParUnseqWithAutoChunkSize()
 
   TestUniqueByKey(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueByKeyParUnseqWithAutoChunkSize);
+TEST_CASE("TestUniqueByKeyParUnseqWithAutoChunkSize", "[unique_by_key]")
+{
+  TestUniqueByKeyParUnseqWithAutoChunkSize();
+}
 
 void TestUniqueByKeySeq()
 {
   TestUniqueByKey(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestUniqueByKeySeq);
+TEST_CASE("TestUniqueByKeySeq", "[unique_by_key]")
+{
+  TestUniqueByKeySeq();
+}
 
 void TestUniqueByKeySeqOnSequencedExecutor()
 {
@@ -132,7 +159,10 @@ void TestUniqueByKeySeqOnSequencedExecutor()
 
   TestUniqueByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeySeqOnSequencedExecutor);
+TEST_CASE("TestUniqueByKeySeqOnSequencedExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeySeqOnSequencedExecutor();
+}
 
 void TestUniqueByKeySeqOnTestSyncExecutor()
 {
@@ -140,7 +170,10 @@ void TestUniqueByKeySeqOnTestSyncExecutor()
 
   TestUniqueByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeySeqOnTestSyncExecutor);
+TEST_CASE("TestUniqueByKeySeqOnTestSyncExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeySeqOnTestSyncExecutor();
+}
 
 void TestUniqueByKeySeqWithAutoChunkSize()
 {
@@ -148,13 +181,19 @@ void TestUniqueByKeySeqWithAutoChunkSize()
 
   TestUniqueByKey(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueByKeySeqWithAutoChunkSize);
+TEST_CASE("TestUniqueByKeySeqWithAutoChunkSize", "[unique_by_key]")
+{
+  TestUniqueByKeySeqWithAutoChunkSize();
+}
 
 void TestUniqueByKeyUnseq()
 {
   TestUniqueByKey(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestUniqueByKeyUnseq);
+TEST_CASE("TestUniqueByKeyUnseq", "[unique_by_key]")
+{
+  TestUniqueByKeyUnseq();
+}
 
 void TestUniqueByKeyUnseqOnSequencedExecutor()
 {
@@ -162,7 +201,10 @@ void TestUniqueByKeyUnseqOnSequencedExecutor()
 
   TestUniqueByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyUnseqOnSequencedExecutor);
+TEST_CASE("TestUniqueByKeyUnseqOnSequencedExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyUnseqOnSequencedExecutor();
+}
 
 void TestUniqueByKeyUnseqOnTestSyncExecutor()
 {
@@ -170,7 +212,10 @@ void TestUniqueByKeyUnseqOnTestSyncExecutor()
 
   TestUniqueByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestUniqueByKeyUnseqOnTestSyncExecutor);
+TEST_CASE("TestUniqueByKeyUnseqOnTestSyncExecutor", "[unique_by_key]")
+{
+  TestUniqueByKeyUnseqOnTestSyncExecutor();
+}
 
 void TestUniqueByKeyUnseqWithAutoChunkSize()
 {
@@ -178,4 +223,7 @@ void TestUniqueByKeyUnseqWithAutoChunkSize()
 
   TestUniqueByKey(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestUniqueByKeyUnseqWithAutoChunkSize);
+TEST_CASE("TestUniqueByKeyUnseqWithAutoChunkSize", "[unique_by_key]")
+{
+  TestUniqueByKeyUnseqWithAutoChunkSize();
+}

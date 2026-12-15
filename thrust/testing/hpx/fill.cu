@@ -19,14 +19,14 @@ void TestFill(ExecutionPolicy exec)
 
     thrust::fill(v.begin(), v.end(), (T) 1);
 
-    ASSERT_EQUAL(v, ref);
+    CHECK(v == ref);
   }
   {
     Vector v{0, 1, 2, 3, 4};
 
     thrust::fill_n(v.begin(), v.size(), (T) 1);
 
-    ASSERT_EQUAL(v, ref);
+    CHECK(v == ref);
   }
 }
 
@@ -34,7 +34,10 @@ void TestFillPar()
 {
   TestFill(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestFillPar);
+TEST_CASE("TestFillPar", "[fill]")
+{
+  TestFillPar();
+}
 
 void TestFillParOnSequencedExecutor()
 {
@@ -42,7 +45,10 @@ void TestFillParOnSequencedExecutor()
 
   TestFill(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestFillParOnSequencedExecutor);
+TEST_CASE("TestFillParOnSequencedExecutor", "[fill]")
+{
+  TestFillParOnSequencedExecutor();
+}
 
 void TestFillParOnTestSyncExecutor()
 {
@@ -50,7 +56,10 @@ void TestFillParOnTestSyncExecutor()
 
   TestFill(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestFillParOnTestSyncExecutor);
+TEST_CASE("TestFillParOnTestSyncExecutor", "[fill]")
+{
+  TestFillParOnTestSyncExecutor();
+}
 
 void TestFillParWithAutoChunkSize()
 {
@@ -58,13 +67,19 @@ void TestFillParWithAutoChunkSize()
 
   TestFill(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestFillParWithAutoChunkSize);
+TEST_CASE("TestFillParWithAutoChunkSize", "[fill]")
+{
+  TestFillParWithAutoChunkSize();
+}
 
 void TestFillParUnseq()
 {
   TestFill(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestFillParUnseq);
+TEST_CASE("TestFillParUnseq", "[fill]")
+{
+  TestFillParUnseq();
+}
 
 void TestFillParUnseqOnSequencedExecutor()
 {
@@ -72,7 +87,10 @@ void TestFillParUnseqOnSequencedExecutor()
 
   TestFill(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFillParUnseqOnSequencedExecutor);
+TEST_CASE("TestFillParUnseqOnSequencedExecutor", "[fill]")
+{
+  TestFillParUnseqOnSequencedExecutor();
+}
 
 void TestFillParUnseqOnTestSyncExecutor()
 {
@@ -80,7 +98,10 @@ void TestFillParUnseqOnTestSyncExecutor()
 
   TestFill(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFillParUnseqOnTestSyncExecutor);
+TEST_CASE("TestFillParUnseqOnTestSyncExecutor", "[fill]")
+{
+  TestFillParUnseqOnTestSyncExecutor();
+}
 
 void TestFillParUnseqWithAutoChunkSize()
 {
@@ -88,13 +109,19 @@ void TestFillParUnseqWithAutoChunkSize()
 
   TestFill(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestFillParUnseqWithAutoChunkSize);
+TEST_CASE("TestFillParUnseqWithAutoChunkSize", "[fill]")
+{
+  TestFillParUnseqWithAutoChunkSize();
+}
 
 void TestFillSeq()
 {
   TestFill(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestFillSeq);
+TEST_CASE("TestFillSeq", "[fill]")
+{
+  TestFillSeq();
+}
 
 void TestFillSeqOnSequencedExecutor()
 {
@@ -102,7 +129,10 @@ void TestFillSeqOnSequencedExecutor()
 
   TestFill(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestFillSeqOnSequencedExecutor);
+TEST_CASE("TestFillSeqOnSequencedExecutor", "[fill]")
+{
+  TestFillSeqOnSequencedExecutor();
+}
 
 void TestFillSeqOnTestSyncExecutor()
 {
@@ -110,7 +140,10 @@ void TestFillSeqOnTestSyncExecutor()
 
   TestFill(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestFillSeqOnTestSyncExecutor);
+TEST_CASE("TestFillSeqOnTestSyncExecutor", "[fill]")
+{
+  TestFillSeqOnTestSyncExecutor();
+}
 
 void TestFillSeqWithAutoChunkSize()
 {
@@ -118,13 +151,19 @@ void TestFillSeqWithAutoChunkSize()
 
   TestFill(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestFillSeqWithAutoChunkSize);
+TEST_CASE("TestFillSeqWithAutoChunkSize", "[fill]")
+{
+  TestFillSeqWithAutoChunkSize();
+}
 
 void TestFillUnseq()
 {
   TestFill(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestFillUnseq);
+TEST_CASE("TestFillUnseq", "[fill]")
+{
+  TestFillUnseq();
+}
 
 void TestFillUnseqOnSequencedExecutor()
 {
@@ -132,7 +171,10 @@ void TestFillUnseqOnSequencedExecutor()
 
   TestFill(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFillUnseqOnSequencedExecutor);
+TEST_CASE("TestFillUnseqOnSequencedExecutor", "[fill]")
+{
+  TestFillUnseqOnSequencedExecutor();
+}
 
 void TestFillUnseqOnTestSyncExecutor()
 {
@@ -140,7 +182,10 @@ void TestFillUnseqOnTestSyncExecutor()
 
   TestFill(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFillUnseqOnTestSyncExecutor);
+TEST_CASE("TestFillUnseqOnTestSyncExecutor", "[fill]")
+{
+  TestFillUnseqOnTestSyncExecutor();
+}
 
 void TestFillUnseqWithAutoChunkSize()
 {
@@ -148,6 +193,9 @@ void TestFillUnseqWithAutoChunkSize()
 
   TestFill(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestFillUnseqWithAutoChunkSize);
+TEST_CASE("TestFillUnseqWithAutoChunkSize", "[fill]")
+{
+  TestFillUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

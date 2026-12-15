@@ -21,8 +21,8 @@ void TestLogical(ExecutionPolicy exec)
     const Vector all_pos{1, 2, 3, 4};
     const Vector some_pos{1, -2, 3, -4};
 
-    ASSERT_EQUAL(thrust::all_of(exec, all_pos.begin(), all_pos.end(), greater_than_zero{}), true);
-    ASSERT_EQUAL(thrust::all_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}), false);
+    CHECK(thrust::all_of(exec, all_pos.begin(), all_pos.end(), greater_than_zero{}) == true);
+    CHECK(thrust::all_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}) == false);
   }
 
   // Test any_of
@@ -30,8 +30,8 @@ void TestLogical(ExecutionPolicy exec)
     const Vector some_pos{1, -2, 3, -4};
     const Vector none_pos{-1, -2, -3, -4};
 
-    ASSERT_EQUAL(thrust::any_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}), true);
-    ASSERT_EQUAL(thrust::any_of(exec, none_pos.begin(), none_pos.end(), greater_than_zero{}), false);
+    CHECK(thrust::any_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}) == true);
+    CHECK(thrust::any_of(exec, none_pos.begin(), none_pos.end(), greater_than_zero{}) == false);
   }
 
   // Test none_of
@@ -39,16 +39,16 @@ void TestLogical(ExecutionPolicy exec)
     const Vector none_pos{-1, -2, -3, -4};
     const Vector some_pos{1, -2, 3, -4};
 
-    ASSERT_EQUAL(thrust::none_of(exec, none_pos.begin(), none_pos.end(), greater_than_zero{}), true);
-    ASSERT_EQUAL(thrust::none_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}), false);
+    CHECK(thrust::none_of(exec, none_pos.begin(), none_pos.end(), greater_than_zero{}) == true);
+    CHECK(thrust::none_of(exec, some_pos.begin(), some_pos.end(), greater_than_zero{}) == false);
   }
 
   // Test empty range
   {
     const Vector empty;
-    ASSERT_EQUAL(thrust::all_of(exec, empty.begin(), empty.end(), greater_than_zero{}), true);
-    ASSERT_EQUAL(thrust::any_of(exec, empty.begin(), empty.end(), greater_than_zero{}), false);
-    ASSERT_EQUAL(thrust::none_of(exec, empty.begin(), empty.end(), greater_than_zero{}), true);
+    CHECK(thrust::all_of(exec, empty.begin(), empty.end(), greater_than_zero{}) == true);
+    CHECK(thrust::any_of(exec, empty.begin(), empty.end(), greater_than_zero{}) == false);
+    CHECK(thrust::none_of(exec, empty.begin(), empty.end(), greater_than_zero{}) == true);
   }
 }
 
@@ -56,7 +56,10 @@ void TestLogicalPar()
 {
   TestLogical(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestLogicalPar);
+TEST_CASE("TestLogicalPar", "[logical]")
+{
+  TestLogicalPar();
+}
 
 void TestLogicalParOnSequencedExecutor()
 {
@@ -64,7 +67,10 @@ void TestLogicalParOnSequencedExecutor()
 
   TestLogical(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalParOnSequencedExecutor);
+TEST_CASE("TestLogicalParOnSequencedExecutor", "[logical]")
+{
+  TestLogicalParOnSequencedExecutor();
+}
 
 void TestLogicalParOnTestSyncExecutor()
 {
@@ -72,7 +78,10 @@ void TestLogicalParOnTestSyncExecutor()
 
   TestLogical(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalParOnTestSyncExecutor);
+TEST_CASE("TestLogicalParOnTestSyncExecutor", "[logical]")
+{
+  TestLogicalParOnTestSyncExecutor();
+}
 
 void TestLogicalParWithAutoChunkSize()
 {
@@ -80,13 +89,19 @@ void TestLogicalParWithAutoChunkSize()
 
   TestLogical(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestLogicalParWithAutoChunkSize);
+TEST_CASE("TestLogicalParWithAutoChunkSize", "[logical]")
+{
+  TestLogicalParWithAutoChunkSize();
+}
 
 void TestLogicalParUnseq()
 {
   TestLogical(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestLogicalParUnseq);
+TEST_CASE("TestLogicalParUnseq", "[logical]")
+{
+  TestLogicalParUnseq();
+}
 
 void TestLogicalParUnseqOnSequencedExecutor()
 {
@@ -94,7 +109,10 @@ void TestLogicalParUnseqOnSequencedExecutor()
 
   TestLogical(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalParUnseqOnSequencedExecutor);
+TEST_CASE("TestLogicalParUnseqOnSequencedExecutor", "[logical]")
+{
+  TestLogicalParUnseqOnSequencedExecutor();
+}
 
 void TestLogicalParUnseqOnTestSyncExecutor()
 {
@@ -102,7 +120,10 @@ void TestLogicalParUnseqOnTestSyncExecutor()
 
   TestLogical(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalParUnseqOnTestSyncExecutor);
+TEST_CASE("TestLogicalParUnseqOnTestSyncExecutor", "[logical]")
+{
+  TestLogicalParUnseqOnTestSyncExecutor();
+}
 
 void TestLogicalParUnseqWithAutoChunkSize()
 {
@@ -110,13 +131,19 @@ void TestLogicalParUnseqWithAutoChunkSize()
 
   TestLogical(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestLogicalParUnseqWithAutoChunkSize);
+TEST_CASE("TestLogicalParUnseqWithAutoChunkSize", "[logical]")
+{
+  TestLogicalParUnseqWithAutoChunkSize();
+}
 
 void TestLogicalSeq()
 {
   TestLogical(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestLogicalSeq);
+TEST_CASE("TestLogicalSeq", "[logical]")
+{
+  TestLogicalSeq();
+}
 
 void TestLogicalSeqOnSequencedExecutor()
 {
@@ -124,7 +151,10 @@ void TestLogicalSeqOnSequencedExecutor()
 
   TestLogical(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalSeqOnSequencedExecutor);
+TEST_CASE("TestLogicalSeqOnSequencedExecutor", "[logical]")
+{
+  TestLogicalSeqOnSequencedExecutor();
+}
 
 void TestLogicalSeqOnTestSyncExecutor()
 {
@@ -132,7 +162,10 @@ void TestLogicalSeqOnTestSyncExecutor()
 
   TestLogical(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalSeqOnTestSyncExecutor);
+TEST_CASE("TestLogicalSeqOnTestSyncExecutor", "[logical]")
+{
+  TestLogicalSeqOnTestSyncExecutor();
+}
 
 void TestLogicalSeqWithAutoChunkSize()
 {
@@ -140,13 +173,19 @@ void TestLogicalSeqWithAutoChunkSize()
 
   TestLogical(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestLogicalSeqWithAutoChunkSize);
+TEST_CASE("TestLogicalSeqWithAutoChunkSize", "[logical]")
+{
+  TestLogicalSeqWithAutoChunkSize();
+}
 
 void TestLogicalUnseq()
 {
   TestLogical(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestLogicalUnseq);
+TEST_CASE("TestLogicalUnseq", "[logical]")
+{
+  TestLogicalUnseq();
+}
 
 void TestLogicalUnseqOnSequencedExecutor()
 {
@@ -154,7 +193,10 @@ void TestLogicalUnseqOnSequencedExecutor()
 
   TestLogical(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalUnseqOnSequencedExecutor);
+TEST_CASE("TestLogicalUnseqOnSequencedExecutor", "[logical]")
+{
+  TestLogicalUnseqOnSequencedExecutor();
+}
 
 void TestLogicalUnseqOnTestSyncExecutor()
 {
@@ -162,7 +204,10 @@ void TestLogicalUnseqOnTestSyncExecutor()
 
   TestLogical(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestLogicalUnseqOnTestSyncExecutor);
+TEST_CASE("TestLogicalUnseqOnTestSyncExecutor", "[logical]")
+{
+  TestLogicalUnseqOnTestSyncExecutor();
+}
 
 void TestLogicalUnseqWithAutoChunkSize()
 {
@@ -170,4 +215,7 @@ void TestLogicalUnseqWithAutoChunkSize()
 
   TestLogical(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestLogicalUnseqWithAutoChunkSize);
+TEST_CASE("TestLogicalUnseqWithAutoChunkSize", "[logical]")
+{
+  TestLogicalUnseqWithAutoChunkSize();
+}

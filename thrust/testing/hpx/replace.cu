@@ -20,24 +20,24 @@ void TestReplace(ExecutionPolicy exec)
   {
     Vector data{1, 2, 3, 2, 5, 2};
     thrust::replace(exec, data.begin(), data.end(), 2, 99);
-    ASSERT_EQUAL(data[0], 1);
-    ASSERT_EQUAL(data[1], 99);
-    ASSERT_EQUAL(data[2], 3);
-    ASSERT_EQUAL(data[3], 99);
-    ASSERT_EQUAL(data[4], 5);
-    ASSERT_EQUAL(data[5], 99);
+    CHECK(data[0] == 1);
+    CHECK(data[1] == 99);
+    CHECK(data[2] == 3);
+    CHECK(data[3] == 99);
+    CHECK(data[4] == 5);
+    CHECK(data[5] == 99);
   }
 
   // Test 2: replace_if
   {
     Vector data{1, 2, 3, 4, 5, 6};
     thrust::replace_if(exec, data.begin(), data.end(), is_even{}, 0);
-    ASSERT_EQUAL(data[0], 1);
-    ASSERT_EQUAL(data[1], 0);
-    ASSERT_EQUAL(data[2], 3);
-    ASSERT_EQUAL(data[3], 0);
-    ASSERT_EQUAL(data[4], 5);
-    ASSERT_EQUAL(data[5], 0);
+    CHECK(data[0] == 1);
+    CHECK(data[1] == 0);
+    CHECK(data[2] == 3);
+    CHECK(data[3] == 0);
+    CHECK(data[4] == 5);
+    CHECK(data[5] == 0);
   }
 
   // Test 3: replace_copy
@@ -45,13 +45,13 @@ void TestReplace(ExecutionPolicy exec)
     const Vector data{1, 2, 3, 2, 5, 2};
     Vector out(6, 0);
     auto out_end = thrust::replace_copy(exec, data.begin(), data.end(), out.begin(), 2, 99);
-    ASSERT_EQUAL(out_end - out.begin(), 6);
-    ASSERT_EQUAL(out[0], 1);
-    ASSERT_EQUAL(out[1], 99);
-    ASSERT_EQUAL(out[2], 3);
-    ASSERT_EQUAL(out[3], 99);
-    ASSERT_EQUAL(out[4], 5);
-    ASSERT_EQUAL(out[5], 99);
+    CHECK(out_end - out.begin() == 6);
+    CHECK(out[0] == 1);
+    CHECK(out[1] == 99);
+    CHECK(out[2] == 3);
+    CHECK(out[3] == 99);
+    CHECK(out[4] == 5);
+    CHECK(out[5] == 99);
   }
 
   // Test 4: replace_copy_if
@@ -59,20 +59,20 @@ void TestReplace(ExecutionPolicy exec)
     const Vector data{1, 2, 3, 4, 5, 6};
     Vector out(6, 0);
     auto out_end = thrust::replace_copy_if(exec, data.begin(), data.end(), out.begin(), is_even{}, 0);
-    ASSERT_EQUAL(out_end - out.begin(), 6);
-    ASSERT_EQUAL(out[0], 1);
-    ASSERT_EQUAL(out[1], 0);
-    ASSERT_EQUAL(out[2], 3);
-    ASSERT_EQUAL(out[3], 0);
-    ASSERT_EQUAL(out[4], 5);
-    ASSERT_EQUAL(out[5], 0);
+    CHECK(out_end - out.begin() == 6);
+    CHECK(out[0] == 1);
+    CHECK(out[1] == 0);
+    CHECK(out[2] == 3);
+    CHECK(out[3] == 0);
+    CHECK(out[4] == 5);
+    CHECK(out[5] == 0);
   }
 
   // Test 5: empty range
   {
     Vector empty;
     thrust::replace(exec, empty.begin(), empty.end(), 1, 2);
-    ASSERT_EQUAL(empty.size(), 0);
+    CHECK(empty.size() == 0);
   }
 }
 
@@ -80,7 +80,10 @@ void TestReplacePar()
 {
   TestReplace(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestReplacePar);
+TEST_CASE("TestReplacePar", "[replace]")
+{
+  TestReplacePar();
+}
 
 void TestReplaceParOnSequencedExecutor()
 {
@@ -88,7 +91,10 @@ void TestReplaceParOnSequencedExecutor()
 
   TestReplace(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceParOnSequencedExecutor);
+TEST_CASE("TestReplaceParOnSequencedExecutor", "[replace]")
+{
+  TestReplaceParOnSequencedExecutor();
+}
 
 void TestReplaceParOnTestSyncExecutor()
 {
@@ -96,7 +102,10 @@ void TestReplaceParOnTestSyncExecutor()
 
   TestReplace(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceParOnTestSyncExecutor);
+TEST_CASE("TestReplaceParOnTestSyncExecutor", "[replace]")
+{
+  TestReplaceParOnTestSyncExecutor();
+}
 
 void TestReplaceParWithAutoChunkSize()
 {
@@ -104,13 +113,19 @@ void TestReplaceParWithAutoChunkSize()
 
   TestReplace(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestReplaceParWithAutoChunkSize);
+TEST_CASE("TestReplaceParWithAutoChunkSize", "[replace]")
+{
+  TestReplaceParWithAutoChunkSize();
+}
 
 void TestReplaceParUnseq()
 {
   TestReplace(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestReplaceParUnseq);
+TEST_CASE("TestReplaceParUnseq", "[replace]")
+{
+  TestReplaceParUnseq();
+}
 
 void TestReplaceParUnseqOnSequencedExecutor()
 {
@@ -118,7 +133,10 @@ void TestReplaceParUnseqOnSequencedExecutor()
 
   TestReplace(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceParUnseqOnSequencedExecutor);
+TEST_CASE("TestReplaceParUnseqOnSequencedExecutor", "[replace]")
+{
+  TestReplaceParUnseqOnSequencedExecutor();
+}
 
 void TestReplaceParUnseqOnTestSyncExecutor()
 {
@@ -126,7 +144,10 @@ void TestReplaceParUnseqOnTestSyncExecutor()
 
   TestReplace(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceParUnseqOnTestSyncExecutor);
+TEST_CASE("TestReplaceParUnseqOnTestSyncExecutor", "[replace]")
+{
+  TestReplaceParUnseqOnTestSyncExecutor();
+}
 
 void TestReplaceParUnseqWithAutoChunkSize()
 {
@@ -134,13 +155,19 @@ void TestReplaceParUnseqWithAutoChunkSize()
 
   TestReplace(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReplaceParUnseqWithAutoChunkSize);
+TEST_CASE("TestReplaceParUnseqWithAutoChunkSize", "[replace]")
+{
+  TestReplaceParUnseqWithAutoChunkSize();
+}
 
 void TestReplaceSeq()
 {
   TestReplace(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestReplaceSeq);
+TEST_CASE("TestReplaceSeq", "[replace]")
+{
+  TestReplaceSeq();
+}
 
 void TestReplaceSeqOnSequencedExecutor()
 {
@@ -148,7 +175,10 @@ void TestReplaceSeqOnSequencedExecutor()
 
   TestReplace(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceSeqOnSequencedExecutor);
+TEST_CASE("TestReplaceSeqOnSequencedExecutor", "[replace]")
+{
+  TestReplaceSeqOnSequencedExecutor();
+}
 
 void TestReplaceSeqOnTestSyncExecutor()
 {
@@ -156,7 +186,10 @@ void TestReplaceSeqOnTestSyncExecutor()
 
   TestReplace(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceSeqOnTestSyncExecutor);
+TEST_CASE("TestReplaceSeqOnTestSyncExecutor", "[replace]")
+{
+  TestReplaceSeqOnTestSyncExecutor();
+}
 
 void TestReplaceSeqWithAutoChunkSize()
 {
@@ -164,13 +197,19 @@ void TestReplaceSeqWithAutoChunkSize()
 
   TestReplace(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestReplaceSeqWithAutoChunkSize);
+TEST_CASE("TestReplaceSeqWithAutoChunkSize", "[replace]")
+{
+  TestReplaceSeqWithAutoChunkSize();
+}
 
 void TestReplaceUnseq()
 {
   TestReplace(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestReplaceUnseq);
+TEST_CASE("TestReplaceUnseq", "[replace]")
+{
+  TestReplaceUnseq();
+}
 
 void TestReplaceUnseqOnSequencedExecutor()
 {
@@ -178,7 +217,10 @@ void TestReplaceUnseqOnSequencedExecutor()
 
   TestReplace(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceUnseqOnSequencedExecutor);
+TEST_CASE("TestReplaceUnseqOnSequencedExecutor", "[replace]")
+{
+  TestReplaceUnseqOnSequencedExecutor();
+}
 
 void TestReplaceUnseqOnTestSyncExecutor()
 {
@@ -186,7 +228,10 @@ void TestReplaceUnseqOnTestSyncExecutor()
 
   TestReplace(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReplaceUnseqOnTestSyncExecutor);
+TEST_CASE("TestReplaceUnseqOnTestSyncExecutor", "[replace]")
+{
+  TestReplaceUnseqOnTestSyncExecutor();
+}
 
 void TestReplaceUnseqWithAutoChunkSize()
 {
@@ -194,4 +239,7 @@ void TestReplaceUnseqWithAutoChunkSize()
 
   TestReplace(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReplaceUnseqWithAutoChunkSize);
+TEST_CASE("TestReplaceUnseqWithAutoChunkSize", "[replace]")
+{
+  TestReplaceUnseqWithAutoChunkSize();
+}

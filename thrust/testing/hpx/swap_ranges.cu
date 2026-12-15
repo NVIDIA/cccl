@@ -14,15 +14,15 @@ void TestSwapRanges(ExecutionPolicy exec)
     Vector v2{4, 5, 6};
 
     auto res = thrust::swap_ranges(exec, v1.begin(), v1.end(), v2.begin());
-    ASSERT_EQUAL(res - v2.begin(), 3);
+    CHECK(res - v2.begin() == 3);
 
-    ASSERT_EQUAL(v1[0], 4);
-    ASSERT_EQUAL(v1[1], 5);
-    ASSERT_EQUAL(v1[2], 6);
+    CHECK(v1[0] == 4);
+    CHECK(v1[1] == 5);
+    CHECK(v1[2] == 6);
 
-    ASSERT_EQUAL(v2[0], 1);
-    ASSERT_EQUAL(v2[1], 2);
-    ASSERT_EQUAL(v2[2], 3);
+    CHECK(v2[0] == 1);
+    CHECK(v2[1] == 2);
+    CHECK(v2[2] == 3);
   }
 
   // Test 2: empty swap_ranges
@@ -31,7 +31,7 @@ void TestSwapRanges(ExecutionPolicy exec)
     Vector empty2;
 
     auto res = thrust::swap_ranges(exec, empty1.begin(), empty1.end(), empty2.begin());
-    ASSERT_EQUAL(res - empty2.begin(), 0);
+    CHECK(res - empty2.begin() == 0);
   }
 }
 
@@ -39,7 +39,10 @@ void TestSwapRangesPar()
 {
   TestSwapRanges(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestSwapRangesPar);
+TEST_CASE("TestSwapRangesPar", "[swap_ranges]")
+{
+  TestSwapRangesPar();
+}
 
 void TestSwapRangesParOnSequencedExecutor()
 {
@@ -47,7 +50,10 @@ void TestSwapRangesParOnSequencedExecutor()
 
   TestSwapRanges(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesParOnSequencedExecutor);
+TEST_CASE("TestSwapRangesParOnSequencedExecutor", "[swap_ranges]")
+{
+  TestSwapRangesParOnSequencedExecutor();
+}
 
 void TestSwapRangesParOnTestSyncExecutor()
 {
@@ -55,7 +61,10 @@ void TestSwapRangesParOnTestSyncExecutor()
 
   TestSwapRanges(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesParOnTestSyncExecutor);
+TEST_CASE("TestSwapRangesParOnTestSyncExecutor", "[swap_ranges]")
+{
+  TestSwapRangesParOnTestSyncExecutor();
+}
 
 void TestSwapRangesParWithAutoChunkSize()
 {
@@ -63,13 +72,19 @@ void TestSwapRangesParWithAutoChunkSize()
 
   TestSwapRanges(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestSwapRangesParWithAutoChunkSize);
+TEST_CASE("TestSwapRangesParWithAutoChunkSize", "[swap_ranges]")
+{
+  TestSwapRangesParWithAutoChunkSize();
+}
 
 void TestSwapRangesParUnseq()
 {
   TestSwapRanges(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestSwapRangesParUnseq);
+TEST_CASE("TestSwapRangesParUnseq", "[swap_ranges]")
+{
+  TestSwapRangesParUnseq();
+}
 
 void TestSwapRangesParUnseqOnSequencedExecutor()
 {
@@ -77,7 +92,10 @@ void TestSwapRangesParUnseqOnSequencedExecutor()
 
   TestSwapRanges(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesParUnseqOnSequencedExecutor);
+TEST_CASE("TestSwapRangesParUnseqOnSequencedExecutor", "[swap_ranges]")
+{
+  TestSwapRangesParUnseqOnSequencedExecutor();
+}
 
 void TestSwapRangesParUnseqOnTestSyncExecutor()
 {
@@ -85,7 +103,10 @@ void TestSwapRangesParUnseqOnTestSyncExecutor()
 
   TestSwapRanges(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesParUnseqOnTestSyncExecutor);
+TEST_CASE("TestSwapRangesParUnseqOnTestSyncExecutor", "[swap_ranges]")
+{
+  TestSwapRangesParUnseqOnTestSyncExecutor();
+}
 
 void TestSwapRangesParUnseqWithAutoChunkSize()
 {
@@ -93,13 +114,19 @@ void TestSwapRangesParUnseqWithAutoChunkSize()
 
   TestSwapRanges(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSwapRangesParUnseqWithAutoChunkSize);
+TEST_CASE("TestSwapRangesParUnseqWithAutoChunkSize", "[swap_ranges]")
+{
+  TestSwapRangesParUnseqWithAutoChunkSize();
+}
 
 void TestSwapRangesSeq()
 {
   TestSwapRanges(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestSwapRangesSeq);
+TEST_CASE("TestSwapRangesSeq", "[swap_ranges]")
+{
+  TestSwapRangesSeq();
+}
 
 void TestSwapRangesSeqOnSequencedExecutor()
 {
@@ -107,7 +134,10 @@ void TestSwapRangesSeqOnSequencedExecutor()
 
   TestSwapRanges(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesSeqOnSequencedExecutor);
+TEST_CASE("TestSwapRangesSeqOnSequencedExecutor", "[swap_ranges]")
+{
+  TestSwapRangesSeqOnSequencedExecutor();
+}
 
 void TestSwapRangesSeqOnTestSyncExecutor()
 {
@@ -115,7 +145,10 @@ void TestSwapRangesSeqOnTestSyncExecutor()
 
   TestSwapRanges(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesSeqOnTestSyncExecutor);
+TEST_CASE("TestSwapRangesSeqOnTestSyncExecutor", "[swap_ranges]")
+{
+  TestSwapRangesSeqOnTestSyncExecutor();
+}
 
 void TestSwapRangesSeqWithAutoChunkSize()
 {
@@ -123,13 +156,19 @@ void TestSwapRangesSeqWithAutoChunkSize()
 
   TestSwapRanges(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestSwapRangesSeqWithAutoChunkSize);
+TEST_CASE("TestSwapRangesSeqWithAutoChunkSize", "[swap_ranges]")
+{
+  TestSwapRangesSeqWithAutoChunkSize();
+}
 
 void TestSwapRangesUnseq()
 {
   TestSwapRanges(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestSwapRangesUnseq);
+TEST_CASE("TestSwapRangesUnseq", "[swap_ranges]")
+{
+  TestSwapRangesUnseq();
+}
 
 void TestSwapRangesUnseqOnSequencedExecutor()
 {
@@ -137,7 +176,10 @@ void TestSwapRangesUnseqOnSequencedExecutor()
 
   TestSwapRanges(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesUnseqOnSequencedExecutor);
+TEST_CASE("TestSwapRangesUnseqOnSequencedExecutor", "[swap_ranges]")
+{
+  TestSwapRangesUnseqOnSequencedExecutor();
+}
 
 void TestSwapRangesUnseqOnTestSyncExecutor()
 {
@@ -145,7 +187,10 @@ void TestSwapRangesUnseqOnTestSyncExecutor()
 
   TestSwapRanges(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSwapRangesUnseqOnTestSyncExecutor);
+TEST_CASE("TestSwapRangesUnseqOnTestSyncExecutor", "[swap_ranges]")
+{
+  TestSwapRangesUnseqOnTestSyncExecutor();
+}
 
 void TestSwapRangesUnseqWithAutoChunkSize()
 {
@@ -153,4 +198,7 @@ void TestSwapRangesUnseqWithAutoChunkSize()
 
   TestSwapRanges(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSwapRangesUnseqWithAutoChunkSize);
+TEST_CASE("TestSwapRangesUnseqWithAutoChunkSize", "[swap_ranges]")
+{
+  TestSwapRangesUnseqWithAutoChunkSize();
+}

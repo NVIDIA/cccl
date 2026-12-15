@@ -12,11 +12,11 @@ void TestReverse(ExecutionPolicy exec)
   {
     Vector data{1, 2, 3, 4, 5};
     thrust::reverse(exec, data.begin(), data.end());
-    ASSERT_EQUAL(data[0], 5);
-    ASSERT_EQUAL(data[1], 4);
-    ASSERT_EQUAL(data[2], 3);
-    ASSERT_EQUAL(data[3], 2);
-    ASSERT_EQUAL(data[4], 1);
+    CHECK(data[0] == 5);
+    CHECK(data[1] == 4);
+    CHECK(data[2] == 3);
+    CHECK(data[3] == 2);
+    CHECK(data[4] == 1);
   }
 
   // Test 2: reverse_copy
@@ -24,23 +24,23 @@ void TestReverse(ExecutionPolicy exec)
     const Vector data{1, 2, 3, 4, 5};
     Vector out(5, 0);
     auto out_end = thrust::reverse_copy(exec, data.begin(), data.end(), out.begin());
-    ASSERT_EQUAL(out_end - out.begin(), 5);
-    ASSERT_EQUAL(out[0], 5);
-    ASSERT_EQUAL(out[1], 4);
-    ASSERT_EQUAL(out[2], 3);
-    ASSERT_EQUAL(out[3], 2);
-    ASSERT_EQUAL(out[4], 1);
+    CHECK(out_end - out.begin() == 5);
+    CHECK(out[0] == 5);
+    CHECK(out[1] == 4);
+    CHECK(out[2] == 3);
+    CHECK(out[3] == 2);
+    CHECK(out[4] == 1);
   }
 
   // Test 3: empty range
   {
     Vector empty;
     thrust::reverse(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(empty.size(), 0);
+    CHECK(empty.size() == 0);
 
     Vector out;
     auto out_end = thrust::reverse_copy(exec, empty.begin(), empty.end(), out.begin());
-    ASSERT_EQUAL(out_end - out.begin(), 0);
+    CHECK(out_end - out.begin() == 0);
   }
 }
 
@@ -48,7 +48,10 @@ void TestReversePar()
 {
   TestReverse(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestReversePar);
+TEST_CASE("TestReversePar", "[reverse]")
+{
+  TestReversePar();
+}
 
 void TestReverseParOnSequencedExecutor()
 {
@@ -56,7 +59,10 @@ void TestReverseParOnSequencedExecutor()
 
   TestReverse(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReverseParOnSequencedExecutor);
+TEST_CASE("TestReverseParOnSequencedExecutor", "[reverse]")
+{
+  TestReverseParOnSequencedExecutor();
+}
 
 void TestReverseParOnTestSyncExecutor()
 {
@@ -64,7 +70,10 @@ void TestReverseParOnTestSyncExecutor()
 
   TestReverse(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReverseParOnTestSyncExecutor);
+TEST_CASE("TestReverseParOnTestSyncExecutor", "[reverse]")
+{
+  TestReverseParOnTestSyncExecutor();
+}
 
 void TestReverseParWithAutoChunkSize()
 {
@@ -72,13 +81,19 @@ void TestReverseParWithAutoChunkSize()
 
   TestReverse(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestReverseParWithAutoChunkSize);
+TEST_CASE("TestReverseParWithAutoChunkSize", "[reverse]")
+{
+  TestReverseParWithAutoChunkSize();
+}
 
 void TestReverseParUnseq()
 {
   TestReverse(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestReverseParUnseq);
+TEST_CASE("TestReverseParUnseq", "[reverse]")
+{
+  TestReverseParUnseq();
+}
 
 void TestReverseParUnseqOnSequencedExecutor()
 {
@@ -86,7 +101,10 @@ void TestReverseParUnseqOnSequencedExecutor()
 
   TestReverse(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseParUnseqOnSequencedExecutor);
+TEST_CASE("TestReverseParUnseqOnSequencedExecutor", "[reverse]")
+{
+  TestReverseParUnseqOnSequencedExecutor();
+}
 
 void TestReverseParUnseqOnTestSyncExecutor()
 {
@@ -94,7 +112,10 @@ void TestReverseParUnseqOnTestSyncExecutor()
 
   TestReverse(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseParUnseqOnTestSyncExecutor);
+TEST_CASE("TestReverseParUnseqOnTestSyncExecutor", "[reverse]")
+{
+  TestReverseParUnseqOnTestSyncExecutor();
+}
 
 void TestReverseParUnseqWithAutoChunkSize()
 {
@@ -102,13 +123,19 @@ void TestReverseParUnseqWithAutoChunkSize()
 
   TestReverse(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReverseParUnseqWithAutoChunkSize);
+TEST_CASE("TestReverseParUnseqWithAutoChunkSize", "[reverse]")
+{
+  TestReverseParUnseqWithAutoChunkSize();
+}
 
 void TestReverseSeq()
 {
   TestReverse(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestReverseSeq);
+TEST_CASE("TestReverseSeq", "[reverse]")
+{
+  TestReverseSeq();
+}
 
 void TestReverseSeqOnSequencedExecutor()
 {
@@ -116,7 +143,10 @@ void TestReverseSeqOnSequencedExecutor()
 
   TestReverse(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseSeqOnSequencedExecutor);
+TEST_CASE("TestReverseSeqOnSequencedExecutor", "[reverse]")
+{
+  TestReverseSeqOnSequencedExecutor();
+}
 
 void TestReverseSeqOnTestSyncExecutor()
 {
@@ -124,7 +154,10 @@ void TestReverseSeqOnTestSyncExecutor()
 
   TestReverse(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseSeqOnTestSyncExecutor);
+TEST_CASE("TestReverseSeqOnTestSyncExecutor", "[reverse]")
+{
+  TestReverseSeqOnTestSyncExecutor();
+}
 
 void TestReverseSeqWithAutoChunkSize()
 {
@@ -132,13 +165,19 @@ void TestReverseSeqWithAutoChunkSize()
 
   TestReverse(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestReverseSeqWithAutoChunkSize);
+TEST_CASE("TestReverseSeqWithAutoChunkSize", "[reverse]")
+{
+  TestReverseSeqWithAutoChunkSize();
+}
 
 void TestReverseUnseq()
 {
   TestReverse(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestReverseUnseq);
+TEST_CASE("TestReverseUnseq", "[reverse]")
+{
+  TestReverseUnseq();
+}
 
 void TestReverseUnseqOnSequencedExecutor()
 {
@@ -146,7 +185,10 @@ void TestReverseUnseqOnSequencedExecutor()
 
   TestReverse(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseUnseqOnSequencedExecutor);
+TEST_CASE("TestReverseUnseqOnSequencedExecutor", "[reverse]")
+{
+  TestReverseUnseqOnSequencedExecutor();
+}
 
 void TestReverseUnseqOnTestSyncExecutor()
 {
@@ -154,7 +196,10 @@ void TestReverseUnseqOnTestSyncExecutor()
 
   TestReverse(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReverseUnseqOnTestSyncExecutor);
+TEST_CASE("TestReverseUnseqOnTestSyncExecutor", "[reverse]")
+{
+  TestReverseUnseqOnTestSyncExecutor();
+}
 
 void TestReverseUnseqWithAutoChunkSize()
 {
@@ -162,4 +207,7 @@ void TestReverseUnseqWithAutoChunkSize()
 
   TestReverse(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReverseUnseqWithAutoChunkSize);
+TEST_CASE("TestReverseUnseqWithAutoChunkSize", "[reverse]")
+{
+  TestReverseUnseqWithAutoChunkSize();
+}

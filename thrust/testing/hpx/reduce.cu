@@ -12,17 +12,20 @@ void TestReduce(ExecutionPolicy exec)
   Vector v{1, -2, 3};
 
   // no initializer
-  ASSERT_EQUAL(thrust::reduce(exec, v.begin(), v.end()), 2);
+  CHECK(thrust::reduce(exec, v.begin(), v.end()) == 2);
 
   // with initializer
-  ASSERT_EQUAL(thrust::reduce(exec, v.begin(), v.end(), (T) 10), 12);
+  CHECK(thrust::reduce(exec, v.begin(), v.end(), (T) 10) == 12);
 }
 
 void TestReducePar()
 {
   TestReduce(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestReducePar);
+TEST_CASE("TestReducePar", "[reduce]")
+{
+  TestReducePar();
+}
 
 void TestReduceParOnSequencedExecutor()
 {
@@ -30,7 +33,10 @@ void TestReduceParOnSequencedExecutor()
 
   TestReduce(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReduceParOnSequencedExecutor);
+TEST_CASE("TestReduceParOnSequencedExecutor", "[reduce]")
+{
+  TestReduceParOnSequencedExecutor();
+}
 
 void TestReduceParOnTestSyncExecutor()
 {
@@ -38,7 +44,10 @@ void TestReduceParOnTestSyncExecutor()
 
   TestReduce(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReduceParOnTestSyncExecutor);
+TEST_CASE("TestReduceParOnTestSyncExecutor", "[reduce]")
+{
+  TestReduceParOnTestSyncExecutor();
+}
 
 void TestReduceParWithAutoChunkSize()
 {
@@ -46,13 +55,19 @@ void TestReduceParWithAutoChunkSize()
 
   TestReduce(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestReduceParWithAutoChunkSize);
+TEST_CASE("TestReduceParWithAutoChunkSize", "[reduce]")
+{
+  TestReduceParWithAutoChunkSize();
+}
 
 void TestReduceParUnseq()
 {
   TestReduce(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestReduceParUnseq);
+TEST_CASE("TestReduceParUnseq", "[reduce]")
+{
+  TestReduceParUnseq();
+}
 
 void TestReduceParUnseqOnSequencedExecutor()
 {
@@ -60,7 +75,10 @@ void TestReduceParUnseqOnSequencedExecutor()
 
   TestReduce(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceParUnseqOnSequencedExecutor);
+TEST_CASE("TestReduceParUnseqOnSequencedExecutor", "[reduce]")
+{
+  TestReduceParUnseqOnSequencedExecutor();
+}
 
 void TestReduceParUnseqOnTestSyncExecutor()
 {
@@ -68,7 +86,10 @@ void TestReduceParUnseqOnTestSyncExecutor()
 
   TestReduce(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceParUnseqOnTestSyncExecutor);
+TEST_CASE("TestReduceParUnseqOnTestSyncExecutor", "[reduce]")
+{
+  TestReduceParUnseqOnTestSyncExecutor();
+}
 
 void TestReduceParUnseqWithAutoChunkSize()
 {
@@ -76,13 +97,19 @@ void TestReduceParUnseqWithAutoChunkSize()
 
   TestReduce(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceParUnseqWithAutoChunkSize);
+TEST_CASE("TestReduceParUnseqWithAutoChunkSize", "[reduce]")
+{
+  TestReduceParUnseqWithAutoChunkSize();
+}
 
 void TestReduceSeq()
 {
   TestReduce(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestReduceSeq);
+TEST_CASE("TestReduceSeq", "[reduce]")
+{
+  TestReduceSeq();
+}
 
 void TestReduceSeqOnSequencedExecutor()
 {
@@ -90,7 +117,10 @@ void TestReduceSeqOnSequencedExecutor()
 
   TestReduce(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceSeqOnSequencedExecutor);
+TEST_CASE("TestReduceSeqOnSequencedExecutor", "[reduce]")
+{
+  TestReduceSeqOnSequencedExecutor();
+}
 
 void TestReduceSeqOnTestSyncExecutor()
 {
@@ -98,7 +128,10 @@ void TestReduceSeqOnTestSyncExecutor()
 
   TestReduce(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceSeqOnTestSyncExecutor);
+TEST_CASE("TestReduceSeqOnTestSyncExecutor", "[reduce]")
+{
+  TestReduceSeqOnTestSyncExecutor();
+}
 
 void TestReduceSeqWithAutoChunkSize()
 {
@@ -106,13 +139,19 @@ void TestReduceSeqWithAutoChunkSize()
 
   TestReduce(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceSeqWithAutoChunkSize);
+TEST_CASE("TestReduceSeqWithAutoChunkSize", "[reduce]")
+{
+  TestReduceSeqWithAutoChunkSize();
+}
 
 void TestReduceUnseq()
 {
   TestReduce(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestReduceUnseq);
+TEST_CASE("TestReduceUnseq", "[reduce]")
+{
+  TestReduceUnseq();
+}
 
 void TestReduceUnseqOnSequencedExecutor()
 {
@@ -120,7 +159,10 @@ void TestReduceUnseqOnSequencedExecutor()
 
   TestReduce(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceUnseqOnSequencedExecutor);
+TEST_CASE("TestReduceUnseqOnSequencedExecutor", "[reduce]")
+{
+  TestReduceUnseqOnSequencedExecutor();
+}
 
 void TestReduceUnseqOnTestSyncExecutor()
 {
@@ -128,7 +170,10 @@ void TestReduceUnseqOnTestSyncExecutor()
 
   TestReduce(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceUnseqOnTestSyncExecutor);
+TEST_CASE("TestReduceUnseqOnTestSyncExecutor", "[reduce]")
+{
+  TestReduceUnseqOnTestSyncExecutor();
+}
 
 void TestReduceUnseqWithAutoChunkSize()
 {
@@ -136,4 +181,7 @@ void TestReduceUnseqWithAutoChunkSize()
 
   TestReduce(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceUnseqWithAutoChunkSize);
+TEST_CASE("TestReduceUnseqWithAutoChunkSize", "[reduce]")
+{
+  TestReduceUnseqWithAutoChunkSize();
+}

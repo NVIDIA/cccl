@@ -16,17 +16,17 @@ void TestEqual(ExecutionPolicy exec)
   Vector v2{5, 2, 0, 6, 1};
 
   {
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.end(), v1.begin()), true);
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.end(), v2.begin()), false);
+    CHECK(thrust::equal(v1.begin(), v1.end(), v1.begin()) == true);
+    CHECK(thrust::equal(v1.begin(), v1.end(), v2.begin()) == false);
 
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.begin() + 0, v1.begin()), true);
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.begin() + 1, v1.begin()), true);
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.begin() + 3, v2.begin()), true);
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.begin() + 4, v2.begin()), false);
+    CHECK(thrust::equal(v1.begin(), v1.begin() + 0, v1.begin()) == true);
+    CHECK(thrust::equal(v1.begin(), v1.begin() + 1, v1.begin()) == true);
+    CHECK(thrust::equal(v1.begin(), v1.begin() + 3, v2.begin()) == true);
+    CHECK(thrust::equal(v1.begin(), v1.begin() + 4, v2.begin()) == false);
   }
   {
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.end(), v2.begin(), thrust::less_equal<T>()), true);
-    ASSERT_EQUAL(thrust::equal(v1.begin(), v1.end(), v2.begin(), thrust::greater<T>()), false);
+    CHECK(thrust::equal(v1.begin(), v1.end(), v2.begin(), thrust::less_equal<T>()) == true);
+    CHECK(thrust::equal(v1.begin(), v1.end(), v2.begin(), thrust::greater<T>()) == false);
   }
 }
 
@@ -34,7 +34,10 @@ void TestEqualPar()
 {
   TestEqual(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestEqualPar);
+TEST_CASE("TestEqualPar", "[equal]")
+{
+  TestEqualPar();
+}
 
 void TestEqualParOnSequencedExecutor()
 {
@@ -42,7 +45,10 @@ void TestEqualParOnSequencedExecutor()
 
   TestEqual(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestEqualParOnSequencedExecutor);
+TEST_CASE("TestEqualParOnSequencedExecutor", "[equal]")
+{
+  TestEqualParOnSequencedExecutor();
+}
 
 void TestEqualParOnTestSyncExecutor()
 {
@@ -50,7 +56,10 @@ void TestEqualParOnTestSyncExecutor()
 
   TestEqual(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestEqualParOnTestSyncExecutor);
+TEST_CASE("TestEqualParOnTestSyncExecutor", "[equal]")
+{
+  TestEqualParOnTestSyncExecutor();
+}
 
 void TestEqualParWithAutoChunkSize()
 {
@@ -58,13 +67,19 @@ void TestEqualParWithAutoChunkSize()
 
   TestEqual(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestEqualParWithAutoChunkSize);
+TEST_CASE("TestEqualParWithAutoChunkSize", "[equal]")
+{
+  TestEqualParWithAutoChunkSize();
+}
 
 void TestEqualParUnseq()
 {
   TestEqual(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestEqualParUnseq);
+TEST_CASE("TestEqualParUnseq", "[equal]")
+{
+  TestEqualParUnseq();
+}
 
 void TestEqualParUnseqOnSequencedExecutor()
 {
@@ -72,7 +87,10 @@ void TestEqualParUnseqOnSequencedExecutor()
 
   TestEqual(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualParUnseqOnSequencedExecutor);
+TEST_CASE("TestEqualParUnseqOnSequencedExecutor", "[equal]")
+{
+  TestEqualParUnseqOnSequencedExecutor();
+}
 
 void TestEqualParUnseqOnTestSyncExecutor()
 {
@@ -80,7 +98,10 @@ void TestEqualParUnseqOnTestSyncExecutor()
 
   TestEqual(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualParUnseqOnTestSyncExecutor);
+TEST_CASE("TestEqualParUnseqOnTestSyncExecutor", "[equal]")
+{
+  TestEqualParUnseqOnTestSyncExecutor();
+}
 
 void TestEqualParUnseqWithAutoChunkSize()
 {
@@ -88,13 +109,19 @@ void TestEqualParUnseqWithAutoChunkSize()
 
   TestEqual(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestEqualParUnseqWithAutoChunkSize);
+TEST_CASE("TestEqualParUnseqWithAutoChunkSize", "[equal]")
+{
+  TestEqualParUnseqWithAutoChunkSize();
+}
 
 void TestEqualSeq()
 {
   TestEqual(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestEqualSeq);
+TEST_CASE("TestEqualSeq", "[equal]")
+{
+  TestEqualSeq();
+}
 
 void TestEqualSeqOnSequencedExecutor()
 {
@@ -102,7 +129,10 @@ void TestEqualSeqOnSequencedExecutor()
 
   TestEqual(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualSeqOnSequencedExecutor);
+TEST_CASE("TestEqualSeqOnSequencedExecutor", "[equal]")
+{
+  TestEqualSeqOnSequencedExecutor();
+}
 
 void TestEqualSeqOnTestSyncExecutor()
 {
@@ -110,7 +140,10 @@ void TestEqualSeqOnTestSyncExecutor()
 
   TestEqual(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualSeqOnTestSyncExecutor);
+TEST_CASE("TestEqualSeqOnTestSyncExecutor", "[equal]")
+{
+  TestEqualSeqOnTestSyncExecutor();
+}
 
 void TestEqualSeqWithAutoChunkSize()
 {
@@ -118,13 +151,19 @@ void TestEqualSeqWithAutoChunkSize()
 
   TestEqual(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestEqualSeqWithAutoChunkSize);
+TEST_CASE("TestEqualSeqWithAutoChunkSize", "[equal]")
+{
+  TestEqualSeqWithAutoChunkSize();
+}
 
 void TestEqualUnseq()
 {
   TestEqual(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestEqualUnseq);
+TEST_CASE("TestEqualUnseq", "[equal]")
+{
+  TestEqualUnseq();
+}
 
 void TestEqualUnseqOnSequencedExecutor()
 {
@@ -132,7 +171,10 @@ void TestEqualUnseqOnSequencedExecutor()
 
   TestEqual(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualUnseqOnSequencedExecutor);
+TEST_CASE("TestEqualUnseqOnSequencedExecutor", "[equal]")
+{
+  TestEqualUnseqOnSequencedExecutor();
+}
 
 void TestEqualUnseqOnTestSyncExecutor()
 {
@@ -140,7 +182,10 @@ void TestEqualUnseqOnTestSyncExecutor()
 
   TestEqual(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestEqualUnseqOnTestSyncExecutor);
+TEST_CASE("TestEqualUnseqOnTestSyncExecutor", "[equal]")
+{
+  TestEqualUnseqOnTestSyncExecutor();
+}
 
 void TestEqualUnseqWithAutoChunkSize()
 {
@@ -148,6 +193,9 @@ void TestEqualUnseqWithAutoChunkSize()
 
   TestEqual(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestEqualUnseqWithAutoChunkSize);
+TEST_CASE("TestEqualUnseqWithAutoChunkSize", "[equal]")
+{
+  TestEqualUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

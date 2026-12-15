@@ -34,8 +34,8 @@ void TestForEach(ExecutionPolicy exec)
 
     typename Vector::iterator result = thrust::for_each(exec, input.begin(), input.end(), f);
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL_QUIET(result, input.end());
+    CHECK(output == ref);
+    CHECK((result == input.end()));
   }
 
   {
@@ -44,8 +44,8 @@ void TestForEach(ExecutionPolicy exec)
 
     typename Vector::iterator result = thrust::for_each_n(exec, input.begin(), input.size(), f);
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL_QUIET(result, input.end());
+    CHECK(output == ref);
+    CHECK((result == input.end()));
   }
 }
 
@@ -53,7 +53,10 @@ void TestForEachPar()
 {
   TestForEach(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestForEachPar);
+TEST_CASE("TestForEachPar", "[for_each]")
+{
+  TestForEachPar();
+}
 
 void TestForEachParOnSequencedExecutor()
 {
@@ -61,7 +64,10 @@ void TestForEachParOnSequencedExecutor()
 
   TestForEach(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestForEachParOnSequencedExecutor);
+TEST_CASE("TestForEachParOnSequencedExecutor", "[for_each]")
+{
+  TestForEachParOnSequencedExecutor();
+}
 
 void TestForEachParOnTestSyncExecutor()
 {
@@ -69,7 +75,10 @@ void TestForEachParOnTestSyncExecutor()
 
   TestForEach(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestForEachParOnTestSyncExecutor);
+TEST_CASE("TestForEachParOnTestSyncExecutor", "[for_each]")
+{
+  TestForEachParOnTestSyncExecutor();
+}
 
 void TestForEachParWithAutoChunkSize()
 {
@@ -77,13 +86,19 @@ void TestForEachParWithAutoChunkSize()
 
   TestForEach(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestForEachParWithAutoChunkSize);
+TEST_CASE("TestForEachParWithAutoChunkSize", "[for_each]")
+{
+  TestForEachParWithAutoChunkSize();
+}
 
 void TestForEachParUnseq()
 {
   TestForEach(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestForEachParUnseq);
+TEST_CASE("TestForEachParUnseq", "[for_each]")
+{
+  TestForEachParUnseq();
+}
 
 void TestForEachParUnseqOnSequencedExecutor()
 {
@@ -91,7 +106,10 @@ void TestForEachParUnseqOnSequencedExecutor()
 
   TestForEach(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachParUnseqOnSequencedExecutor);
+TEST_CASE("TestForEachParUnseqOnSequencedExecutor", "[for_each]")
+{
+  TestForEachParUnseqOnSequencedExecutor();
+}
 
 void TestForEachParUnseqOnTestSyncExecutor()
 {
@@ -99,7 +117,10 @@ void TestForEachParUnseqOnTestSyncExecutor()
 
   TestForEach(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachParUnseqOnTestSyncExecutor);
+TEST_CASE("TestForEachParUnseqOnTestSyncExecutor", "[for_each]")
+{
+  TestForEachParUnseqOnTestSyncExecutor();
+}
 
 void TestForEachParUnseqWithAutoChunkSize()
 {
@@ -107,13 +128,19 @@ void TestForEachParUnseqWithAutoChunkSize()
 
   TestForEach(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestForEachParUnseqWithAutoChunkSize);
+TEST_CASE("TestForEachParUnseqWithAutoChunkSize", "[for_each]")
+{
+  TestForEachParUnseqWithAutoChunkSize();
+}
 
 void TestForEachSeq()
 {
   TestForEach(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestForEachSeq);
+TEST_CASE("TestForEachSeq", "[for_each]")
+{
+  TestForEachSeq();
+}
 
 void TestForEachSeqOnSequencedExecutor()
 {
@@ -121,7 +148,10 @@ void TestForEachSeqOnSequencedExecutor()
 
   TestForEach(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachSeqOnSequencedExecutor);
+TEST_CASE("TestForEachSeqOnSequencedExecutor", "[for_each]")
+{
+  TestForEachSeqOnSequencedExecutor();
+}
 
 void TestForEachSeqOnTestSyncExecutor()
 {
@@ -129,7 +159,10 @@ void TestForEachSeqOnTestSyncExecutor()
 
   TestForEach(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachSeqOnTestSyncExecutor);
+TEST_CASE("TestForEachSeqOnTestSyncExecutor", "[for_each]")
+{
+  TestForEachSeqOnTestSyncExecutor();
+}
 
 void TestForEachSeqWithAutoChunkSize()
 {
@@ -137,13 +170,19 @@ void TestForEachSeqWithAutoChunkSize()
 
   TestForEach(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestForEachSeqWithAutoChunkSize);
+TEST_CASE("TestForEachSeqWithAutoChunkSize", "[for_each]")
+{
+  TestForEachSeqWithAutoChunkSize();
+}
 
 void TestForEachUnseq()
 {
   TestForEach(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestForEachUnseq);
+TEST_CASE("TestForEachUnseq", "[for_each]")
+{
+  TestForEachUnseq();
+}
 
 void TestForEachUnseqOnSequencedExecutor()
 {
@@ -151,7 +190,10 @@ void TestForEachUnseqOnSequencedExecutor()
 
   TestForEach(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachUnseqOnSequencedExecutor);
+TEST_CASE("TestForEachUnseqOnSequencedExecutor", "[for_each]")
+{
+  TestForEachUnseqOnSequencedExecutor();
+}
 
 void TestForEachUnseqOnTestSyncExecutor()
 {
@@ -159,7 +201,10 @@ void TestForEachUnseqOnTestSyncExecutor()
 
   TestForEach(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestForEachUnseqOnTestSyncExecutor);
+TEST_CASE("TestForEachUnseqOnTestSyncExecutor", "[for_each]")
+{
+  TestForEachUnseqOnTestSyncExecutor();
+}
 
 void TestForEachUnseqWithAutoChunkSize()
 {
@@ -167,6 +212,9 @@ void TestForEachUnseqWithAutoChunkSize()
 
   TestForEach(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestForEachUnseqWithAutoChunkSize);
+TEST_CASE("TestForEachUnseqWithAutoChunkSize", "[for_each]")
+{
+  TestForEachUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

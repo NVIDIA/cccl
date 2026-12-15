@@ -25,7 +25,7 @@ void TestScatter(ExecutionPolicy exec)
     Vector dst(8, 0);
     thrust::scatter(exec, src.begin(), src.end(), map.begin(), dst.begin());
     const Vector ref{0, 2, 4, 1, 0, 0, 0, 3};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 2: scatter_if
@@ -34,7 +34,7 @@ void TestScatter(ExecutionPolicy exec)
     Vector dst(8, 0);
     thrust::scatter_if(exec, src.begin(), src.end(), map.begin(), stencil.begin(), dst.begin());
     const Vector ref{0, 0, 4, 0, 0, 0, 0, 0};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 3: scatter_if with predicate
@@ -43,7 +43,7 @@ void TestScatter(ExecutionPolicy exec)
     Vector dst(8, 0);
     thrust::scatter_if(exec, src.begin(), src.end(), map.begin(), stencil.begin(), dst.begin(), is_even_scatter{});
     const Vector ref{0, 0, 4, 0, 0, 0, 0, 0};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 4: empty
@@ -53,7 +53,7 @@ void TestScatter(ExecutionPolicy exec)
     Vector dst(8, 0);
     thrust::scatter(exec, empty_src.begin(), empty_src.end(), empty_map.begin(), dst.begin());
     const Vector ref(8, 0);
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 }
 
@@ -61,7 +61,10 @@ void TestScatterPar()
 {
   TestScatter(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestScatterPar);
+TEST_CASE("TestScatterPar", "[scatter]")
+{
+  TestScatterPar();
+}
 
 void TestScatterParOnSequencedExecutor()
 {
@@ -69,7 +72,10 @@ void TestScatterParOnSequencedExecutor()
 
   TestScatter(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScatterParOnSequencedExecutor);
+TEST_CASE("TestScatterParOnSequencedExecutor", "[scatter]")
+{
+  TestScatterParOnSequencedExecutor();
+}
 
 void TestScatterParOnTestSyncExecutor()
 {
@@ -77,7 +83,10 @@ void TestScatterParOnTestSyncExecutor()
 
   TestScatter(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScatterParOnTestSyncExecutor);
+TEST_CASE("TestScatterParOnTestSyncExecutor", "[scatter]")
+{
+  TestScatterParOnTestSyncExecutor();
+}
 
 void TestScatterParWithAutoChunkSize()
 {
@@ -85,13 +94,19 @@ void TestScatterParWithAutoChunkSize()
 
   TestScatter(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestScatterParWithAutoChunkSize);
+TEST_CASE("TestScatterParWithAutoChunkSize", "[scatter]")
+{
+  TestScatterParWithAutoChunkSize();
+}
 
 void TestScatterParUnseq()
 {
   TestScatter(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestScatterParUnseq);
+TEST_CASE("TestScatterParUnseq", "[scatter]")
+{
+  TestScatterParUnseq();
+}
 
 void TestScatterParUnseqOnSequencedExecutor()
 {
@@ -99,7 +114,10 @@ void TestScatterParUnseqOnSequencedExecutor()
 
   TestScatter(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterParUnseqOnSequencedExecutor);
+TEST_CASE("TestScatterParUnseqOnSequencedExecutor", "[scatter]")
+{
+  TestScatterParUnseqOnSequencedExecutor();
+}
 
 void TestScatterParUnseqOnTestSyncExecutor()
 {
@@ -107,7 +125,10 @@ void TestScatterParUnseqOnTestSyncExecutor()
 
   TestScatter(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterParUnseqOnTestSyncExecutor);
+TEST_CASE("TestScatterParUnseqOnTestSyncExecutor", "[scatter]")
+{
+  TestScatterParUnseqOnTestSyncExecutor();
+}
 
 void TestScatterParUnseqWithAutoChunkSize()
 {
@@ -115,13 +136,19 @@ void TestScatterParUnseqWithAutoChunkSize()
 
   TestScatter(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScatterParUnseqWithAutoChunkSize);
+TEST_CASE("TestScatterParUnseqWithAutoChunkSize", "[scatter]")
+{
+  TestScatterParUnseqWithAutoChunkSize();
+}
 
 void TestScatterSeq()
 {
   TestScatter(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestScatterSeq);
+TEST_CASE("TestScatterSeq", "[scatter]")
+{
+  TestScatterSeq();
+}
 
 void TestScatterSeqOnSequencedExecutor()
 {
@@ -129,7 +156,10 @@ void TestScatterSeqOnSequencedExecutor()
 
   TestScatter(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterSeqOnSequencedExecutor);
+TEST_CASE("TestScatterSeqOnSequencedExecutor", "[scatter]")
+{
+  TestScatterSeqOnSequencedExecutor();
+}
 
 void TestScatterSeqOnTestSyncExecutor()
 {
@@ -137,7 +167,10 @@ void TestScatterSeqOnTestSyncExecutor()
 
   TestScatter(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterSeqOnTestSyncExecutor);
+TEST_CASE("TestScatterSeqOnTestSyncExecutor", "[scatter]")
+{
+  TestScatterSeqOnTestSyncExecutor();
+}
 
 void TestScatterSeqWithAutoChunkSize()
 {
@@ -145,13 +178,19 @@ void TestScatterSeqWithAutoChunkSize()
 
   TestScatter(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestScatterSeqWithAutoChunkSize);
+TEST_CASE("TestScatterSeqWithAutoChunkSize", "[scatter]")
+{
+  TestScatterSeqWithAutoChunkSize();
+}
 
 void TestScatterUnseq()
 {
   TestScatter(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestScatterUnseq);
+TEST_CASE("TestScatterUnseq", "[scatter]")
+{
+  TestScatterUnseq();
+}
 
 void TestScatterUnseqOnSequencedExecutor()
 {
@@ -159,7 +198,10 @@ void TestScatterUnseqOnSequencedExecutor()
 
   TestScatter(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterUnseqOnSequencedExecutor);
+TEST_CASE("TestScatterUnseqOnSequencedExecutor", "[scatter]")
+{
+  TestScatterUnseqOnSequencedExecutor();
+}
 
 void TestScatterUnseqOnTestSyncExecutor()
 {
@@ -167,7 +209,10 @@ void TestScatterUnseqOnTestSyncExecutor()
 
   TestScatter(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScatterUnseqOnTestSyncExecutor);
+TEST_CASE("TestScatterUnseqOnTestSyncExecutor", "[scatter]")
+{
+  TestScatterUnseqOnTestSyncExecutor();
+}
 
 void TestScatterUnseqWithAutoChunkSize()
 {
@@ -175,4 +220,7 @@ void TestScatterUnseqWithAutoChunkSize()
 
   TestScatter(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScatterUnseqWithAutoChunkSize);
+TEST_CASE("TestScatterUnseqWithAutoChunkSize", "[scatter]")
+{
+  TestScatterUnseqWithAutoChunkSize();
+}

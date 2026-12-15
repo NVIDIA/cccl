@@ -20,20 +20,20 @@ void TestRemove(ExecutionPolicy exec)
   {
     Vector data{1, 2, 3, 2, 5, 2};
     auto mid = thrust::remove(exec, data.begin(), data.end(), 2);
-    ASSERT_EQUAL(mid - data.begin(), 3);
-    ASSERT_EQUAL(data[0], 1);
-    ASSERT_EQUAL(data[1], 3);
-    ASSERT_EQUAL(data[2], 5);
+    CHECK(mid - data.begin() == 3);
+    CHECK(data[0] == 1);
+    CHECK(data[1] == 3);
+    CHECK(data[2] == 5);
   }
 
   // Test 2: remove_if
   {
     Vector data{1, 2, 3, 4, 5, 6};
     auto mid = thrust::remove_if(exec, data.begin(), data.end(), is_even{});
-    ASSERT_EQUAL(mid - data.begin(), 3);
-    ASSERT_EQUAL(data[0], 1);
-    ASSERT_EQUAL(data[1], 3);
-    ASSERT_EQUAL(data[2], 5);
+    CHECK(mid - data.begin() == 3);
+    CHECK(data[0] == 1);
+    CHECK(data[1] == 3);
+    CHECK(data[2] == 5);
   }
 
   // Test 3: remove_copy
@@ -41,10 +41,10 @@ void TestRemove(ExecutionPolicy exec)
     const Vector data{1, 2, 3, 2, 5, 2};
     Vector out(3, 0);
     auto mid = thrust::remove_copy(exec, data.begin(), data.end(), out.begin(), 2);
-    ASSERT_EQUAL(mid - out.begin(), 3);
-    ASSERT_EQUAL(out[0], 1);
-    ASSERT_EQUAL(out[1], 3);
-    ASSERT_EQUAL(out[2], 5);
+    CHECK(mid - out.begin() == 3);
+    CHECK(out[0] == 1);
+    CHECK(out[1] == 3);
+    CHECK(out[2] == 5);
   }
 
   // Test 4: remove_copy_if
@@ -52,17 +52,17 @@ void TestRemove(ExecutionPolicy exec)
     const Vector data{1, 2, 3, 4, 5, 6};
     Vector out(3, 0);
     auto mid = thrust::remove_copy_if(exec, data.begin(), data.end(), out.begin(), is_even{});
-    ASSERT_EQUAL(mid - out.begin(), 3);
-    ASSERT_EQUAL(out[0], 1);
-    ASSERT_EQUAL(out[1], 3);
-    ASSERT_EQUAL(out[2], 5);
+    CHECK(mid - out.begin() == 3);
+    CHECK(out[0] == 1);
+    CHECK(out[1] == 3);
+    CHECK(out[2] == 5);
   }
 
   // Test 5: empty range
   {
     Vector empty;
     auto mid = thrust::remove(exec, empty.begin(), empty.end(), 2);
-    ASSERT_EQUAL(mid - empty.begin(), 0);
+    CHECK(mid - empty.begin() == 0);
   }
 }
 
@@ -70,7 +70,10 @@ void TestRemovePar()
 {
   TestRemove(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestRemovePar);
+TEST_CASE("TestRemovePar", "[remove]")
+{
+  TestRemovePar();
+}
 
 void TestRemoveParOnSequencedExecutor()
 {
@@ -78,7 +81,10 @@ void TestRemoveParOnSequencedExecutor()
 
   TestRemove(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveParOnSequencedExecutor);
+TEST_CASE("TestRemoveParOnSequencedExecutor", "[remove]")
+{
+  TestRemoveParOnSequencedExecutor();
+}
 
 void TestRemoveParOnTestSyncExecutor()
 {
@@ -86,7 +92,10 @@ void TestRemoveParOnTestSyncExecutor()
 
   TestRemove(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveParOnTestSyncExecutor);
+TEST_CASE("TestRemoveParOnTestSyncExecutor", "[remove]")
+{
+  TestRemoveParOnTestSyncExecutor();
+}
 
 void TestRemoveParWithAutoChunkSize()
 {
@@ -94,13 +103,19 @@ void TestRemoveParWithAutoChunkSize()
 
   TestRemove(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestRemoveParWithAutoChunkSize);
+TEST_CASE("TestRemoveParWithAutoChunkSize", "[remove]")
+{
+  TestRemoveParWithAutoChunkSize();
+}
 
 void TestRemoveParUnseq()
 {
   TestRemove(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestRemoveParUnseq);
+TEST_CASE("TestRemoveParUnseq", "[remove]")
+{
+  TestRemoveParUnseq();
+}
 
 void TestRemoveParUnseqOnSequencedExecutor()
 {
@@ -108,7 +123,10 @@ void TestRemoveParUnseqOnSequencedExecutor()
 
   TestRemove(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveParUnseqOnSequencedExecutor);
+TEST_CASE("TestRemoveParUnseqOnSequencedExecutor", "[remove]")
+{
+  TestRemoveParUnseqOnSequencedExecutor();
+}
 
 void TestRemoveParUnseqOnTestSyncExecutor()
 {
@@ -116,7 +134,10 @@ void TestRemoveParUnseqOnTestSyncExecutor()
 
   TestRemove(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveParUnseqOnTestSyncExecutor);
+TEST_CASE("TestRemoveParUnseqOnTestSyncExecutor", "[remove]")
+{
+  TestRemoveParUnseqOnTestSyncExecutor();
+}
 
 void TestRemoveParUnseqWithAutoChunkSize()
 {
@@ -124,13 +145,19 @@ void TestRemoveParUnseqWithAutoChunkSize()
 
   TestRemove(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestRemoveParUnseqWithAutoChunkSize);
+TEST_CASE("TestRemoveParUnseqWithAutoChunkSize", "[remove]")
+{
+  TestRemoveParUnseqWithAutoChunkSize();
+}
 
 void TestRemoveSeq()
 {
   TestRemove(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestRemoveSeq);
+TEST_CASE("TestRemoveSeq", "[remove]")
+{
+  TestRemoveSeq();
+}
 
 void TestRemoveSeqOnSequencedExecutor()
 {
@@ -138,7 +165,10 @@ void TestRemoveSeqOnSequencedExecutor()
 
   TestRemove(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveSeqOnSequencedExecutor);
+TEST_CASE("TestRemoveSeqOnSequencedExecutor", "[remove]")
+{
+  TestRemoveSeqOnSequencedExecutor();
+}
 
 void TestRemoveSeqOnTestSyncExecutor()
 {
@@ -146,7 +176,10 @@ void TestRemoveSeqOnTestSyncExecutor()
 
   TestRemove(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveSeqOnTestSyncExecutor);
+TEST_CASE("TestRemoveSeqOnTestSyncExecutor", "[remove]")
+{
+  TestRemoveSeqOnTestSyncExecutor();
+}
 
 void TestRemoveSeqWithAutoChunkSize()
 {
@@ -154,13 +187,19 @@ void TestRemoveSeqWithAutoChunkSize()
 
   TestRemove(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestRemoveSeqWithAutoChunkSize);
+TEST_CASE("TestRemoveSeqWithAutoChunkSize", "[remove]")
+{
+  TestRemoveSeqWithAutoChunkSize();
+}
 
 void TestRemoveUnseq()
 {
   TestRemove(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestRemoveUnseq);
+TEST_CASE("TestRemoveUnseq", "[remove]")
+{
+  TestRemoveUnseq();
+}
 
 void TestRemoveUnseqOnSequencedExecutor()
 {
@@ -168,7 +207,10 @@ void TestRemoveUnseqOnSequencedExecutor()
 
   TestRemove(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveUnseqOnSequencedExecutor);
+TEST_CASE("TestRemoveUnseqOnSequencedExecutor", "[remove]")
+{
+  TestRemoveUnseqOnSequencedExecutor();
+}
 
 void TestRemoveUnseqOnTestSyncExecutor()
 {
@@ -176,7 +218,10 @@ void TestRemoveUnseqOnTestSyncExecutor()
 
   TestRemove(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestRemoveUnseqOnTestSyncExecutor);
+TEST_CASE("TestRemoveUnseqOnTestSyncExecutor", "[remove]")
+{
+  TestRemoveUnseqOnTestSyncExecutor();
+}
 
 void TestRemoveUnseqWithAutoChunkSize()
 {
@@ -184,4 +229,7 @@ void TestRemoveUnseqWithAutoChunkSize()
 
   TestRemove(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestRemoveUnseqWithAutoChunkSize);
+TEST_CASE("TestRemoveUnseqWithAutoChunkSize", "[remove]")
+{
+  TestRemoveUnseqWithAutoChunkSize();
+}

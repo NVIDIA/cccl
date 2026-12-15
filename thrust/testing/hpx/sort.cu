@@ -15,7 +15,7 @@ void TestSort(ExecutionPolicy exec)
 
     thrust::sort(exec, data.begin(), data.end());
 
-    ASSERT_EQUAL(data, ref);
+    CHECK(data == ref);
   }
   {
     Vector data{5, 2, 8, 1, 9, 3};
@@ -23,7 +23,7 @@ void TestSort(ExecutionPolicy exec)
 
     thrust::sort(exec, data.begin(), data.end(), thrust::greater<T>());
 
-    ASSERT_EQUAL(data, ref);
+    CHECK(data == ref);
   }
 }
 
@@ -31,7 +31,10 @@ void TestSortPar()
 {
   TestSort(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestSortPar);
+TEST_CASE("TestSortPar", "[sort]")
+{
+  TestSortPar();
+}
 
 void TestSortParOnSequencedExecutor()
 {
@@ -39,7 +42,10 @@ void TestSortParOnSequencedExecutor()
 
   TestSort(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSortParOnSequencedExecutor);
+TEST_CASE("TestSortParOnSequencedExecutor", "[sort]")
+{
+  TestSortParOnSequencedExecutor();
+}
 
 void TestSortParOnTestSyncExecutor()
 {
@@ -47,7 +53,10 @@ void TestSortParOnTestSyncExecutor()
 
   TestSort(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSortParOnTestSyncExecutor);
+TEST_CASE("TestSortParOnTestSyncExecutor", "[sort]")
+{
+  TestSortParOnTestSyncExecutor();
+}
 
 void TestSortParWithAutoChunkSize()
 {
@@ -55,13 +64,19 @@ void TestSortParWithAutoChunkSize()
 
   TestSort(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestSortParWithAutoChunkSize);
+TEST_CASE("TestSortParWithAutoChunkSize", "[sort]")
+{
+  TestSortParWithAutoChunkSize();
+}
 
 void TestSortParUnseq()
 {
   TestSort(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestSortParUnseq);
+TEST_CASE("TestSortParUnseq", "[sort]")
+{
+  TestSortParUnseq();
+}
 
 void TestSortParUnseqOnSequencedExecutor()
 {
@@ -69,7 +84,10 @@ void TestSortParUnseqOnSequencedExecutor()
 
   TestSort(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSortParUnseqOnSequencedExecutor);
+TEST_CASE("TestSortParUnseqOnSequencedExecutor", "[sort]")
+{
+  TestSortParUnseqOnSequencedExecutor();
+}
 
 void TestSortParUnseqOnTestSyncExecutor()
 {
@@ -77,7 +95,10 @@ void TestSortParUnseqOnTestSyncExecutor()
 
   TestSort(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSortParUnseqOnTestSyncExecutor);
+TEST_CASE("TestSortParUnseqOnTestSyncExecutor", "[sort]")
+{
+  TestSortParUnseqOnTestSyncExecutor();
+}
 
 void TestSortParUnseqWithAutoChunkSize()
 {
@@ -85,13 +106,19 @@ void TestSortParUnseqWithAutoChunkSize()
 
   TestSort(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSortParUnseqWithAutoChunkSize);
+TEST_CASE("TestSortParUnseqWithAutoChunkSize", "[sort]")
+{
+  TestSortParUnseqWithAutoChunkSize();
+}
 
 void TestSortSeq()
 {
   TestSort(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestSortSeq);
+TEST_CASE("TestSortSeq", "[sort]")
+{
+  TestSortSeq();
+}
 
 void TestSortSeqOnSequencedExecutor()
 {
@@ -99,7 +126,10 @@ void TestSortSeqOnSequencedExecutor()
 
   TestSort(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSortSeqOnSequencedExecutor);
+TEST_CASE("TestSortSeqOnSequencedExecutor", "[sort]")
+{
+  TestSortSeqOnSequencedExecutor();
+}
 
 void TestSortSeqOnTestSyncExecutor()
 {
@@ -107,7 +137,10 @@ void TestSortSeqOnTestSyncExecutor()
 
   TestSort(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSortSeqOnTestSyncExecutor);
+TEST_CASE("TestSortSeqOnTestSyncExecutor", "[sort]")
+{
+  TestSortSeqOnTestSyncExecutor();
+}
 
 void TestSortSeqWithAutoChunkSize()
 {
@@ -115,13 +148,19 @@ void TestSortSeqWithAutoChunkSize()
 
   TestSort(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestSortSeqWithAutoChunkSize);
+TEST_CASE("TestSortSeqWithAutoChunkSize", "[sort]")
+{
+  TestSortSeqWithAutoChunkSize();
+}
 
 void TestSortUnseq()
 {
   TestSort(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestSortUnseq);
+TEST_CASE("TestSortUnseq", "[sort]")
+{
+  TestSortUnseq();
+}
 
 void TestSortUnseqOnSequencedExecutor()
 {
@@ -129,7 +168,10 @@ void TestSortUnseqOnSequencedExecutor()
 
   TestSort(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSortUnseqOnSequencedExecutor);
+TEST_CASE("TestSortUnseqOnSequencedExecutor", "[sort]")
+{
+  TestSortUnseqOnSequencedExecutor();
+}
 
 void TestSortUnseqOnTestSyncExecutor()
 {
@@ -137,7 +179,10 @@ void TestSortUnseqOnTestSyncExecutor()
 
   TestSort(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSortUnseqOnTestSyncExecutor);
+TEST_CASE("TestSortUnseqOnTestSyncExecutor", "[sort]")
+{
+  TestSortUnseqOnTestSyncExecutor();
+}
 
 void TestSortUnseqWithAutoChunkSize()
 {
@@ -145,4 +190,7 @@ void TestSortUnseqWithAutoChunkSize()
 
   TestSort(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSortUnseqWithAutoChunkSize);
+TEST_CASE("TestSortUnseqWithAutoChunkSize", "[sort]")
+{
+  TestSortUnseqWithAutoChunkSize();
+}

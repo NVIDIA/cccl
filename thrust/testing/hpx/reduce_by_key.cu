@@ -20,8 +20,8 @@ void TestReduceByKey(ExecutionPolicy exec)
     auto new_last =
       thrust::reduce_by_key(exec, keys.begin(), keys.end(), values.begin(), out_keys.begin(), out_values.begin());
 
-    ASSERT_EQUAL(new_last.first - out_keys.begin(), 5);
-    ASSERT_EQUAL(new_last.second - out_values.begin(), 5);
+    CHECK(new_last.first - out_keys.begin() == 5);
+    CHECK(new_last.second - out_values.begin() == 5);
 
     out_keys.resize(5);
     out_values.resize(5);
@@ -29,8 +29,8 @@ void TestReduceByKey(ExecutionPolicy exec)
     const Vector ref_keys{11, 21, 20, 21, 37};
     const Vector ref_values{1, 2, 3, 15, 15};
 
-    ASSERT_EQUAL(out_keys, ref_keys);
-    ASSERT_EQUAL(out_values, ref_values);
+    CHECK(out_keys == ref_keys);
+    CHECK(out_values == ref_values);
   }
 
   // Test 2: Custom binary op (multiplies)
@@ -51,8 +51,8 @@ void TestReduceByKey(ExecutionPolicy exec)
       thrust::equal_to<int>(),
       thrust::multiplies<int>());
 
-    ASSERT_EQUAL(new_last.first - out_keys.begin(), 2);
-    ASSERT_EQUAL(new_last.second - out_values.begin(), 2);
+    CHECK(new_last.first - out_keys.begin() == 2);
+    CHECK(new_last.second - out_values.begin() == 2);
 
     out_keys.resize(2);
     out_values.resize(2);
@@ -60,8 +60,8 @@ void TestReduceByKey(ExecutionPolicy exec)
     const Vector ref_keys{1, 2};
     const Vector ref_values{6, 24};
 
-    ASSERT_EQUAL(out_keys, ref_keys);
-    ASSERT_EQUAL(out_values, ref_values);
+    CHECK(out_keys == ref_keys);
+    CHECK(out_values == ref_values);
   }
 
   // Test 3: Empty range
@@ -75,8 +75,8 @@ void TestReduceByKey(ExecutionPolicy exec)
     auto new_last = thrust::reduce_by_key(
       exec, empty_keys.begin(), empty_keys.end(), empty_values.begin(), out_keys.begin(), out_values.begin());
 
-    ASSERT_EQUAL(new_last.first - out_keys.begin(), 0);
-    ASSERT_EQUAL(new_last.second - out_values.begin(), 0);
+    CHECK(new_last.first - out_keys.begin() == 0);
+    CHECK(new_last.second - out_values.begin() == 0);
   }
 }
 
@@ -84,7 +84,10 @@ void TestReduceByKeyPar()
 {
   TestReduceByKey(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestReduceByKeyPar);
+TEST_CASE("TestReduceByKeyPar", "[reduce_by_key]")
+{
+  TestReduceByKeyPar();
+}
 
 void TestReduceByKeyParOnSequencedExecutor()
 {
@@ -92,7 +95,10 @@ void TestReduceByKeyParOnSequencedExecutor()
 
   TestReduceByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyParOnSequencedExecutor);
+TEST_CASE("TestReduceByKeyParOnSequencedExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyParOnSequencedExecutor();
+}
 
 void TestReduceByKeyParOnTestSyncExecutor()
 {
@@ -100,7 +106,10 @@ void TestReduceByKeyParOnTestSyncExecutor()
 
   TestReduceByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyParOnTestSyncExecutor);
+TEST_CASE("TestReduceByKeyParOnTestSyncExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyParOnTestSyncExecutor();
+}
 
 void TestReduceByKeyParWithAutoChunkSize()
 {
@@ -108,13 +117,19 @@ void TestReduceByKeyParWithAutoChunkSize()
 
   TestReduceByKey(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestReduceByKeyParWithAutoChunkSize);
+TEST_CASE("TestReduceByKeyParWithAutoChunkSize", "[reduce_by_key]")
+{
+  TestReduceByKeyParWithAutoChunkSize();
+}
 
 void TestReduceByKeyParUnseq()
 {
   TestReduceByKey(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestReduceByKeyParUnseq);
+TEST_CASE("TestReduceByKeyParUnseq", "[reduce_by_key]")
+{
+  TestReduceByKeyParUnseq();
+}
 
 void TestReduceByKeyParUnseqOnSequencedExecutor()
 {
@@ -122,7 +137,10 @@ void TestReduceByKeyParUnseqOnSequencedExecutor()
 
   TestReduceByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyParUnseqOnSequencedExecutor);
+TEST_CASE("TestReduceByKeyParUnseqOnSequencedExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyParUnseqOnSequencedExecutor();
+}
 
 void TestReduceByKeyParUnseqOnTestSyncExecutor()
 {
@@ -130,7 +148,10 @@ void TestReduceByKeyParUnseqOnTestSyncExecutor()
 
   TestReduceByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyParUnseqOnTestSyncExecutor);
+TEST_CASE("TestReduceByKeyParUnseqOnTestSyncExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyParUnseqOnTestSyncExecutor();
+}
 
 void TestReduceByKeyParUnseqWithAutoChunkSize()
 {
@@ -138,13 +159,19 @@ void TestReduceByKeyParUnseqWithAutoChunkSize()
 
   TestReduceByKey(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceByKeyParUnseqWithAutoChunkSize);
+TEST_CASE("TestReduceByKeyParUnseqWithAutoChunkSize", "[reduce_by_key]")
+{
+  TestReduceByKeyParUnseqWithAutoChunkSize();
+}
 
 void TestReduceByKeySeq()
 {
   TestReduceByKey(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestReduceByKeySeq);
+TEST_CASE("TestReduceByKeySeq", "[reduce_by_key]")
+{
+  TestReduceByKeySeq();
+}
 
 void TestReduceByKeySeqOnSequencedExecutor()
 {
@@ -152,7 +179,10 @@ void TestReduceByKeySeqOnSequencedExecutor()
 
   TestReduceByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeySeqOnSequencedExecutor);
+TEST_CASE("TestReduceByKeySeqOnSequencedExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeySeqOnSequencedExecutor();
+}
 
 void TestReduceByKeySeqOnTestSyncExecutor()
 {
@@ -160,7 +190,10 @@ void TestReduceByKeySeqOnTestSyncExecutor()
 
   TestReduceByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeySeqOnTestSyncExecutor);
+TEST_CASE("TestReduceByKeySeqOnTestSyncExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeySeqOnTestSyncExecutor();
+}
 
 void TestReduceByKeySeqWithAutoChunkSize()
 {
@@ -168,13 +201,19 @@ void TestReduceByKeySeqWithAutoChunkSize()
 
   TestReduceByKey(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceByKeySeqWithAutoChunkSize);
+TEST_CASE("TestReduceByKeySeqWithAutoChunkSize", "[reduce_by_key]")
+{
+  TestReduceByKeySeqWithAutoChunkSize();
+}
 
 void TestReduceByKeyUnseq()
 {
   TestReduceByKey(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestReduceByKeyUnseq);
+TEST_CASE("TestReduceByKeyUnseq", "[reduce_by_key]")
+{
+  TestReduceByKeyUnseq();
+}
 
 void TestReduceByKeyUnseqOnSequencedExecutor()
 {
@@ -182,7 +221,10 @@ void TestReduceByKeyUnseqOnSequencedExecutor()
 
   TestReduceByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyUnseqOnSequencedExecutor);
+TEST_CASE("TestReduceByKeyUnseqOnSequencedExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyUnseqOnSequencedExecutor();
+}
 
 void TestReduceByKeyUnseqOnTestSyncExecutor()
 {
@@ -190,7 +232,10 @@ void TestReduceByKeyUnseqOnTestSyncExecutor()
 
   TestReduceByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestReduceByKeyUnseqOnTestSyncExecutor);
+TEST_CASE("TestReduceByKeyUnseqOnTestSyncExecutor", "[reduce_by_key]")
+{
+  TestReduceByKeyUnseqOnTestSyncExecutor();
+}
 
 void TestReduceByKeyUnseqWithAutoChunkSize()
 {
@@ -198,4 +243,7 @@ void TestReduceByKeyUnseqWithAutoChunkSize()
 
   TestReduceByKey(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestReduceByKeyUnseqWithAutoChunkSize);
+TEST_CASE("TestReduceByKeyUnseqWithAutoChunkSize", "[reduce_by_key]")
+{
+  TestReduceByKeyUnseqWithAutoChunkSize();
+}

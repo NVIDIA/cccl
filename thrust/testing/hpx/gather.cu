@@ -24,9 +24,9 @@ void TestGather(ExecutionPolicy exec)
   {
     Vector dst(5, 0);
     auto end = thrust::gather(exec, map.begin(), map.end(), src.begin(), dst.begin());
-    ASSERT_EQUAL(end - dst.begin(), 5);
+    CHECK(end - dst.begin() == 5);
     const Vector ref{6, 2, 1, 7, 2};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 2: gather_if
@@ -34,9 +34,9 @@ void TestGather(ExecutionPolicy exec)
     const Vector stencil{1, 0, 1, 0, 1};
     Vector dst(5, 0);
     auto end = thrust::gather_if(exec, map.begin(), map.end(), stencil.begin(), src.begin(), dst.begin());
-    ASSERT_EQUAL(end - dst.begin(), 5);
+    CHECK(end - dst.begin() == 5);
     const Vector ref{6, 0, 1, 0, 2};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 3: gather_if with predicate
@@ -45,9 +45,9 @@ void TestGather(ExecutionPolicy exec)
     Vector dst(5, 0);
     auto end =
       thrust::gather_if(exec, map.begin(), map.end(), stencil.begin(), src.begin(), dst.begin(), is_even_gather{});
-    ASSERT_EQUAL(end - dst.begin(), 5);
+    CHECK(end - dst.begin() == 5);
     const Vector ref{6, 0, 1, 0, 2};
-    ASSERT_EQUAL(dst, ref);
+    CHECK(dst == ref);
   }
 
   // Test 4: empty
@@ -55,7 +55,7 @@ void TestGather(ExecutionPolicy exec)
     const Vector empty_map;
     Vector dst;
     auto end = thrust::gather(exec, empty_map.begin(), empty_map.end(), src.begin(), dst.begin());
-    ASSERT_EQUAL(end - dst.begin(), 0);
+    CHECK(end - dst.begin() == 0);
   }
 }
 
@@ -63,7 +63,10 @@ void TestGatherPar()
 {
   TestGather(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestGatherPar);
+TEST_CASE("TestGatherPar", "[gather]")
+{
+  TestGatherPar();
+}
 
 void TestGatherParOnSequencedExecutor()
 {
@@ -71,7 +74,10 @@ void TestGatherParOnSequencedExecutor()
 
   TestGather(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestGatherParOnSequencedExecutor);
+TEST_CASE("TestGatherParOnSequencedExecutor", "[gather]")
+{
+  TestGatherParOnSequencedExecutor();
+}
 
 void TestGatherParOnTestSyncExecutor()
 {
@@ -79,7 +85,10 @@ void TestGatherParOnTestSyncExecutor()
 
   TestGather(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestGatherParOnTestSyncExecutor);
+TEST_CASE("TestGatherParOnTestSyncExecutor", "[gather]")
+{
+  TestGatherParOnTestSyncExecutor();
+}
 
 void TestGatherParWithAutoChunkSize()
 {
@@ -87,13 +96,19 @@ void TestGatherParWithAutoChunkSize()
 
   TestGather(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestGatherParWithAutoChunkSize);
+TEST_CASE("TestGatherParWithAutoChunkSize", "[gather]")
+{
+  TestGatherParWithAutoChunkSize();
+}
 
 void TestGatherParUnseq()
 {
   TestGather(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestGatherParUnseq);
+TEST_CASE("TestGatherParUnseq", "[gather]")
+{
+  TestGatherParUnseq();
+}
 
 void TestGatherParUnseqOnSequencedExecutor()
 {
@@ -101,7 +116,10 @@ void TestGatherParUnseqOnSequencedExecutor()
 
   TestGather(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherParUnseqOnSequencedExecutor);
+TEST_CASE("TestGatherParUnseqOnSequencedExecutor", "[gather]")
+{
+  TestGatherParUnseqOnSequencedExecutor();
+}
 
 void TestGatherParUnseqOnTestSyncExecutor()
 {
@@ -109,7 +127,10 @@ void TestGatherParUnseqOnTestSyncExecutor()
 
   TestGather(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherParUnseqOnTestSyncExecutor);
+TEST_CASE("TestGatherParUnseqOnTestSyncExecutor", "[gather]")
+{
+  TestGatherParUnseqOnTestSyncExecutor();
+}
 
 void TestGatherParUnseqWithAutoChunkSize()
 {
@@ -117,13 +138,19 @@ void TestGatherParUnseqWithAutoChunkSize()
 
   TestGather(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestGatherParUnseqWithAutoChunkSize);
+TEST_CASE("TestGatherParUnseqWithAutoChunkSize", "[gather]")
+{
+  TestGatherParUnseqWithAutoChunkSize();
+}
 
 void TestGatherSeq()
 {
   TestGather(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestGatherSeq);
+TEST_CASE("TestGatherSeq", "[gather]")
+{
+  TestGatherSeq();
+}
 
 void TestGatherSeqOnSequencedExecutor()
 {
@@ -131,7 +158,10 @@ void TestGatherSeqOnSequencedExecutor()
 
   TestGather(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherSeqOnSequencedExecutor);
+TEST_CASE("TestGatherSeqOnSequencedExecutor", "[gather]")
+{
+  TestGatherSeqOnSequencedExecutor();
+}
 
 void TestGatherSeqOnTestSyncExecutor()
 {
@@ -139,7 +169,10 @@ void TestGatherSeqOnTestSyncExecutor()
 
   TestGather(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherSeqOnTestSyncExecutor);
+TEST_CASE("TestGatherSeqOnTestSyncExecutor", "[gather]")
+{
+  TestGatherSeqOnTestSyncExecutor();
+}
 
 void TestGatherSeqWithAutoChunkSize()
 {
@@ -147,13 +180,19 @@ void TestGatherSeqWithAutoChunkSize()
 
   TestGather(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestGatherSeqWithAutoChunkSize);
+TEST_CASE("TestGatherSeqWithAutoChunkSize", "[gather]")
+{
+  TestGatherSeqWithAutoChunkSize();
+}
 
 void TestGatherUnseq()
 {
   TestGather(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestGatherUnseq);
+TEST_CASE("TestGatherUnseq", "[gather]")
+{
+  TestGatherUnseq();
+}
 
 void TestGatherUnseqOnSequencedExecutor()
 {
@@ -161,7 +200,10 @@ void TestGatherUnseqOnSequencedExecutor()
 
   TestGather(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherUnseqOnSequencedExecutor);
+TEST_CASE("TestGatherUnseqOnSequencedExecutor", "[gather]")
+{
+  TestGatherUnseqOnSequencedExecutor();
+}
 
 void TestGatherUnseqOnTestSyncExecutor()
 {
@@ -169,7 +211,10 @@ void TestGatherUnseqOnTestSyncExecutor()
 
   TestGather(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestGatherUnseqOnTestSyncExecutor);
+TEST_CASE("TestGatherUnseqOnTestSyncExecutor", "[gather]")
+{
+  TestGatherUnseqOnTestSyncExecutor();
+}
 
 void TestGatherUnseqWithAutoChunkSize()
 {
@@ -177,4 +222,7 @@ void TestGatherUnseqWithAutoChunkSize()
 
   TestGather(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestGatherUnseqWithAutoChunkSize);
+TEST_CASE("TestGatherUnseqWithAutoChunkSize", "[gather]")
+{
+  TestGatherUnseqWithAutoChunkSize();
+}

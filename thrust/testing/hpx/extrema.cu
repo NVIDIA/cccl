@@ -13,12 +13,12 @@ void TestExtrema(ExecutionPolicy exec)
     const Vector data{5, 2, 8, 1, 9, 3};
 
     auto min_it = thrust::min_element(exec, data.begin(), data.end());
-    ASSERT_EQUAL(min_it - data.begin(), 3);
-    ASSERT_EQUAL(*min_it, 1);
+    CHECK(min_it - data.begin() == 3);
+    CHECK(*min_it == 1);
 
     auto max_it = thrust::max_element(exec, data.begin(), data.end());
-    ASSERT_EQUAL(max_it - data.begin(), 4);
-    ASSERT_EQUAL(*max_it, 9);
+    CHECK(max_it - data.begin() == 4);
+    CHECK(*max_it == 9);
   }
 
   // Test minmax_element
@@ -26,24 +26,24 @@ void TestExtrema(ExecutionPolicy exec)
     const Vector data{5, 2, 8, 1, 9, 3};
 
     auto result = thrust::minmax_element(exec, data.begin(), data.end());
-    ASSERT_EQUAL(result.first - data.begin(), 3);
-    ASSERT_EQUAL(*result.first, 1);
-    ASSERT_EQUAL(result.second - data.begin(), 4);
-    ASSERT_EQUAL(*result.second, 9);
+    CHECK(result.first - data.begin() == 3);
+    CHECK(*result.first == 1);
+    CHECK(result.second - data.begin() == 4);
+    CHECK(*result.second == 9);
   }
 
   // Test empty range
   {
     const Vector empty;
     auto min_it = thrust::min_element(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(min_it - empty.begin(), 0);
+    CHECK(min_it - empty.begin() == 0);
 
     auto max_it = thrust::max_element(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(max_it - empty.begin(), 0);
+    CHECK(max_it - empty.begin() == 0);
 
     auto result = thrust::minmax_element(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(result.first - empty.begin(), 0);
-    ASSERT_EQUAL(result.second - empty.begin(), 0);
+    CHECK(result.first - empty.begin() == 0);
+    CHECK(result.second - empty.begin() == 0);
   }
 }
 
@@ -51,7 +51,10 @@ void TestExtremaPar()
 {
   TestExtrema(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestExtremaPar);
+TEST_CASE("TestExtremaPar", "[extrema]")
+{
+  TestExtremaPar();
+}
 
 void TestExtremaParOnSequencedExecutor()
 {
@@ -59,7 +62,10 @@ void TestExtremaParOnSequencedExecutor()
 
   TestExtrema(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaParOnSequencedExecutor);
+TEST_CASE("TestExtremaParOnSequencedExecutor", "[extrema]")
+{
+  TestExtremaParOnSequencedExecutor();
+}
 
 void TestExtremaParOnTestSyncExecutor()
 {
@@ -67,7 +73,10 @@ void TestExtremaParOnTestSyncExecutor()
 
   TestExtrema(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaParOnTestSyncExecutor);
+TEST_CASE("TestExtremaParOnTestSyncExecutor", "[extrema]")
+{
+  TestExtremaParOnTestSyncExecutor();
+}
 
 void TestExtremaParWithAutoChunkSize()
 {
@@ -75,13 +84,19 @@ void TestExtremaParWithAutoChunkSize()
 
   TestExtrema(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestExtremaParWithAutoChunkSize);
+TEST_CASE("TestExtremaParWithAutoChunkSize", "[extrema]")
+{
+  TestExtremaParWithAutoChunkSize();
+}
 
 void TestExtremaParUnseq()
 {
   TestExtrema(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestExtremaParUnseq);
+TEST_CASE("TestExtremaParUnseq", "[extrema]")
+{
+  TestExtremaParUnseq();
+}
 
 void TestExtremaParUnseqOnSequencedExecutor()
 {
@@ -89,7 +104,10 @@ void TestExtremaParUnseqOnSequencedExecutor()
 
   TestExtrema(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaParUnseqOnSequencedExecutor);
+TEST_CASE("TestExtremaParUnseqOnSequencedExecutor", "[extrema]")
+{
+  TestExtremaParUnseqOnSequencedExecutor();
+}
 
 void TestExtremaParUnseqOnTestSyncExecutor()
 {
@@ -97,7 +115,10 @@ void TestExtremaParUnseqOnTestSyncExecutor()
 
   TestExtrema(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaParUnseqOnTestSyncExecutor);
+TEST_CASE("TestExtremaParUnseqOnTestSyncExecutor", "[extrema]")
+{
+  TestExtremaParUnseqOnTestSyncExecutor();
+}
 
 void TestExtremaParUnseqWithAutoChunkSize()
 {
@@ -105,13 +126,19 @@ void TestExtremaParUnseqWithAutoChunkSize()
 
   TestExtrema(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestExtremaParUnseqWithAutoChunkSize);
+TEST_CASE("TestExtremaParUnseqWithAutoChunkSize", "[extrema]")
+{
+  TestExtremaParUnseqWithAutoChunkSize();
+}
 
 void TestExtremaSeq()
 {
   TestExtrema(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestExtremaSeq);
+TEST_CASE("TestExtremaSeq", "[extrema]")
+{
+  TestExtremaSeq();
+}
 
 void TestExtremaSeqOnSequencedExecutor()
 {
@@ -119,7 +146,10 @@ void TestExtremaSeqOnSequencedExecutor()
 
   TestExtrema(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaSeqOnSequencedExecutor);
+TEST_CASE("TestExtremaSeqOnSequencedExecutor", "[extrema]")
+{
+  TestExtremaSeqOnSequencedExecutor();
+}
 
 void TestExtremaSeqOnTestSyncExecutor()
 {
@@ -127,7 +157,10 @@ void TestExtremaSeqOnTestSyncExecutor()
 
   TestExtrema(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaSeqOnTestSyncExecutor);
+TEST_CASE("TestExtremaSeqOnTestSyncExecutor", "[extrema]")
+{
+  TestExtremaSeqOnTestSyncExecutor();
+}
 
 void TestExtremaSeqWithAutoChunkSize()
 {
@@ -135,13 +168,19 @@ void TestExtremaSeqWithAutoChunkSize()
 
   TestExtrema(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestExtremaSeqWithAutoChunkSize);
+TEST_CASE("TestExtremaSeqWithAutoChunkSize", "[extrema]")
+{
+  TestExtremaSeqWithAutoChunkSize();
+}
 
 void TestExtremaUnseq()
 {
   TestExtrema(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestExtremaUnseq);
+TEST_CASE("TestExtremaUnseq", "[extrema]")
+{
+  TestExtremaUnseq();
+}
 
 void TestExtremaUnseqOnSequencedExecutor()
 {
@@ -149,7 +188,10 @@ void TestExtremaUnseqOnSequencedExecutor()
 
   TestExtrema(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaUnseqOnSequencedExecutor);
+TEST_CASE("TestExtremaUnseqOnSequencedExecutor", "[extrema]")
+{
+  TestExtremaUnseqOnSequencedExecutor();
+}
 
 void TestExtremaUnseqOnTestSyncExecutor()
 {
@@ -157,7 +199,10 @@ void TestExtremaUnseqOnTestSyncExecutor()
 
   TestExtrema(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestExtremaUnseqOnTestSyncExecutor);
+TEST_CASE("TestExtremaUnseqOnTestSyncExecutor", "[extrema]")
+{
+  TestExtremaUnseqOnTestSyncExecutor();
+}
 
 void TestExtremaUnseqWithAutoChunkSize()
 {
@@ -165,4 +210,7 @@ void TestExtremaUnseqWithAutoChunkSize()
 
   TestExtrema(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestExtremaUnseqWithAutoChunkSize);
+TEST_CASE("TestExtremaUnseqWithAutoChunkSize", "[extrema]")
+{
+  TestExtremaUnseqWithAutoChunkSize();
+}

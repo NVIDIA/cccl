@@ -19,14 +19,14 @@ void TestCopy(ExecutionPolicy exec)
 
     thrust::copy(ref.cbegin(), ref.cend(), v.begin());
 
-    ASSERT_EQUAL(v, ref);
+    CHECK(v == ref);
   }
   {
     Vector v{1, 1, 1, 1, 1};
 
     thrust::copy_n(ref.cbegin(), ref.size(), v.begin());
 
-    ASSERT_EQUAL(v, ref);
+    CHECK(v == ref);
   }
 }
 
@@ -34,7 +34,10 @@ void TestCopyPar()
 {
   TestCopy(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestCopyPar);
+TEST_CASE("TestCopyPar", "[copy]")
+{
+  TestCopyPar();
+}
 
 void TestCopyParOnSequencedExecutor()
 {
@@ -42,7 +45,10 @@ void TestCopyParOnSequencedExecutor()
 
   TestCopy(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCopyParOnSequencedExecutor);
+TEST_CASE("TestCopyParOnSequencedExecutor", "[copy]")
+{
+  TestCopyParOnSequencedExecutor();
+}
 
 void TestCopyParOnTestSyncExecutor()
 {
@@ -50,7 +56,10 @@ void TestCopyParOnTestSyncExecutor()
 
   TestCopy(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCopyParOnTestSyncExecutor);
+TEST_CASE("TestCopyParOnTestSyncExecutor", "[copy]")
+{
+  TestCopyParOnTestSyncExecutor();
+}
 
 void TestCopyParWithAutoChunkSize()
 {
@@ -58,13 +67,19 @@ void TestCopyParWithAutoChunkSize()
 
   TestCopy(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestCopyParWithAutoChunkSize);
+TEST_CASE("TestCopyParWithAutoChunkSize", "[copy]")
+{
+  TestCopyParWithAutoChunkSize();
+}
 
 void TestCopyParUnseq()
 {
   TestCopy(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestCopyParUnseq);
+TEST_CASE("TestCopyParUnseq", "[copy]")
+{
+  TestCopyParUnseq();
+}
 
 void TestCopyParUnseqOnSequencedExecutor()
 {
@@ -72,7 +87,10 @@ void TestCopyParUnseqOnSequencedExecutor()
 
   TestCopy(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyParUnseqOnSequencedExecutor);
+TEST_CASE("TestCopyParUnseqOnSequencedExecutor", "[copy]")
+{
+  TestCopyParUnseqOnSequencedExecutor();
+}
 
 void TestCopyParUnseqOnTestSyncExecutor()
 {
@@ -80,7 +98,10 @@ void TestCopyParUnseqOnTestSyncExecutor()
 
   TestCopy(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyParUnseqOnTestSyncExecutor);
+TEST_CASE("TestCopyParUnseqOnTestSyncExecutor", "[copy]")
+{
+  TestCopyParUnseqOnTestSyncExecutor();
+}
 
 void TestCopyParUnseqWithAutoChunkSize()
 {
@@ -88,13 +109,19 @@ void TestCopyParUnseqWithAutoChunkSize()
 
   TestCopy(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCopyParUnseqWithAutoChunkSize);
+TEST_CASE("TestCopyParUnseqWithAutoChunkSize", "[copy]")
+{
+  TestCopyParUnseqWithAutoChunkSize();
+}
 
 void TestCopySeq()
 {
   TestCopy(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestCopySeq);
+TEST_CASE("TestCopySeq", "[copy]")
+{
+  TestCopySeq();
+}
 
 void TestCopySeqOnSequencedExecutor()
 {
@@ -102,7 +129,10 @@ void TestCopySeqOnSequencedExecutor()
 
   TestCopy(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCopySeqOnSequencedExecutor);
+TEST_CASE("TestCopySeqOnSequencedExecutor", "[copy]")
+{
+  TestCopySeqOnSequencedExecutor();
+}
 
 void TestCopySeqOnTestSyncExecutor()
 {
@@ -110,7 +140,10 @@ void TestCopySeqOnTestSyncExecutor()
 
   TestCopy(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCopySeqOnTestSyncExecutor);
+TEST_CASE("TestCopySeqOnTestSyncExecutor", "[copy]")
+{
+  TestCopySeqOnTestSyncExecutor();
+}
 
 void TestCopySeqWithAutoChunkSize()
 {
@@ -118,13 +151,19 @@ void TestCopySeqWithAutoChunkSize()
 
   TestCopy(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestCopySeqWithAutoChunkSize);
+TEST_CASE("TestCopySeqWithAutoChunkSize", "[copy]")
+{
+  TestCopySeqWithAutoChunkSize();
+}
 
 void TestCopyUnseq()
 {
   TestCopy(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestCopyUnseq);
+TEST_CASE("TestCopyUnseq", "[copy]")
+{
+  TestCopyUnseq();
+}
 
 void TestCopyUnseqOnSequencedExecutor()
 {
@@ -132,7 +171,10 @@ void TestCopyUnseqOnSequencedExecutor()
 
   TestCopy(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyUnseqOnSequencedExecutor);
+TEST_CASE("TestCopyUnseqOnSequencedExecutor", "[copy]")
+{
+  TestCopyUnseqOnSequencedExecutor();
+}
 
 void TestCopyUnseqOnTestSyncExecutor()
 {
@@ -140,7 +182,10 @@ void TestCopyUnseqOnTestSyncExecutor()
 
   TestCopy(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyUnseqOnTestSyncExecutor);
+TEST_CASE("TestCopyUnseqOnTestSyncExecutor", "[copy]")
+{
+  TestCopyUnseqOnTestSyncExecutor();
+}
 
 void TestCopyUnseqWithAutoChunkSize()
 {
@@ -148,6 +193,9 @@ void TestCopyUnseqWithAutoChunkSize()
 
   TestCopy(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCopyUnseqWithAutoChunkSize);
+TEST_CASE("TestCopyUnseqWithAutoChunkSize", "[copy]")
+{
+  TestCopyUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

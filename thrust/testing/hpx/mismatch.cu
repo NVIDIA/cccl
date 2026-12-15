@@ -14,10 +14,10 @@ void TestMismatch(ExecutionPolicy exec)
     const Vector b{1, 2, 9, 4, 5};
 
     auto result = thrust::mismatch(exec, a.begin(), a.end(), b.begin());
-    ASSERT_EQUAL(result.first - a.begin(), 2);
-    ASSERT_EQUAL(result.second - b.begin(), 2);
-    ASSERT_EQUAL(*result.first, 3);
-    ASSERT_EQUAL(*result.second, 9);
+    CHECK(result.first - a.begin() == 2);
+    CHECK(result.second - b.begin() == 2);
+    CHECK(*result.first == 3);
+    CHECK(*result.second == 9);
   }
 
   // Test 2: no mismatch
@@ -26,8 +26,8 @@ void TestMismatch(ExecutionPolicy exec)
     const Vector b{1, 2, 3, 4, 5};
 
     auto result = thrust::mismatch(exec, a.begin(), a.end(), b.begin());
-    ASSERT_EQUAL(result.first - a.begin(), 5);
-    ASSERT_EQUAL(result.second - b.begin(), 5);
+    CHECK(result.first - a.begin() == 5);
+    CHECK(result.second - b.begin() == 5);
   }
 
   // Test 3: empty range
@@ -36,8 +36,8 @@ void TestMismatch(ExecutionPolicy exec)
     const Vector b;
 
     auto result = thrust::mismatch(exec, a.begin(), a.end(), b.begin());
-    ASSERT_EQUAL(result.first - a.begin(), 0);
-    ASSERT_EQUAL(result.second - b.begin(), 0);
+    CHECK(result.first - a.begin() == 0);
+    CHECK(result.second - b.begin() == 0);
   }
 }
 
@@ -45,7 +45,10 @@ void TestMismatchPar()
 {
   TestMismatch(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestMismatchPar);
+TEST_CASE("TestMismatchPar", "[mismatch]")
+{
+  TestMismatchPar();
+}
 
 void TestMismatchParOnSequencedExecutor()
 {
@@ -53,7 +56,10 @@ void TestMismatchParOnSequencedExecutor()
 
   TestMismatch(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchParOnSequencedExecutor);
+TEST_CASE("TestMismatchParOnSequencedExecutor", "[mismatch]")
+{
+  TestMismatchParOnSequencedExecutor();
+}
 
 void TestMismatchParOnTestSyncExecutor()
 {
@@ -61,7 +67,10 @@ void TestMismatchParOnTestSyncExecutor()
 
   TestMismatch(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchParOnTestSyncExecutor);
+TEST_CASE("TestMismatchParOnTestSyncExecutor", "[mismatch]")
+{
+  TestMismatchParOnTestSyncExecutor();
+}
 
 void TestMismatchParWithAutoChunkSize()
 {
@@ -69,13 +78,19 @@ void TestMismatchParWithAutoChunkSize()
 
   TestMismatch(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestMismatchParWithAutoChunkSize);
+TEST_CASE("TestMismatchParWithAutoChunkSize", "[mismatch]")
+{
+  TestMismatchParWithAutoChunkSize();
+}
 
 void TestMismatchParUnseq()
 {
   TestMismatch(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestMismatchParUnseq);
+TEST_CASE("TestMismatchParUnseq", "[mismatch]")
+{
+  TestMismatchParUnseq();
+}
 
 void TestMismatchParUnseqOnSequencedExecutor()
 {
@@ -83,7 +98,10 @@ void TestMismatchParUnseqOnSequencedExecutor()
 
   TestMismatch(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchParUnseqOnSequencedExecutor);
+TEST_CASE("TestMismatchParUnseqOnSequencedExecutor", "[mismatch]")
+{
+  TestMismatchParUnseqOnSequencedExecutor();
+}
 
 void TestMismatchParUnseqOnTestSyncExecutor()
 {
@@ -91,7 +109,10 @@ void TestMismatchParUnseqOnTestSyncExecutor()
 
   TestMismatch(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchParUnseqOnTestSyncExecutor);
+TEST_CASE("TestMismatchParUnseqOnTestSyncExecutor", "[mismatch]")
+{
+  TestMismatchParUnseqOnTestSyncExecutor();
+}
 
 void TestMismatchParUnseqWithAutoChunkSize()
 {
@@ -99,13 +120,19 @@ void TestMismatchParUnseqWithAutoChunkSize()
 
   TestMismatch(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestMismatchParUnseqWithAutoChunkSize);
+TEST_CASE("TestMismatchParUnseqWithAutoChunkSize", "[mismatch]")
+{
+  TestMismatchParUnseqWithAutoChunkSize();
+}
 
 void TestMismatchSeq()
 {
   TestMismatch(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestMismatchSeq);
+TEST_CASE("TestMismatchSeq", "[mismatch]")
+{
+  TestMismatchSeq();
+}
 
 void TestMismatchSeqOnSequencedExecutor()
 {
@@ -113,7 +140,10 @@ void TestMismatchSeqOnSequencedExecutor()
 
   TestMismatch(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchSeqOnSequencedExecutor);
+TEST_CASE("TestMismatchSeqOnSequencedExecutor", "[mismatch]")
+{
+  TestMismatchSeqOnSequencedExecutor();
+}
 
 void TestMismatchSeqOnTestSyncExecutor()
 {
@@ -121,7 +151,10 @@ void TestMismatchSeqOnTestSyncExecutor()
 
   TestMismatch(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchSeqOnTestSyncExecutor);
+TEST_CASE("TestMismatchSeqOnTestSyncExecutor", "[mismatch]")
+{
+  TestMismatchSeqOnTestSyncExecutor();
+}
 
 void TestMismatchSeqWithAutoChunkSize()
 {
@@ -129,13 +162,19 @@ void TestMismatchSeqWithAutoChunkSize()
 
   TestMismatch(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestMismatchSeqWithAutoChunkSize);
+TEST_CASE("TestMismatchSeqWithAutoChunkSize", "[mismatch]")
+{
+  TestMismatchSeqWithAutoChunkSize();
+}
 
 void TestMismatchUnseq()
 {
   TestMismatch(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestMismatchUnseq);
+TEST_CASE("TestMismatchUnseq", "[mismatch]")
+{
+  TestMismatchUnseq();
+}
 
 void TestMismatchUnseqOnSequencedExecutor()
 {
@@ -143,7 +182,10 @@ void TestMismatchUnseqOnSequencedExecutor()
 
   TestMismatch(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchUnseqOnSequencedExecutor);
+TEST_CASE("TestMismatchUnseqOnSequencedExecutor", "[mismatch]")
+{
+  TestMismatchUnseqOnSequencedExecutor();
+}
 
 void TestMismatchUnseqOnTestSyncExecutor()
 {
@@ -151,7 +193,10 @@ void TestMismatchUnseqOnTestSyncExecutor()
 
   TestMismatch(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMismatchUnseqOnTestSyncExecutor);
+TEST_CASE("TestMismatchUnseqOnTestSyncExecutor", "[mismatch]")
+{
+  TestMismatchUnseqOnTestSyncExecutor();
+}
 
 void TestMismatchUnseqWithAutoChunkSize()
 {
@@ -159,4 +204,7 @@ void TestMismatchUnseqWithAutoChunkSize()
 
   TestMismatch(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestMismatchUnseqWithAutoChunkSize);
+TEST_CASE("TestMismatchUnseqWithAutoChunkSize", "[mismatch]")
+{
+  TestMismatchUnseqWithAutoChunkSize();
+}

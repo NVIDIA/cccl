@@ -17,13 +17,13 @@ void TestFind(ExecutionPolicy exec)
   // Test find
   {
     typename Vector::iterator result = thrust::find(exec, input.begin(), input.end(), 7);
-    ASSERT_EQUAL(result - input.begin(), 3);
+    CHECK(result - input.begin() == 3);
   }
 
   // Test find with value not present
   {
     typename Vector::iterator result = thrust::find(exec, input.begin(), input.end(), 99);
-    ASSERT_EQUAL(result - input.begin(), input.end() - input.begin());
+    CHECK(result - input.begin() == input.end() - input.begin());
   }
 
   // Test find_if with predicate
@@ -32,7 +32,7 @@ void TestFind(ExecutionPolicy exec)
       return x > 5;
     };
     typename Vector::iterator result = thrust::find_if(exec, input.begin(), input.end(), is_greater_than_5);
-    ASSERT_EQUAL(*result, 7); // First element > 5
+    CHECK(*result == 7); // First element > 5
   }
 
   // Test find_if with no match
@@ -41,7 +41,7 @@ void TestFind(ExecutionPolicy exec)
       return x > 10;
     };
     typename Vector::iterator result = thrust::find_if(exec, input.begin(), input.end(), is_greater_than_10);
-    ASSERT_EQUAL(result - input.begin(), input.end() - input.begin());
+    CHECK(result - input.begin() == input.end() - input.begin());
   }
 
   // Test find_if_not
@@ -50,7 +50,7 @@ void TestFind(ExecutionPolicy exec)
       return x % 2 == 0;
     };
     typename Vector::iterator result = thrust::find_if_not(exec, input.begin(), input.end(), is_even);
-    ASSERT_EQUAL(*result, 5); // First odd number
+    CHECK(*result == 5); // First odd number
   }
 
   // Test find_if_not with no match
@@ -59,7 +59,7 @@ void TestFind(ExecutionPolicy exec)
       return x < 10;
     };
     typename Vector::iterator result = thrust::find_if_not(exec, input.begin(), input.end(), is_single_digit);
-    ASSERT_EQUAL(result - input.begin(), input.end() - input.begin());
+    CHECK(result - input.begin() == input.end() - input.begin());
   }
 }
 
@@ -72,7 +72,7 @@ void TestFindWithDifferentTypes(ExecutionPolicy exec)
     thrust::counting_iterator<int> last(10);
 
     auto result = thrust::find(exec, first, last, 5);
-    ASSERT_EQUAL(*result, 5);
+    CHECK(*result == 5);
   }
 
   // Test with constant iterator
@@ -81,7 +81,7 @@ void TestFindWithDifferentTypes(ExecutionPolicy exec)
     thrust::counting_iterator<int> last = first + 10;
 
     auto result = thrust::find(exec, first, last, 42);
-    ASSERT_EQUAL(result - first, 0);
+    CHECK(result - first == 0);
   }
 }
 
@@ -90,7 +90,10 @@ void TestFindPar()
   TestFind(thrust::hpx::par);
   TestFindWithDifferentTypes(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestFindPar);
+TEST_CASE("TestFindPar", "[find]")
+{
+  TestFindPar();
+}
 
 void TestFindParOnSequencedExecutor()
 {
@@ -99,7 +102,10 @@ void TestFindParOnSequencedExecutor()
   TestFind(thrust::hpx::par.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestFindParOnSequencedExecutor);
+TEST_CASE("TestFindParOnSequencedExecutor", "[find]")
+{
+  TestFindParOnSequencedExecutor();
+}
 
 void TestFindParOnTestSyncExecutor()
 {
@@ -108,7 +114,10 @@ void TestFindParOnTestSyncExecutor()
   TestFind(thrust::hpx::par.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestFindParOnTestSyncExecutor);
+TEST_CASE("TestFindParOnTestSyncExecutor", "[find]")
+{
+  TestFindParOnTestSyncExecutor();
+}
 
 void TestFindParWithAutoChunkSize()
 {
@@ -117,14 +126,20 @@ void TestFindParWithAutoChunkSize()
   TestFind(thrust::hpx::par.with(acs));
   TestFindWithDifferentTypes(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestFindParWithAutoChunkSize);
+TEST_CASE("TestFindParWithAutoChunkSize", "[find]")
+{
+  TestFindParWithAutoChunkSize();
+}
 
 void TestFindParUnseq()
 {
   TestFind(thrust::hpx::par_unseq);
   TestFindWithDifferentTypes(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestFindParUnseq);
+TEST_CASE("TestFindParUnseq", "[find]")
+{
+  TestFindParUnseq();
+}
 
 void TestFindParUnseqOnSequencedExecutor()
 {
@@ -133,7 +148,10 @@ void TestFindParUnseqOnSequencedExecutor()
   TestFind(thrust::hpx::par_unseq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFindParUnseqOnSequencedExecutor);
+TEST_CASE("TestFindParUnseqOnSequencedExecutor", "[find]")
+{
+  TestFindParUnseqOnSequencedExecutor();
+}
 
 void TestFindParUnseqOnTestSyncExecutor()
 {
@@ -142,7 +160,10 @@ void TestFindParUnseqOnTestSyncExecutor()
   TestFind(thrust::hpx::par_unseq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFindParUnseqOnTestSyncExecutor);
+TEST_CASE("TestFindParUnseqOnTestSyncExecutor", "[find]")
+{
+  TestFindParUnseqOnTestSyncExecutor();
+}
 
 void TestFindParUnseqWithAutoChunkSize()
 {
@@ -151,14 +172,20 @@ void TestFindParUnseqWithAutoChunkSize()
   TestFind(thrust::hpx::par_unseq.with(acs));
   TestFindWithDifferentTypes(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestFindParUnseqWithAutoChunkSize);
+TEST_CASE("TestFindParUnseqWithAutoChunkSize", "[find]")
+{
+  TestFindParUnseqWithAutoChunkSize();
+}
 
 void TestFindSeq()
 {
   TestFind(thrust::hpx::seq);
   TestFindWithDifferentTypes(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestFindSeq);
+TEST_CASE("TestFindSeq", "[find]")
+{
+  TestFindSeq();
+}
 
 void TestFindSeqOnSequencedExecutor()
 {
@@ -167,7 +194,10 @@ void TestFindSeqOnSequencedExecutor()
   TestFind(thrust::hpx::seq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestFindSeqOnSequencedExecutor);
+TEST_CASE("TestFindSeqOnSequencedExecutor", "[find]")
+{
+  TestFindSeqOnSequencedExecutor();
+}
 
 void TestFindSeqOnTestSyncExecutor()
 {
@@ -176,7 +206,10 @@ void TestFindSeqOnTestSyncExecutor()
   TestFind(thrust::hpx::seq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestFindSeqOnTestSyncExecutor);
+TEST_CASE("TestFindSeqOnTestSyncExecutor", "[find]")
+{
+  TestFindSeqOnTestSyncExecutor();
+}
 
 void TestFindSeqWithAutoChunkSize()
 {
@@ -185,14 +218,20 @@ void TestFindSeqWithAutoChunkSize()
   TestFind(thrust::hpx::seq.with(acs));
   TestFindWithDifferentTypes(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestFindSeqWithAutoChunkSize);
+TEST_CASE("TestFindSeqWithAutoChunkSize", "[find]")
+{
+  TestFindSeqWithAutoChunkSize();
+}
 
 void TestFindUnseq()
 {
   TestFind(thrust::hpx::unseq);
   TestFindWithDifferentTypes(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestFindUnseq);
+TEST_CASE("TestFindUnseq", "[find]")
+{
+  TestFindUnseq();
+}
 
 void TestFindUnseqOnSequencedExecutor()
 {
@@ -201,7 +240,10 @@ void TestFindUnseqOnSequencedExecutor()
   TestFind(thrust::hpx::unseq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFindUnseqOnSequencedExecutor);
+TEST_CASE("TestFindUnseqOnSequencedExecutor", "[find]")
+{
+  TestFindUnseqOnSequencedExecutor();
+}
 
 void TestFindUnseqOnTestSyncExecutor()
 {
@@ -210,7 +252,10 @@ void TestFindUnseqOnTestSyncExecutor()
   TestFind(thrust::hpx::unseq.on(exec));
   TestFindWithDifferentTypes(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestFindUnseqOnTestSyncExecutor);
+TEST_CASE("TestFindUnseqOnTestSyncExecutor", "[find]")
+{
+  TestFindUnseqOnTestSyncExecutor();
+}
 
 void TestFindUnseqWithAutoChunkSize()
 {
@@ -219,6 +264,9 @@ void TestFindUnseqWithAutoChunkSize()
   TestFind(thrust::hpx::unseq.with(acs));
   TestFindWithDifferentTypes(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestFindUnseqWithAutoChunkSize);
+TEST_CASE("TestFindUnseqWithAutoChunkSize", "[find]")
+{
+  TestFindUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

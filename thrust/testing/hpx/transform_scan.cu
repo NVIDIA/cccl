@@ -24,11 +24,11 @@ void TestTransformScan(ExecutionPolicy exec)
 
     auto end =
       thrust::transform_inclusive_scan(exec, input.begin(), input.end(), output.begin(), negate{}, thrust::plus<int>{});
-    ASSERT_EQUAL(end - output.begin(), 4);
-    ASSERT_EQUAL(output[0], -1);
-    ASSERT_EQUAL(output[1], -3);
-    ASSERT_EQUAL(output[2], -6);
-    ASSERT_EQUAL(output[3], -10);
+    CHECK(end - output.begin() == 4);
+    CHECK(output[0] == -1);
+    CHECK(output[1] == -3);
+    CHECK(output[2] == -6);
+    CHECK(output[3] == -10);
   }
 
   // Test 2: transform_inclusive_scan with init
@@ -38,11 +38,11 @@ void TestTransformScan(ExecutionPolicy exec)
 
     auto end = thrust::transform_inclusive_scan(
       exec, input.begin(), input.end(), output.begin(), negate{}, 10, thrust::plus<int>{});
-    ASSERT_EQUAL(end - output.begin(), 4);
-    ASSERT_EQUAL(output[0], 9);
-    ASSERT_EQUAL(output[1], 7);
-    ASSERT_EQUAL(output[2], 4);
-    ASSERT_EQUAL(output[3], 0);
+    CHECK(end - output.begin() == 4);
+    CHECK(output[0] == 9);
+    CHECK(output[1] == 7);
+    CHECK(output[2] == 4);
+    CHECK(output[3] == 0);
   }
 
   // Test 3: transform_exclusive_scan
@@ -52,11 +52,11 @@ void TestTransformScan(ExecutionPolicy exec)
 
     auto end = thrust::transform_exclusive_scan(
       exec, input.begin(), input.end(), output.begin(), negate{}, 0, thrust::plus<int>{});
-    ASSERT_EQUAL(end - output.begin(), 4);
-    ASSERT_EQUAL(output[0], 0);
-    ASSERT_EQUAL(output[1], -1);
-    ASSERT_EQUAL(output[2], -3);
-    ASSERT_EQUAL(output[3], -6);
+    CHECK(end - output.begin() == 4);
+    CHECK(output[0] == 0);
+    CHECK(output[1] == -1);
+    CHECK(output[2] == -3);
+    CHECK(output[3] == -6);
   }
 
   // Test 4: empty range
@@ -66,7 +66,7 @@ void TestTransformScan(ExecutionPolicy exec)
 
     auto end =
       thrust::transform_inclusive_scan(exec, empty.begin(), empty.end(), out.begin(), negate{}, thrust::plus<int>{});
-    ASSERT_EQUAL(end - out.begin(), 0);
+    CHECK(end - out.begin() == 0);
   }
 }
 
@@ -74,7 +74,10 @@ void TestTransformScanPar()
 {
   TestTransformScan(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestTransformScanPar);
+TEST_CASE("TestTransformScanPar", "[transform_scan]")
+{
+  TestTransformScanPar();
+}
 
 void TestTransformScanParOnSequencedExecutor()
 {
@@ -82,7 +85,10 @@ void TestTransformScanParOnSequencedExecutor()
 
   TestTransformScan(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanParOnSequencedExecutor);
+TEST_CASE("TestTransformScanParOnSequencedExecutor", "[transform_scan]")
+{
+  TestTransformScanParOnSequencedExecutor();
+}
 
 void TestTransformScanParOnTestSyncExecutor()
 {
@@ -90,7 +96,10 @@ void TestTransformScanParOnTestSyncExecutor()
 
   TestTransformScan(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanParOnTestSyncExecutor);
+TEST_CASE("TestTransformScanParOnTestSyncExecutor", "[transform_scan]")
+{
+  TestTransformScanParOnTestSyncExecutor();
+}
 
 void TestTransformScanParWithAutoChunkSize()
 {
@@ -98,13 +107,19 @@ void TestTransformScanParWithAutoChunkSize()
 
   TestTransformScan(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestTransformScanParWithAutoChunkSize);
+TEST_CASE("TestTransformScanParWithAutoChunkSize", "[transform_scan]")
+{
+  TestTransformScanParWithAutoChunkSize();
+}
 
 void TestTransformScanParUnseq()
 {
   TestTransformScan(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestTransformScanParUnseq);
+TEST_CASE("TestTransformScanParUnseq", "[transform_scan]")
+{
+  TestTransformScanParUnseq();
+}
 
 void TestTransformScanParUnseqOnSequencedExecutor()
 {
@@ -112,7 +127,10 @@ void TestTransformScanParUnseqOnSequencedExecutor()
 
   TestTransformScan(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanParUnseqOnSequencedExecutor);
+TEST_CASE("TestTransformScanParUnseqOnSequencedExecutor", "[transform_scan]")
+{
+  TestTransformScanParUnseqOnSequencedExecutor();
+}
 
 void TestTransformScanParUnseqOnTestSyncExecutor()
 {
@@ -120,7 +138,10 @@ void TestTransformScanParUnseqOnTestSyncExecutor()
 
   TestTransformScan(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanParUnseqOnTestSyncExecutor);
+TEST_CASE("TestTransformScanParUnseqOnTestSyncExecutor", "[transform_scan]")
+{
+  TestTransformScanParUnseqOnTestSyncExecutor();
+}
 
 void TestTransformScanParUnseqWithAutoChunkSize()
 {
@@ -128,13 +149,19 @@ void TestTransformScanParUnseqWithAutoChunkSize()
 
   TestTransformScan(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformScanParUnseqWithAutoChunkSize);
+TEST_CASE("TestTransformScanParUnseqWithAutoChunkSize", "[transform_scan]")
+{
+  TestTransformScanParUnseqWithAutoChunkSize();
+}
 
 void TestTransformScanSeq()
 {
   TestTransformScan(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestTransformScanSeq);
+TEST_CASE("TestTransformScanSeq", "[transform_scan]")
+{
+  TestTransformScanSeq();
+}
 
 void TestTransformScanSeqOnSequencedExecutor()
 {
@@ -142,7 +169,10 @@ void TestTransformScanSeqOnSequencedExecutor()
 
   TestTransformScan(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanSeqOnSequencedExecutor);
+TEST_CASE("TestTransformScanSeqOnSequencedExecutor", "[transform_scan]")
+{
+  TestTransformScanSeqOnSequencedExecutor();
+}
 
 void TestTransformScanSeqOnTestSyncExecutor()
 {
@@ -150,7 +180,10 @@ void TestTransformScanSeqOnTestSyncExecutor()
 
   TestTransformScan(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanSeqOnTestSyncExecutor);
+TEST_CASE("TestTransformScanSeqOnTestSyncExecutor", "[transform_scan]")
+{
+  TestTransformScanSeqOnTestSyncExecutor();
+}
 
 void TestTransformScanSeqWithAutoChunkSize()
 {
@@ -158,13 +191,19 @@ void TestTransformScanSeqWithAutoChunkSize()
 
   TestTransformScan(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformScanSeqWithAutoChunkSize);
+TEST_CASE("TestTransformScanSeqWithAutoChunkSize", "[transform_scan]")
+{
+  TestTransformScanSeqWithAutoChunkSize();
+}
 
 void TestTransformScanUnseq()
 {
   TestTransformScan(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestTransformScanUnseq);
+TEST_CASE("TestTransformScanUnseq", "[transform_scan]")
+{
+  TestTransformScanUnseq();
+}
 
 void TestTransformScanUnseqOnSequencedExecutor()
 {
@@ -172,7 +211,10 @@ void TestTransformScanUnseqOnSequencedExecutor()
 
   TestTransformScan(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanUnseqOnSequencedExecutor);
+TEST_CASE("TestTransformScanUnseqOnSequencedExecutor", "[transform_scan]")
+{
+  TestTransformScanUnseqOnSequencedExecutor();
+}
 
 void TestTransformScanUnseqOnTestSyncExecutor()
 {
@@ -180,7 +222,10 @@ void TestTransformScanUnseqOnTestSyncExecutor()
 
   TestTransformScan(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformScanUnseqOnTestSyncExecutor);
+TEST_CASE("TestTransformScanUnseqOnTestSyncExecutor", "[transform_scan]")
+{
+  TestTransformScanUnseqOnTestSyncExecutor();
+}
 
 void TestTransformScanUnseqWithAutoChunkSize()
 {
@@ -188,4 +233,7 @@ void TestTransformScanUnseqWithAutoChunkSize()
 
   TestTransformScan(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformScanUnseqWithAutoChunkSize);
+TEST_CASE("TestTransformScanUnseqWithAutoChunkSize", "[transform_scan]")
+{
+  TestTransformScanUnseqWithAutoChunkSize();
+}

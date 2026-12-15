@@ -14,7 +14,7 @@ void TestSequence(ExecutionPolicy exec)
     thrust::sequence(exec, data.begin(), data.end());
     for (int i = 0; i < 5; ++i)
     {
-      ASSERT_EQUAL(data[i], i);
+      CHECK(data[i] == i);
     }
   }
 
@@ -22,18 +22,18 @@ void TestSequence(ExecutionPolicy exec)
   {
     Vector data(5, 0);
     thrust::sequence(exec, data.begin(), data.end(), 10, 2);
-    ASSERT_EQUAL(data[0], 10);
-    ASSERT_EQUAL(data[1], 12);
-    ASSERT_EQUAL(data[2], 14);
-    ASSERT_EQUAL(data[3], 16);
-    ASSERT_EQUAL(data[4], 18);
+    CHECK(data[0] == 10);
+    CHECK(data[1] == 12);
+    CHECK(data[2] == 14);
+    CHECK(data[3] == 16);
+    CHECK(data[4] == 18);
   }
 
   // Test 3: empty
   {
     Vector empty;
     thrust::sequence(exec, empty.begin(), empty.end());
-    ASSERT_EQUAL(empty.size(), 0);
+    CHECK(empty.size() == 0);
   }
 }
 
@@ -41,7 +41,10 @@ void TestSequencePar()
 {
   TestSequence(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestSequencePar);
+TEST_CASE("TestSequencePar", "[sequence]")
+{
+  TestSequencePar();
+}
 
 void TestSequenceParOnSequencedExecutor()
 {
@@ -49,7 +52,10 @@ void TestSequenceParOnSequencedExecutor()
 
   TestSequence(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceParOnSequencedExecutor);
+TEST_CASE("TestSequenceParOnSequencedExecutor", "[sequence]")
+{
+  TestSequenceParOnSequencedExecutor();
+}
 
 void TestSequenceParOnTestSyncExecutor()
 {
@@ -57,7 +63,10 @@ void TestSequenceParOnTestSyncExecutor()
 
   TestSequence(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceParOnTestSyncExecutor);
+TEST_CASE("TestSequenceParOnTestSyncExecutor", "[sequence]")
+{
+  TestSequenceParOnTestSyncExecutor();
+}
 
 void TestSequenceParWithAutoChunkSize()
 {
@@ -65,13 +74,19 @@ void TestSequenceParWithAutoChunkSize()
 
   TestSequence(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestSequenceParWithAutoChunkSize);
+TEST_CASE("TestSequenceParWithAutoChunkSize", "[sequence]")
+{
+  TestSequenceParWithAutoChunkSize();
+}
 
 void TestSequenceParUnseq()
 {
   TestSequence(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestSequenceParUnseq);
+TEST_CASE("TestSequenceParUnseq", "[sequence]")
+{
+  TestSequenceParUnseq();
+}
 
 void TestSequenceParUnseqOnSequencedExecutor()
 {
@@ -79,7 +94,10 @@ void TestSequenceParUnseqOnSequencedExecutor()
 
   TestSequence(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceParUnseqOnSequencedExecutor);
+TEST_CASE("TestSequenceParUnseqOnSequencedExecutor", "[sequence]")
+{
+  TestSequenceParUnseqOnSequencedExecutor();
+}
 
 void TestSequenceParUnseqOnTestSyncExecutor()
 {
@@ -87,7 +105,10 @@ void TestSequenceParUnseqOnTestSyncExecutor()
 
   TestSequence(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceParUnseqOnTestSyncExecutor);
+TEST_CASE("TestSequenceParUnseqOnTestSyncExecutor", "[sequence]")
+{
+  TestSequenceParUnseqOnTestSyncExecutor();
+}
 
 void TestSequenceParUnseqWithAutoChunkSize()
 {
@@ -95,13 +116,19 @@ void TestSequenceParUnseqWithAutoChunkSize()
 
   TestSequence(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSequenceParUnseqWithAutoChunkSize);
+TEST_CASE("TestSequenceParUnseqWithAutoChunkSize", "[sequence]")
+{
+  TestSequenceParUnseqWithAutoChunkSize();
+}
 
 void TestSequenceSeq()
 {
   TestSequence(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestSequenceSeq);
+TEST_CASE("TestSequenceSeq", "[sequence]")
+{
+  TestSequenceSeq();
+}
 
 void TestSequenceSeqOnSequencedExecutor()
 {
@@ -109,7 +136,10 @@ void TestSequenceSeqOnSequencedExecutor()
 
   TestSequence(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceSeqOnSequencedExecutor);
+TEST_CASE("TestSequenceSeqOnSequencedExecutor", "[sequence]")
+{
+  TestSequenceSeqOnSequencedExecutor();
+}
 
 void TestSequenceSeqOnTestSyncExecutor()
 {
@@ -117,7 +147,10 @@ void TestSequenceSeqOnTestSyncExecutor()
 
   TestSequence(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceSeqOnTestSyncExecutor);
+TEST_CASE("TestSequenceSeqOnTestSyncExecutor", "[sequence]")
+{
+  TestSequenceSeqOnTestSyncExecutor();
+}
 
 void TestSequenceSeqWithAutoChunkSize()
 {
@@ -125,13 +158,19 @@ void TestSequenceSeqWithAutoChunkSize()
 
   TestSequence(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestSequenceSeqWithAutoChunkSize);
+TEST_CASE("TestSequenceSeqWithAutoChunkSize", "[sequence]")
+{
+  TestSequenceSeqWithAutoChunkSize();
+}
 
 void TestSequenceUnseq()
 {
   TestSequence(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestSequenceUnseq);
+TEST_CASE("TestSequenceUnseq", "[sequence]")
+{
+  TestSequenceUnseq();
+}
 
 void TestSequenceUnseqOnSequencedExecutor()
 {
@@ -139,7 +178,10 @@ void TestSequenceUnseqOnSequencedExecutor()
 
   TestSequence(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceUnseqOnSequencedExecutor);
+TEST_CASE("TestSequenceUnseqOnSequencedExecutor", "[sequence]")
+{
+  TestSequenceUnseqOnSequencedExecutor();
+}
 
 void TestSequenceUnseqOnTestSyncExecutor()
 {
@@ -147,7 +189,10 @@ void TestSequenceUnseqOnTestSyncExecutor()
 
   TestSequence(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestSequenceUnseqOnTestSyncExecutor);
+TEST_CASE("TestSequenceUnseqOnTestSyncExecutor", "[sequence]")
+{
+  TestSequenceUnseqOnTestSyncExecutor();
+}
 
 void TestSequenceUnseqWithAutoChunkSize()
 {
@@ -155,4 +200,7 @@ void TestSequenceUnseqWithAutoChunkSize()
 
   TestSequence(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestSequenceUnseqWithAutoChunkSize);
+TEST_CASE("TestSequenceUnseqWithAutoChunkSize", "[sequence]")
+{
+  TestSequenceUnseqWithAutoChunkSize();
+}

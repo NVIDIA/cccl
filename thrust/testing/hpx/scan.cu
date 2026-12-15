@@ -18,8 +18,8 @@ void TestScan(ExecutionPolicy exec)
 
     auto iter = thrust::inclusive_scan(exec, input.begin(), input.end(), output.begin());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test inclusive_scan with custom binary op
@@ -29,8 +29,8 @@ void TestScan(ExecutionPolicy exec)
 
     auto iter = thrust::inclusive_scan(exec, input.begin(), input.end(), output.begin(), thrust::multiplies<T>());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test inclusive_scan with init
@@ -40,8 +40,8 @@ void TestScan(ExecutionPolicy exec)
 
     auto iter = thrust::inclusive_scan(exec, input.begin(), input.end(), output.begin(), (T) 10, thrust::plus<T>());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test exclusive_scan (default init 0)
@@ -51,8 +51,8 @@ void TestScan(ExecutionPolicy exec)
 
     auto iter = thrust::exclusive_scan(exec, input.begin(), input.end(), output.begin());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test exclusive_scan with custom init
@@ -62,8 +62,8 @@ void TestScan(ExecutionPolicy exec)
 
     auto iter = thrust::exclusive_scan(exec, input.begin(), input.end(), output.begin(), (T) 10);
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test exclusive_scan with custom init and binary op
@@ -74,8 +74,8 @@ void TestScan(ExecutionPolicy exec)
     auto iter =
       thrust::exclusive_scan(exec, input.begin(), input.end(), output.begin(), (T) 2, thrust::multiplies<T>());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(iter, output.end());
+    CHECK(output == ref);
+    CHECK(iter == output.end());
   }
 
   // Test empty ranges
@@ -84,10 +84,10 @@ void TestScan(ExecutionPolicy exec)
     Vector empty_out;
 
     auto iter_inc = thrust::inclusive_scan(exec, empty_in.begin(), empty_in.end(), empty_out.begin());
-    ASSERT_EQUAL(iter_inc, empty_out.end());
+    CHECK(iter_inc == empty_out.end());
 
     auto iter_exc = thrust::exclusive_scan(exec, empty_in.begin(), empty_in.end(), empty_out.begin(), (T) 0);
-    ASSERT_EQUAL(iter_exc, empty_out.end());
+    CHECK(iter_exc == empty_out.end());
   }
 }
 
@@ -95,7 +95,10 @@ void TestScanPar()
 {
   TestScan(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestScanPar);
+TEST_CASE("TestScanPar", "[scan]")
+{
+  TestScanPar();
+}
 
 void TestScanParOnSequencedExecutor()
 {
@@ -103,7 +106,10 @@ void TestScanParOnSequencedExecutor()
 
   TestScan(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScanParOnSequencedExecutor);
+TEST_CASE("TestScanParOnSequencedExecutor", "[scan]")
+{
+  TestScanParOnSequencedExecutor();
+}
 
 void TestScanParOnTestSyncExecutor()
 {
@@ -111,7 +117,10 @@ void TestScanParOnTestSyncExecutor()
 
   TestScan(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScanParOnTestSyncExecutor);
+TEST_CASE("TestScanParOnTestSyncExecutor", "[scan]")
+{
+  TestScanParOnTestSyncExecutor();
+}
 
 void TestScanParWithAutoChunkSize()
 {
@@ -119,13 +128,19 @@ void TestScanParWithAutoChunkSize()
 
   TestScan(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestScanParWithAutoChunkSize);
+TEST_CASE("TestScanParWithAutoChunkSize", "[scan]")
+{
+  TestScanParWithAutoChunkSize();
+}
 
 void TestScanParUnseq()
 {
   TestScan(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestScanParUnseq);
+TEST_CASE("TestScanParUnseq", "[scan]")
+{
+  TestScanParUnseq();
+}
 
 void TestScanParUnseqOnSequencedExecutor()
 {
@@ -133,7 +148,10 @@ void TestScanParUnseqOnSequencedExecutor()
 
   TestScan(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanParUnseqOnSequencedExecutor);
+TEST_CASE("TestScanParUnseqOnSequencedExecutor", "[scan]")
+{
+  TestScanParUnseqOnSequencedExecutor();
+}
 
 void TestScanParUnseqOnTestSyncExecutor()
 {
@@ -141,7 +159,10 @@ void TestScanParUnseqOnTestSyncExecutor()
 
   TestScan(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanParUnseqOnTestSyncExecutor);
+TEST_CASE("TestScanParUnseqOnTestSyncExecutor", "[scan]")
+{
+  TestScanParUnseqOnTestSyncExecutor();
+}
 
 void TestScanParUnseqWithAutoChunkSize()
 {
@@ -149,13 +170,19 @@ void TestScanParUnseqWithAutoChunkSize()
 
   TestScan(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScanParUnseqWithAutoChunkSize);
+TEST_CASE("TestScanParUnseqWithAutoChunkSize", "[scan]")
+{
+  TestScanParUnseqWithAutoChunkSize();
+}
 
 void TestScanSeq()
 {
   TestScan(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestScanSeq);
+TEST_CASE("TestScanSeq", "[scan]")
+{
+  TestScanSeq();
+}
 
 void TestScanSeqOnSequencedExecutor()
 {
@@ -163,7 +190,10 @@ void TestScanSeqOnSequencedExecutor()
 
   TestScan(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScanSeqOnSequencedExecutor);
+TEST_CASE("TestScanSeqOnSequencedExecutor", "[scan]")
+{
+  TestScanSeqOnSequencedExecutor();
+}
 
 void TestScanSeqOnTestSyncExecutor()
 {
@@ -171,7 +201,10 @@ void TestScanSeqOnTestSyncExecutor()
 
   TestScan(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScanSeqOnTestSyncExecutor);
+TEST_CASE("TestScanSeqOnTestSyncExecutor", "[scan]")
+{
+  TestScanSeqOnTestSyncExecutor();
+}
 
 void TestScanSeqWithAutoChunkSize()
 {
@@ -179,13 +212,19 @@ void TestScanSeqWithAutoChunkSize()
 
   TestScan(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestScanSeqWithAutoChunkSize);
+TEST_CASE("TestScanSeqWithAutoChunkSize", "[scan]")
+{
+  TestScanSeqWithAutoChunkSize();
+}
 
 void TestScanUnseq()
 {
   TestScan(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestScanUnseq);
+TEST_CASE("TestScanUnseq", "[scan]")
+{
+  TestScanUnseq();
+}
 
 void TestScanUnseqOnSequencedExecutor()
 {
@@ -193,7 +232,10 @@ void TestScanUnseqOnSequencedExecutor()
 
   TestScan(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanUnseqOnSequencedExecutor);
+TEST_CASE("TestScanUnseqOnSequencedExecutor", "[scan]")
+{
+  TestScanUnseqOnSequencedExecutor();
+}
 
 void TestScanUnseqOnTestSyncExecutor()
 {
@@ -201,7 +243,10 @@ void TestScanUnseqOnTestSyncExecutor()
 
   TestScan(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanUnseqOnTestSyncExecutor);
+TEST_CASE("TestScanUnseqOnTestSyncExecutor", "[scan]")
+{
+  TestScanUnseqOnTestSyncExecutor();
+}
 
 void TestScanUnseqWithAutoChunkSize()
 {
@@ -209,4 +254,7 @@ void TestScanUnseqWithAutoChunkSize()
 
   TestScan(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScanUnseqWithAutoChunkSize);
+TEST_CASE("TestScanUnseqWithAutoChunkSize", "[scan]")
+{
+  TestScanUnseqWithAutoChunkSize();
+}

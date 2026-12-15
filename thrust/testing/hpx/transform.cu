@@ -17,8 +17,8 @@ void TestTransform(ExecutionPolicy exec)
     typename Vector::iterator iter =
       thrust::transform(exec, input.begin(), input.end(), output.begin(), thrust::negate<T>());
 
-    ASSERT_EQUAL(std::size_t(iter - output.begin()), input.size());
-    ASSERT_EQUAL(output, result);
+    CHECK(std::size_t(iter - output.begin()) == input.size());
+    CHECK(output == result);
   }
   {
     Vector input1{1, -2, 3};
@@ -29,8 +29,8 @@ void TestTransform(ExecutionPolicy exec)
     typename Vector::iterator iter =
       thrust::transform(exec, input1.begin(), input1.end(), input2.begin(), output.begin(), thrust::minus<T>());
 
-    ASSERT_EQUAL(std::size_t(iter - output.begin()), input1.size());
-    ASSERT_EQUAL(output, result);
+    CHECK(std::size_t(iter - output.begin()) == input1.size());
+    CHECK(output == result);
   }
 }
 
@@ -38,7 +38,10 @@ void TestTransformPar()
 {
   TestTransform(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestTransformPar);
+TEST_CASE("TestTransformPar", "[transform]")
+{
+  TestTransformPar();
+}
 
 void TestTransformParOnSequencedExecutor()
 {
@@ -46,7 +49,10 @@ void TestTransformParOnSequencedExecutor()
 
   TestTransform(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTransformParOnSequencedExecutor);
+TEST_CASE("TestTransformParOnSequencedExecutor", "[transform]")
+{
+  TestTransformParOnSequencedExecutor();
+}
 
 void TestTransformParOnTestSyncExecutor()
 {
@@ -54,7 +60,10 @@ void TestTransformParOnTestSyncExecutor()
 
   TestTransform(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTransformParOnTestSyncExecutor);
+TEST_CASE("TestTransformParOnTestSyncExecutor", "[transform]")
+{
+  TestTransformParOnTestSyncExecutor();
+}
 
 void TestTransformParWithAutoChunkSize()
 {
@@ -62,13 +71,19 @@ void TestTransformParWithAutoChunkSize()
 
   TestTransform(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestTransformParWithAutoChunkSize);
+TEST_CASE("TestTransformParWithAutoChunkSize", "[transform]")
+{
+  TestTransformParWithAutoChunkSize();
+}
 
 void TestTransformParUnseq()
 {
   TestTransform(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestTransformParUnseq);
+TEST_CASE("TestTransformParUnseq", "[transform]")
+{
+  TestTransformParUnseq();
+}
 
 void TestTransformParUnseqOnSequencedExecutor()
 {
@@ -76,7 +91,10 @@ void TestTransformParUnseqOnSequencedExecutor()
 
   TestTransform(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformParUnseqOnSequencedExecutor);
+TEST_CASE("TestTransformParUnseqOnSequencedExecutor", "[transform]")
+{
+  TestTransformParUnseqOnSequencedExecutor();
+}
 
 void TestTransformParUnseqOnTestSyncExecutor()
 {
@@ -84,7 +102,10 @@ void TestTransformParUnseqOnTestSyncExecutor()
 
   TestTransform(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformParUnseqOnTestSyncExecutor);
+TEST_CASE("TestTransformParUnseqOnTestSyncExecutor", "[transform]")
+{
+  TestTransformParUnseqOnTestSyncExecutor();
+}
 
 void TestTransformParUnseqWithAutoChunkSize()
 {
@@ -92,13 +113,19 @@ void TestTransformParUnseqWithAutoChunkSize()
 
   TestTransform(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformParUnseqWithAutoChunkSize);
+TEST_CASE("TestTransformParUnseqWithAutoChunkSize", "[transform]")
+{
+  TestTransformParUnseqWithAutoChunkSize();
+}
 
 void TestTransformSeq()
 {
   TestTransform(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestTransformSeq);
+TEST_CASE("TestTransformSeq", "[transform]")
+{
+  TestTransformSeq();
+}
 
 void TestTransformSeqOnSequencedExecutor()
 {
@@ -106,7 +133,10 @@ void TestTransformSeqOnSequencedExecutor()
 
   TestTransform(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformSeqOnSequencedExecutor);
+TEST_CASE("TestTransformSeqOnSequencedExecutor", "[transform]")
+{
+  TestTransformSeqOnSequencedExecutor();
+}
 
 void TestTransformSeqOnTestSyncExecutor()
 {
@@ -114,7 +144,10 @@ void TestTransformSeqOnTestSyncExecutor()
 
   TestTransform(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformSeqOnTestSyncExecutor);
+TEST_CASE("TestTransformSeqOnTestSyncExecutor", "[transform]")
+{
+  TestTransformSeqOnTestSyncExecutor();
+}
 
 void TestTransformSeqWithAutoChunkSize()
 {
@@ -122,13 +155,19 @@ void TestTransformSeqWithAutoChunkSize()
 
   TestTransform(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformSeqWithAutoChunkSize);
+TEST_CASE("TestTransformSeqWithAutoChunkSize", "[transform]")
+{
+  TestTransformSeqWithAutoChunkSize();
+}
 
 void TestTransformUnseq()
 {
   TestTransform(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestTransformUnseq);
+TEST_CASE("TestTransformUnseq", "[transform]")
+{
+  TestTransformUnseq();
+}
 
 void TestTransformUnseqOnSequencedExecutor()
 {
@@ -136,7 +175,10 @@ void TestTransformUnseqOnSequencedExecutor()
 
   TestTransform(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformUnseqOnSequencedExecutor);
+TEST_CASE("TestTransformUnseqOnSequencedExecutor", "[transform]")
+{
+  TestTransformUnseqOnSequencedExecutor();
+}
 
 void TestTransformUnseqOnTestSyncExecutor()
 {
@@ -144,7 +186,10 @@ void TestTransformUnseqOnTestSyncExecutor()
 
   TestTransform(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTransformUnseqOnTestSyncExecutor);
+TEST_CASE("TestTransformUnseqOnTestSyncExecutor", "[transform]")
+{
+  TestTransformUnseqOnTestSyncExecutor();
+}
 
 void TestTransformUnseqWithAutoChunkSize()
 {
@@ -152,4 +197,7 @@ void TestTransformUnseqWithAutoChunkSize()
 
   TestTransform(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTransformUnseqWithAutoChunkSize);
+TEST_CASE("TestTransformUnseqWithAutoChunkSize", "[transform]")
+{
+  TestTransformUnseqWithAutoChunkSize();
+}

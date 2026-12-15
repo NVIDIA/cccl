@@ -15,15 +15,15 @@ void TestCount(ExecutionPolicy exec)
   Vector data{1, 6, 1, 9, 2};
 
   {
-    ASSERT_EQUAL(thrust::count(data.begin(), data.end(), 0), 0);
-    ASSERT_EQUAL(thrust::count(data.begin(), data.end(), 1), 2);
-    ASSERT_EQUAL(thrust::count(data.begin(), data.end(), 2), 1);
+    CHECK(thrust::count(data.begin(), data.end(), 0) == 0);
+    CHECK(thrust::count(data.begin(), data.end(), 1) == 2);
+    CHECK(thrust::count(data.begin(), data.end(), 2) == 1);
   }
   {
     auto greater_than_five = [](const T& x) {
       return x > 5;
     };
-    ASSERT_EQUAL(thrust::count_if(data.begin(), data.end(), greater_than_five), 2);
+    CHECK(thrust::count_if(data.begin(), data.end(), greater_than_five) == 2);
   }
 }
 
@@ -31,7 +31,10 @@ void TestCountPar()
 {
   TestCount(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestCountPar);
+TEST_CASE("TestCountPar", "[count]")
+{
+  TestCountPar();
+}
 
 void TestCountParOnSequencedExecutor()
 {
@@ -39,7 +42,10 @@ void TestCountParOnSequencedExecutor()
 
   TestCount(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCountParOnSequencedExecutor);
+TEST_CASE("TestCountParOnSequencedExecutor", "[count]")
+{
+  TestCountParOnSequencedExecutor();
+}
 
 void TestCountParOnTestSyncExecutor()
 {
@@ -47,7 +53,10 @@ void TestCountParOnTestSyncExecutor()
 
   TestCount(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCountParOnTestSyncExecutor);
+TEST_CASE("TestCountParOnTestSyncExecutor", "[count]")
+{
+  TestCountParOnTestSyncExecutor();
+}
 
 void TestCountParWithAutoChunkSize()
 {
@@ -55,13 +64,19 @@ void TestCountParWithAutoChunkSize()
 
   TestCount(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestCountParWithAutoChunkSize);
+TEST_CASE("TestCountParWithAutoChunkSize", "[count]")
+{
+  TestCountParWithAutoChunkSize();
+}
 
 void TestCountParUnseq()
 {
   TestCount(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestCountParUnseq);
+TEST_CASE("TestCountParUnseq", "[count]")
+{
+  TestCountParUnseq();
+}
 
 void TestCountParUnseqOnSequencedExecutor()
 {
@@ -69,7 +84,10 @@ void TestCountParUnseqOnSequencedExecutor()
 
   TestCount(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCountParUnseqOnSequencedExecutor);
+TEST_CASE("TestCountParUnseqOnSequencedExecutor", "[count]")
+{
+  TestCountParUnseqOnSequencedExecutor();
+}
 
 void TestCountParUnseqOnTestSyncExecutor()
 {
@@ -77,7 +95,10 @@ void TestCountParUnseqOnTestSyncExecutor()
 
   TestCount(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCountParUnseqOnTestSyncExecutor);
+TEST_CASE("TestCountParUnseqOnTestSyncExecutor", "[count]")
+{
+  TestCountParUnseqOnTestSyncExecutor();
+}
 
 void TestCountParUnseqWithAutoChunkSize()
 {
@@ -85,13 +106,19 @@ void TestCountParUnseqWithAutoChunkSize()
 
   TestCount(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCountParUnseqWithAutoChunkSize);
+TEST_CASE("TestCountParUnseqWithAutoChunkSize", "[count]")
+{
+  TestCountParUnseqWithAutoChunkSize();
+}
 
 void TestCountSeq()
 {
   TestCount(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestCountSeq);
+TEST_CASE("TestCountSeq", "[count]")
+{
+  TestCountSeq();
+}
 
 void TestCountSeqOnSequencedExecutor()
 {
@@ -99,7 +126,10 @@ void TestCountSeqOnSequencedExecutor()
 
   TestCount(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCountSeqOnSequencedExecutor);
+TEST_CASE("TestCountSeqOnSequencedExecutor", "[count]")
+{
+  TestCountSeqOnSequencedExecutor();
+}
 
 void TestCountSeqOnTestSyncExecutor()
 {
@@ -107,7 +137,10 @@ void TestCountSeqOnTestSyncExecutor()
 
   TestCount(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCountSeqOnTestSyncExecutor);
+TEST_CASE("TestCountSeqOnTestSyncExecutor", "[count]")
+{
+  TestCountSeqOnTestSyncExecutor();
+}
 
 void TestCountSeqWithAutoChunkSize()
 {
@@ -115,13 +148,19 @@ void TestCountSeqWithAutoChunkSize()
 
   TestCount(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestCountSeqWithAutoChunkSize);
+TEST_CASE("TestCountSeqWithAutoChunkSize", "[count]")
+{
+  TestCountSeqWithAutoChunkSize();
+}
 
 void TestCountUnseq()
 {
   TestCount(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestCountUnseq);
+TEST_CASE("TestCountUnseq", "[count]")
+{
+  TestCountUnseq();
+}
 
 void TestCountUnseqOnSequencedExecutor()
 {
@@ -129,7 +168,10 @@ void TestCountUnseqOnSequencedExecutor()
 
   TestCount(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCountUnseqOnSequencedExecutor);
+TEST_CASE("TestCountUnseqOnSequencedExecutor", "[count]")
+{
+  TestCountUnseqOnSequencedExecutor();
+}
 
 void TestCountUnseqOnTestSyncExecutor()
 {
@@ -137,7 +179,10 @@ void TestCountUnseqOnTestSyncExecutor()
 
   TestCount(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCountUnseqOnTestSyncExecutor);
+TEST_CASE("TestCountUnseqOnTestSyncExecutor", "[count]")
+{
+  TestCountUnseqOnTestSyncExecutor();
+}
 
 void TestCountUnseqWithAutoChunkSize()
 {
@@ -145,6 +190,9 @@ void TestCountUnseqWithAutoChunkSize()
 
   TestCount(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCountUnseqWithAutoChunkSize);
+TEST_CASE("TestCountUnseqWithAutoChunkSize", "[count]")
+{
+  TestCountUnseqWithAutoChunkSize();
+}
 
 _CCCL_DIAG_POP

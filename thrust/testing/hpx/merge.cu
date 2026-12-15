@@ -16,8 +16,8 @@ void TestMerge(ExecutionPolicy exec)
     Vector result(7);
     const auto end = thrust::merge(exec, a.begin(), a.end(), b.begin(), b.end(), result.begin());
 
-    ASSERT_EQUAL_QUIET(result.end(), end);
-    ASSERT_EQUAL(ref, result);
+    CHECK((result.end() == end));
+    CHECK(ref == result);
   }
 
   // Test 2: merge_by_key
@@ -39,13 +39,13 @@ void TestMerge(ExecutionPolicy exec)
       res_key.begin(),
       res_val.begin());
 
-    ASSERT_EQUAL_QUIET(res_key.end(), res.first);
-    ASSERT_EQUAL_QUIET(res_val.end(), res.second);
+    CHECK((res_key.end() == res.first));
+    CHECK((res_val.end() == res.second));
 
     const Vector ref_key{0, 0, 2, 3, 3, 4, 4};
     const Vector ref_val{10, 40, 20, 50, 60, 30, 70};
-    ASSERT_EQUAL(res_key, ref_key);
-    ASSERT_EQUAL(res_val, ref_val);
+    CHECK(res_key == ref_key);
+    CHECK(res_val == ref_val);
   }
 }
 
@@ -53,7 +53,10 @@ void TestMergePar()
 {
   TestMerge(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestMergePar);
+TEST_CASE("TestMergePar", "[merge]")
+{
+  TestMergePar();
+}
 
 void TestMergeParOnSequencedExecutor()
 {
@@ -61,7 +64,10 @@ void TestMergeParOnSequencedExecutor()
 
   TestMerge(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestMergeParOnSequencedExecutor);
+TEST_CASE("TestMergeParOnSequencedExecutor", "[merge]")
+{
+  TestMergeParOnSequencedExecutor();
+}
 
 void TestMergeParOnTestSyncExecutor()
 {
@@ -69,7 +75,10 @@ void TestMergeParOnTestSyncExecutor()
 
   TestMerge(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestMergeParOnTestSyncExecutor);
+TEST_CASE("TestMergeParOnTestSyncExecutor", "[merge]")
+{
+  TestMergeParOnTestSyncExecutor();
+}
 
 void TestMergeParWithAutoChunkSize()
 {
@@ -77,13 +86,19 @@ void TestMergeParWithAutoChunkSize()
 
   TestMerge(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestMergeParWithAutoChunkSize);
+TEST_CASE("TestMergeParWithAutoChunkSize", "[merge]")
+{
+  TestMergeParWithAutoChunkSize();
+}
 
 void TestMergeParUnseq()
 {
   TestMerge(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestMergeParUnseq);
+TEST_CASE("TestMergeParUnseq", "[merge]")
+{
+  TestMergeParUnseq();
+}
 
 void TestMergeParUnseqOnSequencedExecutor()
 {
@@ -91,7 +106,10 @@ void TestMergeParUnseqOnSequencedExecutor()
 
   TestMerge(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeParUnseqOnSequencedExecutor);
+TEST_CASE("TestMergeParUnseqOnSequencedExecutor", "[merge]")
+{
+  TestMergeParUnseqOnSequencedExecutor();
+}
 
 void TestMergeParUnseqOnTestSyncExecutor()
 {
@@ -99,7 +117,10 @@ void TestMergeParUnseqOnTestSyncExecutor()
 
   TestMerge(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeParUnseqOnTestSyncExecutor);
+TEST_CASE("TestMergeParUnseqOnTestSyncExecutor", "[merge]")
+{
+  TestMergeParUnseqOnTestSyncExecutor();
+}
 
 void TestMergeParUnseqWithAutoChunkSize()
 {
@@ -107,13 +128,19 @@ void TestMergeParUnseqWithAutoChunkSize()
 
   TestMerge(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestMergeParUnseqWithAutoChunkSize);
+TEST_CASE("TestMergeParUnseqWithAutoChunkSize", "[merge]")
+{
+  TestMergeParUnseqWithAutoChunkSize();
+}
 
 void TestMergeSeq()
 {
   TestMerge(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestMergeSeq);
+TEST_CASE("TestMergeSeq", "[merge]")
+{
+  TestMergeSeq();
+}
 
 void TestMergeSeqOnSequencedExecutor()
 {
@@ -121,7 +148,10 @@ void TestMergeSeqOnSequencedExecutor()
 
   TestMerge(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeSeqOnSequencedExecutor);
+TEST_CASE("TestMergeSeqOnSequencedExecutor", "[merge]")
+{
+  TestMergeSeqOnSequencedExecutor();
+}
 
 void TestMergeSeqOnTestSyncExecutor()
 {
@@ -129,7 +159,10 @@ void TestMergeSeqOnTestSyncExecutor()
 
   TestMerge(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeSeqOnTestSyncExecutor);
+TEST_CASE("TestMergeSeqOnTestSyncExecutor", "[merge]")
+{
+  TestMergeSeqOnTestSyncExecutor();
+}
 
 void TestMergeSeqWithAutoChunkSize()
 {
@@ -137,13 +170,19 @@ void TestMergeSeqWithAutoChunkSize()
 
   TestMerge(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestMergeSeqWithAutoChunkSize);
+TEST_CASE("TestMergeSeqWithAutoChunkSize", "[merge]")
+{
+  TestMergeSeqWithAutoChunkSize();
+}
 
 void TestMergeUnseq()
 {
   TestMerge(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestMergeUnseq);
+TEST_CASE("TestMergeUnseq", "[merge]")
+{
+  TestMergeUnseq();
+}
 
 void TestMergeUnseqOnSequencedExecutor()
 {
@@ -151,7 +190,10 @@ void TestMergeUnseqOnSequencedExecutor()
 
   TestMerge(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeUnseqOnSequencedExecutor);
+TEST_CASE("TestMergeUnseqOnSequencedExecutor", "[merge]")
+{
+  TestMergeUnseqOnSequencedExecutor();
+}
 
 void TestMergeUnseqOnTestSyncExecutor()
 {
@@ -159,7 +201,10 @@ void TestMergeUnseqOnTestSyncExecutor()
 
   TestMerge(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestMergeUnseqOnTestSyncExecutor);
+TEST_CASE("TestMergeUnseqOnTestSyncExecutor", "[merge]")
+{
+  TestMergeUnseqOnTestSyncExecutor();
+}
 
 void TestMergeUnseqWithAutoChunkSize()
 {
@@ -167,4 +212,7 @@ void TestMergeUnseqWithAutoChunkSize()
 
   TestMerge(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestMergeUnseqWithAutoChunkSize);
+TEST_CASE("TestMergeUnseqWithAutoChunkSize", "[merge]")
+{
+  TestMergeUnseqWithAutoChunkSize();
+}

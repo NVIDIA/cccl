@@ -30,10 +30,10 @@ void TestCopyIf(ExecutionPolicy exec)
     Vector output(6, 0);
 
     auto out_end = thrust::copy_if(exec, input.begin(), input.end(), output.begin(), is_even{});
-    ASSERT_EQUAL(out_end - output.begin(), 3);
-    ASSERT_EQUAL(output[0], 2);
-    ASSERT_EQUAL(output[1], 4);
-    ASSERT_EQUAL(output[2], 6);
+    CHECK(out_end - output.begin() == 3);
+    CHECK(output[0] == 2);
+    CHECK(output[1] == 4);
+    CHECK(output[2] == 6);
   }
 
   // Test 2: copy_if with stencil
@@ -43,10 +43,10 @@ void TestCopyIf(ExecutionPolicy exec)
     Vector output(6, 0);
 
     auto out_end = thrust::copy_if(exec, input.begin(), input.end(), stencil.begin(), output.begin(), is_true{});
-    ASSERT_EQUAL(out_end - output.begin(), 3);
-    ASSERT_EQUAL(output[0], 10);
-    ASSERT_EQUAL(output[1], 30);
-    ASSERT_EQUAL(output[2], 50);
+    CHECK(out_end - output.begin() == 3);
+    CHECK(output[0] == 10);
+    CHECK(output[1] == 30);
+    CHECK(output[2] == 50);
   }
 
   // Test 3: empty range
@@ -55,7 +55,7 @@ void TestCopyIf(ExecutionPolicy exec)
     Vector empty_out;
 
     auto out_end = thrust::copy_if(exec, empty_in.begin(), empty_in.end(), empty_out.begin(), is_even{});
-    ASSERT_EQUAL(out_end - empty_out.begin(), 0);
+    CHECK(out_end - empty_out.begin() == 0);
   }
 }
 
@@ -63,7 +63,10 @@ void TestCopyIfPar()
 {
   TestCopyIf(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestCopyIfPar);
+TEST_CASE("TestCopyIfPar", "[copy_if]")
+{
+  TestCopyIfPar();
+}
 
 void TestCopyIfParOnSequencedExecutor()
 {
@@ -71,7 +74,10 @@ void TestCopyIfParOnSequencedExecutor()
 
   TestCopyIf(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfParOnSequencedExecutor);
+TEST_CASE("TestCopyIfParOnSequencedExecutor", "[copy_if]")
+{
+  TestCopyIfParOnSequencedExecutor();
+}
 
 void TestCopyIfParOnTestSyncExecutor()
 {
@@ -79,7 +85,10 @@ void TestCopyIfParOnTestSyncExecutor()
 
   TestCopyIf(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfParOnTestSyncExecutor);
+TEST_CASE("TestCopyIfParOnTestSyncExecutor", "[copy_if]")
+{
+  TestCopyIfParOnTestSyncExecutor();
+}
 
 void TestCopyIfParWithAutoChunkSize()
 {
@@ -87,13 +96,19 @@ void TestCopyIfParWithAutoChunkSize()
 
   TestCopyIf(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestCopyIfParWithAutoChunkSize);
+TEST_CASE("TestCopyIfParWithAutoChunkSize", "[copy_if]")
+{
+  TestCopyIfParWithAutoChunkSize();
+}
 
 void TestCopyIfParUnseq()
 {
   TestCopyIf(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestCopyIfParUnseq);
+TEST_CASE("TestCopyIfParUnseq", "[copy_if]")
+{
+  TestCopyIfParUnseq();
+}
 
 void TestCopyIfParUnseqOnSequencedExecutor()
 {
@@ -101,7 +116,10 @@ void TestCopyIfParUnseqOnSequencedExecutor()
 
   TestCopyIf(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfParUnseqOnSequencedExecutor);
+TEST_CASE("TestCopyIfParUnseqOnSequencedExecutor", "[copy_if]")
+{
+  TestCopyIfParUnseqOnSequencedExecutor();
+}
 
 void TestCopyIfParUnseqOnTestSyncExecutor()
 {
@@ -109,7 +127,10 @@ void TestCopyIfParUnseqOnTestSyncExecutor()
 
   TestCopyIf(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfParUnseqOnTestSyncExecutor);
+TEST_CASE("TestCopyIfParUnseqOnTestSyncExecutor", "[copy_if]")
+{
+  TestCopyIfParUnseqOnTestSyncExecutor();
+}
 
 void TestCopyIfParUnseqWithAutoChunkSize()
 {
@@ -117,13 +138,19 @@ void TestCopyIfParUnseqWithAutoChunkSize()
 
   TestCopyIf(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCopyIfParUnseqWithAutoChunkSize);
+TEST_CASE("TestCopyIfParUnseqWithAutoChunkSize", "[copy_if]")
+{
+  TestCopyIfParUnseqWithAutoChunkSize();
+}
 
 void TestCopyIfSeq()
 {
   TestCopyIf(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestCopyIfSeq);
+TEST_CASE("TestCopyIfSeq", "[copy_if]")
+{
+  TestCopyIfSeq();
+}
 
 void TestCopyIfSeqOnSequencedExecutor()
 {
@@ -131,7 +158,10 @@ void TestCopyIfSeqOnSequencedExecutor()
 
   TestCopyIf(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfSeqOnSequencedExecutor);
+TEST_CASE("TestCopyIfSeqOnSequencedExecutor", "[copy_if]")
+{
+  TestCopyIfSeqOnSequencedExecutor();
+}
 
 void TestCopyIfSeqOnTestSyncExecutor()
 {
@@ -139,7 +169,10 @@ void TestCopyIfSeqOnTestSyncExecutor()
 
   TestCopyIf(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfSeqOnTestSyncExecutor);
+TEST_CASE("TestCopyIfSeqOnTestSyncExecutor", "[copy_if]")
+{
+  TestCopyIfSeqOnTestSyncExecutor();
+}
 
 void TestCopyIfSeqWithAutoChunkSize()
 {
@@ -147,13 +180,19 @@ void TestCopyIfSeqWithAutoChunkSize()
 
   TestCopyIf(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestCopyIfSeqWithAutoChunkSize);
+TEST_CASE("TestCopyIfSeqWithAutoChunkSize", "[copy_if]")
+{
+  TestCopyIfSeqWithAutoChunkSize();
+}
 
 void TestCopyIfUnseq()
 {
   TestCopyIf(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestCopyIfUnseq);
+TEST_CASE("TestCopyIfUnseq", "[copy_if]")
+{
+  TestCopyIfUnseq();
+}
 
 void TestCopyIfUnseqOnSequencedExecutor()
 {
@@ -161,7 +200,10 @@ void TestCopyIfUnseqOnSequencedExecutor()
 
   TestCopyIf(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfUnseqOnSequencedExecutor);
+TEST_CASE("TestCopyIfUnseqOnSequencedExecutor", "[copy_if]")
+{
+  TestCopyIfUnseqOnSequencedExecutor();
+}
 
 void TestCopyIfUnseqOnTestSyncExecutor()
 {
@@ -169,7 +211,10 @@ void TestCopyIfUnseqOnTestSyncExecutor()
 
   TestCopyIf(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestCopyIfUnseqOnTestSyncExecutor);
+TEST_CASE("TestCopyIfUnseqOnTestSyncExecutor", "[copy_if]")
+{
+  TestCopyIfUnseqOnTestSyncExecutor();
+}
 
 void TestCopyIfUnseqWithAutoChunkSize()
 {
@@ -177,4 +222,7 @@ void TestCopyIfUnseqWithAutoChunkSize()
 
   TestCopyIf(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestCopyIfUnseqWithAutoChunkSize);
+TEST_CASE("TestCopyIfUnseqWithAutoChunkSize", "[copy_if]")
+{
+  TestCopyIfUnseqWithAutoChunkSize();
+}

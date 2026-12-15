@@ -20,18 +20,18 @@ void TestTabulate(ExecutionPolicy exec)
   {
     Vector data(5, 0);
     thrust::tabulate(exec, data.begin(), data.end(), square{});
-    ASSERT_EQUAL(data[0], 0);
-    ASSERT_EQUAL(data[1], 1);
-    ASSERT_EQUAL(data[2], 4);
-    ASSERT_EQUAL(data[3], 9);
-    ASSERT_EQUAL(data[4], 16);
+    CHECK(data[0] == 0);
+    CHECK(data[1] == 1);
+    CHECK(data[2] == 4);
+    CHECK(data[3] == 9);
+    CHECK(data[4] == 16);
   }
 
   // Test 2: empty
   {
     Vector empty;
     thrust::tabulate(exec, empty.begin(), empty.end(), square{});
-    ASSERT_EQUAL(empty.size(), 0);
+    CHECK(empty.size() == 0);
   }
 }
 
@@ -39,7 +39,10 @@ void TestTabulatePar()
 {
   TestTabulate(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestTabulatePar);
+TEST_CASE("TestTabulatePar", "[tabulate]")
+{
+  TestTabulatePar();
+}
 
 void TestTabulateParOnSequencedExecutor()
 {
@@ -47,7 +50,10 @@ void TestTabulateParOnSequencedExecutor()
 
   TestTabulate(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateParOnSequencedExecutor);
+TEST_CASE("TestTabulateParOnSequencedExecutor", "[tabulate]")
+{
+  TestTabulateParOnSequencedExecutor();
+}
 
 void TestTabulateParOnTestSyncExecutor()
 {
@@ -55,7 +61,10 @@ void TestTabulateParOnTestSyncExecutor()
 
   TestTabulate(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateParOnTestSyncExecutor);
+TEST_CASE("TestTabulateParOnTestSyncExecutor", "[tabulate]")
+{
+  TestTabulateParOnTestSyncExecutor();
+}
 
 void TestTabulateParWithAutoChunkSize()
 {
@@ -63,13 +72,19 @@ void TestTabulateParWithAutoChunkSize()
 
   TestTabulate(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestTabulateParWithAutoChunkSize);
+TEST_CASE("TestTabulateParWithAutoChunkSize", "[tabulate]")
+{
+  TestTabulateParWithAutoChunkSize();
+}
 
 void TestTabulateParUnseq()
 {
   TestTabulate(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestTabulateParUnseq);
+TEST_CASE("TestTabulateParUnseq", "[tabulate]")
+{
+  TestTabulateParUnseq();
+}
 
 void TestTabulateParUnseqOnSequencedExecutor()
 {
@@ -77,7 +92,10 @@ void TestTabulateParUnseqOnSequencedExecutor()
 
   TestTabulate(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateParUnseqOnSequencedExecutor);
+TEST_CASE("TestTabulateParUnseqOnSequencedExecutor", "[tabulate]")
+{
+  TestTabulateParUnseqOnSequencedExecutor();
+}
 
 void TestTabulateParUnseqOnTestSyncExecutor()
 {
@@ -85,7 +103,10 @@ void TestTabulateParUnseqOnTestSyncExecutor()
 
   TestTabulate(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateParUnseqOnTestSyncExecutor);
+TEST_CASE("TestTabulateParUnseqOnTestSyncExecutor", "[tabulate]")
+{
+  TestTabulateParUnseqOnTestSyncExecutor();
+}
 
 void TestTabulateParUnseqWithAutoChunkSize()
 {
@@ -93,13 +114,19 @@ void TestTabulateParUnseqWithAutoChunkSize()
 
   TestTabulate(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTabulateParUnseqWithAutoChunkSize);
+TEST_CASE("TestTabulateParUnseqWithAutoChunkSize", "[tabulate]")
+{
+  TestTabulateParUnseqWithAutoChunkSize();
+}
 
 void TestTabulateSeq()
 {
   TestTabulate(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestTabulateSeq);
+TEST_CASE("TestTabulateSeq", "[tabulate]")
+{
+  TestTabulateSeq();
+}
 
 void TestTabulateSeqOnSequencedExecutor()
 {
@@ -107,7 +134,10 @@ void TestTabulateSeqOnSequencedExecutor()
 
   TestTabulate(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateSeqOnSequencedExecutor);
+TEST_CASE("TestTabulateSeqOnSequencedExecutor", "[tabulate]")
+{
+  TestTabulateSeqOnSequencedExecutor();
+}
 
 void TestTabulateSeqOnTestSyncExecutor()
 {
@@ -115,7 +145,10 @@ void TestTabulateSeqOnTestSyncExecutor()
 
   TestTabulate(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateSeqOnTestSyncExecutor);
+TEST_CASE("TestTabulateSeqOnTestSyncExecutor", "[tabulate]")
+{
+  TestTabulateSeqOnTestSyncExecutor();
+}
 
 void TestTabulateSeqWithAutoChunkSize()
 {
@@ -123,13 +156,19 @@ void TestTabulateSeqWithAutoChunkSize()
 
   TestTabulate(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestTabulateSeqWithAutoChunkSize);
+TEST_CASE("TestTabulateSeqWithAutoChunkSize", "[tabulate]")
+{
+  TestTabulateSeqWithAutoChunkSize();
+}
 
 void TestTabulateUnseq()
 {
   TestTabulate(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestTabulateUnseq);
+TEST_CASE("TestTabulateUnseq", "[tabulate]")
+{
+  TestTabulateUnseq();
+}
 
 void TestTabulateUnseqOnSequencedExecutor()
 {
@@ -137,7 +176,10 @@ void TestTabulateUnseqOnSequencedExecutor()
 
   TestTabulate(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateUnseqOnSequencedExecutor);
+TEST_CASE("TestTabulateUnseqOnSequencedExecutor", "[tabulate]")
+{
+  TestTabulateUnseqOnSequencedExecutor();
+}
 
 void TestTabulateUnseqOnTestSyncExecutor()
 {
@@ -145,7 +187,10 @@ void TestTabulateUnseqOnTestSyncExecutor()
 
   TestTabulate(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestTabulateUnseqOnTestSyncExecutor);
+TEST_CASE("TestTabulateUnseqOnTestSyncExecutor", "[tabulate]")
+{
+  TestTabulateUnseqOnTestSyncExecutor();
+}
 
 void TestTabulateUnseqWithAutoChunkSize()
 {
@@ -153,4 +198,7 @@ void TestTabulateUnseqWithAutoChunkSize()
 
   TestTabulate(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestTabulateUnseqWithAutoChunkSize);
+TEST_CASE("TestTabulateUnseqWithAutoChunkSize", "[tabulate]")
+{
+  TestTabulateUnseqWithAutoChunkSize();
+}

@@ -16,14 +16,14 @@ void TestInnerProduct(ExecutionPolicy exec)
   // (1*4 + 2*5 + 3*6) + 0 = 32
   {
     T result = thrust::inner_product(exec, v1.begin(), v1.end(), v2.begin(), (T) 0);
-    ASSERT_EQUAL(result, 32);
+    CHECK(result == 32);
   }
 
   // Test with initial value
   // (1*4 + 2*5 + 3*6) + 10 = 42
   {
     T result = thrust::inner_product(exec, v1.begin(), v1.end(), v2.begin(), (T) 10);
-    ASSERT_EQUAL(result, 42);
+    CHECK(result == 42);
   }
 
   // Test custom binary operations (plus, plus)
@@ -31,7 +31,7 @@ void TestInnerProduct(ExecutionPolicy exec)
   {
     T result =
       thrust::inner_product(exec, v1.begin(), v1.end(), v2.begin(), (T) 10, thrust::plus<T>(), thrust::plus<T>());
-    ASSERT_EQUAL(result, 31);
+    CHECK(result == 31);
   }
 
   // Test empty range
@@ -39,7 +39,7 @@ void TestInnerProduct(ExecutionPolicy exec)
     const Vector empty1;
     const Vector empty2;
     T result = thrust::inner_product(exec, empty1.begin(), empty1.end(), empty2.begin(), (T) 10);
-    ASSERT_EQUAL(result, 10);
+    CHECK(result == 10);
   }
 }
 
@@ -47,7 +47,10 @@ void TestInnerProductPar()
 {
   TestInnerProduct(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestInnerProductPar);
+TEST_CASE("TestInnerProductPar", "[inner_product]")
+{
+  TestInnerProductPar();
+}
 
 void TestInnerProductParOnSequencedExecutor()
 {
@@ -55,7 +58,10 @@ void TestInnerProductParOnSequencedExecutor()
 
   TestInnerProduct(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductParOnSequencedExecutor);
+TEST_CASE("TestInnerProductParOnSequencedExecutor", "[inner_product]")
+{
+  TestInnerProductParOnSequencedExecutor();
+}
 
 void TestInnerProductParOnTestSyncExecutor()
 {
@@ -63,7 +69,10 @@ void TestInnerProductParOnTestSyncExecutor()
 
   TestInnerProduct(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductParOnTestSyncExecutor);
+TEST_CASE("TestInnerProductParOnTestSyncExecutor", "[inner_product]")
+{
+  TestInnerProductParOnTestSyncExecutor();
+}
 
 void TestInnerProductParWithAutoChunkSize()
 {
@@ -71,13 +80,19 @@ void TestInnerProductParWithAutoChunkSize()
 
   TestInnerProduct(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestInnerProductParWithAutoChunkSize);
+TEST_CASE("TestInnerProductParWithAutoChunkSize", "[inner_product]")
+{
+  TestInnerProductParWithAutoChunkSize();
+}
 
 void TestInnerProductParUnseq()
 {
   TestInnerProduct(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestInnerProductParUnseq);
+TEST_CASE("TestInnerProductParUnseq", "[inner_product]")
+{
+  TestInnerProductParUnseq();
+}
 
 void TestInnerProductParUnseqOnSequencedExecutor()
 {
@@ -85,7 +100,10 @@ void TestInnerProductParUnseqOnSequencedExecutor()
 
   TestInnerProduct(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductParUnseqOnSequencedExecutor);
+TEST_CASE("TestInnerProductParUnseqOnSequencedExecutor", "[inner_product]")
+{
+  TestInnerProductParUnseqOnSequencedExecutor();
+}
 
 void TestInnerProductParUnseqOnTestSyncExecutor()
 {
@@ -93,7 +111,10 @@ void TestInnerProductParUnseqOnTestSyncExecutor()
 
   TestInnerProduct(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductParUnseqOnTestSyncExecutor);
+TEST_CASE("TestInnerProductParUnseqOnTestSyncExecutor", "[inner_product]")
+{
+  TestInnerProductParUnseqOnTestSyncExecutor();
+}
 
 void TestInnerProductParUnseqWithAutoChunkSize()
 {
@@ -101,13 +122,19 @@ void TestInnerProductParUnseqWithAutoChunkSize()
 
   TestInnerProduct(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestInnerProductParUnseqWithAutoChunkSize);
+TEST_CASE("TestInnerProductParUnseqWithAutoChunkSize", "[inner_product]")
+{
+  TestInnerProductParUnseqWithAutoChunkSize();
+}
 
 void TestInnerProductSeq()
 {
   TestInnerProduct(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestInnerProductSeq);
+TEST_CASE("TestInnerProductSeq", "[inner_product]")
+{
+  TestInnerProductSeq();
+}
 
 void TestInnerProductSeqOnSequencedExecutor()
 {
@@ -115,7 +142,10 @@ void TestInnerProductSeqOnSequencedExecutor()
 
   TestInnerProduct(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductSeqOnSequencedExecutor);
+TEST_CASE("TestInnerProductSeqOnSequencedExecutor", "[inner_product]")
+{
+  TestInnerProductSeqOnSequencedExecutor();
+}
 
 void TestInnerProductSeqOnTestSyncExecutor()
 {
@@ -123,7 +153,10 @@ void TestInnerProductSeqOnTestSyncExecutor()
 
   TestInnerProduct(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductSeqOnTestSyncExecutor);
+TEST_CASE("TestInnerProductSeqOnTestSyncExecutor", "[inner_product]")
+{
+  TestInnerProductSeqOnTestSyncExecutor();
+}
 
 void TestInnerProductSeqWithAutoChunkSize()
 {
@@ -131,13 +164,19 @@ void TestInnerProductSeqWithAutoChunkSize()
 
   TestInnerProduct(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestInnerProductSeqWithAutoChunkSize);
+TEST_CASE("TestInnerProductSeqWithAutoChunkSize", "[inner_product]")
+{
+  TestInnerProductSeqWithAutoChunkSize();
+}
 
 void TestInnerProductUnseq()
 {
   TestInnerProduct(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestInnerProductUnseq);
+TEST_CASE("TestInnerProductUnseq", "[inner_product]")
+{
+  TestInnerProductUnseq();
+}
 
 void TestInnerProductUnseqOnSequencedExecutor()
 {
@@ -145,7 +184,10 @@ void TestInnerProductUnseqOnSequencedExecutor()
 
   TestInnerProduct(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductUnseqOnSequencedExecutor);
+TEST_CASE("TestInnerProductUnseqOnSequencedExecutor", "[inner_product]")
+{
+  TestInnerProductUnseqOnSequencedExecutor();
+}
 
 void TestInnerProductUnseqOnTestSyncExecutor()
 {
@@ -153,7 +195,10 @@ void TestInnerProductUnseqOnTestSyncExecutor()
 
   TestInnerProduct(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestInnerProductUnseqOnTestSyncExecutor);
+TEST_CASE("TestInnerProductUnseqOnTestSyncExecutor", "[inner_product]")
+{
+  TestInnerProductUnseqOnTestSyncExecutor();
+}
 
 void TestInnerProductUnseqWithAutoChunkSize()
 {
@@ -161,4 +206,7 @@ void TestInnerProductUnseqWithAutoChunkSize()
 
   TestInnerProduct(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestInnerProductUnseqWithAutoChunkSize);
+TEST_CASE("TestInnerProductUnseqWithAutoChunkSize", "[inner_product]")
+{
+  TestInnerProductUnseqWithAutoChunkSize();
+}

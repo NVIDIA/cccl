@@ -20,30 +20,30 @@ void TestPartition(ExecutionPolicy exec)
   {
     Vector data{1, 2, 3, 4, 5, 6};
     auto mid = thrust::partition(exec, data.begin(), data.end(), is_even{});
-    ASSERT_EQUAL(mid - data.begin(), 3);
+    CHECK(mid - data.begin() == 3);
     for (auto it = data.begin(); it != mid; ++it)
     {
-      ASSERT_EQUAL(is_even{}(*it), true);
+      CHECK(is_even{}(*it) == true);
     }
     for (auto it = mid; it != data.end(); ++it)
     {
-      ASSERT_EQUAL(is_even{}(*it), false);
+      CHECK(is_even{}(*it) == false);
     }
-    ASSERT_EQUAL(thrust::is_partitioned(exec, data.begin(), data.end(), is_even{}), true);
-    ASSERT_EQUAL(thrust::partition_point(exec, data.begin(), data.end(), is_even{}), mid);
+    CHECK(thrust::is_partitioned(exec, data.begin(), data.end(), is_even{}) == true);
+    CHECK(thrust::partition_point(exec, data.begin(), data.end(), is_even{}) == mid);
   }
 
   // Test 2: stable_partition
   {
     Vector data{1, 2, 3, 4, 5, 6};
     auto mid = thrust::stable_partition(exec, data.begin(), data.end(), is_even{});
-    ASSERT_EQUAL(mid - data.begin(), 3);
-    ASSERT_EQUAL(data[0], 2);
-    ASSERT_EQUAL(data[1], 4);
-    ASSERT_EQUAL(data[2], 6);
-    ASSERT_EQUAL(data[3], 1);
-    ASSERT_EQUAL(data[4], 3);
-    ASSERT_EQUAL(data[5], 5);
+    CHECK(mid - data.begin() == 3);
+    CHECK(data[0] == 2);
+    CHECK(data[1] == 4);
+    CHECK(data[2] == 6);
+    CHECK(data[3] == 1);
+    CHECK(data[4] == 3);
+    CHECK(data[5] == 5);
   }
 
   // Test 3: partition_copy
@@ -54,21 +54,21 @@ void TestPartition(ExecutionPolicy exec)
 
     auto result =
       thrust::partition_copy(exec, data.begin(), data.end(), true_out.begin(), false_out.begin(), is_even{});
-    ASSERT_EQUAL(result.first - true_out.begin(), 3);
-    ASSERT_EQUAL(result.second - false_out.begin(), 3);
-    ASSERT_EQUAL(true_out[0], 2);
-    ASSERT_EQUAL(true_out[1], 4);
-    ASSERT_EQUAL(true_out[2], 6);
-    ASSERT_EQUAL(false_out[0], 1);
-    ASSERT_EQUAL(false_out[1], 3);
-    ASSERT_EQUAL(false_out[2], 5);
+    CHECK(result.first - true_out.begin() == 3);
+    CHECK(result.second - false_out.begin() == 3);
+    CHECK(true_out[0] == 2);
+    CHECK(true_out[1] == 4);
+    CHECK(true_out[2] == 6);
+    CHECK(false_out[0] == 1);
+    CHECK(false_out[1] == 3);
+    CHECK(false_out[2] == 5);
   }
 
   // Test 4: empty range
   {
     Vector empty;
     auto mid = thrust::partition(exec, empty.begin(), empty.end(), is_even{});
-    ASSERT_EQUAL(mid - empty.begin(), 0);
+    CHECK(mid - empty.begin() == 0);
   }
 }
 
@@ -76,7 +76,10 @@ void TestPartitionPar()
 {
   TestPartition(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestPartitionPar);
+TEST_CASE("TestPartitionPar", "[partition]")
+{
+  TestPartitionPar();
+}
 
 void TestPartitionParOnSequencedExecutor()
 {
@@ -84,7 +87,10 @@ void TestPartitionParOnSequencedExecutor()
 
   TestPartition(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionParOnSequencedExecutor);
+TEST_CASE("TestPartitionParOnSequencedExecutor", "[partition]")
+{
+  TestPartitionParOnSequencedExecutor();
+}
 
 void TestPartitionParOnTestSyncExecutor()
 {
@@ -92,7 +98,10 @@ void TestPartitionParOnTestSyncExecutor()
 
   TestPartition(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionParOnTestSyncExecutor);
+TEST_CASE("TestPartitionParOnTestSyncExecutor", "[partition]")
+{
+  TestPartitionParOnTestSyncExecutor();
+}
 
 void TestPartitionParWithAutoChunkSize()
 {
@@ -100,13 +109,19 @@ void TestPartitionParWithAutoChunkSize()
 
   TestPartition(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestPartitionParWithAutoChunkSize);
+TEST_CASE("TestPartitionParWithAutoChunkSize", "[partition]")
+{
+  TestPartitionParWithAutoChunkSize();
+}
 
 void TestPartitionParUnseq()
 {
   TestPartition(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestPartitionParUnseq);
+TEST_CASE("TestPartitionParUnseq", "[partition]")
+{
+  TestPartitionParUnseq();
+}
 
 void TestPartitionParUnseqOnSequencedExecutor()
 {
@@ -114,7 +129,10 @@ void TestPartitionParUnseqOnSequencedExecutor()
 
   TestPartition(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionParUnseqOnSequencedExecutor);
+TEST_CASE("TestPartitionParUnseqOnSequencedExecutor", "[partition]")
+{
+  TestPartitionParUnseqOnSequencedExecutor();
+}
 
 void TestPartitionParUnseqOnTestSyncExecutor()
 {
@@ -122,7 +140,10 @@ void TestPartitionParUnseqOnTestSyncExecutor()
 
   TestPartition(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionParUnseqOnTestSyncExecutor);
+TEST_CASE("TestPartitionParUnseqOnTestSyncExecutor", "[partition]")
+{
+  TestPartitionParUnseqOnTestSyncExecutor();
+}
 
 void TestPartitionParUnseqWithAutoChunkSize()
 {
@@ -130,13 +151,19 @@ void TestPartitionParUnseqWithAutoChunkSize()
 
   TestPartition(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestPartitionParUnseqWithAutoChunkSize);
+TEST_CASE("TestPartitionParUnseqWithAutoChunkSize", "[partition]")
+{
+  TestPartitionParUnseqWithAutoChunkSize();
+}
 
 void TestPartitionSeq()
 {
   TestPartition(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestPartitionSeq);
+TEST_CASE("TestPartitionSeq", "[partition]")
+{
+  TestPartitionSeq();
+}
 
 void TestPartitionSeqOnSequencedExecutor()
 {
@@ -144,7 +171,10 @@ void TestPartitionSeqOnSequencedExecutor()
 
   TestPartition(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionSeqOnSequencedExecutor);
+TEST_CASE("TestPartitionSeqOnSequencedExecutor", "[partition]")
+{
+  TestPartitionSeqOnSequencedExecutor();
+}
 
 void TestPartitionSeqOnTestSyncExecutor()
 {
@@ -152,7 +182,10 @@ void TestPartitionSeqOnTestSyncExecutor()
 
   TestPartition(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionSeqOnTestSyncExecutor);
+TEST_CASE("TestPartitionSeqOnTestSyncExecutor", "[partition]")
+{
+  TestPartitionSeqOnTestSyncExecutor();
+}
 
 void TestPartitionSeqWithAutoChunkSize()
 {
@@ -160,13 +193,19 @@ void TestPartitionSeqWithAutoChunkSize()
 
   TestPartition(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestPartitionSeqWithAutoChunkSize);
+TEST_CASE("TestPartitionSeqWithAutoChunkSize", "[partition]")
+{
+  TestPartitionSeqWithAutoChunkSize();
+}
 
 void TestPartitionUnseq()
 {
   TestPartition(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestPartitionUnseq);
+TEST_CASE("TestPartitionUnseq", "[partition]")
+{
+  TestPartitionUnseq();
+}
 
 void TestPartitionUnseqOnSequencedExecutor()
 {
@@ -174,7 +213,10 @@ void TestPartitionUnseqOnSequencedExecutor()
 
   TestPartition(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionUnseqOnSequencedExecutor);
+TEST_CASE("TestPartitionUnseqOnSequencedExecutor", "[partition]")
+{
+  TestPartitionUnseqOnSequencedExecutor();
+}
 
 void TestPartitionUnseqOnTestSyncExecutor()
 {
@@ -182,7 +224,10 @@ void TestPartitionUnseqOnTestSyncExecutor()
 
   TestPartition(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestPartitionUnseqOnTestSyncExecutor);
+TEST_CASE("TestPartitionUnseqOnTestSyncExecutor", "[partition]")
+{
+  TestPartitionUnseqOnTestSyncExecutor();
+}
 
 void TestPartitionUnseqWithAutoChunkSize()
 {
@@ -190,4 +235,7 @@ void TestPartitionUnseqWithAutoChunkSize()
 
   TestPartition(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestPartitionUnseqWithAutoChunkSize);
+TEST_CASE("TestPartitionUnseqWithAutoChunkSize", "[partition]")
+{
+  TestPartitionUnseqWithAutoChunkSize();
+}

@@ -16,9 +16,9 @@ void TestScanByKey(ExecutionPolicy exec)
   {
     Vector output(7, 0);
     auto end = thrust::inclusive_scan_by_key(exec, keys.begin(), keys.end(), vals.begin(), output.begin());
-    ASSERT_EQUAL(end - output.begin(), 7);
+    CHECK(end - output.begin() == 7);
     const Vector ref{1, 2, 5, 9, 5, 6, 13};
-    ASSERT_EQUAL(output, ref);
+    CHECK(output == ref);
   }
 
   // Test 2: inclusive_scan_by_key with custom binary op
@@ -26,27 +26,27 @@ void TestScanByKey(ExecutionPolicy exec)
     Vector output(7, 0);
     auto end = thrust::inclusive_scan_by_key(
       exec, keys.begin(), keys.end(), vals.begin(), output.begin(), thrust::equal_to<int>(), thrust::plus<int>());
-    ASSERT_EQUAL(end - output.begin(), 7);
+    CHECK(end - output.begin() == 7);
     const Vector ref{1, 2, 5, 9, 5, 6, 13};
-    ASSERT_EQUAL(output, ref);
+    CHECK(output == ref);
   }
 
   // Test 3: exclusive_scan_by_key with init
   {
     Vector output(7, 0);
     auto end = thrust::exclusive_scan_by_key(exec, keys.begin(), keys.end(), vals.begin(), output.begin(), 10);
-    ASSERT_EQUAL(end - output.begin(), 7);
+    CHECK(end - output.begin() == 7);
     const Vector ref{10, 10, 12, 15, 10, 10, 16};
-    ASSERT_EQUAL(output, ref);
+    CHECK(output == ref);
   }
 
   // Test 4: exclusive_scan_by_key default init
   {
     Vector output(7, 0);
     auto end = thrust::exclusive_scan_by_key(exec, keys.begin(), keys.end(), vals.begin(), output.begin());
-    ASSERT_EQUAL(end - output.begin(), 7);
+    CHECK(end - output.begin() == 7);
     const Vector ref{0, 0, 2, 5, 0, 0, 6};
-    ASSERT_EQUAL(output, ref);
+    CHECK(output == ref);
   }
 
   // Test 5: empty range
@@ -56,7 +56,7 @@ void TestScanByKey(ExecutionPolicy exec)
     Vector empty_out;
     auto end =
       thrust::inclusive_scan_by_key(exec, empty_keys.begin(), empty_keys.end(), empty_vals.begin(), empty_out.begin());
-    ASSERT_EQUAL(end - empty_out.begin(), 0);
+    CHECK(end - empty_out.begin() == 0);
   }
 }
 
@@ -64,7 +64,10 @@ void TestScanByKeyPar()
 {
   TestScanByKey(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestScanByKeyPar);
+TEST_CASE("TestScanByKeyPar", "[scan_by_key]")
+{
+  TestScanByKeyPar();
+}
 
 void TestScanByKeyParOnSequencedExecutor()
 {
@@ -72,7 +75,10 @@ void TestScanByKeyParOnSequencedExecutor()
 
   TestScanByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyParOnSequencedExecutor);
+TEST_CASE("TestScanByKeyParOnSequencedExecutor", "[scan_by_key]")
+{
+  TestScanByKeyParOnSequencedExecutor();
+}
 
 void TestScanByKeyParOnTestSyncExecutor()
 {
@@ -80,7 +86,10 @@ void TestScanByKeyParOnTestSyncExecutor()
 
   TestScanByKey(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyParOnTestSyncExecutor);
+TEST_CASE("TestScanByKeyParOnTestSyncExecutor", "[scan_by_key]")
+{
+  TestScanByKeyParOnTestSyncExecutor();
+}
 
 void TestScanByKeyParWithAutoChunkSize()
 {
@@ -88,13 +97,19 @@ void TestScanByKeyParWithAutoChunkSize()
 
   TestScanByKey(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestScanByKeyParWithAutoChunkSize);
+TEST_CASE("TestScanByKeyParWithAutoChunkSize", "[scan_by_key]")
+{
+  TestScanByKeyParWithAutoChunkSize();
+}
 
 void TestScanByKeyParUnseq()
 {
   TestScanByKey(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestScanByKeyParUnseq);
+TEST_CASE("TestScanByKeyParUnseq", "[scan_by_key]")
+{
+  TestScanByKeyParUnseq();
+}
 
 void TestScanByKeyParUnseqOnSequencedExecutor()
 {
@@ -102,7 +117,10 @@ void TestScanByKeyParUnseqOnSequencedExecutor()
 
   TestScanByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyParUnseqOnSequencedExecutor);
+TEST_CASE("TestScanByKeyParUnseqOnSequencedExecutor", "[scan_by_key]")
+{
+  TestScanByKeyParUnseqOnSequencedExecutor();
+}
 
 void TestScanByKeyParUnseqOnTestSyncExecutor()
 {
@@ -110,7 +128,10 @@ void TestScanByKeyParUnseqOnTestSyncExecutor()
 
   TestScanByKey(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyParUnseqOnTestSyncExecutor);
+TEST_CASE("TestScanByKeyParUnseqOnTestSyncExecutor", "[scan_by_key]")
+{
+  TestScanByKeyParUnseqOnTestSyncExecutor();
+}
 
 void TestScanByKeyParUnseqWithAutoChunkSize()
 {
@@ -118,13 +139,19 @@ void TestScanByKeyParUnseqWithAutoChunkSize()
 
   TestScanByKey(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScanByKeyParUnseqWithAutoChunkSize);
+TEST_CASE("TestScanByKeyParUnseqWithAutoChunkSize", "[scan_by_key]")
+{
+  TestScanByKeyParUnseqWithAutoChunkSize();
+}
 
 void TestScanByKeySeq()
 {
   TestScanByKey(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestScanByKeySeq);
+TEST_CASE("TestScanByKeySeq", "[scan_by_key]")
+{
+  TestScanByKeySeq();
+}
 
 void TestScanByKeySeqOnSequencedExecutor()
 {
@@ -132,7 +159,10 @@ void TestScanByKeySeqOnSequencedExecutor()
 
   TestScanByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeySeqOnSequencedExecutor);
+TEST_CASE("TestScanByKeySeqOnSequencedExecutor", "[scan_by_key]")
+{
+  TestScanByKeySeqOnSequencedExecutor();
+}
 
 void TestScanByKeySeqOnTestSyncExecutor()
 {
@@ -140,7 +170,10 @@ void TestScanByKeySeqOnTestSyncExecutor()
 
   TestScanByKey(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeySeqOnTestSyncExecutor);
+TEST_CASE("TestScanByKeySeqOnTestSyncExecutor", "[scan_by_key]")
+{
+  TestScanByKeySeqOnTestSyncExecutor();
+}
 
 void TestScanByKeySeqWithAutoChunkSize()
 {
@@ -148,13 +181,19 @@ void TestScanByKeySeqWithAutoChunkSize()
 
   TestScanByKey(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestScanByKeySeqWithAutoChunkSize);
+TEST_CASE("TestScanByKeySeqWithAutoChunkSize", "[scan_by_key]")
+{
+  TestScanByKeySeqWithAutoChunkSize();
+}
 
 void TestScanByKeyUnseq()
 {
   TestScanByKey(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestScanByKeyUnseq);
+TEST_CASE("TestScanByKeyUnseq", "[scan_by_key]")
+{
+  TestScanByKeyUnseq();
+}
 
 void TestScanByKeyUnseqOnSequencedExecutor()
 {
@@ -162,7 +201,10 @@ void TestScanByKeyUnseqOnSequencedExecutor()
 
   TestScanByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyUnseqOnSequencedExecutor);
+TEST_CASE("TestScanByKeyUnseqOnSequencedExecutor", "[scan_by_key]")
+{
+  TestScanByKeyUnseqOnSequencedExecutor();
+}
 
 void TestScanByKeyUnseqOnTestSyncExecutor()
 {
@@ -170,7 +212,10 @@ void TestScanByKeyUnseqOnTestSyncExecutor()
 
   TestScanByKey(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestScanByKeyUnseqOnTestSyncExecutor);
+TEST_CASE("TestScanByKeyUnseqOnTestSyncExecutor", "[scan_by_key]")
+{
+  TestScanByKeyUnseqOnTestSyncExecutor();
+}
 
 void TestScanByKeyUnseqWithAutoChunkSize()
 {
@@ -178,4 +223,7 @@ void TestScanByKeyUnseqWithAutoChunkSize()
 
   TestScanByKey(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestScanByKeyUnseqWithAutoChunkSize);
+TEST_CASE("TestScanByKeyUnseqWithAutoChunkSize", "[scan_by_key]")
+{
+  TestScanByKeyUnseqWithAutoChunkSize();
+}

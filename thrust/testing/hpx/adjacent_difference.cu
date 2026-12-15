@@ -16,8 +16,8 @@ void TestAdjacentDifference(ExecutionPolicy exec)
 
     auto result = thrust::adjacent_difference(exec, input.begin(), input.end(), output.begin());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(result, output.end());
+    CHECK(output == ref);
+    CHECK(result == output.end());
   }
   {
     Vector input{1, 4, 6, 13, 20};
@@ -26,8 +26,8 @@ void TestAdjacentDifference(ExecutionPolicy exec)
 
     auto result = thrust::adjacent_difference(exec, input.begin(), input.end(), output.begin(), thrust::plus<T>());
 
-    ASSERT_EQUAL(output, ref);
-    ASSERT_EQUAL(result, output.end());
+    CHECK(output == ref);
+    CHECK(result == output.end());
   }
 }
 
@@ -35,7 +35,10 @@ void TestAdjacentDifferencePar()
 {
   TestAdjacentDifference(thrust::hpx::par);
 }
-DECLARE_UNITTEST(TestAdjacentDifferencePar);
+TEST_CASE("TestAdjacentDifferencePar", "[adjacent_difference]")
+{
+  TestAdjacentDifferencePar();
+}
 
 void TestAdjacentDifferenceParOnSequencedExecutor()
 {
@@ -43,7 +46,10 @@ void TestAdjacentDifferenceParOnSequencedExecutor()
 
   TestAdjacentDifference(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParOnSequencedExecutor);
+TEST_CASE("TestAdjacentDifferenceParOnSequencedExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParOnSequencedExecutor();
+}
 
 void TestAdjacentDifferenceParOnTestSyncExecutor()
 {
@@ -51,7 +57,10 @@ void TestAdjacentDifferenceParOnTestSyncExecutor()
 
   TestAdjacentDifference(thrust::hpx::par.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParOnTestSyncExecutor);
+TEST_CASE("TestAdjacentDifferenceParOnTestSyncExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParOnTestSyncExecutor();
+}
 
 void TestAdjacentDifferenceParWithAutoChunkSize()
 {
@@ -59,13 +68,19 @@ void TestAdjacentDifferenceParWithAutoChunkSize()
 
   TestAdjacentDifference(thrust::hpx::par.with(acs));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParWithAutoChunkSize);
+TEST_CASE("TestAdjacentDifferenceParWithAutoChunkSize", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParWithAutoChunkSize();
+}
 
 void TestAdjacentDifferenceParUnseq()
 {
   TestAdjacentDifference(thrust::hpx::par_unseq);
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParUnseq);
+TEST_CASE("TestAdjacentDifferenceParUnseq", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParUnseq();
+}
 
 void TestAdjacentDifferenceParUnseqOnSequencedExecutor()
 {
@@ -73,7 +88,10 @@ void TestAdjacentDifferenceParUnseqOnSequencedExecutor()
 
   TestAdjacentDifference(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParUnseqOnSequencedExecutor);
+TEST_CASE("TestAdjacentDifferenceParUnseqOnSequencedExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParUnseqOnSequencedExecutor();
+}
 
 void TestAdjacentDifferenceParUnseqOnTestSyncExecutor()
 {
@@ -81,7 +99,10 @@ void TestAdjacentDifferenceParUnseqOnTestSyncExecutor()
 
   TestAdjacentDifference(thrust::hpx::par_unseq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParUnseqOnTestSyncExecutor);
+TEST_CASE("TestAdjacentDifferenceParUnseqOnTestSyncExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParUnseqOnTestSyncExecutor();
+}
 
 void TestAdjacentDifferenceParUnseqWithAutoChunkSize()
 {
@@ -89,13 +110,19 @@ void TestAdjacentDifferenceParUnseqWithAutoChunkSize()
 
   TestAdjacentDifference(thrust::hpx::par_unseq.with(acs));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceParUnseqWithAutoChunkSize);
+TEST_CASE("TestAdjacentDifferenceParUnseqWithAutoChunkSize", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceParUnseqWithAutoChunkSize();
+}
 
 void TestAdjacentDifferenceSeq()
 {
   TestAdjacentDifference(thrust::hpx::seq);
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceSeq);
+TEST_CASE("TestAdjacentDifferenceSeq", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceSeq();
+}
 
 void TestAdjacentDifferenceSeqOnSequencedExecutor()
 {
@@ -103,7 +130,10 @@ void TestAdjacentDifferenceSeqOnSequencedExecutor()
 
   TestAdjacentDifference(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceSeqOnSequencedExecutor);
+TEST_CASE("TestAdjacentDifferenceSeqOnSequencedExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceSeqOnSequencedExecutor();
+}
 
 void TestAdjacentDifferenceSeqOnTestSyncExecutor()
 {
@@ -111,7 +141,10 @@ void TestAdjacentDifferenceSeqOnTestSyncExecutor()
 
   TestAdjacentDifference(thrust::hpx::seq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceSeqOnTestSyncExecutor);
+TEST_CASE("TestAdjacentDifferenceSeqOnTestSyncExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceSeqOnTestSyncExecutor();
+}
 
 void TestAdjacentDifferenceSeqWithAutoChunkSize()
 {
@@ -119,13 +152,19 @@ void TestAdjacentDifferenceSeqWithAutoChunkSize()
 
   TestAdjacentDifference(thrust::hpx::seq.with(acs));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceSeqWithAutoChunkSize);
+TEST_CASE("TestAdjacentDifferenceSeqWithAutoChunkSize", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceSeqWithAutoChunkSize();
+}
 
 void TestAdjacentDifferenceUnseq()
 {
   TestAdjacentDifference(thrust::hpx::unseq);
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceUnseq);
+TEST_CASE("TestAdjacentDifferenceUnseq", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceUnseq();
+}
 
 void TestAdjacentDifferenceUnseqOnSequencedExecutor()
 {
@@ -133,7 +172,10 @@ void TestAdjacentDifferenceUnseqOnSequencedExecutor()
 
   TestAdjacentDifference(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceUnseqOnSequencedExecutor);
+TEST_CASE("TestAdjacentDifferenceUnseqOnSequencedExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceUnseqOnSequencedExecutor();
+}
 
 void TestAdjacentDifferenceUnseqOnTestSyncExecutor()
 {
@@ -141,7 +183,10 @@ void TestAdjacentDifferenceUnseqOnTestSyncExecutor()
 
   TestAdjacentDifference(thrust::hpx::unseq.on(exec));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceUnseqOnTestSyncExecutor);
+TEST_CASE("TestAdjacentDifferenceUnseqOnTestSyncExecutor", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceUnseqOnTestSyncExecutor();
+}
 
 void TestAdjacentDifferenceUnseqWithAutoChunkSize()
 {
@@ -149,4 +194,7 @@ void TestAdjacentDifferenceUnseqWithAutoChunkSize()
 
   TestAdjacentDifference(thrust::hpx::unseq.with(acs));
 }
-DECLARE_UNITTEST(TestAdjacentDifferenceUnseqWithAutoChunkSize);
+TEST_CASE("TestAdjacentDifferenceUnseqWithAutoChunkSize", "[adjacent_difference]")
+{
+  TestAdjacentDifferenceUnseqWithAutoChunkSize();
+}
