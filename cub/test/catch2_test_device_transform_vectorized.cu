@@ -4,13 +4,13 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_transform.cuh>
-#include <cub/device/dispatch/tuning/tuning_transform.cuh>
+#include <cub/device/dispatch/tuning/tuning_transform.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
 
 #include <cuda/__cccl_config>
-#include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/tuple>
 

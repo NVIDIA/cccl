@@ -107,7 +107,8 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::scan
 {
-inline constexpr int lookback_default_tiles_per_batch = 65536;
+inline constexpr int lookback_default_tiles_per_batch  = 65536;
+inline constexpr int lookahead_default_tiles_per_batch = 65536;
 } // namespace detail::scan
 
 //! The tuning policy for the lookback scan algorithm in @ref DeviceScan.
@@ -151,6 +152,30 @@ struct ScanLookbackPolicy
 #endif // _CCCL_HOSTED()
 };
 
+//! How the items of a tile are loaded from shared memory to registers.
+enum class __smem_access
+{
+  items, //!< Each thread loads its items one by one
+  words, //!< Each thread loads 4 byte words and shifts its items into place. Only for items of 1 and 2 bytes
+};
+
+#if _CCCL_HOSTED()
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, __smem_access access)
+{
+  switch (access)
+  {
+    case __smem_access::items:
+      return os << "__smem_access::items";
+    case __smem_access::words:
+      return os << "__smem_access::words";
+    default:
+      return os << "<unknown __smem_access: " << static_cast<int>(access) << ">";
+  }
+}
+#endif // _CCCL_HOSTED()
+
 //! The tuning policy for the lookahead scan algorithm in @ref DeviceScan.
 // block_idx_stages is [[deprecated]] below, which also makes the compiler-generated copy/move constructors of this
 // struct (used wherever a ScanLookaheadPolicy is copied or returned by value) trigger -Wdeprecated-declarations, so
@@ -175,6 +200,11 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
+  __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
+  int tiles_per_batch = detail::scan::lookahead_default_tiles_per_batch; //!< Number of tiles in a deferred scan batch
+  int num_buffers     = 2; //!< Number of reusable deferred scan buffers (at least two)
+  int completed_tiles_per_flush = 8; //!< Number of tiles a block finishes before updating the batch completion count
+
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
     return items_per_thread * reduce_and_scan_warps * cub::detail::warp_threads;
@@ -185,7 +215,9 @@ struct ScanLookaheadPolicy
   {
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
-        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages;
+        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
+        && lhs.__smem_load == rhs.__smem_load && lhs.tiles_per_batch == rhs.tiles_per_batch
+        && lhs.num_buffers == rhs.num_buffers && lhs.completed_tiles_per_flush == rhs.completed_tiles_per_flush;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -202,7 +234,9 @@ struct ScanLookaheadPolicy
     return os
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
-        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages << " }";
+        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
+        << ", .__smem_load = " << p.__smem_load << ", .tiles_per_batch = " << p.tiles_per_batch << ", .num_buffers = "
+        << p.num_buffers << ", .completed_tiles_per_flush = " << p.completed_tiles_per_flush << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -1011,10 +1045,10 @@ struct policy_selector
     {
       // 256 / sizeof(InputValueT) items fit into 48KiB SMEM. We take the largest number of items up to that which
       // minimizes bank conflicts.
-      const int step =
-        bank_conflict_optimal_items(input_value_size, 2) - bank_conflict_optimal_items(input_value_size, 1);
-      lookahead_policy.items_per_thread =
-        bank_conflict_optimal_items(input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
+      const int step                    = _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 2)
+                                        - _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 1);
+      lookahead_policy.items_per_thread = _CUB::detail::scan::bank_conflict_optimal_items(
+        input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
     }
 
     return lookahead_policy;
@@ -1131,7 +1165,9 @@ struct policy_selector
             return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
           case 16:
             // wrps_5.lbi_8.ipt_16 ()  1.159883  1.000000  1.143709  1.275821
-            return ScanLookaheadPolicy{5, 16 - 1, 8};
+            // retuned for larger tiles, which amortize the cost per tile of exchanging tile aggregates that do not fit
+            // into a 16 byte atomic: wrps_3.lbi_8.ipt_30
+            return ScanLookaheadPolicy{3, 30 - 1, 8};
             // TODO(bgruber): tune for more data types
           default:
             break;
@@ -1140,7 +1176,7 @@ struct policy_selector
 
       return get_sm100_fallback_lookahead_policy();
     }
-    if (cc >= ::cuda::compute_capability{9, 0} && require_stable_reduction_order)
+    if (cc >= ::cuda::compute_capability{9, 0} && (require_stable_reduction_order || is_deferred))
     {
       // TODO(srinivasyadav18): tune for Hopper, using Blackwell default tunings for now.
       return get_sm100_fallback_lookahead_policy();
@@ -1626,10 +1662,10 @@ struct policy_selector
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
-    // Deferred counts require lookback. For immediate counts, try lookahead first and fall back to lookback.
+    // Try lookahead first, then fall back to lookback.
     // For stable reduction order (fp + plus), lookahead can only be used on sm_90+. Older arches fall back to classic
     // lookback stable reduction order implementation below.
-    if (!is_deferred && (!require_stable_reduction_order || cc >= ::cuda::compute_capability{9, 0}))
+    if (!require_stable_reduction_order || cc >= ::cuda::compute_capability{9, 0})
     {
       auto lookahead_policy_opt = get_lookahead_policy(cc);
       if (lookahead_policy_opt && can_use_lookahead(cc, *lookahead_policy_opt))
@@ -1641,6 +1677,13 @@ struct policy_selector
         // once nvhpc can properly inline a function again.
         lookahead_policy_opt->reduce_and_scan_warps = 2;
 #endif // _CCCL_COMPILER(NVHPC)
+
+        // 2 byte items unpack from words at no extra cost. 1 byte items only do if the operator does not need them
+        // sign or zero extended.
+        if (input_value_size == 2 || (input_value_size == 1 && operation_t == op_kind_t::plus))
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words;
+        }
 
         return {ScanAlgorithm::lookahead, get_lookback_scan_policy(cc).lookback, *lookahead_policy_opt};
       }

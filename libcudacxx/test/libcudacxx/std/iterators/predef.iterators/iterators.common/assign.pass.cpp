@@ -16,6 +16,9 @@
 #include <cuda/std/iterator>
 #include <cuda/std/ranges>
 
+#include <nv/target>
+
+#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

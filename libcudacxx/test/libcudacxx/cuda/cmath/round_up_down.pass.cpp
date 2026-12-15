@@ -7,14 +7,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// blows up the tile compiler
+
 #include <cuda/cmath>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/limits>
 #include <cuda/std/utility>
 
-#include "cuda/std/__type_traits/conditional.h"
-#include "cuda/std/__type_traits/is_enum.h"
 #include "cuda/std/__type_traits/underlying_type.h"
 #include "test_macros.h"
 

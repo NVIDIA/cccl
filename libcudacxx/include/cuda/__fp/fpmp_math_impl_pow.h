@@ -623,7 +623,7 @@ __internal_fpmp2_cbrt_kernel(const _FpType __x_hi, const _FpType __x_lo, _FpType
   }
   else
   {
-    __s0 = ::cuda::__internal_fpmp2_rcbrt_seed_poly(static_cast<float>(__r_hi));
+    __s0 = static_cast<_FpType>(::cuda::__internal_fpmp2_rcbrt_seed_poly(static_cast<float>(__r_hi)));
   }
 
   _FpType __t_hi, __t_l, __t_lo;

@@ -18,6 +18,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "../../types.h"
 #include "test_macros.h"
 

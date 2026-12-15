@@ -37,6 +37,7 @@
         * __fpmp2_to_int, __fpmp2_to_uint, __fpmp2_to_ll, __fpmp2_to_ull
         * __fpmp2_from_double supports CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP (integer-only, no FP64)
         * __fpmp2_to_double supports CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE (integer-only, no FP64)
+        * __fpmp2_high_from_double, __fpmp2_high_to_double: the exact versions, used by fpmp2_accuracy::high
 
     - Basic Arithmetic:
         * Addition: __fpmp2_add, __fpmp2_low_add, __fpmp2_high_add
@@ -91,9 +92,11 @@
 #include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
 #include <cuda/std/__cccl/preprocessor.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fma.h> // IWYU pragma: keep
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/roots.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/rounding_functions.h> // IWYU pragma: keep
+#include <cuda/std/__floating_point/decompose.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -114,10 +117,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // External configuration macros
 */
 
-// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS /
+// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS / CCCL_FPMP_IMPLICIT_CONSTANTS /
 // CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP / CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE are
 // defined in the user-facing entry point <cuda/__fp/fpmp.h>, which also maps them
-// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT,
+// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT, _CCCL_FPMP_CONSTANT_CASTS,
 // _CCCL_FPMP_USE_OPT_FROM_DOUBLE, _CCCL_FPMP_USE_OPT_TO_DOUBLE) used below. The
 // standalone libcufp build TU includes this header directly and drives the mode
 // via _CCCL_FPMP_BUILD_LIB, so it does not need the public knobs.
@@ -478,6 +481,55 @@ inline constexpr bool __fpmp2_is_supported_fp_v = __fpmp2_is_fp32_v<_Tp> || __fp
 template <typename _Tp, typename _Fp>
 inline constexpr bool __fpmp2_is_lossless_fp_v =
   ::cuda::std::is_same_v<_Tp, _Fp> || (__fpmp2_is_fp32_v<_Tp> && __fpmp2_is_fp64_v<_Fp>);
+
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+/*
+// CCCL_FPMP_IMPLICIT_CONSTANTS (see fpmp_common.h): the implicit double -> fp32mp2
+// constructors accept constants only. Where consteval exists they are consteval, except
+// under nvcc before 13.5, NVRTC before 13.3 and with MSVC. nvcc 12.9 to 13.4 evaluate a
+// consteval constructor inside an unevaluated operand. is_convertible_v<double, fp32mp2>
+// then fails to compile where the trait is not a compiler builtin, which is under a host
+// GCC before 14, and so does a decltype of a call that converts a double, under any host.
+// Under nvcc 13.5, MSVC 14.44 rejects the constructor in fp32mp2 x = 0.1; as not
+// a constant expression. Elsewhere they are force-inlined constexpr constructors that pass
+// their argument through __fpmp2_constant_double, which calls a function declared with the
+// error attribute unless __builtin_constant_p holds. For a constant, optimization removes
+// the call with its branch, so the check runs only in optimized GCC or Clang host code.
+// _CCCL_FPMP_HAS_CONSTEVAL_CTOR() tells the tests which of the two they get.
+*/
+#  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L && !_CCCL_CUDA_COMPILER(NVCC, <, 13, 5) \
+    && !_CCCL_CUDA_COMPILER(NVRTC, <, 13, 3) && !_CCCL_COMPILER(MSVC)
+#    define _CCCL_FPMP_CONSTANT_CTOR        consteval
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 1
+#  else // ^^^ consteval ^^^ / vvv no consteval vvv
+#    define _CCCL_FPMP_CONSTANT_CTOR        _CCCL_FORCEINLINE constexpr
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 0
+#    if defined(__OPTIMIZE__) && _CCCL_HOST_COMPILATION() && (_CCCL_COMPILER(GCC) || _CCCL_COMPILER(CLANG)) \
+      && _CCCL_HAS_ATTRIBUTE(__error__) && defined(_CCCL_BUILTIN_CONSTANT_P)
+#      define _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+_CCCL_HOST_DEVICE_API void __fpmp2_implicit_conversion_of_run_time_double() noexcept
+  __attribute__((__error__("implicit conversion of a run-time double to fp32mp2: write the cast, fp32mp2(d)")));
+#    endif // diagnosable
+#  endif // ^^^ no consteval ^^^
+
+// Returns __d. Without consteval, reports a __d the compiler does not know where it can.
+// Constant evaluation is skipped: there the value is known by definition, and
+// __builtin_constant_p is not required to say so about a function parameter. A compiler
+// that cannot tell constant evaluation apart skips the check altogether.
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr double __fpmp2_constant_double(double __d) noexcept
+{
+#  ifdef _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    if (!_CCCL_BUILTIN_CONSTANT_P(__d))
+    {
+      ::cuda::__fpmp2_implicit_conversion_of_run_time_double();
+    }
+  }
+#  endif // _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  return __d;
+}
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
 // Significand bits of one limb, counting the implicit leading bit.
 template <typename _Fp>
@@ -1072,7 +1124,8 @@ _CCCL_HOST_DEVICE_API inline double __fpmp_ll2fp_rz<double>(int64_t __x) noexcep
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ll2double_rz(__x);), ({
                       double __d          = static_cast<double>(__x);
                       long double __exact = static_cast<long double>(__x);
-                      if ((__x > 0 && __d > __exact) || (__x < 0 && __d < __exact))
+                      if ((__x > 0 && static_cast<long double>(__d) > __exact)
+                          || (__x < 0 && static_cast<long double>(__d) < __exact))
                       {
                         __d = ::nextafter(__d, 0.0);
                       }
@@ -1085,7 +1138,7 @@ _CCCL_HOST_DEVICE_API inline double __fpmp_ull2fp_rz<double>(uint64_t __x) noexc
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ull2double_rz(__x);), ({
                       double __d          = static_cast<double>(__x);
                       long double __exact = static_cast<long double>(__x);
-                      if (__d > __exact)
+                      if (static_cast<long double>(__d) > __exact)
                       {
                         __d = ::nextafter(__d, 0.0);
                       }
@@ -1193,6 +1246,9 @@ __fpmp_fast_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_l
 
 // Add 2 floats, returning the answer exactly in 'hi' and 'lo' parts.
 // This makes no assumptions on the magnitudes of |x| and |y|.
+// At the very top of the range an intermediate can overflow where the sum does not: 'a_prime',
+// which is within half an ulp of 'x', and only for an 'x' that is the largest finite number
+// in magnitude. 'lo' is then not finite beside a finite 'hi'.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) noexcept
@@ -1204,6 +1260,105 @@ __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) no
   _FpType __delta_b = ::cuda::__fpmp_sub_rn(__y, __b_prime);
   *__res_lo         = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
   return __res_hi;
+}
+
+// Add 'x' and 'm' * 'y', returning the answer exactly in 'hi' and 'lo' parts: the 2Sum above
+// with the multiplier folded into its two fmas, so that 'm' * 'y' is never formed.
+// Assumes 'm' * 'y' is exact, as it is for a multiplier of 0, +-1 or any other power of two.
+// With 'm' == 1 the result is that of the function above, and with 'm' == 0 it is ('x', 0).
+// As there, an intermediate can overflow where the sum does not: here 'b_prime', which is
+// within half an ulp of 'm' * 'y', and only where that product is the largest finite number
+// in magnitude.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_two_sum_scaled(const _FpType __x, const _FpType __y, const _FpType __m, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi  = ::cuda::__fpmp_fma_rn(__y, __m, __x);
+  const _FpType __b_prime = ::cuda::__fpmp_sub_rn(__res_hi, __x);
+  const _FpType __a_prime = ::cuda::__fpmp_sub_rn(__res_hi, __b_prime);
+  const _FpType __delta_a = ::cuda::__fpmp_sub_rn(__x, __a_prime);
+  const _FpType __delta_b = ::cuda::__fpmp_fma_rn(__y, __m, -__b_prime);
+  *__res_lo               = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
+  return __res_hi;
+}
+
+// Add 'x' * 'y' to 's': the fast 2Sum above with the product folded into its two fmas, 3
+// operations where the 2Mult and the fast 2Sum it replaces take 5. 'hi' is the sum rounded
+// once, and 'lo' its rounding error, rounded once in turn: the error of an fma can need two
+// floats, so 'lo' is exact only where it fits one.
+// Assumes 'hi' - 's' is exact. It is for 's' == 0 and wherever 'hi' is within a factor of two
+// of 's', which a product of at most half the magnitude of 's' ensures.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_fast_two_fma(const _FpType __x, const _FpType __y, const _FpType __s, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  const _FpType __diff   = ::cuda::__fpmp_sub_rn(__res_hi, __s);
+  *__res_lo              = ::cuda::__fpmp_fma_rn(__x, __y, -__diff);
+  return __res_hi;
+}
+
+/*
+// The assumptions of the three transformations above that have one, as predicates for the
+// assertions of their public counterparts in <cuda/__fp/fpmp.h>. The kernels of this library
+// call the transformations where the assumption is known to hold and do not test it.
+//
+// Operands that are not all finite pass: the result is then not finite either, whichever
+// algorithm computes it.
+*/
+// 'x' is zero, or its exponent is not below that of 'y'. The exponents compare as the biased
+// exponent fields do, once a subnormal number is given the exponent of the smallest normal
+// one, whose ulp it shares.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_sum_precondition(const _FpType __x, const _FpType __y) noexcept
+{
+  if (!::cuda::std::isfinite(__x) || !::cuda::std::isfinite(__y) || __x == _FpType{0})
+  {
+    return true;
+  }
+  const int __y_exp = ::cuda::std::__fp_get_exp_biased(__y);
+  return __y_exp <= 1 || ::cuda::std::__fp_get_exp_biased(__x) >= __y_exp;
+}
+
+// 'm' * 'y' is exact: their 2Mult leaves no residual. A product that overflows leaves an
+// infinite one. One that underflows can lose its last bits unseen.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_exact_product_precondition(const _FpType __y, const _FpType __m) noexcept
+{
+  if (!::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_mult_fma(__y, __m, &__residual);
+  return __residual == _FpType{0};
+}
+
+// The same for the product folded into 'x' + 'm' * 'y'.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+{
+  return !::cuda::std::isfinite(__x) || ::cuda::__fpmp_exact_product_precondition(__y, __m);
+}
+
+// 'hi' - 's' is exact, 'hi' being 'x' * 'y' + 's' rounded: the 2Sum of 'hi' and -'s' leaves
+// no residual. This is the whole of the assumption, not a sufficient part of it: 'lo' is the
+// error of the fma plus that residual, rounded.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_fma_precondition(const _FpType __x, const _FpType __y, const _FpType __s) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  if (!::cuda::std::isfinite(__s) || !::cuda::std::isfinite(__res_hi))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_sum(__res_hi, -__s, &__residual);
+  return __residual == _FpType{0};
 }
 
 // double -> (hi, lo) conversions (plain versions)
