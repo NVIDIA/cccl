@@ -117,7 +117,7 @@ even_split_boundary(WorkT total_work, int partitions, int partition)
   const WorkT remainder             = total_work % static_cast<WorkT>(partitions);
   const WorkT offset                = static_cast<WorkT>(partition);
   const auto remainder_contribution = (static_cast<::cuda::std::int64_t>(remainder) * partition) / partitions;
-  return quotient * offset + static_cast<WorkT>(remainder_contribution);
+  return (quotient * offset) + static_cast<WorkT>(remainder_contribution);
 }
 
 template <typename OffsetIteratorT, typename OffsetT, typename ValueT>

@@ -710,16 +710,17 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
 
   const auto dispatch_blocks = [&] {
     using fallback_output_begin_t = decltype(_CUB::detail::segmented_scan::output_begin_offsets(segments));
-    return dispatch<EnforceInclusive,
-                    InputIteratorT,
-                    OutputIteratorT,
-                    BeginOffsetIteratorT,
-                    EndOffsetIteratorT,
-                    fallback_output_begin_t,
-                    ScanOpT,
-                    InitValueT,
-                    AccumT,
-                    OffsetT>(
+    return _CUB::detail::segmented_scan::dispatch<
+      EnforceInclusive,
+      InputIteratorT,
+      OutputIteratorT,
+      BeginOffsetIteratorT,
+      EndOffsetIteratorT,
+      fallback_output_begin_t,
+      ScanOpT,
+      InitValueT,
+      AccumT,
+      OffsetT>(
       d_temp_storage,
       temp_storage_bytes,
       d_in,
@@ -899,10 +900,10 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_load_balanced(
   };
 
   // A supplied total that the work type of kernel_source cannot hold takes the 64-bit work of wide_kernel_source.
-  using work_t = typename KernelSource::work_t;
-  if constexpr (has_num_items && !::cuda::std::is_same_v<work_t, typename WideKernelSource::work_t>)
+  using kernel_work_t = typename KernelSource::work_t;
+  if constexpr (has_num_items && !::cuda::std::is_same_v<kernel_work_t, typename WideKernelSource::work_t>)
   {
-    if (::cuda::std::cmp_greater(num_items, (::cuda::std::numeric_limits<work_t>::max)()))
+    if (::cuda::std::cmp_greater(num_items, (::cuda::std::numeric_limits<kernel_work_t>::max)()))
     {
       return dispatch_balanced(wide_kernel_source);
     }
