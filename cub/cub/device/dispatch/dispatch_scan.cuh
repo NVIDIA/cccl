@@ -1410,25 +1410,42 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
     return error;
   }
 
-  auto scan_kernel                 = kernel_source.ScanKernel();
-  [[maybe_unused]] auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const. eval.
-  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
-    lookahead_policy,
-    1,
-    static_cast<int>(kernel_src.InputSize()),
-    static_cast<int>(kernel_src.InputAlign()),
-    static_cast<int>(kernel_src.OutputAlign()),
-    static_cast<int>(kernel_src.AccumSize()),
-    static_cast<int>(kernel_src.AccumAlign()));
-#  ifdef CUB_DEFINE_RUNTIME_POLICIES
-  _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
-               "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
-#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
+  // Maximize the number of stages that we can fit inside the shared memory, up to the number of stages to have an even
+  // workload across all SMs (improves small problem sizes), assuming 1 CTA per SM. +1 since it tends to improve
+  // performance.
+  // TODO(bgruber): make the +1 a tuning parameter
+  const int max_stages_for_even_workload =
+    static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(sm_count * lookahead_policy.tile_size())) + 1);
+  int num_stages = 0;
+  int smem_size  = 0;
+  while (num_stages <= max_stages_for_even_workload)
+  {
+    const int next_smem_size = _CUB::detail::scan::smem_for_stages(
+      lookahead_policy,
+      num_stages + 1,
+      static_cast<int>(kernel_source.InputSize()),
+      static_cast<int>(kernel_source.InputAlign()),
+      static_cast<int>(kernel_source.OutputAlign()),
+      static_cast<int>(kernel_source.AccumSize()),
+      static_cast<int>(kernel_source.AccumAlign()));
+    if (next_smem_size > max_dynamic_smem_size)
+    {
+      // This number of stages failed, so stay at the current settings
+      break;
+    }
+
+    smem_size = next_smem_size;
+    ++num_stages;
+  }
+
   // The scan kernel asserts at compile time that a single stage fits into the shared memory of the target architecture.
   // But we only know at runtime how much the device really provides, so we always compile a simple and slow fallback
   // next to the lookahead scan.
-  if (smem_size_1_stage > max_dynamic_smem_size)
+  if (num_stages == 0)
   {
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
+    return CubDebug(cudaErrorInvalidConfiguration); // there is no fallback for runtime policies
+#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
     return _CUB::detail::scan::invoke_fallback(
       d_temp_storage,
       temp_storage_bytes,
@@ -1442,8 +1459,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
       sm_count,
       kernel_source,
       launcher_factory);
-  }
 #  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
+  }
 
   const int num_tiles =
     static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(lookahead_policy.tile_size())));
@@ -1466,38 +1483,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   ::cuda::std::uint32_t* d_atomic_counter = static_cast<::cuda::std::uint32_t*>(allocations[1]);
   const int scan_grid_dim                 = atomic_scheduling ? (::cuda::std::min) (sm_count, num_tiles) : num_tiles;
 
-  int num_stages = 1;
-  int smem_size  = smem_size_1_stage;
-
-  // When launched from the host, maximize the number of stages that we can fit inside the shared memory.
+  auto scan_kernel = kernel_source.ScanKernel();
   NV_IF_TARGET(
     NV_IS_HOST, ({
-      // number of stages to have an even workload across all SMs (improves small problem sizes), assuming
-      // 1 CTA per SM +1 since it tends to improve performance
-      // TODO(bgruber): make the +1 a tuning parameter
-      const int max_stages_for_even_workload = static_cast<int>(
-        ::cuda::ceil_div(num_items, static_cast<OffsetT>(sm_count * lookahead_policy.tile_size())) + 1);
-
-      while (num_stages <= max_stages_for_even_workload)
-      {
-        const int next_smem_size = _CUB::detail::scan::smem_for_stages(
-          lookahead_policy,
-          num_stages + 1,
-          static_cast<int>(kernel_source.InputSize()),
-          static_cast<int>(kernel_source.InputAlign()),
-          static_cast<int>(kernel_source.OutputAlign()),
-          static_cast<int>(kernel_source.AccumSize()),
-          static_cast<int>(kernel_source.AccumAlign()));
-        if (next_smem_size > max_dynamic_smem_size)
-        {
-          // This number of stages failed, so stay at the current settings
-          break;
-        }
-
-        smem_size = next_smem_size;
-        ++num_stages;
-      }
-
       // Set scan kernel's max shared memory limit to the max smem value. We might not use all of it, but it prevents
       // multiple kernels from overwriting the max shared memory limit by different values.
       //
