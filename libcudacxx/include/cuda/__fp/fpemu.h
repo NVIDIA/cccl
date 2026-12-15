@@ -889,21 +889,6 @@ inline constexpr bool __is_fpemu_v<fpemu<_FpType, _Acc>> = true;
 template <class _FpType, fpemu_accuracy _Acc>
 inline constexpr bool __is_fpemu_v<fpemu_unpacked<_FpType, _Acc>> = true;
 
-// __is_fpemu_double_v / __is_fpemu_unpacked_double_v detect the packed / unpacked
-// binary64 emulation types specifically. The integer and float -> fpemu free functions
-// (__int2double, __float2double, ...) have no fpemu argument to dispatch on, so they
-// take the result type as an explicit template argument and use these to select the
-// packed or the unpacked implementation.
-template <class _Tp>
-inline constexpr bool __is_fpemu_double_v = false;
-template <fpemu_accuracy _Acc>
-inline constexpr bool __is_fpemu_double_v<fpemu<double, _Acc>> = true;
-
-template <class _Tp>
-inline constexpr bool __is_fpemu_unpacked_double_v = false;
-template <fpemu_accuracy _Acc>
-inline constexpr bool __is_fpemu_unpacked_double_v<fpemu_unpacked<double, _Acc>> = true;
-
 template <class... _Ts>
 inline constexpr bool __fpemu_mixed_v = (__is_fpemu_v<_Ts> || ...) && (::cuda::std::is_arithmetic_v<_Ts> || ...);
 

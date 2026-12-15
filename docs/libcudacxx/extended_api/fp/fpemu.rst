@@ -104,9 +104,11 @@ Selected per type, and available for both representations — ``fp64emu_high``, 
      - Full IEEE-754
 
 At ``low``, ``+``, ``-`` and ``*`` cut each operand to its top 24 significand bits before computing,
-so about 29 of the 53 bits are given up and the result carries roughly ``float`` precision. A
-product can be off by up to about 2\ :sup:`31` ulp (a relative error of about 2\ :sup:`-22`), and a
-sum or difference has no bound on its relative error when the operands cancel.
+so about 29 of the 53 bits are given up and the result carries roughly ``float`` precision. Over
+random normal-range operands the largest error seen for ``*`` was about 2\ :sup:`30.7` ulp (a
+relative error of about 2\ :sup:`-22`). That is an observed maximum, not a guarantee, and it does not
+hold near the top of the exponent range, where a product just below the overflow threshold can round
+up to infinity. A sum or difference has no bound on its relative error when the operands cancel.
 
 The default is the IEEE-correct level, so the type is safe to reach for without knowing this table;
 the lower levels are opt-in. This is the opposite of the ``fpmp`` convention, where the default is
