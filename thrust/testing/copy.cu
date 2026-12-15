@@ -20,7 +20,7 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/tuple>
 
-#include <algorithm>
+#include <algorithm> // IWYU pragma: keep
 #include <array>
 #include <cstddef>
 #include <iterator>

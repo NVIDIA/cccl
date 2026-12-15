@@ -7,7 +7,8 @@
 
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
-#include <nvbench_helper.cuh>
+
+#include <nvbench/nvbench.cuh>
 
 template <int BlockSize, int Rounds>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_segmented_logical_kernel(int segment_size)

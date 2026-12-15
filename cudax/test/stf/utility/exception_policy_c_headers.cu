@@ -26,7 +26,6 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <cstdlib>
-#include <exception>
 
 using namespace cuda::experimental::stf;
 

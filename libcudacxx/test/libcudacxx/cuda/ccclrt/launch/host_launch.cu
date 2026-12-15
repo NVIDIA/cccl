@@ -8,10 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 #include <cuda/__launch/host_launch.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/__stream/stream.h>
 #include <cuda/atomic>
 #include <cuda/devices>
-#include <cuda/memory>
+#include <cuda/std/functional>
 
 #include <string>
 

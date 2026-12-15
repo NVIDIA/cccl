@@ -32,4 +32,4 @@ using value_types = nvbench::type_list<
   cuda::std::complex<double>>;
 
 using op_t = ::cuda::std::plus<>;
-#include "base.cuh"
+#include "base.cuh" // IWYU pragma: keep

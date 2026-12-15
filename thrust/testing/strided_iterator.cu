@@ -8,7 +8,7 @@ _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_GCC("-Warray-bounds")
 #endif // _CCCL_COMPILER(GCC, >=, 10) && _CCCL_COMPILER(GCC, <, 12)
 
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/fill.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/strided_iterator.h>
@@ -16,7 +16,7 @@ _CCCL_DIAG_SUPPRESS_GCC("-Warray-bounds")
 #include <cuda/std/array>
 #include <cuda/std/utility>
 
-#include <algorithm>
+#include <algorithm> // IWYU pragma: keep
 #include <numeric>
 
 #include <unittest/unittest.h>

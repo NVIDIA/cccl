@@ -5,8 +5,8 @@
 #include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 
-#include <thrust/detail/preprocessor.h>
-#include <thrust/device_vector.h>
+#include <thrust/detail/preprocessor.h> // IWYU pragma: keep
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/devices>

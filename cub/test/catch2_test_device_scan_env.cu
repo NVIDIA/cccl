@@ -10,15 +10,15 @@ struct stream_registry_factory_t;
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
-#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/future_value.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
@@ -26,27 +26,27 @@ struct stream_registry_factory_t;
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/memory.h>
 
-#include <cuda/__functional/call_or.h>
-#include <cuda/argument>
+#include <cuda/__functional/call_or.h> // IWYU pragma: keep
+#include <cuda/argument> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScan, device_scan_exclusive);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSum, device_scan_exclusive_sum);
