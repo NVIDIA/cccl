@@ -23,6 +23,7 @@
 #include <thrust/system/tbb/detail/execution_policy.h>
 
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__utility/move.h>
 
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_reduce.h>
@@ -81,7 +82,7 @@ struct body
     {
       // first time body has been invoked
       first_call = false;
-      sum        = temp;
+      sum        = ::cuda::std::move(temp);
     }
     else
     {

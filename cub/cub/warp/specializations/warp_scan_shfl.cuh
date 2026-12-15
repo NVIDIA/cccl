@@ -41,6 +41,7 @@
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_unsigned.h>
+#include <cuda/std/__utility/move.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -379,7 +380,7 @@ struct WarpScanShfl
     Tp output = scan_op(temp, input);
     if (static_cast<int>(lane_id) < first_lane + offset)
     {
-      output = input;
+      output = ::cuda::std::move(input);
     }
 
     return output;
