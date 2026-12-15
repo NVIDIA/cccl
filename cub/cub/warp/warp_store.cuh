@@ -17,9 +17,9 @@
 #endif // no system header
 
 #include <cub/block/block_store.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_exchange.cuh>
 #include <cub/warp/warp_utils.cuh>

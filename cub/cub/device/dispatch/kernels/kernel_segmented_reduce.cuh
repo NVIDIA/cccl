@@ -44,6 +44,17 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void NormalizeReductionOutput(
   val.key -= base_offset;
 }
 
+// TODO(bgruber): remove this overload together with the deprecated cub::ArgIndexInputIterator
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+/// Normalize input iterator to segment offset (specialized for the deprecated public arg-index iterator)
+template <typename KeyValuePairT, typename OffsetT, typename WrappedIteratorT, typename OutputValueT>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void NormalizeReductionOutput(
+  KeyValuePairT& val, OffsetT base_offset, _CUB::ArgIndexInputIterator<WrappedIteratorT, OffsetT, OutputValueT> /*itr*/)
+{
+  val.key -= base_offset;
+}
+_CCCL_SUPPRESS_DEPRECATED_POP
+
 /// Reduces the segments of a small or medium segment agent, one segment per logical warp
 template <typename AgentWarpReduceT,
           int ThreadsPerWarp,

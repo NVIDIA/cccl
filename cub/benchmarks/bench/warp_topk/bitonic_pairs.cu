@@ -7,9 +7,8 @@
 
 #include <cstdint>
 
-#include <nvbench_helper.cuh>
-
 #include "../bitonic_sort/bitonic_common.cuh"
+#include <nvbench/nvbench.cuh>
 
 using modes        = nvbench::enum_type_list<BenchMode::Latency, BenchMode::Throughput>;
 using key_types    = nvbench::type_list<std::int16_t, float>;
