@@ -16,6 +16,7 @@ import subprocess
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -182,6 +183,8 @@ def _run_layout(
         (1, "block", "striped_to_blocked", np.int64),
         (4, "warp", "blocked_to_striped", np.uint64),
         (1, "logical", "striped_to_blocked", np.float32),
+        (4, "warp", "blocked_to_striped", np.float16),
+        (1, "block", "striped_to_blocked", ml_dtypes.bfloat16),
         (4, "block", "blocked_to_striped", np.float64),
     },
 )
@@ -375,6 +378,8 @@ def _run_scatter(
         ("scatter_to_striped_guarded", np.int64),
         ("scatter_to_striped_flagged", np.uint64),
         ("scatter_to_blocked", np.float32),
+        ("scatter_to_blocked", np.float16),
+        ("scatter_to_striped", ml_dtypes.bfloat16),
         ("scatter_to_striped", np.float64),
     },
 )
