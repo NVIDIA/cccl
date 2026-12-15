@@ -1222,9 +1222,8 @@ public:
   template <typename RandomAccessIterator>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread])
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT)
     {
-      // Single-item threads have identical blocked and striped layouts, skipping SMEM transpose.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED)
@@ -1277,21 +1276,21 @@ public:
         }
       }
     }
-    else if constexpr (ItemsPerThread == 1
-                       && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
-    {
-      // Preserve placement-construction semantics of LoadDirectWarpStriped when ItemsPerThread == 1.
-      _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items);
-    }
     else if constexpr (Algorithm == BLOCK_LOAD_TRANSPOSE)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items);
-      block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      }
     }
     else if constexpr (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED)
     {
       _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items);
-      block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      }
     }
   }
 
@@ -1348,31 +1347,29 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], int block_items_end)
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE
-                  || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE)
     {
-      // Single-item transpose shares the direct blocked layout and skips SMEM exchange.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED || Algorithm == BLOCK_LOAD_STRIPED_VECTORIZED)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end);
     }
-    else if constexpr (ItemsPerThread == 1
-                       && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
-    {
-      // Preserve placement-construction semantics of LoadDirectWarpStriped when ItemsPerThread == 1.
-      _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items, block_items_end);
-    }
     else if constexpr (Algorithm == BLOCK_LOAD_TRANSPOSE)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end);
-      block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      }
     }
     else if constexpr (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED)
     {
       _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items, block_items_end);
-      block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      }
     }
   }
 
@@ -1432,31 +1429,29 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Load(RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], int block_items_end, DefaultT oob_default)
   {
-    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE
-                  || (ItemsPerThread == 1 && Algorithm == BLOCK_LOAD_TRANSPOSE))
+    if constexpr (Algorithm == BLOCK_LOAD_DIRECT || Algorithm == BLOCK_LOAD_VECTORIZE)
     {
-      // Single-item transpose shares the direct blocked layout and skips SMEM exchange.
       _CUB::LoadDirectBlocked(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
     }
     else if constexpr (Algorithm == BLOCK_LOAD_STRIPED || Algorithm == BLOCK_LOAD_STRIPED_VECTORIZED)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
     }
-    else if constexpr (ItemsPerThread == 1
-                       && (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED))
-    {
-      // Preserve placement-construction semantics of LoadDirectWarpStriped when ItemsPerThread == 1.
-      _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
-    }
     else if constexpr (Algorithm == BLOCK_LOAD_TRANSPOSE)
     {
       _CUB::LoadDirectStriped<ThreadsPerBlock>(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
-      block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).StripedToBlocked(dst_items, dst_items);
+      }
     }
     else if constexpr (Algorithm == BLOCK_LOAD_WARP_TRANSPOSE || Algorithm == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED)
     {
       _CUB::LoadDirectWarpStriped(linear_tid, block_src_it, dst_items, block_items_end, oob_default);
-      block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      if constexpr (ItemsPerThread > 1)
+      {
+        block_exchange(temp_storage).WarpStripedToBlocked(dst_items, dst_items);
+      }
     }
   }
 

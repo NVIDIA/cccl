@@ -212,10 +212,9 @@ struct AgentSelectIf
   // ordering for potentially in-place selection.
   static constexpr bool loads_via_smem =
     (AgentSelectIfPolicyT::ITEMS_PER_THREAD > 1)
-    && !(AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_DIRECT
-         || AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED
-         || AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_VECTORIZE
-         || AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED_VECTORIZED);
+    && (AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_TRANSPOSE
+        || AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_WARP_TRANSPOSE
+        || AgentSelectIfPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED);
 
   // If this may be an *in-place* stream compaction, we need to ensure that all of a tile's items have been loaded
   // before signalling a subsequent thread block's partial or inclusive state, hence we need a store release when
