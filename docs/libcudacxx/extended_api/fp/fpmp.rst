@@ -405,15 +405,15 @@ run-time ``double`` is rejected depends on the dialect:
   (``__cpp_consteval``), so the conversion is a compile error wherever it is written, in host and
   in device code. A ``const double`` that is not ``constexpr`` is not a constant expression and is
   rejected as well. The conversion is always evaluated by the compiler, so its value is that of the
-  cast in a constant expression, described above. nvcc 13.4 rejects a run-time ``double`` passed
-  as a function argument too, but its message points at an unrelated line of a CCCL header. In an
-  initialization or a ``return`` statement it names the statement. nvcc and NVRTC before CUDA
-  13.3 do not get the ``consteval`` constructor: nvcc 12.9 to 13.2 evaluate it inside an
-  unevaluated operand, so ``cuda::std::is_convertible_v<double, fp32mp2>`` would not compile.
+  cast in a constant expression, described above. nvcc before CUDA 13.5 and NVRTC before CUDA
+  13.3 do not get the ``consteval`` constructor: nvcc 12.9 to 13.4 evaluate it inside an
+  unevaluated operand, so ``cuda::std::is_convertible_v<double, fp32mp2>`` would not compile
+  under a host GCC before 14, nor would a ``decltype`` of a call that converts a ``double``.
   MSVC does not get it either: under nvcc 13.5, MSVC 14.44 rejects ``fp32mp2 x = 0.1;`` as not a
   constant expression.
-- C++17, a C++20 compiler without ``consteval``, nvcc or NVRTC before CUDA 13.3, and MSVC cannot
-  tell a constant from a run-time value in a conversion. GCC and Clang report a run-time ``double`` in optimized host code, which under
+- C++17, a C++20 compiler without ``consteval``, nvcc before CUDA 13.5, NVRTC before CUDA 13.3,
+  and MSVC cannot tell a constant from a run-time value in a conversion. GCC and Clang report a
+  run-time ``double`` in optimized host code, which under
   nvcc includes ``__host__ __device__`` functions when the host pass is optimized (``-O1`` and
   up). An unoptimized build, a function compiled for the device only, and any other compiler
   accept the conversion silently. The check asks whether the optimizer knows the value, which is
