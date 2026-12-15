@@ -847,7 +847,7 @@ C2H_TEST("SegmentedReduce works with large num_segments", "[segmented_reduce]")
   // first define constant iterator:
   //   iterators.ConstantIterator(np.int8(1))
 
-  auto input_const_it        = make_constant_iterator<DataT>(std::string{data_ty_name});
+  auto input_const_it        = make_constant_iterator<DataT>(data_ty_name);
   input_const_it.state.value = DataT(1);
 
   // Build counting iterator:   iterators.CountingIterator(np.int64(-1))
