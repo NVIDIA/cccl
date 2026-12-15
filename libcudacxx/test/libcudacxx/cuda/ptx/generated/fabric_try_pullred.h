@@ -268,7 +268,8 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
 #endif // __cccl_ptx_isa >= 940
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -284,9 +285,11 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -302,9 +305,11 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -320,9 +325,11 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -338,7 +345,8 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
@@ -376,7 +384,8 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
 #endif // __cccl_ptx_isa >= 940
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -392,9 +401,11 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 940
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
     NV_PROVIDES_SM_100,
     (
@@ -410,7 +421,8 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t,
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
-#endif // __cccl_ptx_isa >= 940
+#  endif // __cccl_ptx_isa >= 940
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
 #if __cccl_ptx_isa >= 940
   NV_IF_TARGET(
@@ -430,7 +442,8 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred));));
 #endif // __cccl_ptx_isa >= 940
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVFP16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100a,
     (
@@ -617,9 +630,11 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred_acc_f32));));
 
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if __cccl_ptx_isa >= 930
+#if _LIBCUDACXX_HAS_NVBF16()
+#  if __cccl_ptx_isa >= 930
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100a,
     (
@@ -806,5 +821,6 @@ __global__ void test_fabric_try_pullred(void** fn_ptr)
                                cuda::std::uint32_t,
                                cuda::std::uint64_t*)>(cuda::ptx::fabric_try_pullred_acc_f32));));
 
-#endif // __cccl_ptx_isa >= 930
+#  endif // __cccl_ptx_isa >= 930
+#endif // _LIBCUDACXX_HAS_NVBF16()
 }
