@@ -35,9 +35,6 @@ struct benchmark_op_t
   }
 };
 
-// Enough rounds for the kernel to run far longer than the resolution of the GPU timer
-inline constexpr int rounds = 1 << 14;
-
 template <int BlockSize, int Rounds, typename Action, typename T>
 __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
 {
@@ -53,12 +50,43 @@ __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_ker
   sink(data);
 }
 
-// Launches the kernel at full occupancy, so the warps of an SM compete for its resources
-template <typename T>
-_CCCL_HOST_API void launch_throughput(nvbench::state& state, const benchmark_op_t action)
+// A single warp finishes the Rounds reductions of the kernel above within a few ticks of the GPU timer, so this kernel
+// repeats them. The reductions are unrolled, so no loop overhead delays them, and the repetitions are a loop of their
+// own, because raising Rounds increases the compile time.
+template <int Rounds, int Repetitions, typename Action, typename T>
+__launch_bounds__(32) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_latency_kernel(const Action action)
 {
-  constexpr int block_size = 256;
-  const auto& kernel       = warp_reduce_kernel<block_size, rounds, benchmark_op_t, T>;
+  __shared__ typename cub::WarpReduce<T>::TempStorage temp_storage;
+
+  T data = generate_per_thread_data<T>();
+#pragma unroll 1
+  for (int repetition = 0; repetition < Repetitions; ++repetition)
+  {
+#pragma unroll
+    for (int i = 0; i < Rounds; ++i)
+    {
+      data = action(temp_storage, data);
+    }
+  }
+  sink(data);
+}
+
+[[nodiscard]] _CCCL_HOST_API inline benchmark_op_t make_action([[maybe_unused]] nvbench::state& state)
+{
+#if PARTIAL_REDUCE()
+  return benchmark_op_t{static_cast<int>(state.get_int64("ValidItems"))};
+#else // PARTIAL_REDUCE()
+  return benchmark_op_t{};
+#endif // PARTIAL_REDUCE()
+}
+
+template <typename T>
+_CCCL_HOST_API void warp_reduce(nvbench::state& state, nvbench::type_list<T>)
+{
+  constexpr int block_size    = 256;
+  constexpr int unroll_factor = 128; // compromise between compile time and noise
+  const auto& kernel          = warp_reduce_kernel<block_size, unroll_factor, benchmark_op_t, T>;
+  const auto action           = make_action(state);
   const int num_SMs     = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   int max_blocks_per_SM = 0;
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, block_size, 0));
@@ -68,40 +96,33 @@ _CCCL_HOST_API void launch_throughput(nvbench::state& state, const benchmark_op_
   });
 }
 
-// Launches a single warp per SM, so the time is determined by the dependency chain of one reduction
+// Launches a single warp per SM, so the warps do not compete for the resources of an SM and the time is determined by
+// the dependency chain of the reductions
 template <typename T>
-_CCCL_HOST_API void launch_latency(nvbench::state& state, const benchmark_op_t action)
+_CCCL_HOST_API void warp_reduce_latency(nvbench::state& state, nvbench::type_list<T>)
 {
-  constexpr int block_size = 32;
-  const auto& kernel       = warp_reduce_kernel<block_size, rounds, benchmark_op_t, T>;
+  constexpr int block_size    = 32;
+  constexpr int unroll_factor = 128; // same as the base benchmark
+  constexpr int repetitions   = 64;
+  const auto& kernel          = warp_reduce_latency_kernel<unroll_factor, repetitions, benchmark_op_t, T>;
+  const auto action           = make_action(state);
   const int num_SMs = state.get_device().value().get_number_of_sms(); // NOLINT(bugprone-unchecked-optional-access)
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
     kernel<<<num_SMs, block_size, 0, launch.get_stream()>>>(action);
   });
 }
 
-template <typename T>
-_CCCL_HOST_API void warp_reduce(nvbench::state& state, nvbench::type_list<T>)
-{
-#if PARTIAL_REDUCE()
-  const benchmark_op_t action{static_cast<int>(state.get_int64("ValidItems"))};
-#else // PARTIAL_REDUCE()
-  const benchmark_op_t action{};
-#endif // PARTIAL_REDUCE()
-  if (state.get_string("Mode") == "throughput")
-  {
-    launch_throughput<T>(state, action);
-  }
-  else
-  {
-    launch_latency<T>(state, action);
-  }
-}
-
 NVBENCH_BENCH_TYPES(warp_reduce, NVBENCH_TYPE_AXES(value_types))
   .set_name("base")
   .set_type_axes_names({"T{ct}"})
-  .add_string_axis("Mode", {"throughput", "latency"})
+#if PARTIAL_REDUCE()
+  .add_int64_axis("ValidItems", {1, 16, 31, 32})
+#endif // PARTIAL_REDUCE()
+  ;
+
+NVBENCH_BENCH_TYPES(warp_reduce_latency, NVBENCH_TYPE_AXES(value_types))
+  .set_name("latency")
+  .set_type_axes_names({"T{ct}"})
 #if PARTIAL_REDUCE()
   .add_int64_axis("ValidItems", {1, 16, 31, 32})
 #endif // PARTIAL_REDUCE()
