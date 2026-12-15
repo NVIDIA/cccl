@@ -8,12 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <thrust/memory.h>
+
 #include <cuda/atomic>
 #include <cuda/barrier>
 #include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/launch>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>

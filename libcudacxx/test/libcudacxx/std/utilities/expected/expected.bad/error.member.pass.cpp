@@ -20,6 +20,8 @@
 #include <cuda/std/expected>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if TEST_HAS_EXCEPTIONS()

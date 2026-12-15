@@ -7,9 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
-#include <thrust/type_traits/is_contiguous_iterator.h>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,15 +18,19 @@
 #endif // no system header
 
 #include <cub/block/block_exchange.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/cub_vector.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/unit_word.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
+
+#include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>

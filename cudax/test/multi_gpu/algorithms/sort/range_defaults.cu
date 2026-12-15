@@ -13,6 +13,7 @@
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/sort>
 

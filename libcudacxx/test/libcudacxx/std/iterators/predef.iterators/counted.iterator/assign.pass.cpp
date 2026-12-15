@@ -12,6 +12,7 @@
 //   requires assignable_from<I&, const I2&>
 //     constexpr counted_iterator& operator=(const counted_iterator<I2>& x);
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

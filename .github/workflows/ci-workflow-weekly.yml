@@ -59,7 +59,7 @@ jobs:
       actions: read
       checks: read
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: linux-amd64-cpu4
     timeout-minutes: 30
     outputs:
       slack_thread: ${{ steps.render-slack.outputs.content }}

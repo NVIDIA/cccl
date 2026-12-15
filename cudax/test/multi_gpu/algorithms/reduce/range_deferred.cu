@@ -15,9 +15,11 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/std/ranges>
+#include <cuda/std/span>
+#include <cuda/stream>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/reduce>
 
 #include <algorithm>

@@ -12,10 +12,16 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <cuda/devices>
+#include <cuda/std/functional>
+#include <cuda/stream>
+
 #include <cuda/experimental/container.cuh>
+#include <cuda/experimental/execution.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
 
+#include <cstdlib>
 #include <iostream>
 
 namespace cudax = cuda::experimental;

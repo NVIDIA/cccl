@@ -103,8 +103,8 @@ def _run_sequence():
 
 def test_plain_and_cooperative_compiles_share_one_process(tmp_path):
     if sys.platform != "win32":
-        if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 4):
-            pytest.skip("The Windows device linker requires nvJitLink 13.4+")
+        if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 5):
+            pytest.skip("The Windows device linker requires nvJitLink 13.5+")
 
     # Start before CuTe initializes its singleton and reads the cache settings.
     env = os.environ.copy()

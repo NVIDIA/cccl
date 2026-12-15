@@ -19,6 +19,19 @@ scalar = Int32(1)
 values = coop.ThreadData(items_per_thread=2, dtype=np.int32)
 
 
+class _ReadOnlyKeys:
+    """Expose readable items without being a payload, which is rejected."""
+
+    items_per_thread: int = 2
+    dtype: object | None = np.int32
+
+    def __len__(self) -> int:
+        return self.items_per_thread
+
+    def __getitem__(self, index: int, /) -> np.int32:
+        return np.int32(index)
+
+
 def callback(left: Int32, right: Int32) -> Int32:
     """Supply a callable for rejected operators, comparators, and prefixes."""
 
@@ -73,4 +86,8 @@ coop.merge_sort_keys(
 )
 coop.merge_sort_keys(  # expected-error: [call-overload]
     block, values, valid_items=Float32(3), oob_default=1000
+)
+coop.merge_sort_keys(warp, _ReadOnlyKeys())  # expected-error: [call-overload]
+coop.merge_sort_pairs(  # expected-error: [call-overload]
+    logical, _ReadOnlyKeys(), _ReadOnlyKeys()
 )

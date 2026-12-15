@@ -20,8 +20,6 @@
 #include <cuda/std/random>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   int ia[]          = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};

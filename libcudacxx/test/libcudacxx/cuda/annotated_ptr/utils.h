@@ -33,11 +33,11 @@ TEST_HOST_DEVICE_FUNC void assert_rt_wrap(cudaError_t code, const char* file, in
 {
   if (code != cudaSuccess)
   {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
     NV_IF_ELSE_TARGET(NV_IS_HOST,
                       (printf("assert: %s %s %d\n", cudaGetErrorString(code), file, line);),
                       (printf("assert: error=%d %s %d\n", code, file, line);))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
     assert(code == cudaSuccess);
   }
 }

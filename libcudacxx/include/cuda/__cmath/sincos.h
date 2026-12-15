@@ -23,6 +23,7 @@
 
 #include <cuda/std/__cmath/trigonometric_functions.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_extended_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -74,19 +75,13 @@ _CCCL_REQUIRES(::cuda::std::__is_extended_arithmetic_v<_Tp>)
     return ::cuda::sincos(static_cast<double>(__v));
   }
 #if _LIBCUDACXX_HAS_NVFP16()
-  else if constexpr (::cuda::std::is_same_v<_Tp, ::__half>)
+  else if constexpr (::cuda::std::__is_nvfp16_v<_Tp>)
   {
-    const auto __result_float = ::cuda::sincos(::__half2float(__v));
-    return {::__float2half(__result_float.sin), ::__float2half(__result_float.cos)};
+    const auto __result_float = ::cuda::sincos(::cuda::std::__nvfp16_to_float(__v));
+    return {::cuda::std::__nvfp16_from_float<_Tp>(__result_float.sin),
+            ::cuda::std::__nvfp16_from_float<_Tp>(__result_float.cos)};
   }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-#if _LIBCUDACXX_HAS_NVBF16()
-  else if constexpr (::cuda::std::is_same_v<_Tp, ::__nv_bfloat16>)
-  {
-    const auto __result_float = ::cuda::sincos(::__bfloat162float(__v));
-    return {::__float2bfloat16(__result_float.sin), ::__float2bfloat16(__result_float.cos)};
-  }
-#endif // _LIBCUDACXX_HAS_NVBF16()
   else
   {
     [[maybe_unused]] sincos_result<_Tp> __ret{};

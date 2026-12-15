@@ -53,14 +53,16 @@ Conventions
 - The bounds are *first order*: terms in ``u³`` and beyond are dropped where the source
   does so, and shown where the source keeps them.
 - Host and device run the same operation sequences, and differ only in the seed that starts
-  the ``div`` and ``sqrt`` iterations: for ``fp32mp2`` the device uses the approximate
-  reciprocal and reciprocal-square-root instructions and the host an exact division; for
-  ``fp64mp2`` both reciprocals are correctly rounded, while the device's reciprocal square root
-  is close to correctly rounded and the host's ``1/sqrt(x)`` carries two roundings. One Newton
-  step leaves about ``(3/2)·ε²`` of a seed error ``ε``, which at double-word precision is
-  visible: a 1u seed leaves 1.5u², a 1.5u seed 3.4u², a 2u seed 6.5u². The ``fp32mp2`` ``sqrt``
-  corrects its seed once more before the low limb is formed and is the same on both sides; the
-  ``fp64mp2`` one is not, and where the sides differ, the tables quote the device.
+  the ``div``, ``sqrt`` and ``rsqrt`` iterations: the device uses the approximate reciprocal
+  and reciprocal-square-root instructions (good to ``2^-22`` for ``fp32mp2`` and to ``2^-20``
+  for ``fp64mp2``, which takes one or two more single-limb steps to make up for it) and the host
+  an exact division. One Newton step leaves about ``(3/2)·ε²`` of a seed error ``ε``, which at
+  double-word precision is visible: a 1u seed leaves 1.5u², a 1.5u seed 3.4u², a 2u seed 6.5u².
+  ``sqrt`` and ``rsqrt`` therefore correct their seed in single limbs before the low limb is
+  formed, and ``div`` corrects its quotient with a residual, so that the seed's accuracy does
+  not enter. The ``fp64mp2`` division seed falls back to the correctly rounded reciprocal where
+  the divisor or its reciprocal is not a normal number. Where the sides differ, the tables quote
+  the larger figure.
 
 The bounds
 ----------
@@ -143,7 +145,7 @@ host against binary128 — whichever of the two is larger.
 
    * - ``fma(x, y, z)``
      - ``low``, ``mid``
-     - absolute ≤ ``15u²·(|x·y| + |z|)``; relative ≤ ``15u²`` when ``x·y`` and ``z`` have the same sign
+     - absolute ≤ ``9u²·(|x·y| + |z|)`` to first order; relative ≤ ``9u²`` when ``x·y`` and ``z`` have the same sign
      - derived
      - the absolute form always; the relative form only without cancellation
      - 5.0 [#same]_
@@ -179,7 +181,7 @@ host against binary128 — whichever of the two is larger.
      - measured
      - ``x > 0``
      - 2.8
-     - 2.9 [#seed]_
+     - 2.6 [#seed]_
 
    * - ``sqrt(x)``
      - ``high``
@@ -196,32 +198,112 @@ host against binary128 — whichever of the two is larger.
    relative error of these operations is unbounded (next section); their absolute error stays
    within the stated absolute bound — the largest observed is in the
    :ref:`regime table <libcudacxx-extended-api-fp-fpmp-error-bounds-regimes>` below.
-.. [#seed] Measured on the device against binary128 over 2\ :sup:`22` operands spanning 80
-   binades, with the host run on the same operands for comparison (5.8): the host's
-   two-rounding ``1/sqrt(x)`` seed costs it the difference, as the seed floor in *Conventions*
-   predicts. The ``fp32mp2`` ``sqrt`` takes its Newton step on the exact residual and refines
-   the reciprocal root once more before forming its low limb, so its seed no longer shows: 2.5
-   on both sides in the same run. The specification's own ``fp64mp2`` table reports a smaller
-   maximum for ``sqrt`` over its working range.
+.. [#seed] Measured against MPFR over 2\ :sup:`22` operands in each of three ranges, the widest
+   spanning 200 binades: 2.6 on the device and 2.5 on the host. Both types take their Newton
+   step on the exact residual and refine the reciprocal root once more before forming the low
+   limb, so the seed's accuracy does not show. ``rsqrt`` of the ``low`` and ``mid`` types stays
+   within 5.9 (``fp32mp2``) and 4.9 (``fp64mp2``) on the device, and within 4.7 and 4.6 on the
+   host. The specification's own tables predate these kernels.
 .. [#high] ``sqrt`` and ``rsqrt`` of a ``high`` type add the second-order term of their Newton
-   step, which removes the seed floor described in *Conventions*. Like the short kernels they
-   take no branch, and the same operands. The ``fp32mp2`` ``sqrt`` rounds its remainder and its
+   step, which removes the seed floor described in *Conventions*. Unlike the short kernels they
+   also take operands below ``2^-96`` (``fp32mp2``) or ``2^-960`` (``fp64mp2``), subnormal ones
+   included, which all but the ``fp64mp2`` ``rsqrt`` scale into the kernel's range behind a
+   branch; that one takes them as they are. The figures hold there
+   too, except that the ``fp32mp2`` ``sqrt`` reaches 1.5 for an operand whose low limb is exactly
+   half an ulp of its high limb, which is common once the low limb is subnormal. The ``fp32mp2``
+   ``sqrt`` rounds its remainder and its
    correction once each, which keeps it within three operations of the short kernel: 1.26 on
    the host and on the device, whose results differ in the last bit for 7% of the operands,
    against a reference with a 64-bit significand over 2\ :sup:`21` to 2\ :sup:`23` operands in
    each of six ranges. The ``fp64mp2`` ``sqrt``
    carries both rounding errors: measured against MPFR over 2\ :sup:`18` operands per range,
    the figure is the device's, which takes its reciprocal square root as the seed without
-   refining it; the host stays within 0.5. ``rsqrt(x)`` stays within 2.9 on the host and 4.2
-   on the device at ``high``.
+   refining it; the host stays within 0.5. ``rsqrt(x)`` at ``high`` stays within 2.9 on the host
+   and 4.2 on the device for ``fp32mp2``, against 4.7 and 5.9 for its short kernel. For ``fp64mp2``
+   it stays within 2.8 and 2.5, against 4.6 and 4.9, over 2\ :sup:`22` operands in each of three
+   ranges against MPFR.
 
 ``low`` and ``mid`` addition, ``low`` and ``mid`` ``fma``, and multiplication by a one-limb
 scalar at every level compute the *same value*; the normalizing levels additionally normalize it, which is exact, so they share a bound
 and differ only in the state of the result. Division by a one-limb scalar gives the value of
-``x / y`` with ``y = (c, 0)``, one operation cheaper. The division and square-root sequences (Nagai et al. 2008
+``x / y`` with ``y = (c, 0)``, one operation cheaper. ``add_scaled(x, y, m)`` returns, at each
+level, the bits of ``x + y'`` for the pair ``y' = (m·y_hi, m·y_lo)``, which is ``m·y`` exactly
+under its assumption that both products are exact; the bounds of ``x + y`` at that level are
+therefore its bounds, with ``m·y`` in the place of ``y``, as long as ``y'`` is normalized as ``y``
+is. A multiplier of 0, ±1 or another power of two keeps it so; any other multiplier with exact
+products can leave its limbs overlapping by less than a bit, which the bounds do not cover.
+``scale_exact(x, m)`` returns that scaled pair itself, ``(m·x_hi, m·x_lo)``, and has no error
+under the same assumption; it is normalized on the same condition. The division and square-root sequences (Nagai et al. 2008
 and Karp-Markstein 1997 iterations) have no published analysis; double-word divisions with
 proven bounds exist ([JMP17]_ Algorithm 18, ``9.8u²`` at 31 operations) but are not the ones
 implemented.
+
+.. _libcudacxx-extended-api-fp-fpmp-error-bounds-eft:
+
+The error-free transformations
+------------------------------
+
+The :ref:`functions on limbs <libcudacxx-extended-api-fp-fpmp-eft>` are the building blocks of
+the operations above, and four of the five have no error to bound: ``hi() + lo()`` is the
+exact result of the operation on the limbs. What they have instead is a condition.
+
+.. list-table::
+   :widths: 24 30 30 16
+   :header-rows: 1
+
+   * - **Function**
+     - **Error of** ``hi() + lo()``
+     - **Holds for**
+     - **Status**
+
+   * - ``two_sum(a, b)``
+     - none
+     - all operands
+     - proven, Knuth's 2Sum
+
+   * - ``fast_two_sum(a, b)``
+     - none
+     - ``a == 0``, or the exponent of ``a`` not below that of ``b``
+     - proven, Dekker's Fast2Sum
+
+   * - ``two_prod(a, b)``
+     - none
+     - all operands
+     - proven, 2MultFMA
+
+   * - ``two_sum_scaled(a, b, m)``
+     - none
+     - ``m * b`` exact
+     - derived
+
+   * - ``fast_two_fma(x, y, s)``
+     - absolute ≤ ``u·|lo()|``, which is ``u²`` of the result; none where the error of the
+       ``fma`` fits one limb
+     - ``fl(x * y + s) - s`` exact
+     - derived
+
+As everywhere on this page, no limb and no intermediate overflows; and the error of a product
+does not underflow, which takes a product of at least ``2^-103`` for ``float`` and ``2^-970`` for
+``double``. In ``two_sum`` and ``two_sum_scaled`` an intermediate overflows where the result does
+not only at the very top of the range: the first intermediate is within half an ulp of ``a``,
+respectively of ``m * b``, so it takes that operand to be the largest finite number in magnitude.
+
+``two_sum_scaled`` is the 2Sum of ``a`` and the number ``c = m * b``, in which each of the two
+operations that read ``c`` is an ``fma``: ``fl(a + c)`` is ``fma(b, m, a)``, and
+``fl(c - b')`` is ``fma(b, m, -b')``. Both are the 2Sum's own operations as long as ``c`` is a
+limb, that is, as long as ``m * b`` is exact, and the proof of the 2Sum carries over unchanged.
+A power of two for ``m`` is the case where that holds for every ``b``.
+
+``fast_two_fma`` is the Fast2Sum of ``s`` and the unrounded product, again with an ``fma`` for
+each of the two operations that read it. With ``s' = fl(x * y + s)``, the middle step computes
+``s' - s``. Where that difference is exact, the last ``fma`` rounds ``x * y - (s' - s)``,
+which is the error ``x * y + s - s'`` of the first one; hence one rounding, of a quantity no
+larger than half a unit in the last place of ``s'``. The difference is exact for ``s == 0``,
+and by Sterbenz's lemma whenever ``s'`` has the sign of ``s`` and is within a factor of two of
+it, which ``|x * y| <= |s| / 2`` ensures. The ordering of exponents that is enough for the
+Fast2Sum is not enough here: a product can cancel ``s`` down to bits that lie below the last
+place of ``s' - s``, which a single limb ``b`` cannot do. Where the difference is not exact,
+``lo()`` is off by its rounding error.
 
 Why some bounds are absolute: cancellation
 ------------------------------------------
@@ -400,9 +482,19 @@ leave at zero: ``(2^24, 0.25) - 2^24`` is ``(0, 0.25)``. ``exp``, ``exp2``, ``ex
 need no such step: they take the size of the argument and the multiple of their reduction from
 the sum of the limbs. The ``fp32mp2_low`` functions ``sin``, ``cos``, ``tan``, ``sincos``,
 ``sinpi``, ``cospi``, ``sincospi``, ``asin``, ``acos`` and ``atan`` take an argument with a zero
-high limb for its low limb, as ``atan2``, ``rhypot``, ``norm3d``, ``norm4d``, ``rnorm3d`` and
-``rnorm4d`` do for their operands at every level. ``sqrt``, ``rsqrt``, ``cbrt``, ``rcbrt``, ``hypot``, ``pow``
-and ``fmod`` read the high limb alone: renormalize such an argument before the call. Below the
+high limb for its low limb, as ``atan2`` does for its operands at every level. The
+``fp64mp2_low`` functions with a double-double kernel that reads the high limb, ``expm1``,
+``log``, ``log2``, ``log10``, ``log1p``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``,
+``acos``, ``atan`` and ``atan2``, renormalize every argument that is not normalized, so an
+overlap of any size leaves their accuracy as it is. The other ``fp64mp2`` functions add the
+limbs of their argument, except for those named next. ``rhypot``,
+``norm3d``, ``norm4d``, ``rnorm3d``, ``rnorm4d``, ``frexp``, ``ilogb``, ``logb``, and the
+``fp64mp2`` ``cbrt``, ``rcbrt`` and ``hypot`` read a ``low`` operand whose low limb is the larger
+one in magnitude with its limbs exchanged. That covers a zero high limb, a high limb far below
+the low one, and an infinity in the low limb alone.
+``sqrt``, ``rsqrt``, and the ``fp32mp2`` ``cbrt``, ``rcbrt``, ``hypot``, ``pow`` and ``fmod``
+take the special cases and the size of their argument from the high limb alone: renormalize
+such an argument before the call. Below the
 threshold the domain of a function is decided on the high limb, except for ``acosh``, which
 decides ``x < 1`` on both limbs.
 Over a long ``low`` chain the overlap grows
@@ -442,7 +534,10 @@ sampling gets to inputs that have to be built by hand.
    ACM Transactions on Mathematical Software 48(1), 2022.
 
 Further background: T. J. Dekker, *A floating-point technique for extending the available
-precision*, Numer. Math. 18, 1971 (the error-free transformations); S. Boldo, J.-M. Muller,
+precision*, Numer. Math. 18, 1971 (the error-free transformations); D. E. Knuth, *The Art of
+Computer Programming*, vol. 2, *Seminumerical Algorithms* (the 2Sum); T. Ogita, S. M. Rump,
+S. Oishi, *Accurate sum and dot product*, SIAM J. Sci. Comput. 26(6), 2005 (the 2Mult with an
+``fma``); S. Boldo, J.-M. Muller,
 *Exact and approximated error of the FMA*, IEEE Trans. Computers 60(2), 2011 (the residual
 the ``fma`` levels recover); A. H. Karp, P. Markstein, *High-precision division and square
 root*, ACM TOMS 23(4), 1997 and T. Nagai et al., *Fast quadruple precision arithmetic library

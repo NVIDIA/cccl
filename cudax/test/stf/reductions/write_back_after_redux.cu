@@ -17,7 +17,7 @@
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <iostream>
+#include <memory>
 
 using namespace cuda::experimental::stf;
 
@@ -49,14 +49,14 @@ int main()
     // device
     for (int d = 0; d < ndevs; d++)
     {
-      ctx.task(exec_place::device(d), var_handle.relaxed(redux_op))->*[=](cudaStream_t s, auto var) {
-        add_val<int><<<1, 1, 0, s>>>(var, i);
+      ctx.task(exec_place::device(d), var_handle.relaxed(redux_op))->*[=](cudaStream_t s, auto v) {
+        add_val<int><<<1, 1, 0, s>>>(v, i);
       };
     }
 
     // host
-    ctx.host_launch(var_handle.relaxed(redux_op))->*[=](auto var) {
-      var(0) += i;
+    ctx.host_launch(var_handle.relaxed(redux_op))->*[=](auto v) {
+      v(0) += i;
     };
   }
 

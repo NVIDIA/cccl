@@ -199,7 +199,7 @@ public:
       task_cost = default_cost;
     }
 
-    double best_end = ::cuda::std::numeric_limits<double>::max();
+    double best_end = (::cuda::std::numeric_limits<double>::max)();
     int best_device = -1;
 
     for (int i = 0; i < num_devices; i++)
@@ -367,7 +367,7 @@ private:
     {
       const ::std::string& symbol = dep.get_symbol();
       const auto& info            = cache.at(symbol); // need to use at() to keep method const
-      double earliest             = ::cuda::std::numeric_limits<double>::max();
+      double earliest             = (::cuda::std::numeric_limits<double>::max)();
 
       bool found_one = false;
 
@@ -379,7 +379,7 @@ private:
         if (device_info.first != msi_state::invalid)
         {
           found_one = true;
-          earliest  = ::cuda::std::min(earliest, device_info.second + comm_cost);
+          earliest  = (::cuda::std::min) (earliest, device_info.second + comm_cost);
         }
       }
 
@@ -405,14 +405,14 @@ private:
       {
         case access_mode::read:
         case access_mode::rw:
-          data_available = ::cuda::std::max(data_available, msi.when_available(device_id, dep));
+          data_available = (::cuda::std::max) (data_available, msi.when_available(device_id, dep));
           break;
         default:
           break;
       }
     }
 
-    double possible_start = ::cuda::std::max(when_can_start, data_available);
+    double possible_start = (::cuda::std::max) (when_can_start, data_available);
     double end            = possible_start + task_cost;
 
     return end;

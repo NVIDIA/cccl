@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__coop/__group/concepts.h>
 #include <cuda/hierarchy>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
@@ -31,7 +32,6 @@
 #include <cuda/std/optional>
 
 #include <cuda/experimental/__utility/result_policy.cuh>
-#include <cuda/experimental/coop/__group/concepts.cuh>
 #include <cuda/experimental/coop/__group/fwd.cuh>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -76,6 +76,21 @@ __any_of_impl(::cuda::std::bool_constant<_Broadcasted>, const _Group& __group, b
   else
   {
     return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional{__result} : ::cuda::std::nullopt;
+  }
+}
+
+template <bool _Broadcasted, class _Hierarchy>
+[[nodiscard]] _CCCL_DEVICE_API auto
+__any_of_impl(::cuda::std::bool_constant<_Broadcasted>, const this_block<_Hierarchy>& __group, bool __thread_data)
+{
+  const bool __result = static_cast<bool>(::__syncthreads_or(__thread_data));
+  if constexpr (_Broadcasted)
+  {
+    return __result;
+  }
+  else
+  {
+    return gpu_thread.is_root_rank(__group) ? ::cuda::std::optional<bool>{__result} : ::cuda::std::nullopt;
   }
 }
 

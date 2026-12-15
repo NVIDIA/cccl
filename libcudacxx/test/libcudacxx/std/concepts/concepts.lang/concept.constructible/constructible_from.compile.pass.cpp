@@ -13,7 +13,10 @@
 
 #include <cuda/std/array>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

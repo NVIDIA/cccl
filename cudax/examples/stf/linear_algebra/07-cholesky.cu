@@ -16,10 +16,19 @@
  * It also illustrates how we can use CUDASTF to allocate temporary data for CUSOLVER in CUDASTF tasks
  */
 
-#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
 #include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map> // IWYU pragma: keep
+#include <vector>
+
+#include <cusolverDn.h>
 
 #include <cublas_v2.h>
 

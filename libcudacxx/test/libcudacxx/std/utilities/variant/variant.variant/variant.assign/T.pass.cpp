@@ -26,6 +26,8 @@
 #  include <cuda/std/memory>
 #endif // _LIBCUDACXX_HAS_MEMORY
 
+#include <nv/target>
+
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 

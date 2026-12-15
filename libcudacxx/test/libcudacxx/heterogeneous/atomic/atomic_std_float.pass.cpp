@@ -16,6 +16,9 @@
 #include <cuda/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
+#include "../helpers.h"
 #include "common.h"
 
 void kernel_invoker()

@@ -34,6 +34,11 @@ Runtime environment variables
    contents, compiler options, target, and toolkit, so the directory needs
    no clearing after an upgrade. Processes can share it. Each file is
    written under a lock, and its size and hash are checked before reuse.
+   A worker waits for the compiler holding that entry to release the lock,
+   with no time limit. The operating system releases the lock if that process
+   exits. Workers compiling other entries use independent locks.
+   On Windows, package versions that use different locking protocols keep
+   separate entries in the same directory.
    See the :doc:`Developer Guide <developer_guide>` for cache validation and
    file lifetime.
 
@@ -111,8 +116,8 @@ NVRTC and nvJitLink are loaded from the CUDA installation that holds the
 selected CUDA headers. NVRTC must report the same version as those headers,
 and nvJitLink the same major version and a minor version at least as new.
 A mismatch raises an error before any CUB code is compiled.
-On Windows, the device linker also requires nvJitLink 13.4 or later in the
-CUDA 13 series to read the kernel LTO-IR emitted by CuTe DSL 4.9.0.dev1.
+On Windows, the device linker also requires nvJitLink 13.5 or later in the
+CUDA 13 series to link the kernel LTO-IR emitted by CuTe DSL.
 
 Windows DLL discovery uses the installed CUDA toolkit and Python environment.
 Pathfinder locates a DLL by loading it in a helper process running under the

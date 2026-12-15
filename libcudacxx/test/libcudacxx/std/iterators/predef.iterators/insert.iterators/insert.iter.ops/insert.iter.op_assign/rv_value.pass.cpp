@@ -21,7 +21,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
-#include <cuda/std/memory>
 #include <cuda/std/utility>
 
 #include "MoveOnly.h"

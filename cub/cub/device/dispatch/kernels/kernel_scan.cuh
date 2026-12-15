@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -24,6 +24,7 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
@@ -411,7 +412,7 @@ struct batch_completion_op
     }
 
     // The block completing the final look-back resets the tile state and publishes the next batch.
-    if (__syncthreads_or(reset_batch))
+    if (::__syncthreads_or(reset_batch))
     {
       const auto batch_idx = tile_idx / tiles_per_batch;
       for (::cuda::std::uint32_t tile = threadIdx.x; tile < tiles_per_batch; tile += blockDim.x)

@@ -10,9 +10,13 @@
 
 #include <cuda/experimental/execution.cuh>
 
+#include <utility>
+
 #include "common/checked_receiver.cuh"
-#include "common/utility.cuh"
 #include "testing.cuh"
+#if _CCCL_HOST_COMPILATION()
+#  include "common/utility.cuh"
+#endif // _CCCL_HOST_COMPILATION()
 
 namespace ex = cuda::experimental::execution;
 

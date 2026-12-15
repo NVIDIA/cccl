@@ -21,6 +21,8 @@
 
 #include <cuda/barrier>
 
+#include <nv/target>
+
 #include <cooperative_groups.h>
 
 #include "test_macros.h"

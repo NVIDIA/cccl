@@ -12,7 +12,10 @@ Param(
     [string]$CMAKE_OPTIONS = "",
     [Parameter(Mandatory = $false)]
     [Alias("enable-tile")]
-    [switch]$ENABLE_TILE = $false
+    [switch]$ENABLE_TILE = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("trace")]
+    [switch]$TRACE_COMPILES = $false
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,6 +58,13 @@ if ($env:GITHUB_ACTIONS) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=OFF" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=ON"'
 }
 
+if ($TRACE_COMPILES) {
+    # Replaces sccache, which does not cache a compile that writes a trace.
+    $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    $env:LIT_OPTS = "$env:LIT_OPTS -Dadditional_features=device-time-trace".Trim()
+}
+
 if (-not $env:CCCL_BUILD_INFIX) {
     $env:CCCL_BUILD_INFIX = ""
 }
@@ -77,6 +87,12 @@ $env:CMAKE_BUILD_PARALLEL_LEVEL = $PARALLEL_LEVEL
 $env:CTEST_PARALLEL_LEVEL = 1
 $env:CUDAHOSTCXX = $script:HOST_COMPILER
 $env:CXX = $script:HOST_COMPILER
+
+# Compile each TU for all CUDA architectures in parallel. 10 is just an upper bound: sccache caps it at the arch count.
+# Only safe under sccache, whose jobserver limits the whole build to one device compiler (cicc, ptxas) per CPU.
+if ($env:CMAKE_CUDA_COMPILER_LAUNCHER -match 'sccache') {
+    $env:NVCC_APPEND_FLAGS = "$env:NVCC_APPEND_FLAGS --threads=10".Trim()
+}
 
 Write-Host "========================================"
 Write-Host "Begin build"
@@ -162,6 +178,13 @@ function build_preset {
 
     sccache --show-adv-stats
     sccache --show-adv-stats --stats-format=json > "${sccache_json}"
+
+    if ($TRACE_COMPILES -and $env:GITHUB_ACTIONS) {
+        Write-Host "Packaging compile-time traces..."
+        Invoke-Checked {
+            & bash "ci/util/artifacts/upload_packed.sh" "zz_traces-$env:JOB_ID" 'build/.*\.json\.zst'
+        } "Packaging compile-time traces failed"
+    }
 
     echo "$step complete"
 

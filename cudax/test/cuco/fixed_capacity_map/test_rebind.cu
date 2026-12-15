@@ -13,23 +13,27 @@
 #  pragma nv_diag_suppress 20011
 #endif // defined(__CUDACC__)
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>
@@ -53,9 +57,10 @@ struct original_hash
       : seed{seed}
   {}
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t operator()(int key) const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint64_t operator()(int key) const noexcept
   {
-    return (static_cast<::cuda::std::size_t>(key) * 33) + static_cast<::cuda::std::size_t>(seed);
+    // Index reduction uses the high hash bits, so spread them with a Fibonacci multiplier.
+    return (static_cast<::cuda::std::uint64_t>(key) * 0x9E3779B97F4A7C15ULL) + static_cast<::cuda::std::uint64_t>(seed);
   }
 };
 
@@ -69,7 +74,7 @@ struct offset_hash
       , seed{seed}
   {}
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::size_t operator()(int key) const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint64_t operator()(int key) const noexcept
   {
     return original_hash{seed}(key - offset);
   }

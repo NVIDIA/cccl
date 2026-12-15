@@ -5,19 +5,25 @@
 
 #include <cub/device/device_select.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
 #include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/std/execution>
-#include <cuda/stream>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_custom_streams.cuh"
-#include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 struct fake_equal_to
 {
@@ -515,7 +521,9 @@ try
     REQUIRE(num_selected_out[0] == num_items);
     check_result_helper.check_all_results_correct();
 
-    // test overload without predicate
+    // test overload with predicate, with a fresh helper, since a helper checks the output of a single run
+    check_result_helper = detail::large_problem_test_helper(num_items);
+    check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
     select_unique(in, check_result_it, d_first_num_selected_out, num_items, fake_equal_to{});
 
     // Ensure that we created the correct output
@@ -547,7 +555,9 @@ try
     REQUIRE(num_selected_out[0] == expected_num_unique);
     check_result_helper.check_all_results_correct();
 
-    // test overload with predicate
+    // test overload with predicate, with a fresh helper, since a helper checks the output of a single run
+    check_result_helper = detail::large_problem_test_helper(expected_num_unique);
+    check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
     select_unique(in, check_result_it, d_first_num_selected_out, num_items, fake_equal_to{});
 
     // Ensure that we created the correct output

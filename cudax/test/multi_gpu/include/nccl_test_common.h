@@ -12,11 +12,10 @@
 #define CUDAX_TEST_MULTI_NCCL_TEST_COMMON_H
 
 #include <cuda/devices>
-#include <cuda/std/cstddef>
 #include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/nccl_communicators>
-#include <cuda/experimental/stream.cuh>
 
 #include <vector>
 
@@ -57,15 +56,15 @@ namespace nccl_test_util
     INFO("NCCL: " << ncclGetErrorString(result));
     REQUIRE(result == ncclSuccess);
 
-    std::vector<cudax::mgmn::nccl_communicator> comms;
-    comms.reserve(raw_comms.size());
+    std::vector<cudax::mgmn::nccl_communicator> communicators;
+    communicators.reserve(raw_comms.size());
 
     for (const auto comm : raw_comms)
     {
-      comms.emplace_back(cudax::mgmn::nccl_communicator::from_native_handle(comm));
+      communicators.emplace_back(cudax::mgmn::nccl_communicator::from_native_handle(comm));
     }
 
-    return comms;
+    return communicators;
   }();
 
   return comms;

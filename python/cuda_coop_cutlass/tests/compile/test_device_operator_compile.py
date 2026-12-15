@@ -6,6 +6,7 @@
 
 import subprocess
 import sys
+import tempfile
 from dataclasses import replace
 from unittest.mock import patch
 
@@ -73,9 +74,9 @@ def _compile(launch, dtype=cutlass.Int32):
 def windows_device_link(monkeypatch):
     if sys.platform == "win32":
         return
-    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 4):
+    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 5):
         pytest.skip(
-            "The Windows device linker requires nvJitLink 13.4 or later"
+            "The Windows device linker requires nvJitLink 13.5 or later"
         )
     # Restore the native module hash and pass manager after forcing Windows.
     dsl = CuTeDSL()
@@ -154,19 +155,31 @@ def test_windows_final_link_promotes_register_spills():
 
 @pytest.mark.gpu
 @pytest.mark.usefixtures("windows_device_link")
-def test_windows_device_link_mixed_libraries(tmp_path):
+def test_windows_device_link_mixed_libraries(tmp_path, monkeypatch):
     """Run one kernel that calls user bitcode, user LTO and a CCCL scan."""
     callback = coop.compile_operator(_add_one, cutlass.Int32)
     library_dir = tmp_path / "user λ llvm-only=true"
     library_dir.mkdir()
     lto = library_dir / "combine.ltoir"
     lto.write_bytes(callback._ltoir)
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+
     bitcode = tmp_path / "triple.bc"
+    multiply = tmp_path / "multiply.bc"
+    multiply.write_bytes(
+        LlvmIrArtifact.from_textual_form(
+            b"define i32 @multiply(i32 %a, i32 %b) { %p = mul i32 %a, %b "
+            b"ret i32 %p }"
+        ).get_bitcode()
+    )
 
     def write_bitcode(factor):
         source = (
-            f"define i32 @triple(i32 %x) {{ %y = mul i32 %x, {factor} "
-            "ret i32 %y }"
+            "declare i32 @multiply(i32, i32)\n"
+            "define i32 @triple(i32 %x) { "
+            f"%y = call i32 @multiply(i32 %x, i32 {factor}) ret i32 %y }}"
         )
         bitcode.write_bytes(
             LlvmIrArtifact.from_textual_form(source.encode()).get_bitcode()
@@ -194,6 +207,7 @@ def test_windows_device_link_mixed_libraries(tmp_path):
 
     def append_bitcode(dsl, module, name):
         _bundle.append_link_library_attr(module, str(bitcode))
+        _bundle.append_link_library_attr(module, str(multiply))
 
     options = (
         LinkLibraries(str(lto)),

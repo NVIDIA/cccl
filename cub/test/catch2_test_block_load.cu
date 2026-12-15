@@ -2,14 +2,24 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_load.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
+
+#include <thrust/copy.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
+
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <typename T, int ItemsPerThread, int ThreadsInBlock, cub::BlockLoadAlgorithm LoadAlgorithm>
 static __device__ int get_output_idx(int item, bool full_tile)
@@ -227,7 +237,7 @@ CUB_TEST("Block load works with caching iterators", "[load][block]", CUB_SMALL, 
 
   c2h::device_vector<type> d_input(GENERATE_COPY(take(10, random(0, tile_size))));
   c2h::gen(C2H_SEED(10), d_input);
-  const cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, type> in(
+  const cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, type> in(
     thrust::raw_pointer_cast(d_input.data()));
   test_block_load<items_per_thread, threads_in_block, load_algorithm>(d_input, in);
 }
@@ -246,12 +256,13 @@ CUB_TEST("Block load works with fancy iterators", "[load][block]", CUB_SMALL, it
 }
 
 #if IPT == 1
-CUB_TEST("Vectorized block load with const, non-const and cache modified inputs and different alignment cases",
-         "[load][block]",
-         CUB_SMALL,
-         c2h::type_list<const int*, int*, cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_LDG, int>>,
-         vectorized_load_algorithm,
-         c2h::enum_type_list<int, 4, 8>)
+CUB_TEST(
+  "Vectorized block load with const, non-const and cache modified inputs and different alignment cases",
+  "[load][block]",
+  CUB_SMALL,
+  c2h::type_list<const int*, int*, cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_LDG, int>>,
+  vectorized_load_algorithm,
+  c2h::enum_type_list<int, 4, 8>)
 {
   using type           = int;
   using input_ptr_type = c2h::get<0, TestType>;
@@ -313,7 +324,7 @@ CUB_TEST("Vectorized block load converts from iterators of a different value typ
   test_vectorized_full_tile_load<long long, load_algorithm>(d_input, ptr);
   test_vectorized_full_tile_load<long long, load_algorithm>(d_input, cuda::std::span<int>(ptr, d_input.size()).begin());
   test_vectorized_full_tile_load<long long, load_algorithm>(
-    d_input, cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, int>(ptr));
+    d_input, cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_DEFAULT, int>(ptr));
   test_vectorized_full_tile_load<int, load_algorithm>(
     d_input, cuda::std::span<volatile int>(ptr, d_input.size()).begin());
   test_vectorized_full_tile_load<int, load_algorithm>(d_input, static_cast<volatile int*>(ptr));

@@ -313,7 +313,7 @@ CCCL's CI is built on GitHub Actions and relies on a dynamically generated job m
 * **`.github/actions/workflow-results/`**
 
   * Aggregates artifacts and results.
-  * Marks workflow as failed if any job fails or an override matrix is present.
+  * Marks workflow as failed if any job fails.
 
 * **`.github/workflows/ci-workflow-{pull-request,nightly,weekly}.yml`**
 

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -26,6 +26,8 @@
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_transform.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
 
@@ -147,7 +149,7 @@ struct TransformKernelSource<PolicySelector,
   }
 
   template <typename It>
-  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, int align)
+  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, unsigned align)
   {
     return _CUB::detail::transform::make_aligned_base_ptr_kernel_arg(it, align);
   }

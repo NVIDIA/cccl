@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,8 +21,9 @@
 #endif // no system header
 
 #include <cub/detail/binary_op_has_idx_param.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 CUB_NAMESPACE_BEGIN
 
@@ -121,7 +122,7 @@ class BlockDiscontinuity
   }
 
   /// Specialization for when FlagOp has third index param
-  template <typename FlagOp, bool HasParam = BinaryOpHasIdxParam<T, FlagOp>::value>
+  template <typename FlagOp, bool HasParam = detail::binary_op_has_idx_param<T, FlagOp>::value>
   struct ApplyOp
   {
     // Apply flag operator

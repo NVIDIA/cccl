@@ -8,6 +8,21 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/algorithm>
+#include <cuda/memory_pool>
+#include <cuda/memory_resource>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <cuda/experimental/container.cuh>
+
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
 #include "common.cuh"
 
 C2H_TEST("Fill", "[data_manipulation]")

@@ -8,11 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/atomic>
+#include <cuda/devices>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/stream.cuh>
+
+#include <iterator>
 
 #include <testing.cuh>
 #include <utility.cuh>

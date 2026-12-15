@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,6 +20,7 @@
 #include <cub/detail/warpspeed/special_registers.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_store.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_redux.cuh> // IWYU pragma: keep
 #include <cub/warp/warp_reduce.cuh>
 
@@ -220,7 +221,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
       const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+        ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
 
       // Bitmask with 1 bits for all rightmost lanes having a tile aggregate
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
@@ -238,12 +239,20 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         ({ // NOTE: Inlined from warp_reduce_shfl
-          if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>
-                        && ::cuda::has_identity_element_v<ScanOpT, AccumT>)
+          // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper than
+          // a reduction of a runtime number of lanes. 128-bit integers are excluded, since they got slower.
+          if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
             const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
-            local_aggr           = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
+            if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>)
+            {
+              local_aggr = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
+            }
+            else
+            {
+              local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+            }
           }
           else
           {
@@ -306,7 +315,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
       const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+        ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
 
       // Bitmask with 1 bits for the contiguous run of lanes having a tile aggregate starting from LSB
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
@@ -322,7 +331,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       }
 
       const bool use_value    = lanemaskEq & warp_right_aggregates_mask;
-      const AccumT value      = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+      const AccumT value      = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
       const AccumT local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
 
       if (expected_count == 32)

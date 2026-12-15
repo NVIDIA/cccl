@@ -132,7 +132,7 @@ _CCCL_API _ForwardIterator __stable_partition_impl(
   }
   // TTTFFFFFTTTTTFFFFF
   // f  ff   m    sf   l
-  return ::cuda::std::__rotate<_AlgPolicy>(__first_false, __m, __second_false).first;
+  return ::cuda::std::__rotate<_AlgPolicy>(__first_false, __m, __second_false).in1;
   // TTTTTTTTFFFFFFFFFF
   //         |
 }
@@ -292,7 +292,7 @@ _CCCL_API _BidirectionalIterator __stable_partition_impl(
   }
   // TTTFFFFFTTTTTFFFFF
   // f  ff   m    sf  l
-  return ::cuda::std::__rotate<_AlgPolicy>(__first_false, __m, __second_false).first;
+  return ::cuda::std::__rotate<_AlgPolicy>(__first_false, __m, __second_false).in1;
   // TTTTTTTTFFFFFFFFFF
   //         |
 }

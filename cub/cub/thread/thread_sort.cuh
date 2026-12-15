@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/detail/null_type.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/pow2.h>
@@ -85,8 +86,8 @@ template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
 {
-  constexpr int network_degree = cuda::ceil_ilog2(ItemsPerThread);
-  constexpr int network_size   = cuda::next_power_of_two(ItemsPerThread);
+  constexpr int network_degree = ::cuda::ceil_ilog2(ItemsPerThread);
+  constexpr int network_size   = ::cuda::next_power_of_two(ItemsPerThread);
 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int group_size = 1; group_size < network_size; group_size *= 2)

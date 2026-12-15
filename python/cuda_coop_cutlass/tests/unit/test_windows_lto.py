@@ -14,7 +14,9 @@ from cuda.coop.cutlass._compiler import _windows_lto, _windows_pipeline
 pytestmark = [pytest.mark.unit, pytest.mark.backend_cutlass]
 
 
-@pytest.mark.parametrize("prefix", ("", "lir-to-cute-dsl, "))
+@pytest.mark.parametrize(
+    "prefix", ("", "lir-to-cute-dsl, ", "lir-to-cute-dsl{enable-pyir=true}, ")
+)
 def test_windows_accepts_cute_device_and_host_stages(prefix):
     with ir.Context():
         pipeline = (
@@ -22,6 +24,7 @@ def test_windows_accepts_cute_device_and_host_stages(prefix):
             " enable-cuda-dialect=true cuda-dialect-external-module=true})"
         )
         llvm_only, options, host = _windows_lto._pipeline_stages(pipeline)
+        assert llvm_only.startswith(f"builtin.module({prefix}cute-to-nvvm{{")
         assert str(passmanager.PassManager.parse(llvm_only)).endswith(
             "reconcile-unrealized-casts)"
         )

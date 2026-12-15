@@ -11,11 +11,15 @@
 #pragma once
 
 #include <cuda/std/__string/char_traits.h>
-#include <cuda/std/__type_traits/copy_cvref.h>
+#include <cuda/std/optional>
+#include <cuda/std/tuple>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #include <cuda/experimental/execution.cuh>
 
 #include <iostream>
+#include <system_error>
 
 #include "testing.cuh" // IWYU pragma: keep
 

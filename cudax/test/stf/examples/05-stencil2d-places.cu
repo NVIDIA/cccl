@@ -12,7 +12,11 @@
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/pretty_print.cuh>
 
+#include <cstddef>
+#include <cstdio>
 #include <string>
+#include <tuple>
+#include <utility>
 
 using namespace cuda::experimental::stf;
 

@@ -13,9 +13,9 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/scan>
 
@@ -64,11 +64,11 @@ MULTI_GPU_TEST("inclusive_scan single-comm, overloads default values", )
 
     std::iota(reference.begin(), reference.end(), T{1});
 
-    std::vector<T> expected_values(reference.size());
+    std::vector<T> scanned(reference.size());
 
-    std::inclusive_scan(reference.begin(), reference.end(), expected_values.begin(), op, init);
+    std::inclusive_scan(reference.begin(), reference.end(), scanned.begin(), op, init);
 
-    return expected_values;
+    return scanned;
   }();
 
   const auto check_outputs = [&] {

@@ -15,7 +15,11 @@
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "../helpers.h"
+#include "../meta.h"
+#include "test_macros.h"
 
 template <int Operand>
 struct store_tester

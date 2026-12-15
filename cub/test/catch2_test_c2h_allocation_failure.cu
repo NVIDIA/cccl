@@ -1,12 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <thrust/system/cuda/error.h>
+#include <thrust/system_error.h>
+
 #include <new>
 #include <stdexcept>
+#include <system_error>
 
 #include "cub_test_macros.h"
+#include <c2h/allocation_failure.h>
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
+#include <catch2/internal/catch_test_failure_exception.hpp>
 
 namespace
 {
@@ -39,7 +45,7 @@ CUB_TEST("Allocation failure handler preserves other exceptions", "[c2h][allocat
   REQUIRE_THROWS_AS(classify_exception(thrust::system_error{cudaErrorInvalidValue, thrust::cuda_category()}),
                     thrust::system_error);
   // The numeric value alone must not classify an error from another category as CUDA OOM.
-  REQUIRE_THROWS_AS(classify_exception(thrust::system_error{cudaErrorMemoryAllocation, thrust::generic_category()}),
+  REQUIRE_THROWS_AS(classify_exception(thrust::system_error{cudaErrorMemoryAllocation, std::generic_category()}),
                     thrust::system_error);
 }
 

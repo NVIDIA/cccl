@@ -3,8 +3,10 @@
 
 #include <cub/detail/prefetch.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/universal_vector.h>
 
 #include <cuda/buffer>
@@ -12,7 +14,12 @@
 #include <cuda/std/memory>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 // BlockPrefetch emits global-memory prefetch *hints*: they carry no functional result and cannot be observed from
 // the device program. A runtime test can therefore only assert that issuing the hints compiles and never faults for
@@ -32,7 +39,7 @@ CUB_TEST("can_prefetch_from accepts contiguous iterators and rejects explicit ca
   STATIC_REQUIRE(cub::detail::can_prefetch_from<thrust::universal_vector<int>::iterator>);
   // CacheModifiedInputIterator routes loads through an explicit cache path that a prefetch hint would defeat.
   STATIC_REQUIRE_FALSE(
-    cub::detail::can_prefetch_from<cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, int>>);
+    cub::detail::can_prefetch_from<cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, int>>);
 }
 
 // Prefetch the tile, then copy it through so the launch has an observable result.
@@ -114,7 +121,7 @@ CUB_TEST("BlockPrefetch is a no-op for CacheModifiedInputIterator", "[prefetch][
   c2h::gen(C2H_SEED(2), d_input);
 
   // can_prefetch_from<CMI> is false, so Prefetch must compile out to nothing; the copy still reads through the CMI.
-  const cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, type> in(
+  const cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, type> in(
     thrust::raw_pointer_cast(d_input.data()));
   test_block_prefetch<type, threads_in_block, level>(d_input, in);
 }

@@ -8,10 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <iostream>
+#include <cuda/hierarchy>
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
+
+#include "test_macros.h"
 
 struct custom_level : public cuda::hierarchy_level_base<custom_level>
 {

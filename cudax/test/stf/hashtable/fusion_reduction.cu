@@ -12,6 +12,10 @@
 #include <cuda/experimental/__stf/stream/reduction.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
 using namespace cuda::experimental::stf;
 
 __global__ void gpu_merge_hashtable(hashtable A, const hashtable B)

@@ -10,7 +10,7 @@
 
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
-#include <iostream>
+#include <tuple>
 
 using namespace cuda::experimental::stf;
 

@@ -46,6 +46,9 @@ outputs:
   workflow:
     description: "The dispatchable workflows"
     value: ${{ steps.outputs.outputs.WORKFLOW }}
+  override:
+    description: "'true' when the override matrix replaced the requested workflows."
+    value: ${{ steps.outputs.outputs.OVERRIDE }}
 
 runs:
   using: "composite"
@@ -185,6 +188,7 @@ runs:
         echo "::group::GHA Output: WORKFLOW"
         printf "WORKFLOW=%s\n" "$(cat workflow/dispatch.json | jq -c '.')" | tee -a "${GITHUB_OUTPUT}"
         echo "::endgroup::"
+        echo "OVERRIDE=$([[ -f workflow/override.json ]] && echo true || echo false)" | tee -a "${GITHUB_OUTPUT}"
 
     - name: Upload artifacts
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7

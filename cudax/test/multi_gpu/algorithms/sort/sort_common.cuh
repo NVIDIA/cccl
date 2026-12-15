@@ -20,6 +20,9 @@
 #include <cuda/std/numeric>
 #include <cuda/std/random>
 #include <cuda/std/span>
+#include <cuda/stream>
+
+#include <cuda/experimental/mgmn/nccl_communicators>
 
 #include <algorithm>
 #include <vector>

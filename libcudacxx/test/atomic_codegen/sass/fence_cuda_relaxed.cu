@@ -10,6 +10,7 @@
 
 // %PARAM% SCOPE scope tsb:tsc:tsd:tss
 
+#include <cuda/atomic>
 #include <cuda/std/cstdint>
 
 #include "atomic_codegen_helpers.h"

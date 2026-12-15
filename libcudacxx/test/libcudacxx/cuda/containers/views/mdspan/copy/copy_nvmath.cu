@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/array>
+
 #include <cstdint>
 
 #include "copy_common.cuh"

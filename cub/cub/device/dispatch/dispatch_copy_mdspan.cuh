@@ -4,7 +4,7 @@
 //! @file
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,8 +14,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/device/device_for.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__driver/driver_api.h>
 #include <cuda/__functional/always_true_false.h>
@@ -69,7 +71,7 @@ template <class MDSpanIn, class MDSpanOut, class Env>
 [[nodiscard]] CUB_RUNTIME_FUNCTION ::cudaError_t
 __transform_copy(MDSpanIn&& __mdspan_in, MDSpanOut&& __mdspan_out, const Env& __env)
 {
-  return DeviceTransform::__transform_internal(
+  return _CUB::DeviceTransform::__transform_internal(
     ::cuda::std::make_tuple(__mdspan_in.data_handle()),
     __mdspan_out.data_handle(),
     __mdspan_in.size(),
@@ -89,7 +91,7 @@ __copy_with_cub(MDSpanIn __mdspan_in, MDSpanOut __mdspan_out, const Env& __env)
   }
   using extents_t = typename MDSpanIn::extents_type;
   const ::cuda::std::layout_right::mapping<extents_t> mapping{__mdspan_in.extents()};
-  return DeviceFor::__for_each_in_extents(mapping, copy_mdspan_t{__mdspan_in, __mdspan_out}, __env);
+  return _CUB::DeviceFor::__for_each_in_extents(mapping, copy_mdspan_t{__mdspan_in, __mdspan_out}, __env);
 }
 
 template <typename TIn,

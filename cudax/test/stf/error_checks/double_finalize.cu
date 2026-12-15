@@ -16,6 +16,8 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <csignal>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace cuda::experimental::stf;
 

@@ -43,7 +43,7 @@ _CCCL_HOST_DEVICE false_type __and_helper(...);
 // be instantiated) since it is an alias, unlike `conjunction<_Pred...>`, which is a struct.
 // If you want to defer the evaluation of `_And<_Pred...>` itself, use `_Lazy<_And, _Pred...>`.
 template <class... _Pred>
-using _And _CCCL_NODEBUG = decltype(__and_helper<_Pred...>(0));
+using _And _CCCL_NODEBUG = decltype(::cuda::std::__and_helper<_Pred...>(0));
 
 template <class...>
 struct conjunction : true_type
@@ -54,7 +54,7 @@ struct conjunction<_Arg> : _Arg
 {};
 
 template <class _Arg, class... _Args>
-struct conjunction<_Arg, _Args...> : _If<!bool(_Arg::value), _Arg, conjunction<_Args...>>
+struct conjunction<_Arg, _Args...> : conditional_t<!bool(_Arg::value), _Arg, conjunction<_Args...>>
 {};
 
 template <class... _Args>

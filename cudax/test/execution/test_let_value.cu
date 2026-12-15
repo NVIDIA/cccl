@@ -8,7 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/atomic>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <stdexcept>
 
 // IWYU pragma: keep
 #include "common/checked_receiver.cuh"

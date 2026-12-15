@@ -29,9 +29,9 @@
 #  define _CCCL_BUILTIN_REMOVE_CVREF(...) __remove_cvref(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(remove_cvref) && !_CCCL_BUILTIN_CONFLICTS_WITH_LIBSTDCXX( 14)
 
-#if _CCCL_COMPILER(NVRTC, <, 12, 4) // NVRTC below 12.4 fails to properly compile that builtin
+#if _CCCL_CUDA_COMPILER(NVRTC, <, 12, 4) // NVRTC below 12.4 fails to properly compile that builtin
 #  undef _CCCL_BUILTIN_REMOVE_CVREF
-#endif // _CCCL_COMPILER(NVRTC, <, 12, 4)
+#endif // _CCCL_CUDA_COMPILER(NVRTC, <, 12, 4)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
