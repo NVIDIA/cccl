@@ -792,15 +792,19 @@ void test_uniform_int_distribution_full_range_bits_with_engine()
   test_uniform_int_distribution_full_range_bits<std::uint64_t, Engine>();
   test_uniform_int_distribution_full_range_bits<std::int64_t, Engine>();
   test_uniform_int_distribution_full_range_bits<std::uint32_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::int32_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::uint16_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::int16_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::uint8_t, Engine>();
+  test_uniform_int_distribution_full_range_bits<std::int8_t, Engine>();
 }
 
 TEST_CASE("TestUniformIntDistributionFullRangeBits", "[random]")
 {
-  // Covers engines narrower than the result type.
-  test_uniform_int_distribution_full_range_bits_with_engine<thrust::minstd_rand>();
-  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux24>();
-  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux48>();
-  test_uniform_int_distribution_full_range_bits_with_engine<cuda::std::philox4x32>();
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::minstd_rand>(); // 31-bit
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux24>(); // 24-bit
+  test_uniform_int_distribution_full_range_bits_with_engine<thrust::ranlux48>(); // 48-bit
+  test_uniform_int_distribution_full_range_bits_with_engine<cuda::std::philox4x32>(); // 32-bit
 }
 
 TEST_CASE("TestUniformRealDistributionMin", "[random]")
