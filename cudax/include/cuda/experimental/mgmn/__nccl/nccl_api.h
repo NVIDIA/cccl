@@ -44,7 +44,7 @@
 #  include <exception> // uncaught_exceptions
 #endif // _CCCL_HOSTED()
 
-#define _CCCL_NCCL()     _CCCL_VERSION_INVALID()
+#define _CCCL_NCCL(...)  0
 #define _CCCL_HAS_NCCL() 0
 
 #if __has_include(<nccl.h>)
@@ -58,7 +58,7 @@
 #  endif // No NCCL_MAJOR or NCCL_MINOR
 
 #  undef _CCCL_NCCL
-#  define _CCCL_NCCL() (NCCL_MAJOR, NCCL_MINOR)
+#  define _CCCL_NCCL(_QUERY, ...) _QUERY(_CCCL_NCCL_MAKE_VERSION, NCCL_MAJOR, NCCL_MINOR, __VA_ARGS__)
 
 #  include <cuda/experimental/mgmn/__nccl/abi_compatible.h>
 #endif // __has_include(<nccl.h>)
@@ -74,7 +74,7 @@ struct ncclComm;
 // Taken from nccl.h.in
 #define _CCCL_NCCL_MAKE_VERSION(_MAJOR, _MINOR) \
   (((_MAJOR) <= 2 && (_MINOR) <= 8) ? (_MAJOR) * 1000 + (_MINOR) * 100 : (_MAJOR) * 10000 + (_MINOR) * 100)
-#define _CCCL_NCCL_VERSION(...) _CCCL_VERSION_COMPARE(_CCCL_NCCL_, _CCCL_NCCL, __VA_ARGS__)
+#define _CCCL_NCCL_VERSION(...) _CCCL_VERSION_COMPARE(_CCCL_NCCL, __VA_ARGS__)
 
 namespace cuda::experimental::__nccl
 {
@@ -240,7 +240,7 @@ static_assert(::cuda::std::to_underlying(__ncclMin) == ::ncclMin);
 static_assert(::cuda::std::to_underlying(__ncclAvg) == ::ncclAvg);
 #endif // _CCCL_HAS_NCCL
 
-using __ncclComm_t = ::ncclComm*;
+using __ncclComm_t _CCCL_NODEBUG = ::ncclComm*;
 
 inline constexpr __ncclComm_t __NCCL_COMM_NULL = static_cast<__ncclComm_t>(nullptr);
 

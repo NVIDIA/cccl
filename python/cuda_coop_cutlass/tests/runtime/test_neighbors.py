@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -31,32 +32,12 @@ from tests.runtime_support import (
     parametrize_sweep,
     values_for,
 )
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
+)
 from tests.support.paths import TESTS_ROOT
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
-
-
-class _Readonly:
-    """Wrap loaded items in a readable payload with no item assignment.
-
-    This checks that neighbor operations accept read-only inputs. When the
-    source dtype is None, the backend infers the type from the copied items.
-    The harness checks preservation through the original ThreadData.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread, self.dtype, self.alignment = (
-            source.items_per_thread,
-            source.dtype,
-            source.alignment,
-        )
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _run(
@@ -139,8 +120,8 @@ def _run(
         )
         for item in cutlass.range_constexpr(items_per_thread):
             values[item] = sources[offset + item]
-        if cutlass.const_expr(payload == "readonly"):
-            inputs = _Readonly(values)
+        if cutlass.const_expr(payload == "rebuilt"):
+            inputs = rebuilt_payload(values)
         elif cutlass.const_expr(payload == "tensor"):
             inputs = values.to_register_tensor()
         else:
@@ -312,6 +293,8 @@ def _run(
         (4, "adjacent_difference", "left", np.uint32),
         (1, "adjacent_difference", "right", np.int64),
         (4, "discontinuity", "tails", np.uint64),
+        (4, "adjacent_difference", "left", np.float16),
+        (1, "discontinuity", "heads_and_tails", ml_dtypes.bfloat16),
         (1, "discontinuity", "heads", np.float32),
         (4, "discontinuity", "heads_and_tails", np.float64),
     },
@@ -356,8 +339,8 @@ def test_boundary(operation, mode):
     "operation,mode",
     [("adjacent_difference", "left"), ("discontinuity", "heads_and_tails")],
 )
-def test_readonly_inference(operation, mode):
-    _run(operation=operation, mode=mode, payload="readonly", inferred=True)
+def test_rebuilt_inference(operation, mode):
+    _run(operation=operation, mode=mode, payload="rebuilt", inferred=True)
 
 
 def test_tensor():

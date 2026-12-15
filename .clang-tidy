@@ -165,7 +165,6 @@ Checks:
   - '-misc-use-anonymous-namespace'
   - '-misc-use-internal-linkage'
   - '-misc-non-private-member-variables-in-classes'
-  - '-misc-include-cleaner'
   - '-misc-header-include-cycle'
   # Covered by -Wunused-parameter, which is the better tool here. clang-tidy analyzes a
   # single target branch, so it reports parameters that are used only inside NV_IF_TARGET,
@@ -417,4 +416,8 @@ CheckOptions:
   # have the builtin.
   cppcoreguidelines-rvalue-reference-param-not-moved.MoveFunction: 'std::move'
   cppcoreguidelines-rvalue-reference-param-not-moved.AllowPartialMove: true
+  # misc-*
+  # Ignore headers whose symbols are implicitly provided (CUDA runtime/CTK/Clang CUDA
+  # wrappers, internal CCCL/Thrust config macros, external nvbench, and libstdc++ internals).
+  misc-include-cleaner.IgnoreHeaders: 'cuda_runtime\.h;cuda_runtime_api\.h;cuda_device_runtime_api\.h;driver_types\.h;driver_functions\.h;vector_types\.h;vector_functions\.h;device_types\.h;surface_types\.h;texture_types\.h;channel_descriptor\.h;cuda\.h;cuda_fp16\.h;cuda_fp16\.hpp;cuda_bf16\.h;cuda_bf16\.hpp;cuda_fp8\.h;cuda_fp8\.hpp;cuda_fp4\.h;cuda_fp4\.hpp;cuda_fp6\.h;cuda_fp6\.hpp;device_atomic_functions\.h;device_launch_parameters\.h;math_functions\.h;crt/.*;sm_[0-9]+_.*\.h;__clang_cuda_.*\.h;cooperative_groups.*;nvbench/.*;cuda/std/__cccl/.*;cuda/__cccl_config;thrust/detail/config/.*;bits/.*;pstl/.*'
 ...

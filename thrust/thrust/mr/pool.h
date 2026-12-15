@@ -382,6 +382,8 @@ public:
       {
         n = m_options.min_blocks_per_chunk;
         n = (::cuda::max) (n, m_options.min_bytes_per_chunk >> bytes_log2);
+        // min_blocks_per_chunk may be zero, but a chunk has to hold at least the block being allocated
+        n = (::cuda::max) (n, std::size_t{1});
       }
       else
       {

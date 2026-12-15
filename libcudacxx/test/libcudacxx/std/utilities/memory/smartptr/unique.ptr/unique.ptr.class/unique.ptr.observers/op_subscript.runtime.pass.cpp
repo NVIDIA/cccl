@@ -19,14 +19,13 @@
 
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
 
 // TODO: Move TEST_IS_CONSTANT_EVALUATED_CXX23() into it's own header
 #include "test_macros.h"
 
-#if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
 TEST_NV_DIAG_SUPPRESS(3060) // call to __builtin_is_constant_evaluated appearing in a non-constexpr function
-#endif // TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
 TEST_DIAG_SUPPRESS_GCC("-Wtautological-compare")
 TEST_DIAG_SUPPRESS_CLANG("-Wtautological-compare")
 

@@ -93,7 +93,7 @@ TEST_FUNC constexpr void test_copies_not_originals()
     assert(r.end() == a + 4);
   }
 // For reasons unknown nvrtc complains that `__begin_` is not accessible here...
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   {
     const auto r         = cuda::std::ranges::subrange<int*>(a, a + 4);
     auto&& [first, last] = r;
@@ -104,7 +104,7 @@ TEST_FUNC constexpr void test_copies_not_originals()
     assert(r.begin() == a);
     assert(r.end() == a + 4);
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 TEST_FUNC constexpr bool test()

@@ -319,6 +319,7 @@ ignore_regexes:
   - 'ci/pytorch/'
   - 'ci/rapids/'
   - '^ci/util/pre-commit/'
+  - 'ci/vllm/'
   - 'docs/(?!python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$)'
   - '^LICENSE$'
   - '^cub/LICENSE\.TXT$'

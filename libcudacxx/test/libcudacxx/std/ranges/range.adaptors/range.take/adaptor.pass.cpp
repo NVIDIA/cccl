@@ -14,6 +14,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
 #include <cuda/std/string_view>
@@ -21,6 +22,7 @@
 
 #include "../../range.factories/range.iota.view/types.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class View, class T>
 _CCCL_CONCEPT CanBePiped =
@@ -169,9 +171,9 @@ TEST_FUNC constexpr bool test()
       static_assert(!CanBePiped<int (&&)[10], decltype(cuda::std::views::take(3))>);
       static_assert(!CanBePiped<NotAView, decltype(cuda::std::views::take(3))>);
 
-#if !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC) // ICE
+#if !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC) // ICE
       static_assert(!CanBePiped<SomeView&, decltype(cuda::std::views::take(/*n=*/NotAView{}))>);
-#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
     }
   }
 

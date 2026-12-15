@@ -132,6 +132,9 @@ using atomic_alias = cuda::std::atomic<long long>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::atomic<int> integer{-7};
   const cuda::std::atomic<bool> boolean{true};
   const cuda::std::atomic<small_payload> small_object{small_payload{true, false}};

@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/latch>
 
+#include <nv/target>
+
 #include "cuda_space_selector.h"
 #include "test_macros.h"
 

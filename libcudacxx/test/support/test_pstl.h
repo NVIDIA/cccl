@@ -11,6 +11,9 @@
 #ifndef SUPPORT_TEST_PSTL_H
 #define SUPPORT_TEST_PSTL_H
 
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+
 #include <iostream>
 
 #include <testing.cuh>

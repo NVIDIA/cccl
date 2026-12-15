@@ -8,6 +8,19 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/algorithm>
+#include <cuda/buffer>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+
+#include <testing.cuh>
+
 #include "common.cuh"
 
 C2H_CCCLRT_TEST("Fill", "[algorithm]")

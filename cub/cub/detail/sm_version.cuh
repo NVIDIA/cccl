@@ -25,7 +25,7 @@
 
 #include <nv/target>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -42,13 +42,13 @@ CUB_RUNTIME_FUNCTION inline cudaError_t SmVersionUncached(int& sm_version, int d
   {
     int major = 0;
     int minor = 0;
-    error     = CubDebug(cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
+    error     = CubDebug(::cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
     if (cudaSuccess != error)
     {
       break;
     }
 
-    error = CubDebug(cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
+    error = CubDebug(::cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
     if (cudaSuccess != error)
     {
       break;
@@ -96,4 +96,4 @@ CUB_RUNTIME_FUNCTION inline cudaError_t SmVersion(int& sm_version, int device = 
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

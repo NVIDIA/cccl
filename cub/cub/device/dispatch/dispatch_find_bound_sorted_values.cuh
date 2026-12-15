@@ -37,10 +37,6 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__limits/numeric_limits.h>
 
-#if _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-#  include <sstream>
-#endif // _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-
 CUB_NAMESPACE_BEGIN
 
 namespace detail::find_bound_sorted_values
@@ -60,7 +56,7 @@ _CCCL_KERNEL_ATTRIBUTES void device_partition_find_bound_sorted_values_kernel(
   constexpr FindBoundSortedValuesPolicy policy = _CUB::detail::current_policy<PolicySelector>();
   constexpr int tile_size                      = policy.threads_per_block * policy.items_per_thread;
 
-  const Offset diagonal_idx = static_cast<Offset>(blockDim.x) * (start_block + blockIdx.x) + threadIdx.x;
+  const Offset diagonal_idx = (static_cast<Offset>(blockDim.x) * (start_block + blockIdx.x)) + threadIdx.x;
   if (diagonal_idx < num_diagonals)
   {
     // the expression cuda::std::min(diagonal_idx * static_cast<Offset>(tile_size), range_count + values_count) can
@@ -143,7 +139,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   _CUB::detail::log_dispatch("DeviceFind (bound sorted values)", cc, active_policy);
 
   const Offset tile_size = static_cast<Offset>(active_policy.threads_per_block) * active_policy.items_per_thread;
-  if (range_count > (cuda::std::numeric_limits<Offset>::max)() - values_count)
+  if (range_count > (::cuda::std::numeric_limits<Offset>::max)() - values_count)
   {
     return cudaErrorInvalidValue;
   }

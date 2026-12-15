@@ -10,7 +10,6 @@
 
 #include <cuda/execution.guarantee.h>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

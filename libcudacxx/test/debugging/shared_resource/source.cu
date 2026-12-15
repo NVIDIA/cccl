@@ -56,6 +56,9 @@ using resource_alias        = shared_resource_type;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const shared_resource_type unique_resource = cuda::mr::make_shared_resource<managed_resource_type>();
 
   const resource_alias aliased_resource = cuda::mr::make_shared_resource<managed_resource_type>();

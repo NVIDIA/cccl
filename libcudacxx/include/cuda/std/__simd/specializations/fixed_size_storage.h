@@ -44,7 +44,7 @@ struct __fixed_size
 // vectorized instructions. For this reason, we align the SIMD storage to at least 8 bytes (max SIMD instruction size).
 // 8 bytes is a negligible constraint in case of spilling.
 template <typename _Tp>
-inline constexpr size_t __simd_storage_alignment_v = ::cuda::std::max(alignof(_Tp), size_t{8});
+inline constexpr size_t __simd_storage_alignment_v = (::cuda::std::max) (alignof(_Tp), size_t{8});
 
 // Element-per-slot simd storage for fixed_size ABI
 template <typename _Tp, __simd_size_type _Np>

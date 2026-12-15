@@ -9,10 +9,13 @@
 
 #include <cuda/std/__format_>
 #include <cuda/std/algorithm>
+#include <cuda/std/cassert>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "format_functions_common.h"
 #include "test_macros.h"

@@ -20,6 +20,8 @@
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
 
+#include <nv/target>
+
 TEST_FUNC constexpr bool tests()
 {
   {

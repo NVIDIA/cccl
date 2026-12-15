@@ -356,7 +356,7 @@ public:
 
     if (payload.capacity() < new_size)
     {
-      payload.reserve(::cuda::std::max(payload.capacity() * 2, new_size));
+      payload.reserve((::cuda::std::max) (payload.capacity() * 2, new_size));
     }
 
     each_in_pack(
@@ -450,7 +450,7 @@ public:
     int res = 0;
     for (const auto& e : payload)
     {
-      res = ::cuda::std::max(res, int(e->unique_prereq_id));
+      res = (::cuda::std::max) (res, int(e->unique_prereq_id));
     }
     return res;
   }

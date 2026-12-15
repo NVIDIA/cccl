@@ -11,6 +11,7 @@ struct stream_registry_factory_t;
 #include <cub/block/block_reduce.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_reduce.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_reduce.cuh>
@@ -20,30 +21,30 @@ struct stream_registry_factory_t;
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
+#include <thrust/functional.h> // IWYU pragma: keep
 #include <thrust/memory.h>
-#include <thrust/sequence.h>
-#include <thrust/tabulate.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/tabulate.h> // IWYU pragma: keep
 
-#include <cuda/__functional/call_or.h>
+#include <cuda/__functional/call_or.h> // IWYU pragma: keep
 #include <cuda/cmath>
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/array>
 #include <cuda/std/execution>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
 
 #include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "stream_registry_factory.h"
 #include <c2h/catch2_test_helper.h>
@@ -71,7 +72,7 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ReduceByKey, device_reduce_by_key_two_
 #include <cuda/execution.require.h>
 #include <cuda/std/cstdint>
 
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 
@@ -1866,6 +1867,12 @@ CUB_TEST("Test ReducePolicy properties", "[reduce][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_multi)
@@ -1921,6 +1928,12 @@ CUB_TEST("Test ReduceByKeyPolicy properties", "[reduce][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

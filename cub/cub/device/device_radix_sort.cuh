@@ -11,10 +11,10 @@
 #include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_radix_sort.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -240,7 +240,7 @@ private:
     const experimental::RunsOn& runs_on = {},
     TuningEnvT tuning_env               = {},
     int begin_bit                       = 0,
-    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
+    int end_bit                         = _CUB::detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
     bool is_overwrite_okay              = true)
   {
     using offset_t                         = detail::choose_offset_t<NumItemsT>;
@@ -288,7 +288,7 @@ private:
     const experimental::RunsOn& runs_on = {},
     TuningEnvT tuning_env               = {},
     int begin_bit                       = 0,
-    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
+    int end_bit                         = _CUB::detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
   {
     // We cast away const-ness, but will *not* write to these arrays. ``DispatchRadixSort::Dispatch`` will allocate
     // temporary storage and create a new double-buffer internally when the ``is_overwrite_ok`` flag is not set.

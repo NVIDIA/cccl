@@ -7,36 +7,37 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_scan.cuh>
-#include <cub/block/block_store.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/block/block_store.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
-#include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh>
-#include <cub/thread/thread_load.cuh>
+#include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
-#include <cuda/memory_resource>
+#include <cuda/memory_resource> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "catch2_test_memory_resources.h"
-#include "stream_registry_factory.h"
+#include "catch2_test_memory_resources.h" // IWYU pragma: keep
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/device_and_stream.h>
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveSumByKey, device_scan_exclusive_sum_by_key);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceScan::ExclusiveScanByKey, device_scan_exclusive_scan_by_key);
@@ -584,9 +585,9 @@ CUB_TEST("DeviceScan::ExclusiveSumByKey can be tuned with user provided memory",
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
-    [&](void* storage, size_t& bytes, const auto& env) {
+    [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::ExclusiveSumByKey(
-        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, env);
+        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, run_env);
     },
     env,
     stream.get());
@@ -612,7 +613,7 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory"
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
-    [&](void* storage, size_t& bytes, const auto& env) {
+    [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::ExclusiveScanByKey(
         storage,
         bytes,
@@ -623,7 +624,7 @@ CUB_TEST("DeviceScan::ExclusiveScanByKey can be tuned with user provided memory"
         0,
         7,
         cuda::std::equal_to<>{},
-        env);
+        run_env);
     },
     env,
     stream.get());
@@ -649,9 +650,9 @@ CUB_TEST("DeviceScan::InclusiveSumByKey can be tuned with user provided memory",
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
-    [&](void* storage, size_t& bytes, const auto& env) {
+    [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::InclusiveSumByKey(
-        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, env);
+        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), 7, block_size_check, run_env);
     },
     env,
     stream.get());
@@ -677,9 +678,17 @@ CUB_TEST("DeviceScan::InclusiveScanByKey can be tuned with user provided memory"
     stdexec::env{cuda::execution::tune(scan_by_key_tuning<target_block_size>{}), cuda::stream_ref{stream}};
 
   run_two_phase(
-    [&](void* storage, size_t& bytes, const auto& env) {
+    [&](void* storage, size_t& bytes, const auto& run_env) {
       return cub::DeviceScan::InclusiveScanByKey(
-        storage, bytes, d_keys.begin(), d_in.begin(), d_out.begin(), block_size_check, 7, cuda::std::equal_to<>{}, env);
+        storage,
+        bytes,
+        d_keys.begin(),
+        d_in.begin(),
+        d_out.begin(),
+        block_size_check,
+        7,
+        cuda::std::equal_to<>{},
+        run_env);
     },
     env,
     stream.get());
@@ -832,6 +841,12 @@ CUB_TEST("Test ScanByKeyPolicy properties", "[scan][by_key][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

@@ -324,8 +324,8 @@
 
 #  define _NV_BLOCK_EXPAND(...) _NV_REMOVE_PAREN(__VA_ARGS__)
 
-#  define _NV_TARGET_IF(cond, t, ...) \
-    (if target _NV_ARCH_COND(cond) { _NV_BLOCK_EXPAND(t) } else {_NV_BLOCK_EXPAND(__VA_ARGS__)})
+#  define _NV_TARGET_SELECT(cond)   _NV_TARGET_IF
+#  define _NV_TARGET_IF(cond, t, f) (if target _NV_ARCH_COND(cond) { _NV_BLOCK_EXPAND(t) } else {_NV_BLOCK_EXPAND(f)})
 
 #elif defined(_NV_COMPILER_NVCC) || defined(_NV_COMPILER_CLANG_CUDA)
 
@@ -755,40 +755,59 @@
 #    define _NV_TARGET_BOOL___NV_PROVIDES_SM_121 0
 #  endif
 
-#  define _NV_ARCH_COND_CAT1(cond) _NV_TARGET_BOOL_##cond
-#  define _NV_ARCH_COND_CAT(cond)  _NV_EVAL(_NV_ARCH_COND_CAT1(cond))
-
-#  define _NV_TARGET_EMPTY_PARAM ;
-
 #  define _NV_BLOCK_EXPAND(...)       {_NV_REMOVE_PAREN(__VA_ARGS__)}
-#  define _NV_TARGET_IF(cond, t, ...) _NV_IF(_NV_ARCH_COND_CAT(cond), t, __VA_ARGS__)
+#  define _NV_TARGET_SELECT(cond)     _NV_CONCAT_EVAL(_NV_TARGET_IF_, _NV_TARGET_BOOL_##cond)
+#  define _NV_TARGET_IF_0(cond, t, f) f
+#  define _NV_TARGET_IF_1(cond, t, f) t
 
 #endif // _NV_COMPILER_NVCC
 
+// Select the macro before passing it the next handler. On a match, _NV_TARGET_IF_1
+// discards the remaining handlers without expanding them. NVC++ needs the condition
+// again to emit an `if target` statement for each pair.
 #define _NV_TARGET_DISPATCH_HANDLE0()
-#define _NV_TARGET_DISPATCH_HANDLE2(q, fn)       _NV_TARGET_IF(q, fn)
-#define _NV_TARGET_DISPATCH_HANDLE4(q, fn, ...)  _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE2(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE6(q, fn, ...)  _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE4(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE8(q, fn, ...)  _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE6(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE10(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE8(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE12(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE10(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE14(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE12(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE16(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE14(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE18(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE16(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE20(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE18(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE22(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE20(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE24(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE22(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE26(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE24(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE28(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE26(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE30(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE28(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE32(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE30(__VA_ARGS__))
-#define _NV_TARGET_DISPATCH_HANDLE34(q, fn, ...) _NV_TARGET_IF(q, fn, _NV_TARGET_DISPATCH_HANDLE32(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE2(q, fn)       _NV_TARGET_SELECT(q)(q, fn, )
+#define _NV_TARGET_DISPATCH_HANDLE4(q, fn, ...)  _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE2(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE6(q, fn, ...)  _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE4(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE8(q, fn, ...)  _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE6(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE10(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE8(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE12(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE10(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE14(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE12(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE16(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE14(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE18(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE16(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE20(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE18(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE22(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE20(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE24(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE22(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE26(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE24(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE28(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE26(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE30(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE28(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE32(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE30(__VA_ARGS__))
+#define _NV_TARGET_DISPATCH_HANDLE34(q, fn, ...) _NV_TARGET_SELECT(q)(q, fn, _NV_TARGET_DISPATCH_HANDLE32(__VA_ARGS__))
 
-#define _NV_TARGET_DISPATCH(...) _NV_BLOCK_EXPAND(_NV_DISPATCH_N_ARY(_NV_TARGET_DISPATCH_HANDLE, __VA_ARGS__))
+// Each condition takes a statement, so a single argument can only be the
+// empty argument of NV_DISPATCH_TARGET(). Map that slot directly to HANDLE0.
+// clang-format off
+#define _NV_TARGET_DISPATCH_PICK(                                                              \
+  _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17,                 \
+  _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34,        \
+  count, ...) _NV_TARGET_DISPATCH_HANDLE##count
+#define _NV_TARGET_DISPATCH_SELECT(...)                                                        \
+  _NV_APPLY(_NV_TARGET_DISPATCH_PICK, (__VA_ARGS__,                                            \
+    34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18,                       \
+    17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0, ))
+// clang-format on
 
-// NV_IF_TARGET supports a false statement provided as a variadic macro
-#define NV_IF_TARGET(cond, ...)       _NV_BLOCK_EXPAND(_NV_TARGET_IF(cond, __VA_ARGS__))
-#define NV_IF_ELSE_TARGET(cond, t, f) _NV_BLOCK_EXPAND(_NV_TARGET_IF(cond, t, f))
-#define NV_DISPATCH_TARGET(...)       _NV_TARGET_DISPATCH(__VA_ARGS__)
+// Pad the optional false branch and the variadic tail for C++11. Diagnose
+// an unexpected fourth argument instead of silently discarding part of a statement.
+#define _NV_TARGET_EXPECT_EMPTY()
+#define _NV_TARGET_IF_OPTIONAL(cond, t, f, extra, ...) \
+  _NV_TARGET_SELECT(cond)(cond, t, f) _NV_TARGET_EXPECT_EMPTY(extra)
+
+#define NV_IF_TARGET(cond, ...)       _NV_BLOCK_EXPAND(_NV_TARGET_IF_OPTIONAL(cond, __VA_ARGS__, , , ))
+#define NV_IF_ELSE_TARGET(cond, t, f) _NV_BLOCK_EXPAND(_NV_TARGET_SELECT(cond)(cond, t, f))
+#define NV_DISPATCH_TARGET(...)       _NV_BLOCK_EXPAND(_NV_TARGET_DISPATCH_SELECT(__VA_ARGS__)(__VA_ARGS__))
+
+// CUB in CUDA 12.9 and 13.0 calls this helper directly.
+#define _NV_TARGET_DISPATCH(...) NV_DISPATCH_TARGET(__VA_ARGS__)
 
 #endif // _NV__TARGET_MACROS

@@ -98,8 +98,8 @@ _CCCL_TEMPLATE(class _Tp, class _Up)
 _CCCL_REQUIRES(__cccl_is_integer_v<_Tp> _CCCL_AND __cccl_is_integer_v<_Up>)
 _CCCL_API constexpr bool in_range(_Up __u) noexcept
 {
-  return ::cuda::std::cmp_less_equal(__u, numeric_limits<_Tp>::max())
-      && ::cuda::std::cmp_greater_equal(__u, numeric_limits<_Tp>::min());
+  return ::cuda::std::cmp_less_equal(__u, (numeric_limits<_Tp>::max)())
+      && ::cuda::std::cmp_greater_equal(__u, (numeric_limits<_Tp>::min)());
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

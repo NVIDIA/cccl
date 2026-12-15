@@ -158,7 +158,7 @@ namespace detail::histogram
 {
 // Return a native item pointer (specialized for CacheModifiedInputIterator types)
 template <CacheLoadModifier Modifier, typename ValueT, typename OffsetT>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE auto NativePointer(CacheModifiedInputIterator<Modifier, ValueT, OffsetT> itr)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE auto NativePointer(detail::CacheModifiedInputIterator<Modifier, ValueT, OffsetT> itr)
 {
   return itr.ptr;
 }
@@ -234,11 +234,11 @@ struct AgentHistogram
   // Wrap the native input pointer with CacheModifiedInputIterator or directly use the supplied input iterator type
   // TODO(bgruber): we can wrap all contiguous iterators, not just pointers
   using WrappedSampleIteratorT =
-    ::cuda::std::_If<::cuda::std::is_pointer_v<SampleIteratorT>,
-                     CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
-                     SampleIteratorT>;
-  using WrappedItemIteratorT = CacheModifiedInputIterator<load_modifier, ItemT, OffsetT>;
-  using WrappedVecsIteratorT = CacheModifiedInputIterator<load_modifier, VecT, OffsetT>;
+    ::cuda::std::conditional_t<::cuda::std::is_pointer_v<SampleIteratorT>,
+                               detail::CacheModifiedInputIterator<load_modifier, SampleT, OffsetT>,
+                               SampleIteratorT>;
+  using WrappedItemIteratorT = detail::CacheModifiedInputIterator<load_modifier, ItemT, OffsetT>;
+  using WrappedVecsIteratorT = detail::CacheModifiedInputIterator<load_modifier, VecT, OffsetT>;
   using BlockLoadSampleT =
     BlockLoad<SampleT, threads_per_block, samples_per_thread, AgentHistogramPolicyT::LOAD_ALGORITHM>;
   using BlockLoadItemT = BlockLoad<ItemT, threads_per_block, items_per_thread, AgentHistogramPolicyT::LOAD_ALGORITHM>;
@@ -316,7 +316,7 @@ struct AgentHistogram
 
         if (output_bin >= 0)
         {
-          atomicAdd(&d_output_histograms[ch][output_bin], count);
+          ::atomicAdd(&d_output_histograms[ch][output_bin], count);
         }
       }
     }
@@ -328,7 +328,7 @@ struct AgentHistogram
     SampleT samples[items_per_thread][NumChannels],
     bool is_valid[items_per_thread],
     TwoDimSubscriptableCounterT& privatized_histograms,
-    ::cuda::std::true_type is_rle_compress)
+    ::cuda::std::true_type /* is_rle_compress */)
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int ch = 0; ch < NumActiveChannels; ++ch)
@@ -353,7 +353,7 @@ struct AgentHistogram
           if (bins[item] >= 0)
           {
             NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                              (atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
+                              (::atomicAdd_block(privatized_histograms[ch] + bins[item], accumulator);),
                               (atomicAdd(privatized_histograms[ch] + bins[item], accumulator);));
           }
 
@@ -366,7 +366,7 @@ struct AgentHistogram
       if (bins[items_per_thread - 1] >= 0)
       {
         NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                          (atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
+                          (::atomicAdd_block(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);),
                           (atomicAdd(privatized_histograms[ch] + bins[items_per_thread - 1], accumulator);));
       }
     }
@@ -378,7 +378,7 @@ struct AgentHistogram
     SampleT samples[items_per_thread][NumChannels],
     bool is_valid[items_per_thread],
     TwoDimSubscriptableCounterT& privatized_histograms,
-    ::cuda::std::false_type is_rle_compress)
+    ::cuda::std::false_type /* is_rle_compress */)
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < items_per_thread; ++item)
@@ -391,7 +391,7 @@ struct AgentHistogram
         if (bin >= 0)
         {
           NV_IF_ELSE_TARGET(NV_PROVIDES_SM_60,
-                            (atomicAdd_block(privatized_histograms[ch] + bin, 1);),
+                            (::atomicAdd_block(privatized_histograms[ch] + bin, 1);),
                             (atomicAdd(privatized_histograms[ch] + bin, 1);));
         }
       }
@@ -522,7 +522,7 @@ struct AgentHistogram
     OffsetT row_stride_samples,
     int tiles_per_row,
     GridQueue<int> tile_queue,
-    ::cuda::std::true_type is_work_stealing)
+    ::cuda::std::true_type /* is_work_stealing */)
   {
     int num_tiles                = num_rows * tiles_per_row;
     int tile_idx                 = static_cast<int>((blockIdx.y * gridDim.x) + blockIdx.x);

@@ -12,13 +12,19 @@
 
 // allocation_result<T*> allocate_at_least(size_t n)
 
+// The test counts allocations in a global that tile code cannot access
+// UNSUPPORTED: force-tile
+
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 
+#include <nv/target>
+
 #include "count_new.h"
 #include "test_macros.h"
 
+// Not a tile variable: tile code cannot read or write it.
 TEST_GLOBAL_VARIABLE int AlignedType_constructed = 0;
 
 template <cuda::std::size_t Align>
@@ -26,22 +32,22 @@ struct alignas(Align) AlignedType
 {
   char data[Align];
 
-  TEST_FUNC AlignedType()
+  TEST_HOST_DEVICE_FUNC AlignedType()
   {
     ++AlignedType_constructed;
   }
-  TEST_FUNC AlignedType(AlignedType const&)
+  TEST_HOST_DEVICE_FUNC AlignedType(AlignedType const&)
   {
     ++AlignedType_constructed;
   }
-  TEST_FUNC ~AlignedType()
+  TEST_HOST_DEVICE_FUNC ~AlignedType()
   {
     --AlignedType_constructed;
   }
 };
 
 template <cuda::std::size_t Align>
-TEST_FUNC void test_aligned()
+TEST_HOST_DEVICE_FUNC void test_aligned()
 {
   using T                 = AlignedType<Align>;
   AlignedType_constructed = 0;

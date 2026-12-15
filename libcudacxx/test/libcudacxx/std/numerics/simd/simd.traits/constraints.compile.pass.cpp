@@ -26,6 +26,7 @@
 #  include <complex>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 namespace simd = cuda::std::simd;

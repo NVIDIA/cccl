@@ -17,6 +17,7 @@
 
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
+#include <cuda/std/cfloat>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

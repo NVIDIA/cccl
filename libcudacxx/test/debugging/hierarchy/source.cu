@@ -72,6 +72,9 @@ template
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const auto static_values =
     cuda::make_hierarchy(cuda::grid_dims<2, 3, 4>(), cuda::cluster_dims<5, 6, 7>(), cuda::block_dims<8, 9, 10>());
   inspect_static(static_values);

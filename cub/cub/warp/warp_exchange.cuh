@@ -19,7 +19,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/util_arch.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_exchange_shfl.cuh>
 #include <cub/warp/specializations/warp_exchange_smem.cuh>
@@ -38,9 +38,9 @@ namespace detail
 {
 template <typename InputT, int ItemsPerThread, int LogicalWarpThreads, WarpExchangeAlgorithm Algorithm>
 using InternalWarpExchangeImpl =
-  ::cuda::std::_If<Algorithm == WARP_EXCHANGE_SMEM,
-                   WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
-                   WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
+  ::cuda::std::conditional_t<Algorithm == WARP_EXCHANGE_SMEM,
+                             WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
+                             WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
 } // namespace detail
 
 /**

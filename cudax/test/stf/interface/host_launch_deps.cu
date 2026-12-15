@@ -12,7 +12,11 @@
 //! \brief Tests for the host_launch untyped dispatch path (host_launch_deps)
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/host_launch_scope.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstddef>
 
