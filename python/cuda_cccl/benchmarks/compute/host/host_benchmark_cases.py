@@ -13,6 +13,7 @@ import numpy as np
 from cuda.core import Device
 
 import cuda.compute as cc
+from cuda.compute._caching import _get_thread_caches
 from cuda.compute._cpp_compile import compile_cpp_op_code
 from cuda.compute.op import RawOp
 
@@ -91,7 +92,7 @@ def _noop_return(return_kind: NoopReturnKind):
 def patch_wrapper_to_skip_native_compute(
     wrapper: Any, return_kind: NoopReturnKind
 ) -> None:
-    """Patch a cached wrapper so measured calls skip the native kernel launch.
+    """Patch a wrapper so measured calls skip the native kernel launch.
 
     Default-build wrappers resolve, on every ``__call__``, to the loaded build
     result bound at construction (``_bound_build_result``; see
@@ -100,11 +101,23 @@ def patch_wrapper_to_skip_native_compute(
     read through it. ``_Select`` owns no build result of its own — it delegates
     to a nested three-way-partition wrapper — so recurse into ``partitioner``.
     """
-    if (bound := getattr(wrapper, "_bound_build_result", None)) is not None:
+    bound = getattr(wrapper, "_bound_build_result", None)
+    if bound is not None and not isinstance(bound, NoopBuildResult):
         wrapper._bound_build_result = NoopBuildResult(bound, return_kind)
 
     if (partitioner := getattr(wrapper, "partitioner", None)) is not None:
         patch_wrapper_to_skip_native_compute(partitioner, return_kind)
+
+
+def patch_cached_wrappers_to_skip_native_compute(return_kind: NoopReturnKind) -> None:
+    """Patch the cache entries warmed by the current benchmark case.
+
+    Factories can return copies that inherit the cached wrapper's bound build
+    result. Patch the cache entry so later factory calls also skip native compute.
+    """
+    for cache in _get_thread_caches().wrapper_caches.values():
+        for wrapper in cache.values():
+            patch_wrapper_to_skip_native_compute(wrapper, return_kind)
 
 
 def make_tiny_temp_storage() -> cp.ndarray:
