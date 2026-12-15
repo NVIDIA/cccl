@@ -398,6 +398,44 @@ CUB_TEST("WarpReduce::Max/Min, floating-point NaN inputs are ignored",
   verify_results_exact(h_expected, d_out);
 }
 
+CUB_TEST("WarpReduce::Max/Min, floating-point, partial reduction of only NaN items is NaN",
+         "[reduce][warp][predefined_op][partial]",
+         CUB_SMALL,
+         floating_point_redux_type_list,
+         predefined_min_max_op_list,
+         logical_warp_threads)
+{
+  using T                                       = c2h::get<0, TestType>;
+  using predefined_op                           = c2h::get<1, TestType>;
+  constexpr auto logical_warp_threads           = c2h::get<2, TestType>::value;
+  auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
+  constexpr int max_valid_items                 = static_cast<int>(logical_warp_threads);
+  const int valid_items = GENERATE_COPY(1, max_valid_items, take(2, random(1, max_valid_items)));
+  CAPTURE(c2h::type_name<T>(), c2h::type_name<predefined_op>(), logical_warp_threads, valid_items);
+
+  // All valid items are NaN. The lanes without a valid item hold numbers, which must not contribute to the result.
+  const auto lanes_per_logical_warp = cuda::is_power_of_two(logical_warp_threads) ? logical_warp_threads : warp_size;
+  c2h::host_vector<T> h_in(input_size, thrust::no_init);
+  for (unsigned i = 0; i < h_in.size(); ++i)
+  {
+    const auto logical_lane = static_cast<int>(i % lanes_per_logical_warp);
+    h_in[i]                 = logical_lane < valid_items
+                              ? cuda::std::numeric_limits<T>::quiet_NaN()
+                              : cuda::std::__fp_cast<T>(static_cast<float>(logical_lane));
+  }
+  c2h::device_vector<T> d_in = h_in;
+  c2h::device_vector<T> d_out(output_size, thrust::no_init);
+  warp_reduce_launch<logical_warp_threads, true>(d_in, d_out, warp_reduce_t<predefined_op, T>{}, valid_items);
+
+  const c2h::host_vector<T> h_out = d_out;
+  for (const T result : h_out)
+  {
+    const auto result_as_float = cuda::std::__fp_cast<float>(result);
+    CAPTURE(result_as_float);
+    REQUIRE(cuda::std::isnan(result_as_float));
+  }
+}
+
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 internal compiler error in test code only
 CUB_TEST("WarpReduce::Reduce, bitwise types",
          "[reduce][warp][predefined_op][redux]",
