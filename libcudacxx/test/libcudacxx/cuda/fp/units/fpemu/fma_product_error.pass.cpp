@@ -3,14 +3,15 @@
 
 //===----------------------------------------------------------------------===//
 //
-//  Unit test: fp64emu fma when the result is far below the product.
+//  Unit test: fp64emu and fp64emu_unpacked fma when the result is far below
+//  the product.
 //
 //  fma(a, b, -(a * b)) returns the rounding error of the product a * b. That
 //  error is exactly representable, so every rounding mode must return it
 //  bit-exactly. It lies 53 or more binades below the product, so the 128-bit
 //  intermediate mantissa has a zero upper word and the normalization has to
 //  count the leading zeros of the lower word. Exact cancellations are checked
-//  as well.
+//  as well. The packed and the unpacked types share the fma core.
 //
 //===----------------------------------------------------------------------===//
 
@@ -42,6 +43,12 @@ TEST_HOST_DEVICE_FUNC void test_exact(double da, double db, double dc, double re
   assert(same_bits((double) cuda::__fma_rz(a, b, c), ref));
   assert(same_bits((double) cuda::__fma_ru(a, b, c), ref));
   assert(same_bits((double) cuda::__fma_rd(a, b, c), ref));
+
+  const auto ua = static_cast<cuda::fp64emu_unpacked>(da);
+  const auto ub = static_cast<cuda::fp64emu_unpacked>(db);
+  const auto uc = static_cast<cuda::fp64emu_unpacked>(dc);
+  assert(same_bits((double) fma(ua, ub, uc), ref));
+  assert(same_bits((double) cuda::__fma_rn(ua, ub, uc), ref));
 }
 
 // fma(a, b, c) with a * b == -c exactly: +0, and -0 when rounding toward negative infinity
@@ -55,6 +62,12 @@ TEST_HOST_DEVICE_FUNC void test_exact_cancellation(double da, double db, double 
   assert(same_bits((double) cuda::__fma_rz(a, b, c), 0.0));
   assert(same_bits((double) cuda::__fma_ru(a, b, c), 0.0));
   assert(same_bits((double) cuda::__fma_rd(a, b, c), -0.0));
+
+  const auto ua = static_cast<cuda::fp64emu_unpacked>(da);
+  const auto ub = static_cast<cuda::fp64emu_unpacked>(db);
+  const auto uc = static_cast<cuda::fp64emu_unpacked>(dc);
+  assert(same_bits((double) fma(ua, ub, uc), 0.0));
+  assert(same_bits((double) cuda::__fma_rn(ua, ub, uc), 0.0));
 }
 
 TEST_HOST_DEVICE_FUNC void test_product_error(double da, double db)
