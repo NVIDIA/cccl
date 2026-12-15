@@ -85,7 +85,7 @@ struct urng_traits
 
 //! Presents an engine with static min/max members as a standard uniform random bit generator.
 template <typename UniformRandomNumberGenerator>
-struct urbg_adaptor : urng_traits<UniformRandomNumberGenerator>
+struct urng_adaptor : urng_traits<UniformRandomNumberGenerator>
 {
   UniformRandomNumberGenerator& urng;
 

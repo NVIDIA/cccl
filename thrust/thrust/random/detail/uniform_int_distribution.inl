@@ -34,7 +34,7 @@ template <typename IntType>
 template <typename UniformRandomNumberGenerator>
 _CCCL_HOST_DEVICE_API IntType uniform_int_distribution<IntType>::operator()(UniformRandomNumberGenerator& urng) noexcept
 {
-  detail::urbg_adaptor<UniformRandomNumberGenerator> adapted{{}, urng};
+  detail::urng_adaptor<UniformRandomNumberGenerator> adapted{{}, urng};
   return base_type::operator()(adapted);
 } // end uniform_int_distribution::operator()()
 
@@ -43,7 +43,7 @@ template <typename UniformRandomNumberGenerator>
 _CCCL_HOST_DEVICE_API IntType
 uniform_int_distribution<IntType>::operator()(UniformRandomNumberGenerator& urng, const param_type& parm) noexcept
 {
-  detail::urbg_adaptor<UniformRandomNumberGenerator> adapted{{}, urng};
+  detail::urng_adaptor<UniformRandomNumberGenerator> adapted{{}, urng};
   return base_type::operator()(adapted, typename base_type::param_type(parm.first, parm.second));
 } // end uniform_int_distribution::operator()()
 
