@@ -68,7 +68,7 @@ inline constexpr bool has_16bit_member_v = is_16bit_integer_v<T>;
 template <typename K, typename V>
 inline constexpr bool has_16bit_member_v<KeyValuePair<K, V>> = is_16bit_integer_v<K> || is_16bit_integer_v<V>;
 
-// The item that a lane without a valid item contributes to a reduction, which must not change the result.
+// The value that a lane without a valid item contributes to a reduction, which must not change the result.
 // cuda::minimum and cuda::maximum ignore NaN for floating-point types, so only NaN leaves a reduction of nothing but
 // NaN items at NaN. cuda::identity_element returns an infinity for them, which would replace that result.
 template <typename ReductionOp, typename T>
