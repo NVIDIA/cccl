@@ -1970,10 +1970,15 @@ UNITTEST("get_stream")
   context ctx;
 
   auto token = ctx.token();
-  auto t     = ctx.task(token.write());
+  EXPECT(token.is_void_interface());
+  auto t = ctx.task(token.write());
   t.start();
   cudaStream_t s = t.get_stream();
   EXPECT(s != nullptr);
+#  if _CCCL_CUDA_COMPILATION()
+  // The stream of the task can be used to submit work
+  ::cuda::experimental::stf::reserved::dummy<<<1, 1, 0, s>>>();
+#  endif // _CCCL_CUDA_COMPILATION()
   t.end();
   ctx.finalize();
 };
@@ -1990,6 +1995,73 @@ UNITTEST("get_stream graph")
   // We are not capturing so there is no stream associated
   EXPECT(s == nullptr);
   ::std::ignore = ::cuda::experimental::stf::cuda_try<cudaGraphAddEmptyNode>(t.get_graph(), nullptr, 0);
+  t.end();
+
+  auto t2 = ctx.task(token.rw());
+  t2.enable_capture();
+  t2.start();
+  cudaStream_t s2 = t2.get_stream();
+  // We are capturing so the stream used for capture is associated to the task
+  EXPECT(s2 != nullptr);
+  t2.end();
+
+  ctx.finalize();
+};
+
+UNITTEST("move logical_data_untyped")
+{
+  // A class that owns a logical data handle
+  struct holder
+  {
+    logical_data_untyped h;
+  };
+
+  auto run = [](auto ctx) {
+    const int N = 16;
+    double X[N] = {};
+    double Y[N] = {};
+    double Z[N] = {};
+
+    // Move a handle directly
+    logical_data_untyped h1 = ctx.logical_data(X);
+    const int id1           = h1.get_unique_id();
+    const logical_data_untyped h2(::cuda::experimental::stf::mv(h1));
+    EXPECT(h2.is_initialized());
+    EXPECT(h2.get_unique_id() == id1);
+    EXPECT(!h1.is_initialized()); // NOLINT(bugprone-use-after-move)
+
+    // The move still works when the context holds several handles
+    logical_data_untyped h3 = ctx.logical_data(Y);
+    const int id3           = h3.get_unique_id();
+    const logical_data_untyped h4(::cuda::experimental::stf::mv(h3));
+    EXPECT(h4.get_unique_id() == id3);
+    EXPECT(h4.get_unique_id() != h2.get_unique_id());
+
+    // A class that contains a handle is movable
+    holder a{ctx.logical_data(&Z[0], N)};
+    const int ida  = a.h.get_unique_id();
+    const holder b = ::cuda::experimental::stf::mv(a);
+    EXPECT(b.h.get_unique_id() == ida);
+
+    ctx.finalize();
+  };
+
+  run(stream_ctx{});
+  run(graph_ctx{});
+  run(context{});
+};
+
+UNITTEST("get_stream graph through a generic context")
+{
+  context ctx = graph_ctx();
+
+  auto token = ctx.token();
+
+  auto t = ctx.task(token.write());
+  t.start();
+  cudaStream_t s = t.get_stream();
+  // We are not capturing so there is no stream associated
+  EXPECT(s == nullptr);
   t.end();
 
   auto t2 = ctx.task(token.rw());

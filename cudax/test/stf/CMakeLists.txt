@@ -7,7 +7,6 @@ set(
   cpp/redundant_data.cu
   cpp/redundant_data_different_modes.cu
   cpp/scoped_graph_task.cu
-  cpp/task_get_stream.cu
   cpp/test_pick_stream.cu
   cpp/test_pick_stream_green_context.cu
   cpp/user_streams.cu
@@ -58,7 +57,6 @@ set(
   interface/cuda_kernel_chain-add_deps.cu
   interface/cuda_kernel_chain-add_deps_low_level.cu
   interface/cuda_kernel_empty_args.cu
-  interface/move_operator.cu
   local_stf/legacy_to_stf.cu
   local_stf/legacy_to_stf_in_capture.cu
   local_stf/logical_data_t_template.cu
