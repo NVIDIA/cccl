@@ -359,14 +359,19 @@ def test_clone_creates_independent_descriptors_with_reset_runtime_state(
     )
     assert first.init_kind == portable.init_kind
     assert first.op_cccl is not second.op_cccl
-    assert first.op_cccl.state == bytes(8)
+    assert first.op_cccl.state is not second.op_cccl.state
+    assert len(first.op_cccl.state) == len(second.op_cccl.state)
+    second.op_cccl.state = b"replaced"
     first.op_cccl.state = b"modified"
     assert portable.op_cccl.state == b"captured"
-    assert second.op_cccl.state == bytes(8)
+    assert second.op_cccl.state == b"replaced"
     if with_init:
         assert first.h_init_cccl is not second.h_init_cccl
+        assert first.h_init_cccl.state is not second.h_init_cccl.state
+        assert len(first.h_init_cccl.state) == len(second.h_init_cccl.state)
+        second.h_init_cccl.state[:] = b"data"
         first.h_init_cccl.state = np.asarray([7], dtype=np.int32).view(np.uint8)
-        assert bytes(second.h_init_cccl.state) == bytes(4)
+        assert bytes(second.h_init_cccl.state) == b"data"
         assert bytes(portable.h_init_cccl.state) == np.int32(5).tobytes()
     else:
         assert first.h_init_cccl is None

@@ -37,6 +37,9 @@ class _Kind:
     def read(self, r: codec.Reader, obj: Any) -> Any:
         raise NotImplementedError
 
+    def clone(self, value: Any, obj: Any) -> Any:
+        raise NotImplementedError
+
 
 class _Descriptor(_Kind):
     """Iterator / Op / Value descriptor, delegating to the codec codec."""
@@ -52,6 +55,10 @@ class _Descriptor(_Kind):
 
     def read(self, r: codec.Reader, obj: Any) -> Any:
         return self._read(r)
+
+    def clone(self, value: Any, obj: Any) -> Any:
+        del obj
+        return value._clone()
 
 
 ITER = _Descriptor(codec.write_iterator, codec.read_iterator)
@@ -247,6 +254,10 @@ class _Conditional(_Kind):
         kind = self._kind(obj)
         return None if kind is None else kind.read(r, obj)
 
+    def clone(self, value: Any, obj: Any) -> Any:
+        kind = self._kind(obj)
+        return None if kind is None else kind.clone(value, obj)
+
 
 def CONDITIONAL(selector: str, branches: dict) -> _Conditional:
     """Schema kind for a member whose kind is chosen by ``selector``'s value."""
@@ -342,11 +353,14 @@ class Serializable:
 
     def _copy_descriptors(self: _S, *, bound_build_result: Any) -> _S:
         """Copy mutable descriptors and reuse an existing loaded result."""
-        obj = type(self).__new__(type(self))
+        _cls = type(self)
+        obj = _cls.__new__(_cls)
         obj._bound_build_result = bound_build_result
         for attr, kind in self.__serialization_schema__:
             value = getattr(self, attr)
-            if isinstance(kind, _SubObject) and isinstance(value, Serializable):
+            if isinstance(kind, (_Descriptor, _Conditional)):
+                value = kind.clone(value, obj)
+            elif isinstance(kind, _SubObject) and isinstance(value, Serializable):
                 # For example, select executes a nested three-way partitioner.
                 value = value._clone(device_id=None, cc=None)
             elif not isinstance(kind, _BuildResults):

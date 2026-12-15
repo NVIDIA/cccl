@@ -1012,7 +1012,13 @@ cdef class Iterator:
         else:
             raise ValueError
 
-    def _clone(self):
+    cdef object _clone_ptr(self):
+        cdef int alignment = self.iter_data.alignment
+        return Iterator(
+            alignment, cccl_iterator_kind_t.POINTER, self.advance, self.dereference, self.value_type
+        )
+
+    cdef object _clone_iter(self):
         cdef int alignment = self.iter_data.alignment
         cdef cccl_iterator_kind_t iterator_type = self.iter_data.type
         cdef Op cloned_advance_fn = self.advance._clone()
@@ -1022,6 +1028,12 @@ cdef class Iterator:
             alignment, iterator_type, cloned_advance_fn, cloned_dereference_fn, self.value_type,
             state=cloned_state, host_advance_fn=self.host_advance_obj
         )
+
+    def _clone(self):
+        if self.is_ptr_kind:
+            return self._clone_ptr()
+        else:
+            return self._clone_iter()
 
 
 cdef class CommonData:
