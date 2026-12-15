@@ -7,10 +7,9 @@ _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4244 4267) // possible loss of data
 
 template <typename ExecutionPolicy>
-void TestCopy(ExecutionPolicy exec)
+void TestCopy([[maybe_unused]] ExecutionPolicy exec)
 {
   using Vector = thrust::device_vector<int>;
-  using T      = typename Vector::value_type;
 
   Vector ref{0, 1, 2, 3, 4};
 
