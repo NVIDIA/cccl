@@ -12,6 +12,8 @@
 //! \brief Simple test demonstrating ctx_resource management with generic context
 
 #include <cuda/experimental/__stf/internal/context.cuh>
+#include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
 #include <memory>

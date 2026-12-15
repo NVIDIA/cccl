@@ -9,17 +9,14 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
-#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <test_resources.h>
 #include <testing.cuh>
 
 #include "helper.h"
-#include "types.h"
 
 C2H_CCCLRT_TEST("cuda::buffer conversion", "[container][buffer]", test_types)
 {

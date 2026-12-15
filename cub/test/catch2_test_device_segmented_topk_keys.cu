@@ -9,25 +9,25 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_batched_topk.cuh>
-#include <cub/device/dispatch/dispatch_batched_topk.cuh> // topk_policy / make_{baseline,cluster}_policy (cluster-cap tuning test)
+#include <cub/device/dispatch/dispatch_batched_topk.cuh> // IWYU pragma: keep (topk_policy / make_{baseline,cluster}_policy)
 #include <cub/device/dispatch/dispatch_common.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/copy.h>
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
 #include <thrust/scan.h>
-#include <thrust/sequence.h>
-#include <thrust/sort.h>
-#include <thrust/tabulate.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/sort.h> // IWYU pragma: keep
+#include <thrust/tabulate.h> // IWYU pragma: keep
 
 #include <cuda/argument>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.output_ordering.h>
 #include <cuda/execution.require.h>
 #include <cuda/execution.tie_break.h>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
@@ -41,7 +41,7 @@
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 #include <catch2/generators/catch_generators.hpp>
 

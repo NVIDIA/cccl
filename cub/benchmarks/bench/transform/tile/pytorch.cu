@@ -19,9 +19,8 @@
 
 #include <new>
 
-#include <nvbench_helper.cuh>
-
 #include "../common.h"
+#include <nvbench/nvbench.cuh>
 
 #if _CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()
 #  include <cuda_tile.h>
