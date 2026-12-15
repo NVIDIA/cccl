@@ -47,11 +47,11 @@ int main()
   stream_ctx ctx;
 
   int a[niter];
-  for (int i = 0; i < niter; i++)
+  for (int& value : a)
   {
-    a[i] = 17;
+    value = 17;
 
-    auto handle   = ctx.logical_data(make_slice(&a[i], 1));
+    auto handle   = ctx.logical_data(make_slice(&value, 1));
     auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
 
     ctx.task(handle.relaxed(redux_op))->*[](cudaStream_t stream, auto s) {
@@ -68,8 +68,8 @@ int main()
 
   ctx.finalize();
 
-  for (int i = 0; i < niter; i++)
+  for (const int value : a)
   {
-    EXPECT(a[i] == 17 + 42);
+    EXPECT(value == 17 + 42);
   }
 }
