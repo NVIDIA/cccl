@@ -904,6 +904,16 @@ TEST_HOST_DEVICE_FUNC void test_llrint_ends()
   assert(llrint(T(p63)) == ::cuda::std::llrint(0x1p63));
   assert(llround(T(-p63, F(-1))) == ::cuda::std::llround(-0x1p63));
   assert(llrint(T(p63, F(-0.25))) == ::cuda::std::llrint(0x1p63));
+  // a NaN or an infinity in the low limb alone: the scalar function's value for it
+  const F nan     = cuda::std::numeric_limits<F>::quiet_NaN();
+  const F inf     = cuda::std::numeric_limits<F>::infinity();
+  const double dn = static_cast<double>(nan);
+  const double di = static_cast<double>(inf);
+  assert(llrint(T(F(1), nan)) == ::cuda::std::llrint(dn) && llround(T(F(1), nan)) == ::cuda::std::llround(dn));
+  assert(llrint(T(F(1), inf)) == ::cuda::std::llrint(di) && llround(T(F(1), -inf)) == ::cuda::std::llround(-di));
+#if LONG_MAX > 0x7fffffffL
+  assert(lrint(T(F(1), nan)) == ::cuda::std::lrint(dn) && lround(T(F(1), nan)) == ::cuda::std::lround(dn));
+#endif
 
   // lrint and lround at the ends of a 32-bit long: exact inside it. A value outside it gives the
   // platform's lrint and lround of the same double, which is the value itself where long has 64 bits.

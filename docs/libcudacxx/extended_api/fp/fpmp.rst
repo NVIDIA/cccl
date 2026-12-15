@@ -603,9 +603,12 @@ hardware where FP64 is rationed:
 
 In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
 ``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
-classification predicates — are written directly on the two float limbs, with no FP64 anywhere:
+classification predicates — are written directly on the two float limbs, with no FP64 arithmetic:
 an exact operation is exact however it is written, and the limb pair is the cheapest place to
-write it. The remaining names are present with the same signatures, but implemented generically
+write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an infinity and a value
+outside the integer type to the ``double`` function of the platform, so that the argument keeps
+the value the platform reports for it; where ``long`` has 32 bits, ``lrint`` and ``lround`` round
+the pair to a ``double`` for that. The remaining names are present with the same signatures, but implemented generically
 rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
 ``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
 for the transcendentals among them that means evaluation through the backend covered in the next

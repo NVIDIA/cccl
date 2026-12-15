@@ -1535,9 +1535,11 @@ __internal_fpmp2_integral_to_llong(const _FpType __r_hi, const _FpType __r_lo, l
  * The exact rint of the pair, converted by the helper above, which also
  * takes the pairs at +-2^63 that are in range through their low limb.
  * NaN, infinities and values outside the type go to the platform's own
- * scalar function on the high limb, so those inputs keep the sentinel it
- * reports (for fp32mp2 the only path through a double, and it never
- * computes).
+ * scalar function on the sum of the limbs, so those inputs keep the
+ * sentinel it reports (for fp32mp2 the only path through a double, and
+ * it never computes).  The sum is taken in the limb type: for a normalized
+ * pair it is the high limb, and it is a NaN or an infinity where the low
+ * limb alone is one.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API long long int __fpmp2_llrint(const _FpType __x_hi, const _FpType __x_lo) noexcept
@@ -1553,7 +1555,7 @@ _CCCL_FPMP_CORE_API long long int __fpmp2_llrint(const _FpType __x_hi, const _Fp
       return __res;
     }
   }
-  return ::cuda::std::llrint(static_cast<double>(__x_hi));
+  return ::cuda::std::llrint(static_cast<double>(__x_hi + __x_lo));
 }
 
 /*
@@ -1569,7 +1571,7 @@ _CCCL_FPMP_CORE_API long long int __fpmp2_llrint(const _FpType __x_hi, const _Fp
  * The exact round of the pair, converted as in llrint: the pairs at
  * +-2^63 that are in range through their low limb included, NaN,
  * infinities and values outside the type left to the platform's own
- * scalar function on the high limb.
+ * scalar function on the sum of the limbs.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API long long int __fpmp2_llround(const _FpType __x_hi, const _FpType __x_lo) noexcept
@@ -1585,7 +1587,7 @@ _CCCL_FPMP_CORE_API long long int __fpmp2_llround(const _FpType __x_hi, const _F
       return __res;
     }
   }
-  return ::cuda::std::llround(static_cast<double>(__x_hi));
+  return ::cuda::std::llround(static_cast<double>(__x_hi + __x_lo));
 }
 
 /*
