@@ -20,6 +20,8 @@
 #include <thrust/mr/new.h>
 #include <thrust/system/hpx/pointer.h>
 
+#include <new>
+
 #include <hpx/parallel/algorithms/for_loop.hpp>
 
 THRUST_NAMESPACE_BEGIN
@@ -34,6 +36,16 @@ public:
   void* do_allocate(std::size_t bytes, std::size_t /*alignment*/ = THRUST_MR_DEFAULT_ALIGNMENT) override
   {
     std::byte* ptr = static_cast<std::byte*>(::hpx::threads::create_topology().allocate(bytes));
+
+    if (bytes == 0)
+    {
+      return ptr;
+    }
+
+    if (ptr == nullptr)
+    {
+      throw std::bad_alloc();
+    }
 
     // touch first byte of every page
     const auto page_size = ::hpx::threads::get_memory_page_size();
