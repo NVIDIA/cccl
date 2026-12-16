@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 //! @file
-//! Warp reduction with the result in every participating lane.
+//! @rst
+//! The ``cub::WarpReduceBroadcast`` class provides :ref:`collective <collective-primitives>` methods for computing
+//! a parallel reduction and returning the result to every lane in a logical warp.
+//! @endrst
 
 #pragma once
 
@@ -31,16 +34,20 @@
 CUB_NAMESPACE_BEGIN
 
 //! @rst
+//! The ``WarpReduceBroadcast`` class provides :ref:`collective <collective-primitives>` methods for computing
+//! a parallel reduction and returning the result to every lane in a logical warp.
 //!
-//! ``WarpReduceBroadcast`` provides :ref:`collective <collective-primitives>` methods that reduce the items
-//! in each logical warp and return its result to every lane in that warp. Each lane contributes one value
-//! or a fixed-size range of values.
+//! .. versionadded:: 3.7.0
 //!
-//! Constraints
-//! +++++++++++
+//! Overview
+//! ++++++++
 //!
-//! - Each hardware warp is partitioned into groups of ``LogicalWarpThreads`` consecutive lanes.
-//!   The group size must be a power of two from 1 through 32. All lanes in a group must call the collective.
+//! - A reduction uses a binary operator to combine the input items into a single aggregate.
+//! - ``LogicalWarpThreads`` partitions each hardware warp into independent groups of consecutive lanes.
+//!   The logical warp size must be a power of two from 1 through 32.
+//! - All lanes in a logical warp must call the collective. Each lane contributes one item or a fixed-size
+//!   range of items. For a range, each lane first reduces its own items.
+//! - For floating-point types, ``Min`` and ``Max`` ignore NaN inputs. If all inputs are NaN, the result is NaN.
 //! - The reduction operator must be pseudo-associative. For non-commutative operators, the reduction preserves lane
 //!   order and the order of items within each lane.
 //!
@@ -51,17 +58,6 @@ CUB_NAMESPACE_BEGIN
 //!
 //! The reduction can group operands differently from a sequential reduction. This can change the rounding of
 //! floating-point sums. Results can also differ across GPU architectures or CCCL versions.
-//!
-//! Example
-//! +++++++
-//!
-//! Launch this kernel with one block of 32 threads. Each group of eight lanes sums its thread indices.
-//! Lanes 0 through 7 each write 28. The next three groups write 92, 156, and 220, respectively.
-//!
-//! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_broadcast_api.cu
-//!    :language: c++
-//!    :start-after: example-begin warp-reduce-broadcast
-//!    :end-before: example-end warp-reduce-broadcast
 //!
 //! Performance Considerations
 //! ++++++++++++++++++++++++++
@@ -78,12 +74,27 @@ CUB_NAMESPACE_BEGIN
 //! - **Non-Commutative Operator**: The reduction uses the same steps as ``WarpReduce``. An additional broadcast
 //!   sends the result from lane 0 to the other lanes in the logical warp.
 //!
+//! Simple Example
+//! ++++++++++++++
+//!
+//! @warpcollective{WarpReduceBroadcast}
+//!
+//! Launch this kernel with one block of 32 threads. Each group of eight lanes sums its thread indices.
+//!
+//! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_broadcast_api.cu
+//!    :language: c++
+//!    :start-after: example-begin warp-reduce-broadcast
+//!    :end-before: example-end warp-reduce-broadcast
+//!
+//! Lanes 0 through 7 each write ``28``. The next three groups write ``92``, ``156``, and ``220``, respectively.
+//!
 //! @endrst
 //!
 //! @tparam T
-//!   The value type of the reduction.
+//!   The input and output element type of the reduction.
+//!
 //! @tparam LogicalWarpThreads
-//!   The number of lanes in each logical warp. The default is 32.
+//!   **[optional]** The number of lanes per logical warp. The default is 32.
 template <typename T, int LogicalWarpThreads = detail::warp_threads>
 class WarpReduceBroadcast
 {
@@ -94,12 +105,24 @@ public:
                   && ::cuda::is_power_of_two(LogicalWarpThreads),
                 "LogicalWarpThreads must be a power of two in the range [1, 32]");
 
+  /// Storage type accepted by the constructor. The implementation does not access this storage.
+  /// Consecutive WarpReduceBroadcast calls can reuse it without a barrier.
   using TempStorage = Uninitialized<NullType>;
 
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduceBroadcast(TempStorage&) {}
+  //! @name Collective constructors
+  //! @{
 
   //! @rst
-  //! Compute the sum of the values contributed by all lanes in the logical warp.
+  //! Constructs the warp reduction object. The constructor accepts temporary storage for compatibility.
+  //! @endrst
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduceBroadcast(TempStorage&) {}
+
+  //! @}
+  //! @name Summation reductions
+  //! @{
+
+  //! @rst
+  //! Computes a warp-wide sum. The result is valid in every lane of the logical warp.
   //! @endrst
   //!
   //! @param[in] input
@@ -112,11 +135,11 @@ public:
   }
 
   //! @rst
-  //! Compute the sum of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide sum. Each lane contributes a fixed-size range of items.
   //! @endrst
   //!
   //! @tparam InputRangeType
-  //!   A random-access range with a nonzero size known at compile time.
+  //!   **[inferred]** A random-access range with a nonzero size known at compile time.
   //! @param[in] input
   //!   The items contributed by the calling lane.
   //! @return
@@ -128,8 +151,12 @@ public:
     return Reduce(input, ::cuda::std::plus<>{});
   }
 
+  //! @}
+  //! @name Minimum reductions
+  //! @{
+
   //! @rst
-  //! Compute the minimum of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide minimum. The result is valid in every lane of the logical warp.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
@@ -144,13 +171,13 @@ public:
   }
 
   //! @rst
-  //! Compute the minimum of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide minimum. Each lane contributes a fixed-size range of items.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
   //!
   //! @tparam InputRangeType
-  //!   A random-access range with a nonzero size known at compile time.
+  //!   **[inferred]** A random-access range with a nonzero size known at compile time.
   //! @param[in] input
   //!   The items contributed by the calling lane.
   //! @return
@@ -162,8 +189,12 @@ public:
     return Reduce(input, ::cuda::minimum<>{});
   }
 
+  //! @}
+  //! @name Maximum reductions
+  //! @{
+
   //! @rst
-  //! Compute the maximum of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide maximum. The result is valid in every lane of the logical warp.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
@@ -178,13 +209,13 @@ public:
   }
 
   //! @rst
-  //! Compute the maximum of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide maximum. Each lane contributes a fixed-size range of items.
   //! For floating-point inputs, the operation ignores NaNs if any input is a number.
   //! If all inputs are NaNs, the result is NaN.
   //! @endrst
   //!
   //! @tparam InputRangeType
-  //!   A random-access range with a nonzero size known at compile time.
+  //!   **[inferred]** A random-access range with a nonzero size known at compile time.
   //! @param[in] input
   //!   The items contributed by the calling lane.
   //! @return
@@ -196,12 +227,17 @@ public:
     return Reduce(input, ::cuda::maximum<>{});
   }
 
+  //! @}
+  //! @name Generic reductions
+  //! @{
+
   //! @rst
-  //! Compute the reduction of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide reduction with the specified binary operator.
+  //! The result is valid in every lane of the logical warp.
   //! @endrst
   //!
   //! @tparam ReductionOp
-  //!   The type of the binary reduction operator.
+  //!   **[inferred]** The type of the binary reduction operator.
   //! @param[in] input
   //!   The value contributed by the calling lane.
   //! @param[in] reduction_op
@@ -216,13 +252,14 @@ public:
   }
 
   //! @rst
-  //! Compute the reduction of the values contributed by all lanes in the logical warp.
+  //! Computes a warp-wide reduction with the specified binary operator.
+  //! Each lane contributes a fixed-size range of items.
   //! @endrst
   //!
   //! @tparam InputRangeType
-  //!   A random-access range with a nonzero size known at compile time.
+  //!   **[inferred]** A random-access range with a nonzero size known at compile time.
   //! @tparam ReductionOp
-  //!   The type of the binary reduction operator.
+  //!   **[inferred]** The type of the binary reduction operator.
   //! @param[in] input
   //!   The items contributed by the calling lane.
   //! @param[in] reduction_op
@@ -236,6 +273,8 @@ public:
     const T thread_aggregate = _CUB::ThreadReduce(input, reduction_op);
     return Reduce(thread_aggregate, reduction_op);
   }
+
+  //! @}
 };
 
 CUB_NAMESPACE_END
