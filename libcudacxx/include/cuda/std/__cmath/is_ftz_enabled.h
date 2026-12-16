@@ -30,7 +30,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if _CCCL_CUDA_COMPILATION()
 [[nodiscard]] _CCCL_TRIVIAL_DEVICE_API bool __is_ftz_enabled() noexcept
 {
-  // Use a local variable. Constant evaluation ignores -ftz, but the device optimizer folds this comparison.
+  // We cannot use a constexpr variable here because constant evaluation ignores -ftz. This is harmless because the
+  // compiler optimizes it away and it is not evaluated at runtime
   float __denorm = ::cuda::std::numeric_limits<float>::denorm_min();
   return __denorm == 0.0f;
 }
