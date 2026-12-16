@@ -33,15 +33,17 @@
 // RUN:    -ggdb  -ggnu-pubnames -ftemplate-depth=5000 -ftime-trace -g \
 // RUN:    -DTEST_NS=variant_impl -o %S/variant.o
 
-#include <cuda/std/cassert>
-#include <cuda/std/tuple>
+#include <cuda/std/tuple> // IWYU pragma: keep
 #include <cuda/std/type_traits>
-#include <cuda/std/variant>
+#include <cuda/std/utility>
+#include <cuda/std/variant> // IWYU pragma: keep
+
+#include <cstddef>
 
 #include "template_cost_testing.h"
 #include "test_macros.h"
 
-template <size_t Idx>
+template <std::size_t Idx>
 struct TestType
 {};
 
@@ -58,7 +60,7 @@ struct OverloadBase
   void operator()() const;
 };
 
-template <class Tp, size_t Idx>
+template <class Tp, std::size_t Idx>
 struct Overload
 {
   auto operator()(Tp, Tp) const -> ID<Tp>;
@@ -68,12 +70,15 @@ template <class... Bases>
 struct AllOverloads
     : OverloadBase
     , Bases...
-{};
+{
+  using OverloadBase::operator();
+  using Bases::operator()...;
+};
 
 template <class IdxSeq>
 struct MakeOverloads;
 
-template <size_t... _Idx>
+template <std::size_t... _Idx>
 struct MakeOverloads<cuda::std::__tuple_indices<_Idx...>>
 {
   template <class... Types>
@@ -81,7 +86,9 @@ struct MakeOverloads<cuda::std::__tuple_indices<_Idx...>>
 };
 
 template <class... Types>
-using Overloads = typename MakeOverloads<cuda::std::__make_indices_imp<sizeof...(Types), 0>>::template Apply<Types...>;
+// This benchmark exercises the private tuple index generator through <cuda/std/tuple>.
+// NOLINTNEXTLINE(misc-include-cleaner)
+using Overloads = typename MakeOverloads<cuda::std::__make_tuple_indices_t<sizeof...(Types)>>::template Apply<Types...>;
 } // namespace flat_impl
 
 namespace rec_impl
@@ -109,6 +116,7 @@ using Overloads = Overload<Types...>;
 namespace variant_impl
 {
 template <class... Types>
+// NOLINTNEXTLINE(misc-include-cleaner)
 using Overloads = cuda::std::__variant_detail::_MakeOverloads<Types...>;
 } // namespace variant_impl
 
@@ -122,15 +130,18 @@ static_assert(__COUNTER__ >= 1000);
 
 void fn1(T1 x)
 {
-  DoNotOptimize(&x);
+  DoNotOptimize(x);
 }
-void fn2(typename cuda::std::invoke_result_t<T1, int, int>::type x)
+void fn2(cuda::std::invoke_result_t<T1, int, int>::type x)
 {
-  DoNotOptimize(&x);
+  DoNotOptimize(x);
 }
 
 int main()
 {
-  DoNotOptimize(&fn1);
-  DoNotOptimize(&fn2);
+  auto* first  = &fn1;
+  auto* second = &fn2;
+  DoNotOptimize(first);
+  DoNotOptimize(second);
+  return 0;
 }

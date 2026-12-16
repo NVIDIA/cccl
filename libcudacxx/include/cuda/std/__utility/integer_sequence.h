@@ -43,161 +43,78 @@ template <size_t...>
 struct __tuple_indices
 {};
 
-template <class _IdxType, _IdxType... _Values>
-struct __integer_sequence
-{
-  template <template <class _OIdxType, _OIdxType...> class _ToIndexSeq, class _ToIndexType>
-  using __convert _CCCL_NODEBUG = _ToIndexSeq<_ToIndexType, _Values...>;
-
-  template <size_t _Sp>
-  using __to_tuple_indices _CCCL_NODEBUG = __tuple_indices<(_Values + _Sp)...>;
-};
-
-#ifdef _CCCL_BUILTIN_MAKE_INTEGER_SEQ
-
-template <size_t _Ep, size_t _Sp>
-using __make_indices_imp _CCCL_NODEBUG =
-  typename _CCCL_BUILTIN_MAKE_INTEGER_SEQ(__integer_sequence, size_t, _Ep - _Sp)::template __to_tuple_indices<_Sp>;
-
-#elif defined(_CCCL_BUILTIN_INTEGER_PACK)
-
-template <size_t _Ep, size_t _Sp>
-using __make_indices_imp _CCCL_NODEBUG =
-  typename __integer_sequence<size_t, _CCCL_BUILTIN_INTEGER_PACK(_Ep - _Sp)...>::template __to_tuple_indices<_Sp>;
-
-#else // ^^^ _CCCL_BUILTIN_INTEGER_PACK ^^^ / vvv !_CCCL_BUILTIN_INTEGER_PACK vvv
+#if !defined(_CCCL_BUILTIN_MAKE_INTEGER_SEQ) && !defined(_CCCL_BUILTIN_INTEGER_PACK)
 
 namespace __detail
 {
-template <typename _Tp, size_t... _Extra>
-struct __repeat;
-template <typename _Tp, _Tp... _Np, size_t... _Extra>
-struct __repeat<__integer_sequence<_Tp, _Np...>, _Extra...>
+// Build eight blocks of N / 8 indices, then append the remaining N % 8 indices.
+// Passing the block size is faster on NVRTC than using sizeof...(_Is) inside each pack expansion.
+template <size_t _BlockSize, class _Indices, class _Remainder>
+struct __repeat_indices;
+
+template <size_t _BlockSize, size_t... _Is, size_t... _Extra>
+struct __repeat_indices<_BlockSize, __tuple_indices<_Is...>, __tuple_indices<_Extra...>>
 {
-  using type _CCCL_NODEBUG = __integer_sequence<
-    _Tp,
-    _Np...,
-    sizeof...(_Np) + _Np...,
-    2 * sizeof...(_Np) + _Np...,
-    3 * sizeof...(_Np) + _Np...,
-    4 * sizeof...(_Np) + _Np...,
-    5 * sizeof...(_Np) + _Np...,
-    6 * sizeof...(_Np) + _Np...,
-    7 * sizeof...(_Np) + _Np...,
-    _Extra...>;
+  using type _CCCL_NODEBUG =
+    __tuple_indices<_Is...,
+                    _BlockSize + _Is...,
+                    2 * _BlockSize + _Is...,
+                    3 * _BlockSize + _Is...,
+                    4 * _BlockSize + _Is...,
+                    5 * _BlockSize + _Is...,
+                    6 * _BlockSize + _Is...,
+                    7 * _BlockSize + _Is...,
+                    8 * _BlockSize + _Extra...>;
 };
 
 template <size_t _Np>
-struct __parity;
-
-template <size_t _Np>
-struct __make : __parity<_Np % 8>::template __pmake<_Np>
+struct __make_indices
+    : __repeat_indices<_Np / 8, typename __make_indices<_Np / 8>::type, typename __make_indices<_Np % 8>::type>
 {};
 
 template <>
-struct __make<0>
+struct __make_indices<0>
 {
-  using type = __integer_sequence<size_t>;
+  using type = __tuple_indices<>;
 };
 template <>
-struct __make<1>
+struct __make_indices<1>
 {
-  using type = __integer_sequence<size_t, 0>;
+  using type = __tuple_indices<0>;
 };
 template <>
-struct __make<2>
+struct __make_indices<2>
 {
-  using type = __integer_sequence<size_t, 0, 1>;
+  using type = __tuple_indices<0, 1>;
 };
 template <>
-struct __make<3>
+struct __make_indices<3>
 {
-  using type = __integer_sequence<size_t, 0, 1, 2>;
+  using type = __tuple_indices<0, 1, 2>;
 };
 template <>
-struct __make<4>
+struct __make_indices<4>
 {
-  using type = __integer_sequence<size_t, 0, 1, 2, 3>;
+  using type = __tuple_indices<0, 1, 2, 3>;
 };
 template <>
-struct __make<5>
+struct __make_indices<5>
 {
-  using type = __integer_sequence<size_t, 0, 1, 2, 3, 4>;
+  using type = __tuple_indices<0, 1, 2, 3, 4>;
 };
 template <>
-struct __make<6>
+struct __make_indices<6>
 {
-  using type = __integer_sequence<size_t, 0, 1, 2, 3, 4, 5>;
+  using type = __tuple_indices<0, 1, 2, 3, 4, 5>;
 };
 template <>
-struct __make<7>
+struct __make_indices<7>
 {
-  using type = __integer_sequence<size_t, 0, 1, 2, 3, 4, 5, 6>;
-};
-
-template <>
-struct __parity<0>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type>
-  {};
-};
-template <>
-struct __parity<1>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 1>
-  {};
-};
-template <>
-struct __parity<2>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 2, _Np - 1>
-  {};
-};
-template <>
-struct __parity<3>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 3, _Np - 2, _Np - 1>
-  {};
-};
-template <>
-struct __parity<4>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 4, _Np - 3, _Np - 2, _Np - 1>
-  {};
-};
-template <>
-struct __parity<5>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 5, _Np - 4, _Np - 3, _Np - 2, _Np - 1>
-  {};
-};
-template <>
-struct __parity<6>
-{
-  template <size_t _Np>
-  struct __pmake : __repeat<typename __make<_Np / 8>::type, _Np - 6, _Np - 5, _Np - 4, _Np - 3, _Np - 2, _Np - 1>
-  {};
-};
-template <>
-struct __parity<7>
-{
-  template <size_t _Np>
-  struct __pmake
-      : __repeat<typename __make<_Np / 8>::type, _Np - 7, _Np - 6, _Np - 5, _Np - 4, _Np - 3, _Np - 2, _Np - 1>
-  {};
+  using type = __tuple_indices<0, 1, 2, 3, 4, 5, 6>;
 };
 } // namespace __detail
 
-template <size_t _Ep, size_t _Sp>
-using __make_indices_imp _CCCL_NODEBUG = typename __detail::__make<_Ep - _Sp>::type::template __to_tuple_indices<_Sp>;
-
-#endif // !_CCCL_BUILTIN_INTEGER_PACK
+#endif // !_CCCL_BUILTIN_MAKE_INTEGER_SEQ && !_CCCL_BUILTIN_INTEGER_PACK
 
 template <class _Tp, _Tp... _Ip>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT integer_sequence
@@ -225,18 +142,15 @@ using __make_integer_sequence _CCCL_NODEBUG = integer_sequence<_Tp, _CCCL_BUILTI
 
 #else // ^^^ _CCCL_BUILTIN_INTEGER_PACK ^^^ / vvv !_CCCL_BUILTIN_INTEGER_PACK vvv
 
-template <typename _Tp, _Tp _Np>
-using __make_integer_sequence_unchecked _CCCL_NODEBUG =
-  typename __detail::__make<_Np>::type::template __convert<integer_sequence, _Tp>;
+template <class _Tp, _Tp _Np, class _Indices = typename __detail::__make_indices<0 <= _Np ? _Np : 0>::type>
+struct __make_integer_sequence_checked;
 
-template <class _Tp, _Tp _Ep>
-struct __make_integer_sequence_checked
+template <class _Tp, _Tp _Np, size_t... _Is>
+struct __make_integer_sequence_checked<_Tp, _Np, __tuple_indices<_Is...>>
 {
   static_assert(is_integral_v<_Tp>, "std::make_integer_sequence can only be instantiated with an integral type");
-  static_assert(0 <= _Ep, "std::make_integer_sequence must have a non-negative sequence length");
-  // Workaround GCC bug by preventing bad installations when 0 <= _Ep
-  // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=68929
-  using type _CCCL_NODEBUG = __make_integer_sequence_unchecked<_Tp, 0 <= _Ep ? _Ep : 0>;
+  static_assert(0 <= _Np, "std::make_integer_sequence must have a non-negative sequence length");
+  using type _CCCL_NODEBUG = integer_sequence<_Tp, _Is...>;
 };
 
 template <class _Tp, _Tp _Ep>
