@@ -111,3 +111,75 @@ CUB_TEST_CASE("Device segmented reduce with CSR offsets accepts an operator that
 {
   test_launches(c2h::host_vector<int>{0, 3, 3, 10, 40, 40, 41, 1500, 1520, 4000}, non_const_max_op{}, 0);
 }
+
+// An accumulator that is trivially copyable but whose default constructor initializes it
+struct init_accum_t
+{
+  int value;
+
+  _CCCL_HOST_DEVICE init_accum_t()
+      : value(1)
+  {}
+  _CCCL_HOST_DEVICE init_accum_t(int v)
+      : value(v)
+  {}
+};
+
+struct init_accum_plus_op
+{
+  _CCCL_HOST_DEVICE init_accum_t operator()(init_accum_t a, init_accum_t b) const
+  {
+    return init_accum_t(a.value + b.value);
+  }
+};
+
+CUB_TEST_CASE("Device segmented reduce with CSR offsets accepts an accumulator with a default constructor that "
+              "initializes it",
+              "[segmented][reduce][device]",
+              CUB_SMALL)
+{
+  const c2h::host_vector<int> h_offsets{0, 3, 3, 10, 40, 40, 41, 1500, 1520, 4000};
+  const int num_segments = static_cast<int>(h_offsets.size()) - 1;
+  c2h::host_vector<init_accum_t> h_in(h_offsets.back());
+  for (std::size_t i = 0; i < h_in.size(); ++i)
+  {
+    h_in[i].value = 1 + static_cast<int>(i % 7);
+  }
+  const c2h::device_vector<init_accum_t> in = h_in;
+  const c2h::device_vector<int> offsets     = h_offsets;
+  c2h::device_vector<init_accum_t> out(num_segments);
+  const auto* d_offsets = thrust::raw_pointer_cast(offsets.data());
+
+  auto run = [&](void* d_temp, std::size_t& temp_size) {
+    return cub::detail::segmented_reduce::dispatch<init_accum_t>(
+      d_temp,
+      temp_size,
+      thrust::raw_pointer_cast(in.data()),
+      thrust::raw_pointer_cast(out.data()),
+      ::cuda::std::int64_t{num_segments},
+      d_offsets,
+      d_offsets + 1,
+      init_accum_plus_op{},
+      init_accum_t(0),
+      std::size_t{0},
+      /* offsets_csr */ true,
+      nullptr);
+  };
+  std::size_t temp_size{};
+  REQUIRE(cudaSuccess == run(nullptr, temp_size));
+  c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
+  REQUIRE(cudaSuccess == run(thrust::raw_pointer_cast(temp.data()), temp_size));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<init_accum_t> h_out = out;
+  for (int s = 0; s < num_segments; ++s)
+  {
+    int expected = 0;
+    for (int i = h_offsets[s]; i < h_offsets[s + 1]; ++i)
+    {
+      expected += h_in[i].value;
+    }
+    CAPTURE(s);
+    REQUIRE(expected == h_out[s].value);
+  }
+}

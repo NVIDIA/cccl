@@ -15,6 +15,7 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/block/block_reduce.cuh>
+#include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
@@ -493,7 +494,8 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
 
   // Each warp has at most two shared segment pieces (0 = head, 1 = tail) which must be combined within the block.
   __shared__ int warp_piece_segment[2][warps_per_block];
-  __shared__ AccumT warp_piece_value[2][warps_per_block];
+  // (uninitialized: AccumT may have a constructor, which __shared__ variables cannot run)
+  __shared__ _CUB::Uninitialized<AccumT> warp_piece_value[2][warps_per_block];
 
   // Whether the warp owns the start of its first segment.
   __shared__ int warp_starts_here[warps_per_block];
@@ -651,9 +653,9 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
         }
         if (!complete)
         {
-          const int piece                       = is_first ? 0 : 1;
-          warp_piece_segment[piece][local_warp] = segment;
-          warp_piece_value[piece][local_warp]   = acc;
+          const int piece                             = is_first ? 0 : 1;
+          warp_piece_segment[piece][local_warp]       = segment;
+          warp_piece_value[piece][local_warp].Alias() = acc;
         }
       }
 
@@ -705,11 +707,11 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
     AccumT tail_value{};
     if (head_segment >= 0)
     {
-      head_value = warp_piece_value[0][lane];
+      head_value = warp_piece_value[0][lane].Alias();
     }
     if (tail_segment >= 0)
     {
-      tail_value = warp_piece_value[1][lane];
+      tail_value = warp_piece_value[1][lane].Alias();
     }
 
     // Combine head and tail values from the same segment using a shuffle.
