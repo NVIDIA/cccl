@@ -1219,7 +1219,7 @@ cdef class DeviceReduceBuildResult:
     # library/kernel handles.
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         # Always zero the C struct so that __dealloc__ + cccl_device_reduce_cleanup
         # is safe regardless of which initialization path is taken (regular build,
         # alternate factory like deserialize, or a build that raises mid-way).
@@ -1472,7 +1472,7 @@ cdef class DeviceScanBuildResult:
     cdef cccl_device_scan_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_scan_build_result_t))
         self._loaded = False
 
@@ -1757,7 +1757,7 @@ cdef class DeviceSegmentedReduceBuildResult:
     cdef cccl_device_segmented_reduce_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_segmented_reduce_build_result_t))
         self._loaded = False
 
@@ -1915,7 +1915,7 @@ cdef class DeviceMergeSortBuildResult:
     cdef cccl_device_merge_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_merge_sort_build_result_t))
         self._loaded = False
 
@@ -2070,7 +2070,7 @@ cdef class DeviceUniqueByKeyBuildResult:
     cdef cccl_device_unique_by_key_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_unique_by_key_build_result_t))
         self._loaded = False
 
@@ -2230,7 +2230,7 @@ cdef class DeviceRadixSortBuildResult:
     cdef cccl_device_radix_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_radix_sort_build_result_t))
         self._loaded = False
 
@@ -2403,7 +2403,7 @@ cdef class DeviceUnaryTransform:
     cdef cccl_device_transform_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
         self._loaded = False
 
@@ -2498,7 +2498,7 @@ cdef class DeviceBinaryTransform:
     cdef cccl_device_transform_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
         self._loaded = False
 
@@ -2639,7 +2639,7 @@ cdef class DeviceHistogramBuildResult:
     cdef cccl_device_histogram_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_histogram_build_result_t))
         self._loaded = False
 
@@ -2802,7 +2802,7 @@ cdef class DeviceBinarySearchBuildResult:
     cdef cccl_device_binary_search_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_binary_search_build_result_t))
         self._loaded = False
 
@@ -2947,7 +2947,7 @@ cdef class DeviceThreeWayPartitionBuildResult:
     cdef cccl_device_three_way_partition_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_three_way_partition_build_result_t))
         self._loaded = False
 
@@ -3111,7 +3111,7 @@ cdef class DeviceSegmentedSortBuildResult:
     cdef cccl_device_segmented_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_segmented_sort_build_result_t))
         self._loaded = False
 
