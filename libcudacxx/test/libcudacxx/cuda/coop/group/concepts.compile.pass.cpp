@@ -47,10 +47,19 @@ struct NonStaticProperty : GroupBase
   }
 };
 
-template <auto Provides>
+// GCC 7 treats 0 and false as the same template argument for a template <auto> parameter.
+struct NonBoolProperty : GroupBase
+{
+  TEST_DEVICE_FUNC static constexpr int provides_arrive_wait()
+  {
+    return 0;
+  }
+};
+
+template <bool Provides>
 struct SyncOnly : GroupBase
 {
-  TEST_DEVICE_FUNC static constexpr auto provides_arrive_wait()
+  TEST_DEVICE_FUNC static constexpr bool provides_arrive_wait()
   {
     return Provides;
   }
@@ -68,6 +77,11 @@ struct SyncOnlyWithToken : SyncOnly<false>
   using arrival_token = Token;
 };
 
+struct RuntimeContiguity : SyncOnly<false>
+{
+  TEST_DEVICE_FUNC static bool is_always_contiguous();
+};
+
 struct DisabledArrive : SyncOnly<false>
 {
   template <bool Enabled = false>
@@ -79,8 +93,9 @@ struct DisabledArrive : SyncOnly<false>
 
 static_assert(!coop::group<GroupBase>);
 static_assert(!coop::group<RuntimeProperty>);
+static_assert(!coop::group<RuntimeContiguity>);
 static_assert(!coop::group<NonStaticProperty>);
-static_assert(!coop::group<SyncOnly<0>>);
+static_assert(!coop::group<NonBoolProperty>);
 static_assert(coop::group<SyncOnly<false>>);
 static_assert(!coop::group<PrivateToken>);
 static_assert(!coop::group<SyncOnlyWithToken<void>>);

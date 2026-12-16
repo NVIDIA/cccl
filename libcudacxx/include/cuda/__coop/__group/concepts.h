@@ -45,31 +45,46 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 
-// Avoid instantiating the arrive/wait expressions for sync-only groups in C++17.
-template <class _Group, class _Token, bool _ProvidesArriveWait, class = void>
-inline constexpr bool __valid_arrive_wait_v = false;
+// NVCC 12.0 and some later versions with MSVC can crash on non-constexpr properties in _CCCL_REQUIRES_EXPR.
+// Check both properties in a partial specialization so substitution fails cleanly.
+template <class _Group, class = void>
+inline constexpr bool __valid_group_properties_v = false;
 
 template <class _Group>
-inline constexpr bool __valid_arrive_wait_v<_Group, disabled_arrival_token, false> = true;
+inline constexpr bool
+  __valid_group_properties_v<_Group,
+                             ::cuda::std::void_t<::cuda::std::bool_constant<_Group::provides_arrive_wait()>,
+                                                 ::cuda::std::bool_constant<_Group::is_always_contiguous()>>> = true;
+
+// Avoid instantiating the arrive/wait expressions for sync-only groups in C++17.
+template <class _Group,
+          class _Token             = typename _Group::arrival_token,
+          bool _ProvidesArriveWait = _Group::provides_arrive_wait(),
+          class                    = void>
+inline constexpr bool __valid_group_arrive_wait_v = false;
+
+template <class _Group>
+inline constexpr bool __valid_group_arrive_wait_v<_Group, disabled_arrival_token, false> = true;
 
 // Check completeness before instantiating the traits. Form an array to avoid nvcc's sizeof(void) warning.
 template <class _Group, class _Token>
-inline constexpr bool __valid_arrive_wait_v<_Group, _Token, true, ::cuda::std::void_t<decltype(sizeof(_Token[1]))>> =
-  _CCCL_REQUIRES_EXPR((_Group, _Token), const _Group& __g, _Token& __token)(
-    // Token properties. Must satisfy MoveConstructible, MoveAssignable and Destructible properties.
-    requires(::cuda::std::is_object_v<_Token>),
-    requires(::cuda::std::is_move_constructible_v<_Token>),
-    requires(::cuda::std::is_convertible_v<_Token, _Token>),
-    _Same_as(_Token&) __token = ::cuda::std::declval<_Token>(),
-    requires(::cuda::std::is_destructible_v<_Token>),
+inline constexpr bool
+  __valid_group_arrive_wait_v<_Group, _Token, true, ::cuda::std::void_t<decltype(sizeof(_Token[1]))>> =
+    _CCCL_REQUIRES_EXPR((_Group, _Token), const _Group& __g, _Token& __token)(
+      // Token properties. Must satisfy MoveConstructible, MoveAssignable and Destructible properties.
+      requires(::cuda::std::is_object_v<_Token>),
+      requires(::cuda::std::is_move_constructible_v<_Token>),
+      requires(::cuda::std::is_convertible_v<_Token, _Token>),
+      _Same_as(_Token&) __token = ::cuda::std::declval<_Token>(),
+      requires(::cuda::std::is_destructible_v<_Token>),
 
-    // Arrive APIs.
-    _Same_as(_Token) __g.arrive(),
-    _Same_as(_Token) __g.arrive(aligned),
+      // Arrive APIs.
+      _Same_as(_Token) __g.arrive(),
+      _Same_as(_Token) __g.arrive(aligned),
 
-    // Wait APIs.
-    _Same_as(void) __g.wait(::cuda::std::move(__token)),
-    _Same_as(void) __g.wait(aligned, ::cuda::std::move(__token)));
+      // Wait APIs.
+      _Same_as(void) __g.wait(::cuda::std::move(__token)),
+      _Same_as(void) __g.wait(aligned, ::cuda::std::move(__token)));
 
 template <class _Group>
 _CCCL_CONCEPT group = _CCCL_REQUIRES_EXPR((_Group), const _Group&& __g)(
@@ -83,9 +98,8 @@ _CCCL_CONCEPT group = _CCCL_REQUIRES_EXPR((_Group), const _Group&& __g)(
 
   // Properties.
   _Same_as(bool) _Group::provides_arrive_wait(),
-  (::cuda::std::bool_constant<_Group::provides_arrive_wait()>::value),
   _Same_as(bool) _Group::is_always_contiguous(),
-  (::cuda::std::bool_constant<_Group::is_always_contiguous()>::value),
+  requires(__valid_group_properties_v<_Group>),
 
   // Getters.
   _Same_as(typename _Group::hierarchy_type) __g.hierarchy(),
@@ -96,7 +110,7 @@ _CCCL_CONCEPT group = _CCCL_REQUIRES_EXPR((_Group), const _Group&& __g)(
 
   // Split synchronization.
   typename(typename _Group::arrival_token),
-  requires(__valid_arrive_wait_v<_Group, typename _Group::arrival_token, _Group::provides_arrive_wait()>)
+  requires(__valid_group_arrive_wait_v<_Group>)
 
   // todo: add __sub_unit_queryable and __super_unit_queryable
 );
