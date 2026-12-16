@@ -6,7 +6,7 @@
 #ifndef _HOSTJIT_PTHREAD_H
 #define _HOSTJIT_PTHREAD_H
 
-#if defined(__cplusplus)
+#ifdef __cplusplus
 #  define _HOSTJIT_ALIGNAS(n) alignas(n)
 #else
 #  define _HOSTJIT_ALIGNAS(n) _Alignas(n)
