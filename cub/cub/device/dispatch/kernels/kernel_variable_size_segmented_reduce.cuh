@@ -219,7 +219,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE int ElementsToVecBoundary(const InputIteratorT p)
 
 /// Reduces the VecSize elements that start at d_in[i].
 template <int VecSize, _CUB::CacheLoadModifier Modifier, class AccumT, class ReductionOpT, class InputIteratorT, class IndexT>
-_CCCL_DEVICE _CCCL_FORCEINLINE AccumT ReduceVector(const ReductionOpT& op, const InputIteratorT d_in, const IndexT i)
+_CCCL_DEVICE _CCCL_FORCEINLINE AccumT ReduceVector(ReductionOpT& op, const InputIteratorT d_in, const IndexT i)
 {
   AccumT chunk[VecSize];
   if constexpr (VecSize == 1)
@@ -243,7 +243,7 @@ _CCCL_DEVICE _CCCL_FORCEINLINE AccumT ReduceVector(const ReductionOpT& op, const
 /// Reduces d_in[begin, end), using a single thread.
 template <int VecSize, int ItemsPerThread, int Unrolled, class AccumT, class ReductionOpT, class InputIteratorT, class IndexT>
 _CCCL_DEVICE _CCCL_FORCEINLINE AccumT
-ReduceRangeSerial(const InputIteratorT d_in, IndexT begin, const IndexT end, const ReductionOpT& op)
+ReduceRangeSerial(const InputIteratorT d_in, IndexT begin, const IndexT end, ReductionOpT& op)
 {
   using UnsignedIndexT = ::cuda::std::make_unsigned_t<IndexT>;
   AccumT acc           = d_in[begin];
@@ -318,12 +318,7 @@ ReduceRangeSerial(const InputIteratorT d_in, IndexT begin, const IndexT end, con
 /// Only the first `valid_items` lanes return a valid result.
 template <int VecSize, int ItemsPerThread, class AccumT, class ReductionOpT, class InputIteratorT, class IndexT>
 _CCCL_DEVICE _CCCL_FORCEINLINE AccumT ReduceRangeWarp(
-  const InputIteratorT d_in,
-  const IndexT begin,
-  const IndexT end,
-  const int lane,
-  const ReductionOpT& op,
-  int& valid_items)
+  const InputIteratorT d_in, const IndexT begin, const IndexT end, const int lane, ReductionOpT& op, int& valid_items)
 {
   using UnsignedIndexT = ::cuda::std::make_unsigned_t<IndexT>;
   AccumT lane_partial{};

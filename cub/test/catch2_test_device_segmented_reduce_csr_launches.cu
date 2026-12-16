@@ -26,6 +26,15 @@
 
 // %PARAM% TEST_LAUNCH lid 0
 
+// An operator that is not const-callable
+struct non_const_max_op
+{
+  _CCCL_HOST_DEVICE int operator()(int a, int b)
+  {
+    return a > b ? a : b;
+  }
+};
+
 template <typename op_t>
 c2h::host_vector<int>
 reduce_with_csr_offsets(const c2h::host_vector<int>& h_in, const c2h::host_vector<int>& h_offsets, op_t op, int init)
@@ -94,4 +103,11 @@ CUB_TEST_CASE("Device segmented reduce with CSR offsets in several launches", "[
     test_launches(h_offsets, ::cuda::minimum<>{}, ::cuda::std::numeric_limits<int>::max());
     test_launches(h_offsets, ::cuda::std::plus<>{}, 0);
   }
+}
+
+CUB_TEST_CASE("Device segmented reduce with CSR offsets accepts an operator that is not const-callable",
+              "[segmented][reduce][device]",
+              CUB_SMALL)
+{
+  test_launches(c2h::host_vector<int>{0, 3, 3, 10, 40, 40, 41, 1500, 1520, 4000}, non_const_max_op{}, 0);
 }
