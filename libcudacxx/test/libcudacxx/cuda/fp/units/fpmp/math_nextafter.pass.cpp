@@ -318,9 +318,12 @@ TEST_HOST_DEVICE_FUNC void test_loose()
   assert(limbs(nextafter(MP2(one), MP2(t, one)), one, dm));
 
   // The largest finite limb in either place of a loose pair, beside a limb that leaves the sum
-  // finite: max - 1.5 ulp(max) is the midpoint below the even limb max - ulp(max).
-  const L mx  = (cuda::std::numeric_limits<L>::max)();
-  const L inf = cuda::std::numeric_limits<L>::infinity();
+  // finite: max - 1.5 ulp(max) is the midpoint below the even limb max - ulp(max). The largest limb
+  // is read through a volatile, so that the pairs are renormalized when the test runs: on constants
+  // nvcc 13.5 rounds that tie to the odd limb for some targets, where the device returns the even one.
+  volatile L vmx = (cuda::std::numeric_limits<L>::max)();
+  const L mx     = vmx;
+  const L inf    = cuda::std::numeric_limits<L>::infinity();
   const L ulp =
     cuda::std::ldexp(one, cuda::std::numeric_limits<L>::max_exponent - cuda::std::numeric_limits<L>::digits);
   const L half = ulp / 2;
