@@ -10,6 +10,7 @@
 #include <cuda/functional>
 #include <cuda/std/array>
 #include <cuda/std/bit>
+#include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
@@ -126,6 +127,18 @@ struct floating_point_cases
             cuda::std::bit_cast<bits_t>(reduce.Max(items))};
   }
 };
+
+template <typename T, int Width>
+__global__ void warp_reduce_broadcast_nan_kernel(T value, cuda::std::array<T, 4>* results)
+{
+  using Reduce = cub::WarpReduceBroadcast<T, Width>;
+  __shared__ typename Reduce::TempStorage storage[block_threads / Width];
+
+  const int tid   = static_cast<int>(threadIdx.x);
+  const T items[] = {value, value};
+  Reduce reduce{storage[tid / Width]};
+  results[tid] = {reduce.Min(value), reduce.Max(value), reduce.Min(items), reduce.Max(items)};
+}
 
 template <typename T>
 struct random_values_sum_cases
@@ -280,6 +293,32 @@ CUB_TEST("WarpReduceBroadcast floating-point sum, min, and max",
   SECTION("Random scalar and range sums match WarpReduce")
   {
     check_random_values_sums<T, width>();
+  }
+}
+
+CUB_TEST("WarpReduceBroadcast min and max return NaN when all inputs are NaNs",
+         "[warp][reduce][broadcast]",
+         CUB_SMALL,
+         floating_point_types,
+         logical_warp_sizes)
+{
+  using T             = c2h::get<0, TestType>;
+  constexpr int width = c2h::get<1, TestType>::value;
+  using results_t     = cuda::std::array<T, 4>;
+  c2h::device_vector<results_t> results(block_threads);
+  warp_reduce_broadcast_nan_kernel<T, width>
+    <<<1, block_threads>>>(cuda::std::numeric_limits<T>::quiet_NaN(), thrust::raw_pointer_cast(results.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<results_t> actual = results;
+  for (int tid = 0; tid < block_threads; ++tid)
+  {
+    CAPTURE(width, tid);
+    REQUIRE(cuda::std::isnan(actual[tid][0]));
+    REQUIRE(cuda::std::isnan(actual[tid][1]));
+    REQUIRE(cuda::std::isnan(actual[tid][2]));
+    REQUIRE(cuda::std::isnan(actual[tid][3]));
   }
 }
 
