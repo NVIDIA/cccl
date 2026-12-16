@@ -117,19 +117,19 @@ public:
 
 struct KeyBuilder
 {
-  static std::string bool_as_key(bool v)
+  static std::string_view bool_as_key(bool v)
   {
-    return v ? std::string("T") : std::string("F");
+    return v ? "T" : "F";
   }
 
   template <typename T>
-  static std::string type_as_key()
+  static std::string_view type_as_key()
   {
     return typeid(T).name();
   }
 
   template <std::size_t N>
-  static std::string join(const std::string (&collection)[N])
+  static std::string join(const std::string_view (&collection)[N])
   {
     constexpr std::string_view delimiter = "-";
     std::stringstream ss;

@@ -31,7 +31,7 @@ struct scan_cleanup
   }
 };
 
-static std::string init_kind_as_key(cccl_init_kind_t k)
+static std::string_view init_kind_as_key(cccl_init_kind_t k)
 {
   switch (k)
   {
@@ -49,7 +49,7 @@ static std::string init_kind_as_key(cccl_init_kind_t k)
 template <typename T>
 std::optional<std::string> make_scan_key(bool inclusive, cccl_init_kind_t init_kind)
 {
-  const std::string parts[] = {
+  const std::string_view parts[] = {
     KeyBuilder::type_as_key<T>(), KeyBuilder::bool_as_key(inclusive), init_kind_as_key(init_kind)};
   return KeyBuilder::join(parts);
 }

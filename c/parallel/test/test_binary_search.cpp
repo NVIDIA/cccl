@@ -27,7 +27,7 @@ struct binary_search_cleanup
   }
 };
 
-static std::string mode_as_key(cccl_binary_search_mode_t mode)
+static std::string_view mode_as_key(cccl_binary_search_mode_t mode)
 {
   switch (mode)
   {
@@ -43,7 +43,7 @@ static std::string mode_as_key(cccl_binary_search_mode_t mode)
 template <typename T>
 std::optional<std::string> make_binary_search_key(bool inclusive, cccl_binary_search_mode_t mode)
 {
-  const std::string parts[] = {KeyBuilder::type_as_key<T>(), KeyBuilder::bool_as_key(inclusive), mode_as_key(mode)};
+  const std::string_view parts[] = {KeyBuilder::type_as_key<T>(), KeyBuilder::bool_as_key(inclusive), mode_as_key(mode)};
   return KeyBuilder::join(parts);
 }
 
