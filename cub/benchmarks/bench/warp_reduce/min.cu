@@ -32,4 +32,4 @@ using value_types = nvbench::type_list<
   >;
 
 using op_t = ::cuda::minimum<>;
-#include "base.cuh"
+#include "base.cuh" // IWYU pragma: keep

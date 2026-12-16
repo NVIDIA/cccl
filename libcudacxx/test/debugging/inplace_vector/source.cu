@@ -48,6 +48,9 @@ using nested_vector = cuda::std::inplace_vector<cuda::std::inplace_vector<int, 2
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::inplace_vector<int, 4> empty{};
   const cuda::std::inplace_vector<int, 5> partial = {-7, 0, 42};
   const cuda::std::inplace_vector<int, 3> full    = {1, 2, 3};

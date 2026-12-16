@@ -7,12 +7,12 @@
 // cub/device/device_batched_topk.cuh. Must precede the CUB includes below.
 #define CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT
 
-#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/device_batched_topk.cuh>
 #include <cub/device/device_topk.cuh>
-#include <cub/device/dispatch/dispatch_batched_topk.cuh>
+#include <cub/device/dispatch/dispatch_batched_topk.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 
 #include <thrust/device_vector.h>
@@ -31,7 +31,7 @@
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/cstdint>
 
-#include <algorithm>
+#include <algorithm> // IWYU pragma: keep
 #include <cstddef>
 #include <cstdint>
 #include <vector>
