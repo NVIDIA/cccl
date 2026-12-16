@@ -49,9 +49,15 @@ function Get-Python {
         $Env:PATH = $uvBin + ";" + $Env:PATH
     }
 
-    Write-Host "Creating Python $Version venv via uv..."
+    $pythonRequest = $Version
+    if ($env:RUNNER_ARCH -eq 'ARM64') {
+        # uv may select emulated x64 Python on Windows ARM64 for a bare version.
+        $pythonRequest = "cpython-$Version-windows-aarch64"
+    }
+
+    Write-Host "Creating Python $pythonRequest venv via uv..."
     $venvDir = Join-Path $HOME '.cccl-venv'
-    & uv venv --seed --python $Version $venvDir
+    & uv venv --seed --python $pythonRequest $venvDir
     if ($LASTEXITCODE -ne 0) {
         throw [System.InvalidOperationException]::new(
             "Failed to create Python $Version venv via uv."
