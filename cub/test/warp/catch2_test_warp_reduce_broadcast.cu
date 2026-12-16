@@ -12,6 +12,7 @@
 #include <cuda/std/bit>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
+#include <cuda/std/iterator>
 #include <cuda/std/limits>
 
 #include "cub_test_macros.h"
@@ -107,18 +108,21 @@ template <typename T, int Width>
 struct floating_point_cases
 {
   using bits_t    = typename cub::Traits<T>::UnsignedBits;
-  using results_t = cuda::std::array<bits_t, 3>;
+  using results_t = cuda::std::array<bits_t, 6>;
 
   template <typename WarpReduceT>
   __device__ results_t operator()(WarpReduceT reduce, int tid, int lane) const
   {
-    const T finite   = static_cast<float>(tid);
-    const T inputs[] = {cuda::std::numeric_limits<T>::max(), finite, cuda::std::numeric_limits<T>::lowest(), T{-0.f}};
-    const T value    = Width > 1 && lane == 0 ? cuda::std::numeric_limits<T>::quiet_NaN() : finite;
-    // bit_cast is needed to distinguish +-0
-    return {cuda::std::bit_cast<bits_t>(reduce.Sum(inputs[lane % 4])),
+    // All partial sums are exact, even for bfloat16, regardless of the reduction order.
+    const T finite  = static_cast<float>((tid % 4) + 1);
+    const T items[] = {finite, static_cast<float>((tid % 3) - 1)};
+    const T value   = Width > 1 && lane == 0 ? cuda::std::numeric_limits<T>::quiet_NaN() : finite;
+    return {cuda::std::bit_cast<bits_t>(reduce.Sum(finite)),
             cuda::std::bit_cast<bits_t>(reduce.Min(value)),
-            cuda::std::bit_cast<bits_t>(reduce.Max(value))};
+            cuda::std::bit_cast<bits_t>(reduce.Max(value)),
+            cuda::std::bit_cast<bits_t>(reduce.Sum(items)),
+            cuda::std::bit_cast<bits_t>(reduce.Min(items)),
+            cuda::std::bit_cast<bits_t>(reduce.Max(items))};
   }
 };
 
