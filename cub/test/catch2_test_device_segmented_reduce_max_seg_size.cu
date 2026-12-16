@@ -252,37 +252,47 @@ CUB_TEST_CASE("Device segmented reduce dispatches the variable-size kernel from 
   REQUIRE(expected == out);
 }
 
-// offsets_csr = true is a guarantee that the offsets are consecutive in memory, which the dispatch checks
-CUB_TEST_CASE("Device segmented reduce rejects CSR offsets that are not consecutive in memory",
-              "[segmented][reduce][device]",
-              CUB_SMALL)
+// offsets_csr = true is a guarantee about the values of the offsets: the begin and end offsets need not be consecutive
+// in memory, or have the same type
+template <typename begin_offset_t, typename end_offset_t>
+void test_csr_offsets_in_separate_arrays()
 {
-  cuda::compute_capability cc{};
-  REQUIRE(cudaSuccess == cub::detail::ptx_compute_cap(cc));
-  if (!cub::detail::segmented_reduce::use_variable_size_segmented_reduce(cc))
-  {
-    return;
-  }
-
   const c2h::device_vector<int> in(40, 1);
-  const c2h::device_vector<int> begin_offsets{0, 3, 3, 10};
-  const c2h::device_vector<int> end_offsets{3, 3, 10, 40};
+  const c2h::device_vector<begin_offset_t> begin_offsets{0, 3, 3, 10};
+  const c2h::device_vector<end_offset_t> end_offsets{3, 3, 10, 40};
   c2h::device_vector<int> out(4);
+  const auto* d_in            = thrust::raw_pointer_cast(in.data());
+  auto* d_out                 = thrust::raw_pointer_cast(out.data());
+  const auto* d_begin_offsets = thrust::raw_pointer_cast(begin_offsets.data());
+  const auto* d_end_offsets   = thrust::raw_pointer_cast(end_offsets.data());
 
+  auto run = [&](void* d_temp, std::size_t& temp_size) {
+    return cub::detail::segmented_reduce::dispatch<int>(
+      d_temp,
+      temp_size,
+      d_in,
+      d_out,
+      ::cuda::std::int64_t{4},
+      d_begin_offsets,
+      d_end_offsets,
+      cuda::std::plus<>{},
+      0,
+      std::size_t{0},
+      /* offsets_csr */ true,
+      nullptr);
+  };
   std::size_t temp_size{};
-  const auto error = cub::detail::segmented_reduce::dispatch<int>(
-    nullptr,
-    temp_size,
-    thrust::raw_pointer_cast(in.data()),
-    thrust::raw_pointer_cast(out.data()),
-    ::cuda::std::int64_t{4},
-    thrust::raw_pointer_cast(begin_offsets.data()),
-    thrust::raw_pointer_cast(end_offsets.data()),
-    cuda::std::plus<>{},
-    0,
-    std::size_t{0},
-    /* offsets_csr */ true,
-    nullptr);
-  REQUIRE(cudaErrorInvalidValue == error);
-  cudaGetLastError(); // clear the error recorded by CubDebug
+  REQUIRE(cudaSuccess == run(nullptr, temp_size));
+  c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
+  REQUIRE(cudaSuccess == run(thrust::raw_pointer_cast(temp.data()), temp_size));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<int> expected{3, 0, 7, 30};
+  REQUIRE(expected == out);
+}
+
+CUB_TEST_CASE("Device segmented reduce accepts CSR offsets in separate arrays", "[segmented][reduce][device]", CUB_SMALL)
+{
+  test_csr_offsets_in_separate_arrays<int, int>();
+  test_csr_offsets_in_separate_arrays<int, unsigned int>();
 }

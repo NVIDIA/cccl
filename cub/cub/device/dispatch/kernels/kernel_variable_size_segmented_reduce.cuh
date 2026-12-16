@@ -435,8 +435,8 @@ _CCCL_DEVICE _CCCL_FORCEINLINE AccumT SumTiles(
  * Each warp owns a contiguous chunk of the output, and finds its starting offset via a search over offsets.
  * Partial results are combined within a block, then combined across blocks using a decoupled lookback scan.
  *
- * Requires CSR offsets: the first offset is zero, the offsets are non-decreasing, and the segments are contiguous
- * (d_begin_offsets + 1 == d_end_offsets).
+ * Requires CSR offsets: the first offset is zero, the offsets are non-decreasing, and each segment begins where the
+ * one before it ends.
  *
  * @tparam AccumT
  *   The type of the values of the reduction (trivially copyable and default constructible)

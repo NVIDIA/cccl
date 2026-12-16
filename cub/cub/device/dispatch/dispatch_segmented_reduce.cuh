@@ -512,8 +512,9 @@ namespace detail::segmented_reduce
 // DeviceVariableSizeSegmentedReduceKernel needs AccumT to be trivially copyable and default constructible (it is kept
 // in shared memory, shuffled and published in the tile states) and OffsetT to be an integer of 4 or 8 bytes. It needs
 // no identity element. The dispatch also requires the caller to guarantee that the offsets are CSR offsets
-// (offsets_csr): consecutive in memory (d_begin_offsets + 1 == d_end_offsets, checked), non-decreasing, and the first
-// is zero (not checked). It is not used with a policy selector that the user gave: the kernel has its own policy.
+// (offsets_csr): the first begin offset is zero, the offsets are non-decreasing, and each segment begins where the
+// one before it ends. The offsets are not checked, and need not be in one array. It is not used with a policy
+// selector that the user gave: the kernel has its own policy.
 template <typename AccumT, typename OffsetT>
 inline constexpr bool is_variable_size_segmented_reduce_compatible_v =
   ::cuda::std::is_trivially_copyable_v<AccumT> //
@@ -760,8 +761,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  // Use the variable-size kernel for compatible types, if the caller guarantees that the offsets are CSR offsets:
-  // consecutive in memory (checked), non-decreasing, and the first is zero (not checked).
+  // Use the variable-size kernel for compatible types, if the caller guarantees that the offsets are CSR offsets (see
+  // above). This is not checked.
   if constexpr (is_variable_size_segmented_reduce_compatible_v<AccumT, OffsetT>
                 && ::cuda::std::is_same_v<PolicySelector, policy_selector_from_types<AccumT, OffsetT, ReductionOpT>>)
   {
@@ -769,10 +770,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     {
       if (offsets_csr && use_variable_size_segmented_reduce(cc))
       {
-        if (d_begin_offsets + 1 != d_end_offsets)
-        {
-          return CubDebug(cudaErrorInvalidValue);
-        }
         // The kernel walks segments in chunks of 32 (one per lane), so keep seg_base + 32 within int range: there can
         // be several launches. (The segments are independent: each launch takes its part of the offsets and of the
         // output.)
