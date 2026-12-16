@@ -670,11 +670,14 @@ write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an infin
 outside the integer type to the ``double`` function of the platform, so that the argument keeps
 the value the platform reports for it; where ``long`` has 32 bits, ``lrint`` and ``lround`` round
 the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``, ``lrint`` and ``llrint``
-round to the nearest integer with ties to even: they do not read the rounding direction of the
-floating-point environment, which a host program can change with ``fesetround``. The remaining names are present with the same signatures, but implemented
-generically rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
-``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
-for the transcendentals among them that means evaluation through the backend covered in the next
+round to the nearest integer with ties to even, and do not follow a rounding direction that a host
+program sets with ``fesetround``. Like the rest of the pair arithmetic, they are exact only where
+the limb arithmetic rounds to nearest, which device code always does; see
+:ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>`.
+The remaining names are present with the same signatures, but implemented generically rather than
+through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``, ``j1``,
+``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``; for
+the transcendentals among them that means evaluation through the backend covered in the next
 section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
@@ -749,10 +752,16 @@ operation rounded once, and ``lo()`` is the rounding error of that operation.
      - 3
      - ``fl(x * y + s) - s`` exact: the sum within a factor of two of ``s``
 
-``fl`` is the rounding of the limb format, and *exact* means that ``hi() + lo()`` is the
-mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` assume nothing of their
-operands. The other three save operations by assuming something of theirs, and return a wrong
-``lo()`` where the assumption does not hold.
+``fl`` is the rounding of the limb format to nearest, ties to even, and *exact* means that
+``hi() + lo()`` is the mathematical result, with nothing lost. ``two_sum`` and ``two_prod``
+assume nothing of their operands. The other three save operations by assuming something of
+theirs, and return a wrong ``lo()`` where the assumption does not hold.
+
+The sums are exact only when the limb arithmetic rounds to nearest. Device code always does, and
+so does the host unless the program sets another rounding direction with ``fesetround``. Under
+such a direction ``two_sum``, ``fast_two_sum`` and ``two_sum_scaled`` return a wrong ``lo()`` for
+some operands, and the pair arithmetic built on them can return wrong results. ``two_prod`` stays
+exact.
 
 ``fast_two_sum`` takes half the operations of ``two_sum`` when the operand with the larger
 exponent is known and comes first. ``|a| >= |b|`` is enough but more than is needed: equal
