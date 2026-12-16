@@ -104,11 +104,13 @@ struct variable_size_types
   using work_t                 = ::cuda::std::conditional_t<narrow, unsigned, ::cuda::std::uint64_t>;
 };
 
-/// The work up to the end of a segment: the elements before it, and the ends of it and of the segments before it.
+/// The work up to the end of a segment: the elements before it, and the ends of it and of the segments before it. The
+/// elements are counted from first_offset, the first offset of the launch (zero for the first launch).
 template <class WorkT, class IndexT>
-_CCCL_DEVICE _CCCL_FORCEINLINE WorkT WorkToEnd(const IndexT end_offset, const unsigned segment)
+_CCCL_DEVICE _CCCL_FORCEINLINE WorkT
+WorkToEnd(const IndexT end_offset, const IndexT first_offset, const unsigned segment)
 {
-  return static_cast<WorkT>(end_offset) + static_cast<WorkT>(segment) + 1u;
+  return static_cast<WorkT>(end_offset - first_offset) + static_cast<WorkT>(segment) + 1u;
 }
 
 /// The work of a warp, from LoadBalance.
@@ -116,7 +118,8 @@ template <class WorkT, class IndexT>
 struct WarpWork
 {
   int first_segment; //!< the segment of the first unit of work of the warp: num_segments if the warp has no work
-  IndexT first_element; //!< the first element of the warp (the elements before it are the work of the warps before)
+  IndexT first_element; //!< the first element of the warp, as an offset (the elements before it are the work of the
+                        //!< warps before)
   WorkT work_end; //!< the end of the work of the warp
   WorkT work_per_warp; //!< the work of each warp (but the last)
 };
@@ -126,6 +129,7 @@ template <class WorkT, class IndexT, class EndOffsetIteratorT>
 _CCCL_DEVICE _CCCL_FORCEINLINE WarpWork<WorkT, IndexT> LoadBalance(
   const int num_segments,
   EndOffsetIteratorT end_offsets,
+  const IndexT first_offset,
   const int warp_id,
   const int num_warps,
   const int min_split_size)
@@ -139,9 +143,9 @@ _CCCL_DEVICE _CCCL_FORCEINLINE WarpWork<WorkT, IndexT> LoadBalance(
   WorkT round_work             = ~WorkT{0};
   if (probe_segment < n)
   {
-    round_work = WorkToEnd<WorkT>(static_cast<IndexT>(end_offsets[probe_segment]), probe_segment);
+    round_work = WorkToEnd<WorkT>(static_cast<IndexT>(end_offsets[probe_segment]), first_offset, probe_segment);
   }
-  const WorkT num_items = static_cast<WorkT>(static_cast<IndexT>(end_offsets[n - 1]));
+  const WorkT num_items = static_cast<WorkT>(static_cast<IndexT>(end_offsets[n - 1]) - first_offset);
 
   const WorkT work  = num_items + static_cast<WorkT>(num_segments);
   const WorkT warps = static_cast<WorkT>(num_warps);
@@ -167,13 +171,13 @@ _CCCL_DEVICE _CCCL_FORCEINLINE WarpWork<WorkT, IndexT> LoadBalance(
       round_work = ~WorkT{0};
       if (segment < n)
       {
-        round_work = WorkToEnd<WorkT>(static_cast<IndexT>(end_offsets[segment]), segment);
+        round_work = WorkToEnd<WorkT>(static_cast<IndexT>(end_offsets[segment]), first_offset, segment);
       }
     }
     lo += __popc(__ballot_sync(0xffffffffu, round_work <= begin)) * s;
     m = s;
   }
-  return {static_cast<int>(lo), static_cast<IndexT>(begin - static_cast<WorkT>(lo)), end, work_per_warp};
+  return {static_cast<int>(lo), first_offset + static_cast<IndexT>(begin - static_cast<WorkT>(lo)), end, work_per_warp};
 }
 
 /// Whether the loads of the input can be vectorized (the policy then says by how many elements).
@@ -507,10 +511,14 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
   using BlockReduceT = _CUB::BlockReduce<AccumT, policy.threads_per_block>;
   __shared__ typename BlockReduceT::TempStorage reduce_temp;
 
+  // The work is counted from the first offset of the launch (zero for the first launch: later ones have absolute
+  // offsets), but the elements are still read at their absolute offsets.
+  const IndexT first_offset = static_cast<IndexT>(d_begin_offsets[0]);
+
   // Assign one contiguous chunk of the work to each warp.
   auto [warp_first_segment, first_element, work_end, work_per_warp] =
     _CUB::detail::segmented_reduce::LoadBalance<WorkT, IndexT>(
-      num_segments, d_end_offsets, warp_id, num_warps, policy.min_split_size);
+      num_segments, d_end_offsets, first_offset, warp_id, num_warps, policy.min_split_size);
 
   // A warp without work has no segment, so it does not enter the loop below: it has nothing to merge.
   if (warp_first_segment >= num_segments)
@@ -554,7 +562,7 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
         first_element      = first_segment_end;
       }
 
-      const bool no_work = skip && WorkToEnd<WorkT>(first_segment_end, seg_base) >= work_end;
+      const bool no_work = skip && WorkToEnd<WorkT>(first_segment_end, first_offset, seg_base) >= work_end;
 
       // Initialize the pieces and whether the warp starts and ends its segments here.
       // The warp is assumed to end its last segment here until the last segment is found.
@@ -575,7 +583,7 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
     }
 
     // Check if this is the last segment, based on the amount of work remaining.
-    const WorkT work_to_end              = WorkToEnd<WorkT>(seg_end, segment);
+    const WorkT work_to_end              = WorkToEnd<WorkT>(seg_end, first_offset, segment);
     const bool at_or_after_first_segment = segment >= warp_first_segment && segment < num_segments;
     const unsigned last_mask = __ballot_sync(0xffffffffu, at_or_after_first_segment && work_to_end >= work_end);
     const bool found_last    = last_mask != 0;
@@ -583,7 +591,7 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
     const bool in_warp       = at_or_after_first_segment && lane <= last_lane;
     const bool is_last       = found_last && lane == last_lane;
     const bool whole_last    = is_last && work_to_end > work_end
-                         && (seg_end - seg_begin <= policy.min_split_size || work_to_end == work_end + 1u);
+                            && (seg_end - seg_begin <= policy.min_split_size || work_to_end == work_end + 1u);
 
     // If this segment is shared across warps, determine the range owned by this warp.
     const IndexT owned_begin =
@@ -591,7 +599,9 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
     const IndexT owned_end =
       !in_warp ? IndexT{0}
       : (is_last && !whole_last)
-        ? static_cast<IndexT>(::cuda::std::min(static_cast<WorkT>(seg_end), work_end - static_cast<WorkT>(segment)))
+        ? first_offset
+            + static_cast<IndexT>(
+              ::cuda::std::min(static_cast<WorkT>(seg_end - first_offset), work_end - static_cast<WorkT>(segment)))
         : seg_end;
     const IndexT owned_len = ::cuda::std::max(IndexT{0}, owned_end - owned_begin);
 
@@ -745,7 +755,8 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().threads_per
     // Determine which block owns the start of this block's first segment.
     block_first_segment                   = __shfl_sync(0xffffffffu, head_segment, 0);
     const ::cuda::std::uint64_t tile_work = static_cast<::cuda::std::uint64_t>(work_per_warp) * warps_per_block;
-    const WorkT first_element_work = static_cast<WorkT>(block_first_begin) + static_cast<WorkT>(block_first_segment);
+    const WorkT first_element_work =
+      static_cast<WorkT>(block_first_begin - first_offset) + static_cast<WorkT>(block_first_segment);
     const unsigned start_tile =
       static_cast<unsigned>(static_cast<::cuda::std::uint64_t>(first_element_work) / tile_work);
 
