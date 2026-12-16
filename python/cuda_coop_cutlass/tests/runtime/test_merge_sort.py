@@ -16,6 +16,7 @@ import sys
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -25,9 +26,12 @@ from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
 
 import cuda.coop.cutlass as coop
 from tests.runtime_support import (
+    FLOAT_DTYPES,
     NUMPY_DTYPES,
     cutlass_dtype,
     device_array,
+    dtype_limits,
+    is_float_dtype,
     parametrize_sweep,
     values_for,
 )
@@ -84,7 +88,7 @@ def _run(
     group_size = threads if width == 64 else width
     tile = group_size * items_per_thread
     count = tile - 2 if count is None else count
-    info = np.finfo(dtype) if np.dtype(dtype).kind == "f" else np.iinfo(dtype)
+    info = dtype_limits(dtype)
     sentinel = np.dtype(dtype).type(info.min if descending else info.max).item()
     if infinite_sentinel:
         sentinel = float("-inf" if descending else "inf")
@@ -232,7 +236,7 @@ def _run(
     if infinite_sentinel:
         source[::tile] = sentinel
     payload = (np.arange(size) % 101).astype(value_dtype)
-    if np.dtype(value_dtype).kind == "f":
+    if is_float_dtype(value_dtype):
         payload += np.dtype(value_dtype).type(0.25)
     observed, associated = np.zeros_like(source), np.zeros_like(payload)
     preserved_keys, preserved_values = (
@@ -308,6 +312,8 @@ def _run(
         (4, True, np.uint64),
         (1, False, np.float32),
         (4, True, np.float64),
+        (4, False, np.float16),
+        (1, True, ml_dtypes.bfloat16),
     },
 )
 def test_numeric_keys(dtype, pairs, items_per_thread):
@@ -357,7 +363,7 @@ def test_partial_key_types(dtype, descending):
     _run(dtype=dtype, partial=True, descending=descending)
 
 
-@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("descending", (False, True))
 @pytest.mark.parametrize("width", (8, 64))
 @pytest.mark.parametrize("pairs", (False, True))

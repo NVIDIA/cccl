@@ -20,9 +20,9 @@
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/capacity.cuh>
+#include <cuda/experimental/__cuco/capacity.cuh> // IWYU pragma: keep
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
-#include <cuda/experimental/__cuco/fixed_capacity_map_ref.cuh>
+#include <cuda/experimental/__cuco/fixed_capacity_map_ref.cuh> // IWYU pragma: keep
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 #include <cuda/experimental/__cuco/types.cuh>
 

@@ -9,11 +9,9 @@
 
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
-#include <thrust/logical.h>
 #include <thrust/sequence.h>
 
 #include <cuda/functional>
-#include <cuda/launch>
 #include <cuda/memory_pool>
 #include <cuda/std/atomic>
 #include <cuda/std/cstddef>

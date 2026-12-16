@@ -9,7 +9,7 @@
 #include <cuda/iterator>
 
 #include <cstddef>
-#include <limits>
+#include <limits> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

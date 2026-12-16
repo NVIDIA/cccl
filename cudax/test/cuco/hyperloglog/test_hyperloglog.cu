@@ -11,6 +11,7 @@
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
+#include <cuda/__driver/driver_api.h>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/hierarchy>

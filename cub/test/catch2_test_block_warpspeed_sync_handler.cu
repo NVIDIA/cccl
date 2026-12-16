@@ -6,13 +6,14 @@
 #include <cuda/devices>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 #if __cccl_ptx_isa >= 800
 #  include <cub/detail/warpspeed/special_registers.cuh>
 #  include <cub/detail/warpspeed/sync_handler.cuh>
 
-#  include <cuda/ptxs/mbarrier_arrive.h>
-#  include <cuda/ptxs/mbarrier_pending_count.h>
+#  include <cuda/ptxs/mbarrier_arrive.h> // IWYU pragma: keep
+#  include <cuda/ptxs/mbarrier_pending_count.h> // IWYU pragma: keep
 #  include <cuda/std/cstdint>
 #  include <cuda/std/iterator>
 
