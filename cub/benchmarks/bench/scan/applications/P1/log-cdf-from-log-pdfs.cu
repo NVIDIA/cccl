@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
 #include <cub/device/device_transform.cuh>
 
@@ -19,7 +19,7 @@
 
 #include <cstddef>
 
-#include <look_back_helper.cuh>
+#include <look_back_helper.cuh> // IWYU pragma: keep
 #include <nvbench_helper.cuh>
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1

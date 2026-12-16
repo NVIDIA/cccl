@@ -10,15 +10,16 @@
 
 #include <cuda/buffer>
 #include <cuda/memory_resource>
-#include <cuda/std/array>
+#include <cuda/std/array> // IWYU pragma: keep
 #include <cuda/std/cassert>
+#include <cuda/std/iterator>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <testing.cuh>
 
-#include "types.h"
+#include "types.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 
 #if _CCCL_CTK_AT_LEAST(12, 9)

@@ -8,6 +8,8 @@
 #  include <thrust/system/cuda/error.h>
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
 
+#include <cerrno>
+#include <ios>
 #include <stdexcept>
 #include <string>
 #include <system_error>

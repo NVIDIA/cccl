@@ -40,7 +40,7 @@ class lane_synchronizer
 public:
   struct __synchronizer_instance
   {
-    using arrival_token _CCCL_NODEBUG = void;
+    using arrival_token _CCCL_NODEBUG = disabled_arrival_token;
 
     ::cuda::device::lane_mask __lane_mask_;
 
