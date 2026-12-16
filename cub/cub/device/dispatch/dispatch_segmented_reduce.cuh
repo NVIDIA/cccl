@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011, Duane Merrill. All rights reserved.
-// SPDX-FileCopyrightText: Copyright (c) 2011-2024, NVIDIA CORPORATION. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2011-2026, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
 #pragma once
@@ -25,6 +25,7 @@
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_reduce.cuh>
+#include <cub/device/dispatch/kernels/kernel_variable_size_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_macro.cuh>
@@ -33,17 +34,23 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
+#include <cuda/__functional/operator_properties.h>
 #include <cuda/__utility/in_range.h>
+#include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__host_stdlib/sstream>
+#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_empty.h>
+#include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/cstdint>
@@ -494,8 +501,175 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
   }
 };
 
+// The most segments that one launch of the variable-size kernel takes. (The macro is for tests that need several
+// launches without as many segments.)
+#ifndef CUB_VARIABLE_SIZE_SEGMENTED_REDUCE_MAX_SEGMENTS_PER_LAUNCH
+#  define CUB_VARIABLE_SIZE_SEGMENTED_REDUCE_MAX_SEGMENTS_PER_LAUNCH (::cuda::std::numeric_limits<int>::max() - 32)
+#endif
+
 namespace detail::segmented_reduce
 {
+// DeviceVariableSizeSegmentedReduceKernel needs AccumT to be trivially copyable and default constructible (it is kept
+// in shared memory, shuffled and published in the tile states) and OffsetT to be an integer of 4 or 8 bytes. It needs
+// no identity element. The dispatch also requires the caller to guarantee that the offsets are CSR offsets
+// (offsets_csr): consecutive in memory (d_begin_offsets + 1 == d_end_offsets, checked), non-decreasing, and the first
+// is zero (not checked). It is not used with a policy selector that the user gave: the kernel has its own policy.
+template <typename AccumT, typename OffsetT>
+inline constexpr bool is_variable_size_segmented_reduce_compatible_v =
+  ::cuda::std::is_trivially_copyable_v<AccumT> //
+  && ::cuda::std::is_default_constructible_v<AccumT> //
+  && ::cuda::std::is_integral_v<OffsetT> //
+  && (sizeof(OffsetT) == 4 || sizeof(OffsetT) == 8);
+
+template <class PolicySelector,
+          class InputIteratorT,
+          class OutputIteratorT,
+          class BeginOffsetIteratorT,
+          class EndOffsetIteratorT,
+          class ReductionOpT,
+          class InitValueT,
+          class AccumT,
+          class OffsetT,
+          bool OffsetsCSR>
+struct DeviceVariableSizeSegmentedReduceKernelSource
+{
+  // The type of the values of the reduction, and of the tile states.
+  using T = AccumT;
+
+  _CCCL_HOST_DEVICE_API static constexpr variable_size_segmented_reduce_policy
+  GetPolicy(const ::cuda::compute_capability cc)
+  {
+    return _CUB::detail::select_policy<PolicySelector>(cc);
+  }
+
+  CUB_DEFINE_KERNEL_GETTER(
+    ReduceKernel,
+    DeviceVariableSizeSegmentedReduceKernel<
+      PolicySelector,
+      AccumT,
+      OffsetT,
+      InputIteratorT,
+      OutputIteratorT,
+      BeginOffsetIteratorT,
+      EndOffsetIteratorT,
+      ReductionOpT,
+      InitValueT,
+      OffsetsCSR>)
+
+  CUB_DEFINE_KERNEL_GETTER(
+    InitKernel, DeviceVariableSizeSegmentedReduceInitKernel<PolicySelector, T, EndOffsetIteratorT, OffsetsCSR>)
+};
+
+template <class VariableSizeKernelSource,
+          class InputIteratorT,
+          class OutputIteratorT,
+          class BeginOffsetIteratorT,
+          class EndOffsetIteratorT,
+          class ReductionOpT,
+          class InitValueT,
+          class KernelLauncherFactory>
+CUB_RUNTIME_FUNCTION cudaError_t invoke_variable_size_segmented_reduce(
+  void* const d_temp_storage,
+  size_t& temp_storage_bytes,
+  const InputIteratorT d_in,
+  const OutputIteratorT d_out,
+  const BeginOffsetIteratorT d_begin_offsets,
+  const EndOffsetIteratorT d_end_offsets,
+  const int num_segments,
+  const ReductionOpT reduction_op,
+  const InitValueT init,
+  const ::cuda::compute_capability cc,
+  const cudaStream_t stream,
+  KernelLauncherFactory& launcher_factory,
+  VariableSizeKernelSource /*kernel_source*/ = {})
+{
+  using KernelSource          = VariableSizeKernelSource;
+  using T                     = typename KernelSource::T;
+  const auto policy           = KernelSource::GetPolicy(cc);
+  const int threads_per_block = policy.threads_per_block;
+
+  int num_sms = 0;
+  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(num_sms)))
+  {
+    return error;
+  }
+
+  int blocks_per_sm = 0;
+  if (const auto error =
+        CubDebug(launcher_factory.MaxSmOccupancy(blocks_per_sm, KernelSource::ReduceKernel(), threads_per_block)))
+  {
+    return error;
+  }
+
+  // The blocks are tiles of a decoupled look-back, and the tile states are initialized by one block. Leave room for it:
+  // every block is resident then (a block waits for the blocks before it), and the last one does not have to wait for a
+  // block to finish.
+  const int grid = ::cuda::std::max(1, blocks_per_sm * num_sms - 1);
+
+  // Temporary storage: the state of each tile.
+  using ScanTileStateT    = ScanTileState<T>;
+  size_t tile_state_bytes = 0;
+  if (const auto error = CubDebug(ScanTileStateT::AllocationSize(grid, tile_state_bytes)))
+  {
+    return error;
+  }
+  void* allocations[1]             = {};
+  const size_t allocation_sizes[1] = {tile_state_bytes};
+  if (const auto error =
+        CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+  {
+    return error;
+  }
+
+  // Return if the caller is simply requesting the size of the storage allocation
+  if (d_temp_storage == nullptr)
+  {
+    return cudaSuccess;
+  }
+
+  ScanTileStateT tile_state;
+  if (const auto error = CubDebug(tile_state.Init(grid, allocations[0], tile_state_bytes)))
+  {
+    return error;
+  }
+
+  // Initialize the tile states with one block, which the reduction overlaps with (it waits for it before it uses them).
+  // The block also prefetches the end offsets that the search of the reduction begins with.
+  if (const auto error = CubDebug(launcher_factory(1, policy.init_threads_per_block, 0, stream)
+                                    .doit(KernelSource::InitKernel(), tile_state, grid, d_end_offsets, num_segments)))
+  {
+    return error;
+  }
+
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
+  {
+    return error;
+  }
+
+  if (const auto error = CubDebug(
+        launcher_factory(
+          static_cast<::cuda::std::uint32_t>(grid), threads_per_block, 0, stream, /*dependent_launch=*/true)
+          .doit(KernelSource::ReduceKernel(),
+                d_in,
+                d_out,
+                d_begin_offsets,
+                d_end_offsets,
+                num_segments,
+                reduction_op,
+                init,
+                tile_state)))
+  {
+    return error;
+  }
+
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
+  {
+    return error;
+  }
+
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
+}
+
 // select the accumulator type using an overload set, so __accumulator_t is not instantiated when
 // an overriding accumulator type is present. This is needed by CCCL.C.
 template <typename InputIteratorT,
@@ -541,6 +715,17 @@ template <
     ReductionOpT,
     InitValueT,
     AccumT>,
+  typename VariableSizeKernelSource = DeviceVariableSizeSegmentedReduceKernelSource<
+    variable_size_segmented_reduce_policy_selector_from_types<it_value_t<InputIteratorT>, OffsetT>,
+    InputIteratorT,
+    OutputIteratorT,
+    BeginOffsetIteratorT,
+    EndOffsetIteratorT,
+    ReductionOpT,
+    InitValueT,
+    AccumT,
+    OffsetT,
+    true>,
   typename KernelLauncherFactory = CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY>
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_reduce_policy_selector<PolicySelector>
@@ -556,10 +741,12 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   ReductionOpT reduction_op,
   InitValueT init,
   size_t max_segment_size,
+  bool offsets_csr,
   cudaStream_t stream,
-  PolicySelector policy_selector         = {},
-  KernelSource kernel_source             = {},
-  KernelLauncherFactory launcher_factory = {})
+  PolicySelector policy_selector                       = {},
+  KernelSource kernel_source                           = {},
+  VariableSizeKernelSource variable_size_kernel_source = {},
+  KernelLauncherFactory launcher_factory               = {})
 {
   if (num_segments <= 0)
   {
@@ -571,6 +758,59 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
   {
     return error;
+  }
+
+  // Use the variable-size kernel for compatible types, if the caller guarantees that the offsets are CSR offsets:
+  // consecutive in memory (checked), non-decreasing, and the first is zero (not checked).
+  if constexpr (is_variable_size_segmented_reduce_compatible_v<AccumT, OffsetT>
+                && ::cuda::std::is_same_v<PolicySelector, policy_selector_from_types<AccumT, OffsetT, ReductionOpT>>)
+  {
+    if constexpr (::cuda::std::is_pointer_v<BeginOffsetIteratorT> && ::cuda::std::is_pointer_v<EndOffsetIteratorT>)
+    {
+      if (offsets_csr && use_variable_size_segmented_reduce(cc))
+      {
+        if (d_begin_offsets + 1 != d_end_offsets)
+        {
+          return CubDebug(cudaErrorInvalidValue);
+        }
+        // The kernel walks segments in chunks of 32 (one per lane), so keep seg_base + 32 within int range: there can
+        // be several launches. (The segments are independent: each launch takes its part of the offsets and of the
+        // output.)
+        constexpr ::cuda::std::int64_t segments_per_launch = CUB_VARIABLE_SIZE_SEGMENTED_REDUCE_MAX_SEGMENTS_PER_LAUNCH;
+        const ::cuda::std::int64_t num_launches            = ::cuda::ceil_div(num_segments, segments_per_launch);
+        for (::cuda::std::int64_t launch = 0; launch < num_launches; ++launch)
+        {
+          const auto launch_segments =
+            static_cast<int>(::cuda::std::min(segments_per_launch, num_segments - launch * segments_per_launch));
+          if (const auto error = invoke_variable_size_segmented_reduce<VariableSizeKernelSource>(
+                d_temp_storage,
+                temp_storage_bytes,
+                d_in,
+                d_out,
+                d_begin_offsets,
+                d_end_offsets,
+                launch_segments,
+                reduction_op,
+                init,
+                cc,
+                stream,
+                launcher_factory,
+                variable_size_kernel_source))
+          {
+            return error;
+          }
+          if (d_temp_storage == nullptr)
+          {
+            // (The size of the temporary storage is the same for all the launches.)
+            return cudaSuccess;
+          }
+          d_out += launch_segments;
+          d_begin_offsets += launch_segments;
+          d_end_offsets += launch_segments;
+        }
+        return cudaSuccess;
+      }
+    }
   }
 
   const SegmentedReducePolicy active_policy = policy_selector(cc);

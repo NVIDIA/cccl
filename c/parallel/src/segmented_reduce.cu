@@ -435,6 +435,7 @@ CUresult cccl_device_segmented_reduce(
       indirect_arg_t{op},
       indirect_arg_t{init},
       max_segment_size,
+      false, // offsets_csr
       stream,
       *static_cast<cub::detail::segmented_reduce::policy_selector*>(build.runtime_policy),
       segmented_reduce::segmented_reduce_kernel_source{build},

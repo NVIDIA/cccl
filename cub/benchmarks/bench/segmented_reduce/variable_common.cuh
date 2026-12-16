@@ -150,11 +150,20 @@ _CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& sta
   // Retrieve axis parameters
   const auto max_segment_size        = static_cast<std::size_t>(state.get_int64("MaxSegmentSize"));
   const auto guaranteed_max_seg_size = static_cast<std::size_t>(state.get_int64("GuaranteedMaxSegSize"));
+  const bool offsets_csr             = state.get_int64("OffsetsCSR") != 0;
 
   // skip if max_segment_size > guaranteed_max_seg_size
   if (guaranteed_max_seg_size != 0 && max_segment_size > guaranteed_max_seg_size)
   {
     state.skip("max_segment_size > guaranteed_max_seg_size");
+    return;
+  }
+
+  // the old kernel is used with a max segment size guarantee (see below), and the guarantee does not change the old
+  // kernel when the offsets are CSR offsets: do not run the same benchmark twice
+  if (offsets_csr && guaranteed_max_seg_size != 0)
+  {
+    state.skip("offsets_csr with a max segment size guarantee");
     return;
   }
 
@@ -200,6 +209,7 @@ _CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& sta
       op_t{},
       init_value_t{},
       guaranteed_max_seg_size,
+      offsets_csr,
       stream);
   };
   _CCCL_TRY_RUNTIME_API(dispatch_segmented_reduce, "Segmented reduce failed", nullptr, temp_size, nullptr /* stream */);

@@ -22,8 +22,12 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/arch_traits.h>
 #include <cuda/__device/compute_capability.h>
+#include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__type_traits/is_signed.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -195,6 +199,72 @@ struct policy_hub
   };
 
   using MaxPolicy = Policy500;
+};
+
+struct variable_size_segmented_reduce_policy
+{
+  int threads_per_block;
+  int items_per_thread; // vector loads issued per lane per loop iteration
+  int vec_size; // items per vectorized load (a power of two)
+  int small_segment_size; // <= this many elements: summed serially by one thread
+  int medium_segment_size; // >= this many elements: drained cooperatively by the warp
+  int init_threads_per_block; // the threads of the block that initializes the tile states
+  int min_split_size; // a segment of at most this many elements is not split between warps
+  int min_blocks_per_multiprocessor; // the blocks per multiprocessor that the compiler is asked to fit
+                                     // (__launch_bounds__)
+};
+
+// The variable-size kernel was only benchmarked on and tuned for sm_90.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr bool use_variable_size_segmented_reduce(::cuda::compute_capability cc)
+{
+  return cc >= ::cuda::compute_capability{9, 0} && cc < ::cuda::compute_capability{10, 0};
+}
+
+struct variable_size_segmented_reduce_policy_selector
+{
+  int value_size; // sizeof the value type being reduced
+  bool wide_offsets; // the offsets are not signed 32-bit integers: the kernel computes the work in 64 bits
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
+    -> variable_size_segmented_reduce_policy
+  {
+    constexpr int threads_per_block = 256;
+    // The blocks that the kernel asks the compiler to fit in a multiprocessor, which limits the registers of a thread.
+    // The kernel for 32-bit offsets fits as many as the multiprocessor can have resident (8 blocks of 256 threads on
+    // sm_90: 32 registers). With 64-bit values for the offsets and the work it spills at that size, so the other
+    // kernel fits 5 blocks (48 registers): fewer than 4 blocks are better for few segments, and more than 5 for
+    // millions of them.
+    // (The host pass evaluates the launch bounds with an empty compute capability, which has no traits. It does not use
+    // them.)
+    int max_blocks = 1;
+    if (cc >= ::cuda::compute_capability{5, 0})
+    {
+      const auto traits = ::cuda::arch_traits_for(cc);
+      max_blocks        = (::cuda::std::min) (traits.max_blocks_per_multiprocessor,
+                                       traits.max_warps_per_multiprocessor
+                                         / ::cuda::ceil_div(threads_per_block, traits.warp_size));
+    }
+    const int min_blocks = wide_offsets ? 5 : max_blocks;
+
+    // Use up to 16-byte vector loads, of at most 4 elements (the kernel loads a vector only from a pointer to a type
+    // that is naturally aligned, which is a power of two bytes long)
+    const int vec_size =
+      (value_size & (value_size - 1)) == 0 && value_size <= 16 ? (16 / value_size < 4 ? 16 / value_size : 4) : 1;
+    return {threads_per_block, 4, vec_size, 4, 112, 128, 32, min_blocks};
+  }
+};
+
+// stateless version which can be passed to kernels
+template <typename T, typename OffsetT>
+struct variable_size_segmented_reduce_policy_selector_from_types
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
+    -> variable_size_segmented_reduce_policy
+  {
+    constexpr auto policies = variable_size_segmented_reduce_policy_selector{
+      int{sizeof(T)}, !(sizeof(OffsetT) == 4 && ::cuda::std::is_signed_v<OffsetT>) };
+    return policies(cc);
+  }
 };
 } // namespace detail::segmented_reduce
 
