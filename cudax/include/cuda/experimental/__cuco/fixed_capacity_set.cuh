@@ -344,6 +344,7 @@ public:
   //! The key `__first[i]` is inserted when `__pred(__stencil[i])` is true. Duplicate keys and keys
   //! that cannot fit in the set do not contribute to the count.
   //! @pre No selected input key equals the empty sentinel.
+  //! @pre `__pred` returns the same result for the same stencil value.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note Synchronizes the supplied stream for nonempty input. For asynchronous execution use `insert_if_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -369,6 +370,7 @@ public:
   //! The key `__first[i]` is inserted when `__pred(__stencil[i])` is true. Duplicate keys and keys
   //! that cannot fit in the set are ignored.
   //! @pre No selected input key equals the empty sentinel.
+  //! @pre `__pred` returns the same result for the same stencil value.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @throws cuda_error if insertion fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
@@ -428,6 +430,8 @@ public:
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
   //! @pre No selected query key equals the empty sentinel.
+  //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `contains_if_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -459,6 +463,8 @@ public:
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
   //! @pre No selected query key equals the empty sentinel.
+  //! @pre `__pred` returns the same result for the same stencil value.
+  //! @pre The stencil range `[__stencil, __stencil + (__last - __first))` does not overlap the output range.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @throws cuda_error if lookup fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
