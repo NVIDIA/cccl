@@ -241,8 +241,8 @@ struct variable_size_segmented_reduce_policy_selector
     {
       const auto traits = ::cuda::arch_traits_for(cc);
       max_blocks        = (::cuda::std::min) (traits.max_blocks_per_multiprocessor,
-                                       traits.max_warps_per_multiprocessor
-                                         / ::cuda::ceil_div(threads_per_block, traits.warp_size));
+                                              traits.max_warps_per_multiprocessor
+                                                / ::cuda::ceil_div(threads_per_block, traits.warp_size));
     }
     const int min_blocks = wide_offsets ? 5 : max_blocks;
 
