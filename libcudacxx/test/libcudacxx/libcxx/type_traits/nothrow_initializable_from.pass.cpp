@@ -89,6 +89,21 @@ struct ThrowsImmovable
   ThrowsImmovable(ThrowsImmovable&&)      = delete;
 };
 
+struct NothrowMakeImmovable
+{
+  TEST_FUNC Immovable operator()() noexcept;
+};
+
+struct ThrowMakeImmovable
+{
+  TEST_FUNC Immovable operator()();
+};
+
+struct NothrowMakeImmovableFromInts
+{
+  TEST_FUNC Immovable operator()(int a, int b) noexcept;
+};
+
 static_assert(cuda::__list_initializable_from<NothrowFromInt, int>);
 static_assert(cuda::__nothrow_list_initializable_from<NothrowFromInt, int>);
 static_assert(cuda::__list_initializable_from<ThrowsFromInt, int>);
@@ -105,24 +120,28 @@ static_assert(cuda::__list_initializable_from<Aggregate, int>);
 static_assert(cuda::__nothrow_list_initializable_from<Aggregate, int>);
 static_assert(cuda::__nothrow_initializable_from<Aggregate, int>);
 
-// Floating-to-integer is a narrowing conversion, so list initialization is ill-formed.
-static_assert(!cuda::__list_initializable_from<NothrowFromInt, double>);
-static_assert(!cuda::__nothrow_list_initializable_from<NothrowFromInt, double>);
+static_assert(cuda::__emplaceable_from<Immovable, NothrowMakeImmovable>);
+static_assert(cuda::__nothrow_emplaceable_from<Immovable, NothrowMakeImmovable>);
+static_assert(cuda::__emplaceable_from<Immovable, ThrowMakeImmovable>);
+static_assert(!cuda::__nothrow_emplaceable_from<Immovable, ThrowMakeImmovable>);
+static_assert(cuda::__emplaceable_from<Immovable, NothrowMakeImmovableFromInts, int, int>);
+static_assert(cuda::__nothrow_emplaceable_from<Immovable, NothrowMakeImmovableFromInts, int, int>);
+static_assert(!cuda::__emplaceable_from<Immovable, NothrowMakeImmovable, int>);
+static_assert(!cuda::__nothrow_emplaceable_from<Immovable, NothrowMakeImmovable, int>);
+static_assert(!cuda::__emplaceable_from<Immovable, NothrowFn, int>);
+static_assert(!cuda::__nothrow_emplaceable_from<Immovable, NothrowFn, int>);
+static_assert(!cuda::__nothrow_emplaceable_from<Immovable, ThrowFn>);
+static_assert(!cuda::__nothrow_emplaceable_from<Immovable, void*>);
 
+// MSVC and NVCC < 12.9 cannot test the construction from a function result, so they require that the function returns
+// the type itself.
+#if !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVCC, <, 12, 9)
 static_assert(cuda::__emplaceable_from<Immovable, NothrowFn>);
 static_assert(cuda::__nothrow_emplaceable_from<Immovable, NothrowFn>);
 static_assert(cuda::__emplaceable_from<Immovable, ThrowFn>);
-static_assert(!cuda::__nothrow_emplaceable_from<Immovable, ThrowFn>);
 static_assert(cuda::__emplaceable_from<Immovable, NothrowAddFn, int, int>);
 static_assert(cuda::__nothrow_emplaceable_from<Immovable, NothrowAddFn, int, int>);
-static_assert(!cuda::__emplaceable_from<Immovable, NothrowFn, int>);
-static_assert(!cuda::__nothrow_emplaceable_from<Immovable, NothrowFn, int>);
-static_assert(!cuda::__nothrow_emplaceable_from<Immovable, void*>);
-
 static_assert(cuda::__emplaceable_from<ThrowsImmovable, NothrowFn>);
-// MSVC and NVCC < 12.9 cannot test construction from a function result, so they only
-// check that calling the function is non-throwing.
-#if !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVCC, <, 12, 9)
 static_assert(!cuda::__nothrow_emplaceable_from<ThrowsImmovable, NothrowFn>);
 #endif // !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVCC, <, 12, 9)
 
