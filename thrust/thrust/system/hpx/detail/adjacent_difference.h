@@ -17,65 +17,28 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/system/hpx/detail/contiguous_iterator.h>
+#include <thrust/system/detail/generic/adjacent_difference.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
-#include <thrust/system/hpx/detail/function.h>
-
-#include <cuda/std/__numeric/adjacent_difference.h>
-
-#include <hpx/parallel/algorithms/adjacent_difference.hpp>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::hpx::detail
 {
 template <typename ExecutionPolicy, typename InputIterator, typename OutputIterator>
 OutputIterator adjacent_difference(
-  execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
-  InputIterator first,
-  InputIterator last,
-  OutputIterator result)
+  execution_policy<ExecutionPolicy>& exec, InputIterator first, InputIterator last, OutputIterator result)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
-  {
-    auto res = ::hpx::adjacent_difference(
-      hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result));
-    return detail::rewrap_contiguous_iterator(res, result);
-  }
-  else
-  {
-    return ::cuda::std::adjacent_difference(first, last, result);
-  }
+  return thrust::system::detail::generic::adjacent_difference(exec, first, last, result);
 }
 
 template <typename ExecutionPolicy, typename InputIterator, typename OutputIterator, typename BinaryFunction>
 OutputIterator adjacent_difference(
-  execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
+  execution_policy<ExecutionPolicy>& exec,
   InputIterator first,
   InputIterator last,
   OutputIterator result,
   BinaryFunction binary_op)
 {
-  auto wrapped_op = hpx_wrapped_function<BinaryFunction>{binary_op};
-
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
-  {
-    auto res = ::hpx::adjacent_difference(
-      hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
-      wrapped_op);
-    return detail::rewrap_contiguous_iterator(res, result);
-  }
-  else
-  {
-    return ::cuda::std::adjacent_difference(first, last, result, wrapped_op);
-  }
+  return thrust::system::detail::generic::adjacent_difference(exec, first, last, result, binary_op);
 }
 } // end namespace system::hpx::detail
 THRUST_NAMESPACE_END

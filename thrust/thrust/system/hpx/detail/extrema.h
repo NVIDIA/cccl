@@ -18,6 +18,7 @@
 #endif // no system header
 
 #include <thrust/iterator/iterator_traits.h>
+#include <thrust/system/detail/generic/extrema.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -47,8 +48,8 @@ ForwardIterator min_element(execution_policy<ExecutionPolicy>& exec [[maybe_unus
   {
     auto res = ::hpx::min_element(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_comp);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -82,8 +83,8 @@ ForwardIterator max_element(execution_policy<ExecutionPolicy>& exec [[maybe_unus
   {
     auto res = ::hpx::max_element(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_comp);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -102,33 +103,9 @@ ForwardIterator max_element(execution_policy<ExecutionPolicy>& exec, ForwardIter
 
 template <typename ExecutionPolicy, typename ForwardIterator, typename BinaryPredicate>
 ::cuda::std::pair<ForwardIterator, ForwardIterator> minmax_element(
-  execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
-  ForwardIterator first,
-  ForwardIterator last,
-  BinaryPredicate comp)
+  execution_policy<ExecutionPolicy>& exec, ForwardIterator first, ForwardIterator last, BinaryPredicate comp)
 {
-  if (first == last)
-  {
-    return ::cuda::std::make_pair(last, last);
-  }
-
-  hpx_wrapped_function<BinaryPredicate> wrapped_comp{comp};
-
-  if constexpr (::hpx::traits::is_forward_iterator_v<ForwardIterator>)
-  {
-    auto [res_min, res_max] = ::hpx::minmax_element(
-      hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      wrapped_comp);
-    return ::cuda::std::make_pair(
-      detail::rewrap_contiguous_iterator(res_min, first), detail::rewrap_contiguous_iterator(res_max, first));
-  }
-  else
-  {
-    auto [res_min, res_max] = ::hpx::minmax_element(first, last, wrapped_comp);
-    return ::cuda::std::make_pair(res_min, res_max);
-  }
+  return thrust::system::detail::generic::minmax_element(exec, first, last, comp);
 }
 
 template <typename ExecutionPolicy, typename ForwardIterator>
