@@ -85,6 +85,16 @@ template <class _Tp>
   // comparison based classification keeps this path constexpr for types whose storage would need bit_cast
   if constexpr (is_floating_point_v<_Tp> || __is_ext_compiler_fp_v<_Tp>)
   {
+    if constexpr (numeric_limits<_Tp>::has_quiet_NaN || numeric_limits<_Tp>::has_signaling_NaN)
+    {
+      _CCCL_IF_CONSTEVAL_DEFAULT
+      { // older compilers do not accept an ordered comparison with a NaN in a constant expression
+        if (::cuda::std::isnan(__x))
+        {
+          return FP_NAN;
+        }
+      }
+    }
     // select instead of returning early: every class is cheap to test and a branch splits the warp
     int __class = (__x > -(numeric_limits<_Tp>::min)() && __x < (numeric_limits<_Tp>::min)())
                   ? ((__x == _Tp{}) ? FP_ZERO : FP_SUBNORMAL)
