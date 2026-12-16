@@ -8,6 +8,7 @@
 #include <cuda/std/utility>
 
 #include <cstddef>
+#include <ostream>
 
 #include <unittest/unittest.h>
 
@@ -288,6 +289,11 @@ struct no_default_ctor
   _CCCL_HOST_DEVICE bool operator==(const no_default_ctor& other) const
   {
     return value == other.value;
+  }
+
+  friend std::ostream& operator<<(std::ostream& os, const no_default_ctor& x)
+  {
+    return os << x.value;
   }
 };
 
