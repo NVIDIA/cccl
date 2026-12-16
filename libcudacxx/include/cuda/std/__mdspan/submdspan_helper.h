@@ -52,22 +52,22 @@ template <class _IndexType, class... _SliceTypes>
   return {(convertible_to<_SliceTypes, _IndexType> ? dynamic_extent : __count++)...};
 }
 
-// [mdspan.submdspan.strided.slice]
+// [mdspan.sub.range.slices]
 template <class _OffsetType, class _ExtentType, class _StrideType>
-struct strided_slice
+struct extent_slice
 {
   using offset_type = _OffsetType;
   using extent_type = _ExtentType;
   using stride_type = _StrideType;
 
   static_assert(__index_like<offset_type>,
-                "[mdspan.submdspan.strided.slice] cuda::std::strided_slice::offset_type must be signed or unsigned or "
+                "[mdspan.sub.range.slices] cuda::std::extent_slice::offset_type must be signed or unsigned or "
                 "integral-constant-like");
   static_assert(__index_like<extent_type>,
-                "[mdspan.submdspan.strided.slice] cuda::std::strided_slice::extent_type must be signed or unsigned or "
+                "[mdspan.sub.range.slices] cuda::std::extent_slice::extent_type must be signed or unsigned or "
                 "integral-constant-like");
   static_assert(__index_like<stride_type>,
-                "[mdspan.submdspan.strided.slice] cuda::std::strided_slice::stride_type must be signed or unsigned or "
+                "[mdspan.sub.range.slices] cuda::std::extent_slice::stride_type must be signed or unsigned or "
                 "integral-constant-like");
 
   _CCCL_NO_UNIQUE_ADDRESS offset_type offset{};
@@ -76,14 +76,14 @@ struct strided_slice
 };
 
 template <class _OffsetType, class _ExtentType, class _StrideType>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES strided_slice(_OffsetType, _ExtentType, _StrideType)
-  -> strided_slice<_OffsetType, _ExtentType, _StrideType>;
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES extent_slice(_OffsetType, _ExtentType, _StrideType)
+  -> extent_slice<_OffsetType, _ExtentType, _StrideType>;
 
 template <typename>
-inline constexpr bool __is_strided_slice = false;
+inline constexpr bool __is_extent_slice = false;
 
 template <class _OffsetType, class _ExtentType, class _StrideType>
-inline constexpr bool __is_strided_slice<strided_slice<_OffsetType, _ExtentType, _StrideType>> = true;
+inline constexpr bool __is_extent_slice<extent_slice<_OffsetType, _ExtentType, _StrideType>> = true;
 
 struct full_extent_t
 {
@@ -152,7 +152,7 @@ template <class _IndexType, size_t _Index, class... _Slices>
     {
       return ::cuda::std::__index_cast<_IndexType>(::cuda::std::get<0>(__slice));
     }
-    else if constexpr (__is_strided_slice<_SliceType>)
+    else if constexpr (__is_extent_slice<_SliceType>)
     {
       return ::cuda::std::__index_cast<_IndexType>(::cuda::std::__de_ice(__slice.offset));
     }
@@ -182,11 +182,6 @@ __last_extent_from_slice(const _Extents& __src, _Slices... __slices) noexcept
     if constexpr (__index_pair_like<_SliceType, _IndexType>)
     {
       return ::cuda::std::__index_cast<_IndexType>(::cuda::std::get<1>(__slice));
-    }
-    else if constexpr (__is_strided_slice<_SliceType>)
-    {
-      return ::cuda::std::__index_cast<_IndexType>(
-        ::cuda::std::__de_ice(__slice.offset) * ::cuda::std::__de_ice(__slice.extent));
     }
     else
     {

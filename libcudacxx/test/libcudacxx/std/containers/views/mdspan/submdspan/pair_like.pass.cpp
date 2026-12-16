@@ -156,11 +156,11 @@ TEST_FUNC constexpr void test()
       assert(equal_to(sub, {"HPE", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice without offset, full size and stride 1
+    { // Slice of elements from middle 1:2, then extent_slice without offset, full size and stride 1
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [ x    x    x ]
       const auto slice1 = Tuple{1, 2};
-      const cuda::std::strided_slice slice2{0, md.extent(1), 1};
+      const cuda::std::extent_slice slice2{0, md.extent(1), 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);
@@ -177,11 +177,11 @@ TEST_FUNC constexpr void test()
       assert(equal_to(sub, {"OPR", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice with offset, full size and stride 1
+    { // Slice of elements from middle 1:2, then extent_slice with offset, full size and stride 1
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [      x    x ]
       const auto slice1 = Tuple{1, 2};
-      const cuda::std::strided_slice slice2{1, md.extent(1) - 1, 1};
+      const cuda::std::extent_slice slice2{1, md.extent(1) - 1, 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);
@@ -198,11 +198,11 @@ TEST_FUNC constexpr void test()
       assert(equal_to(sub, {"PR", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice without offset, full size and stride 2
+    { // Slice of elements from middle 1:2, then extent_slice of two elements with stride 2
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [ x         x ]
       const auto slice1 = Tuple{1, 2};
-      const cuda::std::strided_slice slice2{0, md.extent(1), 2};
+      const cuda::std::extent_slice slice2{0, 2, 2};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);

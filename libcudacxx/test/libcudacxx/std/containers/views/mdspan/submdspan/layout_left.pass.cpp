@@ -110,7 +110,7 @@ TEST_FUNC constexpr bool test()
       // [ x    x    x    x    x    x ] size
       // [ x    x    x    x    x    x ] stride
       // [ x    x    x    x    x    x ]
-      const cuda::std::strided_slice slice{0, md.extent(0), 1};
+      const cuda::std::extent_slice slice{0, md.extent(0), 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -131,7 +131,7 @@ TEST_FUNC constexpr bool test()
       // [           x    x    x    x ] size
       // [           x    x    x    x ] stride
       // [           x    x    x    x ]
-      const cuda::std::strided_slice slice{2, md.extent(0) - 2, 1};
+      const cuda::std::extent_slice slice{2, md.extent(0) - 2, 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -152,7 +152,7 @@ TEST_FUNC constexpr bool test()
       // [           x    x           ] size
       // [           x    x           ] stride
       // [           x    x           ]
-      const cuda::std::strided_slice slice{2, md.extent(0) - 4, 1};
+      const cuda::std::extent_slice slice{2, md.extent(0) - 4, 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -167,13 +167,12 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, "PP"));
     }
 
-    { // Slice of elements with strided slice without offset, full size and stride 3
+    { // Slice of two elements without offset and with stride 3
       // ['H', 'O', 'P', 'P', 'E', 'R']
       // [ x    x    x    x    x    x ] offset
-      // [ x    x    x    x    x    x ] size
       // [ x              x           ] stride
       // [ x              x           ]
-      const cuda::std::strided_slice slice{0, md.extent(0), 3};
+      const cuda::std::extent_slice slice{0, 2, 3};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -188,13 +187,12 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, "HP"));
     }
 
-    { // Slice of elements with strided slice with offset, full size and stride 3
+    { // Slice of two elements with offset and stride 3
       // ['H', 'O', 'P', 'P', 'E', 'R']
       // [      x    x    x    x    x ] offset
-      // [      x    x    x    x    x ] size
       // [      x              x      ] stride
       // [      x              x      ]
-      const cuda::std::strided_slice slice{1, md.extent(0) - 1, 3};
+      const cuda::std::extent_slice slice{1, 2, 3};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -209,13 +207,12 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, "OE"));
     }
 
-    { // Slice of elements with strided slice with offset, size less equal than stride
+    { // Slice of one element with offset and stride 3
       // ['H', 'O', 'P', 'P', 'E', 'R']
       // [      x    x    x    x    x ] offset
-      // [      x    x    x           ] size
       // [      x                     ] stride
       // [      x                     ]
-      const cuda::std::strided_slice slice{1, 3, 3};
+      const cuda::std::extent_slice slice{1, 1, 3};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice);
 
       static_assert(sub.rank() == 1);
@@ -320,11 +317,11 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, {"HPE", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice without offset, full size and stride 1
+    { // Slice of elements from middle 1:2, then extent_slice without offset, full size and stride 1
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [ x    x    x ]
       const auto slice1 = cuda::std::pair{1, 2};
-      const cuda::std::strided_slice slice2{0, md.extent(1), 1};
+      const cuda::std::extent_slice slice2{0, md.extent(1), 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);
@@ -341,11 +338,11 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, {"OPR", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice with offset, full size and stride 1
+    { // Slice of elements from middle 1:2, then extent_slice with offset, full size and stride 1
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [      x    x ]
       const auto slice1 = cuda::std::pair{1, 2};
-      const cuda::std::strided_slice slice2{1, md.extent(1) - 1, 1};
+      const cuda::std::extent_slice slice2{1, md.extent(1) - 1, 1};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);
@@ -362,11 +359,11 @@ TEST_FUNC constexpr bool test()
       assert(equal_to(sub, {"PR", ""}));
     }
 
-    { // Slice of elements from middle 1:2, then strided_slice without offset, full size and stride 2
+    { // Slice of elements from middle 1:2, then extent_slice of two elements with stride 2
       // ['H', 'P', 'E'] [   ] [             ]
       // ['O', 'P', 'R'] [ x ] [ x         x ]
       const auto slice1 = cuda::std::pair{1, 2};
-      const cuda::std::strided_slice slice2{0, md.extent(1), 2};
+      const cuda::std::extent_slice slice2{0, 2, 2};
       cuda::std::mdspan sub = cuda::std::submdspan(md, slice1, slice2);
 
       static_assert(sub.rank() == 2);

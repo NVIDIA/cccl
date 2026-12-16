@@ -33,7 +33,6 @@
 #include <cuda/std/__mdspan/submdspan_helper.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
 #include <cuda/std/__type_traits/is_convertible.h>
-#include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__utility/integer_sequence.h>
@@ -68,16 +67,13 @@ __get_submdspan_strides(const _LayoutMapping& __mapping, _Slices... __slices) no
   using _SliceType = __get_slice_type<_SliceIndex, _Slices...>;
   using _Extents   = typename _LayoutMapping::extents_type;
   using _IndexType = typename _Extents::index_type;
-  if constexpr (__is_strided_slice<remove_cv_t<_SliceType>>)
+  if constexpr (__is_extent_slice<remove_cv_t<_SliceType>>)
   {
-    _SliceType& __slice     = ::cuda::std::__get_slice_at<_SliceIndex>(__slices...);
-    using __unsigned_stride = make_unsigned_t<typename _SliceType::stride_type>;
-    using __unsigned_extent = make_unsigned_t<typename _SliceType::extent_type>;
+    _SliceType& __slice = ::cuda::std::__get_slice_at<_SliceIndex>(__slices...);
+    const auto __extent = ::cuda::std::__de_ice(__slice.extent);
     return static_cast<_IndexType>(
       __mapping.stride(_SliceIndex)
-      * (static_cast<__unsigned_stride>(__slice.stride) < static_cast<__unsigned_extent>(__slice.extent)
-           ? ::cuda::std::__de_ice(__slice.stride)
-           : 1));
+      * static_cast<_IndexType>(__extent > decltype(__extent){1} ? ::cuda::std::__de_ice(__slice.stride) : 1));
   }
   else
   {
@@ -133,8 +129,7 @@ __submdspan_offset(index_sequence<_SliceIndices...>, const _LayoutMapping& __map
     {::cuda::std::__first_extent_from_slice<_IndexType, _SliceIndices>(__slices...)...};
 #endif // !_CCCL_COMPILER(GCC, <, 11)
 
-  using _SubExtents = __get_subextents_t<_Extents, _Slices...>;
-  for (size_t __index = 0; __index != _SubExtents::rank(); ++__index)
+  for (size_t __index = 0; __index != _Extents::rank(); ++__index)
   {
     // If first_<index_type, k>(slices...) equals extents().extent(k) for any rank index k of extents()
     if (__offsets[__index] == __mapping.extents().extent(__index))
@@ -157,8 +152,8 @@ _CCCL_REQUIRES(__matching_number_of_slices<typename _LayoutMapping::extents_type
 // [mdspan.sub.map.common-9]
 // [mdspan.sub.map.common-9.1]
 template <class _SliceType>
-_CCCL_CONCEPT __is_strided_slice_stride_of_one = _CCCL_REQUIRES_EXPR((_SliceType))(
-  requires(__is_strided_slice<remove_cv_t<_SliceType>>),
+_CCCL_CONCEPT __is_extent_slice_stride_of_one = _CCCL_REQUIRES_EXPR((_SliceType))(
+  requires(__is_extent_slice<remove_cv_t<_SliceType>>),
   requires(__integral_constant_like<typename _SliceType::stride_type>),
   requires(_SliceType::stride_type::value == 1));
 
@@ -167,7 +162,7 @@ _CCCL_API constexpr bool __is_unit_stride_slice()
 {
   // [mdspan.sub.map.common-9.1]
   // NOLINTBEGIN(bugprone-branch-clone)
-  if constexpr (__is_strided_slice_stride_of_one<_SliceType>)
+  if constexpr (__is_extent_slice_stride_of_one<_SliceType>)
   {
     return true;
   }
