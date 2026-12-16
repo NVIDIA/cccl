@@ -13,7 +13,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/block/block_exchange.cuh>
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_merge_sort.cuh>
 #include <cub/block/block_store.cuh>
@@ -31,58 +30,6 @@
 CUB_NAMESPACE_BEGIN
 namespace detail::merge_sort
 {
-//! Stores a partially full tile like a guarded cub::BlockStore, but for the transposing algorithms passes @p
-//! valid_items through volatile shared memory after the block exchange. This keeps the value out of a register across
-//! the exchange, which benefits the code generation of the merge sort kernels. All threads of the block must pass the
-//! same
-//! @p valid_items, and @p smem_valid_items must not alias @p store_storage.
-template <int BlockThreads,
-          BlockStoreAlgorithm Algorithm,
-          typename StoreStorageT,
-          typename OutputIt,
-          typename T,
-          int ItemsPerThread>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void guarded_store(
-  StoreStorageT& store_storage,
-  volatile int& smem_valid_items,
-  OutputIt out,
-  T (&items)[ItemsPerThread],
-  int valid_items)
-{
-  if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
-                || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
-  {
-    using block_exchange =
-      BlockExchange<T, BlockThreads, ItemsPerThread, Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>;
-    const int tid = static_cast<int>(threadIdx.x);
-    if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE)
-    {
-      block_exchange(store_storage.Alias()).BlockedToStriped(items);
-    }
-    else
-    {
-      block_exchange(store_storage.Alias()).BlockedToWarpStriped(items);
-    }
-    if (tid == 0)
-    {
-      smem_valid_items = valid_items;
-    }
-    ::__syncthreads();
-    if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE)
-    {
-      _CUB::StoreDirectStriped<BlockThreads>(tid, out, items, smem_valid_items);
-    }
-    else
-    {
-      _CUB::StoreDirectWarpStriped(tid, out, items, smem_valid_items);
-    }
-  }
-  else
-  {
-    BlockStore<T, BlockThreads, ItemsPerThread, Algorithm>(store_storage).Store(out, items, valid_items);
-  }
-}
-
 template <typename PolicyGetter,
           typename KeyInputIteratorT,
           typename ValueInputIteratorT,
@@ -128,21 +75,15 @@ struct AgentBlockSort
   using BlockStoreKeysRaw  = BlockStore<KeyT, BLOCK_THREADS, ITEMS_PER_THREAD, policy.store_algorithm>;
   using BlockStoreItemsRaw = BlockStore<ValueT, BLOCK_THREADS, ITEMS_PER_THREAD, policy.store_algorithm>;
 
-  struct _TempStorage
+  union _TempStorage
   {
-    union
-    {
-      typename BlockLoadKeys::TempStorage load_keys;
-      typename BlockLoadItems::TempStorage load_items;
-      typename BlockStoreKeysIt::TempStorage store_keys_it;
-      typename BlockStoreItemsIt::TempStorage store_items_it;
-      typename BlockStoreKeysRaw::TempStorage store_keys_raw;
-      typename BlockStoreItemsRaw::TempStorage store_items_raw;
-      typename BlockMergeSortT::TempStorage block_merge;
-    };
-
-    // Not part of the union, so it cannot alias the storage of the block primitives. See guarded_store()
-    volatile int valid_items;
+    typename BlockLoadKeys::TempStorage load_keys;
+    typename BlockLoadItems::TempStorage load_items;
+    typename BlockStoreKeysIt::TempStorage store_keys_it;
+    typename BlockStoreItemsIt::TempStorage store_items_it;
+    typename BlockStoreKeysRaw::TempStorage store_keys_raw;
+    typename BlockStoreItemsRaw::TempStorage store_items_raw;
+    typename BlockMergeSortT::TempStorage block_merge;
   };
 
   /// Alias wrapper allowing storage to be unioned
@@ -259,8 +200,7 @@ struct AgentBlockSort
     {
       if constexpr (IsLastTile)
       {
-        _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-          storage.store_keys_it, storage.valid_items, keys_out_it + tile_base, keys_local, num_remaining);
+        BlockStoreKeysIt(storage.store_keys_it).Store(keys_out_it + tile_base, keys_local, num_remaining);
       }
       else
       {
@@ -273,8 +213,7 @@ struct AgentBlockSort
 
         if constexpr (IsLastTile)
         {
-          _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-            storage.store_items_it, storage.valid_items, items_out_it + tile_base, items_local, num_remaining);
+          BlockStoreItemsIt(storage.store_items_it).Store(items_out_it + tile_base, items_local, num_remaining);
         }
         else
         {
@@ -286,8 +225,7 @@ struct AgentBlockSort
     {
       if constexpr (IsLastTile)
       {
-        _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-          storage.store_keys_raw, storage.valid_items, keys_out_raw + tile_base, keys_local, num_remaining);
+        BlockStoreKeysRaw(storage.store_keys_raw).Store(keys_out_raw + tile_base, keys_local, num_remaining);
       }
       else
       {
@@ -300,8 +238,7 @@ struct AgentBlockSort
 
         if constexpr (IsLastTile)
         {
-          _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-            storage.store_items_raw, storage.valid_items, items_out_raw + tile_base, items_local, num_remaining);
+          BlockStoreItemsRaw(storage.store_items_raw).Store(items_out_raw + tile_base, items_local, num_remaining);
         }
         else
         {
@@ -493,21 +430,15 @@ struct AgentMerge
 
   /// Parameterized BlockReduce primitive
 
-  struct _TempStorage
+  union _TempStorage
   {
-    union
-    {
-      typename BlockStoreKeysPing::TempStorage store_keys_ping;
-      typename BlockStoreItemsPing::TempStorage store_items_ping;
-      typename BlockStoreKeysPong::TempStorage store_keys_pong;
-      typename BlockStoreItemsPong::TempStorage store_items_pong;
+    typename BlockStoreKeysPing::TempStorage store_keys_ping;
+    typename BlockStoreItemsPing::TempStorage store_items_ping;
+    typename BlockStoreKeysPong::TempStorage store_keys_pong;
+    typename BlockStoreItemsPong::TempStorage store_items_pong;
 
-      KeyT keys_shared[ITEMS_PER_TILE + 1];
-      ValueT items_shared[ITEMS_PER_TILE + 1];
-    };
-
-    // Not part of the union, so it cannot alias the storage of the block primitives. See guarded_store()
-    volatile int valid_items;
+    KeyT keys_shared[ITEMS_PER_TILE + 1];
+    ValueT items_shared[ITEMS_PER_TILE + 1];
   };
 
   /// Alias wrapper allowing storage to be unioned
@@ -674,8 +605,7 @@ struct AgentMerge
       }
       else
       {
-        _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-          storage.store_keys_ping, storage.valid_items, keys_out_ping + tile_base, keys_local, num_keys1 + num_keys2);
+        BlockStoreKeysPing(storage.store_keys_ping).Store(keys_out_ping + tile_base, keys_local, num_keys1 + num_keys2);
       }
     }
     else
@@ -686,8 +616,7 @@ struct AgentMerge
       }
       else
       {
-        _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-          storage.store_keys_pong, storage.valid_items, keys_out_pong + tile_base, keys_local, num_keys1 + num_keys2);
+        BlockStoreKeysPong(storage.store_keys_pong).Store(keys_out_pong + tile_base, keys_local, num_keys1 + num_keys2);
       }
     }
 
@@ -720,8 +649,7 @@ struct AgentMerge
         }
         else
         {
-          _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-            storage.store_items_ping, storage.valid_items, items_out_ping + tile_base, items_local, count);
+          BlockStoreItemsPing(storage.store_items_ping).Store(items_out_ping + tile_base, items_local, count);
         }
       }
       else
@@ -732,8 +660,7 @@ struct AgentMerge
         }
         else
         {
-          _CUB::detail::merge_sort::guarded_store<BLOCK_THREADS, policy.store_algorithm>(
-            storage.store_items_pong, storage.valid_items, items_out_pong + tile_base, items_local, count);
+          BlockStoreItemsPong(storage.store_items_pong).Store(items_out_pong + tile_base, items_local, count);
         }
       }
     }
