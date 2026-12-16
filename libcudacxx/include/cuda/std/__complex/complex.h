@@ -85,7 +85,7 @@ struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts<_Tp, true>
   _Tp __re_;
   _Tp __im_;
 
-  _CCCL_API __complex_parts(const _Tp& __re, const _Tp& __im) noexcept
+  _CCCL_API constexpr __complex_parts(const _Tp& __re, const _Tp& __im) noexcept
       : __re_(__re)
       , __im_(__im)
   {}
