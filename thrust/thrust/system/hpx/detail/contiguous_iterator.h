@@ -42,6 +42,9 @@ struct is_hpx_compatible_iterator<Iterator,
         || std::is_same_v<cat_t, std::contiguous_iterator_tag>
 #endif
         )
+#if _CCCL_STD_VER >= 2020
+    && std::forward_iterator<Iterator>
+#endif
     && std::is_reference_v<typename std::iterator_traits<Iterator>::reference>;
 };
 
