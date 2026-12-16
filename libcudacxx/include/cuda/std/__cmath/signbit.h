@@ -48,16 +48,14 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
   else
   {
 #if _CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
-    // NVRTC <= 12.3 doesn't support constexpr bit_cast so we cannot use __fp_get_storage.
-    // The workaround for constant evaluation is to compute 1 / (+/-0) -> +/- infinity
+    // Before NVRTC 12.3, bit_cast cannot read the sign of a NaN during constant evaluation.
     _CCCL_IF_CONSTEVAL
     {
       if constexpr (is_floating_point_v<_Tp>)
       {
-        if (!::cuda::std::isnan(__x))
-        {
-          return (__x == _Tp{0} ? _Tp{1} / __x : __x) < _Tp{0};
-        }
+        _CCCL_VERIFY(!::cuda::std::isnan(__x), "constexpr signbit(NaN) requires NVRTC 12.3 or later");
+        // The reciprocal distinguishes +0 from -0 because it gives +infinity or -infinity.
+        return (__x == _Tp{0} ? _Tp{1} / __x : __x) < _Tp{0};
       }
     }
 #endif // _CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
