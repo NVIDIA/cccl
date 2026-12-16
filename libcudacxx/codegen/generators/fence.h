@@ -51,9 +51,9 @@ _CCCL_DEVICE_API inline void __cuda_atomic_membar({0})
 
   // Argument ID Reference
   // 0 - Fence scope tag
-  // 1 - Fence order, as the suffix of the cuda::ptx::sem_ tag
+  // 1 - Fence order
   // 2 - Fence order tag
-  // 3 - Fence scope, as the suffix of the cuda::ptx::scope_ tag
+  // 3 - Fence scope
   constexpr auto intrinsic_fence = R"XXX(
 _CCCL_DEVICE_API inline void __cuda_atomic_fence({0}, {2})
 {{ ::cuda::ptx::fence(::cuda::ptx::sem_{1}, ::cuda::ptx::scope_{3}); }})XXX";
