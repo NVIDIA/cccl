@@ -41,8 +41,16 @@ CUB_NAMESPACE_BEGIN
 //!
 //! - Each hardware warp is partitioned into groups of ``LogicalWarpThreads`` consecutive lanes.
 //!   The group size must be a power of two from 1 through 32. All lanes in a group must call the collective.
-//! - The reduction operator must be associative. For non-commutative operators, the reduction preserves lane
+//! - The reduction operator must be pseudo-associative. For non-commutative operators, the reduction preserves lane
 //!   order and the order of items within each lane.
+//!
+//! Reduction Order and Determinism
+//! +++++++++++++++++++++++++++++++
+//!
+//! For the same inputs and operator, every lane gets the same result on each run.
+//!
+//! The reduction can group operands differently from a sequential reduction. This can change the rounding of
+//! floating-point sums. Results can also differ across GPU architectures or CCCL versions.
 //!
 //! Example
 //! +++++++
