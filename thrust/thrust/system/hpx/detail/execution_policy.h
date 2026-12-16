@@ -142,6 +142,15 @@ public:
     return *this;
   }
 
+  using thrust::detail::allocator_aware_execution_policy<execution_policy>::operator();
+
+  // HPX algorithms (e.g., hpx::reduce_by_key) rebind policies via policy(hpx::execution::non_task);
+  // keep this overload distinct from Thrust's allocator-attachment operator().
+  constexpr derived_type const& operator()(::hpx::execution::non_task_policy_tag) const noexcept
+  {
+    return derived();
+  }
+
   // Create a new derived execution policy from the given executor
   template <typename Executor_>
   constexpr decltype(auto) on(Executor_&& exec) const
