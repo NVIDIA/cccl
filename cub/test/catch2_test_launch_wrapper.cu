@@ -6,8 +6,7 @@ struct stream_registry_factory_t;
 #define CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY stream_registry_factory_t
 
 #include <cub/detail/detect_cuda_runtime.cuh>
-
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
+#include <cub/detail/launcher/cuda_runtime.cuh>
 
 #include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>
@@ -209,7 +208,7 @@ struct cub_api_example_t
 
     const int blocks_in_grid = (num_items + threads_in_block - 1) / threads_in_block;
 
-    return thrust::cuda_cub::detail::triple_chevron(blocks_in_grid, threads_in_block, 0, stream)
+    return _CUB::detail::triple_chevron(blocks_in_grid, threads_in_block, 0, stream)
       .doit(kernel, d_in, d_out, num_items);
   }
 

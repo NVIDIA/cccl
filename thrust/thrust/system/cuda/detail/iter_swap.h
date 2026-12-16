@@ -17,8 +17,9 @@
 
 #  include <thrust/system/cuda/config.h>
 
+#  include <cub/detail/launcher/cuda_runtime.cuh>
+
 #  include <thrust/detail/raw_pointer_cast.h>
-#  include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 #  include <thrust/system/cuda/detail/execution_policy.h>
 #  include <thrust/system/cuda/detail/util.h>
 
@@ -56,7 +57,7 @@ _CCCL_HOST_DEVICE_API inline void iter_swap(thrust::cuda::execution_policy<Deriv
     _CCCL_HOST void operator()(execution_policy<DerivedPolicy>& exec, Pointer1 a, Pointer2 b) const
     {
       const cudaError status =
-        detail::triple_chevron(1, 1, 0, stream(exec)).doit(detail::iter_swap_kernel<Pointer1, Pointer2>, a, b);
+        _CUB::detail::triple_chevron(1, 1, 0, stream(exec)).doit(detail::iter_swap_kernel<Pointer1, Pointer2>, a, b);
       throw_on_error(status, "iter_swap: calling iter_swap_kernel failed");
       throw_on_error(synchronize_optional(exec), "iter_swap: sync failed");
     }
