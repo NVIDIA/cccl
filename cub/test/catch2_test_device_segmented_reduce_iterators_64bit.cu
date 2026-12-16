@@ -42,11 +42,16 @@ CUB_TEST(
   const offset_t num_items_in_second_segment =
     GENERATE_COPY(take(2, random(min_items_per_segment, max_items_per_segment)));
   c2h::device_vector<offset_t> segment_offsets = {
-    offset_zero, num_items_in_first_segment, num_items_in_first_segment + num_items_in_second_segment};
+    offset_zero,
+    num_items_in_first_segment,
+    num_items_in_first_segment + num_items_in_second_segment,
+  };
 
   // store expected result and initialize device output container
   const c2h::host_vector<offset_t> expected_result = {
-    iterator_value * num_items_in_first_segment, iterator_value * num_items_in_second_segment};
+    iterator_value * num_items_in_first_segment,
+    iterator_value * num_items_in_second_segment,
+  };
   c2h::device_vector<offset_t> device_result(num_segments);
 
   // prepare device iterators

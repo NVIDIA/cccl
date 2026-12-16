@@ -155,7 +155,7 @@ enum class TestDataGen
   RANDOM,
 
   // Ranges cohesively reside next to each other
-  CONSECUTIVE
+  CONSECUTIVE,
 };
 
 std::string TestDataGenToString(TestDataGen gen)
@@ -373,7 +373,8 @@ int main(int argc, char** argv)
     {1, 1024},
     {1, 32 * 1024},
     {128 * 1024, 256 * 1024},
-    {target_copy_size, target_copy_size}};
+    {target_copy_size, target_copy_size},
+  };
 
   std::mt19937 rng(0);
   std::uniform_int_distribution<std::size_t> size_dist(1, 1000000);

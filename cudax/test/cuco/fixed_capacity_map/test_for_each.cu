@@ -177,11 +177,13 @@ C2H_TEST("fixed_capacity_map for_each", "[container]", key_types, mapped_types, 
   const ::cuda::stream stream{::cuda::device_ref{0}};
   auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
 
-  map_type map{stream,
-               mr,
-               static_cast<::cuda::std::size_t>(num_keys * 2),
-               cudax::cuco::empty_key{key_sentinel},
-               cudax::cuco::empty_value{val_sentinel}};
+  map_type map{
+    stream,
+    mr,
+    static_cast<::cuda::std::size_t>(num_keys * 2),
+    cudax::cuco::empty_key{key_sentinel},
+    cudax::cuco::empty_value{val_sentinel},
+  };
 
   auto pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
   map.insert(stream, pairs, pairs + num_keys);

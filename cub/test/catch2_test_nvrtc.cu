@@ -464,7 +464,13 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
   constexpr int num_includes = 6;
   // NOLINTNEXTLINE(misc-const-correctness)
   const char* includes[num_includes] = {
-    NVRTC_CUB_PATH, NVRTC_THRUST_PATH, NVRTC_LIBCUDACXX_PATH, NVRTC_CTK_PATH, arch.c_str(), std.c_str()};
+    NVRTC_CUB_PATH,
+    NVRTC_THRUST_PATH,
+    NVRTC_LIBCUDACXX_PATH,
+    NVRTC_CTK_PATH,
+    arch.c_str(),
+    std.c_str(),
+  };
 
   std::size_t log_size{};
   const nvrtcResult compile_result = nvrtcCompileProgram(prog, num_includes, includes);

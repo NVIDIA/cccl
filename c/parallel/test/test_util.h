@@ -92,7 +92,12 @@ inline std::string compile(std::string_view source)
 
   // TEST_CTK_PATH needed to include cuda_fp16.h
   const char* const options[] = {
-    "--std=c++17", "-rdc=true", "-dlto", "-D__NV_NO_VECTOR_DEPRECATION_DIAG", TEST_CTK_PATH};
+    "--std=c++17",
+    "-rdc=true",
+    "-dlto",
+    "-D__NV_NO_VECTOR_DEPRECATION_DIAG",
+    TEST_CTK_PATH,
+  };
 
   if (nvrtcCompileProgram(prog, 5, options) != NVRTC_SUCCESS)
   {

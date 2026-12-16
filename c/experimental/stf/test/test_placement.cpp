@@ -115,7 +115,12 @@ C2H_TEST("cute partition creation, accessors and leaf round trip", "[places][pla
   const stf_partition_dim_spec bad_policy[1] = {{99, 0, 0}};
   REQUIRE(stf_cute_partition_create(&true_dims, &grid_dims, bad_policy, 1) == nullptr);
   const stf_partition_dim_spec rank_five_spec[5] = {
-    {STF_DIM_WHOLE, 0, 0}, {STF_DIM_WHOLE, 0, 0}, {STF_DIM_WHOLE, 0, 0}, {STF_DIM_WHOLE, 0, 0}, {STF_DIM_WHOLE, 0, 0}};
+    {STF_DIM_WHOLE, 0, 0},
+    {STF_DIM_WHOLE, 0, 0},
+    {STF_DIM_WHOLE, 0, 0},
+    {STF_DIM_WHOLE, 0, 0},
+    {STF_DIM_WHOLE, 0, 0},
+  };
   REQUIRE(stf_cute_partition_create(&true_dims, &grid_dims, rank_five_spec, 5) == nullptr);
 
   // Rebuilding from the exported leaves must give an equivalent partition

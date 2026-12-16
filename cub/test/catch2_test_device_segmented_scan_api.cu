@@ -102,7 +102,10 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum API with three offsets
   const size_t segment_size = 3;
 
   auto in_end_offsets = thrust::device_vector<size_t>{
-    (0 * row_size) + segment_size, (1 * row_size) + segment_size, (2 * row_size) + segment_size};
+    (0 * row_size) + segment_size,
+    (1 * row_size) + segment_size,
+    (2 * row_size) + segment_size,
+  };
 
   auto output            = thrust::device_vector<int>(num_segments * segment_size, thrust::no_init);
   auto out_begin_offsets = thrust::device_vector<size_t>{0, segment_size, 2 * segment_size};
@@ -262,7 +265,11 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with three offsets
   std::vector<int> h_expected{};
   h_expected.reserve(output.size());
   const std::vector<std::vector<int>> expected_rows{
-    {0, 1, 2, 3, 4}, {0, -1, -2, -3, -4}, {0, 2, 4, 6, 8}, {0, -2, -4, -6, -8}};
+    {0, 1, 2, 3, 4},
+    {0, -1, -2, -3, -4},
+    {0, 2, 4, 6, 8},
+    {0, -2, -4, -6, -8},
+  };
   for (const auto& row : expected_rows)
   {
     h_expected.insert(h_expected.end(), row.begin(), row.end());
@@ -283,7 +290,8 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit API with two offs
   // example-begin inclusive-segmented-scan-init-two-offsets
   constexpr unsigned prime = 7;
   const auto input         = thrust::device_vector<unsigned>{
-    2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6};
+    2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6,
+  };
 
   constexpr auto row_size = size_t{prime};
   const auto row_offsets =
@@ -342,7 +350,12 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit API with two offs
   std::vector<unsigned> h_expected{};
   h_expected.reserve(output.size());
   const std::vector<std::vector<unsigned>> expected_rows{
-    {2, 4, 1, 2, 4, 1, 2}, {3, 2, 6, 4, 5, 1, 3}, {4, 2, 1, 4, 2, 1, 4}, {5, 4, 6, 2, 3, 1, 5}, {6, 1, 6, 1, 6, 1, 6}};
+    {2, 4, 1, 2, 4, 1, 2},
+    {3, 2, 6, 4, 5, 1, 3},
+    {4, 2, 1, 4, 2, 1, 4},
+    {5, 4, 6, 2, 3, 1, 5},
+    {6, 1, 6, 1, 6, 1, 6},
+  };
   for (const auto& row : expected_rows)
   {
     h_expected.insert(h_expected.end(), row.begin(), row.end());
@@ -375,7 +388,8 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan API with two offsets 
     0x6a060a23, 0x5cc30312, 0x5d803563, 0x412eadc8, 0xf2c9af0a, 0xe4bc978a, 0xf30b8541, 0x10cd5dd8, 0xd1b720c8,
     0x6cc02e30, 0xd4a0e86f, 0x9db5bd3d, 0x17497b1f, 0x29e479ef, 0xdcd198aa, 0xb9bad1b6, 0x7e8a3128, 0xc808df66,
     0x83e8eb06, 0xa82782b5, 0x779045ae, 0x1ff3d860, 0x7492bc8c, 0xa8f95df2, 0x340b73ed, 0x14481ee0, 0xa673ddc3,
-    0x292a814a, 0x39de627e};
+    0x292a814a, 0x39de627e,
+  };
 
   // example-begin exclusive-segmented-scan-two-offsets
 
@@ -490,7 +504,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan API with three offset
     0.00f, 0.00f, 0.00f, 0.00f, 0.31f, 0.31f, 1.00f, 1.00f, // row 4
     0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.25f, 1.00f, 1.00f, // row 5
     0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 1.00f, 1.00f, // row 6
-    0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.72f // row 7
+    0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f, 0.72f, // row 7
   };
 
   // example-end inclusive-segmented-scan-three-offsets

@@ -246,7 +246,10 @@ CUB_TEST("Partial warp scan does not apply op to invalid elements and returns va
     d_in,
     d_out,
     merge_aggregate_op_t<params::mode>{
-      target_thread_id, thrust::raw_pointer_cast(d_warp_aggregates.data()), thrust::raw_pointer_cast(error_flag.data())},
+      target_thread_id,
+      thrust::raw_pointer_cast(d_warp_aggregates.data()),
+      thrust::raw_pointer_cast(error_flag.data()),
+    },
     valid_items);
   REQUIRE(false == error_flag.front());
 
@@ -361,7 +364,8 @@ CUB_TEST("Partial warp scan with initial value does not apply op to invalid elem
       target_thread_id,
       initial_value,
       thrust::raw_pointer_cast(d_warp_aggregates.data()),
-      thrust::raw_pointer_cast(error_flag.data())},
+      thrust::raw_pointer_cast(error_flag.data()),
+    },
     valid_items);
   REQUIRE(false == error_flag.front());
 

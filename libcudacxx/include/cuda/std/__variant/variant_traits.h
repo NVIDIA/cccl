@@ -110,7 +110,7 @@ enum class _Trait
 {
   _TriviallyAvailable,
   _Available,
-  _Unavailable
+  _Unavailable,
 };
 
 template <typename... _Types>

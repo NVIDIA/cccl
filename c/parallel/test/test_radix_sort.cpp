@@ -210,12 +210,13 @@ C2H_TEST("DeviceRadixSort::SortKeys works", "[radix_sort]", test_params_tuple)
 
   auto& build_cache = get_cache<DeviceRadixSort_SortKeys_Fixture_Tag>();
 
-  const std::string& key_string = KeyBuilder::join(
-    {KeyBuilder::bool_as_key(is_descending),
-     KeyBuilder::type_as_key<T>(),
-     KeyBuilder::type_as_key<item_t>(),
-     KeyBuilder::bool_as_key(is_overwrite_okay)});
-  const auto& test_key = std::make_optional(key_string);
+  const std::string& key_string = KeyBuilder::join({
+    KeyBuilder::bool_as_key(is_descending),
+    KeyBuilder::type_as_key<T>(),
+    KeyBuilder::type_as_key<item_t>(),
+    KeyBuilder::bool_as_key(is_overwrite_okay),
+  });
+  const auto& test_key          = std::make_optional(key_string);
 
   radix_sort(
     order,
@@ -287,12 +288,13 @@ C2H_TEST("DeviceRadixSort::SortPairs works", "[radix_sort]", test_params_tuple)
 
   auto& build_cache = get_cache<DeviceRadixSort_SortPairs_Fixture_Tag>();
 
-  const std::string& key_string = KeyBuilder::join(
-    {KeyBuilder::bool_as_key(is_descending),
-     KeyBuilder::type_as_key<KeyT>(),
-     KeyBuilder::type_as_key<ItemT>(),
-     KeyBuilder::bool_as_key(is_overwrite_okay)});
-  const auto& test_key = std::make_optional(key_string);
+  const std::string& key_string = KeyBuilder::join({
+    KeyBuilder::bool_as_key(is_descending),
+    KeyBuilder::type_as_key<KeyT>(),
+    KeyBuilder::type_as_key<ItemT>(),
+    KeyBuilder::bool_as_key(is_overwrite_okay),
+  });
+  const auto& test_key          = std::make_optional(key_string);
 
   radix_sort<false>(
     order,

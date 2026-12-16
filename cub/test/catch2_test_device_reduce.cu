@@ -93,7 +93,7 @@ enum class gen_data_t : int
   /// Uniform random data generation
   GEN_TYPE_RANDOM,
   /// Constant value as input data
-  GEN_TYPE_CONST
+  GEN_TYPE_CONST,
 };
 
 struct abs_less_t

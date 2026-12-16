@@ -337,7 +337,7 @@ void compute_host_reference(
 enum class stability
 {
   stable,
-  unstable
+  unstable,
 };
 
 // List of key types to test

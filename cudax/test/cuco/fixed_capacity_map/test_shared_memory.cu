@@ -260,11 +260,13 @@ C2H_TEST("fixed_capacity_map_ref make_copy — shared memory copy of a map",
   const ::cuda::stream stream{::cuda::device_ref{0}};
   auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
 
-  map_type map{stream,
-               mr,
-               cudax::cuco::empty_key{static_cast<key_type>(-1)},
-               cudax::cuco::empty_value{static_cast<mapped_type>(-1)},
-               cudax::cuco::erased_key{static_cast<key_type>(-2)}};
+  map_type map{
+    stream,
+    mr,
+    cudax::cuco::empty_key{static_cast<key_type>(-1)},
+    cudax::cuco::empty_value{static_cast<mapped_type>(-1)},
+    cudax::cuco::erased_key{static_cast<key_type>(-2)},
+  };
 
   auto keys_exist    = ::cuda::make_buffer<int>(stream, mr, num_blocks * num_keys, 0);
   auto pairs_correct = ::cuda::make_buffer<int>(stream, mr, num_blocks * num_keys, 0);

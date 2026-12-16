@@ -539,7 +539,10 @@ CUB_TEST("Partial warp custom op scan with initial value returns valid warp aggr
     d_in,
     d_out,
     min_init_value_aggregate_op_t<type, params::mode>{
-      target_thread_id, initial_value, thrust::raw_pointer_cast(d_warp_aggregates.data())},
+      target_thread_id,
+      initial_value,
+      thrust::raw_pointer_cast(d_warp_aggregates.data()),
+    },
     valid_items);
 
   c2h::host_vector<type> h_out = d_in;

@@ -53,7 +53,7 @@ CUB_TEST(
     one,                            // +1.0
     limits::max(),                  // max
     limits::infinity(),             // +inf
-    limits::quiet_NaN()};           // +NaN
+    limits::quiet_NaN(),};           // +NaN
   // clang-format on
   for (size_t i = 0; i < sizeof(values) / sizeof(T); ++i)
   {

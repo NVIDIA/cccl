@@ -120,9 +120,11 @@ template <class T>
       local.stream(),
       local,
       cuda::std::span<T>{ret.data() + offset, local.size()},
-      cuda::copy_configuration{comms[rank].logical_device().underlying_device(),
-                               cuda::host_memory_location,
-                               cuda::source_access_order::stream});
+      cuda::copy_configuration{
+        comms[rank].logical_device().underlying_device(),
+        cuda::host_memory_location,
+        cuda::source_access_order::stream,
+      });
     offset += local.size();
     local.stream().sync();
   }

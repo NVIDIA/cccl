@@ -94,7 +94,8 @@ _CCCL_HOST_API static cudaError_t dispatch_batched_topk_keys(
     cuda::stream_ref{stream},
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<Determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<TieBreak>{},
-                             cuda::execution::output_ordering::__output_ordering_holder_t<OutputOrdering>{})};
+                             cuda::execution::output_ordering::__output_ordering_holder_t<OutputOrdering>{}),
+  };
   if constexpr (SelectDirection == cub::detail::topk::select::max)
   {
     return cub::DeviceBatchedTopK::MaxKeys(
@@ -787,7 +788,8 @@ auto make_cluster_tune_env(Selector selector)
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<Determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<TieBreak>{},
                              cuda::execution::output_ordering::unsorted),
-    cuda::execution::tune(selector)};
+    cuda::execution::tune(selector),
+  };
 }
 
 // A small multi-CTA segment that stays *fully resident* across a forced 2-CTA cluster: `single_block_max_seg_size = 0`
@@ -1363,7 +1365,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with large variable-size unalign
     big_segment_size + (big_segment_size - 31),
     big_segment_size + (big_segment_size - 31) + ((96 * 1024) + 17),
     big_segment_size + (big_segment_size - 31) + ((96 * 1024) + 17) + 257,
-    big_segment_size + (big_segment_size - 31) + ((96 * 1024) + 17) + 257 + ((12 * 1024) + 1)};
+    big_segment_size + (big_segment_size - 31) + ((96 * 1024) + 17) + 257 + ((12 * 1024) + 1),
+  };
   c2h::device_vector<segment_size_t> segment_offsets = h_segment_offsets;
   const segment_index_t num_segments                 = static_cast<segment_index_t>(h_segment_offsets.size() - 1);
   const segment_size_t num_items                     = h_segment_offsets.back();
@@ -1739,7 +1742,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with fixed-size segments and per
     d_keys_out,
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, max_segment_size>()},
     cuda::args::deferred_sequence{
-      thrust::raw_pointer_cast(segment_k.data()), cuda::args::bounds<segment_size_t{1}, static_max_k>()},
+      thrust::raw_pointer_cast(segment_k.data()),
+      cuda::args::bounds<segment_size_t{1}, static_max_k>(),
+    },
     cuda::args::immediate{num_segments});
 
   // Prepare expected results: sort each fixed-size input segment, then compact each to its per-segment top-k.
@@ -1838,7 +1843,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with variable-size segments and 
     d_keys_out,
     cuda::args::deferred_sequence{segment_size_it, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()},
     cuda::args::deferred_sequence{
-      thrust::raw_pointer_cast(segment_k.data()), cuda::args::bounds<segment_size_t{1}, static_max_k>()},
+      thrust::raw_pointer_cast(segment_k.data()),
+      cuda::args::bounds<segment_size_t{1}, static_max_k>(),
+    },
     cuda::args::immediate{num_segments});
 
   // Verify keys are returned correctly: sort each segment of the expected input, then compact the per-segment top-k
@@ -2029,10 +2036,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys handles a misaligned temporary storage poin
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
   auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  auto env                     = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   cuda::std::size_t temp_storage_bytes = 0;
   auto error                           = cub::DeviceBatchedTopK::MaxKeys(
@@ -2086,10 +2094,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys accepts an un-annotated narrow-unsigned seg
                 "expected the un-annotated uint16 segment size to expose its full type range as the static bound");
   [[maybe_unused]] constexpr auto k_arg = cuda::args::constant<k>{}; // gcc7 warns, only used in `dispatch` lambda
   auto num_segs                         = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                              = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  auto env                              = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   const auto dispatch = [&](void* d_temp_storage, cuda::std::size_t& temp_storage_bytes) {
     return cub::DeviceBatchedTopK::MaxKeys(
@@ -2147,10 +2156,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative segment size to an empty 
     cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_segment_sizes.data()), cuda::args::bounds<-8, 100>()};
   constexpr auto k_arg = cuda::args::constant<k>{};
   auto num_segs        = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env             = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  auto env             = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   cuda::std::size_t temp_storage_bytes = 0;
   auto error                           = cub::DeviceBatchedTopK::MaxKeys(
@@ -2251,10 +2261,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative k to no selection (no det
   auto segment_sizes = cuda::args::immediate{cuda::std::int64_t{stride}, cuda::args::bounds<0, 100>()};
   auto k_arg    = cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_k.data()), cuda::args::bounds<-8, 100>()};
   auto num_segs = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env      = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::unsorted)};
+  auto env      = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::unsorted),
+  };
 
   cuda::std::size_t temp_storage_bytes = 0;
   auto error                           = cub::DeviceBatchedTopK::MaxKeys(
@@ -2394,10 +2405,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys sorted output treats zero segments as no wo
   auto segment_sizes   = cuda::args::immediate{cuda::std::int16_t{stride}, cuda::args::bounds<0, 100>()};
   constexpr auto k_arg = cuda::args::constant<k>{};
   auto num_segs        = cuda::args::immediate{cuda::std::int64_t{0}};
-  auto env             = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::sorted)};
+  auto env             = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::sorted),
+  };
 
   cuda::std::size_t temp_storage_bytes = 0;
   auto error                           = cub::DeviceBatchedTopK::MaxKeys(
@@ -2437,10 +2449,11 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys sorted output treats zero k as no work",
   auto segment_sizes = cuda::args::immediate{cuda::std::int16_t{segment_size}, cuda::args::bounds<0, 100>()};
   auto k_arg         = cuda::args::immediate{cuda::std::int16_t{0}, cuda::args::bounds<0, k_max>()};
   auto num_segs      = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env           = cuda::std::execution::env{cuda::execution::require(
-    cuda::execution::determinism::not_guaranteed,
-    cuda::execution::tie_break::unspecified,
-    cuda::execution::output_ordering::sorted)};
+  auto env           = cuda::std::execution::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed,
+                             cuda::execution::tie_break::unspecified,
+                             cuda::execution::output_ordering::sorted),
+  };
 
   cuda::std::size_t temp_storage_bytes = 0;
   auto error                           = cub::DeviceBatchedTopK::MaxKeys(

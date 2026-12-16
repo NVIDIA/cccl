@@ -442,15 +442,19 @@ public:
       {
         // round the number of blocks needed for min_bytes_per_chunk up, and always take at least one block, since
         // min_blocks_per_chunk may be zero
-        n = (::cuda::std::max) ({m_options.min_blocks_per_chunk, //
-                                 ::cuda::ceil_div(m_options.min_bytes_per_chunk, bucket_size),
-                                 std::size_t{1}});
+        n = (::cuda::std::max) ({
+          m_options.min_blocks_per_chunk, //
+          ::cuda::ceil_div(m_options.min_bytes_per_chunk, bucket_size),
+          std::size_t{1},
+        });
       }
       else
       {
-        n = (::cuda::std::min) ({n * 3 / 2, //
-                                 m_options.max_bytes_per_chunk >> bytes_log2,
-                                 m_options.max_blocks_per_chunk});
+        n = (::cuda::std::min) ({
+          n * 3 / 2, //
+          m_options.max_bytes_per_chunk >> bytes_log2,
+          m_options.max_blocks_per_chunk,
+        });
       }
 
       bytes = n << bytes_log2;

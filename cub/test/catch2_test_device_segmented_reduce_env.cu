@@ -413,7 +413,8 @@ struct segmented_reduce_tuning
     return cub::SegmentedReducePolicy{
       rp,
       cub::SegmentedReduceWarpReducePolicy{ThreadsPerBlock, 32, 1, 1, cub::LOAD_DEFAULT},
-      cub::SegmentedReduceWarpReducePolicy{ThreadsPerBlock, 1, 1, 1, cub::LOAD_DEFAULT}};
+      cub::SegmentedReduceWarpReducePolicy{ThreadsPerBlock, 1, 1, 1, cub::LOAD_DEFAULT},
+    };
   }
 };
 

@@ -74,7 +74,11 @@ C2H_TEST("fixed_capacity_set insert_and_find", "[container]", key_types, cg_size
   constexpr int num_queries = 2 * num_keys;
   test_context context;
   set_type set{
-    context.stream, context.mr, cuda::std::size_t{num_keys} * 2, cudax::cuco::empty_key{static_cast<key_type>(-1)}};
+    context.stream,
+    context.mr,
+    cuda::std::size_t{num_keys} * 2,
+    cudax::cuco::empty_key{static_cast<key_type>(-1)},
+  };
   const auto first    = cuda::counting_iterator<key_type>{0};
   const auto sentinel = static_cast<key_type>(-1);
   const auto indices  = cuda::counting_iterator<int>{0};

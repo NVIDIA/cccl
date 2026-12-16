@@ -162,15 +162,19 @@ struct scan_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ScanPolicy
   {
-    return {cub::ScanAlgorithm::lookback,
-            {ThreadsPerBlock,
-             1,
-             cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE,
-             cub::CacheLoadModifier::LOAD_DEFAULT,
-             cub::BlockStoreAlgorithm::BLOCK_STORE_WARP_TRANSPOSE,
-             cub::BlockScanAlgorithm::BLOCK_SCAN_RAKING,
-             cub::detail::default_delay_constructor_policy(true)},
-            {}};
+    return {
+      cub::ScanAlgorithm::lookback,
+      {
+        ThreadsPerBlock,
+        1,
+        cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE,
+        cub::CacheLoadModifier::LOAD_DEFAULT,
+        cub::BlockStoreAlgorithm::BLOCK_STORE_WARP_TRANSPOSE,
+        cub::BlockScanAlgorithm::BLOCK_SCAN_RAKING,
+        cub::detail::default_delay_constructor_policy(true),
+      },
+      {},
+    };
   }
 };
 
@@ -194,15 +198,19 @@ struct large_delay_scan_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ScanPolicy
   {
-    return {cub::ScanAlgorithm::lookback,
-            {32,
-             1,
-             cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE,
-             cub::CacheLoadModifier::LOAD_DEFAULT,
-             cub::BlockStoreAlgorithm::BLOCK_STORE_WARP_TRANSPOSE,
-             cub::BlockScanAlgorithm::BLOCK_SCAN_RAKING,
-             cub::LookbackDelayPolicy{DelayAlgorithm, 3'000'000'000u, 3'000'000'000u}},
-            {}};
+    return {
+      cub::ScanAlgorithm::lookback,
+      {
+        32,
+        1,
+        cub::BlockLoadAlgorithm::BLOCK_LOAD_WARP_TRANSPOSE,
+        cub::CacheLoadModifier::LOAD_DEFAULT,
+        cub::BlockStoreAlgorithm::BLOCK_STORE_WARP_TRANSPOSE,
+        cub::BlockScanAlgorithm::BLOCK_SCAN_RAKING,
+        cub::LookbackDelayPolicy{DelayAlgorithm, 3'000'000'000u, 3'000'000'000u},
+      },
+      {},
+    };
   }
 };
 
@@ -476,8 +484,10 @@ CUB_TEST("Device scan exclusive-scan uses environment", "[scan][device]", CUB_SM
           == cub::DeviceScan::ExclusiveScan(
             nullptr, expected_bytes_allocated, d_in, d_out.begin(), scan_op_t{}, init, num_items));
 
-  auto env = stdexec::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
-                          expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  auto env = stdexec::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
+    expected_allocation_size(expected_bytes_allocated),
+  }; // temp storage size
 
   device_scan_exclusive(d_in, d_out.begin(), scan_op_t{}, init, num_items, env);
 
@@ -501,8 +511,10 @@ CUB_TEST("Device scan exclusive-scan with FutureValue uses environment", "[scan]
           == cub::DeviceScan::ExclusiveScan(
             nullptr, expected_bytes_allocated, d_in, d_out.begin(), scan_op_t{}, future_init, num_items));
 
-  auto env = stdexec::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
-                          expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  auto env = stdexec::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
+    expected_allocation_size(expected_bytes_allocated),
+  }; // temp storage size
 
   device_scan_exclusive(d_in, d_out.begin(), scan_op_t{}, future_init, num_items, env);
 
@@ -522,8 +534,10 @@ CUB_TEST("Device scan exclusive-sum uses environment", "[scan][device]", CUB_SMA
   REQUIRE(
     cudaSuccess == cub::DeviceScan::ExclusiveSum(nullptr, expected_bytes_allocated, d_in, d_out.begin(), num_items));
 
-  auto env = stdexec::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
-                          expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  auto env = stdexec::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
+    expected_allocation_size(expected_bytes_allocated),
+  }; // temp storage size
 
   device_scan_exclusive_sum(d_in, d_out.begin(), num_items, env);
 
@@ -542,8 +556,10 @@ CUB_TEST("Device scan inclusive-sum uses environment", "[scan][device]", CUB_SMA
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveSum(nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_items));
 
-  auto env = stdexec::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
-                          expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  auto env = stdexec::env{
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
+    expected_allocation_size(expected_bytes_allocated),
+  }; // temp storage size
 
   device_scan_inclusive_sum(d_in.begin(), d_out.begin(), num_items, env);
 

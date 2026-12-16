@@ -332,7 +332,13 @@ TEST_CASE("TestFeistelBijectionFullWidth", "[shuffle]")
   std::uint64_t inputs[] = {0, 1, 0xffffffff, 0x100000000, 0x8000000000000000, 0xffffffffffffffff};
   // Independent reference values for 24 balanced 32+32-bit Feistel rounds with zero keys.
   std::uint64_t expected_values[] = {
-    0, 0x6f3cec1d76d7bbfb, 0xfb3c73cb4cd83b86, 0x6f8840e619c60aa7, 0x9a79f72b15b2e0b0, 0xfc2abe4796e72f97};
+    0,
+    0x6f3cec1d76d7bbfb,
+    0xfb3c73cb4cd83b86,
+    0x6f8840e619c60aa7,
+    0x9a79f72b15b2e0b0,
+    0xfc2abe4796e72f97,
+  };
   for (int i = 0; i < 6; ++i)
   {
     REQUIRE(f(inputs[i]) == expected_values[i]);

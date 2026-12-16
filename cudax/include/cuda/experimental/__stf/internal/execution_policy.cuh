@@ -62,7 +62,7 @@ enum class hw_scope : unsigned int
   thread = 1, ///< Thread-level scope.
   block  = 2, ///< Block-level scope.
   device = 4, ///< Device-level scope.
-  all    = 7 ///< All levels of hardware scope.
+  all    = 7, ///< All levels of hardware scope.
 };
 
 /**

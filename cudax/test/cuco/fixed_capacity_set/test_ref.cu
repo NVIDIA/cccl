@@ -218,7 +218,11 @@ C2H_TEST("fixed_capacity_set external storage ref", "[container][ref]", key_type
   REQUIRE(reinterpret_cast<cuda::std::uintptr_t>(slots.data()) % alignment == 0);
   auto results = cuda::make_buffer<int>(context.stream, context.mr, 1, 0);
   const ref_type ref{
-    cudax::cuco::empty_key{sentinel}, {}, probing_type{}, typename ref_type::storage_span_type{slots.data(), capacity}};
+    cudax::cuco::empty_key{sentinel},
+    {},
+    probing_type{},
+    typename ref_type::storage_span_type{slots.data(), capacity},
+  };
   REQUIRE(ref.capacity() == capacity);
   REQUIRE(ref.data() == slots.data());
   REQUIRE(ref.begin() == slots.data());
@@ -330,7 +334,8 @@ C2H_TEST("fixed_capacity_set_ref rebind", "[container][ref][rebind]", key_types,
     cuda::std::size_t{2 * num_keys},
     cudax::cuco::empty_key{static_cast<key_type>(-1)},
     {},
-    probing_type{make_hash(0)}};
+    probing_type{make_hash(0)},
+  };
   const auto first = cuda::counting_iterator<key_type>{0};
   REQUIRE(set.insert(context.stream, first, first + num_keys) == num_keys);
 

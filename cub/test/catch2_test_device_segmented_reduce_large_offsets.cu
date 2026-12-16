@@ -111,7 +111,11 @@ CUB_TEST("Device reduce works with a very large number of segments", "[reduce][d
 
   // Segment offsets
   const segment_index_to_offset_op<offset_t, segment_index_t> index_to_offset_op{
-    num_empty_segments, num_segments, segment_size, num_items};
+    num_empty_segments,
+    num_segments,
+    segment_size,
+    num_items,
+  };
   auto offsets_it = cuda::make_transform_iterator(segment_index_it, index_to_offset_op);
 
   SECTION("segmented reduce")
@@ -207,9 +211,11 @@ struct dispatch_helper
   template <typename ActivePolicyT>
   CUB_RUNTIME_FUNCTION cudaError_t Invoke()
   {
-    thresholds = {+ActivePolicyT::SmallReducePolicy::ITEMS_PER_TILE,
-                  +ActivePolicyT::MediumReducePolicy::ITEMS_PER_TILE,
-                  +ActivePolicyT::ReducePolicy::BLOCK_THREADS * +ActivePolicyT::ReducePolicy::ITEMS_PER_THREAD};
+    thresholds = {
+      +ActivePolicyT::SmallReducePolicy::ITEMS_PER_TILE,
+      +ActivePolicyT::MediumReducePolicy::ITEMS_PER_TILE,
+      +ActivePolicyT::ReducePolicy::BLOCK_THREADS * +ActivePolicyT::ReducePolicy::ITEMS_PER_THREAD,
+    };
     return cudaSuccess;
   }
 

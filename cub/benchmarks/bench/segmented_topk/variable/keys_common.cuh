@@ -229,8 +229,8 @@ _CCCL_HOST_API cudaError_t batched_topk_keys(
     // on top of the benchmark environment (which carries the stream and the caching memory resource).
     const auto seg_env = cuda::std::execution::env{
       env,
-      cuda::execution::require(cuda::execution::determinism::not_guaranteed,
-                               cuda::execution::output_ordering::unsorted)};
+      cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted),
+    };
 
     for (num_segments_val_t i = 0; i < num_segs; ++i)
     {
@@ -257,7 +257,8 @@ _CCCL_HOST_API cudaError_t batched_topk_keys(
       env,
       cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<selected_determinism>{},
                                cuda::execution::tie_break::__tie_break_holder_t<selected_tie_break>{},
-                               cuda::execution::output_ordering::unsorted)};
+                               cuda::execution::output_ordering::unsorted),
+    };
     if constexpr (selected_backend == topk_backend::automatic)
     {
       // No `tune` override: the library's own selector picks the backend (arch/size crossover) -- the usual behavior.
@@ -268,7 +269,9 @@ _CCCL_HOST_API cudaError_t batched_topk_keys(
       using key_t          = cub::detail::it_value_t<cub::detail::it_value_t<KeyInputItItT>>;
       constexpr auto max_k = ::cuda::args::__traits<KParamT>::highest;
       const auto full_env  = cuda::std::execution::env{
-        req_env, cuda::execution::tune(topk_backend_selector<key_t, cub::NullType, cuda::std::int64_t, max_k>{})};
+        req_env,
+        cuda::execution::tune(topk_backend_selector<key_t, cub::NullType, cuda::std::int64_t, max_k>{}),
+      };
       return cub::DeviceBatchedTopK::MaxKeys(d_keys_in, d_keys_out, segment_sizes, k, num_segments, full_env);
     }
   }
@@ -298,7 +301,9 @@ _CCCL_HOST_API void decode_style_variable_topk_keys(
   auto out_keys_buffer = thrust::device_vector<KeyT>(output_elements, thrust::no_init);
 
   const auto segment_sizes_param = cuda::args::deferred_sequence{
-    thrust::raw_pointer_cast(d_segment_sizes.data()), cuda::args::bounds<1, MaxSegmentSize>()};
+    thrust::raw_pointer_cast(d_segment_sizes.data()),
+    cuda::args::bounds<1, MaxSegmentSize>(),
+  };
   const auto k_param            = cuda::args::constant<K>{};
   const auto num_segments_param = cuda::args::immediate{static_cast<cuda::std::int64_t>(num_segments)};
 

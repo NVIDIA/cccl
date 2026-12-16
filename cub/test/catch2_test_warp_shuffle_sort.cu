@@ -25,7 +25,7 @@ enum class input_pattern
   ordered,
   reversed,
   duplicate_heavy,
-  alternating_zeros
+  alternating_zeros,
 };
 
 struct record_key

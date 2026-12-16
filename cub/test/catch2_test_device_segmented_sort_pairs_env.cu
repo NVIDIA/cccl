@@ -793,12 +793,32 @@ struct segmented_sort_tuning
   {
     return cub::SegmentedSortPolicy{
       cub::SegmentedSortRadixSortPolicy{
-        BlockThreads, 1, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::RADIX_RANK_BASIC, cub::BLOCK_SCAN_WARP_SCANS, 4},
+        BlockThreads,
+        1,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::RADIX_RANK_BASIC,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        4,
+      },
       cub::SegmentedSortSubWarpMergeSortPolicy{
-        BlockThreads, 32, 1, cub::WARP_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::WARP_STORE_DIRECT},
+        BlockThreads,
+        32,
+        1,
+        cub::WARP_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::WARP_STORE_DIRECT,
+      },
       cub::SegmentedSortSubWarpMergeSortPolicy{
-        BlockThreads, 4, 1, cub::WARP_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::WARP_STORE_DIRECT},
-      1000000};
+        BlockThreads,
+        4,
+        1,
+        cub::WARP_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::WARP_STORE_DIRECT,
+      },
+      1000000,
+    };
   }
 };
 
@@ -1008,7 +1028,7 @@ enum class two_phase_api
   sort_pairs,
   sort_pairs_descending,
   stable_sort_pairs,
-  stable_sort_pairs_descending
+  stable_sort_pairs_descending,
 };
 
 bool is_descending(two_phase_api api)

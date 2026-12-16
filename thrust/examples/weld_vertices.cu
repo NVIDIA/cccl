@@ -54,7 +54,7 @@ int main()
     vec2(0, 1), // Second Triangle
     vec2(1, 0),
     vec2(2, 0),
-    vec2(1, 1) // Third Triangle
+    vec2(1, 1), // Third Triangle
   };
   input = h_input;
 

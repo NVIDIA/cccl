@@ -49,7 +49,7 @@ enum class alloc_kind
 {
   default_cached,
   pooled,
-  buddy
+  buddy,
 };
 
 static void run(alloc_kind kind)

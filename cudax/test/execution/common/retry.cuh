@@ -97,9 +97,11 @@ struct _opstate
 
   [[nodiscard]] auto _connect() noexcept
   {
-    return _conv{[this] {
-      return ex::connect(s_, _retry_receiver<S, R>{this});
-    }};
+    return _conv{
+      [this] {
+        return ex::connect(s_, _retry_receiver<S, R>{this});
+      },
+    };
   }
 
   void _retry() noexcept

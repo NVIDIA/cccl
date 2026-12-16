@@ -103,13 +103,25 @@ __device__ void test_type(const Config& config)
 {
   const cudax::coop::this_warp warp{config};
   test_group<T>(cudax::coop::generic_group{
-    cuda::gpu_thread, warp, cudax::coop::identity_mapping{}, cudax::coop::lane_synchronizer{}});
+    cuda::gpu_thread,
+    warp,
+    cudax::coop::identity_mapping{},
+    cudax::coop::lane_synchronizer{},
+  });
   test_group<T>(cudax::coop::generic_group{
-    cuda::gpu_thread, warp, cudax::coop::group_by{cuda::std::cw<4>}, cudax::coop::lane_synchronizer{}});
+    cuda::gpu_thread,
+    warp,
+    cudax::coop::group_by{cuda::std::cw<4>},
+    cudax::coop::lane_synchronizer{},
+  });
   test_group<T>(
     cudax::coop::generic_group{cuda::gpu_thread, warp, cudax::coop::group_by{1}, cudax::coop::lane_synchronizer{}});
   test_group<T>(cudax::coop::generic_group{
-    cuda::gpu_thread, warp, cudax::coop::binary_partition{CustomBinaryPartition{}}, cudax::coop::lane_synchronizer{}});
+    cuda::gpu_thread,
+    warp,
+    cudax::coop::binary_partition{CustomBinaryPartition{}},
+    cudax::coop::lane_synchronizer{},
+  });
 
   // Test non-exhaustive groups.
   if (auto g = cudax::coop::make_group<cudax::coop::generic_group>(

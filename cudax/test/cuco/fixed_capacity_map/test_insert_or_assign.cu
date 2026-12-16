@@ -51,8 +51,10 @@ struct make_pair
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API Pair operator()(int i) const noexcept
   {
-    return Pair{static_cast<typename Pair::first_type>(i % modulus),
-                static_cast<typename Pair::second_type>(i + offset)};
+    return Pair{
+      static_cast<typename Pair::first_type>(i % modulus),
+      static_cast<typename Pair::second_type>(i + offset),
+    };
   }
 };
 
@@ -121,11 +123,13 @@ C2H_TEST(
   const ::cuda::stream stream{::cuda::device_ref{0}};
   auto mr           = ::cuda::device_default_memory_pool(stream.device());
   const auto policy = ::cuda::execution::gpu.with(::cuda::get_stream, stream).with(::cuda::mr::get_memory_resource, mr);
-  map_type map{stream,
-               mr,
-               ::cuda::std::size_t{num_keys} * 2,
-               cudax::cuco::empty_key{key_type{-1}},
-               cudax::cuco::empty_value{mapped_type{-1}}};
+  map_type map{
+    stream,
+    mr,
+    ::cuda::std::size_t{num_keys} * 2,
+    cudax::cuco::empty_key{key_type{-1}},
+    cudax::cuco::empty_value{mapped_type{-1}},
+  };
   auto results    = ::cuda::make_buffer<mapped_type>(stream, mr, num_keys, mapped_type{-1});
   const auto keys = ::cuda::counting_iterator<key_type>{0};
   const make_pair_iterator<value_type> pairs{};
@@ -185,11 +189,13 @@ C2H_TEST(
   }
   SECTION("full table termination and assignment")
   {
-    map_type full{stream,
-                  mr,
-                  ::cuda::std::size_t{1},
-                  cudax::cuco::empty_key{key_type{-1}},
-                  cudax::cuco::empty_value{mapped_type{-1}}};
+    map_type full{
+      stream,
+      mr,
+      ::cuda::std::size_t{1},
+      cudax::cuco::empty_key{key_type{-1}},
+      cudax::cuco::empty_value{mapped_type{-1}},
+    };
     const int capacity = static_cast<int>(full.capacity());
     full.insert_or_assign(stream, pairs(7), pairs(7) + capacity);
     REQUIRE(full.size(stream) == full.capacity());
@@ -290,7 +296,8 @@ C2H_TEST("fixed_capacity_map insert_or_assign erased slots", "[container][erased
     cudax::cuco::erased_key{-2},
     {},
     {},
-    typename ref_type::storage_span_type{slots.data(), capacity}};
+    typename ref_type::storage_span_type{slots.data(), capacity},
+  };
   const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, mr);
   const auto run    = [&](bool existing_key) {
     cuda::launch(
@@ -337,7 +344,8 @@ C2H_TEST("fixed_capacity_map insert_or_assign contended erased slots", "[contain
     cuda::std::size_t{64},
     cudax::cuco::empty_key{-1},
     cudax::cuco::empty_value{-1},
-    cudax::cuco::erased_key{-2}};
+    cudax::cuco::erased_key{-2},
+  };
   cuda::std::fill(policy, map.data(), map.data() + map.capacity(), pair_type{-2, -1});
   const auto pairs = cuda::transform_iterator{cuda::counting_iterator<int>{0}, make_pair<pair_type>{7, 17}};
   map.insert_or_assign_async(stream, pairs, pairs + 400);

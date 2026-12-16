@@ -330,7 +330,8 @@ _CCCL_HOST_API inline cudaGraphNode_t deallocateHostMemory(
           delete pair_args;
         };
       },
-    .userData = args.get()};
+    .userData = args.get(),
+  };
   const auto result =
     ::cuda::experimental::stf::cuda_try<cudaGraphAddHostNode>(graph, pDependencies, numDependencies, &params);
   // NOLINTNEXTLINE(bugprone-unused-return-value) -- ownership went to the host callback registered above

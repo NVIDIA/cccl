@@ -232,7 +232,7 @@ enum class OpType
   GE,
   GT,
   LE,
-  LT
+  LT,
 };
 
 template <typename ScalarT>

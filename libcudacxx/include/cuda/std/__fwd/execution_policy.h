@@ -55,7 +55,7 @@ enum __execution_backend : uint8_t // NOLINT(cppcoreguidelines-use-enum-class)
 #endif // _CCCL_HAS_BACKEND_OMP()
 #if _CCCL_HAS_BACKEND_TBB()
   __tbb = 1 << 2,
-#endif // _CCCL_HAS_BACKEND_TBB()
+#endif // _CCCL_HAS_BACKEND_TBB() NOLINT(readability-trailing-comma)
 };
 
 //! @brief Extracts the execution backend from the stored _Policy

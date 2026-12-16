@@ -371,7 +371,7 @@ enum class __claim : unsigned char
 {
   __no,
   __yes,
-  __unknown
+  __unknown,
 };
 
 /**
@@ -4221,7 +4221,7 @@ public:
     integral, //!< a stored integral or enumeration, with a value range
     floating, //!< a stored floating value (precision loss under a floating body is tolerated)
     udt, //!< a stored class, pointer, or other exact-match type
-    own_result //!< the boxed value is the callable's own result (`std::any`)
+    own_result, //!< the boxed value is the callable's own result (`std::any`)
   };
 
   //! @brief The erasure surface. Public: custom runtime policies derive from

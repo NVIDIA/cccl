@@ -39,7 +39,7 @@ enum class WarpReduceBatchedMode
 {
   SingleOut,
   ToStriped,
-  ToBlocked
+  ToBlocked,
 };
 
 template <WarpReduceBatchedMode Mode,
