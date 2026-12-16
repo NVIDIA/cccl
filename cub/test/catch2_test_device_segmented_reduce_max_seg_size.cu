@@ -65,38 +65,42 @@ void test_segmented_reduce_dispatch(
   // Allocate temporary storage
   std::size_t temp_size{};
 
-  cub::detail::segmented_reduce::dispatch<accum_t>(
-    nullptr,
-    temp_size,
-    d_in_it,
-    d_out_it,
-    static_cast<::cuda::std::int64_t>(num_segments),
-    d_offsets_it,
-    d_offsets_it + 1,
-    op_t{},
-    init_value_t{},
-    dispatch_max_seg_size,
-    offsets_csr,
-    nullptr,
-    cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<accum_t>(
+      nullptr,
+      temp_size,
+      d_in_it,
+      d_out_it,
+      static_cast<::cuda::std::int64_t>(num_segments),
+      d_offsets_it,
+      d_offsets_it + 1,
+      op_t{},
+      init_value_t{},
+      dispatch_max_seg_size,
+      offsets_csr,
+      nullptr,
+      cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}));
 
   c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
   auto* temp_storage = thrust::raw_pointer_cast(temp.data());
 
-  cub::detail::segmented_reduce::dispatch<accum_t>(
-    temp_storage,
-    temp_size,
-    d_in_it,
-    d_out_it,
-    static_cast<::cuda::std::int64_t>(num_segments),
-    d_offsets_it,
-    d_offsets_it + 1,
-    op_t{},
-    init_value_t{},
-    dispatch_max_seg_size,
-    offsets_csr,
-    nullptr,
-    cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{});
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<accum_t>(
+      temp_storage,
+      temp_size,
+      d_in_it,
+      d_out_it,
+      static_cast<::cuda::std::int64_t>(num_segments),
+      d_offsets_it,
+      d_offsets_it + 1,
+      op_t{},
+      init_value_t{},
+      dispatch_max_seg_size,
+      offsets_csr,
+      nullptr,
+      cub::detail::segmented_reduce::policy_selector_from_types<accum_t, offset_t, op_t>{}));
 
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
@@ -211,33 +215,37 @@ CUB_TEST_CASE("Device segmented reduce dispatches the variable-size kernel from 
   auto* d_out           = thrust::raw_pointer_cast(out.data());
 
   std::size_t temp_size{};
-  cub::detail::segmented_reduce::dispatch<int>(
-    nullptr,
-    temp_size,
-    d_in,
-    d_out,
-    ::cuda::std::int64_t{4},
-    d_offsets,
-    d_offsets + 1,
-    cuda::std::plus<>{},
-    0,
-    std::size_t{0},
-    /* offsets_csr */ true,
-    nullptr);
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<int>(
+      nullptr,
+      temp_size,
+      d_in,
+      d_out,
+      ::cuda::std::int64_t{4},
+      d_offsets,
+      d_offsets + 1,
+      cuda::std::plus<>{},
+      0,
+      std::size_t{0},
+      /* offsets_csr */ true,
+      nullptr));
   c2h::device_vector<::cuda::std::uint8_t> temp(temp_size, thrust::no_init);
-  cub::detail::segmented_reduce::dispatch<int>(
-    thrust::raw_pointer_cast(temp.data()),
-    temp_size,
-    d_in,
-    d_out,
-    ::cuda::std::int64_t{4},
-    d_offsets,
-    d_offsets + 1,
-    cuda::std::plus<>{},
-    0,
-    std::size_t{0},
-    /* offsets_csr */ true,
-    nullptr);
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_reduce::dispatch<int>(
+      thrust::raw_pointer_cast(temp.data()),
+      temp_size,
+      d_in,
+      d_out,
+      ::cuda::std::int64_t{4},
+      d_offsets,
+      d_offsets + 1,
+      cuda::std::plus<>{},
+      0,
+      std::size_t{0},
+      /* offsets_csr */ true,
+      nullptr));
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
   const c2h::host_vector<int> expected{3, 0, 7, 30};
