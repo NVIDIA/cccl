@@ -585,14 +585,14 @@ CUB_TEST("Launch environment wrapper orders preparation and completes kernels", 
 
   SECTION("non-default stream with unsynchronized preparation")
   {
-    auto stream_prop = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{stream}};
+    const auto stream_prop = cuda::std::execution::prop{cuda::get_stream_t{}, cuda::stream_ref{stream}};
     test_env(cuda::std::execution::env{expected_allocation_size(num_items), stream_prop});
   }
   // The environment graph wrapper requires a non-default capture stream.
 #if TEST_LAUNCH != 2
   SECTION("explicit default stream with unsynchronized preparation")
   {
-    auto stream_prop = cuda::std::execution::prop{cuda::get_stream_t{}, c2h::default_stream_ref()};
+    const auto stream_prop = cuda::std::execution::prop{cuda::get_stream_t{}, c2h::default_stream_ref()};
     test_env(cuda::std::execution::env{expected_allocation_size(num_items), stream_prop});
   }
 #endif // TEST_LAUNCH != 2

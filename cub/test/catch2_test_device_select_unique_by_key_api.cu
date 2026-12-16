@@ -56,7 +56,7 @@ CUB_TEST("cub::DeviceSelect::UniqueByKey accepts env with stream", "[select][env
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::UniqueByKey(
+  const auto error = cub::DeviceSelect::UniqueByKey(
     keys_in.begin(),
     values_in.begin(),
     keys_out.begin(),
@@ -95,7 +95,7 @@ CUB_TEST("cub::DeviceSelect::UniqueByKey accepts env with stream without equalit
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSelect::UniqueByKey(
+  const auto error = cub::DeviceSelect::UniqueByKey(
     keys_in.begin(),
     values_in.begin(),
     keys_out.begin(),
@@ -130,7 +130,7 @@ CUB_TEST("cub::DeviceSelect::UniqueByKey accepts default env without equality_op
   auto values_out   = thrust::device_vector<int>(5);
   auto num_selected = thrust::device_vector<int>(1);
 
-  auto error = cub::DeviceSelect::UniqueByKey(
+  const auto error = cub::DeviceSelect::UniqueByKey(
     keys_in.begin(), values_in.begin(), keys_out.begin(), values_out.begin(), num_selected.begin(), keys_in.size());
 
   if (error != cudaSuccess)

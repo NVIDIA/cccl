@@ -73,7 +73,7 @@ void read_only_access(context& ctx, const foo& f)
 
 void read_only_access_untyped(const logical_data_untyped& ld)
 {
-  auto dep = ld.read();
+  const auto dep = ld.read();
   (void) dep;
 }
 

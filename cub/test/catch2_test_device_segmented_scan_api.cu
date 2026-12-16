@@ -39,18 +39,18 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum API with two offsets w
   const std::string& algo_name = "cub::DeviceSegmentedScan::ExclusiveSegmentedSum[2 offsets]";
 
   // example-begin exclusive-segmented-sum-two-offsets
-  auto input        = thrust::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8};
-  auto offsets      = thrust::device_vector<size_t>{0, 3, 5, 8};
-  auto output       = thrust::device_vector<int>(input.size(), thrust::no_init);
-  auto num_segments = offsets.size() - 1;
+  auto input              = thrust::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8};
+  auto offsets            = thrust::device_vector<size_t>{0, 3, 5, 8};
+  auto output             = thrust::device_vector<int>(input.size(), thrust::no_init);
+  const auto num_segments = offsets.size() - 1;
 
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
 
-  auto d_in          = input.begin();
-  auto d_out         = output.begin();
-  auto begin_offsets = offsets.begin();
-  auto end_offsets   = begin_offsets + 1;
+  const auto d_in          = input.begin();
+  const auto d_out         = output.begin();
+  const auto begin_offsets = offsets.begin();
+  const auto end_offsets   = begin_offsets + 1;
 
   // get size of required temporary storage and allocate
   auto status = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
@@ -95,9 +95,9 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum API with three offsets
   auto input = thrust::device_vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 
   // offsets to starts of each of 4 rows
-  const size_t row_size = 4;
-  auto in_begin_offsets = thrust::device_vector<size_t>{0, row_size, 2 * row_size};
-  auto num_segments     = in_begin_offsets.size();
+  const size_t row_size   = 4;
+  auto in_begin_offsets   = thrust::device_vector<size_t>{0, row_size, 2 * row_size};
+  const auto num_segments = in_begin_offsets.size();
   // Perform row-wise sum for 3-by-3 principal sub-matrix
   const size_t segment_size = 3;
 
@@ -113,12 +113,12 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedSum API with three offsets
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
 
-  auto d_in_beg_offsets  = in_begin_offsets.begin();
-  auto d_in_end_offsets  = in_end_offsets.begin();
-  auto d_out_beg_offsets = out_begin_offsets.begin();
+  const auto d_in_beg_offsets  = in_begin_offsets.begin();
+  const auto d_in_end_offsets  = in_end_offsets.begin();
+  const auto d_out_beg_offsets = out_begin_offsets.begin();
 
-  auto d_in  = input.begin();
-  auto d_out = output.begin();
+  const auto d_in  = input.begin();
+  const auto d_out = output.begin();
 
   // get size of required storage and allocate
   auto status = cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
@@ -166,11 +166,11 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with two offsets w
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
 
-  auto begin_offsets = offsets.begin();
-  auto end_offsets   = begin_offsets + 1;
-  auto num_segments  = offsets.size() - 1;
+  const auto begin_offsets = offsets.begin();
+  const auto end_offsets   = begin_offsets + 1;
+  const auto num_segments  = offsets.size() - 1;
 
-  auto d_in = input.begin();
+  const auto d_in = input.begin();
 
   // get size of requires storage and allocate
   auto status = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
@@ -215,9 +215,9 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with three offsets
   auto input = thrust::device_vector<int>{1, 1, 1, 1, -1, -1, -1, -1, 2, 2, 2, 2, -2, -2, -2, -2};
 
   // begin offsets for each of 4 rows
-  const size_t m    = 4;
-  auto row_offsets  = thrust::device_vector<size_t>{0, m, 2 * m, 3 * m, 4 * m};
-  auto num_segments = row_offsets.size() - 1;
+  const size_t m          = 4;
+  auto row_offsets        = thrust::device_vector<size_t>{0, m, 2 * m, 3 * m, 4 * m};
+  const auto num_segments = row_offsets.size() - 1;
 
   // Allocate m rows of m + 1 filled with zero-initialized values
   auto output = thrust::device_vector<int>((m + 1) * m, 0);
@@ -228,12 +228,12 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with three offsets
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
 
-  auto d_in_beg_offsets  = row_offsets.begin();
-  auto d_in_end_offsets  = row_offsets.begin() + 1;
-  auto d_out_beg_offsets = out_begin_offsets.begin();
+  const auto d_in_beg_offsets  = row_offsets.begin();
+  const auto d_in_end_offsets  = row_offsets.begin() + 1;
+  const auto d_out_beg_offsets = out_begin_offsets.begin();
 
-  auto d_in  = input.begin();
-  auto d_out = output.begin();
+  const auto d_in  = input.begin();
+  const auto d_out = output.begin();
 
   // get size of temporary storage and allocate
   auto status = cub::DeviceSegmentedScan::InclusiveSegmentedSum(
@@ -275,7 +275,7 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedSum API with three offsets
     h_expected.insert(h_expected.end(), row.begin(), row.end());
   }
 
-  auto expected = thrust::device_vector<int>{h_expected};
+  const auto expected = thrust::device_vector<int>{h_expected};
   // example-end inclusive-segmented-sum-three-offsets
 
   REQUIRE(status == cudaSuccess);
@@ -300,20 +300,20 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScanInit API with two offs
 
   thrust::device_vector<unsigned> output(input.size(), thrust::no_init);
 
-  auto m_p = cuda::fast_mod_div(prime);
+  const auto m_p = cuda::fast_mod_div(prime);
   // Binary operator to multiply arguments using modular arithmetic
-  auto scan_op = [m_p] __host__ __device__(unsigned v1, unsigned v2) -> unsigned {
+  const auto scan_op = [m_p] __host__ __device__(unsigned v1, unsigned v2) -> unsigned {
     const auto proj_v1 = (v1 % m_p);
     const auto proj_v2 = (v2 % m_p);
     return (proj_v1 * proj_v2) % m_p;
   };
   const unsigned init_value = 1;
 
-  auto d_in  = input.begin();
-  auto d_out = output.begin();
+  const auto d_in  = input.begin();
+  const auto d_out = output.begin();
 
-  auto d_in_beg_offsets = row_offsets.begin();
-  auto d_in_end_offsets = row_offsets.begin() + 1;
+  const auto d_in_beg_offsets = row_offsets.begin();
+  const auto d_in_end_offsets = row_offsets.begin() + 1;
 
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
@@ -397,7 +397,7 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan API with two offsets 
    * over boolean values stored as bits in unsigned integer, where addition is bitwise XOR.
    * Each unsigned integer represents 32-long tuple of GF(2) values
    */
-  auto scan_op = [] __host__ __device__(unsigned v1, unsigned v2) -> unsigned {
+  const auto scan_op = [] __host__ __device__(unsigned v1, unsigned v2) -> unsigned {
     return v1 ^ v2;
   };
   const unsigned init_value = 0u;
@@ -412,10 +412,10 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan API with two offsets 
   cuda::std::uint8_t* d_temp_storage = nullptr;
   size_t temp_storage_bytes          = 0;
 
-  auto d_in                 = input.begin();
-  auto d_out                = output.begin();
-  auto begin_offsets        = offsets.begin();
-  auto end_offsets          = offsets.begin() + 1;
+  const auto d_in           = input.begin();
+  const auto d_out          = output.begin();
+  const auto begin_offsets  = offsets.begin();
+  const auto end_offsets    = offsets.begin() + 1;
   const size_t num_segments = offsets.size() - 1;
 
   // inquire size of needed temporary storage and allocate
@@ -438,9 +438,9 @@ CUB_TEST("cub::DeviceSegmentedScan::ExclusiveSegmentedScan API with two offsets 
   thrust::host_vector<unsigned> h_offsets(offsets);
   for (size_t id = 0; id < num_segments; ++id)
   {
-    auto inp_b = h_input.begin() + h_offsets[id];
-    auto inp_e = h_input.begin() + h_offsets[id + 1];
-    auto out_b = h_input.begin() + h_offsets[id];
+    const auto inp_b = h_input.begin() + h_offsets[id];
+    const auto inp_e = h_input.begin() + h_offsets[id + 1];
+    const auto out_b = h_input.begin() + h_offsets[id];
     compute_exclusive_scan_reference(inp_b, inp_e, out_b, init_value, scan_op);
   }
   REQUIRE(status == cudaSuccess);
@@ -462,21 +462,21 @@ CUB_TEST("cub::DeviceSegmentedScan::InclusiveSegmentedScan API with three offset
   thrust::device_vector<float> input{0.21f, 0.33f, 0.17f, 0.56f, 0.31f, 0.25f, 1.0f, 0.72f};
 
   constexpr unsigned _zero{0};
-  auto _n               = static_cast<unsigned>(n);
-  auto counting_it      = cuda::counting_iterator(_zero);
-  auto in_begin_offsets = counting_it;
-  auto in_end_offsets   = cuda::constant_iterator(_n);
+  const auto _n               = static_cast<unsigned>(n);
+  const auto counting_it      = cuda::counting_iterator(_zero);
+  const auto in_begin_offsets = counting_it;
+  const auto in_end_offsets   = cuda::constant_iterator(_n);
 
   // use stride n + 1 is the distance between consecutive diagonal elements in C-contiguous layout
-  auto out_begin_offsets = cuda::strided_iterator(counting_it, _n + 1);
+  const auto out_begin_offsets = cuda::strided_iterator(counting_it, _n + 1);
 
   // allocate and zero-initialize output matrix in C-contiguous layout
   auto output = thrust::device_vector<float>(n * n, 0.0f);
 
-  auto d_in  = input.begin();
-  auto d_out = output.begin();
+  const auto d_in  = input.begin();
+  const auto d_out = output.begin();
 
-  auto scan_op = [] __host__ __device__(float v1, float v2) noexcept -> float {
+  const auto scan_op = [] __host__ __device__(float v1, float v2) noexcept -> float {
     return cuda::maximum<>{}(v1, v2);
   };
 

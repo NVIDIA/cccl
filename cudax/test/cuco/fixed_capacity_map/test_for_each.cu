@@ -185,7 +185,7 @@ C2H_TEST("fixed_capacity_map for_each", "[container]", key_types, mapped_types, 
     cudax::cuco::empty_value{val_sentinel},
   };
 
-  auto pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
+  const auto pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
   map.insert(stream, pairs, pairs + num_keys);
 
   // Query present keys [0, num_keys) and absent keys [num_keys, 2 * num_keys)

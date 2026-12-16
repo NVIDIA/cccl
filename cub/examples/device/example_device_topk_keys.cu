@@ -111,7 +111,7 @@ int main(int argc, char** argv)
   thrust::device_vector<float> d_keys_out(k);
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -120,7 +120,7 @@ int main(int argc, char** argv)
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   size_t temp_storage_bytes = 0;

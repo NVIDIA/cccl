@@ -122,7 +122,7 @@ MULTI_GPU_TEST("sort documentation example", c2h::type_list<int>)
   const auto expected_rank_1 = cuda::make_buffer<int>(streams[1], cuda::mr::legacy_pinned_memory_resource{}, {3, 4});
   //! [sort]
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -135,8 +135,8 @@ MULTI_GPU_TEST("sort, random inputs", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
-  auto rng   = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto rng         = make_rng(C2H_SEED(2));
 
   std::vector<std::vector<T>> input(comms.size());
   for (auto& local : input)
@@ -151,8 +151,8 @@ MULTI_GPU_TEST("sort, uneven rank sizes", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
-  auto rng   = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto rng         = make_rng(C2H_SEED(2));
 
   std::vector<std::vector<T>> input(comms.size());
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)
@@ -167,8 +167,8 @@ MULTI_GPU_TEST("sort, inputs with some empty ranks", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
-  auto rng   = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto rng         = make_rng(C2H_SEED(2));
 
   std::vector<std::vector<T>> input(comms.size());
   for (cuda::std::size_t rank = 1; rank < input.size(); rank += 2)
@@ -193,7 +193,7 @@ MULTI_GPU_TEST("sort, all ranks empty", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   const std::vector<std::vector<T>> input(comms.size());
 
   check_sort_case_sections(comms, input);
@@ -203,7 +203,7 @@ MULTI_GPU_TEST("sort, a single global item", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<T>> input(comms.size());
 
   if (!input.empty())
@@ -218,7 +218,7 @@ MULTI_GPU_TEST("sort, one item per rank", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<T>> input(comms.size());
 
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)
@@ -234,7 +234,7 @@ MULTI_GPU_TEST("sort, all equal inputs", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms       = this->communicators();
+  const auto comms = this->communicators();
   const auto value = sort_test_util::make_value<T>(1, 1);
   std::vector<std::vector<T>> input(comms.size());
 
@@ -250,7 +250,7 @@ MULTI_GPU_TEST("sort, inputs with many equal keys", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<T>> input(comms.size());
 
   auto rng = make_rng(C2H_SEED(2));
@@ -263,8 +263,8 @@ MULTI_GPU_TEST("sort, inputs with many equal keys", sort_test_util::sort_types)
     auto& local = input[rank];
     local.resize(1'000);
 
-    auto key_a = dist(rng);
-    auto key_b = dist(rng);
+    const auto key_a = dist(rng);
+    const auto key_b = dist(rng);
 
     std::generate(local.begin(), local.end(), [&] {
       return sort_test_util::make_value<T>(dist(rng), dist(rng));
@@ -284,7 +284,7 @@ MULTI_GPU_TEST("sort, presorted inputs", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<T>> input(comms.size());
 
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)
@@ -338,7 +338,7 @@ MULTI_GPU_TEST("sort, reverse-sorted inputs", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<T>> input(comms.size());
 
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)
@@ -360,8 +360,8 @@ MULTI_GPU_TEST("sort, skewed rank sizes", sort_test_util::sort_types)
 {
   using T = typename c2h::get<0, TestType>;
 
-  auto comms = this->communicators();
-  auto rng   = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto rng         = make_rng(C2H_SEED(2));
 
   std::vector<std::vector<T>> input(comms.size());
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)
@@ -374,7 +374,7 @@ MULTI_GPU_TEST("sort, skewed rank sizes", sort_test_util::sort_types)
 
 MULTI_GPU_TEST("sort, nonstandard comparator", )
 {
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
   std::vector<std::vector<int>> input(comms.size());
 
   for (cuda::std::size_t rank = 0; rank < input.size(); ++rank)

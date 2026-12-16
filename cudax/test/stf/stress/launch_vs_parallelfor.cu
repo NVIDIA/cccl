@@ -19,7 +19,7 @@
 
 using namespace cuda::experimental::stf;
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
 
@@ -38,7 +38,7 @@ int main(int argc, char** argv)
     auto number_devices = 1;
     auto all_devs = exec_place::repeat<blocked_partition>(exec_place::device(0), number_devices);
 #else
-  auto all_devs = exec_place::all_devices();
+  const auto all_devs = exec_place::all_devices();
 #endif
 
   data_place cdp;
@@ -81,7 +81,7 @@ int main(int argc, char** argv)
     {
       ctx.launch(all_devs, data_logical.write(cdp)).set_symbol("launch assignment")
           ->*[=] _CCCL_DEVICE(auto&& t, auto&& data) {
-                for (auto ind : t.apply_partition(shape(data)))
+                for (const auto ind : t.apply_partition(shape(data)))
                 {
                   data(ind) = 0;
                 }

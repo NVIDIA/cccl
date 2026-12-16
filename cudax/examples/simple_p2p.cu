@@ -96,7 +96,7 @@ void benchmark_cross_device_ping_pong_copy(
 {
   // Use dev1 stream due to some surprising performance issue
   constexpr int cpy_count = 100;
-  auto start_event        = dev1_stream.record_timed_event();
+  const auto start_event  = dev1_stream.record_timed_event();
   for (int i = 0; i < cpy_count; i++)
   {
     // Ping-pong copy between GPUs
@@ -110,7 +110,7 @@ void benchmark_cross_device_ping_pong_copy(
     }
   }
 
-  auto end_event = dev1_stream.record_timed_event();
+  const auto end_event = dev1_stream.record_timed_event();
   dev1_stream.sync();
   const cuda::std::chrono::duration<double> duration(end_event - start_event);
   printf("Peer copy between GPU%d and GPU%d: %.2fGB/s\n",
@@ -141,7 +141,7 @@ void test_cross_device_access_from_kernel(
   dev1_stream.wait(dev0_stream);
 
   // Kernel launch configuration
-  auto config = cuda::distribute<512>(dev0_buffer.size());
+  const auto config = cuda::distribute<512>(dev0_buffer.size());
 
   // Run kernel on GPU 1, reading input from the GPU 0 buffer, writing output to the GPU 1 buffer
   printf("Run kernel on GPU%d, taking source data from GPU%d and writing to "
@@ -191,7 +191,7 @@ void test_cross_device_access_from_kernel(
   }
 }
 
-int main([[maybe_unused]] int argc, char** argv)
+int main([[maybe_unused]] int argc, char** argv) // NOLINT(misc-const-correctness)
 try
 {
   printf("[%s] - Starting...\n", argv[0]);

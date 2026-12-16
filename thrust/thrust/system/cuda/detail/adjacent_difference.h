@@ -118,8 +118,8 @@ adjacent_difference(execution_policy<Derived>& policy, InputIt first, InputIt la
   std::size_t storage_size = 0;
   cudaStream_t stream      = cuda_cub::stream(policy);
 
-  auto first_unwrap  = thrust::try_unwrap_contiguous_iterator(first);
-  auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
+  const auto first_unwrap  = thrust::try_unwrap_contiguous_iterator(first);
+  const auto result_unwrap = thrust::try_unwrap_contiguous_iterator(result);
 
   cudaError_t status = doit_step(nullptr, storage_size, first_unwrap, result_unwrap, binary_op, num_items, stream);
   cuda_cub::throw_on_error(status, "adjacent_difference failed on 1st step");

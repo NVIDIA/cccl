@@ -19,7 +19,7 @@ struct benchmark_op_t
     using WarpScan    = cub::WarpScan<T>;
     using TempStorage = typename WarpScan::TempStorage;
     __shared__ TempStorage temp_storage[32];
-    auto warp_id = threadIdx.x / 32;
+    const auto warp_id = threadIdx.x / 32;
     T inclusive_output;
     WarpScan{temp_storage[warp_id]}.InclusiveScan(thread_data, inclusive_output, op_t{});
     return inclusive_output;

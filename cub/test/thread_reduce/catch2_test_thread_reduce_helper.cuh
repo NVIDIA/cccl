@@ -126,7 +126,7 @@ struct dist_interval
   // If Accum is FP, we also want to avoid overflow b/c it breaks down pseudo-associativity.
   static constexpr Input min()
   {
-    auto res = cuda::std::numeric_limits<Input>::lowest();
+    auto res = cuda::std::numeric_limits<Input>::lowest(); // NOLINT(misc-const-correctness)
     if constexpr (cuda::std::__cccl_is_signed_integer_v<Output>)
     {
       res = cuda::std::max(
@@ -141,7 +141,7 @@ struct dist_interval
   }
   static constexpr Input max()
   {
-    auto res = cuda::std::numeric_limits<Input>::max();
+    auto res = cuda::std::numeric_limits<Input>::max(); // NOLINT(misc-const-correctness)
     if constexpr (cuda::std::__cccl_is_signed_integer_v<Output>)
     {
       res = cuda::std::min(

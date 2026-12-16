@@ -41,9 +41,9 @@ struct popcount_less
   template <typename T>
   __host__ __device__ bool operator()(const T& lhs, const T& rhs) const
   {
-    using unsigned_t  = cuda::std::make_unsigned_t<T>;
-    auto lhs_unsigned = static_cast<unsigned_t>(lhs);
-    auto rhs_unsigned = static_cast<unsigned_t>(rhs);
+    using unsigned_t        = cuda::std::make_unsigned_t<T>;
+    const auto lhs_unsigned = static_cast<unsigned_t>(lhs);
+    const auto rhs_unsigned = static_cast<unsigned_t>(rhs);
     return cuda::std::popcount(lhs_unsigned) < cuda::std::popcount(rhs_unsigned);
   }
 };
@@ -129,9 +129,9 @@ CUB_TEST("Thread sort keys works", "[sort][thread]", CUB_SMALL, key_types, items
 
   for (int thread = 0; thread < threads; ++thread)
   {
-    auto begin          = thread * items_per_thread;
-    auto expected_begin = expected_input.begin() + begin;
-    auto actual_begin   = actual.begin() + begin;
+    const auto begin          = thread * items_per_thread;
+    const auto expected_begin = expected_input.begin() + begin;
+    const auto actual_begin   = actual.begin() + begin;
 
     REQUIRE(std::is_sorted(actual_begin, actual_begin + items_per_thread, popcount_less{}));
     REQUIRE(std::is_permutation(expected_begin, expected_begin + items_per_thread, actual_begin));
@@ -196,15 +196,15 @@ CUB_TEST(
   const c2h::host_vector<key_t> host_keys_out     = keys_out;
   const c2h::host_vector<value_t> host_values_out = values_out;
   auto actual                                     = make_pairs(host_keys_out, host_values_out);
-  auto pair_less                                  = [](auto lhs, auto rhs) {
+  const auto pair_less                            = [](auto lhs, auto rhs) {
     return popcount_less{}(lhs.first, rhs.first);
   };
 
   for (int thread = 0; thread < threads; ++thread)
   {
-    auto begin          = thread * items_per_thread;
-    auto expected_begin = expected_input.begin() + begin;
-    auto actual_begin   = actual.begin() + begin;
+    const auto begin          = thread * items_per_thread;
+    const auto expected_begin = expected_input.begin() + begin;
+    const auto actual_begin   = actual.begin() + begin;
 
     REQUIRE(std::is_sorted(actual_begin, actual_begin + items_per_thread, pair_less));
     REQUIRE(std::is_permutation(expected_begin, expected_begin + items_per_thread, actual_begin));

@@ -41,7 +41,7 @@ __global__ void backward(slice<int>, long long int clock_cnt)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
   // Use a graph context if the second argument is set and not null
@@ -57,8 +57,8 @@ int main(int argc, char** argv)
   int clock_rate;
   cuda_safe_call(cudaDeviceGetAttribute(&clock_rate, cudaDevAttrClockRate, device));
 
-  auto occ_f = reserved::compute_occupancy(forward);
-  auto occ_b = reserved::compute_occupancy(backward);
+  const auto occ_f = reserved::compute_occupancy(forward);
+  const auto occ_b = reserved::compute_occupancy(backward);
 
   int factor = 1;
   if (argc > 1)
@@ -75,7 +75,7 @@ int main(int argc, char** argv)
 
   for (size_t b = 0; b < num_batches; b++)
   {
-    auto batch_data = ctx.logical_data(shape_of<slice<int>>(1024));
+    const auto batch_data = ctx.logical_data(shape_of<slice<int>>(1024));
     data.push_back(batch_data);
 
     ctx.task(exec_place::device(0), data[b].write())->*[](cudaStream_t, auto) {

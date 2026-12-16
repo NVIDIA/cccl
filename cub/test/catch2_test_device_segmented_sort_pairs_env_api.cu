@@ -30,7 +30,7 @@ CUB_TEST("cub::DeviceSegmentedSort::StableSortPairs env-based API", "[segmented_
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::StableSortPairs(
+  const auto error = cub::DeviceSegmentedSort::StableSortPairs(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -68,7 +68,7 @@ CUB_TEST("cub::DeviceSegmentedSort::StableSortPairsDescending env-based API", "[
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::StableSortPairsDescending(
+  const auto error = cub::DeviceSegmentedSort::StableSortPairsDescending(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -112,7 +112,7 @@ CUB_TEST("cub::DeviceSegmentedSort::StableSortPairs DoubleBuffer env-based API",
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::StableSortPairs(
+  const auto error = cub::DeviceSegmentedSort::StableSortPairs(
     d_keys,
     d_values,
     static_cast<int>(keys_buf0.size()),
@@ -156,7 +156,7 @@ CUB_TEST("cub::DeviceSegmentedSort::StableSortPairsDescending DoubleBuffer env-b
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::StableSortPairsDescending(
+  const auto error = cub::DeviceSegmentedSort::StableSortPairsDescending(
     d_keys,
     d_values,
     static_cast<int>(keys_buf0.size()),
@@ -195,7 +195,7 @@ CUB_TEST("cub::DeviceSegmentedSort::SortPairs nonstable env-based API", "[segmen
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::SortPairs(
+  const auto error = cub::DeviceSegmentedSort::SortPairs(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -235,7 +235,7 @@ CUB_TEST("cub::DeviceSegmentedSort::SortPairsDescending nonstable env-based API"
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::SortPairsDescending(
+  const auto error = cub::DeviceSegmentedSort::SortPairsDescending(
     thrust::raw_pointer_cast(keys_in.data()),
     thrust::raw_pointer_cast(keys_out.data()),
     thrust::raw_pointer_cast(values_in.data()),
@@ -279,7 +279,7 @@ CUB_TEST("cub::DeviceSegmentedSort::SortPairs nonstable DoubleBuffer env-based A
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::SortPairs(
+  const auto error = cub::DeviceSegmentedSort::SortPairs(
     d_keys,
     d_values,
     static_cast<int>(keys_buf0.size()),
@@ -323,7 +323,7 @@ CUB_TEST("cub::DeviceSegmentedSort::SortPairsDescending nonstable DoubleBuffer e
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
 
-  auto error = cub::DeviceSegmentedSort::SortPairsDescending(
+  const auto error = cub::DeviceSegmentedSort::SortPairsDescending(
     d_keys,
     d_values,
     static_cast<int>(keys_buf0.size()),

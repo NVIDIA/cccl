@@ -44,7 +44,7 @@ namespace nccl_test_util
     std::vector<int> devs;
 
     devs.reserve(cuda::devices.size());
-    for (auto d : cuda::devices)
+    for (const auto d : cuda::devices)
     {
       devs.emplace_back(d.get());
     }

@@ -492,15 +492,15 @@ void test_zip_iterator_dereference_to_value_type(const T& t)
   // verify that storing the result of dereferencing a zip_iterator and then subsequently converting to its value type
   // is handled correctly
 
-  auto a = thrust::make_zip_iterator(data.begin());
+  auto a = thrust::make_zip_iterator(data.begin()); // NOLINT(misc-const-correctness)
   static_assert(cuda::std::is_same_v<cuda::std::tuple<T>, cuda::std::iter_value_t<decltype(a)>>);
 
-  auto b = a[0];
+  auto b = a[0]; // NOLINT(misc-const-correctness)
   static_assert(
     cuda::std::is_same_v<thrust::detail::tuple_of_iterator_references<thrust::device_reference<T>>, decltype(b)>);
 
   // verify that the stored tuple_of_iterator_references<device_reference<T>> can be cast to tuple<T>
-  auto c = cuda::std::tuple<T>(b);
+  auto c = cuda::std::tuple<T>(b); // NOLINT(misc-const-correctness)
   static_assert(cuda::std::is_same_v<cuda::std::tuple<T>, decltype(c)>);
 
   REQUIRE((c == cuda::std::make_tuple(t)));
@@ -576,14 +576,14 @@ TEST_CASE("TestZipIteratorComparison", "[zip_iterator]")
   {
     static_assert(
       cuda::std::is_convertible_v<thrust::detail::tuple_of_iterator_references<int&, int&>, cuda::std::tuple<int, int>>);
-    auto iter = thrust::make_zip_iterator(a.data(), b.data());
-    auto pos  = thrust::find(iter, iter + 6, cuda::std::tuple{4, 2});
+    const auto iter = thrust::make_zip_iterator(a.data(), b.data());
+    const auto pos  = thrust::find(iter, iter + 6, cuda::std::tuple{4, 2});
     REQUIRE((pos == iter + 1));
   }
 
   {
-    auto iter = thrust::make_zip_iterator(a.begin(), b.begin());
-    auto pos  = thrust::find(iter, iter + 6, cuda::std::tuple{4, 2});
+    const auto iter = thrust::make_zip_iterator(a.begin(), b.begin());
+    const auto pos  = thrust::find(iter, iter + 6, cuda::std::tuple{4, 2});
     REQUIRE((pos == iter + 1));
   }
 }

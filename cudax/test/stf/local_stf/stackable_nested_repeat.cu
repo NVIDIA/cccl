@@ -47,11 +47,11 @@ int main()
   auto ldata = ctx.logical_data(make_slice(data.data(), sz));
 
   {
-    auto r1 = ctx.repeat_graph_scope(niter1);
+    const auto r1 = ctx.repeat_graph_scope(niter1);
     {
-      auto r2 = ctx.repeat_graph_scope(niter2);
+      const auto r2 = ctx.repeat_graph_scope(niter2);
       {
-        auto r3 = ctx.repeat_graph_scope(niter3);
+        const auto r3 = ctx.repeat_graph_scope(niter3);
 
         ctx.parallel_for(ldata.shape(), ldata.rw())->*[] __device__(size_t i, auto d) {
           d(i)++;

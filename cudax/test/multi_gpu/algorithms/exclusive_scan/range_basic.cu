@@ -77,7 +77,7 @@ void do_exclusive_scan(
 
 MULTI_GPU_TEST("exclusive_scan documentation example", c2h::type_list<int>)
 {
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   if (comms.size() < 2)
   {
@@ -132,8 +132,8 @@ MULTI_GPU_TEST("exclusive_scan, one element per rank", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // Global rank `comms[i].rank()` contributes the single value `rank`. Each local rank also gets a
   // one-element output buffer and an environment carrying its stream, so the scan is stream-ordered
@@ -181,8 +181,8 @@ MULTI_GPU_TEST("exclusive_scan, multiple elements per rank", value_types, operat
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // Global rank `comms[i].rank()` contributes ten copies of `rank`. `exclusive_scan` first
   // computes a local prefix for each rank seeded by the prefix of all previous ranks. Each local
@@ -230,8 +230,8 @@ MULTI_GPU_TEST("exclusive_scan, some ranks empty", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // Even global ranks contribute ten copies of `rank`; odd global ranks contribute an empty input
   // range. Rank 0 is always non-empty. `exclusive_scan` must treat an empty rank as contributing
@@ -282,8 +282,8 @@ MULTI_GPU_TEST("exclusive_scan, all ranks empty", value_types, operators)
   const auto init  = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // No rank contributes any element. Scanning nothing produces no output values, exactly like
   // `std::exclusive_scan` over an empty range.

@@ -29,7 +29,7 @@ using namespace cuda::experimental::stf;
 /* wall-clock time */
 double gettime()
 {
-  auto now = system_clock::now().time_since_epoch();
+  const auto now = system_clock::now().time_since_epoch();
   return duration_cast<duration<double>>(now).count();
 }
 
@@ -241,7 +241,7 @@ void boundaryzet(context& ctx, logical_data<slice<double, 2>> lzet, logical_data
           };
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
 

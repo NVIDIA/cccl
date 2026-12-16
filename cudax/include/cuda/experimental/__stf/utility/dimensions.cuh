@@ -481,7 +481,7 @@ public:
            other.index, (&shape == &other.shape)?"yes":"no"); */
       _CCCL_ASSERT(iterated == rhs.iterated, "Cannot compare iterators in different boxes.");
       // NOLINTNEXTLINE(readability-use-anyofallof)
-      for (auto i : ::cuda::experimental::stf::each(0, dimensions))
+      for (const auto i : ::cuda::experimental::stf::each(0, dimensions))
       {
         if (current[i] != rhs.current[i])
         {
@@ -571,7 +571,7 @@ UNITTEST("box<3>")
   // Expect to iterate over Card({0, 1, 2}x{1, 2}x{10, 11, 12, 13}) = 3*2*4 = 24 items
   const size_t expected_cnt = 24;
   size_t cnt                = 0;
-  auto shape                = box({0, 3}, {1, 3}, {10, 14});
+  auto shape                = box({0, 3}, {1, 3}, {10, 14}); // NOLINT(misc-const-correctness)
   static_assert(::cuda::std::is_same_v<decltype(shape), box<3>>);
   for ([[maybe_unused]] const auto& pos : shape)
   {
@@ -587,7 +587,7 @@ UNITTEST("box<3> upper")
   // Expect to iterate over Card({0, 1, 2}x{0, 1}x{0, 1, 2, 3}) = 3*2*4 = 24 items
   const size_t expected_cnt = 24;
   size_t cnt                = 0;
-  auto shape                = box(3, 2, 4);
+  auto shape                = box(3, 2, 4); // NOLINT(misc-const-correctness)
   static_assert(::cuda::std::is_same_v<decltype(shape), box<3>>);
   for ([[maybe_unused]] const auto& pos : shape)
   {
@@ -600,11 +600,11 @@ UNITTEST("box<3> upper")
 
 UNITTEST("empty box<1>")
 {
-  auto shape = box({7, 7});
+  auto shape = box({7, 7}); // NOLINT(misc-const-correctness)
   static_assert(::cuda::std::is_same_v<decltype(shape), box<1>>);
 
-  auto it_end   = shape.end();
-  auto it_begin = shape.begin();
+  const auto it_end   = shape.end();
+  const auto it_begin = shape.begin();
   EXPECT(!(it_end != it_begin));
 
   // There should be no entry in this range
@@ -645,7 +645,7 @@ UNITTEST("mix of integrals and pairs")
 {
   const size_t expected_cnt = 12;
   size_t cnt                = 0;
-  auto shape                = box(3, ::std::pair(1, 2), 4);
+  auto shape                = box(3, ::std::pair(1, 2), 4); // NOLINT(misc-const-correctness)
   static_assert(::cuda::std::is_same_v<decltype(shape), box<3>>);
   for ([[maybe_unused]] const auto& pos : shape)
   {

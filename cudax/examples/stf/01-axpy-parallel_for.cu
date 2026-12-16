@@ -48,8 +48,8 @@ int main()
 
   double alpha = 3.14;
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   /* Compute Y = Y + alpha X */
   ctx.parallel_for(lY.shape(), lX.read(), lY.rw())->*[alpha] __device__(size_t i, auto dX, auto dY) {

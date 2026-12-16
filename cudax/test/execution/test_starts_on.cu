@@ -146,7 +146,7 @@ C2H_TEST("starts_on can be called with ref scheduler", "[adaptors][starts_on]")
 
 C2H_TEST("starts_on forwards scheduler errors", "[adaptors][starts_on]")
 {
-  auto ec = error_code{std::errc::invalid_argument};
+  const auto ec = error_code{std::errc::invalid_argument};
   const error_scheduler<error_code> sched{ec};
   auto snd = ex::starts_on(sched, ex::just(42));
   auto op  = ex::connect(std::move(snd), checked_error_receiver{ec});
@@ -172,9 +172,9 @@ C2H_TEST("starts_on forwards scheduler stopped signal", "[adaptors][starts_on]")
 
 C2H_TEST("starts_on forwards sender errors", "[adaptors][starts_on]")
 {
-  auto ec  = error_code{std::errc::operation_not_permitted};
-  auto snd = ex::starts_on(dummy_scheduler{}, ex::just_error(ec));
-  auto op  = ex::connect(std::move(snd), checked_error_receiver{ec});
+  const auto ec = error_code{std::errc::operation_not_permitted};
+  auto snd      = ex::starts_on(dummy_scheduler{}, ex::just_error(ec));
+  auto op       = ex::connect(std::move(snd), checked_error_receiver{ec});
   ex::start(op);
 }
 
@@ -249,8 +249,8 @@ C2H_TEST("starts_on has the right completion scheduler", "[adaptors][starts_on]"
   SECTION("thread scheduler with a sender that completes inline")
   {
     ex::thread_context thread;
-    auto sch = thread.get_scheduler();
-    auto snd = ex::starts_on(sch, ex::just());
+    const auto sch = thread.get_scheduler();
+    const auto snd = ex::starts_on(sch, ex::just());
     CHECK(ex::get_completion_scheduler<ex::set_value_t>(ex::get_env(snd), ex::env{}) == sch);
   }
 
@@ -258,18 +258,18 @@ C2H_TEST("starts_on has the right completion scheduler", "[adaptors][starts_on]"
   {
     ex::thread_context thread1;
     ex::thread_context thread2;
-    auto sch1 = thread1.get_scheduler();
-    auto sch2 = thread2.get_scheduler();
-    auto snd  = ex::starts_on(sch1, ex::starts_on(sch2, ex::just()));
+    const auto sch1 = thread1.get_scheduler();
+    const auto sch2 = thread2.get_scheduler();
+    const auto snd  = ex::starts_on(sch1, ex::starts_on(sch2, ex::just()));
     CHECK(ex::get_completion_scheduler<ex::set_value_t>(ex::get_env(snd), ex::env{}) == sch2);
   }
 
   SECTION("inline scheduler with inline sender completion with a given starting scheduler")
   {
     ex::thread_context thread;
-    auto sch = thread.get_scheduler();
-    auto env = ex::prop{ex::get_scheduler, sch};
-    auto snd = ex::starts_on(ex::inline_scheduler{}, ex::just());
+    const auto sch = thread.get_scheduler();
+    const auto env = ex::prop{ex::get_scheduler, sch};
+    auto snd       = ex::starts_on(ex::inline_scheduler{}, ex::just()); // NOLINT(misc-const-correctness)
     STATIC_REQUIRE(!cudax::__callable<ex::get_completion_scheduler_t<ex::set_value_t>, ex::env_of_t<decltype(snd)>>);
     CHECK(ex::get_completion_scheduler<ex::set_value_t>(ex::get_env(snd), env) == sch);
   }
@@ -287,8 +287,8 @@ C2H_TEST("starts_on has the right completion scheduler", "[adaptors][starts_on]"
   SECTION("inline scheduler but sender knows where it completes")
   {
     ex::thread_context thread;
-    auto sch = thread.get_scheduler();
-    auto snd = ex::starts_on(dummy_scheduler{}, ex::schedule(sch));
+    auto sch       = thread.get_scheduler();
+    const auto snd = ex::starts_on(dummy_scheduler{}, ex::schedule(sch));
     CHECK(ex::get_completion_scheduler<ex::set_value_t>(ex::get_env(snd)) == sch);
   }
 }

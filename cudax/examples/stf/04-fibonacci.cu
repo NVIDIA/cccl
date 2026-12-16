@@ -51,8 +51,8 @@ logical_data<slice<int>> compute_fibo(context& ctx, int n)
   }
   else
   {
-    auto fib1 = compute_fibo(ctx, n - 1);
-    auto fib2 = compute_fibo(ctx, n - 2);
+    const auto fib1 = compute_fibo(ctx, n - 1);
+    const auto fib2 = compute_fibo(ctx, n - 2);
     ctx.task(fib1.read(), fib2.read(), out.write())->*[=](cudaStream_t s, auto s1, auto s2, auto sout) {
       add<<<1, 1, 0, s>>>(sout, s1, s2);
     };
@@ -61,12 +61,12 @@ logical_data<slice<int>> compute_fibo(context& ctx, int n)
   return out;
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int n = (argc > 1) ? ::std::stoi(argv[1]) : 4;
 
   context ctx; // = graph_ctx();
-  auto result = compute_fibo(ctx, n);
+  const auto result = compute_fibo(ctx, n);
   ctx.host_launch(result.read())->*[&](auto res) {
     EXPECT(res(0) == fibo_ref(n));
   };

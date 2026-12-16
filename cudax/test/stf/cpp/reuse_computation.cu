@@ -44,7 +44,7 @@ int main()
 
   for (size_t k = 0; k < niter; k++)
   {
-    auto ltmp = run_once()->*[&] {
+    const auto ltmp = run_once()->*[&] {
       // Ensure this is only done once !
       static bool done = false;
       EXPECT(!done);
@@ -57,7 +57,7 @@ int main()
       return lnew;
     };
 
-    auto ltmp2 = run_once(k % 4)->*[&](size_t val) {
+    const auto ltmp2 = run_once(k % 4)->*[&](size_t val) {
       // fprintf(stderr, "COMPUTE FOR %ld\n", val);
 
       auto lnew = ctx.logical_data(lres.shape());

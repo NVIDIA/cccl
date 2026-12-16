@@ -118,15 +118,15 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<FloatingPoi
   using accum_t [[maybe_unused]] = value_t;
 
   const auto elements = static_cast<std::size_t>(state.get_int64("Elements{io}"));
-  auto mu             = static_cast<value_t>(state.get_float64("Mu{io}"));
+  const auto mu       = static_cast<value_t>(state.get_float64("Mu{io}"));
 
-  auto norm = cuda::std::log1p(-cuda::std::exp(-mu)) - cuda::std::log1p(-cuda::std::exp(-mu * elements));
+  const auto norm = cuda::std::log1p(-cuda::std::exp(-mu)) - cuda::std::log1p(-cuda::std::exp(-mu * elements));
 
   thrust::device_vector<value_t> input(elements, thrust::no_init);
 
   cudaStream_t bench_stream = state.get_cuda_stream();
 
-  auto naturals_it = cuda::counting_iterator(cuda::std::size_t{0});
+  const auto naturals_it = cuda::counting_iterator(cuda::std::size_t{0});
   cub::DeviceTransform::Transform(
     cuda::std::make_tuple(naturals_it),
     input.begin(),
@@ -145,7 +145,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<FloatingPoi
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE

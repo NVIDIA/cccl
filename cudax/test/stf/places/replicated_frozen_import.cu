@@ -40,8 +40,8 @@ int main()
   // instance)
   {
     stackable_ctx ctx;
-    auto grid = exec_place::repeat(exec_place::current_device(), nplaces);
-    auto rep  = data_place::replicated(grid);
+    auto grid      = exec_place::repeat(exec_place::current_device(), nplaces);
+    const auto rep = data_place::replicated(grid);
 
     auto lin  = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("fin");
     auto lacc = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("facc");
@@ -52,7 +52,7 @@ int main()
 
     const size_t iters = 10;
     {
-      auto rg = ctx.repeat_graph_scope(iters);
+      const auto rg = ctx.repeat_graph_scope(iters);
       // push INSIDE the scope (at root level a push is a no-op): the member
       // walk imports every replica; the accumulator is imported directly at
       // the grid's composite place so no instance needs a transfer inside
@@ -79,8 +79,8 @@ int main()
   // place and walks the members without an explicit push
   {
     stackable_ctx ctx;
-    auto grid = exec_place::repeat(exec_place::current_device(), nplaces);
-    auto rep  = data_place::replicated(grid);
+    auto grid      = exec_place::repeat(exec_place::current_device(), nplaces);
+    const auto rep = data_place::replicated(grid);
 
     auto lro  = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("fro");
     auto lacc = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("froacc");
@@ -92,7 +92,7 @@ int main()
 
     const size_t iters = 6;
     {
-      auto rg = ctx.repeat_graph_scope(iters);
+      const auto rg = ctx.repeat_graph_scope(iters);
       lacc.push(access_mode::rw, data_place::composite(blocked_partition(), grid));
       ctx.parallel_for(blocked_partition(), grid, lro.shape(), lro.read(rep), lacc.rw())
           ->*[] __device__(size_t i, auto in, auto acc) {
@@ -132,8 +132,8 @@ int main()
       ::std::vector<exec_place> places;
       places.push_back(exec_place::green_ctx(gc.get_view(0), true));
       places.push_back(exec_place::green_ctx(gc.get_view(1), true));
-      auto ggrid = make_grid(mv(places));
-      auto grep  = data_place::replicated(ggrid);
+      auto ggrid      = make_grid(mv(places));
+      const auto grep = data_place::replicated(ggrid);
       EXPECT(grep.member(0) != grep.member(1));
 
       auto lin  = ctx.logical_data(shape_of<slice<double>>(n)).set_symbol("gfin");
@@ -144,7 +144,7 @@ int main()
       };
 
       {
-        auto gs = ctx.graph_scope();
+        const auto gs = ctx.graph_scope();
         lin.push(access_mode::read, grep);
         lout.push(access_mode::rw, data_place::composite(blocked_partition(), ggrid));
         ctx.parallel_for(blocked_partition(), ggrid, lin.shape(), lin.read(grep), lout.rw())

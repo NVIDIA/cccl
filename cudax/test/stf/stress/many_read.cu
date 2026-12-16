@@ -21,11 +21,11 @@ using namespace cuda::experimental::stf;
 /* wall-clock time */
 double gettime()
 {
-  auto now = system_clock::now().time_since_epoch();
+  const auto now = system_clock::now().time_since_epoch();
   return duration_cast<duration<double>>(now).count();
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
   const size_t N = 16;
@@ -38,8 +38,8 @@ int main(int argc, char** argv)
     Y[i] = 2.0;
   }
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   size_t nloops       = 10;
   size_t inner_nloops = 1000;

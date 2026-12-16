@@ -29,7 +29,7 @@ _CCCL_KERNEL_ATTRIBUTES void write_ptx_version_kernel(int* d_kernel_cuda_cc)
 }
 
 CUB_RUNTIME_FUNCTION static cudaError_t get_cuda_cc_from_kernel(
-  void* d_temp_storage,
+  const void* d_temp_storage,
   size_t& temp_storage_bytes,
   int* d_kernel_cuda_cc,
   int* ptx_version,
@@ -166,7 +166,7 @@ struct closure_all
 };
 
 CUB_RUNTIME_FUNCTION cudaError_t
-check_chained_policy_prunes_to_cc_list(void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t = 0)
+check_chained_policy_prunes_to_cc_list(const void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t = 0)
 {
   if (d_temp_storage == nullptr)
   {

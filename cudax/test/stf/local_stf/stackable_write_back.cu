@@ -37,10 +37,10 @@ int main()
     array4[i] = static_cast<int>(2 - (i * i));
   }
 
-  auto lA  = sctx.logical_data(array).set_symbol("A");
-  auto lA2 = sctx.logical_data(array2).set_symbol("A2");
-  auto lA3 = sctx.logical_data(array3).set_symbol("A3");
-  auto lA4 = sctx.logical_data(array4).set_symbol("A4");
+  auto lA        = sctx.logical_data(array).set_symbol("A");
+  const auto lA2 = sctx.logical_data(array2).set_symbol("A2");
+  auto lA3       = sctx.logical_data(array3).set_symbol("A3");
+  auto lA4       = sctx.logical_data(array4).set_symbol("A4");
 
   /* Start to use a graph */
   sctx.push();

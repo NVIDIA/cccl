@@ -32,7 +32,7 @@ __host__ __device__ double X0(int)
   return 1.0;
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
   // graph_ctx ctx;
@@ -78,7 +78,7 @@ int main(int argc, char** argv)
   auto spec = con<NBLOCKS>(con<BLOCK_THREADS>(), mem(NBLOCKS * sizeof(double)));
 
   // auto where = exec_place::repeat(exec_place::current_device(), NDEVS);
-  auto where = exec_place::current_device();
+  const auto where = exec_place::current_device();
 
   ctx.launch(spec, where, lX.rw())->*[=] _CCCL_DEVICE(auto th, auto x) {
     const size_t block_id = th.rank(0);

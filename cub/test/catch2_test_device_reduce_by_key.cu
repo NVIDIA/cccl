@@ -109,7 +109,7 @@ CUB_TEST("Device reduce-by-key works", "[by_key][reduce][device]", CUB_SMALL, fu
     using op_t = cuda::std::plus<>;
 
     // Binary reduction operator
-    auto reduction_op = unwrap_op(reference_extended_fp(d_values_it), op_t{});
+    const auto reduction_op = unwrap_op(reference_extended_fp(d_values_it), op_t{});
 
     // Prepare verification data
     using accum_t = cuda::std::__accumulator_t<op_t, value_t, output_t>;

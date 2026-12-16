@@ -387,7 +387,7 @@ CUB_TEST("DeviceSelect::UniqueByKey works and uses vsmem for large types",
   c2h::device_vector<val_type> vals_out(num_items);
   c2h::gen(C2H_SEED(2), keys_in, to_bound<type>(0), to_bound<type>(42));
 
-  auto vals_it = cuda::transform_iterator(cuda::counting_iterator(0U), index_to_huge_type_op_t<val_type>{});
+  const auto vals_it = cuda::transform_iterator(cuda::counting_iterator(0U), index_to_huge_type_op_t<val_type>{});
 
   // Needs to be device accessible
   c2h::device_vector<int> num_selected_out(1, 0);
@@ -430,8 +430,8 @@ CUB_TEST("DeviceSelect::UniqueByKey works for very large input that need 64-bit 
   const c2h::host_vector<type> reference_keys{static_cast<type>(0), static_cast<type>(1), static_cast<type>(0)};
   const c2h::host_vector<index_type> reference_values{0, 4300000000ULL, 4300000001ULL};
 
-  auto keys_in   = cuda::transform_iterator(cuda::counting_iterator(0ULL), index_to_value_t<type>{});
-  auto values_in = cuda::counting_iterator(0ULL);
+  const auto keys_in   = cuda::transform_iterator(cuda::counting_iterator(0ULL), index_to_value_t<type>{});
+  const auto values_in = cuda::counting_iterator(0ULL);
   c2h::device_vector<type> keys_out(reference_keys.size());
   c2h::device_vector<index_type> values_out(reference_values.size());
 
@@ -457,8 +457,8 @@ CUB_TEST("DeviceSelect::UniqueByKey works for very large outputs that needs 64-b
 
   constexpr std::size_t num_items = 4400000000ULL;
 
-  auto keys_in   = cuda::counting_iterator(0ULL);
-  auto values_in = cuda::counting_iterator(0ULL);
+  const auto keys_in   = cuda::counting_iterator(0ULL);
+  const auto values_in = cuda::counting_iterator(0ULL);
 
   // Needs to be device accessible
   c2h::device_vector<index_type> num_selected_out(1, 0);
@@ -479,9 +479,9 @@ CUB_TEST("DeviceSelect::UniqueByKey works with a custom equality operator", "[de
   using val_type    = std::uint64_t;
   using index_type  = std::int64_t;
 
-  const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
-  auto keys_in        = cuda::counting_iterator(static_cast<type>(0));
-  auto values_in      = cuda::counting_iterator(0ULL);
+  const int num_items  = GENERATE_COPY(take(2, random(1, 1000000)));
+  const auto keys_in   = cuda::counting_iterator(static_cast<type>(0));
+  const auto values_in = cuda::counting_iterator(0ULL);
   c2h::device_vector<type> keys_out(num_items);
   c2h::device_vector<val_type> vals_out(num_items);
 

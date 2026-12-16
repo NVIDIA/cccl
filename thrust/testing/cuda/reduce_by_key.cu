@@ -317,7 +317,7 @@ void test_reduce_by_key_cuda_streams(ExecutionPolicy policy)
   cudaStream_t s;
   REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
-  auto streampolicy = policy.on(s);
+  const auto streampolicy = policy.on(s);
 
   new_last = thrust::reduce_by_key(
     streampolicy, keys.begin(), keys.end(), values.begin(), output_keys.begin(), output_values.begin());
@@ -502,8 +502,8 @@ TEST_CASE("TestReduceByKeyWithCustomEqualityOp", "[reduce_by_key]")
   using val_t        = val_vector_t::value_type;
 
   auto constexpr num_items = 1000;
-  auto keys                = cuda::make_counting_iterator(key_t{0});
-  auto values              = cuda::make_counting_iterator(val_t{42});
+  const auto keys          = cuda::make_counting_iterator(key_t{0});
+  const auto values        = cuda::make_counting_iterator(val_t{42});
 
   thrust::device_vector<cuda::std::uint32_t> error_counter(1, 0);
   auto const error_counter_ptr = thrust::raw_pointer_cast(error_counter.data());
@@ -545,8 +545,8 @@ TEST_CASE("TestReduceByKeyWithDifferentAccumulatorT", "[reduce_by_key]")
   auto constexpr num_items            = 20000;
   auto constexpr expected_num_uniques = 1;
   constexpr auto unique_key           = key_t{42U};
-  auto keys                           = cuda::make_constant_iterator(unique_key);
-  auto values                         = cuda::make_counting_iterator(val_t{0});
+  const auto keys                     = cuda::make_constant_iterator(unique_key);
+  const auto values                   = cuda::make_counting_iterator(val_t{0});
 
   thrust::device_vector<cuda::std::uint32_t> error_counter(1, 0);
   auto const error_counter_ptr = thrust::raw_pointer_cast(error_counter.data());
@@ -563,8 +563,8 @@ TEST_CASE("TestReduceByKeyWithDifferentAccumulatorT", "[reduce_by_key]")
     reduction_op_t{error_counter_ptr});
 
   // Verify that the number of unique keys is correct
-  auto num_unique_out     = cuda::std::distance(unique_out.begin(), unique_out_end);
-  auto num_aggregates_out = cuda::std::distance(aggregates_out.begin(), aggregates_out_end);
+  const auto num_unique_out     = cuda::std::distance(unique_out.begin(), unique_out_end);
+  const auto num_aggregates_out = cuda::std::distance(aggregates_out.begin(), aggregates_out_end);
   REQUIRE(num_unique_out == expected_num_uniques);
   REQUIRE(num_aggregates_out == expected_num_uniques);
 

@@ -42,7 +42,7 @@ __device__ void calculating_pagerank(
   const slice<const int>& loffsets,
   const slice<const int>& lnonzeros,
   const slice<const float>& lpage_rank,
-  slice<float>& lnew_page_rank,
+  const slice<float>& lnew_page_rank,
   const slice<const float>& lpersonalization)
 {
   float rank_sum = 0.0;
@@ -70,10 +70,10 @@ __device__ void calculating_pagerank(
  */
 void compute_pagerank(
   stackable_ctx& ctx,
-  stackable_logical_data<slice<int>>& loffsets,
-  stackable_logical_data<slice<int>>& lnonzeros,
+  const stackable_logical_data<slice<int>>& loffsets,
+  const stackable_logical_data<slice<int>>& lnonzeros,
   stackable_logical_data<slice<float>>& lpage_rank,
-  stackable_logical_data<slice<float>>& lpersonalization,
+  const stackable_logical_data<slice<float>>& lpersonalization,
   int num_vertices,
   int NITER,
   float tolerance)
@@ -161,7 +161,7 @@ int main()
   lnonzeros.set_read_only();
 
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
     for (int p = 0; p < num_personalization; p++)
     {
       // Initialize PageRank values to uniform distribution

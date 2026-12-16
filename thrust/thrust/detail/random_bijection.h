@@ -121,8 +121,8 @@ public:
 
   _CCCL_HOST_DEVICE_API IndexType operator()(IndexType i) const
   {
-    auto upcast_i = static_cast<typename Bijection::index_type>(i);
-    auto upcast_n = static_cast<typename Bijection::index_type>(n);
+    auto upcast_i       = static_cast<typename Bijection::index_type>(i);
+    const auto upcast_n = static_cast<typename Bijection::index_type>(n);
 
     // If i >= n, then this may loop forever.
     if (upcast_i >= upcast_n)

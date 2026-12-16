@@ -145,7 +145,7 @@ struct BlockReduceRakingCommutativeOnly
     {
       // Raking reduction in grid
       T* raking_segment = BlockRakingLayout::RakingPtr(temp_storage.default_storage.raking_grid, linear_tid);
-      auto span         = ::cuda::std::span<T, SEGMENT_LENGTH>(raking_segment, SEGMENT_LENGTH);
+      const auto span   = ::cuda::std::span<T, SEGMENT_LENGTH>(raking_segment, SEGMENT_LENGTH);
       partial           = _CUB::ThreadReduce(span, ::cuda::std::plus<>{}, partial);
 
       // Warp reduction
@@ -189,7 +189,7 @@ struct BlockReduceRakingCommutativeOnly
     {
       // Raking reduction in grid
       T* raking_segment = BlockRakingLayout::RakingPtr(temp_storage.default_storage.raking_grid, linear_tid);
-      auto span         = ::cuda::std::span<T, SEGMENT_LENGTH>(raking_segment, SEGMENT_LENGTH);
+      const auto span   = ::cuda::std::span<T, SEGMENT_LENGTH>(raking_segment, SEGMENT_LENGTH);
       partial           = _CUB::ThreadReduce(span, reduction_op, partial);
 
       // Warp reduction

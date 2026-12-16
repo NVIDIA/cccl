@@ -1224,7 +1224,7 @@ struct backoff_t : basic_sink<backoff_t>
     // maybe_unused: referenced only inside _CCCL_CATCH_ALL, which the device pass
     // expands to a discarded branch; CTK <= 12.9's cudafe then reports #177.
     [[maybe_unused]] const auto __cap = __base * 64;
-    auto __sleep                      = __base;
+    const auto __sleep                = __base;
     auto __state = static_cast<unsigned long long>(::std::chrono::steady_clock::now().time_since_epoch().count());
     if (__state == 0)
     {
@@ -5020,12 +5020,13 @@ UNITTEST("circuit_breaker")
   using namespace cuda::experimental::stf;
   namespace pol = cuda::experimental::stf::sump;
 
-  auto budget = ::std::make_shared<int>(2);
+  const auto budget = ::std::make_shared<int>(2);
   // A NAMED policy value: the entry gate still fires per attempt, not per construction.
-  auto guarded = ::cuda::experimental::stf::sump::circuit_breaker(budget) & ::cuda::experimental::stf::sump::subst(-1);
+  const auto guarded =
+    ::cuda::experimental::stf::sump::circuit_breaker(budget) & ::cuda::experimental::stf::sump::subst(-1);
 
-  int runs   = 0;
-  auto flaky = [&]() -> int {
+  int runs         = 0;
+  const auto flaky = [&]() -> int {
     ++runs;
     throw ::std::runtime_error("down");
   };
@@ -5869,17 +5870,17 @@ UNITTEST("selecting arms decline by return")
   const boom b;
 
   // The claims of the selecting policies.
-  auto only = ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1));
+  const auto only = ::cuda::experimental::stf::sump::if_isa<key>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(only.__claims(&k) == __claim::__yes);
   EXPECT(only.__claims(&b) == __claim::__no);
   EXPECT(only.__claims(nullptr) == __claim::__unknown); // a non-std exception: re-observe
-  auto only_int = ::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1));
+  const auto only_int = ::cuda::experimental::stf::sump::if_isa<int>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(only_int.__claims(&k) == __claim::__unknown); // a non-class listed type: re-observe
-  auto exact = ::cuda::experimental::stf::sump::if_monomorphic<key>(::cuda::experimental::stf::sump::subst(1));
+  const auto exact = ::cuda::experimental::stf::sump::if_monomorphic<key>(::cuda::experimental::stf::sump::subst(1));
   EXPECT(exact.__claims(&k) == __claim::__yes);
   EXPECT(exact.__claims(&b) == __claim::__no);
   EXPECT(exact.__claims(nullptr) == __claim::__no); // exact matching declines what it cannot name
-  auto conv = translate<key, boom>;
+  const auto conv = translate<key, boom>;
   EXPECT(conv.__claims(&k) == __claim::__yes);
   EXPECT(conv.__claims(&b) == __claim::__no);
   EXPECT(conv.__claims(nullptr) == __claim::__unknown);
@@ -5893,6 +5894,7 @@ UNITTEST("selecting arms decline by return")
   EXPECT(two.__claims(&b) == __claim::__yes);
   const ::std::overflow_error other("other");
   EXPECT(two.__claims(&other) == __claim::__no);
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto guarded = when([](const ::std::exception*) {
     return true;
   })(::cuda::experimental::stf::sump::subst(1));
@@ -6771,8 +6773,8 @@ UNITTEST("guard translate delay backoff remember")
 
   // remember over a shared cell: the policy co-owns it.
   {
-    auto cell     = ::std::make_shared<int>(0);
-    const int got = ::cuda::experimental::stf::sump::remember(cell)->*[] {
+    const auto cell = ::std::make_shared<int>(0);
+    const int got   = ::cuda::experimental::stf::sump::remember(cell)->*[] {
       return 21;
     };
     EXPECT(got == 21);
@@ -7215,7 +7217,7 @@ UNITTEST("store")
   }
   // shared_ptr form shares one target across policy copies.
   {
-    auto text = ::std::make_shared<::std::string>();
+    const auto text = ::std::make_shared<::std::string>();
     static_cast<void>(
       ((::cuda::experimental::stf::sump::store(text) & retry) * 2 | ::cuda::experimental::stf::sump::subst(0))->*[]()
         -> int {
@@ -7768,7 +7770,7 @@ UNITTEST("a dynamic over a policy without a success hook passes the value unboxe
 // or nothing. The trailing `~` and the padding commas feed the ellipses, which may not go empty
 // in C++17.
 #define SCOPE(...)                                                                             \
-  auto CUDASTF_UNIQUE_NAME(scope_guard) =                                                      \
+  const auto CUDASTF_UNIQUE_NAME(scope_guard) =                                                \
     (::cuda::experimental::stf::detail::scope_guard_handler::_CCCL_PP_FIRST(__VA_ARGS__, )) {} \
       ->*[&](_CCCL_PP_THIRD(__VA_ARGS__, bool, , ~) _CCCL_PP_SECOND(__VA_ARGS__, , ))
 ///@}
@@ -8034,7 +8036,7 @@ UNITTEST("error sinks: polling idiom")
   // A matched selector that passes through hands the status to the next arm (same as
   // if_isa<E>(fwd) | p on the exception channel), so "stop here and yield this code" is a
   // substitution of the code by itself.
-  auto pol = if_equal(cudaErrorNotReady)(noop) | unwind; // noop on a code: handled, status unchanged
+  const auto pol = if_equal(cudaErrorNotReady)(noop) | unwind; // noop on a code: handled, status unchanged
   pol << cudaErrorNotReady;
   pol << cudaSuccess;
   (if_equal(cudaErrorNotReady)(noop) | unwind) << cudaErrorNotReady;
@@ -8054,7 +8056,7 @@ UNITTEST("error sinks: subst remaps a code")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  auto pol = if_equal(cudaErrorCudartUnloading)(subst(cudaSuccess)) | fwd;
+  const auto pol = if_equal(cudaErrorCudartUnloading)(subst(cudaSuccess)) | fwd;
   pol << cudaErrorCudartUnloading;
   pol << cudaErrorInvalidValue;
 };
@@ -8191,12 +8193,12 @@ UNITTEST("error sinks: << chains, each operand after the previous was handled")
   using namespace cuda::experimental::stf::sump;
   ::std::ostringstream log;
   ::std::string trace;
-  auto step = [&](const char* name, cudaError_t r) {
+  const auto step = [&](const char* name, cudaError_t r) {
     trace += name;
     return r;
   };
-  auto chain = (notify(log) & fwd)
-            << step("a", cudaErrorInvalidValue) << step("b", cudaSuccess) << step("c", cudaErrorNotReady);
+  const auto chain = (notify(log) & fwd)
+                  << step("a", cudaErrorInvalidValue) << step("b", cudaSuccess) << step("c", cudaErrorNotReady);
   EXPECT(trace == "abc");
   EXPECT(chain.status<cudaError_t>() == cudaErrorInvalidValue); // the first passed-through status
   // the first failure was logged before the second operand ran: the log has "InvalidValue" before "NotReady"
@@ -8305,7 +8307,7 @@ UNITTEST("error sinks: << treats an action's return as an error code")
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
   ::std::ostringstream log;
-  auto chain = (notify(log) & fwd) << [&] {
+  const auto chain = (notify(log) & fwd) << [&] {
     return cudaErrorNotReady;
   } << [&] {
     return cudaSuccess;
@@ -8314,8 +8316,8 @@ UNITTEST("error sinks: << treats an action's return as an error code")
   EXPECT(chain.status<cudaError_t>() == cudaErrorNotReady);
   EXPECT(log.str().find("cudaErrorNotReady") != ::std::string::npos);
   // a void action feeds nothing
-  int ran    = 0;
-  auto quiet = notify(log) << [&] {
+  int ran          = 0;
+  const auto quiet = notify(log) << [&] {
     ++ran;
   };
   EXPECT(ran == 1);
@@ -8326,14 +8328,14 @@ UNITTEST("error sinks: retry on a status-returning action")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  int n  = 0;
-  auto c = if_equal(cudaErrorNotReady)(retry * 3) << [&]() noexcept {
+  int n        = 0;
+  const auto c = if_equal(cudaErrorNotReady)(retry * 3) << [&]() noexcept {
     return ++n < 3 ? cudaErrorNotReady : cudaSuccess;
   };
   EXPECT(!c.forwarded());
   EXPECT(n == 3);
-  n       = 0;
-  auto c2 = if_equal(cudaErrorNotReady)(retry * 2) << [&]() noexcept {
+  n             = 0;
+  const auto c2 = if_equal(cudaErrorNotReady)(retry * 2) << [&]() noexcept {
     ++n;
     return cudaErrorNotReady;
   };
@@ -8354,14 +8356,14 @@ UNITTEST("error sinks: backoff on a status-returning action")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  int n  = 0;
-  auto c = backoff(3, ::std::chrono::milliseconds{1}) << [&]() noexcept {
+  int n        = 0;
+  const auto c = backoff(3, ::std::chrono::milliseconds{1}) << [&]() noexcept {
     return ++n < 3 ? cudaErrorNotReady : cudaSuccess;
   };
   EXPECT(!c.forwarded());
   EXPECT(n == 3);
-  n       = 0;
-  auto c2 = backoff(2, ::std::chrono::milliseconds{1}) << [&]() noexcept {
+  n             = 0;
+  const auto c2 = backoff(2, ::std::chrono::milliseconds{1}) << [&]() noexcept {
     ++n;
     return cudaErrorNotReady;
   };
@@ -8374,8 +8376,8 @@ UNITTEST("error sinks: (notify & retry) * 3")
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
   ::std::ostringstream log;
-  int n  = 0;
-  auto c = ((notify(log) & retry) * 3) << [&]() noexcept {
+  int n        = 0;
+  const auto c = ((notify(log) & retry) * 3) << [&]() noexcept {
     return ++n < 4 ? cudaErrorNotReady : cudaSuccess;
   };
   EXPECT(!c.forwarded());
@@ -8393,9 +8395,9 @@ UNITTEST("error sinks: one action, two routes, two treatments")
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
   ::std::ostringstream log;
-  auto pol  = returned(subst(cudaSuccess)) | thrown(notify(log) & fwd);
-  bool c    = false;
-  auto body = [&]() -> cudaError_t {
+  const auto pol = returned(subst(cudaSuccess)) | thrown(notify(log) & fwd);
+  bool c         = false;
+  auto body      = [&]() -> cudaError_t {
     if (c)
     {
       throw ::std::runtime_error("abc");
@@ -8422,20 +8424,21 @@ UNITTEST("error sinks: exception to code with thrown<E>(f)")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  auto pol = thrown<cuda_exception>([](const cuda_exception& e) {
-               return e.status<cudaError_t>();
-             })
-           | thrown([](const ::std::exception&) {
-               return cudaErrorUnknown;
-             })
-           | returned(fwd); // the callables return a status, so the code channel must be covered too (rule 5)
+  const auto pol =
+    thrown<cuda_exception>([](const cuda_exception& e) {
+      return e.status<cudaError_t>();
+    })
+    | thrown([](const ::std::exception&) {
+        return cudaErrorUnknown;
+      })
+    | returned(fwd); // the callables return a status, so the code channel must be covered too (rule 5)
   // the converter answers a status; under << that answer is fed like a returned code, so it is forwarded
-  auto c = pol << [&]() -> cudaError_t {
+  const auto c = pol << [&]() -> cudaError_t {
     throw cuda_exception(cudaErrorInvalidValue);
   };
   EXPECT(c.forwarded());
   EXPECT(c.status<cudaError_t>() == cudaErrorInvalidValue);
-  auto c2 = pol << [&]() -> cudaError_t {
+  const auto c2 = pol << [&]() -> cudaError_t {
     throw ::std::runtime_error("x");
   };
   EXPECT(c2.status<cudaError_t>() == cudaErrorUnknown);
@@ -8445,10 +8448,10 @@ UNITTEST("error sinks: code to exception with returned<S>(f)")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  auto pol    = returned<cudaError_t>([](cudaError_t s) -> cudaError_t {
+  const auto pol = returned<cudaError_t>([](cudaError_t s) -> cudaError_t {
     throw ::std::runtime_error(cudaGetErrorName(s));
   });
-  bool caught = false;
+  bool caught    = false;
   try
   {
     pol << cudaErrorInvalidValue;
@@ -8464,7 +8467,7 @@ UNITTEST("error sinks: a noexcept status-returning action is legal")
 {
   using namespace cuda::experimental::stf;
   using namespace cuda::experimental::stf::sump;
-  auto c = fwd << []() noexcept {
+  const auto c = fwd << []() noexcept {
     return cudaErrorInvalidValue;
   };
   EXPECT(c.status<cudaError_t>() == cudaErrorInvalidValue);
@@ -8492,7 +8495,7 @@ UNITTEST("error sinks: polling idiom under section 1's |")
   using namespace cuda::experimental::stf::sump;
   // A status that if_equal(...)(fwd) passes through goes on to the right arm of |; keeping the
   // not-ready code is a substitution that handles it.
-  auto pol = if_equal(cudaErrorNotReady)(subst(cudaErrorNotReady)) | unwind;
+  const auto pol = if_equal(cudaErrorNotReady)(subst(cudaErrorNotReady)) | unwind;
   pol << cudaErrorNotReady;
   pol << cudaSuccess;
   bool threw = false;

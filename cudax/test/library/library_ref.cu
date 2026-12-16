@@ -158,7 +158,7 @@ C2H_CCCLRT_TEST("Library reference", "[library_ref]")
                            cudax::kernel_ref<void(int*, int)>>);
 
     const cudax::library_ref lib_ref{lib1};
-    auto kernel = lib_ref.kernel<void(int*, int)>(kernel_name);
+    const auto kernel = lib_ref.kernel<void(int*, int)>(kernel_name);
 
     CUkernel kernel_handle;
     REQUIRE_CUDART(::cuda::__driver::__libraryGetKernelNoThrow(kernel_handle, lib1, kernel_name));
@@ -187,7 +187,7 @@ C2H_CCCLRT_TEST("Library reference", "[library_ref]")
 
     // Test global_symbol_name
     {
-      auto global_sym = lib_ref.global(global_symbol_name, device);
+      const auto global_sym = lib_ref.global(global_symbol_name, device);
 
       const cuda::__ensure_current_context context_guard{device};
 
@@ -203,7 +203,7 @@ C2H_CCCLRT_TEST("Library reference", "[library_ref]")
 
     // Test const_symbol_name
     {
-      auto const_sym = lib_ref.global(const_symbol_name, device);
+      const auto const_sym = lib_ref.global(const_symbol_name, device);
 
       const cuda::__ensure_current_context context_guard{device};
 
@@ -234,7 +234,7 @@ C2H_CCCLRT_TEST("Library reference", "[library_ref]")
                                         cudax::library_symbol_info>);
 
     const cudax::library_ref lib_ref{lib1};
-    auto managed_sym = lib_ref.managed(managed_symbol_name);
+    const auto managed_sym = lib_ref.managed(managed_symbol_name);
 
     CUdeviceptr managed_symbol_ptr;
     cuda::std::size_t managed_symbol_size;

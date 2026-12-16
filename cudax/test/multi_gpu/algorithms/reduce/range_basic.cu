@@ -74,7 +74,7 @@ void do_reduce(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
 
 MULTI_GPU_TEST("reduce documentation example", c2h::type_list<int>)
 {
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   if (comms.size() != 2)
   {
@@ -310,8 +310,8 @@ MULTI_GPU_TEST("reduce, all ranks empty", value_types, operators)
   const auto init  = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   // No rank contributes any element. Reducing nothing seeded by `init` is just `init`, so every
   // output must equal `init` regardless of the operator.

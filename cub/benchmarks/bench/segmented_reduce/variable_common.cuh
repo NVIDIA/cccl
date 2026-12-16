@@ -95,7 +95,7 @@ _CCCL_HOST_API void variable_segmented_reduce(nvbench::state& state, nvbench::ty
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE
@@ -166,6 +166,7 @@ _CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& sta
   end_offset_it_t d_end_offsets     = problem.d_end_offsets();
 
   // Create wrapped iterator for argmin/argmax operations
+  // NOLINTNEXTLINE(misc-const-correctness)
   [[maybe_unused]] auto d_indexed_in = cuda::make_transform_iterator(
     cuda::counting_iterator<::cuda::std::int64_t>(0),
     cub::detail::segmented_reduce::generate_idx_value<raw_input_it_t, T>(d_raw_in, 1));

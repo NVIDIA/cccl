@@ -223,7 +223,7 @@ C2H_TEST("reduce/this_grid Integral Type Tests",
   const cuda::stream stream{device};
   for (const int num_items : {1, 4})
   {
-    auto reference_result = cuda::std::accumulate(
+    const auto reference_result = cuda::std::accumulate(
       h_in.begin(),
       h_in.begin() + num_items * grid_size_t::value * cluster_size * block_size,
       operator_identity,
@@ -256,7 +256,7 @@ C2H_TEST(
   const cuda::stream stream{device};
   for (const int num_items : {1, 4})
   {
-    auto reference_result = cuda::std::accumulate(
+    const auto reference_result = cuda::std::accumulate(
       h_in.begin(),
       h_in.begin() + num_items * grid_size_t::value * cluster_size * block_size,
       operator_identity,
@@ -288,7 +288,7 @@ C2H_TEST("reduce/this_grid Broadcasted", "[reduce][this_grid]", integral_type_li
   for (const int num_items : {1, 4})
   {
     c2h::device_vector<value_t> d_out(grid_size_t::value * cluster_size * block_size);
-    auto reference_result = cuda::std::accumulate(
+    const auto reference_result = cuda::std::accumulate(
       h_in.begin(),
       h_in.begin() + num_items * grid_size_t::value * cluster_size * block_size,
       operator_identity,

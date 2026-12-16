@@ -34,7 +34,7 @@ CUB_TEST("DeviceTopK::MinKeys API example for non-deterministic, unsorted result
   auto output = thrust::device_vector<int>(k, thrust::no_init);
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -47,7 +47,7 @@ CUB_TEST("DeviceTopK::MinKeys API example for non-deterministic, unsorted result
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   size_t temp_storage_bytes{};
@@ -95,7 +95,7 @@ CUB_TEST("DeviceTopK::MaxKeys API example for non-deterministic, unsorted result
   auto output = thrust::device_vector<int>(k, thrust::no_init);
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -108,7 +108,7 @@ CUB_TEST("DeviceTopK::MaxKeys API example for non-deterministic, unsorted result
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   size_t temp_storage_bytes{};
@@ -151,14 +151,14 @@ CUB_TEST("DeviceTopK::MinPairs API example for non-deterministic, unsorted resul
          CUB_SMALL)
 {
   // example-begin topk-min-pairs-non-deterministic-unsorted
-  const int k     = 4;
-  auto keys       = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6};
-  auto values     = cuda::make_counting_iterator<int>(0);
-  auto keys_out   = thrust::device_vector<int>(k, thrust::no_init);
-  auto values_out = thrust::device_vector<int>(k, thrust::no_init);
+  const int k       = 4;
+  auto keys         = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6};
+  const auto values = cuda::make_counting_iterator<int>(0);
+  auto keys_out     = thrust::device_vector<int>(k, thrust::no_init);
+  auto values_out   = thrust::device_vector<int>(k, thrust::no_init);
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -171,7 +171,7 @@ CUB_TEST("DeviceTopK::MinPairs API example for non-deterministic, unsorted resul
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   size_t temp_storage_bytes{};
@@ -218,14 +218,14 @@ CUB_TEST("DeviceTopK::MaxPairs API example for non-deterministic, unsorted resul
          CUB_SMALL)
 {
   // example-begin topk-max-pairs-non-deterministic-unsorted
-  const int k     = 4;
-  auto keys       = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6};
-  auto values     = cuda::make_counting_iterator<int>(0);
-  auto keys_out   = thrust::device_vector<int>(k, thrust::no_init);
-  auto values_out = thrust::device_vector<int>(k, thrust::no_init);
+  const int k       = 4;
+  auto keys         = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6};
+  const auto values = cuda::make_counting_iterator<int>(0);
+  auto keys_out     = thrust::device_vector<int>(k, thrust::no_init);
+  auto values_out   = thrust::device_vector<int>(k, thrust::no_init);
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -238,7 +238,7 @@ CUB_TEST("DeviceTopK::MaxPairs API example for non-deterministic, unsorted resul
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   size_t temp_storage_bytes{};
@@ -346,7 +346,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const custom_t* d_in = thrust::raw_pointer_cast(in.data());
     custom_t* d_out      = thrust::raw_pointer_cast(out.data());
 
-    auto requirements = cuda::execution::require(
+    const auto requirements = cuda::execution::require(
       cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
     // 1) Get temp storage size
@@ -406,7 +406,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const custom_t* d_in = thrust::raw_pointer_cast(in.data());
     custom_t* d_out      = thrust::raw_pointer_cast(out.data());
 
-    auto requirements = cuda::execution::require(
+    const auto requirements = cuda::execution::require(
       cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
     std::uint8_t* d_temp_storage{};
@@ -469,7 +469,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const int* d_vals_in = thrust::raw_pointer_cast(vals_in.data());
     int* d_vals_out      = thrust::raw_pointer_cast(vals_out.data());
 
-    auto requirements = cuda::execution::require(
+    const auto requirements = cuda::execution::require(
       cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
     std::uint8_t* d_temp_storage{};
@@ -554,7 +554,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const int* d_vals_in = thrust::raw_pointer_cast(vals_in.data());
     int* d_vals_out      = thrust::raw_pointer_cast(vals_out.data());
 
-    auto requirements = cuda::execution::require(
+    const auto requirements = cuda::execution::require(
       cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
     std::uint8_t* d_temp_storage{};

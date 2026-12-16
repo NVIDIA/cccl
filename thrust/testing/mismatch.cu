@@ -37,7 +37,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 2, 3, 4};
     Vector b{1, 2, 4, 3};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 2);
     REQUIRE(result.second - b.begin() == 2);
   }
@@ -46,7 +46,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 2, 3};
     Vector b{1, 2, 3};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 3);
     REQUIRE(result.second - b.begin() == 3);
   }
@@ -55,7 +55,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 2};
     Vector b{1, 2, 99};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 2); // exhausted range1
     REQUIRE(result.second - b.begin() == 2);
   }
@@ -64,7 +64,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 2, 99};
     Vector b{1, 2};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 2);
     REQUIRE(result.second - b.begin() == 2); // exhausted range2
   }
@@ -73,7 +73,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 9, 3};
     Vector b{1, 2};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 1);
     REQUIRE(result.second - b.begin() == 1);
   }
@@ -82,7 +82,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a{1, 2, 3};
     Vector b{1, 2};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end(), ::cuda::std::equal_to<T>());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end(), ::cuda::std::equal_to<T>());
     REQUIRE(result.first - a.begin() == 2);
     REQUIRE(result.second - b.begin() == 2);
   }
@@ -91,7 +91,7 @@ void test_mismatch_bounded_simple()
   {
     Vector a;
     Vector b{1, 2};
-    auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
+    const auto result = thrust::mismatch(a.begin(), a.end(), b.begin(), b.end());
     REQUIRE(result.first - a.begin() == 0);
     REQUIRE(result.second - b.begin() == 0);
   }

@@ -46,11 +46,11 @@ CUB_RUNTIME_FUNCTION static cudaError_t dispatch_topk_keys(
   NumOutItemsT k,
   cudaStream_t stream = nullptr)
 {
-  auto stream_env = cuda::stream_ref{stream};
-  auto requirements =
+  const auto stream_env = cuda::stream_ref{stream};
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
-  auto env = cuda::std::execution::env{stream_env, requirements};
+  const auto env = cuda::std::execution::env{stream_env, requirements};
 
   auto values_it = static_cast<cub::NullType*>(nullptr);
   return cub::detail::dispatch_topk_hub<SelectDirection>(
@@ -166,7 +166,7 @@ CUB_TEST("DeviceTopK::{Min,Max}Keys work with iterators", "[keys][topk][device]"
   CAPTURE(c2h::type_name<key_t>(), c2h::type_name<num_items_t>(), num_items, k, direction);
 
   // Prepare input and output
-  auto keys_in = cuda::make_transform_iterator(
+  const auto keys_in = cuda::make_transform_iterator(
     cuda::make_counting_iterator(num_items_t{}), inc_t<key_t>{static_cast<cuda::std::size_t>(num_items)});
   c2h::device_vector<key_t> keys_out(k, static_cast<key_t>(42));
 
@@ -177,7 +177,7 @@ CUB_TEST("DeviceTopK::{Min,Max}Keys work with iterators", "[keys][topk][device]"
   thrust::sort(keys_out.begin(), keys_out.end(), comparator_t{});
   if constexpr (direction == cub::detail::topk::select::max)
   {
-    auto keys_expected_it = cuda::std::make_reverse_iterator(keys_in + num_items);
+    const auto keys_expected_it = cuda::std::make_reverse_iterator(keys_in + num_items);
     REQUIRE(thrust::equal(keys_out.cbegin(), keys_out.cend(), keys_expected_it));
   }
   else
@@ -211,7 +211,7 @@ try
   CAPTURE(c2h::type_name<key_t>(), c2h::type_name<num_items_t>(), num_items, k, direction);
 
   // Prepare input and output
-  auto keys_in = cuda::make_transform_iterator(
+  const auto keys_in = cuda::make_transform_iterator(
     cuda::make_counting_iterator(num_items_t{0}), inc_t<key_t>{static_cast<cuda::std::size_t>(num_items)});
   c2h::device_vector<key_t> keys_out(k, static_cast<key_t>(42));
 
@@ -220,7 +220,7 @@ try
 
   // Verify results
   thrust::sort(keys_out.begin(), keys_out.end(), comparator_t{});
-  auto keys_expected_it = cuda::std::make_reverse_iterator(keys_in + num_items);
+  const auto keys_expected_it = cuda::std::make_reverse_iterator(keys_in + num_items);
   REQUIRE(thrust::equal(keys_out.cbegin(), keys_out.cend(), keys_expected_it));
 }
 catch (...)
@@ -252,9 +252,9 @@ CUB_TEST("DeviceTopK::{Min,Max}Keys works with custom keys and decomposers",
   gen_topk_custom_keys(C2H_SEED(7), keys_in);
   c2h::device_vector<key_t> expected_keys(keys_in);
 
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
-  auto env = cuda::std::execution::env{cuda::stream_ref{cudaStream_t{}}, requirements};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{cudaStream_t{}}, requirements};
 
   size_t temp_storage_bytes = 0;
   if constexpr (direction == cub::detail::topk::select::max)
@@ -327,12 +327,12 @@ try
   CAPTURE(c2h::type_name<key_t>(), c2h::type_name<num_items_t>(), c2h::type_name<k_items_t>(), num_items, k, direction);
 
   // Prepare input
-  auto counting_it = cuda::make_counting_iterator(num_items_t{});
-  auto keys_in     = cuda::std::make_reverse_iterator(counting_it + num_items);
+  const auto counting_it = cuda::make_counting_iterator(num_items_t{});
+  const auto keys_in     = cuda::std::make_reverse_iterator(counting_it + num_items);
 
   // Prepare helper to check results
-  auto check_result_helper = check_unordered_output_helper(k);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator();
+  auto check_result_helper   = check_unordered_output_helper(k);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator();
 
   // Run the top-k algorithm
   topk_keys<direction>(keys_in, check_result_it, num_items, k);

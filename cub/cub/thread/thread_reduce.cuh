@@ -363,9 +363,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE auto ThreadReduceSimd(const Input& input, Red
   // unrolled_copy_impl copies every element before the cast
   ::cuda::std::array<T, length_rounded> local_array; // NOLINT(cppcoreguidelines-pro-type-member-init)
   _CUB::detail::unrolled_copy_impl(input, local_array.data(), ::cuda::std::make_integer_sequence<int, length_rounded>{});
-  auto simd_input      = ::cuda::std::bit_cast<SimdArray>(local_array);
-  auto simd_reduction  = _CUB::ThreadReduce(simd_input, SimdReduceOp{});
-  auto unpacked_values = ::cuda::std::bit_cast<UnpackedType>(simd_reduction);
+  const auto simd_input     = ::cuda::std::bit_cast<SimdArray>(local_array);
+  const auto simd_reduction = _CUB::ThreadReduce(simd_input, SimdReduceOp{});
+  auto unpacked_values      = ::cuda::std::bit_cast<UnpackedType>(simd_reduction);
   // Create a reversed copy of the SIMD reduction result and apply the SIMD operator.
   // This avoids redundant instructions for converting to and from 32-bit registers
   const SimdType simd_reduction_rev{unpacked_values[1], unpacked_values[0]};
@@ -374,7 +374,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE auto ThreadReduceSimd(const Input& input, Red
   if constexpr (length % simd_ratio == 1)
   {
     const UnpackedType tail = {input[length - 1], T{}};
-    auto tail_simd          = ::cuda::std::bit_cast<SimdType>(tail);
+    const auto tail_simd    = ::cuda::std::bit_cast<SimdType>(tail);
     result                  = SimdReduceOp{}(result, tail_simd);
   }
   return ::cuda::std::bit_cast<UnpackedType>(result)[0];

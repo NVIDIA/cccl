@@ -77,9 +77,9 @@ struct bicyclic_monoid_op
   // Operator is associative but non-commutative
   pair_t __host__ __device__ operator()(pair_t v1, pair_t v2) const
   {
-    auto [m, n] = v1;
-    auto [r, s] = v2;
-    auto min_nr = min_t{}(n, r);
+    auto [m, n]       = v1;
+    auto [r, s]       = v2;
+    const auto min_nr = min_t{}(n, r);
     return {m + r - min_nr, s + n - min_nr};
   }
 };
@@ -128,7 +128,7 @@ static void inclusive_scan(nvbench::state& state, nvbench::type_list<T, OffsetT>
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE

@@ -230,7 +230,7 @@ CUB_TEST(
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_unique = [&](const auto& env) {
+  const auto test_unique = [&](const auto& env) {
     { // test overload without predicate
       size_t num_bytes = 0;
       error            = cub::DeviceSelect::Unique(
@@ -501,10 +501,10 @@ try
   // All unique
   SECTION("AllUnique")
   {
-    auto in = cuda::counting_iterator(offset_t{0});
+    const auto in = cuda::counting_iterator(offset_t{0});
 
     // Prepare expected data
-    auto expected_result_it = in;
+    const auto expected_result_it = in;
 
     // Prepare helper to check results
     auto check_result_helper = detail::large_problem_test_helper(num_items);
@@ -534,11 +534,11 @@ try
   // All the same -> single unique
   SECTION("AllSame")
   {
-    auto in = cuda::constant_iterator(offset_t{0});
+    const auto in = cuda::constant_iterator(offset_t{0});
     constexpr offset_t expected_num_unique{1};
 
     // Prepare expected data
-    auto expected_result_it = in;
+    const auto expected_result_it = in;
 
     // Prepare helper to check results
     auto check_result_helper = detail::large_problem_test_helper(expected_num_unique);

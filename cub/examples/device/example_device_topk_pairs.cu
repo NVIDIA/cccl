@@ -65,8 +65,8 @@ void initialize(float* h_keys, int* h_values, float* h_reference_keys, int* h_re
     std::cout << "\n\n";
   }
 
-  auto h_pairs           = thrust::make_zip_iterator(h_keys, h_values);
-  auto h_reference_pairs = thrust::make_zip_iterator(h_reference_keys, h_reference_values);
+  const auto h_pairs           = thrust::make_zip_iterator(h_keys, h_values);
+  const auto h_reference_pairs = thrust::make_zip_iterator(h_reference_keys, h_reference_values);
   std::partial_sort_copy(h_pairs, h_pairs + num_items, h_reference_pairs, h_reference_pairs + k);
 }
 
@@ -76,7 +76,7 @@ void initialize(float* h_keys, int* h_values, float* h_reference_keys, int* h_re
 ::cuda::std::tuple<thrust::host_vector<float>, thrust::host_vector<int>>
 sort_unordered_results(thrust::host_vector<float> h_res_keys, thrust::host_vector<int> h_res_values)
 {
-  auto h_pairs = thrust::make_zip_iterator(h_res_keys.begin(), h_res_values.begin());
+  const auto h_pairs = thrust::make_zip_iterator(h_res_keys.begin(), h_res_values.begin());
   thrust::sort(h_pairs, h_pairs + static_cast<std::ptrdiff_t>(h_res_keys.size()));
   return ::cuda::std::make_tuple(h_res_keys, h_res_values);
 }
@@ -134,7 +134,7 @@ int main(int argc, char** argv)
   size_t temp_storage_bytes = 0;
 
   // Specify that we do not require a specific output order and do not require deterministic results
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
   // Prepare CUDA stream
@@ -143,7 +143,7 @@ int main(int argc, char** argv)
   const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
-  auto env = cuda::std::execution::env{stream_ref, requirements};
+  const auto env = cuda::std::execution::env{stream_ref, requirements};
 
   // Query temporary storage requirements
   CubDebugExit(DeviceTopK::MinPairs(

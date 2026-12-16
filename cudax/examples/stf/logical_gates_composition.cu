@@ -72,8 +72,8 @@ int main()
   lY.set_symbol("Y");
   lZ.set_symbol("Z");
 
-  auto lB = AND(ctx, AND(ctx, lX, lY), AND(ctx, lX, lZ));
-  auto lC = AND(ctx, NOT(ctx, AND(ctx, lB, NOT(ctx, lY))), lX);
+  const auto lB = AND(ctx, AND(ctx, lX, lY), AND(ctx, lX, lZ));
+  const auto lC = AND(ctx, NOT(ctx, AND(ctx, lB, NOT(ctx, lY))), lX);
 
   ctx.finalize();
 }

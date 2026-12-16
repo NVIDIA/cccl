@@ -38,7 +38,7 @@ struct iterator_shuffle_copy
   template <typename Iterator, typename ResultIterator>
   void operator()(Iterator first, Iterator last, ResultIterator result, thrust::default_random_engine& g)
   {
-    auto shuffle_iter = thrust::make_shuffle_iterator(static_cast<uint64_t>(last - first), g);
+    const auto shuffle_iter = thrust::make_shuffle_iterator(static_cast<uint64_t>(last - first), g);
     thrust::gather(shuffle_iter, shuffle_iter + (last - first), first, result);
   }
 };
@@ -196,7 +196,7 @@ void test_function_is_bijection_base(size_t m)
   }
   REQUIRE(total_length <= (std::max) (m * 2, size_t(256))); // Check the rounded up size is at most double the input
 
-  auto device_result_it = thrust::make_transform_iterator(thrust::make_counting_iterator(T(0)), device_f);
+  const auto device_result_it = thrust::make_transform_iterator(thrust::make_counting_iterator(T(0)), device_f);
 
   thrust::device_vector<T> unpermuted(total_length, T(0));
 
@@ -391,12 +391,12 @@ TEST_CASE("TestShuffleAndPermutationIterator", "[shuffle]")
 {
   thrust::default_random_engine g(0xD5);
 
-  auto it = thrust::make_shuffle_iterator(32, g);
+  const auto it = thrust::make_shuffle_iterator(32, g);
 
   thrust::device_vector<uint64_t> data(32);
   thrust::sequence(data.begin(), data.end(), 0);
 
-  auto permute_it = thrust::make_permutation_iterator(data.begin(), it);
+  const auto permute_it = thrust::make_permutation_iterator(data.begin(), it);
 
   thrust::device_vector<uint64_t> premute_vec(32);
   thrust::gather(it, it + 32, data.begin(), premute_vec.begin());

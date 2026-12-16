@@ -166,14 +166,14 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
           // CUDA left shift (ptx::shl) returns 0 if the right operand is larger than the number of bits of the type
           // -> the result is 0 if __t == 0
           NV_IF_TARGET(NV_IS_DEVICE, //
-                       (auto __ret = static_cast<_Tp>(::cuda::ptx::shl(_Up{1}, __log2)); // 2^(log2(t))
+                       (const auto __ret = static_cast<_Tp>(::cuda::ptx::shl(_Up{1}, __log2)); // 2^(log2(t))
                         _CCCL_ASSUME(__ret >= __t / 2 && __ret <= __t);
                         return __ret;))
         }
       }
     }
   }
-  auto __ret = static_cast<_Tp>(__t == 0 ? _Up{0} : _Up{1} << __log2);
+  const auto __ret = static_cast<_Tp>(__t == 0 ? _Up{0} : _Up{1} << __log2);
   _CCCL_ASSUME(__ret >= __t / 2 && __ret <= __t);
   return __ret;
 }

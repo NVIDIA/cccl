@@ -17,7 +17,7 @@
 
 using namespace cuda::experimental::stf;
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
   const size_t N = 16;
@@ -30,8 +30,8 @@ int main(int argc, char** argv)
     Y[i] = 2.0;
   }
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
 #ifdef NDEBUG
   int iter_cnt = 1000000;

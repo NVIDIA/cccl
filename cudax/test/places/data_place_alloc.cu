@@ -53,7 +53,7 @@ void test_host_allocation()
   const size_t byte_size = n * sizeof(int);
 
   // Allocate using data_place::host() - stream parameter is ignored for host allocations
-  auto place = data_place::host();
+  const auto place = data_place::host();
   EXPECT(!place.allocation_is_stream_ordered()); // Host allocations are blocking
 
   int* ptr = static_cast<int*>(place.allocate(byte_size));
@@ -86,7 +86,7 @@ void test_device_allocation()
   cuda_try(cudaStreamCreate(&stream));
 
   // Allocate using data_place::device(0)
-  auto place = data_place::device(0);
+  const auto place = data_place::device(0);
   EXPECT(place.allocation_is_stream_ordered()); // Device allocations are stream-ordered
 
   int* d_ptr = static_cast<int*>(place.allocate(byte_size, stream));
@@ -139,7 +139,7 @@ void test_managed_allocation()
   cuda_try(cudaStreamCreate(&stream));
 
   // Allocate using data_place::managed()
-  auto place = data_place::managed();
+  const auto place = data_place::managed();
   EXPECT(!place.allocation_is_stream_ordered()); // Managed allocations are immediate (stream ignored)
 
   int* ptr = static_cast<int*>(place.allocate(byte_size));

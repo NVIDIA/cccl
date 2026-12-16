@@ -113,7 +113,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: basic testing",
 
   CAPTURE(num_items, num_segments, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
 
   if (is_descending)
   {
@@ -172,7 +172,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: empty data",
 
   CAPTURE(num_items, num_segments, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
 
   if (is_descending)
   {
@@ -245,7 +245,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: bit windows",
 
   CAPTURE(num_items, num_segments, begin_bit, end_bit, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets, begin_bit, end_bit);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets, begin_bit, end_bit);
 
   if (is_descending)
   {
@@ -308,7 +308,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: large segments",
 
   CAPTURE(num_items, num_segments, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
 
   if (is_descending)
   {
@@ -368,7 +368,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: DoubleBuffer API",
 
   CAPTURE(num_items, num_segments, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, offsets);
 
   cub::DoubleBuffer<key_t> key_buffer(
     thrust::raw_pointer_cast(in_keys.data()), thrust::raw_pointer_cast(out_keys.data()));
@@ -388,7 +388,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: DoubleBuffer API",
   key_buffer.selector = action.selector();
   action.finalize();
 
-  auto& keys = key_buffer.selector == 0 ? in_keys : out_keys;
+  const auto& keys = key_buffer.selector == 0 ? in_keys : out_keys;
 
   REQUIRE((ref_keys == keys) == true);
 }
@@ -426,8 +426,8 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: unspecified ranges",
     const std::size_t num_empty_segments = num_segments / 16;
     c2h::device_vector<std::size_t> indices(num_empty_segments);
     c2h::gen(C2H_SEED(1), indices, std::size_t{0}, num_segments - 1);
-    auto begin = cuda::constant_iterator(key_t{0});
-    auto end   = begin + num_empty_segments;
+    const auto begin = cuda::constant_iterator(key_t{0});
+    const auto end   = begin + num_empty_segments;
     thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), begin_offsets.begin());
     thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), end_offsets.begin());
   }
@@ -436,7 +436,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: unspecified ranges",
 
   CAPTURE(num_items, num_segments, is_descending);
 
-  auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, begin_offsets, end_offsets);
+  const auto ref_keys = segmented_radix_sort_reference(in_keys, is_descending, begin_offsets, end_offsets);
 
   if (is_descending)
   {
@@ -494,7 +494,7 @@ try
   const segmented_verification_helper<key_t> verification_helper{max_histo_size};
   verification_helper.prepare_input_data(in_keys);
 
-  auto offsets = cuda::transform_iterator(
+  const auto offsets = cuda::transform_iterator(
     cuda::counting_iterator(std::size_t{0}),
     segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
 

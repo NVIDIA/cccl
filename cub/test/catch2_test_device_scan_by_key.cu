@@ -217,7 +217,7 @@ CUB_TEST("Device scan works with all device interfaces", "[by_key][scan][device]
     using op_t = cuda::std::plus<>;
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_values_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_values_it), op_t{});
 
     // Prepare verification data
     c2h::host_vector<output_t> expected_result(num_items);
@@ -364,7 +364,7 @@ CUB_TEST("Device scan works when memory for keys and results alias one another",
     using op_t = cuda::std::plus<>;
 
     // Scan operator
-    auto scan_op = op_t{};
+    const auto scan_op = op_t{};
 
     // Prepare verification data
     c2h::host_vector<output_t> expected_result(num_items);

@@ -155,7 +155,7 @@ C2H_TEST("continues_on can be called with ref scheduler", "[adaptors][continues_
 
 C2H_TEST("continues_on forwards set_error calls", "[adaptors][continues_on]")
 {
-  auto ec = error_code{std::errc::invalid_argument};
+  const auto ec = error_code{std::errc::invalid_argument};
   const error_scheduler<error_code> sched{ec};
   auto snd = ex::continues_on(ex::just(13), sched);
   auto op  = ex::connect(std::move(snd), checked_error_receiver{ec});

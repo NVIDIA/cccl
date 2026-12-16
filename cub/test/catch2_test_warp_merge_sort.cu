@@ -384,8 +384,8 @@ CUB_TEST("Warp sort on keys-only works",
   // Prepare test data
   c2h::device_vector<type> d_in(params::tile_size);
   c2h::device_vector<type> d_out(params::tile_size);
-  auto segment_sizes     = cuda::constant_iterator(params::logical_warp_items);
-  const auto oob_default = cuda::std::numeric_limits<type>::max();
+  const auto segment_sizes = cuda::constant_iterator(params::logical_warp_items);
+  const auto oob_default   = cuda::std::numeric_limits<type>::max();
   c2h::gen(C2H_SEED(10), d_in);
 
   // Run test
@@ -453,8 +453,8 @@ CUB_TEST("Warp sort on keys-value pairs works",
   c2h::device_vector<key_type> d_keys_out(params::tile_size);
   c2h::device_vector<value_type> d_values_in(params::tile_size);
   c2h::device_vector<value_type> d_values_out(params::tile_size);
-  auto segment_sizes     = cuda::constant_iterator(params::logical_warp_items);
-  const auto oob_default = cuda::std::numeric_limits<key_type>::max();
+  const auto segment_sizes = cuda::constant_iterator(params::logical_warp_items);
+  const auto oob_default   = cuda::std::numeric_limits<key_type>::max();
   c2h::gen(C2H_SEED(10), d_keys_in);
 
   // Run test
@@ -464,7 +464,7 @@ CUB_TEST("Warp sort on keys-value pairs works",
   // Prepare verification data
   c2h::host_vector<key_type> h_keys_in_out     = d_keys_in;
   c2h::host_vector<value_type> h_values_in_out = d_values_in;
-  auto cpu_kv_pairs = thrust::make_zip_iterator(h_keys_in_out.begin(), h_values_in_out.begin());
+  const auto cpu_kv_pairs = thrust::make_zip_iterator(h_keys_in_out.begin(), h_values_in_out.begin());
   compute_host_reference(
     cpu_kv_pairs,
     segment_sizes,
@@ -510,7 +510,7 @@ CUB_TEST("Warp sort on key-value pairs of a partial warp-tile works",
   c2h::host_vector<key_type> h_keys_in_out     = d_keys_in;
   c2h::host_vector<value_type> h_values_in_out = d_values_in;
   const c2h::host_vector<int> segment_sizes    = d_segment_sizes;
-  auto cpu_kv_pairs = thrust::make_zip_iterator(h_keys_in_out.begin(), h_values_in_out.begin());
+  const auto cpu_kv_pairs = thrust::make_zip_iterator(h_keys_in_out.begin(), h_values_in_out.begin());
   compute_host_reference(
     cpu_kv_pairs,
     segment_sizes,

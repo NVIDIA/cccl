@@ -291,10 +291,11 @@ void verify_topk_result(
     const int in_offset   = warp_id * num_items;
     const int out_offset  = warp_id * k;
 
-    auto pair_in_begin  = thrust::make_zip_iterator(keys_in.begin() + in_offset, values_in.begin() + in_offset);
-    auto pair_in_end    = pair_in_begin + valid_items;
-    auto pair_out_begin = thrust::make_zip_iterator(keys_out.begin() + out_offset, values_out.begin() + out_offset);
-    auto pair_out_end   = pair_out_begin + warp_k;
+    const auto pair_in_begin = thrust::make_zip_iterator(keys_in.begin() + in_offset, values_in.begin() + in_offset);
+    const auto pair_in_end   = pair_in_begin + valid_items;
+    const auto pair_out_begin =
+      thrust::make_zip_iterator(keys_out.begin() + out_offset, values_out.begin() + out_offset);
+    const auto pair_out_end = pair_out_begin + warp_k;
 
     std::sort(pair_in_begin, pair_in_end);
 

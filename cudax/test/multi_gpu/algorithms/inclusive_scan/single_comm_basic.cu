@@ -147,7 +147,7 @@ MULTI_GPU_TEST("inclusive_scan single-comm, one element per rank", value_types, 
 
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
-  auto comms       = this->communicators();
+  const auto comms = this->communicators();
 
   std::vector<std::vector<T>> inputs_by_rank;
 
@@ -169,7 +169,7 @@ MULTI_GPU_TEST("inclusive_scan single-comm, multiple elements per rank", value_t
 
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
-  auto comms       = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -189,7 +189,7 @@ MULTI_GPU_TEST("inclusive_scan single-comm, some ranks empty", value_types, oper
 
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
-  auto comms       = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -211,7 +211,7 @@ MULTI_GPU_TEST("inclusive_scan single-comm, all ranks empty", value_types, opera
 
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
-  auto comms       = this->communicators();
+  const auto comms = this->communicators();
 
   const std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
 

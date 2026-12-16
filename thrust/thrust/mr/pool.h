@@ -307,7 +307,7 @@ public:
 
             desc.next_cached = oversized_block_descriptor_ptr();
 
-            auto ret = static_cast<char_ptr>(static_cast<void_ptr>(ptr)) - desc.size;
+            const auto ret = static_cast<char_ptr>(static_cast<void_ptr>(ptr)) - desc.size;
 
             if (bytes != desc.size)
             {

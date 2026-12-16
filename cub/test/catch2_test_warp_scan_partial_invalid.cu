@@ -255,7 +255,7 @@ CUB_TEST("Partial warp scan does not apply op to invalid elements and returns va
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode, h_out, params::logical_warp_threads, merge_segments_op{}, valid_items, segment{1, 1});
 
   // From the documentation -
@@ -371,7 +371,7 @@ CUB_TEST("Partial warp scan with initial value does not apply op to invalid elem
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode, h_out, params::logical_warp_threads, merge_segments_op{}, valid_items, initial_value);
 
   REQUIRE(h_out == d_out);

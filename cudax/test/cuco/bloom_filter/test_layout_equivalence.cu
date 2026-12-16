@@ -55,7 +55,7 @@ C2H_TEST("bloom_filter: bitset is invariant under (AddH, AddV) layout permutatio
   using cfg       = c2h::get<0, TestType>;
   using AltPolicy = typename cfg::altpolicy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using Key            = int32_t;
   using default_policy = cuco::bloom_filter_policy<Key>;
@@ -106,7 +106,7 @@ C2H_TEST("bloom_filter: contains results are invariant under (ContainsH, Contain
   using cfg       = c2h::get<0, TestType>;
   using AltPolicy = typename cfg::altpolicy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using Key            = int32_t;
   using default_policy = cuco::bloom_filter_policy<Key>;
@@ -141,7 +141,7 @@ C2H_TEST("bloom_filter: contains results are invariant under (ContainsH, Contain
 C2H_TEST("bloom_filter: bitset is invariant under dynamic vs static block count", "[bloom_filter]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using Key                              = int32_t;
   using Policy                           = cuco::bloom_filter_policy<Key>;
@@ -170,7 +170,7 @@ C2H_TEST("bloom_filter: bitset is invariant under dynamic vs static block count"
 C2H_TEST("bloom_filter: bitset is invariant under ConditionalAdd", "[bloom_filter]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using Key = int32_t;
   // Same layout, ConditionalAdd off vs on. The read-before-atomic skip must yield the same bits.
@@ -214,7 +214,7 @@ C2H_TEST("bloom_filter: bitset is invariant under ConditionalAdd", "[bloom_filte
 C2H_TEST("bloom_filter: contains results are invariant under EarlyExitContains", "[bloom_filter]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using Key = int32_t;
   // ContainsHorizontalLayout > 1 so the compare_patterns early-exit branch is actually used.

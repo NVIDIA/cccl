@@ -219,6 +219,7 @@ allocate_unique(Allocator const& alloc, Args&&... args)
 
   typename traits::allocator_type alloc_T(alloc);
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto hold_deleter = make_tagged_deleter<typename traits::pointer>([&alloc_T](typename traits::pointer p) {
     traits::deallocate(alloc_T, p, 1);
   });
@@ -270,6 +271,7 @@ allocate_unique_n(Allocator const& alloc, Size n, Args&&... args)
 
   typename traits::allocator_type alloc_T(alloc);
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto hold_deleter = make_tagged_deleter<typename traits::pointer>([n, &alloc_T](typename traits::pointer p) {
     traits::deallocate(alloc_T, p, n);
   });

@@ -1198,7 +1198,7 @@ UNITTEST("context from existing contexts")
 
 UNITTEST("context to make generic code")
 {
-  auto f = [](context ctx) {
+  const auto f = [](context ctx) {
     ctx.fence();
   };
 
@@ -1419,7 +1419,7 @@ _CCCL_HOST_API inline void unit_test_context_launch()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(spec, lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1453,7 +1453,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_spec_noplace()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(::cuda::experimental::stf::par(), lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }
@@ -1480,7 +1480,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_generic()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : ::cuda::experimental::stf::shape(A))
+    for (const auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
@@ -1490,7 +1490,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_generic()
   // This will not compile because launch implementation will try to generate a CUDA kernel from that non device
   // lambda
   ctx.launch(where2, lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * A(i);
     }
@@ -1522,7 +1522,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : ::cuda::experimental::stf::shape(A))
+    for (const auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
@@ -1530,7 +1530,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_exec_places()
 
   ctx.launch(::cuda::experimental::stf::exec_place::current_device(), lA.rw())
       ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
             {
               A(i) = 2 * A(i);
             }
@@ -1564,7 +1564,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_sync()
 
   auto spec = ::cuda::experimental::stf::con<1024>();
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : ::cuda::experimental::stf::shape(A))
+    for (const auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
@@ -1572,7 +1572,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_sync()
 
   ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
       ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
             {
               A(i) = 2 * A(i);
             }
@@ -1608,7 +1608,7 @@ _CCCL_HOST_API inline void unit_test_context_repeat()
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
 
   ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-    for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = i;
     }
@@ -1617,7 +1617,7 @@ _CCCL_HOST_API inline void unit_test_context_repeat()
   // Repeat K times : A(i) = 2 * A(i)
   ctx.repeat(K)->*[&](context repeat_ctx, size_t) {
     repeat_ctx.launch(lA.rw())->*[] _CCCL_DEVICE(auto th, slice<size_t> sA) {
-      for (auto i : th.apply_partition(::cuda::experimental::stf::shape(sA)))
+      for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(sA)))
       {
         sA(i) = 2 * sA(i);
       }
@@ -1653,7 +1653,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_implicit_widths(spec_t spec)
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
 
   ctx.host_launch(lA.write())->*[](slice<size_t> A) {
-    for (auto i : ::cuda::experimental::stf::shape(A))
+    for (const auto i : ::cuda::experimental::stf::shape(A))
     {
       A(i) = 2 * i;
     }
@@ -1661,7 +1661,7 @@ _CCCL_HOST_API inline void unit_test_context_launch_implicit_widths(spec_t spec)
 
   ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.rw())
       ->*[] _CCCL_DEVICE(auto th, slice<size_t> A) {
-            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
+            for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A)))
             {
               A(i) = 2 * A(i);
             }
@@ -1687,12 +1687,12 @@ UNITTEST("context logical_data")
 {
   context ctx;
   // shape of 32 double
-  auto lA = ctx.logical_data<double>(32);
-  auto lB = ctx.logical_data<double>(32, 128);
+  const auto lA = ctx.logical_data<double>(32);
+  const auto lB = ctx.logical_data<double>(32, 128);
   int array[128];
-  auto lC = ctx.logical_data(array);
+  const auto lC = ctx.logical_data(array);
   int array2[128];
-  auto lD = ctx.logical_data(&array2[0], 128);
+  const auto lD = ctx.logical_data(&array2[0], 128);
   ctx.finalize();
 };
 
@@ -1702,7 +1702,7 @@ UNITTEST("context task")
   context ctx;
   int a = 42;
 
-  auto la = ctx.logical_data(&a, 1);
+  const auto la = ctx.logical_data(&a, 1);
 
   auto lb = ctx.logical_data(la.shape());
 
@@ -1732,7 +1732,7 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
   ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
       ->*[]
     _CCCL_DEVICE(auto th, slice<size_t> A) {
-      for (auto i :
+      for (const auto i :
            th.apply_partition(::cuda::experimental::stf::shape(A), ::std::tuple<blocked_partition, cyclic_partition>()))
       {
         A(i) = 2 * i + 7;
@@ -1751,13 +1751,14 @@ _CCCL_HOST_API inline void unit_test_recursive_apply()
 
   auto spec3 = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<8>(::cuda::experimental::stf::par<16>()));
   ctx.launch(spec3, ::cuda::experimental::stf::exec_place::current_device(), lB.write())
-      ->*[] _CCCL_DEVICE(auto th, slice<size_t> B) {
-            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(B),
+      ->*[]
+    _CCCL_DEVICE(auto th, slice<size_t> B) {
+      for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(B),
                                              ::std::tuple<blocked_partition, blocked_partition, cyclic_partition>()))
-            {
-              B(i) = 2 * i + 7;
-            }
-          };
+      {
+        B(i) = 2 * i + 7;
+      }
+    };
 
   ctx.host_launch(lB.read())->*[](auto B) {
     for (size_t i = 0; i < 1280; i++)
@@ -1777,7 +1778,7 @@ UNITTEST("logical data slice const")
   context ctx;
   double A[128];
   slice<const double> cA = ::cuda::experimental::stf::make_slice((const double*) &A[0], 128);
-  auto lA                = ctx.logical_data(cA);
+  const auto lA          = ctx.logical_data(cA);
   ctx.task(lA.read())->*[](cudaStream_t, auto sA) {
     static_assert(::cuda::std::is_same_v<decltype(sA), slice<const double>>);
   };
@@ -1804,7 +1805,7 @@ _CCCL_HOST_API inline void unit_test_partitioner_product()
 
   ctx.launch(spec, ::cuda::experimental::stf::exec_place::current_device(), lA.write())
       ->*[=] _CCCL_DEVICE(auto th, slice<size_t> A) {
-            for (auto i : th.apply_partition(::cuda::experimental::stf::shape(A), p))
+            for (const auto i : th.apply_partition(::cuda::experimental::stf::shape(A), p))
             {
               A(i) = 2 * i + 7;
             }
@@ -1827,6 +1828,7 @@ UNITTEST("unit_test_partitioner_product")
 
 UNITTEST("make_tuple_indexwise")
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto t1 = ::cuda::experimental::stf::make_tuple_indexwise<3>([&](auto i) {
     if constexpr (i == 2)
     {
@@ -1840,6 +1842,7 @@ UNITTEST("make_tuple_indexwise")
   static_assert(::cuda::std::is_same_v<decltype(t1), ::std::tuple<int, int>>);
   EXPECT(t1 == ::std::tuple(0, 1));
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto t2 = ::cuda::experimental::stf::make_tuple_indexwise<3>([&](auto i) {
     if constexpr (i == 1)
     {
@@ -1912,9 +1915,9 @@ UNITTEST("token elision")
 
   int buf[1024];
 
-  auto lA = ctx.token();
-  auto lB = ctx.token();
-  auto lC = ctx.logical_data(buf);
+  const auto lA = ctx.token();
+  const auto lB = ctx.token();
+  auto lC       = ctx.logical_data(buf);
 
   // with all arguments
   ctx.task(lA.read(), lB.read(), lC.write())->*[](cudaStream_t, slice<int>) {};

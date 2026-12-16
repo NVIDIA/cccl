@@ -34,8 +34,8 @@ int main()
 
   auto frozen_buffer = ctx.freeze(buffer);
 
-  auto h_buf = frozen_buffer.get(data_place::host()).first;
-  auto d_buf = frozen_buffer.get(data_place::current_device()).first;
+  const auto h_buf = frozen_buffer.get(data_place::host()).first;
+  const auto d_buf = frozen_buffer.get(data_place::current_device()).first;
 
   cuda_safe_call(cudaStreamSynchronize(ctx.fence()));
 

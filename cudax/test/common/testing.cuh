@@ -54,8 +54,8 @@ inline int count_driver_stack()
 {
   if (cuda::__driver::__ctxGetCurrent() != nullptr)
   {
-    auto ctx    = cuda::__driver::__ctxPop();
-    auto result = 1 + count_driver_stack();
+    auto ctx          = cuda::__driver::__ctxPop();
+    const auto result = 1 + count_driver_stack();
     cuda::__driver::__ctxPush(ctx);
     return result;
   }

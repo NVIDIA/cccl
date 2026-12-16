@@ -126,14 +126,14 @@ void test_context_resources()
   // Add stream-dependent resources
   for (int i = 0; i < num_stream_resources; ++i)
   {
-    auto resource = ::std::make_shared<test_stream_resource>();
+    const auto resource = ::std::make_shared<test_stream_resource>();
     ctx.add_resource(resource);
   }
 
   // Add callback resources
   for (int i = 0; i < num_callback_resources; ++i)
   {
-    auto resource = ::std::make_shared<test_callback_resource>();
+    const auto resource = ::std::make_shared<test_callback_resource>();
     ctx.add_resource(resource);
   }
 

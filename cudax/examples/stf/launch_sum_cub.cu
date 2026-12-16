@@ -45,18 +45,18 @@ int main()
     ref_sum += X[ind];
   }
 
-  auto lX   = ctx.logical_data(X.data(), N);
-  auto lsum = ctx.logical_data(&sum, 1);
+  const auto lX = ctx.logical_data(X.data(), N);
+  auto lsum     = ctx.logical_data(&sum, 1);
 
-  auto number_devices = 2;
-  auto where          = exec_place::repeat(exec_place::device(0), number_devices);
+  const auto number_devices = 2;
+  const auto where          = exec_place::repeat(exec_place::device(0), number_devices);
 
   auto spec = par<32>(con<128>());
 
   ctx.launch(spec, where, lX.read(), lsum.rw())->*[] _CCCL_DEVICE(auto th, auto x, auto sum) {
     // Each thread computes the sum of elements assigned to it
     double local_sum = 0.0;
-    for (auto ind : th.apply_partition(shape(x)))
+    for (const auto ind : th.apply_partition(shape(x)))
     {
       local_sum += x(ind);
     }

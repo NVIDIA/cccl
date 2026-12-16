@@ -222,7 +222,7 @@ CUB_TEST("DeviceSetOps pairs use environment", "[set_ops][device]", CUB_SMALL, k
       vals_out.begin(),
       num.begin()));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
   op::wrapper(
     keys1.begin(),
     values1.begin(),
@@ -274,7 +274,7 @@ CUB_TEST("DeviceSetOps pairs use custom stream", "[set_ops][device]", CUB_SMALL,
   auto d_temp        = c2h::device_vector<std::uint8_t>(expected_bytes_allocated, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto run_set_op = [&](const auto& env) {
+  const auto run_set_op = [&](const auto& env) {
     size_t num_bytes = 0;
     REQUIRE(
       cudaSuccess
@@ -346,7 +346,7 @@ CUB_TEST("DeviceSetOps pairs can be tuned", "[set_ops][device]", CUB_SMALL, key_
   auto d_block_size = c2h::device_vector<unsigned int>(1, 0u);
 
   const block_size_extracting_op<::cuda::std::less<>> block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = ::cuda::execution::tune(set_ops_tuning<target_block_size>{});
+  const auto env = ::cuda::execution::tune(set_ops_tuning<target_block_size>{});
 
   REQUIRE(
     cudaSuccess
@@ -416,7 +416,7 @@ CUB_TEST("DeviceSetOps pairs tuning can be modified", "[set_ops][device]", CUB_S
     d_block_size[0] = 0u;
   }
 
-  auto env = ::cuda::execution::tune(set_ops_tuning_transform<target_block_size>{});
+  const auto env = ::cuda::execution::tune(set_ops_tuning_transform<target_block_size>{});
 
   REQUIRE(
     cudaSuccess

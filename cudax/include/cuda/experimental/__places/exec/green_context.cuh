@@ -338,13 +338,13 @@ UNITTEST("green context exec_place equality")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create exec_places from different green contexts (default: use_green_ctx_data_place=false)
-  auto p0a = exec_place::green_ctx(gc0_view);
-  auto p0b = exec_place::green_ctx(gc0_view); // same green context as p0a
-  auto p1  = exec_place::green_ctx(gc1_view); // different green context
+  const auto p0a = exec_place::green_ctx(gc0_view);
+  const auto p0b = exec_place::green_ctx(gc0_view); // same green context as p0a
+  const auto p1  = exec_place::green_ctx(gc1_view); // different green context
 
   // Same green context should be equal
   EXPECT(p0a == p0b);
@@ -355,7 +355,7 @@ UNITTEST("green context exec_place equality")
   EXPECT(!(p0a == p1));
 
   // Green context exec_place should not be equal to regular device exec_place
-  auto dev0 = exec_place::device(0);
+  const auto dev0 = exec_place::device(0);
   EXPECT(p0a != dev0);
   EXPECT(!(p0a == dev0));
 };
@@ -369,13 +369,13 @@ UNITTEST("green_ctx place equals the cuda_context place wrapping the same partit
     return;
   }
 
-  auto view = gc_helper.get_view(0);
+  const auto view = gc_helper.get_view(0);
 
   // Identity is keyed on the converted CUcontext, which is a stable accessor
   // (cuCtxFromGreenCtx returns the same handle on every call), so both
   // construction routes must yield equal places.
-  auto p_green = exec_place::green_ctx(view);
-  auto p_ctx =
+  const auto p_green = exec_place::green_ctx(view);
+  const auto p_ctx =
     exec_place::cuda_context(::cuda::experimental::places::cuda_try<cuCtxFromGreenCtx>(view.g_ctx), view.devid);
 
   EXPECT(p_green == p_ctx);
@@ -391,13 +391,13 @@ UNITTEST("green context data_place equality")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create green context data places
-  auto dp0a = data_place::green_ctx(gc0_view);
-  auto dp0b = data_place::green_ctx(gc0_view);
-  auto dp1  = data_place::green_ctx(gc1_view);
+  const auto dp0a = data_place::green_ctx(gc0_view);
+  const auto dp0b = data_place::green_ctx(gc0_view);
+  const auto dp1  = data_place::green_ctx(gc1_view);
 
   // Same green context data place should be equal
   EXPECT(dp0a == dp0b);
@@ -408,7 +408,7 @@ UNITTEST("green context data_place equality")
   EXPECT(!(dp0a == dp1));
 
   // Green context data place should not be equal to regular device data place
-  auto dev0 = data_place::device(0);
+  const auto dev0 = data_place::device(0);
   EXPECT(dp0a != dev0);
   EXPECT(!(dp0a == dev0));
 
@@ -430,11 +430,11 @@ UNITTEST("green context data_place to_string distinguishes contexts on the same 
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
-  auto dp0 = data_place::green_ctx(gc0_view);
-  auto dp1 = data_place::green_ctx(gc1_view);
+  const auto dp0 = data_place::green_ctx(gc0_view);
+  const auto dp1 = data_place::green_ctx(gc1_view);
 
   const ::std::string s0 = dp0.to_string();
   const ::std::string s1 = dp1.to_string();
@@ -449,7 +449,7 @@ UNITTEST("green context data_place to_string distinguishes contexts on the same 
   EXPECT(s0 != s1);
 
   // A fresh place for the same green context yields the same name.
-  auto dp0_copy = data_place::green_ctx(gc0_view);
+  const auto dp0_copy = data_place::green_ctx(gc0_view);
   EXPECT(dp0.to_string() == dp0_copy.to_string());
 };
 
@@ -462,13 +462,13 @@ UNITTEST("green context exec_place equality with green_ctx_data_place flag")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create exec_places with use_green_ctx_data_place=true
-  auto p0a = exec_place::green_ctx(gc0_view, true);
-  auto p0b = exec_place::green_ctx(gc0_view, true);
-  auto p1  = exec_place::green_ctx(gc1_view, true);
+  const auto p0a = exec_place::green_ctx(gc0_view, true);
+  const auto p0b = exec_place::green_ctx(gc0_view, true);
+  const auto p1  = exec_place::green_ctx(gc1_view, true);
 
   // Same green context should be equal
   EXPECT(p0a == p0b);
@@ -490,12 +490,12 @@ UNITTEST("green context exec_place and data_place with different data place mode
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create exec_places for same green context with different use_green_ctx_data_place settings
-  auto ep0_device_affine = exec_place::green_ctx(gc0_view, false); // affine = device data place
-  auto ep0_green_affine  = exec_place::green_ctx(gc0_view, true); // affine = green ctx data place
+  const auto ep0_device_affine = exec_place::green_ctx(gc0_view, false); // affine = device data place
+  const auto ep0_green_affine  = exec_place::green_ctx(gc0_view, true); // affine = green ctx data place
 
   // Same green context exec_places should be equal regardless of data place mode
   // (exec_place identity is about the green context, not the affine data place)
@@ -507,8 +507,8 @@ UNITTEST("green context exec_place and data_place with different data place mode
   EXPECT(!ep0_green_affine.affine_data_place().is_device());
 
   // Different green contexts should NOT be equal, regardless of data place mode
-  auto ep1_device_affine = exec_place::green_ctx(gc1_view, false);
-  auto ep1_green_affine  = exec_place::green_ctx(gc1_view, true);
+  const auto ep1_device_affine = exec_place::green_ctx(gc1_view, false);
+  const auto ep1_green_affine  = exec_place::green_ctx(gc1_view, true);
 
   EXPECT(ep0_device_affine != ep1_device_affine);
   EXPECT(ep0_device_affine != ep1_green_affine);
@@ -516,8 +516,8 @@ UNITTEST("green context exec_place and data_place with different data place mode
   EXPECT(ep0_green_affine != ep1_green_affine);
 
   // Test green context data places directly
-  auto dp0 = data_place::green_ctx(gc0_view);
-  auto dp1 = data_place::green_ctx(gc1_view);
+  const auto dp0 = data_place::green_ctx(gc0_view);
+  const auto dp1 = data_place::green_ctx(gc1_view);
 
   // Different green context data places should NOT be equal
   EXPECT(dp0 != dp1);
@@ -538,13 +538,13 @@ UNITTEST("green context data_place as unordered_map key")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create green context-specific data places (the kind used when
   // use_green_ctx_data_place = true). These are distinct from data_place::device(0).
-  auto dp0 = data_place::green_ctx(gc0_view);
-  auto dp1 = data_place::green_ctx(gc1_view);
+  const auto dp0 = data_place::green_ctx(gc0_view);
+  const auto dp1 = data_place::green_ctx(gc1_view);
 
   // Different green contexts on the same device must be distinguished as different keys.
   EXPECT(dp0 != dp1);
@@ -564,7 +564,7 @@ UNITTEST("green context data_place as unordered_map key")
   EXPECT(map.size() == 2);
 
   // Verify that a new data_place for the same green context finds the same entry
-  auto dp0_copy = data_place::green_ctx(gc0_view);
+  const auto dp0_copy = data_place::green_ctx(gc0_view);
   EXPECT(map[dp0_copy] == 100);
 
   // Mix with regular device data place
@@ -585,13 +585,13 @@ UNITTEST("green context exec_place as unordered_map key")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
   // Create exec_places without use_green_ctx_data_place flag (default).
   // Their affine data_place is data_place::device(0), not a green context-specific one.
-  auto ep0 = exec_place::green_ctx(gc0_view);
-  auto ep1 = exec_place::green_ctx(gc1_view);
+  const auto ep0 = exec_place::green_ctx(gc0_view);
+  const auto ep1 = exec_place::green_ctx(gc1_view);
 
   // Both share the same affine data_place (the device), but they must still be
   // distinguished as different exec_place keys in the map.
@@ -612,7 +612,7 @@ UNITTEST("green context exec_place as unordered_map key")
   EXPECT(map.size() == 2);
 
   // Verify that a new exec_place for the same green context finds the same entry
-  auto ep0_copy = exec_place::green_ctx(gc0_view);
+  const auto ep0_copy = exec_place::green_ctx(gc0_view);
   EXPECT(map[ep0_copy] == 100);
 
   // Mix with regular device exec place - should be a different key
@@ -633,11 +633,11 @@ UNITTEST("green context data_place as std::map key")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
-  auto dp0 = data_place::green_ctx(gc0_view);
-  auto dp1 = data_place::green_ctx(gc1_view);
+  const auto dp0 = data_place::green_ctx(gc0_view);
+  const auto dp1 = data_place::green_ctx(gc1_view);
 
   // Different green contexts must be distinguished
   EXPECT(dp0 != dp1);
@@ -654,7 +654,7 @@ UNITTEST("green context data_place as std::map key")
   EXPECT(map.size() == 2);
 
   // Verify that a new data_place for the same green context finds the same entry
-  auto dp0_copy = data_place::green_ctx(gc0_view);
+  const auto dp0_copy = data_place::green_ctx(gc0_view);
   EXPECT(map[dp0_copy] == 100);
 
   // Mix with regular device data place
@@ -673,11 +673,11 @@ UNITTEST("green context exec_place as std::map key")
     return;
   }
 
-  auto gc0_view = gc_helper.get_view(0);
-  auto gc1_view = gc_helper.get_view(1);
+  const auto gc0_view = gc_helper.get_view(0);
+  const auto gc1_view = gc_helper.get_view(1);
 
-  auto ep0 = exec_place::green_ctx(gc0_view);
-  auto ep1 = exec_place::green_ctx(gc1_view);
+  const auto ep0 = exec_place::green_ctx(gc0_view);
+  const auto ep1 = exec_place::green_ctx(gc1_view);
 
   // Both share the same affine data_place but must be distinguished
   EXPECT(ep0.affine_data_place() == ep1.affine_data_place());
@@ -695,7 +695,7 @@ UNITTEST("green context exec_place as std::map key")
   EXPECT(map.size() == 2);
 
   // Verify that a new exec_place for the same green context finds the same entry
-  auto ep0_copy = exec_place::green_ctx(gc0_view);
+  const auto ep0_copy = exec_place::green_ctx(gc0_view);
   EXPECT(map[ep0_copy] == 100);
 
   // Mix with regular device exec place

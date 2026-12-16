@@ -257,7 +257,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeys uses environment", "[segmented_sort][key
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys(thrust::raw_pointer_cast(keys_in.data()),
             thrust::raw_pointer_cast(keys_out.data()),
@@ -290,7 +290,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeysDescending uses environment", "[segmented
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -324,7 +324,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeys uses environment", "[segmented_sor
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   stable_sort_keys(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -358,7 +358,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending uses environment", "[seg
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   stable_sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -393,7 +393,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeys DoubleBuffer uses environment", "[segmen
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys(d_keys,
             static_cast<int>(keys_buf0.size()),
@@ -429,7 +429,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeysDescending DoubleBuffer uses environment"
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys_descending(
     d_keys,
@@ -466,7 +466,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeys DoubleBuffer uses environment",
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   stable_sort_keys(
     d_keys,
@@ -503,7 +503,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending DoubleBuffer uses enviro
       thrust::raw_pointer_cast(offsets.data()),
       thrust::raw_pointer_cast(offsets.data()) + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   stable_sort_keys_descending(
     d_keys,
@@ -623,7 +623,7 @@ void test_two_phase_with_custom_streams()
       cub::DoubleBuffer<int> d_keys(
         thrust::raw_pointer_cast(keys_buf0.data()), thrust::raw_pointer_cast(keys_buf1.data()));
       run_two_phase<Api>(env, d_keys, num_items, 2, d_offsets, d_offsets + 1);
-      auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+      const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
       REQUIRE(keys == expected);
     });
   }
@@ -671,7 +671,7 @@ void check_legacy_null_stream(StreamT stream)
     cub::DoubleBuffer<int> d_keys(
       thrust::raw_pointer_cast(keys_buf0.data()), thrust::raw_pointer_cast(keys_buf1.data()));
     run_two_phase<Api>(stream, d_keys, num_items, 2, d_offsets, d_offsets + 1);
-    auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+    const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
     REQUIRE(keys == expected);
   }
 #endif // TEST_LAUNCH == 0
@@ -751,7 +751,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeys can be tuned", "[segmented_sort][keys][d
 
   const block_size_extracting_constant_iterator end_offsets(7, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
 
   sort_keys(thrust::raw_pointer_cast(keys_in.data()),
             thrust::raw_pointer_cast(keys_out.data()),
@@ -777,7 +777,7 @@ CUB_TEST(
 
   const block_size_extracting_constant_iterator end_offsets(7, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
 
   sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -803,7 +803,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeys can be tuned", "[segmented_sort][k
 
   const block_size_extracting_constant_iterator end_offsets(7, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
 
   stable_sort_keys(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -885,7 +885,7 @@ CUB_TEST("DeviceSegmentedSort keys two-phase overloads can be tuned",
     cub::DoubleBuffer<int> d_keys(
       thrust::raw_pointer_cast(keys_buf0.data()), thrust::raw_pointer_cast(keys_buf1.data()));
     run_two_phase<api_t>(env, d_keys, 7, 1, d_begin_offsets, end_offsets);
-    auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
+    const auto& keys = d_keys.selector == 0 ? keys_buf0 : keys_buf1;
     REQUIRE(keys == expected);
   }
 
@@ -928,7 +928,7 @@ CUB_TEST("DeviceSegmentedSort::SortKeys tuning can be modified", "[segmented_sor
     d_block_size[0] = 0u;
   }
 
-  auto env = cuda::execution::tune(segmented_sort_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_sort_tuning_transform<target_block_size>{});
 
   sort_keys(thrust::raw_pointer_cast(keys_in.data()),
             thrust::raw_pointer_cast(keys_out.data()),

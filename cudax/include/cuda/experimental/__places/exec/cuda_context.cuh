@@ -119,8 +119,8 @@ public:
   {
     _CCCL_ASSERT(idx == 0, "Index out of bounds for cuda_ctx exec_place");
 
-    auto prev_impl      = ::std::static_pointer_cast<exec_place_cuda_ctx_impl>(prev.get_impl());
-    CUcontext saved_ctx = prev_impl->driver_context_;
+    const auto prev_impl = ::std::static_pointer_cast<exec_place_cuda_ctx_impl>(prev.get_impl());
+    CUcontext saved_ctx  = prev_impl->driver_context_;
 
     ::cuda::experimental::places::cuda_try<cuCtxSetCurrent>(saved_ctx);
   }
@@ -234,15 +234,15 @@ UNITTEST("cuda_context exec_place equality")
 {
   const primary_ctx_guard guard;
 
-  auto p0a = exec_place::cuda_context(guard.ctx, 0);
-  auto p0b = exec_place::cuda_context(guard.ctx, 0);
+  const auto p0a = exec_place::cuda_context(guard.ctx, 0);
+  const auto p0b = exec_place::cuda_context(guard.ctx, 0);
 
   // Same context should be equal
   EXPECT(p0a == p0b);
   EXPECT(!(p0a != p0b));
 
   // A cuda_context place is not a regular device place
-  auto dev0 = exec_place::device(0);
+  const auto dev0 = exec_place::device(0);
   EXPECT(p0a != dev0);
   EXPECT(!(p0a == dev0));
 };
@@ -252,7 +252,7 @@ UNITTEST("cuda_context exec_place derives the device ordinal")
   const primary_ctx_guard guard;
 
   // devid intentionally omitted: derived from the context via cuCtxGetDevice
-  auto p = exec_place::cuda_context(guard.ctx);
+  const auto p = exec_place::cuda_context(guard.ctx);
   EXPECT(p.is_device());
   EXPECT(p.affine_data_place() == data_place::device(0));
   EXPECT(p == exec_place::cuda_context(guard.ctx, 0));
@@ -263,7 +263,7 @@ UNITTEST("cuda_context exec_place rejects a null context")
   bool thrown = false;
   try
   {
-    auto p = exec_place::cuda_context(nullptr, 0);
+    const auto p = exec_place::cuda_context(nullptr, 0);
   }
   catch (const ::std::invalid_argument&)
   {
@@ -279,7 +279,7 @@ UNITTEST("cuda_context exec_place rejects a mismatched device ordinal")
   bool thrown = false;
   try
   {
-    auto p = exec_place::cuda_context(guard.ctx, 1);
+    const auto p = exec_place::cuda_context(guard.ctx, 1);
   }
   catch (const ::std::invalid_argument&)
   {
@@ -292,7 +292,7 @@ UNITTEST("cuda_context exec_place activate/deactivate round trip")
 {
   const primary_ctx_guard guard;
 
-  auto p = exec_place::cuda_context(guard.ctx, 0);
+  const auto p = exec_place::cuda_context(guard.ctx, 0);
 
   CUcontext before = ::cuda::experimental::places::cuda_try<cuCtxGetCurrent>();
   {

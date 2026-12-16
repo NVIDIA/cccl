@@ -365,8 +365,8 @@ auto BitwiseEqualsRange(const Range& range) -> CustomEqualsRangeMatcher<Range, b
 
 #define REQUIRE_BITWISE_EQ(ref, out)                        \
   {                                                         \
-    auto vec_ref = detail::to_vec(ref);                     \
-    auto vec_out = detail::to_vec(out);                     \
+    auto vec_ref       = detail::to_vec(ref);               \
+    const auto vec_out = detail::to_vec(out);               \
     REQUIRE_THAT(vec_ref, detail::NaNEqualsRange(vec_out)); \
   }
 

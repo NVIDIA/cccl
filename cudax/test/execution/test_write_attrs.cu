@@ -24,7 +24,7 @@ struct my_domain
 C2H_TEST("basic test of write_attrs", "[write_attrs]")
 {
   auto sndr = cudax_async::just(42) | cudax_async::write_attrs(cudax_async::prop{cudax_async::get_domain, my_domain{}});
-  [[maybe_unused]] auto domain = cudax_async::get_domain(cudax_async::get_env(sndr));
+  [[maybe_unused]] auto domain = cudax_async::get_domain(cudax_async::get_env(sndr)); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(std::is_same_v<decltype(domain), my_domain>);
 
   // Check that the sender can be connected and started

@@ -922,7 +922,7 @@ public:
   _CCCL_HOST_API cudaGraphExec_t exec() const
   {
     _CCCL_VERIFY(!token_.expired(), "launchable_graph_handle::exec() called after pop_epilogue()");
-    auto shared_exec = ctx_.prepare_handle_for_exec(node_offset_);
+    const auto shared_exec = ctx_.prepare_handle_for_exec(node_offset_);
     _CCCL_ASSERT(shared_exec, "invalid executable graph");
     return *shared_exec;
   }
@@ -1013,7 +1013,7 @@ private:
 
 _CCCL_HOST_API inline launchable_graph_handle stackable_ctx::pop_prologue()
 {
-  auto r = pimpl->pop_prologue_impl();
+  const auto r = pimpl->pop_prologue_impl();
 
   launchable_graph_handle h;
   h.token_          = r.token;
@@ -1531,8 +1531,8 @@ public:
     ::cuda::std::source_location loc  = ::cuda::std::source_location::current())
       : ctx_(ctx)
   {
-    auto counter_shape = shape_of<scalar_view<size_t>>();
-    counter_           = ctx_.logical_data(counter_shape);
+    const auto counter_shape = shape_of<scalar_view<size_t>>();
+    counter_                 = ctx_.logical_data(counter_shape);
 
     init_counter_value(ctx_, counter_, count);
 
@@ -1618,7 +1618,7 @@ UNITTEST("graph_scope basic RAII")
 
   // Test basic RAII behavior - scope automatically calls push/pop
   {
-    auto scope = ctx.graph_scope(); // push() called here
+    const auto scope = ctx.graph_scope(); // push() called here
     lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 42);
@@ -1687,7 +1687,7 @@ UNITTEST("graph_scope multiple sequential scopes")
 
   // Test multiple sequential scopes
   {
-    auto scope1 = ctx.graph_scope();
+    const auto scope1 = ctx.graph_scope();
     lA.push(access_mode::write, ::cuda::experimental::stf::data_place::current_device());
     ctx.task(lA.write())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_set<<<1, 1, 0, stream>>>(a.data_handle(), 100);
@@ -1695,14 +1695,14 @@ UNITTEST("graph_scope multiple sequential scopes")
   } // pop() for scope1
 
   {
-    auto scope2 = ctx.graph_scope();
+    const auto scope2 = ctx.graph_scope();
     ctx.task(lA.rw())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_add<<<1, 1, 0, stream>>>(a.data_handle(), 23);
     };
   } // pop() for scope2
 
   {
-    auto scope3 = ctx.graph_scope();
+    const auto scope3 = ctx.graph_scope();
     ctx.task(lA.read())->*[](cudaStream_t stream, auto a) {
       ::cuda::experimental::stf::reserved::kernel_check_value<<<1, 1, 0, stream>>>(a.data_handle(), 123);
     };
@@ -1721,7 +1721,7 @@ _CCCL_HOST_API inline void test_graph_scope_with_tmp()
   };
 
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     // Create temporary data in nested context
     auto temp = ctx.logical_data(shape_of<slice<int>>(1024));
@@ -1763,7 +1763,7 @@ _CCCL_HOST_API inline void test_graph_scope()
   // Test iterative pattern: {tmp = a, a++; tmp*=2; a+=tmp} using graph_scope RAII
   for (size_t iter = 0; iter < 3; iter++) // Use fewer iterations for faster testing
   {
-    auto graph = ctx.graph_scope(); // RAII: automatic push/pop
+    const auto graph = ctx.graph_scope(); // RAII: automatic push/pop
 
     auto tmp = ctx.logical_data(lA.shape()).set_symbol("tmp");
 
@@ -1897,7 +1897,7 @@ _CCCL_HOST_API inline void test_pop_prologue_manual_exec_launch()
     a(i) += 1;
   };
 
-  auto handle = ctx.pop_prologue();
+  const auto handle = ctx.pop_prologue();
 
   // Manual launches only: never call handle.launch(). exec() must be the
   // one to lazily sync the support stream behind the freeze events.
@@ -1945,7 +1945,7 @@ _CCCL_HOST_API inline void test_pop_prologue_zero_launches()
   // Prologue then epilogue without a single launch() call: the graph is
   // instantiated, prereqs are synced, resources are released, and data is
   // unfrozen. Device memory is unchanged since no launch ran.
-  auto handle = ctx.pop_prologue();
+  const auto handle = ctx.pop_prologue();
   (void) handle;
   ctx.pop_epilogue();
 
@@ -1998,7 +1998,7 @@ _CCCL_HOST_API inline void test_pop_prologue_handle_invalidation()
 
   // Copy of the handle must share the same weak_ptr and therefore the same
   // invalidation.
-  auto copy = handle;
+  const auto copy = handle;
   _CCCL_ASSERT(!copy.valid(), "copied handle must also be invalid after pop_epilogue");
 
   ctx.finalize();
@@ -2037,7 +2037,7 @@ _CCCL_HOST_API inline void test_pop_prologue_graph_child_embed()
     a(i) += 1;
   };
 
-  auto handle = ctx.pop_prologue();
+  const auto handle = ctx.pop_prologue();
 
   // graph() returns the finalized cudaGraph_t without instantiating an exec
   // graph, and performs the lazy dep-A sync on handle.stream().
@@ -2264,7 +2264,7 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_stored_in_container()
   // handle in a std::vector that outlives the lambda scope - simulates the
   // "factory returns a shared graph to caller" pattern.
   ::std::vector<stackable_ctx::launchable_graph> cache;
-  auto build_one = [&] {
+  const auto build_one = [&] {
     ctx.push();
     lA.push(access_mode::rw, ::cuda::experimental::stf::data_place::current_device());
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
@@ -2319,8 +2319,8 @@ _CCCL_HOST_API inline void test_pop_prologue_shared_manual_epilogue_meh()
     a(i) += 1;
   };
 
-  auto g1 = ctx.pop_prologue_shared();
-  auto g2 = g1;
+  auto g1       = ctx.pop_prologue_shared();
+  const auto g2 = g1;
   g1.launch();
 
   ctx.pop_epilogue();
@@ -2353,7 +2353,7 @@ _CCCL_HOST_API inline void test_pop_prologue_with_while_graph_scope_meh()
 
   ctx.push();
   {
-    auto rg = ctx.repeat_graph_scope(inner_iters);
+    const auto rg = ctx.repeat_graph_scope(inner_iters);
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 1;
     };

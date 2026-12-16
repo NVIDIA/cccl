@@ -33,7 +33,7 @@ int main()
 
     auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
     ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-      for (auto i : t.apply_partition(shape(A)))
+      for (const auto i : t.apply_partition(shape(A)))
       {
         A(i) = 2 * i;
       }
@@ -42,7 +42,7 @@ int main()
 
     // Query statistics about the graph context : the first iteration needs to
     // instantiate the graph, then we will reuse graphs saved in the handle.
-    auto* st = ctx.graph_get_cache_stat();
+    const auto* st = ctx.graph_get_cache_stat();
 
     // For the first iteration, or non multiple of 3 we have to instantiate, otherwise we should have a cache hit
     if (i == 0 || (i % 3) != 0)

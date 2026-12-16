@@ -113,7 +113,7 @@ CUB_TEST("DeviceTransform::Transform tunable narrower store_vec_size", "[device]
   c2h::gen(C2H_SEED(1), in);
 
   c2h::device_vector<out_t> result(num_items, thrust::no_init);
-  auto env = cuda::execution::tune(ublkcp_store_vec_size_2_selector{});
+  const auto env = cuda::execution::tune(ublkcp_store_vec_size_2_selector{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(
             cuda::std::make_tuple(in.begin()), result.begin(), num_items, cast_to<out_t>{}, env));

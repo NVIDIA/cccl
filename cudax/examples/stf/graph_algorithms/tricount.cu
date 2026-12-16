@@ -82,9 +82,9 @@ int main()
 
   const int num_vertices = static_cast<int>(offsets.size() - 1);
 
-  auto loffsets     = ctx.logical_data(offsets.data(), offsets.size());
-  auto lnonzeros    = ctx.logical_data(nonzeros.data(), nonzeros.size());
-  auto ltotal_count = ctx.logical_data(shape_of<scalar_view<unsigned long long>>());
+  const auto loffsets  = ctx.logical_data(offsets.data(), offsets.size());
+  const auto lnonzeros = ctx.logical_data(nonzeros.data(), nonzeros.size());
+  auto ltotal_count    = ctx.logical_data(shape_of<scalar_view<unsigned long long>>());
 
   ctx.parallel_for(
     box(num_vertices), loffsets.read(), lnonzeros.read(), ltotal_count.reduce(reducer::sum<unsigned long long>{}))
@@ -92,7 +92,7 @@ int main()
             total_count += triangle_count(idx, loffsets, lnonzeros);
           };
 
-  auto total_count = ctx.wait(ltotal_count);
+  const auto total_count = ctx.wait(ltotal_count);
 
   ctx.finalize();
 

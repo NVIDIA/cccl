@@ -102,7 +102,7 @@ UNITTEST("inner explicit shape (explicit bounds)")
   const box s({10, 100}, {-10, 10});
   static_assert(::cuda::std::is_same_v<decltype(s), const box<2>>);
 
-  auto i = ::cuda::experimental::stf::inner<2>(s);
+  const auto i = ::cuda::experimental::stf::inner<2>(s);
   EXPECT(i.get_begin(0) == 12);
   EXPECT(i.get_end(0) == 98);
   EXPECT(i.get_begin(1) == -8);
@@ -114,7 +114,7 @@ UNITTEST("inner explicit shape (sizes)")
   const box s(10, 100, 12);
   static_assert(::cuda::std::is_same_v<decltype(s), const box<3>>);
 
-  auto i = ::cuda::experimental::stf::inner<2>(s);
+  const auto i = ::cuda::experimental::stf::inner<2>(s);
   EXPECT(i.get_begin(0) == 2);
   EXPECT(i.get_end(0) == 8);
   EXPECT(i.get_begin(1) == 2);
@@ -125,9 +125,9 @@ UNITTEST("inner explicit shape (sizes)")
 
 UNITTEST("inner mdspan shape")
 {
-  auto s = shape_of<slice<double, 3>>(10, 100, 12);
+  const auto s = shape_of<slice<double, 3>>(10, 100, 12);
 
-  auto i = ::cuda::experimental::stf::inner<2>(s);
+  const auto i = ::cuda::experimental::stf::inner<2>(s);
   EXPECT(i.get_begin(0) == 2);
   EXPECT(i.get_end(0) == 8);
   EXPECT(i.get_begin(1) == 2);

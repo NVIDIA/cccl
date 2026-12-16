@@ -50,8 +50,8 @@ void test_universal_allocate_unique()
   // returns regular C++ references that can be safely used host-side.
 
   // These operations fail to compile with fancy references:
-  auto raw = thrust::allocate_unique<T>(thrust::universal_allocator<T>{}, 42);
-  auto obj = thrust::allocate_unique<some_object<T>>(thrust::universal_allocator<some_object<T>>{}, 42);
+  const auto raw = thrust::allocate_unique<T>(thrust::universal_allocator<T>{}, 42);
+  const auto obj = thrust::allocate_unique<some_object<T>>(thrust::universal_allocator<some_object<T>>{}, 42);
 
   static_assert(std::is_same_v<decltype(raw.get()), thrust::universal_ptr<T>>,
                 "Unexpected pointer type returned from std::unique_ptr::get.");
@@ -70,7 +70,7 @@ DECLARE_GENERIC_UNITTEST(test_universal_allocate_unique);
 template <typename T>
 void test_universal_iteration_raw()
 {
-  auto array = thrust::allocate_unique_n<T>(thrust::universal_allocator<T>{}, 6, 42);
+  const auto array = thrust::allocate_unique_n<T>(thrust::universal_allocator<T>{}, 6, 42);
 
   static_assert(std::is_same_v<decltype(array.get()), thrust::universal_ptr<T>>,
                 "Unexpected pointer type returned from std::unique_ptr::get.");
@@ -86,7 +86,7 @@ DECLARE_GENERIC_UNITTEST(test_universal_iteration_raw);
 template <typename T>
 void test_universal_iteration_obj()
 {
-  auto array = thrust::allocate_unique_n<some_object<T>>(thrust::universal_allocator<some_object<T>>{}, 6, 42);
+  const auto array = thrust::allocate_unique_n<some_object<T>>(thrust::universal_allocator<some_object<T>>{}, 6, 42);
 
   static_assert(std::is_same_v<decltype(array.get()), thrust::universal_ptr<some_object<T>>>,
                 "Unexpected pointer type returned from std::unique_ptr::get.");
@@ -104,7 +104,7 @@ DECLARE_GENERIC_UNITTEST(test_universal_iteration_obj);
 template <typename T>
 void test_universal_raw_pointer_cast()
 {
-  auto obj = thrust::allocate_unique<T>(thrust::universal_allocator<T>{}, 42);
+  const auto obj = thrust::allocate_unique<T>(thrust::universal_allocator<T>{}, 42);
 
   static_assert(std::is_same_v<decltype(obj.get()), thrust::universal_ptr<T>>,
                 "Unexpected pointer type returned from std::unique_ptr::get.");

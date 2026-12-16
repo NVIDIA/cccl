@@ -79,7 +79,7 @@ void do_segmented_reduce(
 
 MULTI_GPU_TEST("segmented_reduce documentation example", c2h::type_list<int>)
 {
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   if (comms.size() != 2)
   {
@@ -147,9 +147,9 @@ MULTI_GPU_TEST("segmented_reduce, one segment of one element per rank", value_ty
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array local_offsets = {1};
   constexpr cuda::std::size_t num_segments = local_offsets.size();
@@ -188,9 +188,9 @@ MULTI_GPU_TEST("segmented_reduce, multiple equal-sized segments per rank", value
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array local_offsets = {10, 10, 10, 10};
   constexpr cuda::std::size_t num_segments = local_offsets.size();
@@ -229,9 +229,9 @@ MULTI_GPU_TEST("segmented_reduce, ragged segments per rank", value_types, operat
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array local_offsets = {1, 7, 3, 128, 12};
   constexpr cuda::std::size_t num_segments = local_offsets.size();
@@ -270,9 +270,9 @@ MULTI_GPU_TEST("segmented_reduce, segment lengths differ across ranks", value_ty
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::size_t num_segments = 3;
   std::vector<std::vector<T>> values_by_rank;
@@ -327,9 +327,9 @@ MULTI_GPU_TEST("segmented_reduce, some segments empty", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array local_offsets = {6, 0, 4, 0};
   constexpr cuda::std::size_t num_segments = local_offsets.size();
@@ -368,9 +368,9 @@ MULTI_GPU_TEST("segmented_reduce, some ranks empty", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::size_t num_segments = 3;
   std::vector<std::vector<T>> values_by_rank;
@@ -423,9 +423,9 @@ MULTI_GPU_TEST("segmented_reduce, all ranks empty", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array local_offsets = {0, 0, 0};
   constexpr cuda::std::size_t num_segments = local_offsets.size();
@@ -482,9 +482,9 @@ MULTI_GPU_TEST("segmented_reduce, row-wise reduction of a column-split matrix", 
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::size_t num_rows     = 8;
   constexpr offset_type cols_per_rank      = 3;
@@ -533,9 +533,9 @@ MULTI_GPU_TEST("segmented_reduce, zero segments", value_types, operators)
   const T init     = make_value<T>(GENERATE(0, 1, -1, 5));
   const auto ident = get_identity<T, Op>();
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
-  auto rng     = make_rng(C2H_SEED(2));
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
+  auto rng         = make_rng(C2H_SEED(2));
 
   constexpr cuda::std::array<offset_type, 0> local_offsets = {};
   constexpr cuda::std::size_t num_segments                 = local_offsets.size();

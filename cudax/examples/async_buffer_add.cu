@@ -59,7 +59,7 @@ int main()
   const cudax::stream stream{cuda::device_ref{0}};
 
   // The execution policy we want to use to run all work on the same stream
-  auto policy = thrust::cuda::par_nosync.on(stream.get());
+  const auto policy = thrust::cuda::par_nosync.on(stream.get());
 
   cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(cuda::device_ref{0});
 

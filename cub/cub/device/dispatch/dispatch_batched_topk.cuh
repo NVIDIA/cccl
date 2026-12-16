@@ -1364,8 +1364,8 @@ _CCCL_HOST_API cudaError_t dispatch(
 
       temporary_storage::layout<3> temporary_storage_layout;
       auto selection_storage = temporary_storage_layout.get_slot(0)->create_alias<::cuda::std::uint8_t>();
-      auto key_scratch       = temporary_storage_layout.get_slot(1)->create_alias<key_t>(scratch_elements);
-      auto value_scratch =
+      const auto key_scratch = temporary_storage_layout.get_slot(1)->create_alias<key_t>(scratch_elements);
+      const auto value_scratch =
         temporary_storage_layout.get_slot(2)->create_alias<value_t>(is_keys_only ? 0 : scratch_elements);
 
       // Null placeholders are used only to query the selection temporary-storage requirement.

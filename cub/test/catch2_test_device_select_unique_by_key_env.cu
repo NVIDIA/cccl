@@ -151,7 +151,7 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided memory and environm
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_unique_by_key = [&](const auto& env) {
+  const auto test_unique_by_key = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::UniqueByKey(
       static_cast<void*>(nullptr),
@@ -242,7 +242,7 @@ CUB_TEST("DeviceSelect::UniqueByKey works with user provided operator, memory an
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_unique_by_key = [&](const auto& env) {
+  const auto test_unique_by_key = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::UniqueByKey(
       static_cast<void*>(nullptr),
@@ -341,7 +341,7 @@ CUB_TEST_CASE("Device select unique_by_key works with default environment and ex
   auto d_values_out           = c2h::device_vector<value_t>(num_items);
   auto d_num_selected         = c2h::device_vector<int>(1);
 
-  auto env = stdexec::env{};
+  const auto env = stdexec::env{};
 
   REQUIRE(
     cudaSuccess
@@ -385,7 +385,7 @@ CUB_TEST_CASE("Device select unique_by_key default tuning chooses target block s
   auto d_num_selected         = c2h::device_vector<unsigned int>(1);
   auto d_block_size           = c2h::device_vector<unsigned int>(1);
   const block_size_check_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
-  auto d_values_in = cuda::constant_iterator(value_t{1});
+  const auto d_values_in = cuda::constant_iterator(value_t{1});
 
   REQUIRE(
     cudaSuccess
@@ -431,7 +431,7 @@ CUB_TEST("Device select unique_by_key uses environment", "[select][device]", CUB
       d_num_selected.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
     d_keys_in.begin(),
@@ -479,7 +479,7 @@ CUB_TEST("Device select unique_by_key uses environment without equality_op", "[s
       d_num_selected.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
     d_keys_in.begin(),
@@ -529,8 +529,8 @@ CUB_TEST_CASE("Device select unique_by_key uses custom stream", "[select][device
       d_num_selected.begin(),
       num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique_by_key(
     d_keys_in.begin(),
@@ -591,7 +591,7 @@ CUB_TEST("DeviceSelect::UniqueByKey can be tuned", "[select][device]", CUB_SMALL
   using eq_op_t = block_size_extracting_op<cuda::std::equal_to<>>;
   const eq_op_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(unique_by_key_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(unique_by_key_tuning<target_block_size>{});
 
   device_select_unique_by_key(
     d_keys_in.begin(),
@@ -645,7 +645,7 @@ CUB_TEST("DeviceSelect::UniqueByKey tuning can be modified", "[select][device]",
     d_block_size[0] = 0u;
   }
 
-  auto env = cuda::execution::tune(unique_by_key_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(unique_by_key_tuning_transform<target_block_size>{});
 
   device_select_unique_by_key(
     d_keys_in.begin(),

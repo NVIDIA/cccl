@@ -221,11 +221,11 @@ inline _CCCL_HOST_DEVICE_API BFloat16 operator/(int a, BFloat16 b)
 }
 
 // Comparison — for std::min/std::max
-inline _CCCL_HOST_DEVICE_API bool operator>(BFloat16& lhs, BFloat16& rhs)
+inline _CCCL_HOST_DEVICE_API bool operator>(const BFloat16& lhs, const BFloat16& rhs)
 {
   return float(lhs) > float(rhs);
 }
-inline _CCCL_HOST_DEVICE_API bool operator<(BFloat16& lhs, BFloat16& rhs)
+inline _CCCL_HOST_DEVICE_API bool operator<(const BFloat16& lhs, const BFloat16& rhs)
 {
   return float(lhs) < float(rhs);
 }

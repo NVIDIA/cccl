@@ -88,7 +88,7 @@ void run_case(cuda::std::span<cudax::mgmn::nccl_communicator_ref> comms,
 
 MULTI_GPU_TEST("transform documentation example", c2h::type_list<int>)
 {
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   if (comms.size() < 2)
   {
@@ -139,7 +139,7 @@ MULTI_GPU_TEST("transform, one element per rank", value_types, transform_test_ut
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   std::vector<std::vector<T>> inputs_by_rank;
 
@@ -159,7 +159,7 @@ MULTI_GPU_TEST("transform, multiple elements per rank", value_types, transform_t
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -179,7 +179,7 @@ MULTI_GPU_TEST("transform, uneven rank sizes", value_types, transform_test_util:
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
   for (int r = 0; r < comms.front().size(); ++r)
@@ -197,7 +197,7 @@ MULTI_GPU_TEST("transform, some ranks empty", value_types, transform_test_util::
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -217,7 +217,7 @@ MULTI_GPU_TEST("transform, all ranks empty", value_types, transform_test_util::o
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms = this->communicators();
+  const auto comms = this->communicators();
 
   const std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
 
@@ -231,8 +231,8 @@ MULTI_GPU_TEST("transform, env environments", value_types, transform_test_util::
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms   = this->communicators();
-  auto streams = nccl_test_util::make_streams();
+  const auto comms = this->communicators();
+  auto streams     = nccl_test_util::make_streams();
 
   constexpr auto values_per_rank = 10;
   std::vector<std::vector<T>> inputs_by_rank(static_cast<cuda::std::size_t>(comms.front().size()));
@@ -285,7 +285,7 @@ MULTI_GPU_TEST("transform, differing input and output types", )
   using in_t  = cuda::std::int32_t;
   using out_t = double;
 
-  auto comms         = this->communicators();
+  const auto comms   = this->communicators();
   auto streams_owned = nccl_test_util::make_streams();
   auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
 
@@ -345,7 +345,7 @@ MULTI_GPU_TEST("transform, in place", value_types, transform_test_util::operator
   using T  = c2h::get<0, TestType>;
   using Op = c2h::get<1, TestType>;
 
-  auto comms         = this->communicators();
+  const auto comms   = this->communicators();
   auto streams_owned = nccl_test_util::make_streams();
   auto streams       = std::vector<cuda::stream_ref>{streams_owned.begin(), streams_owned.end()};
 

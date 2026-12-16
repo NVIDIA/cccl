@@ -31,7 +31,7 @@ __global__ void swap(slice<double> dst, const slice<double> src)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
   const size_t N = 16;

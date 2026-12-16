@@ -145,18 +145,19 @@ TEMPLATE_LIST_TEST_CASE("iterator system and traversal propagation - any system"
   const __type_at_c<2, TestType> make_zip_iterator;
   const __type_at_c<3, TestType> make_permutation_iterator;
 
-  auto counting_it = make_counting_iterator(0);
+  auto counting_it = make_counting_iterator(0); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(counting_it)>, thrust::any_system_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(counting_it)>);
 
-  auto transform_it = make_transform_iterator(counting_it, thrust::square<>{});
+  auto transform_it = make_transform_iterator(counting_it, thrust::square<>{}); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(transform_it)>, thrust::any_system_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(transform_it)>);
 
-  [[maybe_unused]] auto zip_it = make_zip_iterator(counting_it, transform_it);
+  [[maybe_unused]] auto zip_it = make_zip_iterator(counting_it, transform_it); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(zip_it)>, thrust::any_system_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(zip_it)>);
 
+  // NOLINTNEXTLINE(misc-const-correctness)
   [[maybe_unused]] auto permutation_it = make_permutation_iterator(transform_it, transform_it);
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(permutation_it)>, thrust::any_system_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(permutation_it)>);
@@ -177,16 +178,16 @@ TEMPLATE_LIST_TEST_CASE("iterator system and traversal propagation - vectors", "
 
   using tag = decltype(expected_tag(vec));
 
-  auto vec_it = vec.begin();
+  auto vec_it = vec.begin(); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::iterator_system_t<decltype(vec_it)>, tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(vec_it)>);
 
   using thrust::placeholders::_1;
-  auto transform_it = make_transform_iterator(vec_it, _1 + 1);
+  auto transform_it = make_transform_iterator(vec_it, _1 + 1); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(transform_it)>, tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(transform_it)>);
 
-  [[maybe_unused]] auto zip_it = make_zip_iterator(vec_it, transform_it);
+  [[maybe_unused]] auto zip_it = make_zip_iterator(vec_it, transform_it); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(is_same_v<thrust::iterator_system_t<decltype(zip_it)>, tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(zip_it)>);
 }
@@ -202,15 +203,15 @@ TEMPLATE_LIST_TEST_CASE(
 
   using vec_tag = decltype(expected_tag(vec));
 
-  auto vec_it = vec.begin();
+  auto vec_it = vec.begin(); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::iterator_system_t<decltype(vec_it)>, vec_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(vec_it)>);
 
-  auto counting_it = make_counting_iterator(0);
+  auto counting_it = make_counting_iterator(0); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::iterator_system_t<decltype(counting_it)>, thrust::any_system_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(counting_it)>);
 
-  [[maybe_unused]] auto zip_it = make_zip_iterator(vec_it, counting_it);
+  [[maybe_unused]] auto zip_it = make_zip_iterator(vec_it, counting_it); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::iterator_system_t<decltype(zip_it)>, vec_tag>);
   STATIC_REQUIRE(has_random_access_traversal<decltype(zip_it)>);
 }

@@ -40,8 +40,8 @@ int main()
   }
 
   context ctx;
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  const auto lY = ctx.logical_data(Y);
 
   auto lsum = ctx.logical_data(shape_of<scalar_view<double>>());
 

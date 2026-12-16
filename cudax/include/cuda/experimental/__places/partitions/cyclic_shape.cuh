@@ -154,7 +154,7 @@ public:
     {
       index++;
 
-      for (auto dim : ::cuda::experimental::places::each(0, dimensions))
+      for (const auto dim : ::cuda::experimental::places::each(0, dimensions))
       {
         current[dim] += shape->strides[dim]; // Increment the current position by the stride
         // fprintf(stderr, "current[%ld] += %ld\n", dim, shape.get_stride(dim));
@@ -196,11 +196,11 @@ public:
   _CCCL_HOST_DEVICE_API iterator end()
   {
     size_t total_positions = 1;
-    for (auto i : ::cuda::experimental::places::each(0, dimensions))
+    for (const auto i : ::cuda::experimental::places::each(0, dimensions))
     {
-      auto begin  = begins[i]; // included
-      auto end    = ends[i]; // excluded
-      auto stride = strides[i];
+      const auto begin  = begins[i]; // included
+      const auto end    = ends[i]; // excluded
+      const auto stride = strides[i];
       total_positions *= (end - begin + stride - 1) / stride;
     }
     // The first invalid position is index with "total_positions", even if there is no entry in the range
@@ -313,8 +313,8 @@ UNITTEST("empty cyclic_shape<1>")
 {
   cyclic_shape<1> shape{{::std::make_tuple(7, 7, 1)}};
 
-  auto it_end   = shape.end();
-  auto it_begin = shape.begin();
+  const auto it_end   = shape.end();
+  const auto it_begin = shape.begin();
   if (it_end != it_begin)
   {
     fprintf(stderr, "Error: begin() != end()\n");

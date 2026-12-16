@@ -39,7 +39,7 @@ int main()
 
     ctx.set_allocator(block_allocator<buddy_allocator>(ctx, wrapper.allocator()));
 
-    auto A = ctx.logical_data(make_slice(d_ptrA, N), data_place::current_device());
+    const auto A = ctx.logical_data(make_slice(d_ptrA, N), data_place::current_device());
 
     for (size_t k = 0; k < 4; k++)
     {

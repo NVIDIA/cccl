@@ -153,7 +153,7 @@ TEST_CASE("TestInnerProductPlaceholders", "[inner_product]")
   thrust::device_vector<float> v1(100, 1.f);
   thrust::device_vector<float> v2(100, 1.f);
 
-  auto result =
+  const auto result =
     thrust::inner_product(v1.begin(), v1.end(), v2.begin(), 0.0f, ::cuda::std::plus<float>{}, _1 * _2 + 1.0f);
 
   ASSERT_ALMOST_EQUAL(result, 200.f);
