@@ -320,20 +320,6 @@ _CCCL_DEVICE_API void vectorized_load_tile(It in, Input& input)
   }
 }
 
-template <typename F>
-struct vector_element_transform_op
-{
-  F& f;
-  const int& k;
-
-  template <typename... InVecs>
-  _CCCL_DEVICE_API auto operator()(InVecs&... in_vec) const
-  {
-    // a rebound iterator may still produce Thrust's proxy references, which we unwrap like the prefetch kernel does
-    return f(THRUST_NS_QUALIFIER::raw_reference_cast(in_vec[k])...);
-  }
-};
-
 template <int ThreadsPerBlock, int ItemsPerThread, int VecSize, typename... RandomAccessIteratorsIn>
 struct vectorized_tile
 {
@@ -351,13 +337,15 @@ struct vectorized_tile
     // Benchmarks showed up to 38% slowdown on H200 (some improvements as well), so omitted. See #5249 for details.
     // _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
-    auto rebound_inputs = ::cuda::std::tuple{_CUB::detail::transform::rebind_to_ptr(ins, inputs.data())...};
-
     // process
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      output[i] = ::cuda::std::apply(vector_element_transform_op<F>{f, i}, rebound_inputs);
+      // Unwrappable inputs are read through their iterator, rebound onto the loaded elements. A rebound iterator may
+      // still produce Thrust's proxy references, which we unwrap like the prefetch kernel does. Expanding the inputs
+      // directly here, instead of going through a tuple, keeps the SASS for contiguous iterators.
+      output[i] =
+        f(THRUST_NS_QUALIFIER::raw_reference_cast(_CUB::detail::transform::rebind_to_ptr(ins, inputs.data())[i])...);
     }
   }
 };
@@ -1034,6 +1022,20 @@ rebind_in_vecs(InVecs& in_vecs, ::cuda::std::index_sequence<Is...>, AlignedPtrs.
   return ::cuda::std::tuple{
     _CUB::detail::transform::rebind_to_ptr(aligned_ptrs, ::cuda::std::get<Is>(in_vecs).data())...};
 }
+
+template <typename F>
+struct vector_element_transform_op
+{
+  F& f;
+  const int& k;
+
+  template <typename... InVecs>
+  _CCCL_DEVICE_API auto operator()(InVecs&... in_vec) const
+  {
+    // a rebound iterator may still produce Thrust's proxy references, which we unwrap like the prefetch kernel does
+    return f(THRUST_NS_QUALIFIER::raw_reference_cast(in_vec[k])...);
+  }
+};
 
 template <typename F>
 struct values_transform_op
