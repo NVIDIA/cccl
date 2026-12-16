@@ -87,11 +87,11 @@ TEST_FUNC constexpr bool test_identity_absorbing_elements()
     auto absorbing = cuda::absorbing_element<cuda::std::multiplies<OpArg>, C>();
     return absorbing.real() == T{0} && absorbing.imag() == T{0};
   }
-  else if constexpr (cuda::is_floating_point_v<T>)
+  else
   {
+    static_assert(cuda::is_floating_point_v<T>);
     return cuda::std::signbit(zero.real()) && cuda::std::signbit(zero.imag()) && !cuda::std::signbit(one.imag());
   }
-  return true;
 }
 
 template <class C, class OpArg>

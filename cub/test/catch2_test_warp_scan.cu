@@ -429,7 +429,7 @@ CUB_TEST("Warp scan uses the complex sum identity in shared memory", "[scan][war
   c2h::device_vector<C> d_out(3);
   warp_scan<3, 1>(d_in, d_out, sum_op_t<scan_mode::inclusive>{});
 
-  c2h::host_vector<C> h_expected{{T{1}, T{-2}}, {T{2}, T{-4}}, {T{3}, T{-6}}};
+  const c2h::host_vector<C> h_expected{{T{1}, T{-2}}, {T{2}, T{-4}}, {T{3}, T{-6}}};
   REQUIRE(h_expected == d_out);
 }
 
