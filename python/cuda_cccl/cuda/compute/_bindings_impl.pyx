@@ -235,8 +235,8 @@ cdef class Op:
     cdef bytes op_encoded_name
     cdef bytes code_bytes
     cdef bytes state_bytes
-    cdef list extra_ltoirs_list  # Python list to keep bytes alive
-    cdef list extra_code_types_list  # Python list of code_type strings; kept alive in parallel with extra_ltoirs_list
+    cdef tuple extra_ltoirs_tuple  # Python tuple to keep bytes alive
+    cdef tuple extra_code_types_tuple  # Python tuple of code_type strings; kept alive in parallel with extra_ltoirs_tuple
     cdef const char** extra_ltoirs_ptrs
     cdef size_t* extra_ltoir_sizes_arr
     cdef cccl_op_code_type* extra_code_types_arr
@@ -276,8 +276,8 @@ cdef class Op:
         self.op_encoded_name = name.encode("utf-8")
         self.code_bytes = code_bytes
         self.state_bytes = state
-        self.extra_ltoirs_list = extra_bytes
-        self.extra_code_types_list = extra_kinds
+        self.extra_ltoirs_tuple = tuple(extra_bytes)
+        self.extra_code_types_tuple = tuple(extra_kinds)
         # set fields of op_data struct
         self.op_data.type = op_type
         self.op_data.name = <const char *>self.op_encoded_name
@@ -451,7 +451,7 @@ cdef class Op:
         from cuda.compute._device_code import DeviceCode
         return [
             DeviceCode(op_bytes=b, kind=k)
-            for b, k in zip(self.extra_ltoirs_list, self.extra_code_types_list)
+            for b, k in zip(self.extra_ltoirs_tuple, self.extra_code_types_tuple)
         ]
 
     cdef str _code_kind(self):
@@ -465,8 +465,8 @@ cdef class Op:
         cdef Op op_clone = Op.__new__(Op)
         op_clone.op_encoded_name = self.op_encoded_name
         op_clone.code_bytes = self.code_bytes
-        op_clone.extra_ltoirs_list = self.extra_ltoirs_list
-        op_clone.extra_code_types_list = self.extra_code_types_list
+        op_clone.extra_ltoirs_tuple = self.extra_ltoirs_tuple
+        op_clone.extra_code_types_tuple = self.extra_code_types_tuple
         op_clone.op_data.type = self.op_data.type
         op_clone.op_data.name = self.op_data.name
         op_clone.op_data.code = self.op_data.code
@@ -512,12 +512,13 @@ cdef Op _make_default_op():
     "Create default-argument Op()"
     cdef Op res = Op.__new__(Op)
     cdef bytes empty = b""
+    cdef tuple empty_tuple = ()
     # set Python members
     res.op_encoded_name = empty
     res.code_bytes = empty
     res.state_bytes = empty
-    res.extra_ltoirs_list = []
-    res.extra_code_types_list = []
+    res.extra_ltoirs_tuple = empty_tuple
+    res.extra_code_types_tuple = empty_tuple
     # set native pointers accordingly
     res.op_data.name = <const char *>res.op_encoded_name
     res.op_data.code = <const char *>res.code_bytes
