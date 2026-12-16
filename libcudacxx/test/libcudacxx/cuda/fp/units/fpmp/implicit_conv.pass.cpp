@@ -68,6 +68,26 @@ static_assert(::cuda::std::is_convertible_v<long long, ffloat>);
 static_assert(::cuda::std::is_convertible_v<unsigned long long, ffloat>);
 #endif
 
+// ============================ assignment =============================
+
+// Assignment follows initialization. A double or a 64-bit integer must not reach a float
+// pair through an implicit fp64mp2 and the narrowing assignment from fp64mp2.
+static_assert(::cuda::std::is_assignable_v<ffloat&, float>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, int>);
+static_assert(::cuda::std::is_assignable_v<ddouble&, double>);
+static_assert(::cuda::std::is_assignable_v<ddouble&, long long>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, ddouble>, "the narrowing assignment itself stays");
+#if CCCL_FPMP_EXPLICIT_CASTS == 1
+static_assert(!::cuda::std::is_assignable_v<ffloat&, double>,
+              "fp32mp2 = double must not compile under EXPLICIT_CASTS=1, as fp32mp2 x = double does not");
+static_assert(!::cuda::std::is_assignable_v<ffloat&, long long>);
+static_assert(!::cuda::std::is_assignable_v<ffloat&, unsigned long long>);
+#else
+static_assert(::cuda::std::is_assignable_v<ffloat&, double>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, long long>);
+static_assert(::cuda::std::is_assignable_v<ffloat&, unsigned long long>);
+#endif
+
 // ==================== scalar compound assignment =====================
 
 // operator+=(scalar) takes the scalars operator+ takes, and none of them through a bare

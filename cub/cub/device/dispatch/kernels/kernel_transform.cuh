@@ -595,8 +595,9 @@ _CCCL_DEVICE_API auto copy_and_return_smem_dst_fallback(
   const unsigned bytes_to_copy = unsigned{sizeof(T)} * valid_items;
   _CUB::detail::transform::memcpy_async_maybe_unaligned<ThreadsPerBlock>(dst, src, bytes_to_copy, head_padding);
 
-  // add ldgsts_size_and_align to account for this tile's head padding
-  smem_offset += ldgsts_size_and_align + (int{sizeof(T)} * tile_size);
+  // add ldgsts_size_and_align to account for this tile's head padding, which only exists for types with a smaller
+  // alignment
+  smem_offset += (alignof(T) < ldgsts_size_and_align ? ldgsts_size_and_align : 0) + (int{sizeof(T)} * tile_size);
 
   return reinterpret_cast<T*>(dst);
 }
@@ -719,6 +720,12 @@ _CCCL_DEVICE_API void transform_kernel_ldgsts(
                       aligned_ptrs, smem_offset, offset, smem, valid_items)
                   : _CUB::detail::transform::copy_and_return_smem_dst_fallback<ThreadsPerBlock>(
                       aligned_ptrs, smem_offset, offset, smem, valid_items, tile_size))...};
+
+  // the staged tiles must fit into the dynamic shared memory that the dispatch requested
+  _CCCL_ASSERT(
+    static_cast<int>(smem_offset) <= _CUB::detail::transform::memcpy_async_dyn_smem_for_tile_size<sizeof...(Its)>(
+      ::cuda::std::array<iterator_info, sizeof...(Its)>{_CUB::detail::make_iterator_info<Its>()...}, tile_size),
+    "The staged tiles exceed the requested dynamic shared memory");
 
   asm volatile("cp.async.wait_group %0;" : : "n"(0)); // same as: __pipeline_wait_prior(0);
   __syncthreads();

@@ -133,6 +133,9 @@ struct non_exhaustive_t;
 struct parent_group_t;
 struct __private_tag;
 
+// arrival tokens
+struct _CCCL_TYPE_VISIBILITY_DEFAULT disabled_arrival_token;
+
 inline constexpr ::cuda::std::uint32_t __invalid_count_or_rank = 0xffff'ffff;
 
 _CCCL_END_NAMESPACE_CUDA_COOP
