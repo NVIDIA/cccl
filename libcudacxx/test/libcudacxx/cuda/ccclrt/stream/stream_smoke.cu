@@ -8,8 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__driver/driver_api.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/atomic>
 #include <cuda/devices>
+#include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>

@@ -7,6 +7,7 @@
 from copy import copy
 from importlib import import_module
 
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import Int32, cute
@@ -25,6 +26,18 @@ def block_launch(monkeypatch):
     monkeypatch.setattr(
         _launch, "current_kernel_launch_facts", lambda: LaunchFacts((64, 1, 1))
     )
+
+
+@pytest.mark.parametrize("value", (np.inf, -np.inf, np.nan))
+def test_nonfinite_bfloat16_default(block_launch, value):
+    with pytest.raises(ValueError, match="oob_default must be finite"):
+        coop.load(
+            coop.this_block(),
+            object(),
+            items_per_thread=1,
+            valid_items=31,
+            oob_default=ml_dtypes.bfloat16(value),
+        )
 
 
 @pytest.mark.parametrize(

@@ -762,7 +762,7 @@ struct ublkcp_bulk_copy_tile_ignore_oob_op
     _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<BulkCopyAlignment>(dst), "");
 
     unsigned head_padding = 0;
-    if constexpr (alignof(T) < bulk_copy_size_multiple)
+    if constexpr (alignof(T) < BulkCopyAlignment)
     {
       head_padding = aligned_ptr.__head_padding_;
     }
@@ -800,7 +800,7 @@ struct ublkcp_bulk_copy_tile_op
 
     // TODO(bgruber): we could precompute bytes_to_copy on the host
     unsigned bytes_to_copy;
-    if constexpr (alignof(T) < bulk_copy_size_multiple)
+    if constexpr (alignof(T) < BulkCopyAlignment)
     {
       static_assert(::cuda::is_power_of_two(bulk_copy_size_multiple));
       bytes_to_copy =
