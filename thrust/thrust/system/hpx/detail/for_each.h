@@ -24,6 +24,7 @@
 #include <cuda/std/iterator>
 
 #include <hpx/parallel/algorithms/for_each.hpp>
+#include <hpx/runtime_local/runtime_local_fwd.hpp>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::hpx::detail
@@ -39,21 +40,21 @@ InputIterator for_each(
 
   if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>)
   {
-    (void) ::hpx::for_each(
-      hpx::detail::to_hpx_execution_policy(exec),
-      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
-      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
-      wrapped_f);
-    return ::cuda::std::next(first, n);
-  }
-  else
-  {
-    for (; first != last; ++first)
+    if (::hpx::is_running())
     {
-      f(THRUST_NS_QUALIFIER::raw_reference_cast(*first));
+      (void) ::hpx::for_each(
+        hpx::detail::to_hpx_execution_policy(exec),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+        wrapped_f);
+      return ::cuda::std::next(first, n);
     }
-    return first;
   }
+  for (; first != last; ++first)
+  {
+    f(THRUST_NS_QUALIFIER::raw_reference_cast(*first));
+  }
+  return first;
 }
 
 template <typename DerivedPolicy, typename InputIterator, typename Size, typename UnaryFunction>
@@ -65,21 +66,21 @@ for_each_n(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator
 
   if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>)
   {
-    auto res = ::hpx::for_each_n(
-      hpx::detail::to_hpx_execution_policy(exec),
-      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
-      n,
-      wrapped_f);
-    return detail::rewrap_contiguous_iterator(res, first);
-  }
-  else
-  {
-    for (Size i = 0; i < n; ++i, (void) ++first)
+    if (::hpx::is_running())
     {
-      f(THRUST_NS_QUALIFIER::raw_reference_cast(*first));
+      auto res = ::hpx::for_each_n(
+        hpx::detail::to_hpx_execution_policy(exec),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+        n,
+        wrapped_f);
+      return detail::rewrap_contiguous_iterator(res, first);
     }
-    return first;
   }
+  for (Size i = 0; i < n; ++i, (void) ++first)
+  {
+    f(THRUST_NS_QUALIFIER::raw_reference_cast(*first));
+  }
+  return first;
 }
 } // end namespace system::hpx::detail
 
