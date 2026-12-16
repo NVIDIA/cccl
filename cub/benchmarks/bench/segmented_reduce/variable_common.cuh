@@ -130,9 +130,10 @@ _CCCL_HOST_API void variable_segmented_reduce(nvbench::state& state, nvbench::ty
   });
 }
 
-// Internal dispatch with a max segment size guarantee
+// Internal dispatch with a max segment size guarantee (0: none) and whether the offsets are CSR offsets
 template <typename T, typename OffsetT>
-_CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& state, nvbench::type_list<T, OffsetT>)
+_CCCL_HOST_API void variable_dispatch_segmented_reduce(
+  nvbench::state& state, nvbench::type_list<T, OffsetT>, std::size_t guaranteed_max_seg_size, bool offsets_csr)
 {
   static constexpr bool is_argmin = std::is_same_v<op_t, cub::detail::arg_min>;
   static constexpr bool is_argmax = std::is_same_v<op_t, cub::detail::arg_max>;
@@ -148,22 +149,12 @@ _CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& sta
   using end_offset_it_t   = const offset_t*;
 
   // Retrieve axis parameters
-  const auto max_segment_size        = static_cast<std::size_t>(state.get_int64("MaxSegmentSize"));
-  const auto guaranteed_max_seg_size = static_cast<std::size_t>(state.get_int64("GuaranteedMaxSegSize"));
-  const bool offsets_csr             = state.get_int64("OffsetsCSR") != 0;
+  const auto max_segment_size = static_cast<std::size_t>(state.get_int64("MaxSegmentSize"));
 
   // skip if max_segment_size > guaranteed_max_seg_size
   if (guaranteed_max_seg_size != 0 && max_segment_size > guaranteed_max_seg_size)
   {
     state.skip("max_segment_size > guaranteed_max_seg_size");
-    return;
-  }
-
-  // the old kernel is used with a max segment size guarantee (see below), and the guarantee does not change the old
-  // kernel when the offsets are CSR offsets: do not run the same benchmark twice
-  if (offsets_csr && guaranteed_max_seg_size != 0)
-  {
-    state.skip("offsets_csr with a max segment size guarantee");
     return;
   }
 
@@ -221,4 +212,19 @@ _CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& sta
     _CCCL_TRY_RUNTIME_API(
       dispatch_segmented_reduce, "Segmented reduce failed", temp_storage, temp_size, launch.get_stream());
   });
+}
+
+// Internal dispatch with a max segment size guarantee: the old kernels
+template <typename T, typename OffsetT>
+_CCCL_HOST_API void variable_with_guarantee_segmented_reduce(nvbench::state& state, nvbench::type_list<T, OffsetT> tl)
+{
+  variable_dispatch_segmented_reduce(
+    state, tl, static_cast<std::size_t>(state.get_int64("GuaranteedMaxSegSize")), /* offsets_csr */ false);
+}
+
+// Internal dispatch with CSR offsets and no guarantee: the variable-size kernel (on the devices that have it)
+template <typename T, typename OffsetT>
+_CCCL_HOST_API void variable_csr_segmented_reduce(nvbench::state& state, nvbench::type_list<T, OffsetT> tl)
+{
+  variable_dispatch_segmented_reduce(state, tl, std::size_t{0}, /* offsets_csr */ true);
 }
