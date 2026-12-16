@@ -46,7 +46,7 @@ TEST_FUNC constexpr bool test_operator_properties()
   constexpr bool integral = cuda::std::is_integral_v<T>;
 
   test_properties<Add, C, integral, true, true, false>();
-  test_properties<Mul, C, integral, true, true, integral>();
+  test_properties<Mul, C, integral, true, integral, integral>();
 
   // false properties
   test_properties<cuda::std::minus<OpArg>, C, false, false, false, false>();
@@ -61,9 +61,9 @@ TEST_FUNC constexpr bool test_operator_properties()
   test_properties<cuda::std::multiplies<>, cuda::complex<bool>, false, false, false, false>();
 
   static_assert(cuda::std::is_same_v<decltype(cuda::identity_element<Add, C>()), U>);
-  static_assert(cuda::std::is_same_v<decltype(cuda::identity_element<Mul, C>()), U>);
   if constexpr (integral)
   {
+    static_assert(cuda::std::is_same_v<decltype(cuda::identity_element<Mul, C>()), U>);
     static_assert(cuda::std::is_same_v<decltype(cuda::absorbing_element<Mul, C>()), U>);
   }
   return true;
@@ -77,20 +77,20 @@ TEST_FUNC constexpr bool test_identity_absorbing_elements()
   using U   = cuda::std::remove_cv_t<C>;
   using T   = typename U::value_type;
   auto zero = cuda::identity_element<cuda::std::plus<OpArg>, C>();
-  auto one  = cuda::identity_element<cuda::std::multiplies<OpArg>, C>();
-  if (zero.real() != T{0} || zero.imag() != T{0} || one.real() != T{1} || one.imag() != T{0})
+  if (zero.real() != T{0} || zero.imag() != T{0})
   {
     return false;
   }
   if constexpr (cuda::std::is_integral_v<T>)
   {
+    auto one       = cuda::identity_element<cuda::std::multiplies<OpArg>, C>();
     auto absorbing = cuda::absorbing_element<cuda::std::multiplies<OpArg>, C>();
-    return absorbing.real() == T{0} && absorbing.imag() == T{0};
+    return one.real() == T{1} && one.imag() == T{0} && absorbing.real() == T{0} && absorbing.imag() == T{0};
   }
   else
   {
     static_assert(cuda::is_floating_point_v<T>);
-    return cuda::std::signbit(zero.real()) && cuda::std::signbit(zero.imag()) && !cuda::std::signbit(one.imag());
+    return cuda::std::signbit(zero.real()) && cuda::std::signbit(zero.imag());
   }
 }
 
@@ -116,10 +116,8 @@ TEST_FUNC void test_operators()
   if constexpr (!cuda::std::is_same_v<U, cuda::complex<T>>)
   {
     const auto zero = cuda::identity_element<cuda::std::plus<OpArg>, C>();
-    const auto one  = cuda::identity_element<cuda::std::multiplies<OpArg>, C>();
     const U value{T{3}, T{-4}};
     assert(value + zero == value && zero + value == value);
-    assert(value * one == value && one * value == value);
   }
 }
 

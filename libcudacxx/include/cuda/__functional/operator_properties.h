@@ -559,7 +559,8 @@ template <class _Op, class _Tp>
     {
       return ::cuda::std::__fp_one<_Up>();
     }
-    else if constexpr (__is_arithmetic_complex_v<_Up> && __is_cuda_std_multiplies_v<_Op, _Up>)
+    // For floating-point components, (1, +0) * (inf, 2) gives (inf, NaN).
+    else if constexpr (__is_integer_complex_v<_Up> && __is_cuda_std_multiplies_v<_Op, _Up>)
     {
       return _Up{::cuda::identity_element<::cuda::std::multiplies<>, typename _Up::value_type>()};
     }

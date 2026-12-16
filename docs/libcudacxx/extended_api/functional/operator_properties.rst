@@ -337,7 +337,7 @@ Each pair gives the real part first and the imaginary part second.
      - None
    * - ``cuda::std::multiplies``
      - Floating-point
-     - ``(1, +0)``
+     - None
      - None
    * - ``cuda::std::plus``
      - Integer
@@ -354,6 +354,12 @@ Each pair gives the real part first and the imaginary part second.
 
 The two negative zeros in the additive identity preserve the sign of zero in each component.
 For half and bfloat16 components, the complex identity can require construction at run time.
+
+.. note::
+
+   The multiplicative identity of floating-point complex numbers is not set.
+   ``C(1, +0)`` cannot be used as a multiplicative identity in all cases.
+   For example, ``C(1, +0) * C(inf, 2)`` gives ``(inf, NaN)``.
 
 Example
 -------
