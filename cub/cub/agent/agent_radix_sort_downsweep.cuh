@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -30,6 +30,8 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -196,8 +198,8 @@ struct AgentRadixSortDownsweep
                 "RADIX_RANK_MATCH_EARLY_COUNTS_* for descending sorts");
 
   // Input iterator wrapper type (for applying cache modifier)s
-  using KeysItr   = CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
-  using ValuesItr = CacheModifiedInputIterator<LOAD_MODIFIER, ValueT, OffsetT>;
+  using KeysItr   = detail::CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
+  using ValuesItr = detail::CacheModifiedInputIterator<LOAD_MODIFIER, ValueT, OffsetT>;
 
   // Radix ranking type to use
   using BlockRadixRankT = block_radix_rank_t<RANK_ALGORITHM, BLOCK_THREADS, RADIX_BITS, IsDescending, SCAN_ALGORITHM>;
@@ -597,7 +599,7 @@ struct AgentRadixSortDownsweep
       }
     }
 
-    short_circuit = __syncthreads_and(short_circuit);
+    short_circuit = ::__syncthreads_and(short_circuit);
   }
 
   /**
@@ -646,7 +648,7 @@ struct AgentRadixSortDownsweep
       }
     }
 
-    short_circuit = __syncthreads_and(short_circuit);
+    short_circuit = ::__syncthreads_and(short_circuit);
   }
 
   /**

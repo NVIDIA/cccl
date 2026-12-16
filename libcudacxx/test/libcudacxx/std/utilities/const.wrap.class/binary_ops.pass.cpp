@@ -349,7 +349,7 @@ static_assert(HasNoexceptBitXor<cuda::std::constant_wrapper<6>, cuda::std::const
 static_assert(HasNoexceptLogicalAnd<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<3>>);
 static_assert(HasNoexceptLogicalOr<cuda::std::constant_wrapper<6>, cuda::std::constant_wrapper<3>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 // NoOps
 static_assert(!HasPlus<cuda::std::constant_wrapper<NoOps{}>, cuda::std::constant_wrapper<NoOps{}>>);
@@ -408,7 +408,7 @@ static_assert(!HasNoexceptLogicalAnd<cuda::std::constant_wrapper<OpsReturnNonStr
 static_assert(!HasNoexceptLogicalOr<cuda::std::constant_wrapper<OpsReturnNonStructural{6}>, cuda::std::constant_wrapper<OpsReturnNonStructural{3}>>);
 // clang-format on
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
@@ -470,7 +470,7 @@ TEST_FUNC constexpr bool test()
     assert(result12 == true);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // WithOps operations
@@ -570,7 +570,7 @@ TEST_FUNC constexpr bool test()
     assert(result12.get() == 1);
   }
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // Mix with runtime param: these operators are not used

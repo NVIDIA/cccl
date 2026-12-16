@@ -16,6 +16,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 #include "dot.cuh"
 
 // NOLINTNEXTLINE(google-global-names-in-headers) -- example header, included only by the example sources

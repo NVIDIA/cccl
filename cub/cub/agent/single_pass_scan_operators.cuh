@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -30,6 +30,7 @@
 #include <cub/thread/thread_operators.cuh>
 #include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
@@ -128,19 +129,17 @@ template <unsigned int Delay, unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay()
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, ({
-                 if (Delay > 0)
-                 {
-                   if (gridDim.x < GridThreshold)
-                   {
-                     __threadfence_block();
-                   }
-                   else
-                   {
-                     __nanosleep(Delay);
-                   }
-                 }
-               }));
+  if constexpr (Delay > 0)
+  {
+    if (gridDim.x < GridThreshold)
+    {
+      ::__threadfence_block();
+    }
+    else
+    {
+      ::__nanosleep(Delay);
+    }
+  }
   _CCCL_IKET_RANGE_POP();
 }
 
@@ -148,19 +147,17 @@ template <unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay(unsigned int ns)
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, ({
-                 if (ns > 0)
-                 {
-                   if (gridDim.x < GridThreshold)
-                   {
-                     __threadfence_block();
-                   }
-                   else
-                   {
-                     __nanosleep(ns);
-                   }
-                 }
-               }));
+  if (ns > 0)
+  {
+    if (gridDim.x < GridThreshold)
+    {
+      ::__threadfence_block();
+    }
+    else
+    {
+      ::__nanosleep(ns);
+    }
+  }
   _CCCL_IKET_RANGE_POP();
 }
 
@@ -168,38 +165,38 @@ template <unsigned int Delay>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay()
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, (__nanosleep(Delay);));
+  ::__nanosleep(Delay);
   _CCCL_IKET_RANGE_POP();
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay(unsigned int ns)
 {
   _CCCL_IKET_RANGE_PUSH(Delay);
-  NV_IF_TARGET(NV_PROVIDES_SM_70, (__nanosleep(ns);));
+  ::__nanosleep(ns);
   _CCCL_IKET_RANGE_POP();
 }
 
 template <unsigned int Delay = 350, unsigned int GridThreshold = 500>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting()
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::delay<Delay, GridThreshold>();), (__threadfence_block();));
+  _CUB::detail::delay<Delay, GridThreshold>();
 }
 
 template <unsigned int GridThreshold = 500>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void delay_or_prevent_hoisting(unsigned int ns)
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::delay<GridThreshold>(ns);), (__threadfence_block();));
+  _CUB::detail::delay<GridThreshold>(ns);
 }
 
 template <unsigned int Delay = 350>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting()
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::always_delay(Delay);), (__threadfence_block();));
+  _CUB::detail::always_delay(Delay);
 }
 
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting([[maybe_unused]] unsigned int ns)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void always_delay_or_prevent_hoisting(unsigned int ns)
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (_CUB::detail::always_delay(ns);), (__threadfence_block();));
+  _CUB::detail::always_delay(ns);
 }
 
 template <unsigned int L2WriteLatency>
@@ -207,10 +204,7 @@ struct no_delay_constructor_t
 {
   struct delay_t
   {
-    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()()
-    {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (), (__threadfence_block();));
-    }
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()() {}
   };
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE no_delay_constructor_t(unsigned int /* seed */)
@@ -231,13 +225,9 @@ struct reduce_by_key_delay_constructor_t
   {
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()()
     {
-      NV_DISPATCH_TARGET(
-        NV_IS_EXACTLY_SM_80,
-        (_CUB::detail::delay<Delay, GridThreshold>();),
-        NV_PROVIDES_SM_70,
-        (_CUB::detail::delay<0, GridThreshold>();),
-        NV_IS_DEVICE,
-        (__threadfence_block();));
+      NV_IF_ELSE_TARGET(NV_IS_EXACTLY_SM_80,
+                        (_CUB::detail::delay<Delay, GridThreshold>();),
+                        (_CUB::detail::delay<0, GridThreshold>();));
     }
   };
 
@@ -637,13 +627,16 @@ struct ScanTileState<T, true>
   using StatusValueT = T;
 
   // Status word type
-  using StatusWord = ::cuda::std::_If<
+  using StatusWord = ::cuda::std::conditional_t<
     sizeof(T) == 8,
     unsigned long long,
-    ::cuda::std::_If<sizeof(T) == 4, unsigned int, ::cuda::std::_If<sizeof(T) == 2, unsigned short, unsigned char>>>;
+    ::cuda::std::conditional_t<sizeof(T) == 4,
+                               unsigned int,
+                               ::cuda::std::conditional_t<sizeof(T) == 2, unsigned short, unsigned char>>>;
 
   // Unit word type
-  using TxnWord = ::cuda::std::_If<sizeof(T) == 8, ulonglong2, ::cuda::std::_If<sizeof(T) == 4, uint2, unsigned int>>;
+  using TxnWord = ::cuda::std::
+    conditional_t<sizeof(T) == 8, ulonglong2, ::cuda::std::conditional_t<sizeof(T) == 4, uint2, unsigned int>>;
   static_assert(sizeof(TxnWord) <= detail::largest_atomic_message_size);
 
   // Device word type
@@ -750,9 +743,7 @@ private:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::enable_if_t<(Order == MemoryOrder::acquire_release), TxnWord>
   LoadStatus(TxnWord* ptr)
   {
-    // For pre-volta we hoist the memory barrier to outside the loop, i.e., after reading a valid state
-    NV_IF_ELSE_TARGET(
-      NV_PROVIDES_SM_70, (return _CUB::detail::load_acquire(ptr);), (return _CUB::detail::load_relaxed(ptr);));
+    return _CUB::detail::load_acquire(ptr);
   }
 
 public:
@@ -808,7 +799,7 @@ public:
     while (true)
     {
       _CCCL_IKET_RANGE_PUSH(__any_sync);
-      auto any_invalid = __any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID));
+      auto any_invalid = ::__any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID));
       _CCCL_IKET_RANGE_POP();
       if (!any_invalid)
       {
@@ -820,12 +811,6 @@ public:
       TxnWord alias   = LoadStatus<Order>(d_tile_descriptors + TILE_STATUS_PADDING + tile_idx);
       tile_descriptor = reinterpret_cast<TileDescriptor&>(alias);
       _CCCL_IKET_RANGE_POP();
-    }
-
-    // For pre-Volta and load acquire we emit relaxed loads in LoadStatus and hoist the threadfence here
-    if constexpr (Order == MemoryOrder::acquire_release)
-    {
-      NV_IF_ELSE_TARGET(NV_PROVIDES_SM_70, (), (__threadfence();));
     }
 
     status = tile_descriptor.status;
@@ -979,19 +964,20 @@ struct ScanTileState<T, false>
     {
       delay();
       //_CCCL_IKET_RANGE_PUSH(LoadTileStatus);
-      status = _CUB::detail::load_relaxed(d_tile_status + TILE_STATUS_PADDING + tile_idx);
+      // pairs with the release store of the status in SetInclusive/SetPartial
+      status = _CUB::detail::load_acquire(d_tile_status + TILE_STATUS_PADDING + tile_idx);
       //_CCCL_IKET_RANGE_POP();
-      __threadfence();
-    } while (__any_sync(0xffffffff, (status == SCAN_TILE_INVALID)));
+    } while (::__any_sync(0xffffffff, (status == SCAN_TILE_INVALID)));
 
+    // the acquire load of the status orders the value loads after the writer's value store
     //_CCCL_IKET_RANGE_PUSH(LoadTileAggr);
     if (status == StatusWord(SCAN_TILE_PARTIAL))
     {
-      value = _CUB::ThreadLoad<LOAD_CG>(d_tile_partial + TILE_STATUS_PADDING + tile_idx);
+      value = d_tile_partial[TILE_STATUS_PADDING + tile_idx];
     }
     else if (status == StatusWord(SCAN_TILE_INCLUSIVE))
     {
-      value = _CUB::ThreadLoad<LOAD_CG>(d_tile_inclusive + TILE_STATUS_PADDING + tile_idx);
+      value = d_tile_inclusive[TILE_STATUS_PADDING + tile_idx];
     }
     //_CCCL_IKET_RANGE_POP();
   }
@@ -1054,15 +1040,18 @@ struct ReduceByKeyScanTileState<ValueT, KeyT, true>
   static constexpr int TILE_STATUS_PADDING = detail::warp_threads;
 
   // Status word type
-  using StatusWord = ::cuda::std::_If<
+  using StatusWord = ::cuda::std::conditional_t<
     STATUS_WORD_SIZE == 8,
     unsigned long long,
-    ::cuda::std::
-      _If<STATUS_WORD_SIZE == 4, unsigned int, ::cuda::std::_If<STATUS_WORD_SIZE == 2, unsigned short, unsigned char>>>;
+    ::cuda::std::conditional_t<STATUS_WORD_SIZE == 4,
+                               unsigned int,
+                               ::cuda::std::conditional_t<STATUS_WORD_SIZE == 2, unsigned short, unsigned char>>>;
 
   // Status word type
-  using TxnWord = ::cuda::std::
-    _If<TXN_WORD_SIZE == 16, ulonglong2, ::cuda::std::_If<TXN_WORD_SIZE == 8, unsigned long long, unsigned int>>;
+  using TxnWord =
+    ::cuda::std::conditional_t<TXN_WORD_SIZE == 16,
+                               ulonglong2,
+                               ::cuda::std::conditional_t<TXN_WORD_SIZE == 8, unsigned long long, unsigned int>>;
 
   // Device word type (for when sizeof(ValueT) == sizeof(KeyT))
   // Preserve default construction for packed transaction storage.
@@ -1084,7 +1073,7 @@ struct ReduceByKeyScanTileState<ValueT, KeyT, true>
 
   // Device word type
   using TileDescriptor =
-    ::cuda::std::_If<sizeof(ValueT) == sizeof(KeyT), TileDescriptorBigStatus, TileDescriptorLittleStatus>;
+    ::cuda::std::conditional_t<sizeof(ValueT) == sizeof(KeyT), TileDescriptorBigStatus, TileDescriptorLittleStatus>;
 
   // Device storage
   TxnWord* d_tile_descriptors;
@@ -1215,7 +1204,7 @@ struct ReduceByKeyScanTileState<ValueT, KeyT, true>
       // _CCCL_IKET_RANGE_POP();
       tile_descriptor = reinterpret_cast<TileDescriptor&>(alias);
 
-    } while (__any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID)));
+    } while (::__any_sync(0xffffffff, (tile_descriptor.status == SCAN_TILE_INVALID)));
 
     status      = tile_descriptor.status;
     value.value = tile_descriptor.value;
@@ -1362,7 +1351,7 @@ private:
     exclusive_prefix = window_aggregate;
 
     // Keep sliding the window back until we come across a tile whose inclusive prefix is known
-    while (__all_sync(0xffffffff, (predecessor_status != StatusWord(SCAN_TILE_INCLUSIVE))))
+    while (::__all_sync(0xffffffff, (predecessor_status != StatusWord(SCAN_TILE_INCLUSIVE))))
     {
       predecessor_idx -= detail::warp_threads;
 
@@ -1414,7 +1403,7 @@ private:
     {
       tile_status.WaitForValid(predecessor_idx, predecessor_status, value, construct_delay());
       const int my_is_inclusive     = (predecessor_status == StatusWord(SCAN_TILE_INCLUSIVE));
-      const int anchor_is_inclusive = __shfl_sync(0xffffffff, my_is_inclusive, anchor_tile_lane);
+      const int anchor_is_inclusive = ::__shfl_sync(0xffffffff, my_is_inclusive, anchor_tile_lane);
       if (anchor_is_inclusive)
       {
         break;

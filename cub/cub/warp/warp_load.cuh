@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,10 +17,12 @@
 #endif // no system header
 
 #include <cub/block/block_load.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_exchange.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -347,7 +349,7 @@ class WarpLoad
 
     template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT>
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-    Load(CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT> block_itr, InputT (&items)[ItemsPerThread])
+    Load(detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT> block_itr, InputT (&items)[ItemsPerThread])
     {
       _CUB::LoadDirectBlockedVectorized<MODIFIER>(linear_tid, block_itr.ptr, items);
     }

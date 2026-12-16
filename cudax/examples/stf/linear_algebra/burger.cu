@@ -15,14 +15,19 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <iostream>
 #include <string>
-#include <type_traits>
-#include <vector>
+
+#include <math.h> // NOLINT(modernize-deprecated-headers)
 
 #include "dot.cuh"
 #include "newton_solver.cuh"
+#include <sys/types.h>
 
 using namespace cuda::experimental::stf;
 

@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 from collections.abc import Iterable
 from dataclasses import asdict
 
@@ -123,9 +122,7 @@ def _compile_bundle_source(
 
     # Scope memory hits to the selected directory, including after an override
     # changes in a long-lived process.
-    path = os.path.join(
-        _cache.ensure_cache_dir("cuda.coop.cutlass"), f"{key}.ltoir"
-    )
+    path = _cache.artifact_path(key, scope="cuda.coop.cutlass")
     cached = complete(_cache.memory_cached_bundle(path))
     if cached is None:
         with _cache.artifact_lock(path, scope="cuda.coop.cutlass"):

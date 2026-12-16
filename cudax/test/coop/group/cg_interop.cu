@@ -19,8 +19,7 @@
 #include <cuda/experimental/coop/group>
 
 #include <cooperative_groups.h>
-
-#include "group_testing.cuh"
+#include <testing.cuh>
 
 namespace cg = cooperative_groups;
 

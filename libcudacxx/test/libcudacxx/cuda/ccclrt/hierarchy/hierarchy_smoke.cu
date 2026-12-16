@@ -12,12 +12,17 @@
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/std/cstddef>
+#include <cuda/std/span>
+#include <cuda/std/tuple>
+#include <cuda/std/type_traits>
 
-#include <iostream>
+#include <functional>
+#include <iostream> // IWYU pragma: keep
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
 
+#include "test_macros.h"
 #include "testing.cuh"
 
 namespace cg = cooperative_groups;

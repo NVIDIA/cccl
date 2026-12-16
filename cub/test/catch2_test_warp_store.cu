@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/iterator/cache_modified_output_iterator.cuh>
+#include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_ptx.cuh>
 #include <cub/warp/warp_store.cuh>
 
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/fill_striped.h>
+#include <c2h/generator_common.h>
 
 template <cub::WarpStoreAlgorithm StoreAlgorithm,
           int LogicalWarpThreads,
@@ -203,7 +209,7 @@ CUB_TEST("Warp store guarded range works with cache modified iterator",
 
   c2h::device_vector<type> d_out(params::total_item_count, type{});
   const int valid_items = GENERATE_COPY(take(guarded_store_tests_count, random(0, params::tile_size - 1)));
-  auto out = cub::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
+  auto out = cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, guarded_store_t{valid_items});
   auto d_expected_output =
@@ -249,7 +255,7 @@ CUB_TEST("Warp store unguarded range works with cache modified iterator",
 
   c2h::device_vector<type> d_out(params::total_item_count, type{});
   constexpr int valid_items = params::tile_size;
-  auto out = cub::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
+  auto out = cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, unguarded_store_t{});
   auto d_expected_output =

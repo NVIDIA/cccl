@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,8 +22,9 @@
 
 #include <cub/block/specializations/block_histogram_atomic.cuh>
 #include <cub/block/specializations/block_histogram_sort.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -171,9 +172,9 @@ class BlockHistogram
 
   /// Internal specialization.
   using InternalBlockHistogram =
-    ::cuda::std::_If<Algorithm == BLOCK_HISTO_SORT,
-                     detail::BlockHistogramSort<T, BlockDimX, ItemsPerThread, Bins, BlockDimY, BlockDimZ>,
-                     detail::BlockHistogramAtomic<Bins>>;
+    ::cuda::std::conditional_t<Algorithm == BLOCK_HISTO_SORT,
+                               detail::BlockHistogramSort<T, BlockDimX, ItemsPerThread, Bins, BlockDimY, BlockDimZ>,
+                               detail::BlockHistogramAtomic<Bins>>;
 
   /// Shared memory storage layout type for BlockHistogram
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockHistogram::TempStorage;

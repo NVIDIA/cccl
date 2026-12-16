@@ -17,7 +17,15 @@
  * lazily created inside an `exec_place_resources` registry.
  */
 
+#include <cuda/__driver/driver_api.h>
+
+#include <cuda/experimental/__places/exec_place_resources.cuh>
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__places/stream_pool.cuh>
+
+#include <cstdio>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::places;
 

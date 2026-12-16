@@ -10,7 +10,10 @@
 
 // fpmp hyperbolic functions and their inverses.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(sinh, cuda::sinh(a), ::sinh(a), (fpb::lin(-64.0, 64.0)), (fpb::perf(0.0f, 4e-6f)))
 FPB_OP1(cosh, cuda::cosh(a), ::cosh(a), (fpb::lin(-64.0, 64.0)), FPB_PERF_DEFAULT)

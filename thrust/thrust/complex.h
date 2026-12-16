@@ -18,14 +18,10 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__fwd/complex.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/remove_reference.h> // IWYU pragma: keep
-
-#if _CCCL_HOSTED()
-#  include <complex>
-#endif // _CCCL_HOSTED()
 
 #define THRUST_STD_COMPLEX_REAL(z) \
   reinterpret_cast<const typename ::cuda::std::remove_reference_t<decltype(z)>::value_type(&)[2]>(z)[0]
@@ -506,7 +502,7 @@ _CCCL_HOST_DEVICE_API complex<T> conj(const complex<T>& z);
  *     .. versionadded:: 2.2.0
  *  \endverbatim
  */
-template <typename T0, typename T1>
+template <typename T0, typename T1 = T0>
 _CCCL_HOST_DEVICE_API complex<::cuda::std::common_type_t<T0, T1>> polar(const T0& m, const T1& theta = T1());
 
 /*! Returns the projection of a \p complex on the Riemann sphere.

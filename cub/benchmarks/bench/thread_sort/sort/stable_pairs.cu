@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "common.cuh"
+#include <nvbench/nvbench.cuh>
 
 using algorithms = nvbench::enum_type_list<sort_algorithm::stable>;
 

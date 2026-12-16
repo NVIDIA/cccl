@@ -11,6 +11,11 @@
 // UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
+#include <cuda/annotated_ptr>
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
 #include "test_macros.h"
 #include "utils.h"
 

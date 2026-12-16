@@ -1,6 +1,6 @@
 #include <thrust/binary_search.h>
 #include <thrust/device_vector.h>
-#include <thrust/distance.h>
+#include <thrust/distance.h> // IWYU pragma: keep
 #include <thrust/host_vector.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/detail/iterator_category_with_system_and_traversal.h>
@@ -12,7 +12,7 @@
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 
-#include <complex>
+#include <complex> // IWYU pragma: keep
 #include <cstddef>
 #include <cstdint>
 #include <limits>

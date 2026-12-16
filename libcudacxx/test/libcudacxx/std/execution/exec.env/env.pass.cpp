@@ -20,6 +20,7 @@
 #include <cuda/std/__type_traits/is_trivially_constructible.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__type_traits/is_trivially_destructible.h>
+#include <cuda/std/cassert>
 
 #include "test_macros.h"
 

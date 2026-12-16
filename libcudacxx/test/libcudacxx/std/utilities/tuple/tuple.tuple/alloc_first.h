@@ -10,8 +10,10 @@
 #define ALLOC_FIRST_H
 
 #include <cuda/std/cassert>
+#include <cuda/std/memory>
 
 #include "allocators.h"
+#include "test_macros.h"
 
 struct alloc_first
 {

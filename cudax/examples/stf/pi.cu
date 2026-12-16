@@ -17,9 +17,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
 #include <cstdio>
 
 #include <curand_kernel.h>
+#include <curand_uniform.h>
 
 using namespace cuda::experimental::stf;
 

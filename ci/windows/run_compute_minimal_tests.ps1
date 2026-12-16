@@ -33,11 +33,15 @@ Set-CtkPin $CtkMode
 
 $repoRoot = Get-RepoRoot
 $wheelPath = Get-OnePathMatch -Path (Join-Path $repoRoot 'wheelhouse') -Pattern '^cuda_cccl-.*\.whl' -File
+if ($env:RUNNER_ARCH -eq 'ARM64') {
+    Invoke-Checked { & $python "$PSScriptRoot/verify_cuda_cccl_wheel_win_arm64.py" $wheelPath } "Wheel does not match the Windows ARM64 test interpreter"
+}
 
 # Install cuda_cccl with the minimal CUDA extra. This intentionally avoids the
 # full cu* extras because those pull in numba/numba-cuda.
 Invoke-Checked { & $python -m pip install -U pip pytest pytest-xdist } "Failed to install pytest / pytest-xdist"
 Invoke-Checked { & $python -m pip install "$wheelPath[minimal-$ctkFlavor$cudaMajor]" } "Failed to install cuda_cccl minimal extra"
+Invoke-Checked { & $python -m pip check } "Installed Python dependencies are inconsistent"
 
 Push-Location (Join-Path $repoRoot "python/cuda_cccl/tests")
 try {

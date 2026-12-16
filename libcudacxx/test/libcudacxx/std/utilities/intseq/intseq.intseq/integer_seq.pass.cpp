@@ -22,8 +22,6 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   //  Make a few of sequences

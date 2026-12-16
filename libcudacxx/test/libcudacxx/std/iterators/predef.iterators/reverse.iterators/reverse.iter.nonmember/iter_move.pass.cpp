@@ -15,6 +15,7 @@
 //   iter_move(const reverse_iterator& i) noexcept(see below);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>

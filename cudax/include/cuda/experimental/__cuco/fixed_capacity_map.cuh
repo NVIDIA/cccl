@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__functional/hash.h>
 #  include <cuda/__iterator/zip_iterator.h>
@@ -105,7 +105,7 @@ public:
                                                                                                   ///< ref type
 
 private:
-  using __impl_type = __open_addressing::
+  using __impl_type _CCCL_NODEBUG = __open_addressing::
     __open_addressing_impl<_Key, value_type, _Scope, _KeyEqual, _ProbingScheme, _BucketSize, _MemoryResource>;
 
   ::cuda::std::unique_ptr<__impl_type> __impl;
@@ -898,5 +898,5 @@ public:
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // _CUDAX___CUCO_FIXED_CAPACITY_MAP_CUH

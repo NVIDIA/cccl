@@ -68,42 +68,28 @@ concept __can_reverse = __can_borrow<_Tp> && !__member_rend<_Tp> && !__unqualifi
 };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __member_rend_,
-  requires(_Tp&& __t)(
-    requires(__can_borrow<_Tp>),
-    requires(__workaround_52970<_Tp>),
-    typename(decltype(::cuda::std::ranges::rbegin(__t))),
-    requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(__t.rend())), decltype(::cuda::std::ranges::rbegin(__t))>)));
+_CCCL_CONCEPT __member_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__can_borrow<_Tp>),
+  requires(__workaround_52970<_Tp>),
+  typename(decltype(::cuda::std::ranges::rbegin(__t))),
+  _Satisfies(sentinel_for, decltype(::cuda::std::ranges::rbegin(__t))) _LIBCUDACXX_AUTO_CAST(__t.rend()));
 
 template <class _Tp>
-_CCCL_CONCEPT __member_rend = _CCCL_FRAGMENT(__member_rend_, _Tp);
+_CCCL_CONCEPT __unqualified_rend = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_rend<_Tp>),
+  requires(__can_borrow<_Tp>),
+  requires(__class_or_enum<remove_cvref_t<_Tp>>),
+  typename(decltype(::cuda::std::ranges::rbegin(__t))),
+  // NOLINTNEXTLINE(cccl-avoid-adl)
+  _Satisfies(sentinel_for, decltype(::cuda::std::ranges::rbegin(__t))) _LIBCUDACXX_AUTO_CAST(rend(__t)));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __unqualified_rend_,
-  requires(_Tp&& __t)(
-    requires(!__member_rend<_Tp>),
-    requires(__can_borrow<_Tp>),
-    requires(__class_or_enum<remove_cvref_t<_Tp>>),
-    typename(decltype(::cuda::std::ranges::rbegin(__t))),
-    requires(sentinel_for<decltype(_LIBCUDACXX_AUTO_CAST(rend(__t))), decltype(::cuda::std::ranges::rbegin(__t))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_rend = _CCCL_FRAGMENT(__unqualified_rend_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __can_reverse_,
-  requires(_Tp&& __t)(
-    requires(!__member_rend<_Tp>),
-    requires(!__unqualified_rend<_Tp>),
-    requires(__can_borrow<_Tp>),
-    requires(same_as<decltype(::cuda::std::ranges::begin(__t)), decltype(::cuda::std::ranges::end(__t))>),
-    requires(bidirectional_iterator<decltype(::cuda::std::ranges::begin(__t))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_reverse = _CCCL_FRAGMENT(__can_reverse_, _Tp);
+_CCCL_CONCEPT __can_reverse = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_rend<_Tp>),
+  requires(!__unqualified_rend<_Tp>),
+  requires(__can_borrow<_Tp>),
+  _Same_as(decltype(::cuda::std::ranges::end(__t)))::cuda::std::ranges::begin(__t),
+  _Satisfies(bidirectional_iterator)::cuda::std::ranges::begin(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 class __fn
@@ -122,9 +108,9 @@ public:
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__unqualified_rend<_Tp>)
   [[nodiscard]] _CCCL_API constexpr auto
-  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rend(__t))))
+  _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t) noexcept(noexcept(_LIBCUDACXX_AUTO_CAST(rend(__t)))) // NOLINT(cccl-avoid-adl)
   {
-    return _LIBCUDACXX_AUTO_CAST(rend(__t));
+    return _LIBCUDACXX_AUTO_CAST(rend(__t)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE

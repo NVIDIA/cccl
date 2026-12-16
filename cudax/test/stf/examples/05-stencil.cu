@@ -8,9 +8,17 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
 #include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

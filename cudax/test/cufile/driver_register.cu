@@ -14,7 +14,6 @@
 #include <cuda/experimental/cufile.cuh>
 
 #include <cstdio>
-#include <stdexcept>
 
 #include <testing.cuh>
 

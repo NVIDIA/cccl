@@ -1,3 +1,6 @@
+.github/workflows/release-create-new.yml
+.github/workflows/release-finalize.yml
+.github/workflows/release-update-rc.yml
 docs/index.rst
 LICENSE
 cub/LICENSE.TXT

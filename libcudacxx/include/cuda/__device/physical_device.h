@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__container/simple_vector.h>
 #  include <cuda/__device/device_ref.h>
@@ -211,7 +211,9 @@ class __physical_device
   }
 
 public:
-  _CCCL_HIDE_FROM_ABI __physical_device() = default;
+  // User-provided so nvcc does not deduce this constructor as __tile__.
+  // NOLINTNEXTLINE(modernize-use-equals-default)
+  _CCCL_HOST_API __physical_device() {}
 
   _CCCL_HOST_API ~__physical_device()
   {
@@ -282,7 +284,7 @@ __make_physical_devices(::cuda::std::size_t __device_count)
 
 [[nodiscard]] _CCCL_HOST_API inline __physical_devices_view __physical_devices()
 {
-  static const auto __device_count = __physical_devices_count();
+  static const auto __device_count = ::cuda::__physical_devices_count();
   // Not `const`: `__simple_vector::data() const` returns a `const` pointer, but callers mutate cached device state.
   static auto __devices = ::cuda::__make_physical_devices(__device_count);
   return {__devices.data(), __device_count};
@@ -321,6 +323,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___DEVICE_PHYSICAL_DEVICE_H

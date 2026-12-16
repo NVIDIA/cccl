@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -12,10 +12,12 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_runs_on.cuh>
 
 #include <cuda/__device/compute_capability.h>
@@ -285,12 +287,10 @@ template <typename DefaultPolicySelector, typename EnvT, typename AlgorithmCalla
     d_temp_storage,
     temp_storage_bytes,
     env,
-    [&algorithm_callable](
-      [[maybe_unused]] auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
+    [&algorithm_callable]([[maybe_unused]] auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
       using policy_t        = decltype(DefaultPolicySelector{}(::cuda::compute_capability{}));
       using policy_selector = policy_selector_from_tuning_env_t<decltype(tuning_env), policy_t, DefaultPolicySelector>;
-      return ::cuda::std::forward<AlgorithmCallable>(
-        algorithm_callable)(policy_selector{}, d_temp_storage, temp_storage_bytes, stream);
+      return ::cuda::std::forward<AlgorithmCallable>(algorithm_callable)(policy_selector{}, storage, bytes, stream);
     });
 }
 
@@ -315,12 +315,10 @@ template <typename DefaultPolicySelector, typename EnvT, typename AlgorithmCalla
     d_temp_storage,
     temp_storage_bytes,
     env,
-    [&algorithm_callable](
-      [[maybe_unused]] auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
+    [&algorithm_callable]([[maybe_unused]] auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
       using policy_t        = decltype(DefaultPolicySelector{}(::cuda::compute_capability{}));
       using policy_selector = policy_selector_from_tuning_env_t<decltype(tuning_env), policy_t, DefaultPolicySelector>;
-      return ::cuda::std::forward<AlgorithmCallable>(
-        algorithm_callable)(policy_selector{}, d_temp_storage, temp_storage_bytes, stream);
+      return ::cuda::std::forward<AlgorithmCallable>(algorithm_callable)(policy_selector{}, storage, bytes, stream);
     });
 }
 //! @endcond

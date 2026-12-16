@@ -136,6 +136,10 @@ def test_mixed_partial_group_bundle():
         ("unpaired", "provided together"),
         ("warp_storage", "only to block"),
         ("extent", "matching.*extents"),
+        (
+            "missing_values",
+            "merge_sort_pairs values must be a ThreadData, a CuTe TensorSSA",
+        ),
         ("block_shape", "power-of-two"),
         ("incomplete_warp", "complete"),
     ),
@@ -177,6 +181,8 @@ def test_invalid_profiles(case, message):
             )
         elif cutlass.const_expr(case == "incomplete_warp"):
             result = coop.merge_sort_keys(coop.this_warp().group_by(8), keys)
+        elif cutlass.const_expr(case == "missing_values"):
+            result = coop.merge_sort_pairs(coop.this_block(), keys, None)
         else:
             result = coop.merge_sort_keys(coop.this_block(), keys)
         cute.make_tensor(memory, cute.make_layout(1))[0] = result[0]

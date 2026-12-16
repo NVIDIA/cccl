@@ -12,6 +12,7 @@
 // class cuda::std::ranges::subrange;
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"

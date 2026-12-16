@@ -16,6 +16,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <tuple>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 int X0(int i)

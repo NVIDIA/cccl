@@ -22,6 +22,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 // numeric_limits::has_denorm has been deprecated since C++23
@@ -43,11 +44,7 @@ TEST_FUNC constexpr void test_signbit(const T pos)
       const T neg = (pos == cuda::std::numeric_limits<T>::min()) ? cuda::std::numeric_limits<T>::max() : -pos;
       assert(cuda::std::signbit(neg) == (pos != 0));
     }
-    else if constexpr (cuda::std::is_floating_point_v<T>)
-    {
-      assert(cuda::std::signbit(-pos) == true);
-    }
-    else // nvfp types
+    else
     {
       const T neg = cuda::std::copysign(pos, cuda::std::numeric_limits<T>::lowest());
       assert(cuda::std::signbit(neg) == true);

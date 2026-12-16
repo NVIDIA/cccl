@@ -57,8 +57,26 @@ coop.store(  # expected-error: [call-overload]
 coop.store(  # expected-error: [call-overload]
     warp, object(), values, algorithm="warp_transpose"
 )
+
+
+class _ReadOnlyValues:
+    """Expose readable items without being a payload, which is rejected."""
+
+    items_per_thread: int = 2
+    dtype: object | None = np.int32
+
+    def __len__(self) -> int:
+        return self.items_per_thread
+
+    def __getitem__(self, index: int, /) -> np.int32:
+        return np.int32(index)
+
+
 coop.store(  # expected-error: [call-overload]
-    block, object(), values.to_register_tensor()
+    block, object(), _ReadOnlyValues()
+)
+coop.store(  # expected-error: [call-overload]
+    warp, object(), _ReadOnlyValues()
 )
 
 
@@ -66,3 +84,25 @@ def reject_structural_storage(storage: object) -> None:
     coop.store(  # expected-error: [call-overload]
         block, object(), values, temp_storage=storage
     )
+
+
+class _TensorLookalike:
+    dtype = int
+    shape = (2,)
+    element_type = int
+    memspace = "rmem"
+
+    def load(self) -> object:
+        return self
+
+    def __getitem__(self, index: int, /) -> int:
+        return index
+
+    def ir_value(self) -> object:
+        return self
+
+
+def reject_register_lookalikes() -> None:
+    lookalike = _TensorLookalike()
+    coop.store(block, object(), lookalike)  # expected-error: [call-overload]
+    coop.merge_sort_keys(block, lookalike)  # expected-error: [call-overload]

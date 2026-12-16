@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,6 +20,7 @@
 #include <cub/detail/warpspeed/special_registers.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_store.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_redux.cuh> // IWYU pragma: keep
 #include <cub/warp/warp_reduce.cuh>
 
@@ -33,8 +34,10 @@
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__cstring/memset.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/underlying_type.h>
+#include <cuda/std/__utility/to_underlying.h>
 #include <cuda/std/cstdint>
 
 #if !_CCCL_HAS_NV_ATOMIC_BUILTINS()
@@ -64,6 +67,25 @@ enum class scan_state : ::cuda::std::uint32_t
   tile_aggregate = 1,
 };
 
+// One ring buffer slot, with its current batch, finished lookahead count, and the prefix of all earlier batches.
+template <typename AccumT>
+struct lookahead_buffer_state
+{
+  ::cuda::std::uint64_t batch_idx;
+  ::cuda::std::uint32_t lookaheads_completed;
+  ::cuda::std::uint32_t incoming_prefix_ready;
+  AccumT incoming_prefix;
+};
+
+// Tickets are handed out monotonically. Each buffer can be recycled after every lookahead reader has finished,
+// independently of output stores that only use CTA-local resources.
+template <typename AccumT, int NumBuffers>
+struct lookahead_batch_state
+{
+  ::cuda::std::uint64_t next_tile_idx;
+  lookahead_buffer_state<AccumT> buffers[NumBuffers];
+};
+
 template <typename AccumT>
 struct tile_state_unaligned_t
 {
@@ -77,6 +99,60 @@ template <typename AccumT,
           ::cuda::std::size_t Alignment = ::cuda::next_power_of_two(sizeof(tile_state_unaligned_t<AccumT>))>
 struct alignas(Alignment) tile_state_t : tile_state_unaligned_t<AccumT>
 {};
+
+// Device-scope atomic operations on plain integers in global memory. They use the compiler built-ins where available,
+// because those compile a lot faster than <cuda/atomic>.
+template <typename T>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_load_acquire(T* ptr) noexcept
+{
+#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+  T res;
+  __nv_atomic_load(ptr, &res, __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE);
+  return res;
+#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.load(::cuda::std::memory_order_acquire);
+#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+}
+
+template <typename T>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void atomic_store_relaxed(T* ptr, T val) noexcept
+{
+#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+  __nv_atomic_store(ptr, &val, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+  ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.store(val, ::cuda::std::memory_order_relaxed);
+#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+}
+
+template <typename T>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void atomic_store_release(T* ptr, T val) noexcept
+{
+#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+  __nv_atomic_store(ptr, &val, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
+#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+  ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.store(val, ::cuda::std::memory_order_release);
+#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+}
+
+template <typename T>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_fetch_add_relaxed(T* ptr, T val) noexcept
+{
+#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+  return __nv_atomic_fetch_add(ptr, val, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.fetch_add(val, ::cuda::std::memory_order_relaxed);
+#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+}
+
+template <typename T>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_fetch_add_acq_rel(T* ptr, T val) noexcept
+{
+#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+  return __nv_atomic_fetch_add(ptr, val, __NV_ATOMIC_ACQ_REL, __NV_THREAD_SCOPE_DEVICE);
+#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.fetch_add(val, ::cuda::std::memory_order_acq_rel);
+#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+}
 
 #if __cccl_ptx_isa >= 860
 
@@ -106,6 +182,39 @@ storeTileAggregate(tile_state_t<AccumT>* ptrTileStates, scan_state scanState, Ac
     using state_int = ::cuda::std::underlying_type_t<scan_state>;
     _CUB::detail::store_release(
       reinterpret_cast<state_int*>(&ptrTileStates[index].state), static_cast<state_int>(scanState));
+  }
+}
+
+// Resets a tile state to empty, so a ring buffer slot can be reused by a later batch.
+//
+// A tile state that fits into a native atomic is published by storeTileAggregate() with a relaxed atomic store. Reading
+// that value does not order the publishing store before a later plain store, so the reset must be atomic as well.
+// Larger tile states are published by a release store of the state, which every reader acquires before the slot is
+// recycled, so a plain store suffices for them.
+template <typename AccumT>
+_CCCL_DEVICE_API void resetTileState(tile_state_t<AccumT>* ptrTileState)
+{
+  static_assert(::cuda::std::to_underlying(scan_state::empty) == 0);
+  _CCCL_ASSERT(::cuda::is_aligned(ptrTileState, alignof(tile_state_t<AccumT>)), "");
+
+  if constexpr (sizeof(tile_state_t<AccumT>) <= _CUB::detail::warpspeed::max_native_atomic_size()
+                && ::cuda::is_trivially_copyable_v<tile_state_t<AccumT>>)
+  {
+    static_assert(::cuda::is_power_of_two(sizeof(tile_state_t<AccumT>)));
+    // zero the padding bytes as well, like the initialization of the tile states does
+    tile_state_t<AccumT> tmp;
+    ::cuda::std::memset(&tmp, 0, sizeof(tmp));
+
+#  if _CCCL_HAS_NV_ATOMIC_BUILTINS()
+    __nv_atomic_store(ptrTileState, &tmp, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
+#  else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
+    ::cuda::atomic_ref<tile_state_t<AccumT>, ::cuda::std::thread_scope_device>{*ptrTileState}.store(
+      tmp, ::cuda::std::memory_order_relaxed);
+#  endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
+  }
+  else
+  {
+    *ptrTileState = tile_state_t<AccumT>{};
   }
 }
 
@@ -190,7 +299,7 @@ _CCCL_DEVICE_API void warpLoadLookahead(
 // calculate the value of aggrExclusiveCta from the preceding states.
 //
 // The function must be called from a single warp. All passed arguments must be warp-uniform.
-template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
+template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, typename ScanOpT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE AccumT warpIncrementalLookahead(
   SpecialRegisters specialRegisters,
   tile_state_t<AccumT>* ptrTileStates,
@@ -220,7 +329,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
       const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+        ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
 
       // Bitmask with 1 bits for all rightmost lanes having a tile aggregate
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
@@ -238,12 +347,21 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         ({ // NOTE: Inlined from warp_reduce_shfl
-          if constexpr (is_warp_redux_op_supported_sm80<ScanOpT, AccumT>
-                        && ::cuda::has_identity_element_v<ScanOpT, AccumT>)
+          // A full warp reduction over the identity element in the lanes without a tile aggregate is a lot cheaper than
+          // a reduction of a runtime number of lanes. 128-bit integers are excluded, since they got slower.
+          if constexpr (::cuda::has_identity_element_v<ScanOpT, AccumT> && sizeof(AccumT) <= 8)
           {
             const bool use_value = lanemaskEq & warp_right_aggregates_mask;
             const AccumT value   = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
-            local_aggr           = _CUB::detail::warp_redux_sm80(value, ~0, scan_op);
+            if constexpr (is_warp_redux_op_supported<ScanOpT, AccumT>)
+            {
+              // warp_redux always returns a value on SM80+
+              local_aggr = *_CUB::detail::warp_redux(value, ~0u, scan_op);
+            }
+            else
+            {
+              local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
+            }
           }
           else
           {
@@ -255,8 +373,8 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
         (local_aggr =
            warp_reduce_t{temp_storage}.Reduce(regTmpStates[idx].value, scan_op, warp_right_aggregates_count);))
 
-      // We never initialized aggrExclusiveCtaCur when starting look ahead at tile 0
-      aggrExclusiveCtaCur = idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
+      // The first batch has no prefix when starting at tile 0. Later batches are seeded by the preceding batch sum.
+      aggrExclusiveCtaCur = !HasPrefix && idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
       idxTileCur += warp_right_aggregates_count;
 
       // we can only continue on the next 32 tile states, if we consumed all 32 of this iteration
@@ -276,7 +394,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
 // from there directly. Because every reduction begins at the same fixed tiles, no matter which tiles happened to finish
 // first, the order in which values are summed is always the same and the result is identical on every run.
 // idxTilePrev/aggrExclusiveCtaPrev are updated by reference to the last multiple of 32.
-template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
+template <int NumTileStatesPerThread, bool HasPrefix = false, typename AccumT, typename ScanOpT>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE AccumT warpIncrementalLookaheadStable(
   SpecialRegisters specialRegisters,
   tile_state_t<AccumT>* ptrTileStates,
@@ -306,7 +424,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
     {
       // Bitmask with 1 bits indicating which lane has a tile aggregate
       const ::cuda::std::uint32_t warp_has_aggregate_mask =
-        __ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
+        ::__ballot_sync(0xffffffffu, regTmpStates[idx].state == scan_state::tile_aggregate);
 
       // Bitmask with 1 bits for the contiguous run of lanes having a tile aggregate starting from LSB
       const ::cuda::std::uint32_t warp_right_aggregates_mask = warp_has_aggregate_mask & (~warp_has_aggregate_mask - 1);
@@ -322,17 +440,17 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       }
 
       const bool use_value    = lanemaskEq & warp_right_aggregates_mask;
-      const AccumT value      = use_value ? regTmpStates[idx].value : cuda::identity_element<ScanOpT, AccumT>();
+      const AccumT value      = use_value ? regTmpStates[idx].value : ::cuda::identity_element<ScanOpT, AccumT>();
       const AccumT local_aggr = warp_reduce_t{temp_storage}.Reduce(value, scan_op);
 
       if (expected_count == 32)
       {
-        aggrExclusiveCtaCur = idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
+        aggrExclusiveCtaCur = !HasPrefix && idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
         idxTileCur += 32;
       }
       else
       {
-        const AccumT full_aggr = idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
+        const AccumT full_aggr = !HasPrefix && idxTileCur == 0 ? local_aggr : scan_op(aggrExclusiveCtaCur, local_aggr);
         idxTilePrev            = idxTileCur;
         aggrExclusiveCtaPrev   = aggrExclusiveCtaCur;
         return full_aggr;

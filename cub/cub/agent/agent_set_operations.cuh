@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,6 +18,7 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>
 
 #include <cuda/__memory/uninitialized.h>
@@ -42,7 +43,7 @@ binary_search_iteration(It data, Offset& begin, Offset& end, T key, int shift, C
   // partition kernel passes a 64-bit type so large indices are safe, while the per-tile path passes int, whose indices
   // are bounded by the tile size and therefore never overflow -- keeping that hot path in fast 32-bit arithmetic.
   const IntT scale = (IntT{1} << shift) - 1;
-  const Offset mid = static_cast<Offset>((begin + scale * end) >> shift);
+  const Offset mid = static_cast<Offset>((begin + (scale * end)) >> shift);
   const T key2     = data[mid];
   const bool pred  = UpperBound ? !compare_op(key, key2) : compare_op(key2, key);
   if (pred)

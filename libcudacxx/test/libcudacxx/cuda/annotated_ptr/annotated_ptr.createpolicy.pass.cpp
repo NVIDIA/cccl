@@ -12,8 +12,11 @@
 // UNSUPPORTED: pre-sm-80
 
 #include <cuda/annotated_ptr>
-#include <cuda/cmath>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

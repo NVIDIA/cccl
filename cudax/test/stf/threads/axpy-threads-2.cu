@@ -15,10 +15,15 @@
  *
  */
 
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 
-#include <mutex>
+#include <cmath>
+#include <cstddef>
 #include <thread>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

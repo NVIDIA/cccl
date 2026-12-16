@@ -33,7 +33,11 @@
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "../ConvertibleToIntegral.h"
 #include "../CustomTestAccessors.h"

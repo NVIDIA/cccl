@@ -10,9 +10,17 @@
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 
+#include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
+
+#include <thrust/device_vector.h>
+
+#include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/cmath>
 
+#include <new>
+
 #include "../common.h"
+#include <nvbench/nvbench.cuh>
 
 #if _CCCL_CUB_TILE_TRANSFORM_DISPATCH_ENABLED()
 #  include <cuda_tile.h>

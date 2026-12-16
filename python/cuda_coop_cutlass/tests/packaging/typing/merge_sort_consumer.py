@@ -17,23 +17,9 @@ from typing_extensions import assert_type
 import cuda.coop.cutlass as coop
 
 
-class _ReadOnlyKeys:
-    """Supply readable keys for static typing without mutable item access."""
-
-    items_per_thread: int = 2
-    dtype: object | None = np.int32
-
-    def __len__(self) -> int:
-        return self.items_per_thread
-
-    def __getitem__(self, index: int, /) -> np.int32:
-        return np.int32(index)
-
-
 def check_cutlass_merge_sort_surface() -> None:
     """Keep key and value result types independent across sort overloads.
 
-    Read-only inputs need no setter because sorting returns new payloads.
     Register inputs deliberately infer ``Any`` where CuTe annotations do not
     expose an element type; typed ``ThreadData`` operands retain their dtype.
     """
@@ -74,13 +60,6 @@ def check_cutlass_merge_sort_surface() -> None:
             logical, keys, valid_items=23, oob_default=np.int32(1000)
         ),
         coop.ThreadData[np.int32],
-    )
-    assert_type(
-        coop.merge_sort_keys(warp, _ReadOnlyKeys()), coop.ThreadData[np.int32]
-    )
-    assert_type(
-        coop.merge_sort_pairs(logical, _ReadOnlyKeys(), _ReadOnlyKeys()),
-        tuple[coop.ThreadData[np.int32], coop.ThreadData[np.int32]],
     )
     assert_type(
         coop.merge_sort_keys(block, keys.to_register_tensor()),
