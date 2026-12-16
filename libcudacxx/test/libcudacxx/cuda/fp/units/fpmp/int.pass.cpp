@@ -16,9 +16,12 @@
 //    - The same truncation holds where the head is an integer (|hi| >= 2^24, and
 //      2^53 for fp64mp2): {2^25, -0.5} is 33554431.
 //    - A value beyond the range of the integer type saturates to the nearest limit
-//      of the type, an infinity included, and a NaN converts to 0, on host and
-//      device alike. A head at the limit with a tail pointing back into the range
-//      is still in range: {2^31, -1} is INT32_MAX and {2^32, -1} is UINT32_MAX.
+//      of the type, an infinity included, and a pair with a NaN head converts to 0,
+//      on host and device alike. A head at the limit with a tail pointing back into
+//      the range is still in range: {2^31, -1} is INT32_MAX and {2^32, -1} is
+//      UINT32_MAX.
+//    - The saturation is to the 32-bit or the 64-bit type: a destination narrower
+//      than 32 bits takes the low bits of the 32-bit result.
 //
 //===----------------------------------------------------------------------===//
 
@@ -199,6 +202,18 @@ TEST_HOST_DEVICE_FUNC void check_pair(
   assert(static_cast<::cuda::std::uint64_t>(x) == u64);
 }
 
+// Converts value to a pair and the pair to an integer type narrower than 32 bits. The value
+// goes through a volatile object so that the conversion runs instead of being folded at
+// compile time.
+template <class Pair, class Narrow, class Limb>
+TEST_HOST_DEVICE_FUNC void check_narrow(Limb value, int expected)
+{
+  volatile Limb v = value;
+  const Limb limb = v;
+  const Pair x(limb);
+  assert(static_cast<Narrow>(x) == expected);
+}
+
 // Large and out-of-range values: truncation where the head is an integer, heads at the limit
 // of each integer type, saturation, infinities and NaN.
 TEST_HOST_DEVICE_FUNC void run_extreme_test()
@@ -277,9 +292,19 @@ TEST_HOST_DEVICE_FUNC void run_extreme_test()
   check_pair<ffloat, float>(inf, nan, i32_max, u32_max, i64_max, u64_max);
   check_pair<ffloat, float>(-inf, nan, i32_min, 0u, i64_min, 0u);
 
-  // NaN converts to 0.
+  // A NaN head converts to 0, whatever the tail.
   check_pair<ffloat, float>(nan, nan, 0, 0u, 0, 0u);
   check_pair<ffloat, float>(nan, 0.0f, 0, 0u, 0, 0u);
+
+  // A destination narrower than 32 bits is not clamped to its own range: the value saturates
+  // to int32_t or uint32_t, and the destination takes the low bits of that.
+  check_narrow<ffloat, unsigned short>(65536.0f, 0);
+  check_narrow<ffloat, short>(40000.0f, -25536);
+  check_narrow<ffloat, unsigned char>(300.0f, 44);
+  check_narrow<ffloat, signed char>(-200.0f, 56);
+  check_narrow<ffloat, short>(3e9f, -1); // the low bits of INT32_MAX
+  check_narrow<ffloat, unsigned short>(5e9f, 65535); // the low bits of UINT32_MAX
+  check_narrow<ffloat, unsigned short>(-5.0f, 0);
 
   // fp64mp2: the head is an integer from 2^53 on, beyond the 32-bit types, so those saturate
   // on the round-toward-zero path already.
@@ -303,7 +328,18 @@ TEST_HOST_DEVICE_FUNC void run_extreme_test()
   check_pair<dd, double>(-1e300, -1e280, i32_min, 0u, i64_min, 0u);
   check_pair<dd, double>(dinf, 0.0, i32_max, u32_max, i64_max, u64_max);
   check_pair<dd, double>(-dinf, 0.0, i32_min, 0u, i64_min, 0u);
+  check_pair<dd, double>(dinf, dnan, i32_max, u32_max, i64_max, u64_max);
+  check_pair<dd, double>(-dinf, dnan, i32_min, 0u, i64_min, 0u);
   check_pair<dd, double>(dnan, dnan, 0, 0u, 0, 0u);
+  check_pair<dd, double>(dnan, 0.0, 0, 0u, 0, 0u);
+
+  check_narrow<dd, unsigned short>(65536.0, 0);
+  check_narrow<dd, short>(40000.0, -25536);
+  check_narrow<dd, unsigned char>(300.0, 44);
+  check_narrow<dd, signed char>(-200.0, 56);
+  check_narrow<dd, short>(3e9, -1);
+  check_narrow<dd, unsigned short>(5e9, 65535);
+  check_narrow<dd, unsigned short>(-5.0, 0);
 }
 
 TEST_HOST_DEVICE_FUNC void test()

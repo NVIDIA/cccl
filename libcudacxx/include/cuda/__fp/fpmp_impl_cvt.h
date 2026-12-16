@@ -753,8 +753,8 @@ _CCCL_FPMP_CORE_API _FpType __fpmp2_to_float(const _FpType __x_hi, const _FpType
 //
 // Each returns hi + lo truncated toward zero and saturated to the result type: a value beyond
 // the range of the type, an infinity included, gives the nearest limit of the type (0 for a
-// negative value and an unsigned type), and a NaN gives 0. Host and device agree, see
-// __fpmp_fp2int_rz.
+// negative value and an unsigned type), and a pair with a NaN head gives 0. Host and device
+// agree, see __fpmp_fp2int_rz.
 //
 // Small values, |hi| < 2^24 (float; 2^53 double): the limbs are added with rounding toward
 // zero, which keeps the integer part of the sum, and the saturating conversion does the rest.
@@ -769,6 +769,10 @@ _CCCL_FPMP_CORE_API _FpType __fpmp2_to_float(const _FpType __x_hi, const _FpType
 //
 // A head that is not finite decides the result alone: its tail carries no value, and after an
 // overflowing conversion from double it may be a NaN or an infinity of the other sign.
+//
+// A NaN tail under a finite head is not tested for, since the test would sit on the path of
+// every conversion. The result for such a pair is unspecified: it is what __fpmp_fp2int_rz and
+// its siblings make of a NaN sum or tail, and that is 0 only from float to a 32-bit type.
 
 // (hi, lo) -> int conversions
 template <typename _FpType>

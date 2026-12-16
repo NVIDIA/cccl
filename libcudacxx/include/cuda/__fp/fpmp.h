@@ -949,6 +949,9 @@ public:
   // type from __make_nbit_int_t, selecting the matching overloaded __to_integer helper
   // below; excludes bool / character types. Provided for both const and const volatile
   // objects.
+  // The value saturates to that 32-bit or 64-bit type. A narrower target (short, signed char
+  // and their unsigned counterparts) takes the low bits of the 32-bit result through the cast
+  // below: it is not clamped to its own range.
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
   _CCCL_HOST_DEVICE_API explicit operator _Tp() const noexcept

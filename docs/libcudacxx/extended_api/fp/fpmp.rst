@@ -291,9 +291,17 @@ A cast to an integer type truncates the value of the pair, ``hi + lo``, toward z
 ``static_cast<int>(fp32mp2(33554431.5))`` is ``33554431``, although the high limb alone is
 ``2^25``. A value outside the range of the integer type saturates to the nearest limit of the
 type, so a negative value converts to ``0`` in an unsigned type and an infinity to the largest
-or the smallest value of the type. A NaN converts to ``0``. Host and device code give the same
-result for every input. The built-in conversion from ``float`` or ``double`` promises less:
-it is undefined in C++ when the truncated value does not fit the integer type.
+or the smallest value of the type. A pair with a NaN high limb converts to ``0``. Host and
+device code give the same result for every input. The built-in conversion from ``float`` or
+``double`` promises less: it is undefined in C++ when the truncated value does not fit the
+integer type.
+
+The saturation is to the 32-bit or the 64-bit type the conversion goes through. A narrower
+destination takes the low bits of that result, as a built-in conversion between integer types
+does, and is not clamped to its own range: ``static_cast<unsigned short>(fp32mp2(65536.0f))`` is
+``0``. A NaN is looked for in the high limb only, which keeps the test off the path that
+ordinary values take: the result for a pair with a finite high limb and a NaN low limb is
+unspecified.
 
 The ``fp32mp2`` conversions to and from ``double`` run on integer and FP32 instructions by default
 (``CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`` and ``CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE``, on unless
