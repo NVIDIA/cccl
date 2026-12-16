@@ -111,6 +111,13 @@ _CCCL_BEGIN_NAMESPACE_ABI_VER4_BUMP
 //! property, implement :ref:`get_property(const buffer&, Property)
 //! <libcudacxx-extended-api-memory-resources-properties>`.
 //!
+//! The property pack may be empty. In that case the accessibility of the memory
+//! is only known at runtime and can be queried with
+//! ``get_property(buf.memory_resource(), cuda::mr::dynamic_accessibility_property{})``.
+//! Such a buffer does not provide element access, its iterators cannot be
+//! dereferenced and it cannot be passed as a launch argument. Use
+//! ``cuda::dynamic_buffer_cast`` to recover a typed buffer.
+//!
 //! @endrst
 //! @tparam _Tp the type to be stored in the buffer
 //! @tparam _Properties... The properties the allocated memory satisfies
@@ -144,11 +151,6 @@ public:
 
   // For now we require trivially copyable type to simplify the implementation
   static_assert(::cuda::is_trivially_copyable_v<_Tp>, "cuda::buffer requires T to be trivially copyable.");
-
-  // At least one of the properties must signal an execution space
-  static_assert(::cuda::mr::__contains_execution_space_property<_Properties...>,
-                "The properties of cuda::buffer must contain at "
-                "least one execution space property!");
 
 private:
   __buffer_t __buf_;
@@ -1008,6 +1010,44 @@ using device_buffer = buffer<_Tp, ::cuda::mr::device_accessible>;
 template <class _Tp>
 using host_buffer = buffer<_Tp, ::cuda::mr::host_accessible>;
 
+//! @brief Promotes a buffer to a buffer with a different set of properties, checking at runtime that the stored
+//! resource provides them.
+//! @rst
+//! Mirrors :ref:`cuda::mr::dynamic_resource_cast <libcudacxx-extended-api-memory-resources-resource>`. The
+//! conversion does not copy the data: the returned buffer owns the same allocation, stream and alignment as \p __src.
+//! The stored resource is copied.
+//!
+//! The check inspects the type-erased interface of the stored resource, exactly like ``dynamic_resource_cast``. A
+//! property is therefore found only if it was declared when the resource was first wrapped into an
+//! ``any_resource``.
+//! @endrst
+//! @tparam _DstProperties The properties of the returned buffer.
+//! @param __src The buffer to convert. On success, it can only be assigned to or destroyed. On failure it is left
+//! unchanged.
+//! @throws std::bad_any_cast if the stored resource does not provide all of \c _DstProperties.
+//! @since CCCL 3.7
+template <class... _DstProperties, class _Tp, class... _SrcProperties>
+[[nodiscard]] _CCCL_HOST_API buffer<_Tp, _DstProperties...> dynamic_buffer_cast(buffer<_Tp, _SrcProperties...>&& __src)
+{
+  // Cast a copy of the resource first: if the cast throws, the source has not been touched.
+  auto __dst_mr = ::cuda::mr::dynamic_resource_cast<_DstProperties...>(
+    ::cuda::mr::any_resource<_SrcProperties...>{__src.memory_resource()});
+
+  auto __alloc = ::cuda::std::move(__src).__release_allocation();
+  ::cuda::__allocation_info<_Tp, _DstProperties...> __new_alloc{
+    __alloc.stream, ::cuda::std::move(__dst_mr), __alloc.ptr, __alloc.capacity, __alloc.size, __alloc.alignment};
+  _CCCL_TRY
+  {
+    return ::cuda::__acquire_buffer<_Tp, _DstProperties...>(::cuda::std::move(__new_alloc));
+  }
+  _CCCL_CATCH_ALL
+  {
+    // __alloc is untouched, so hand it back to the source.
+    __src = ::cuda::__acquire_buffer<_Tp, _SrcProperties...>(::cuda::std::move(__alloc));
+    _CCCL_RETHROW;
+  }
+}
+
 template <class _Tp, class _PropsList>
 using __buffer_type_for_props _CCCL_NODEBUG =
   typename ::cuda::std::remove_reference_t<_PropsList>::template rebind<buffer, _Tp>;
@@ -1046,7 +1086,8 @@ _CCCL_HOST_API void __fill_n(cuda::stream_ref __stream, _Tp* __first, ::cuda::st
 
   // We don't know what to do with both device and host accessible buffers, so
   // we need to check the attributes
-  if constexpr (_Accessability == mr::__memory_accessibility ::__host_device)
+  if constexpr (_Accessability == mr::__memory_accessibility ::__host_device
+                || _Accessability == mr::__memory_accessibility ::__unknown)
   {
     __driver::__pointer_attribute_value_type_t<CU_POINTER_ATTRIBUTE_MEMORY_TYPE> __type;
     bool __is_managed{};

@@ -349,3 +349,13 @@ C2H_TEST("__uninitialized_async_buffer's memory resource does not dangle", "[con
 
   CHECK(test_async_device_memory_pool_ref::count == 1);
 }
+
+C2H_TEST("__uninitialized_async_buffer without properties", "[container]")
+{
+  cuda::device_memory_pool_ref resource = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const cuda::stream stream{cuda::device_ref{0}};
+
+  cuda::__uninitialized_async_buffer<int> buf{resource, stream, 42};
+  CHECK(buf.data() != nullptr);
+  CHECK(buf.size() == 42);
+}

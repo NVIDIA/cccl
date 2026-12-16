@@ -205,6 +205,33 @@ protected:
   friend class heterogeneous_iterator;
 };
 
+//! Accessibility is only known at runtime: the iterator supports pointer arithmetic and comparison, but cannot be
+//! dereferenced.
+template <class _Tp, __is_heterogeneous_const_iter _IsConst>
+class __heterogeneous_iterator_access<_Tp, _IsConst, ::cuda::mr::__memory_accessibility ::__unknown>
+{
+public:
+  using iterator_concept  = ::cuda::std::contiguous_iterator_tag;
+  using iterator_category = ::cuda::std::random_access_iterator_tag;
+  using value_type        = _Tp;
+  using difference_type   = ::cuda::std::ptrdiff_t;
+  using pointer           = ::cuda::std::__maybe_const<_IsConst == __is_heterogeneous_const_iter::__yes, _Tp>*;
+  using reference         = ::cuda::std::__maybe_const<_IsConst == __is_heterogeneous_const_iter::__yes, _Tp>&;
+
+  _CCCL_HIDE_FROM_ABI __heterogeneous_iterator_access() = default;
+
+  _CCCL_API explicit constexpr __heterogeneous_iterator_access(pointer __ptr) noexcept
+      : __ptr_(__ptr)
+  {}
+
+protected:
+  // Derived iterators and their comparison functions access this pointer.
+  pointer __ptr_ = nullptr; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+
+  template <class, class...>
+  friend class heterogeneous_iterator;
+};
+
 template <class _CvTp, class... _Properties>
 class heterogeneous_iterator
     : public __heterogeneous_iterator_access<

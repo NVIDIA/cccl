@@ -315,3 +315,45 @@ Example:
      cuda::device_buffer<std::byte> bytes = cuda::std::move(ints).as_bytes<std::byte>();
      cuda::device_buffer<int> typed       = cuda::std::move(bytes).as_type<int>();
    }
+
+Buffers without an execution-space property
+-------------------------------------------
+
+The property list of ``cuda::buffer`` may be empty. The accessibility of the memory is then only known at runtime, and
+it is available through ``cuda::mr::dynamic_accessibility_property`` on the buffer's memory resource. Such a buffer
+supports allocation, copying, moving and pointer arithmetic on its iterators, but it provides no element access, its
+iterators cannot be dereferenced, and it cannot be passed as a launch argument.
+
+- A buffer with properties can be move-converted into a buffer without them. The conversion is zero-copy.
+- ``cuda::dynamic_buffer_cast<Properties...>(std::move(buf))`` promotes a buffer back to one with properties. It
+  checks the type-erased interface of the stored resource, like ``cuda::mr::dynamic_resource_cast``, so a property is
+  only found if it was declared when the resource was first wrapped. If the check fails it throws ``std::bad_any_cast``
+  and leaves ``buf`` unchanged.
+
+Example:
+
+.. code:: cpp
+
+   #include <cuda/buffer>
+   #include <cuda/devices>
+   #include <cuda/memory_pool>
+   #include <cuda/std/utility>
+   #include <cuda/stream>
+
+   #include <cassert>
+   #include <cstddef>
+
+   void runtime_accessibility() {
+     cuda::stream stream{cuda::devices[0]};
+
+     // Pinned memory is both host and device accessible
+     auto pinned = cuda::make_pinned_buffer<std::byte>(stream, 1024, cuda::no_init);
+     const std::byte* ptr = pinned.data();
+
+     // Forget the accessibility, e.g. to store buffers of different kinds in one container
+     cuda::buffer<std::byte> erased{cuda::std::move(pinned)};
+
+     // Recover either view of the same allocation
+     auto on_device = cuda::dynamic_buffer_cast<cuda::mr::device_accessible>(cuda::std::move(erased));
+     assert(on_device.data() == ptr);
+   }
