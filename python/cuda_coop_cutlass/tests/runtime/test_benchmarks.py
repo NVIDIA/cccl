@@ -246,7 +246,6 @@ def test_compiler_route_parameter_binding(tmp_path, route):
     import subprocess
     import sys
 
-    pytest.importorskip("cuda.bench", reason="benchmark runner dependency")
     artifacts = tmp_path / "artifacts"
     environment = dict(os.environ, CUTE_DSL_USE_EXTENSION_COMPILER=route)
     environment["PYTHONPATH"] = (
@@ -392,7 +391,6 @@ def test_mirror_exit_status(flags, expected_code, expected_output):
     import subprocess
     import sys
 
-    pytest.importorskip("cuda.bench", reason="benchmark runner dependency")
     probe = """
 import runpy
 import _device_side

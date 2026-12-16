@@ -103,6 +103,8 @@ def test_runtime_uses_the_cpu_qualified_artifact(
         "python/cuda_coop_cutlass/cuda/coop/cutlass/_compiler/_runtime.py",
         "python/cuda_coop_cutlass/pyproject.toml",
         "ci/test/test_cuda_coop_cutlass_ci.py",
+        "ci/test/test_benchmark_python_project.py",
+        "ci/bench/compare_paths.sh",
         "ci/cuda_coop_cutlass_requirements.txt",
         "ci/test_cuda_coop_cutlass.sh",
         "docs/python/coop_cutlass/cutlass_integration_example.py",

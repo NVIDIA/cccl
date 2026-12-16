@@ -52,7 +52,7 @@ if [[ "$stage" == host ]]; then
 else
   # CuTe links the provider LTO-IR with its own nvJitLink, which can be older
   # than the container's toolkit. The cu13 extra pins a toolkit it accepts.
-  python -m pip install "${wheels[0]}[test,cu13]" -r "$ci_dir/cuda_coop_cutlass_requirements.txt"
+  python -m pip install "${wheels[0]}[test,bench,cu13]" -r "$ci_dir/cuda_coop_cutlass_requirements.txt"
 fi
 python -m pip check
 # Isolated mode and disabled PYTHONPATH prevent the checkout from masking defects.
