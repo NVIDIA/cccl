@@ -555,11 +555,6 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
   }
 
   // 1. Set the completion mechanisms that can be used.
-  //
-  //    Do not (yet) allow async_bulk_group completion. Allow mbarrier_complete_tx completion if the pipeline has
-  //    block-scope stage barriers in local shared memory. In that case, the bulk copy is bound to the barrier that the
-  //    producers of the current stage arrive on in producer_commit(), so the stage only completes once all
-  //    producers have arrived and all bytes have been transferred.
   ::cuda::std::uint32_t __allowed_completions = ::cuda::std::uint32_t(__completion_mechanism::__async_group);
   ::cuda::std::uint64_t* __bh                 = nullptr;
 #if __cccl_ptx_isa >= 800
