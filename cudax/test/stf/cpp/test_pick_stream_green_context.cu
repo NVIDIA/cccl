@@ -81,11 +81,11 @@ int main()
   // ==========================================================================
   // Test green context execution places - each has isolated stream pools
   // ==========================================================================
-  auto cnt = gc.get_count();
+  const auto cnt = gc.get_count();
   if (cnt > 0)
   {
     // Test first green context view - demonstrates place-specific stream pools
-    auto view0           = gc.get_view(0);
+    const auto view0     = gc.get_view(0);
     exec_place gc_place0 = exec_place::green_ctx(view0);
 
     // Green context execution place uses its dedicated stream pool (not shared device pool)
@@ -99,7 +99,7 @@ int main()
     // Test with multiple views - demonstrates isolation between green contexts
     if (cnt > 1)
     {
-      auto view1           = gc.get_view(1);
+      const auto view1     = gc.get_view(1);
       exec_place gc_place1 = exec_place::green_ctx(view1);
 
       cudaStream_t gc_stream1 = gc_place1.pick_stream(resources);
@@ -125,7 +125,7 @@ int main()
   // ==========================================================================
   if (cnt > 0)
   {
-    auto view           = gc.get_view(0);
+    const auto view     = gc.get_view(0);
     exec_place gc_place = exec_place::green_ctx(view);
 
     // Save the current CUDA context
@@ -136,7 +136,7 @@ int main()
 
     {
       // Activate the green context using RAII
-      auto active = gc_place.activate();
+      const auto active = gc_place.activate();
 
       // Verify the current context is now the green context
       CUcontext current_ctx;
@@ -165,8 +165,8 @@ int main()
   // Test switching between multiple green contexts using nested RAII
   if (cnt > 1)
   {
-    auto view0           = gc.get_view(0);
-    auto view1           = gc.get_view(1);
+    const auto view0     = gc.get_view(0);
+    const auto view1     = gc.get_view(1);
     exec_place gc_place0 = exec_place::green_ctx(view0);
     exec_place gc_place1 = exec_place::green_ctx(view1);
 
@@ -181,7 +181,7 @@ int main()
 
     {
       // Activate first green context
-      auto active0 = gc_place0.activate();
+      const auto active0 = gc_place0.activate();
 
       // Verify we're in green context 0
       CUcontext current_ctx;
@@ -192,7 +192,7 @@ int main()
 
       {
         // Switch to second green context (nested)
-        auto active1 = gc_place1.activate();
+        const auto active1 = gc_place1.activate();
 
         // Verify we're now in green context 1
         cuda_safe_call(cuCtxGetCurrent(&current_ctx));
@@ -217,7 +217,7 @@ int main()
     if (cnt > 0)
     {
       // Set affinity to green context execution place
-      auto view           = gc.get_view(0);
+      const auto view     = gc.get_view(0);
       exec_place gc_place = exec_place::green_ctx(view);
 
       ctx.push_affinity(::std::make_shared<exec_place>(gc_place));
@@ -243,7 +243,7 @@ int main()
     if (cnt > 0)
     {
       // Set green context affinity for graph context
-      auto view           = gc.get_view(0);
+      const auto view     = gc.get_view(0);
       exec_place gc_place = exec_place::green_ctx(view);
 
       gctx.push_affinity(::std::make_shared<exec_place>(gc_place));

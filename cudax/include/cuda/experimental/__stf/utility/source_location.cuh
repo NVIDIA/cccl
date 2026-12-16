@@ -169,11 +169,11 @@ UNITTEST("with_location")
 
   {
     const auto loc = ::cuda::std::source_location::current();
-    auto wl        = with_location{widget{1}, loc};
+    auto wl        = with_location{widget{1}, loc}; // NOLINT(misc-const-correctness)
     static_assert(::cuda::std::is_same_v<decltype(wl), with_location<widget>>);
     EXPECT(wl.loc.line() == loc.line());
   }
-  auto consume_value = [](with_location<widget> w) {
+  const auto consume_value = [](with_location<widget> w) {
     EXPECT(w.payload.x == 42);
     EXPECT(w.loc.line() != 0);
   };
@@ -181,14 +181,14 @@ UNITTEST("with_location")
 
   // NOLINTNEXTLINE(misc-const-correctness) -- bound to with_location<widget&> and mutated below
   widget live{7};
-  auto consume_lref = [](with_location<widget&> w) {
+  const auto consume_lref = [](with_location<widget&> w) {
     EXPECT(w.payload.x == 7);
     w.payload.x = 9;
   };
   consume_lref(live);
   EXPECT(live.x == 9);
 
-  auto consume_rref = [](with_location<widget&&> w) {
+  const auto consume_rref = [](with_location<widget&&> w) {
     EXPECT(w.payload.x == 3);
   };
   consume_rref(widget{3});

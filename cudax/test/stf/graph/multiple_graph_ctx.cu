@@ -21,7 +21,7 @@ using namespace cuda::experimental::stf;
 
 __global__ void dummy() {}
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   graph_ctx ctx;
   graph_ctx ctx_2;

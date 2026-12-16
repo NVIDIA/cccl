@@ -296,7 +296,7 @@ __global__ static void unit_test_range_func(T n) // NOLINT(cccl-hide-from-abi)
 {
   const Range range(n);
   int sum = 0;
-  for (auto i : range)
+  for (const auto i : range)
   {
     // printf("CUDA %ld\n", i);
     sum++;
@@ -520,7 +520,7 @@ __global__ static void unit_test_strided_range_func(T n) // NOLINT(cccl-hide-fro
   const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
   const StridedRange r(tid, n, nthreads);
-  for (auto i : r)
+  for (const auto i : r)
   {
     //    printf("CUDA %ld\n", i);
   }

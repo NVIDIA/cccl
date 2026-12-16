@@ -53,7 +53,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
 {
   REQUIRE(waiter != waitee);
 
-  auto verify_dependency = [&](const auto& insert_dependency) {
+  const auto verify_dependency = [&](const auto& insert_dependency) {
     ::test::pinned<int> i(0);
     const ::cuda::atomic_ref atomic_i(*i);
 
@@ -79,7 +79,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
   SECTION("Stream wait returned event")
   {
     verify_dependency([&] {
-      auto ev = waitee.record_event();
+      const auto ev = waitee.record_event();
       waiter.wait(ev);
     });
   }
@@ -87,7 +87,7 @@ void add_dependency_test(const StreamType& waiter, const StreamType& waitee)
   SECTION("Stream wait returned timed event")
   {
     verify_dependency([&] {
-      auto ev = waitee.record_timed_event();
+      const auto ev = waitee.record_timed_event();
       waiter.wait(ev);
     });
   }
@@ -114,7 +114,7 @@ C2H_CCCLRT_TEST("Stream priority", "[stream]")
   const cudax::stream stream_default_prio{cuda::device_ref{0}};
   REQUIRE(stream_default_prio.priority() == cudax::stream::default_priority);
 
-  auto priority = cudax::stream::default_priority - 1;
+  const auto priority = cudax::stream::default_priority - 1;
   const cudax::stream stream{cuda::device_ref{0}, priority};
   REQUIRE(stream.priority() == priority);
 }
@@ -127,16 +127,16 @@ C2H_CCCLRT_TEST("Stream get device", "[stream]")
   const cudax::__ensure_current_device guard(cuda::device_ref{*std::prev(cuda::devices.end())});
   cudaStream_t stream_handle;
   REQUIRE_CUDART(cudaStreamCreate(&stream_handle));
-  auto stream_cudart = cudax::stream::from_native_handle(stream_handle);
+  const auto stream_cudart = cudax::stream::from_native_handle(stream_handle);
   REQUIRE(stream_cudart.device() == *std::prev(cuda::devices.end()));
-  auto stream_ref_cudart = cudax::stream_ref(stream_handle);
+  const auto stream_ref_cudart = cudax::stream_ref(stream_handle);
   REQUIRE(stream_ref_cudart.device() == *std::prev(cuda::devices.end()));
 
   INFO("Can create a side stream using logical device");
   {
     if (test::cuda_driver_version() >= 12050)
     {
-      auto ldev = dev0_stream.logical_device();
+      const auto ldev = dev0_stream.logical_device();
       REQUIRE(ldev.kind() == cudax::logical_device::kinds::device);
       const cudax::stream side_stream(ldev);
       REQUIRE(side_stream.device() == dev0_stream.device());
@@ -153,8 +153,8 @@ C2H_CCCLRT_TEST("Stream ID", "[stream]")
   const cudax::stream stream2{cuda::device_ref{0}};
 
   // Test that id() returns a valid ID
-  auto id1 = stream1.id();
-  auto id2 = stream2.id();
+  const auto id1 = stream1.id();
+  const auto id2 = stream2.id();
 
   // Test that different streams have different IDs
 #if _CCCL_COMPILER(NVHPC, <, 25, 11)

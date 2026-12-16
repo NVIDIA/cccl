@@ -22,7 +22,7 @@
 
 using namespace cuda::experimental::stf;
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");

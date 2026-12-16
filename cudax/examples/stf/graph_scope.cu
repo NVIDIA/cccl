@@ -49,7 +49,7 @@ int main()
   // Style 2: Factory method (convenience)
   // Useful when you prefer auto type deduction
   {
-    auto scope = ctx.graph_scope(); // Factory method - push() called
+    const auto scope = ctx.graph_scope(); // Factory method - push() called
 
     ctx.parallel_for(lA.shape(), lA.rw())->*[] __device__(size_t i, auto a) {
       a(i) += 1;

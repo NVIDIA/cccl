@@ -188,8 +188,8 @@ unique_count(execution_policy<Derived>& policy, ForwardIt first, ForwardIt last,
   {
     return 0;
   }
-  auto size = ::cuda::std::distance(first, last);
-  auto it   = thrust::make_zip_iterator(first, ::cuda::std::next(first));
+  const auto size = ::cuda::std::distance(first, last);
+  const auto it   = thrust::make_zip_iterator(first, ::cuda::std::next(first));
   return 1
        + thrust::count_if(policy, it, ::cuda::std::next(it, size - 1), zip_adj_not_predicate<BinaryPred>{binary_pred});
 }

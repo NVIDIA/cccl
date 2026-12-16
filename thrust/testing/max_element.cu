@@ -120,6 +120,6 @@ TEST_CASE("TestMaxElementWithBigIndexes", "[max_element]")
 
 TEST_CASE("TestMaxElementCudaIterator", "[max_element]")
 {
-  auto pos = thrust::max_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
+  const auto pos = thrust::max_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
   REQUIRE(*pos == 99);
 }

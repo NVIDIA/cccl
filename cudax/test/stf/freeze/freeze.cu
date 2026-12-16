@@ -62,7 +62,7 @@ int main()
 
   auto fx = ctx.freeze(lX);
 
-  auto dX = fx.get(data_place::current_device(), stream);
+  const auto dX = fx.get(data_place::current_device(), stream);
 
   print<<<8, 4, 0, stream>>>(dX);
 

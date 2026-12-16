@@ -134,7 +134,8 @@ TEST_CASE("TestMinMaxElementWithBigIndexes", "[minmax_element]")
 
 TEST_CASE("TestMinElementCudaIterator", "[minmax_element]")
 {
-  auto result = thrust::minmax_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
+  const auto result =
+    thrust::minmax_element(thrust::device, cuda::counting_iterator{0}, cuda::counting_iterator{0} + 100);
   REQUIRE(*result.first == 0);
   REQUIRE(*result.second == 99);
 }

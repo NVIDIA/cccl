@@ -39,13 +39,13 @@ int main()
 
   context ctx;
 
-  auto ltext = ctx.logical_data(raw_input, sizeof(raw_input));
+  const auto ltext = ctx.logical_data(raw_input, sizeof(raw_input));
 
   int cnt   = 0;
   auto lcnt = ctx.logical_data(&cnt, 1);
 
-  auto number_devices = 2;
-  auto all_devs       = exec_place::repeat(exec_place::device(0), number_devices);
+  const auto number_devices = 2;
+  const auto all_devs       = exec_place::repeat(exec_place::device(0), number_devices);
 
   auto spec = par(con(128));
 

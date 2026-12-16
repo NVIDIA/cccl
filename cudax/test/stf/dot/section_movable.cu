@@ -27,8 +27,8 @@ int main()
 
   // Ensure the guard is movable
   {
-    auto g  = ctx.dot_section("foo");
-    auto g2 = mv(g);
+    auto g        = ctx.dot_section("foo");
+    const auto g2 = mv(g);
   }
 
   // Ensure the guard can be stored as an optional

@@ -561,7 +561,7 @@ C2H_TEST("Reduce works with C++ source operations", "[reduce]")
   // Test key including flag that this uses C++ source
   const std::optional<std::string> test_key = std::format("cpp_source_test_{}_{}", num_items, typeid(T).name());
 
-  auto& cache                                   = get_cache<Reduce_IntegralTypes_Fixture_Tag>();
+  const auto& cache                             = get_cache<Reduce_IntegralTypes_Fixture_Tag>();
   std::optional<reduce_build_cache_t> cache_opt = cache;
   reduce(input_ptr, output_ptr, num_items, op, init, CCCL_RUN_TO_RUN, cache_opt, test_key);
 

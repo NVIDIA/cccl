@@ -255,8 +255,8 @@ C2H_TEST_LIST("segmented_reduce can sum over rows of matrix with integral type",
 
   segmented_reduce(input_ptr, output_ptr, n_rows, start_offset_it, end_offset_it, op, init, build_cache, test_key);
 
-  auto host_input_it  = host_input.begin();
-  auto host_output_it = host_output.begin();
+  const auto host_input_it  = host_input.begin();
+  const auto host_output_it = host_output.begin();
 
   for (std::size_t i = 0; i < n_rows; ++i)
   {
@@ -333,8 +333,8 @@ C2H_TEST_LIST("segmented_reduce can sum over rows of matrix with integral type "
 
   segmented_reduce(input_ptr, output_ptr, n_rows, start_offset_it, end_offset_it, op, init, build_cache, test_key);
 
-  auto host_input_it  = host_input.begin();
-  auto host_output_it = host_output.begin();
+  const auto host_input_it  = host_input.begin();
+  const auto host_output_it = host_output.begin();
 
   for (std::size_t i = 0; i < n_rows; ++i)
   {
@@ -362,8 +362,8 @@ C2H_TEST("SegmentedReduce works with custom types", "[segmented_reduce]")
   const std::size_t n_segments = 50;
   auto increments              = generate<std::size_t>(n_segments);
   std::vector<SizeT> segments(n_segments + 1, 0);
-  auto binary_op = std::plus<>{};
-  auto shift_op  = [](auto i) {
+  const auto binary_op = std::plus<>{};
+  const auto shift_op  = [](auto i) {
     return i + 32;
   };
   std::transform_inclusive_scan(increments.begin(), increments.end(), segments.begin() + 1, binary_op, shift_op);
@@ -382,9 +382,9 @@ C2H_TEST("SegmentedReduce works with custom types", "[segmented_reduce]")
   pointer_t<pair> output_ptr(host_output); // copy from host to device
   pointer_t<SizeT> offset_ptr(segments); // copy from host to device
 
-  auto start_offset_it = static_cast<cccl_iterator_t>(offset_ptr);
-  auto end_offset_it   = start_offset_it;
-  end_offset_it.state  = offset_ptr.ptr + 1;
+  const auto start_offset_it = static_cast<cccl_iterator_t>(offset_ptr);
+  auto end_offset_it         = start_offset_it;
+  end_offset_it.state        = offset_ptr.ptr + 1;
 
   static constexpr std::string_view device_op_name        = "plus_pair";
   static constexpr std::string_view plus_pair_op_template = R"XXX(
@@ -413,9 +413,9 @@ extern "C" __device__ void {0}(void* lhs_ptr, void* rhs_ptr, void* out_ptr) {{
 
   for (std::size_t i = 0; i < n_segments; ++i)
   {
-    auto segment_begin_it = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i]);
-    auto segment_end_it   = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i + 1]);
-    host_output[i]        = std::reduce(segment_begin_it, segment_end_it, v0, [](pair lhs, pair rhs) {
+    const auto segment_begin_it = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i]);
+    const auto segment_end_it   = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i + 1]);
+    host_output[i]              = std::reduce(segment_begin_it, segment_end_it, v0, [](pair lhs, pair rhs) {
       return pair{static_cast<short>(lhs.a + rhs.a), lhs.b + rhs.b};
     });
   }
@@ -431,8 +431,8 @@ C2H_TEST("SegmentedReduce works with custom types with well-known operations", "
   const std::size_t n_segments = 50;
   auto increments              = generate<std::size_t>(n_segments);
   std::vector<SizeT> segments(n_segments + 1, 0);
-  auto binary_op = std::plus<>{};
-  auto shift_op  = [](auto i) {
+  const auto binary_op = std::plus<>{};
+  const auto shift_op  = [](auto i) {
     return i + 32;
   };
   std::transform_inclusive_scan(increments.begin(), increments.end(), segments.begin() + 1, binary_op, shift_op);
@@ -451,9 +451,9 @@ C2H_TEST("SegmentedReduce works with custom types with well-known operations", "
   pointer_t<pair> output_ptr(host_output); // copy from host to device
   pointer_t<SizeT> offset_ptr(segments); // copy from host to device
 
-  auto start_offset_it = static_cast<cccl_iterator_t>(offset_ptr);
-  auto end_offset_it   = start_offset_it;
-  end_offset_it.state  = offset_ptr.ptr + 1;
+  const auto start_offset_it = static_cast<cccl_iterator_t>(offset_ptr);
+  auto end_offset_it         = start_offset_it;
+  end_offset_it.state        = offset_ptr.ptr + 1;
 
   static constexpr std::string_view device_op_name        = "plus_pair";
   static constexpr std::string_view plus_pair_op_template = R"XXX(
@@ -484,9 +484,9 @@ extern "C" __device__ void {0}(void* lhs_ptr, void* rhs_ptr, void* out_ptr) {{
 
   for (std::size_t i = 0; i < n_segments; ++i)
   {
-    auto segment_begin_it = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i]);
-    auto segment_end_it   = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i + 1]);
-    host_output[i]        = std::reduce(segment_begin_it, segment_end_it, v0, [](pair lhs, pair rhs) {
+    const auto segment_begin_it = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i]);
+    const auto segment_end_it   = host_input.begin() + static_cast<std::ptrdiff_t>(segments[i + 1]);
+    host_output[i]              = std::reduce(segment_begin_it, segment_end_it, v0, [](pair lhs, pair rhs) {
       return pair{static_cast<short>(lhs.a + rhs.a), lhs.b + rhs.b};
     });
   }
@@ -728,8 +728,8 @@ C2H_TEST("segmented_reduce can work with floating point types", "[segmented_redu
 
   segmented_reduce(input_ptr, output_ptr, n_rows, start_offset_it, end_offset_it, op, init, build_cache, test_key);
 
-  auto host_input_it  = input.begin();
-  auto host_output_it = output.begin();
+  const auto host_input_it  = input.begin();
+  const auto host_output_it = output.begin();
 
   for (std::size_t i = 0; i < n_rows; ++i)
   {
@@ -954,7 +954,7 @@ extern "C" __device__ void {0}(const void *x1_p, const void *x2_p, void *out_p) 
 
   const std::string binary_op_src = std::format(binary_op_src_tmpl, binary_op_name, data_ty_name);
 
-  auto binary_op = make_operation(binary_op_name, binary_op_src);
+  const auto binary_op = make_operation(binary_op_name, binary_op_src);
 
   // allocate memory for the result
   pointer_t<DataT> res(n_segments);
@@ -1057,7 +1057,7 @@ extern "C" __device__ void {0}(const void *x1_p, const void *x2_p, void *out_p) 
 )XXX";
   const std::string cmp_combine_op_src = std::format(cmp_combine_op_src_tmpl, cmp_combine_op_name, cmp_ty_name);
 
-  auto cmp_combine_op = make_operation(cmp_combine_op_name, cmp_combine_op_src);
+  const auto cmp_combine_op = make_operation(cmp_combine_op_name, cmp_combine_op_src);
 
   validate::reduce_for_pointer_inputs<IndexT, DataT>(check_it, as_expected, n_segments, cmp_combine_op, _true);
 

@@ -189,9 +189,9 @@ int main()
   plaintext pB(ctx, vB);
   pB.set_symbol("B");
 
-  auto eA  = pA.encrypt();
-  auto eB  = pB.encrypt();
-  auto out = circuit(eA, eB);
+  const auto eA  = pA.encrypt();
+  const auto eB  = pB.encrypt();
+  const auto out = circuit(eA, eB);
 
   std::vector<char> v_out;
   out.decrypt().convert_to_vector(v_out);

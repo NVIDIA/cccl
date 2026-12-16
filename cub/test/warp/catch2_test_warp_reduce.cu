@@ -47,9 +47,9 @@ __device__ void warp_reduce_function(T& thread_data, Output* output, ReductionOp
   __shared__ storage_t storage[total_warps];
   constexpr bool is_power_of_two = cuda::is_power_of_two(LogicalWarpThreads);
   auto lane                      = cuda::ptx::get_sreg_laneid();
-  auto logical_warp              = is_power_of_two ? threadIdx.x / LogicalWarpThreads : threadIdx.x / warp_size;
-  auto logical_lane              = is_power_of_two ? threadIdx.x % LogicalWarpThreads : lane;
-  auto limit                     = EnableNumItems ? num_items : LogicalWarpThreads;
+  const auto logical_warp        = is_power_of_two ? threadIdx.x / LogicalWarpThreads : threadIdx.x / warp_size;
+  const auto logical_lane        = is_power_of_two ? threadIdx.x % LogicalWarpThreads : lane;
+  const auto limit               = EnableNumItems ? num_items : LogicalWarpThreads;
   if (!is_power_of_two && lane >= limit)
   {
     return;
@@ -246,10 +246,10 @@ void compute_host_reference(
   {
     for (int j = 0; j < logical_warps; ++j)
     {
-      auto start =
+      const auto start =
         h_in.begin()
         + ((i * warp_size) + (j * logical_warp_threads)) * items_per_thread; // NOLINT(bugprone-misplaced-widening-cast)
-      auto end = start + static_cast<long>(items_per_logical_warp) * items_per_thread;
+      const auto end = start + static_cast<long>(items_per_logical_warp) * items_per_thread;
       // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
       h_out[(i * logical_warps) + j] = static_cast<T>(std::accumulate(start, end, identity, PredefinedOp{}));
     }
@@ -261,9 +261,9 @@ _CCCL_DIAG_POP
 std::array<unsigned, 3> get_test_config(unsigned logical_warp_threads, unsigned items_per_thread = 1)
 {
   const bool is_power_of_two = cuda::is_power_of_two(logical_warp_threads);
-  auto logical_warps         = is_power_of_two ? warp_size / logical_warp_threads : 1;
-  auto input_size            = total_warps * warp_size * items_per_thread;
-  auto output_size           = total_warps * logical_warps;
+  const auto logical_warps   = is_power_of_two ? warp_size / logical_warp_threads : 1;
+  const auto input_size      = total_warps * warp_size * items_per_thread;
+  const auto output_size     = total_warps * logical_warps;
   return {input_size, output_size, logical_warps};
 }
 

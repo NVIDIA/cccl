@@ -135,7 +135,7 @@ TEST_CASE("TestTransformIteratorNonCopyable", "[transform_iterator]")
   hv[2] = std::make_unique<int>(3);
   hv[3] = std::make_unique<int>(4);
 
-  auto transformed = thrust::make_transform_iterator(hv.begin(), ExtractValue{});
+  const auto transformed = thrust::make_transform_iterator(hv.begin(), ExtractValue{});
   REQUIRE(transformed[0] == 1);
   REQUIRE(transformed[1] == 2);
   REQUIRE(transformed[2] == 3);
@@ -175,22 +175,24 @@ TEST_CASE("TestTransformIteratorReferenceAndValueType", "[transform_iterator]")
   {
     thrust::host_vector<bool> v;
 
-    auto it = v.begin();
+    auto it = v.begin(); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it)::reference, bool&>); // ordinary reference
     static_assert(is_same_v<decltype(it)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_val = thrust::make_transform_iterator(it, flip_value{});
     static_assert(is_same_v<decltype(it_tr_val)::reference, bool>);
     static_assert(is_same_v<decltype(it_tr_val)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{});
+    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_ref)::reference, const bool&>);
     static_assert(is_same_v<decltype(it_tr_ref)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{});
+    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_fwd)::reference, bool&&>);
     static_assert(is_same_v<decltype(it_tr_fwd)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_cid = thrust::make_transform_iterator(it, cuda::std::identity{});
     static_assert(is_same_v<decltype(it_tr_cid)::reference, bool>); // special handling by
                                                                     // transform_iterator_reference
@@ -200,22 +202,24 @@ TEST_CASE("TestTransformIteratorReferenceAndValueType", "[transform_iterator]")
   {
     thrust::device_vector<bool> v;
 
-    auto it = v.begin();
+    auto it = v.begin(); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it)::reference, thrust::device_reference<bool>>); // proxy reference
     static_assert(is_same_v<decltype(it)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_val = thrust::make_transform_iterator(it, flip_value{});
     static_assert(is_same_v<decltype(it_tr_val)::reference, bool>);
     static_assert(is_same_v<decltype(it_tr_val)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{});
+    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_ref)::reference, const bool&>);
     static_assert(is_same_v<decltype(it_tr_ref)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{});
+    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_fwd)::reference, bool&&>); // wrapped reference is decayed
     static_assert(is_same_v<decltype(it_tr_fwd)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_cid = thrust::make_transform_iterator(it, cuda::std::identity{});
     static_assert(is_same_v<decltype(it_tr_cid)::reference, bool>); // special handling by
                                                                     // transform_iterator_reference
@@ -225,22 +229,24 @@ TEST_CASE("TestTransformIteratorReferenceAndValueType", "[transform_iterator]")
   {
     std::vector<bool> v;
 
-    auto it = v.begin();
+    auto it = v.begin(); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it)::reference, std::vector<bool>::reference>); // proxy reference
     static_assert(is_same_v<decltype(it)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_val = thrust::make_transform_iterator(it, flip_value{});
     static_assert(is_same_v<decltype(it_tr_val)::reference, bool>);
     static_assert(is_same_v<decltype(it_tr_val)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{});
+    [[maybe_unused]] auto it_tr_ref = thrust::make_transform_iterator(it, pass_ref{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_ref)::reference, const bool&>);
     static_assert(is_same_v<decltype(it_tr_ref)::value_type, bool>);
 
-    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{});
+    [[maybe_unused]] auto it_tr_fwd = thrust::make_transform_iterator(it, forward{}); // NOLINT(misc-const-correctness)
     static_assert(is_same_v<decltype(it_tr_fwd)::reference, bool&&>); // proxy reference is decayed
     static_assert(is_same_v<decltype(it_tr_fwd)::value_type, bool>);
 
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto it_tr_cid = thrust::make_transform_iterator(it, cuda::std::identity{});
     static_assert(is_same_v<decltype(it_tr_cid)::reference, bool>); // special handling by
                                                                     // transform_iterator_reference

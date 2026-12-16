@@ -200,7 +200,7 @@ void dump_solution(
 }
 #endif
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");
@@ -308,7 +308,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   // Initialize solution output file
   initialize_solution_file("solution.dat", N, h);
 
-  auto start = std::chrono::high_resolution_clock::now();
+  const auto start = std::chrono::high_resolution_clock::now();
   cuda_safe_call(cudaStreamSynchronize(ctx.fence()));
 
   // Parameters are now set above with auto-scaling
@@ -319,11 +319,11 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   {
     for (size_t outer = 0; outer < outer_iterations; outer++)
     {
-      auto g = ctx.graph_scope();
+      const auto g = ctx.graph_scope();
 
       // Repeat substeps inner iterations using STF repeat block
       {
-        auto repeat_guard = ctx.repeat_graph_scope(substeps);
+        const auto repeat_guard = ctx.repeat_graph_scope(substeps);
 
         // Create callback function objects for Burger's equation
         const BurgerResidualCallback residual_callback{N, h, dt, nu};
@@ -361,8 +361,8 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   }
 
   cuda_safe_call(cudaStreamSynchronize(ctx.fence()));
-  auto end      = std::chrono::high_resolution_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+  const auto end      = std::chrono::high_resolution_clock::now();
+  const auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
   std::cout << "Duration: " << duration << " milliseconds" << '\n';
 
   ctx.finalize();

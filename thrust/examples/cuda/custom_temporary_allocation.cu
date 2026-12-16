@@ -65,7 +65,7 @@ struct cached_allocator
     char* result = nullptr;
 
     // Search the cache for a free block.
-    auto free_block_it = free_blocks.find(num_bytes);
+    const auto free_block_it = free_blocks.find(num_bytes);
     if (free_block_it != free_blocks.end())
     {
       std::cout << "cached_allocator::allocate(): found a free block" << '\n';
@@ -91,7 +91,7 @@ struct cached_allocator
     std::cout << "cached_allocator::deallocate(): ptr == " << reinterpret_cast<void*>(ptr) << '\n';
 
     // Erase the allocated block from the allocated blocks map.
-    auto it = allocated_blocks.find(ptr);
+    const auto it = allocated_blocks.find(ptr);
     if (it == allocated_blocks.end())
     {
       throw not_my_pointer_exception(ptr);

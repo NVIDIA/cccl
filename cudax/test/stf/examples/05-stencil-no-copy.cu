@@ -167,7 +167,7 @@ void copy_inner(stream_ctx& ctx, data_block<T>& bn1, data_block<T>& bn)
   copy_task<T>(ctx, bs, bn1.get_handle(), gs, dev_id, bn.get_handle(), gs, dev_id);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int ndevs;
   cuda_safe_call(cudaGetDeviceCount(&ndevs));

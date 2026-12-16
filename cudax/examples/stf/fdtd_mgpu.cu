@@ -105,7 +105,7 @@ __host__ __device__ double Source(double t, double x, [[maybe_unused]] double y,
 }
 #endif // !_CCCL_COMPILER(MSVC)
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if !_CCCL_COMPILER(MSVC)
   context ctx;

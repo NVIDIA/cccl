@@ -368,7 +368,7 @@ void run_single_nu_simulation(
 
 #endif
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");
@@ -441,7 +441,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   printf("Running sensitivity analysis with %zu samples...\n", num_samples);
 
   {
-    auto g = ctx.graph_scope();
+    const auto g = ctx.graph_scope();
     for (size_t i = 0; i < nu_values.size(); ++i)
     {
       const double nu = nu_values[i];

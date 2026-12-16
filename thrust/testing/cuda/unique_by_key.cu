@@ -145,7 +145,7 @@ void test_unique_by_key_cuda_streams(ExecutionPolicy policy)
   cudaStream_t s;
   REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
-  auto streampolicy = policy.on(s);
+  const auto streampolicy = policy.on(s);
 
   new_last = thrust::unique_by_key(streampolicy, keys.begin(), keys.end(), values.begin());
   REQUIRE(cudaSuccess == cudaStreamSynchronize(s));
@@ -337,7 +337,7 @@ void test_unique_copy_by_key_cuda_streams(ExecutionPolicy policy)
   cudaStream_t s;
   REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
-  auto streampolicy = policy.on(s);
+  const auto streampolicy = policy.on(s);
 
   new_last = thrust::unique_by_key_copy(
     streampolicy, keys.begin(), keys.end(), values.begin(), output_keys.begin(), output_values.begin());

@@ -90,7 +90,7 @@ _CCCL_HOST_API static cudaError_t dispatch_batched_topk_keys(
   NumSegmentsParameterT num_segments,
   cudaStream_t stream = nullptr)
 {
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::stream_ref{stream},
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<Determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<TieBreak>{},
@@ -262,10 +262,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with small fixed-size segments",
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   const int num_key_seeds = 1;
   c2h::gen(C2H_SEED(num_key_seeds), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   // Copy input for verification
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
@@ -310,10 +310,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys return ordered sorted output",
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -363,10 +363,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with a compile-time-constant seg
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -412,10 +412,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys clamp k larger than the segment size"
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::device_vector<key_t> keys_out_buffer(num_segments * effective_k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), effective_k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), effective_k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -466,8 +466,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys handle a segment-size type narrower t
 
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_in     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), int{segment_size});
+  auto d_keys_in_ptr   = thrust::raw_pointer_cast(keys_in_buffer.data());
+  const auto d_keys_in = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), int{segment_size});
 
   // Output buffer with front/back canary padding: a signed-narrowing underrun lands in the front guard, an overrun in
   // the back guard. The in-range comparison below misses both (the underrun also stays inside the allocation, hiding it
@@ -475,8 +475,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys handle a segment-size type narrower t
   constexpr segment_index_t guard = 256;
   const key_t key_canary          = static_cast<key_t>(0x5A);
   c2h::device_vector<key_t> keys_out_storage(guard + num_segments * k + guard, key_canary);
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_storage.data()) + guard;
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), int{k});
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_storage.data()) + guard;
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), int{k});
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -548,14 +548,14 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys clamp k to the segment size when k's 
 
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_in     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  auto d_keys_in_ptr   = thrust::raw_pointer_cast(keys_in_buffer.data());
+  const auto d_keys_in = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
 
   // Pre-fill the output with a canary so that slots the algorithm leaves unwritten cannot match the reference.
   const key_t key_canary = static_cast<key_t>(0x5A);
   c2h::device_vector<key_t> keys_out_buffer(num_segments * effective_k, key_canary);
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), effective_k);
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), effective_k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -620,12 +620,12 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys route a large baseline-coverable segm
 
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_in     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  auto d_keys_in_ptr   = thrust::raw_pointer_cast(keys_in_buffer.data());
+  const auto d_keys_in = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
 
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -673,10 +673,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with a deferred (device-resident
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   // The uniform segment size is read by the device through a device-resident pointer; the static upper bound drives the
   // host-side launch sizing.
@@ -826,15 +826,15 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys run a small multi-CTA segment through
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
   // Force a 2-CTA cluster with the single-CTA fast path disabled; slots stay unrestricted (the segment is resident).
-  auto env =
+  const auto env =
     make_cluster_tune_env<determinism, tie_break>(cluster_tuning_selector<2, 0, 0, cluster_test_chunk_bytes>{});
   run_cluster_topk_keys<direction>(
     d_keys_in,
@@ -960,16 +960,16 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys stream a tiny oversize segment across
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(num_segments * segment_size, thrust::no_init);
   thrust::copy(keys_in_buffer.cbegin() + pad, keys_in_buffer.cend(), expected_keys.begin());
 
   // cap + 4 resident slots -> a tiny segment overflows and streams; `stages` varies the pipeline depth.
-  auto env = make_cluster_tune_env<determinism, tie_break>(
+  const auto env = make_cluster_tune_env<determinism, tie_break>(
     cluster_tuning_selector<cluster_cap, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, stages>{});
   run_cluster_topk_keys<direction>(
     d_keys_in,
@@ -1020,16 +1020,16 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys stream a tiny oversize segment with a
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
   // Same selector as the schedule sweep's cap-1 / stages-2 case; the 5-chunk runtime segment overflows 4 slots and
   // leaves 3 resident chunks -> a misaligned reload tail that triggers `stage_rot`.
-  auto env = make_cluster_tune_env<determinism, tie_break>(
+  const auto env = make_cluster_tune_env<determinism, tie_break>(
     cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/2>{});
   run_cluster_topk_keys<direction>(
     d_keys_in,
@@ -1072,14 +1072,14 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys stream a tiny oversize segment throug
   CAPTURE(segment_size, k, num_segments);
 
   // Non-contiguous input: segment `seg` is the counting iterator [seg * segment_size, (seg + 1) * segment_size).
-  auto d_keys_in = cuda::make_transform_iterator(
+  const auto d_keys_in = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), counting_segment_keys_op<key_t, segment_size_t>{segment_size});
 
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
-  auto env = make_cluster_tune_env<determinism, tie_break>(
+  const auto env = make_cluster_tune_env<determinism, tie_break>(
     cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes>{});
   run_cluster_topk_keys<direction>(
     d_keys_in,
@@ -1175,10 +1175,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
     c2h::device_vector<float> keys_out_buffer(num_segments * num_k, thrust::no_init);
     thrust::tabulate(keys_in_buffer.begin(), keys_in_buffer.end(), make_key);
 
-    auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-    auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-    auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-    auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), num_k);
+    auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+    auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+    const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+    const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), num_k);
 
     c2h::device_vector<float> expected_keys(keys_in_buffer);
 
@@ -1258,10 +1258,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with large fixed-size unaligned 
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(num_segments * segment_size, thrust::no_init);
   thrust::copy(keys_in_buffer.cbegin() + pad, keys_in_buffer.cend(), expected_keys.begin());
@@ -1312,10 +1312,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys stream large segments with a signed 3
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(num_segments * segment_size, thrust::no_init);
   thrust::copy(keys_in_buffer.cbegin() + pad, keys_in_buffer.cend(), expected_keys.begin());
@@ -1371,13 +1371,13 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with large variable-size unalign
   const segment_index_t num_segments                 = static_cast<segment_index_t>(h_segment_offsets.size() - 1);
   const segment_size_t num_items                     = h_segment_offsets.back();
 
-  auto segment_offsets_it = thrust::raw_pointer_cast(segment_offsets.data());
-  auto segment_size_it    = cuda::make_transform_iterator(
+  auto segment_offsets_it    = thrust::raw_pointer_cast(segment_offsets.data());
+  const auto segment_size_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), segment_size_op<segment_size_t*>{segment_offsets_it});
 
   CAPTURE(pad, static_max_segment_size, static_max_k, k, num_segments, num_items, direction);
 
-  auto compacted_output_sizes_it = cuda::make_transform_iterator(
+  const auto compacted_output_sizes_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}),
     get_output_size_op{segment_offsets.cbegin(), cuda::constant_iterator(k), num_segments});
   c2h::device_vector<segment_size_t> compacted_offsets(num_segments + 1, thrust::no_init);
@@ -1391,9 +1391,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with large variable-size unalign
 
   auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
   auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_offsets.cbegin());
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_out_ptr), compacted_offsets.cbegin());
 
   c2h::device_vector<key_t> expected_keys(num_items, thrust::no_init);
@@ -1446,12 +1446,12 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys stream large segments through a non-c
 
   CAPTURE(static_max_segment_size, static_max_k, segment_size, k, num_segments, direction);
 
-  auto d_keys_in = cuda::make_transform_iterator(
+  const auto d_keys_in = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), counting_segment_keys_op<key_t, segment_size_t>{segment_size});
 
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   const auto seg_arg =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -1511,7 +1511,7 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with small variable-size segment
     c2h::gen_uniform_offsets<segment_size_t>(C2H_SEED(3), num_items, min_segment_size, max_segment_size);
   const segment_index_t num_segments = static_cast<segment_index_t>(segment_offsets.size() - 1);
   auto segment_offsets_it            = thrust::raw_pointer_cast(segment_offsets.data());
-  auto segment_size_it               = cuda::make_transform_iterator(
+  const auto segment_size_it         = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), segment_size_op<segment_size_t*>{segment_offsets_it});
 
   // Set the k value
@@ -1530,7 +1530,7 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with small variable-size segment
 
   // Compute compacted output offsets:
   // Each output segment holds exactly min(k, segment_size[i]) items, tightly packed.
-  auto compacted_output_sizes_it = cuda::make_transform_iterator(
+  const auto compacted_output_sizes_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}),
     get_output_size_op{segment_offsets.cbegin(), cuda::constant_iterator(k), num_segments});
   c2h::device_vector<segment_size_t> compacted_offsets(num_segments + 1, thrust::no_init);
@@ -1545,9 +1545,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with small variable-size segment
   c2h::gen(C2H_SEED(num_key_seeds), keys_in_buffer);
   auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
   auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_offsets.cbegin());
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_out_ptr), compacted_offsets.cbegin());
 
   // Copy input for verification
@@ -1608,14 +1608,14 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys leave surplus cluster CTAs idle on sm
   const segment_index_t num_segments                 = static_cast<segment_index_t>(h_segment_offsets.size() - 1);
   const segment_size_t num_items                     = h_segment_offsets.back();
 
-  auto segment_offsets_it = thrust::raw_pointer_cast(segment_offsets.data());
-  auto segment_size_it    = cuda::make_transform_iterator(
+  auto segment_offsets_it    = thrust::raw_pointer_cast(segment_offsets.data());
+  const auto segment_size_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), segment_size_op<segment_size_t*>{segment_offsets_it});
 
   CAPTURE(pad, static_max_segment_size, static_max_k, k, num_segments, num_items);
 
   // Each output segment holds exactly min(k, segment_size[i]) items, tightly packed.
-  auto compacted_output_sizes_it = cuda::make_transform_iterator(
+  const auto compacted_output_sizes_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}),
     get_output_size_op{segment_offsets.cbegin(), cuda::constant_iterator(k), num_segments});
   c2h::device_vector<segment_size_t> compacted_offsets(num_segments + 1, thrust::no_init);
@@ -1629,15 +1629,15 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys leave surplus cluster CTAs idle on sm
 
   auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data()) + pad;
   auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_offsets.cbegin());
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_out_ptr), compacted_offsets.cbegin());
 
   c2h::device_vector<key_t> expected_keys(num_items, thrust::no_init);
   thrust::copy(keys_in_buffer.cbegin() + pad, keys_in_buffer.cend(), expected_keys.begin());
 
-  auto env = make_cluster_tune_env<determinism, tie_break>(
+  const auto env = make_cluster_tune_env<determinism, tie_break>(
     cluster_tuning_selector<4, /*slots=*/0, /*single_block=*/0, cluster_test_chunk_bytes>{});
   run_cluster_topk_keys<direction>(
     d_keys_in,
@@ -1709,12 +1709,13 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with fixed-size segments and per
           direction);
 
   // Materialize fixed-size input offsets: [0, segment_size, 2 * segment_size, ...]
-  auto fixed_offsets_it = cuda::make_strided_iterator(cuda::make_counting_iterator<segment_size_t>(0), segment_size);
+  const auto fixed_offsets_it =
+    cuda::make_strided_iterator(cuda::make_counting_iterator<segment_size_t>(0), segment_size);
   c2h::device_vector<segment_size_t> segment_offsets(num_segments + 1, thrust::no_init);
   thrust::copy(fixed_offsets_it, fixed_offsets_it + (num_segments + 1), segment_offsets.begin());
 
   // Compute compacted output offsets: each output segment holds exactly min(k[i], segment_size) items, tightly packed.
-  auto compacted_output_sizes_it = cuda::make_transform_iterator(
+  const auto compacted_output_sizes_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}),
     get_output_size_op{segment_offsets.cbegin(), segment_k.cbegin(), num_segments});
   c2h::device_vector<segment_size_t> compacted_offsets(num_segments + 1, thrust::no_init);
@@ -1727,10 +1728,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with fixed-size segments and per
   c2h::device_vector<key_t> keys_out_buffer(total_output_size, thrust::no_init);
   const int num_key_seeds = 1;
   c2h::gen(C2H_SEED(num_key_seeds), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out =
+  auto d_keys_in_ptr   = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr  = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_out_ptr), compacted_offsets.cbegin());
 
   // Copy input for verification
@@ -1796,7 +1797,7 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with variable-size segments and 
     c2h::gen_uniform_offsets<segment_size_t>(C2H_SEED(3), num_items, min_segment_size, max_segment_size);
   const segment_index_t num_segments = static_cast<segment_index_t>(segment_offsets.size() - 1);
   auto segment_offsets_it            = thrust::raw_pointer_cast(segment_offsets.data());
-  auto segment_size_it               = cuda::make_transform_iterator(
+  const auto segment_size_it         = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}), segment_size_op<segment_size_t*>{segment_offsets_it});
 
   // Generate a per-segment k in [1, static_max_k]
@@ -1814,7 +1815,7 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with variable-size segments and 
 
   // Compute compacted output offsets:
   // Each output segment holds exactly min(k[i], segment_size[i]) items, tightly packed.
-  auto compacted_output_sizes_it = cuda::make_transform_iterator(
+  const auto compacted_output_sizes_it = cuda::make_transform_iterator(
     cuda::make_counting_iterator(segment_index_t{0}),
     get_output_size_op{segment_offsets.cbegin(), segment_k.cbegin(), num_segments});
   c2h::device_vector<segment_size_t> compacted_offsets(num_segments + 1, thrust::no_init);
@@ -1829,9 +1830,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys work with variable-size segments and 
   c2h::gen(C2H_SEED(num_key_seeds), keys_in_buffer);
   auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
   auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_offsets.cbegin());
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_permutation_iterator(cuda::make_counting_iterator(d_keys_out_ptr), compacted_offsets.cbegin());
 
   // Copy input for verification
@@ -1900,10 +1901,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys handle heavy ties at the k-th boundar
   thrust::tabulate(keys_in_buffer.begin(), keys_in_buffer.end(), heavy_tie_key_op<key_t>{});
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
 
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -1945,9 +1946,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys preserve -0.0f in output",
 
   c2h::device_vector<float> d_keys_out(k, thrust::no_init);
 
-  auto d_keys_in_it =
+  const auto d_keys_in_it =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(d_keys_in.data())), segment_size);
-  auto d_keys_out_it =
+  const auto d_keys_out_it =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(d_keys_out.data())), k);
 
   batched_topk_keys<direction>(
@@ -1990,10 +1991,10 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys accept unwrapped (plain integral) k a
   c2h::device_vector<key_t> keys_in_buffer(num_segments * segment_size, thrust::no_init);
   c2h::device_vector<key_t> keys_out_buffer(num_segments * k, thrust::no_init);
   c2h::gen(C2H_SEED(1), keys_in_buffer);
-  auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
-  auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
-  auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-  auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+  auto d_keys_in_ptr    = thrust::raw_pointer_cast(keys_in_buffer.data());
+  auto d_keys_out_ptr   = thrust::raw_pointer_cast(keys_out_buffer.data());
+  const auto d_keys_in  = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
+  const auto d_keys_out = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
 
   c2h::device_vector<key_t> expected_keys(keys_in_buffer);
 
@@ -2028,15 +2029,15 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys handles a misaligned temporary storage poin
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   constexpr auto segment_sizes = cuda::args::constant<segment_size>{};
   constexpr auto k_arg         = cuda::args::constant<k>{};
-  auto num_segs                = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                     = cuda::std::execution::env{
+  const auto num_segs          = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env               = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
@@ -2080,9 +2081,9 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys accepts an un-annotated narrow-unsigned seg
   auto keys_in  = thrust::device_vector<int>{5, -3, 1, 7, 8, 2, 4, 6, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * k, thrust::no_init);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   // Un-annotated narrow-unsigned segment size: a bare integral value (no cuda::args wrapper), taken as a uniform
@@ -2093,8 +2094,8 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys accepts an un-annotated narrow-unsigned seg
   static_assert(cuda::args::__traits<decltype(segment_sizes)>::highest == 65535,
                 "expected the un-annotated uint16 segment size to expose its full type range as the static bound");
   [[maybe_unused]] constexpr auto k_arg = cuda::args::constant<k>{}; // gcc7 warns, only used in `dispatch` lambda
-  auto num_segs                         = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env                              = cuda::std::execution::env{
+  const auto num_segs                   = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env                        = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
@@ -2147,16 +2148,16 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative segment size to an empty 
   auto keys_in         = thrust::device_vector<int>{0, 0, 0, 0, 0, 0, 0, 0, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out        = thrust::device_vector<int>(num_segments * k, sentinel);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
-  auto segment_sizes =
+  const auto segment_sizes =
     cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_segment_sizes.data()), cuda::args::bounds<-8, 100>()};
   constexpr auto k_arg = cuda::args::constant<k>{};
-  auto num_segs        = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env             = cuda::std::execution::env{
+  const auto num_segs  = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env       = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
@@ -2204,12 +2205,12 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative segment size to an empty 
   auto keys_in         = thrust::device_vector<int>{0, 0, 0, 0, 0, 0, 0, 0, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out        = thrust::device_vector<int>(num_segments * k, sentinel);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
-  auto segment_sizes =
+  const auto segment_sizes =
     cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_segment_sizes.data()), cuda::args::bounds<-8, 100>()};
 
   skip_unless_batched_topk_keys_supported<cub::detail::topk::select::max, determinism, tie_break>(
@@ -2253,15 +2254,15 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative k to no selection (no det
   auto keys_in  = thrust::device_vector<int>{0, 0, 0, 0, 0, 0, 0, 0, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * out_stride, sentinel);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), out_stride);
 
-  auto segment_sizes = cuda::args::immediate{cuda::std::int64_t{stride}, cuda::args::bounds<0, 100>()};
-  auto k_arg    = cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_k.data()), cuda::args::bounds<-8, 100>()};
-  auto num_segs = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env      = cuda::std::execution::env{
+  const auto segment_sizes = cuda::args::immediate{cuda::std::int64_t{stride}, cuda::args::bounds<0, 100>()};
+  const auto k_arg = cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_k.data()), cuda::args::bounds<-8, 100>()};
+  const auto num_segs = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env      = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::unsorted),
@@ -2316,14 +2317,14 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys clamps a negative k to no selection (determ
   auto keys_in  = thrust::device_vector<int>{0, 0, 0, 0, 0, 0, 0, 0, /**/ 0, 9, 3, 2, 1, 8, 7, 4};
   auto keys_out = thrust::device_vector<int>(num_segments * out_stride, sentinel);
 
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), out_stride);
 
-  auto segment_sizes = cuda::args::immediate{cuda::std::int64_t{stride}, cuda::args::bounds<0, 100>()};
-  auto k_arg    = cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_k.data()), cuda::args::bounds<-8, 100>()};
-  auto num_segs = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto segment_sizes = cuda::args::immediate{cuda::std::int64_t{stride}, cuda::args::bounds<0, 100>()};
+  const auto k_arg = cuda::args::deferred_sequence{thrust::raw_pointer_cast(d_k.data()), cuda::args::bounds<-8, 100>()};
+  const auto num_segs = cuda::args::immediate{cuda::std::int64_t{num_segments}};
 
   skip_unless_batched_topk_keys_supported<cub::detail::topk::select::max, determinism, tie_break>(
     static_max_segment_size, d_keys_in, d_keys_out, segment_sizes, k_arg, num_segs);
@@ -2360,9 +2361,9 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys treats a uniform negative segment size as n
 
   auto keys_in  = thrust::device_vector<int>{0, 9, 3, 2, 1, 8, 7, 4, /**/ 5, 6, 1, 0, 3, 2, 8, 7};
   auto keys_out = thrust::device_vector<int>(num_segments * k, sentinel);
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   skip_unless_batched_topk_keys_supported<cub::detail::topk::select::max, determinism, tie_break>(
@@ -2397,15 +2398,15 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys sorted output treats zero segments as no wo
   auto keys_in           = thrust::device_vector<int>{};
   // Canary output slots that must stay untouched: with zero segments nothing may be written.
   auto keys_out = thrust::device_vector<int>(k, sentinel);
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
-  auto segment_sizes   = cuda::args::immediate{cuda::std::int16_t{stride}, cuda::args::bounds<0, 100>()};
-  constexpr auto k_arg = cuda::args::constant<k>{};
-  auto num_segs        = cuda::args::immediate{cuda::std::int64_t{0}};
-  auto env             = cuda::std::execution::env{
+  const auto segment_sizes = cuda::args::immediate{cuda::std::int16_t{stride}, cuda::args::bounds<0, 100>()};
+  constexpr auto k_arg     = cuda::args::constant<k>{};
+  const auto num_segs      = cuda::args::immediate{cuda::std::int64_t{0}};
+  const auto env           = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::sorted),
@@ -2441,15 +2442,15 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys sorted output treats zero k as no work",
 
   auto keys_in  = thrust::device_vector<int>{0, 9, 3, 2, 1, 8, 7, 4, /**/ 5, 6, 1, 0, 3, 2, 8, 7};
   auto keys_out = thrust::device_vector<int>(num_segments * k_max, sentinel);
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), segment_size);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k_max);
 
-  auto segment_sizes = cuda::args::immediate{cuda::std::int16_t{segment_size}, cuda::args::bounds<0, 100>()};
-  auto k_arg         = cuda::args::immediate{cuda::std::int16_t{0}, cuda::args::bounds<0, k_max>()};
-  auto num_segs      = cuda::args::immediate{cuda::std::int64_t{num_segments}};
-  auto env           = cuda::std::execution::env{
+  const auto segment_sizes = cuda::args::immediate{cuda::std::int16_t{segment_size}, cuda::args::bounds<0, 100>()};
+  const auto k_arg         = cuda::args::immediate{cuda::std::int16_t{0}, cuda::args::bounds<0, k_max>()};
+  const auto num_segs      = cuda::args::immediate{cuda::std::int64_t{num_segments}};
+  const auto env           = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed,
                              cuda::execution::tie_break::unspecified,
                              cuda::execution::output_ordering::sorted),
@@ -2492,9 +2493,9 @@ CUB_TEST("DeviceBatchedTopK::MaxKeys treats zero segments as no work (determinis
   auto keys_in = thrust::device_vector<int>{};
   // Canary output slots that must stay untouched: with zero segments nothing may be written.
   auto keys_out = thrust::device_vector<int>(k, sentinel);
-  auto d_keys_in =
+  const auto d_keys_in =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_in.data())), stride);
-  auto d_keys_out =
+  const auto d_keys_out =
     cuda::make_strided_iterator(cuda::make_counting_iterator(thrust::raw_pointer_cast(keys_out.data())), k);
 
   skip_unless_batched_topk_keys_supported<cub::detail::topk::select::max, determinism, tie_break>(

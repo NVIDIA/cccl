@@ -82,13 +82,13 @@ int main(int argc, char** argv)
 
   // example-begin env-overload-setup
   // Setup device, stream, memory resource, determinism
-  auto device          = cuda::devices[device_ordinal];
-  auto stream          = cuda::stream{device};
-  auto memory_resource = cuda::device_default_memory_pool(device);
-  auto determinism     = cuda::execution::require(cuda::execution::determinism::run_to_run);
+  const auto device          = cuda::devices[device_ordinal];
+  const auto stream          = cuda::stream{device};
+  const auto memory_resource = cuda::device_default_memory_pool(device);
+  const auto determinism     = cuda::execution::require(cuda::execution::determinism::run_to_run);
 
   // Create environment
-  auto env = cuda::std::execution::env{cuda::stream_ref{stream}, memory_resource, determinism};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, memory_resource, determinism};
   // example-end env-overload-setup
 
   printf("cub::DeviceReduce::Sum() %d items (%d-byte elements)\n", num_items, (int) sizeof(int));

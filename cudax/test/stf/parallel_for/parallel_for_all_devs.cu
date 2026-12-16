@@ -55,10 +55,10 @@ int main()
     Y[ind] = Y0(ind);
   }
 
-  auto handle_X = ctx.logical_data(X, N);
-  auto handle_Y = ctx.logical_data(Y, N);
+  const auto handle_X = ctx.logical_data(X, N);
+  auto handle_Y       = ctx.logical_data(Y, N);
 
-  auto all_devs = exec_place::all_devices();
+  const auto all_devs = exec_place::all_devices();
 
   double alpha = 3.14;
 

@@ -243,10 +243,10 @@ try
   c2h::device_vector<key_t> out_keys(num_items);
   c2h::device_vector<value_t> out_values(num_items);
 
-  auto offsets = cuda::transform_iterator(
+  const auto offsets = cuda::transform_iterator(
     cuda::counting_iterator(std::size_t{0}),
     segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
-  auto offsets_plus_1 = offsets + 1;
+  const auto offsets_plus_1 = offsets + 1;
 
   stable_sort_pairs(
     thrust::raw_pointer_cast(in_keys.data()),

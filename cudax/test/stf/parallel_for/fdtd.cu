@@ -101,7 +101,7 @@ __device__ double Source(double t, double x, double y, double z)
 }
 #endif // !_CCCL_COMPILER(MSVC)
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if !_CCCL_COMPILER(MSVC)
   stream_ctx ctx;
@@ -117,13 +117,13 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   const double DZ = 0.01;
 
   // Define the electric and magnetic fields
-  auto data_shape = shape_of<slice<double, 3>>(SIZE_X, SIZE_Y, SIZE_Z);
-  auto lEx        = ctx.logical_data(data_shape);
-  auto lEy        = ctx.logical_data(data_shape);
-  auto lEz        = ctx.logical_data(data_shape);
-  auto lHx        = ctx.logical_data(data_shape);
-  auto lHy        = ctx.logical_data(data_shape);
-  auto lHz        = ctx.logical_data(data_shape);
+  const auto data_shape = shape_of<slice<double, 3>>(SIZE_X, SIZE_Y, SIZE_Z);
+  auto lEx              = ctx.logical_data(data_shape);
+  auto lEy              = ctx.logical_data(data_shape);
+  auto lEz              = ctx.logical_data(data_shape);
+  auto lHx              = ctx.logical_data(data_shape);
+  auto lHy              = ctx.logical_data(data_shape);
+  auto lHz              = ctx.logical_data(data_shape);
 
   // Define the permittivity and permeability of the medium
   auto lepsilon = ctx.logical_data(data_shape);

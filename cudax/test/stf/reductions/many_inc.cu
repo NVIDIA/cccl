@@ -24,7 +24,7 @@ int main()
 {
   stream_ctx ctx;
 
-  auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
+  const auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
 
   int a = 17;
 

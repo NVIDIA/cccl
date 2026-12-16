@@ -135,7 +135,7 @@ C2H_TEST("bloom_filter: host bulk add equals device ref add", "[bloom_filter]", 
   using Key    = typename cfg::key_type;
   using Policy = typename cfg::policy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using filter_type = cuco::bloom_filter<Key, cuda::std::dynamic_extent, cuda::thread_scope_device, Policy>;
   // Prime: forces a partial boundary tile (mix of valid + invalid lanes) on every
@@ -148,8 +148,8 @@ C2H_TEST("bloom_filter: host bulk add equals device ref add", "[bloom_filter]", 
 
   SECTION("scalar ref.add")
   {
-    auto filter_a = filter_type{stream, mr, 1000};
-    auto filter_b = filter_type{stream, mr, 1000};
+    auto filter_a       = filter_type{stream, mr, 1000};
+    const auto filter_b = filter_type{stream, mr, 1000};
 
     filter_a.add(stream, keys.begin(), keys.end());
 
@@ -174,7 +174,7 @@ C2H_TEST("bloom_filter: host bulk add equals device ref add", "[bloom_filter]", 
   {
     constexpr int CGSize = Policy::add_horizontal_layout;
     auto filter_a        = filter_type{stream, mr, 1000};
-    auto filter_b        = filter_type{stream, mr, 1000};
+    const auto filter_b  = filter_type{stream, mr, 1000};
 
     filter_a.add(stream, keys.begin(), keys.end());
 
@@ -199,7 +199,7 @@ C2H_TEST("bloom_filter: host bulk add equals device ref add", "[bloom_filter]", 
   {
     constexpr int CGSize = Policy::add_horizontal_layout;
     auto filter_a        = filter_type{stream, mr, 1000};
-    auto filter_b        = filter_type{stream, mr, 1000};
+    const auto filter_b  = filter_type{stream, mr, 1000};
 
     filter_a.add(stream, keys.begin(), keys.end());
 
@@ -250,7 +250,7 @@ C2H_TEST("bloom_filter: host bulk contains equals device ref contains", "[bloom_
   using Key    = typename cfg::key_type;
   using Policy = typename cfg::policy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using filter_type = cuco::bloom_filter<Key, cuda::std::dynamic_extent, cuda::thread_scope_device, Policy>;
   // Primes: force partial boundary tiles on both insert and probe ranges across every

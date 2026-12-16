@@ -61,7 +61,7 @@ try
     });
 
   // mirrors JSONWithRecoveryToStackOp (nested_json_gpu.cu)
-  auto symbol_to_stack_op = [] __host__ __device__(const stack_symbol_t& stack_symbol) -> stack_op_type {
+  const auto symbol_to_stack_op = [] __host__ __device__(const stack_symbol_t& stack_symbol) -> stack_op_type {
     switch (stack_symbol)
     {
       case '{':
@@ -78,14 +78,14 @@ try
   };
 
   // mirrors detail::NewlineToResetStackSegmentOp<JSONWithRecoveryToStackOp>
-  auto newline_to_reset_segment = [symbol_to_stack_op] __host__ __device__(const stack_symbol_t& stack_symbol)
+  const auto newline_to_reset_segment = [symbol_to_stack_op] __host__ __device__(const stack_symbol_t& stack_symbol)
     -> ::cuda::std::uint32_t {
       // every reset operation marks the beginning of a new segment
       return symbol_to_stack_op(stack_symbol) == stack_op_type::RESET ? 1 : 0;
     };
 
   // mirrors detail::ModToTargetTypeOpT<StackSegmentT>, instantiated with T = uint32_t
-  auto mod_to_target_type = [] __host__ __device__(const ::cuda::std::uint32_t& val) -> stack_segment_t {
+  const auto mod_to_target_type = [] __host__ __device__(const ::cuda::std::uint32_t& val) -> stack_segment_t {
     return static_cast<stack_segment_t>(
       val % (static_cast<::cuda::std::uint32_t>(::cuda::std::numeric_limits<stack_segment_t>::max()) + 1));
   };
@@ -97,7 +97,7 @@ try
   state.add_global_memory_writes<stack_segment_t>(num_symbols);
 
   caching_allocator_t alloc;
-  auto scan = [&](auto in, auto out) {
+  const auto scan = [&](auto in, auto out) {
     state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
       _CCCL_TRY_RUNTIME_API(
         cub::DeviceScan::InclusiveSum, "InclusiveSum failed", in, out, num_symbols, cub_bench_env(alloc, launch));

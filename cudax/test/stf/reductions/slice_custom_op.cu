@@ -47,11 +47,11 @@ int main()
   bool B[4] = {false, false, false, false};
   bool C[4] = {true, false, false, true};
 
-  auto lA = ctx.logical_data(make_slice(&A[0], 4));
-  auto lB = ctx.logical_data(make_slice(&B[0], 4));
-  auto lC = ctx.logical_data(make_slice(&C[0], 4));
+  const auto lA = ctx.logical_data(make_slice(&A[0], 4));
+  const auto lB = ctx.logical_data(make_slice(&B[0], 4));
+  auto lC       = ctx.logical_data(make_slice(&C[0], 4));
 
-  auto op = std::make_shared<slice_reduction_op<bool, 1, OR_op>>();
+  const auto op = std::make_shared<slice_reduction_op<bool, 1, OR_op>>();
 
   // C |= A
   ctx.task(lC.relaxed(op), lA.read())->*[](auto stream, auto sC, auto sA) {

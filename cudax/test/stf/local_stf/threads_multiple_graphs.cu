@@ -27,12 +27,12 @@ void worker(
   auto gctx = graph_ctx(stream);
 
   mutex.lock();
-  auto dAi = fAi.get(data_place::current_device(), stream);
-  auto dB  = fB.get(data_place::current_device(), stream);
+  const auto dAi = fAi.get(data_place::current_device(), stream);
+  const auto dB  = fB.get(data_place::current_device(), stream);
   mutex.unlock();
 
-  auto g_lAi = gctx.logical_data(dAi, data_place::current_device());
-  auto g_lB  = gctx.logical_data(dB, data_place::current_device());
+  auto g_lAi      = gctx.logical_data(dAi, data_place::current_device());
+  const auto g_lB = gctx.logical_data(dB, data_place::current_device());
 
   gctx.parallel_for(g_lAi.shape(), g_lAi.rw(), g_lB.read())->*[id] __device__(size_t j, auto ai, auto b) {
     ai(j) += id + b(j);

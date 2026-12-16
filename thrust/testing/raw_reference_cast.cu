@@ -31,11 +31,11 @@ TEST_CASE("TestRawReferenceCast", "[raw_reference_cast]")
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(*vec.begin())), int&>);
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(*vec.cbegin())), const int&>);
 
-    [[maybe_unused]] auto zip = thrust::make_zip_iterator(vec.begin(), vec.begin());
+    [[maybe_unused]] const auto zip = thrust::make_zip_iterator(vec.begin(), vec.begin());
     static_assert(
       is_same_v<decltype(thrust::raw_reference_cast(*zip)), thrust::detail::tuple_of_iterator_references<int&, int&>>);
 
-    [[maybe_unused]] auto zip2 = thrust::make_zip_iterator(zip, zip);
+    [[maybe_unused]] const auto zip2 = thrust::make_zip_iterator(zip, zip);
     static_assert(
       is_same_v<decltype(thrust::raw_reference_cast(*zip2)),
                 thrust::detail::tuple_of_iterator_references<thrust::detail::tuple_of_iterator_references<int&, int&>,
@@ -46,11 +46,11 @@ TEST_CASE("TestRawReferenceCast", "[raw_reference_cast]")
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(*vec.begin())), int&>);
     static_assert(is_same_v<decltype(thrust::raw_reference_cast(*vec.cbegin())), const int&>);
 
-    [[maybe_unused]] auto zip = thrust::make_zip_iterator(vec.begin(), vec.begin());
+    [[maybe_unused]] const auto zip = thrust::make_zip_iterator(vec.begin(), vec.begin());
     static_assert(
       is_same_v<decltype(thrust::raw_reference_cast(*zip)), thrust::detail::tuple_of_iterator_references<int&, int&>>);
 
-    [[maybe_unused]] auto zip2 = thrust::make_zip_iterator(zip, zip);
+    [[maybe_unused]] const auto zip2 = thrust::make_zip_iterator(zip, zip);
     static_assert(
       is_same_v<decltype(thrust::raw_reference_cast(*zip2)),
                 thrust::detail::tuple_of_iterator_references<thrust::detail::tuple_of_iterator_references<int&, int&>,

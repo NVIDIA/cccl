@@ -321,7 +321,7 @@ C2H_TEST("segmented_sort can sort keys-only", "[segmented_sort][keys_only]", tes
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
 }
 
@@ -447,8 +447,8 @@ C2H_TEST("segmented_sort can sort key-value pairs", "[segmented_sort][key_value]
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
-  auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
   REQUIRE(expected_values == std::vector<item_t>(output_vals));
 }
@@ -722,8 +722,8 @@ C2H_TEST("SegmentedSort works with variable segment sizes", "[segmented_sort][va
     }
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
-  auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? keys_in_ptr : keys_out_ptr;
+  const auto& output_vals = (is_overwrite_okay && selector == 0) ? values_in_ptr : values_out_ptr;
   REQUIRE(expected_keys == std::vector<key_t>(output_keys));
   REQUIRE(expected_values == std::vector<item_t>(output_vals));
 }
@@ -874,7 +874,7 @@ C2H_TEST("SegmentedSort compile/load round-trip", "[segmented_sort][serializatio
       &selector,
       null_stream));
 
-  auto& output_keys = (selector == 0) ? keys_in : keys_out;
+  const auto& output_keys = (selector == 0) ? keys_in : keys_out;
   std::vector<T> result(output_keys);
   // Each segment should be sorted ascending
   CHECK(std::is_sorted(result.begin(), result.begin() + n / 2));

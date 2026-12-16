@@ -270,7 +270,7 @@ CUB_TEST("Device segmented exclusive sum uses environment", "[segmented_scan][de
     == cub::DeviceSegmentedScan::ExclusiveSegmentedSum(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_exclusive_sum(d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, env);
 
@@ -300,7 +300,7 @@ CUB_TEST("Device segmented exclusive scan uses environment", "[segmented_scan][d
       ::cuda::std::plus<>{},
       100));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_exclusive_scan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, ::cuda::std::plus<>{}, 100, env);
@@ -323,7 +323,7 @@ CUB_TEST("Device segmented inclusive sum uses environment", "[segmented_scan][de
     == cub::DeviceSegmentedScan::InclusiveSegmentedSum(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_sum(d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, env);
 
@@ -352,7 +352,7 @@ CUB_TEST("Device segmented inclusive scan uses environment", "[segmented_scan][d
       num_segments,
       ::cuda::std::plus<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_scan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, ::cuda::std::plus<>{}, env);
@@ -383,7 +383,7 @@ CUB_TEST("Device segmented inclusive scan init uses environment", "[segmented_sc
       ::cuda::std::plus<>{},
       100));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_scan_init(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, ::cuda::std::plus<>{}, 100, env);
@@ -416,7 +416,7 @@ CUB_TEST("Device segmented exclusive sum with separate offsets uses environment"
       d_out_off_it,
       num_segments));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_exclusive_sum(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, env);
@@ -451,7 +451,7 @@ CUB_TEST("Device segmented exclusive scan with separate offsets uses environment
       ::cuda::std::plus<>{},
       100));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_exclusive_scan(
     d_in.begin(),
@@ -492,7 +492,7 @@ CUB_TEST("Device segmented inclusive sum with separate offsets uses environment"
       d_out_off_it,
       num_segments));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_sum(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, env);
@@ -526,7 +526,7 @@ CUB_TEST("Device segmented inclusive scan with separate offsets uses environment
       num_segments,
       ::cuda::std::plus<>{}));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_scan(
     d_in.begin(), d_out.begin(), d_in_off_it, d_in_off_it + 1, d_out_off_it, num_segments, ::cuda::std::plus<>{}, env);
@@ -563,7 +563,7 @@ CUB_TEST("Device segmented inclusive scan init with separate offsets uses enviro
       ::cuda::std::plus<>{},
       100));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_inclusive_scan_init(
     d_in.begin(),
@@ -629,8 +629,8 @@ CUB_TEST("Device segmented exclusive sum can be tuned", "[segmented_scan][device
   auto d_offsets_it                        = thrust::raw_pointer_cast(d_offsets.data());
   thrust::device_vector<int> d_out(9);
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
 
   device_segmented_exclusive_sum(d_in, d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -644,8 +644,8 @@ CUB_TEST("Device segmented inclusive sum can be tuned", "[segmented_scan][device
   auto d_offsets_it                        = thrust::raw_pointer_cast(d_offsets.data());
   thrust::device_vector<int> d_out(9);
   c2h::device_vector<unsigned int> d_block_size(1);
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
 
   device_segmented_inclusive_sum(d_in, d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, env);
   REQUIRE(d_block_size[0] == target_block_size);
@@ -661,7 +661,7 @@ CUB_TEST("Device segmented exclusive scan can be tuned", "[segmented_scan][devic
   thrust::device_vector<int> d_out(d_in.size());
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_op<::cuda::std::plus<>> scan_op{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
 
   device_segmented_exclusive_scan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, scan_op, 100, env);
@@ -681,7 +681,7 @@ CUB_TEST("Device segmented inclusive scan can be tuned", "[segmented_scan][devic
   thrust::device_vector<int> d_out(d_in.size());
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_op<::cuda::std::plus<>> scan_op{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
 
   device_segmented_inclusive_scan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, scan_op, env);
@@ -710,7 +710,7 @@ CUB_TEST("Device segmented inclusive scan tuning can be modified", "[segmented_s
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(segmented_scan_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_scan_tuning_transform<target_block_size>{});
 
   device_segmented_inclusive_scan(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, scan_op, env);
@@ -730,7 +730,7 @@ CUB_TEST("Device segmented inclusive scan init can be tuned", "[segmented_scan][
   thrust::device_vector<int> d_out(d_in.size());
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_op<::cuda::std::plus<>> scan_op{thrust::raw_pointer_cast(d_block_size.data())};
-  auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_scan_tuning<target_block_size>{});
 
   device_segmented_inclusive_scan_init(
     d_in.begin(), d_out.begin(), d_offsets_it, d_offsets_it + 1, num_segments, scan_op, 100, env);

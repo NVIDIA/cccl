@@ -138,10 +138,10 @@ void Test()
   CubDebugExit(cudaMemcpy(d_in, h_in, sizeof(int) * BlockThreads, cudaMemcpyHostToDevice));
 
   // determine necessary storage size:
-  auto block_reduce_temp_bytes = sizeof(typename cub::BlockReduce<int, BlockThreads>::TempStorage);
+  const auto block_reduce_temp_bytes = sizeof(typename cub::BlockReduce<int, BlockThreads>::TempStorage);
   // finally, we need to make sure that we can hold at least one integer
   // needed in the kernel to exchange data after reduction
-  auto smem_size = (std::max) (1 * sizeof(int), block_reduce_temp_bytes);
+  const auto smem_size = (std::max) (1 * sizeof(int), block_reduce_temp_bytes);
 
   // use default stream
   cudaStream_t stream = nullptr;

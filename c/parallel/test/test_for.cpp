@@ -229,7 +229,7 @@ C2H_TEST("for works with C++ source operations", "[for]")
   // Test key including flag that this uses C++ source
   const std::optional<std::string> test_key = std::format("cpp_source_test_{}_{}", num_items, typeid(T).name());
 
-  auto& cache = fixture<for_each_build_cache_t, DeviceFor_Pointer_Fixture_Tag>::get_or_create().get_value();
+  const auto& cache = fixture<for_each_build_cache_t, DeviceFor_Pointer_Fixture_Tag>::get_or_create().get_value();
   std::optional<for_each_build_cache_t> cache_opt = cache;
   for_each(input_ptr, num_items, op, cache_opt, test_key);
 

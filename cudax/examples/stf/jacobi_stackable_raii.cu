@@ -23,7 +23,7 @@
 
 using namespace cuda::experimental::stf;
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");
@@ -67,7 +67,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   auto lresidual = ctx.logical_data(shape_of<scalar_view<double>>());
 
   {
-    auto while_guard = ctx.while_graph_scope();
+    const auto while_guard = ctx.while_graph_scope();
 
     ctx.parallel_for(inner<1>(lA.shape()), lA.read(), lAnew.write(), lresidual.reduce(reducer::maxval<double>{}))
         ->*[] __device__(size_t i, size_t j, auto A, auto Anew, auto& residual) {
@@ -80,7 +80,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
       A(i, j) = Anew(i, j);
     };
 
-    auto handle = while_guard.cond_handle();
+    const auto handle = while_guard.cond_handle();
     ctx.parallel_for(box(1), lresidual.read())->*[handle, tol] __device__(size_t, auto residual) {
       const bool converged = (*residual < tol);
       cudaGraphSetConditional(handle, !converged);

@@ -106,12 +106,12 @@ C2H_TEST("bloom_filter device ref scalar add and contains", "[bloom_filter]", ca
   using Key    = typename cfg::key_type;
   using Policy = typename cfg::policy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using filter_type = cuco::bloom_filter<Key, cuda::std::dynamic_extent, cuda::thread_scope_device, Policy>;
   constexpr size_type num_keys{400};
 
-  auto filter = filter_type{stream, mr, 1000};
+  const auto filter = filter_type{stream, mr, 1000};
 
   c2h::device_vector<Key> keys(num_keys);
   thrust::sequence(thrust::cuda::par.on(stream.get()), keys.begin(), keys.end());
@@ -190,7 +190,7 @@ C2H_TEST("bloom_filter device ref CG contains is reduced across the group", "[bl
   using Key             = typename cfg::key_type;
   using Policy          = typename cfg::policy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using filter_type = cuco::bloom_filter<Key, cuda::std::dynamic_extent, cuda::thread_scope_device, Policy>;
   // Small filter + many probes drive non-inserted keys into the partial-match regime where
@@ -250,7 +250,7 @@ C2H_TEST("bloom_filter device ref cooperative clear", "[bloom_filter]", cases_2)
   using Key             = typename cfg::key_type;
   using Policy          = typename cfg::policy_type;
   const cuda::stream stream{cuda::device_ref{0}};
-  auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const auto mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
   using filter_type = cuco::bloom_filter<Key, cuda::std::dynamic_extent, cuda::thread_scope_device, Policy>;
   constexpr size_type num_keys{400};

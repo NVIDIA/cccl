@@ -40,7 +40,7 @@ int main()
   // auto handle = ctx.logical_data(slice<int, 2>(&array[0], std::tuple{ 2, 3 }, 2));
   auto handle = ctx.logical_data(make_slice(&array[0], std::tuple{2, 3}, 2));
 
-  auto redux_op = std::make_shared<slice_reduction_op_sum<int, 2>>();
+  const auto redux_op = std::make_shared<slice_reduction_op_sum<int, 2>>();
 
   ctx.task(handle.relaxed(redux_op))->*[](auto stream, auto s) {
     add<<<32, 32, 0, stream>>>(s, 42);

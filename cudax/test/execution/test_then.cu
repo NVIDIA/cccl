@@ -34,14 +34,14 @@ constexpr struct get_frob_t : cuda::std::execution::__basic_query<get_frob_t>
 
 C2H_TEST("then returns a sender", "[adaptors][then]")
 {
-  auto snd = ex::then(ex::just(), [] {});
+  auto snd = ex::then(ex::just(), [] {}); // NOLINT(misc-const-correctness)
   static_assert(ex::sender<decltype(snd)>);
   (void) snd;
 }
 
 C2H_TEST("then with environment returns a sender", "[adaptors][then]")
 {
-  auto snd = ex::then(ex::just(), [] {});
+  auto snd = ex::then(ex::just(), [] {}); // NOLINT(misc-const-correctness)
   static_assert(ex::sender_in<decltype(snd), ex::env<>>);
   (void) snd;
 }
@@ -61,7 +61,7 @@ C2H_TEST("then simple example", "[adaptors][then]")
 
 C2H_TEST("then can be piped", "[adaptors][then]")
 {
-  auto snd = ex::just() | ex::then([] {});
+  auto snd = ex::just() | ex::then([] {}); // NOLINT(misc-const-correctness)
   STATIC_REQUIRE(ex::sender<decltype(snd)>);
   (void) snd;
 }
@@ -162,7 +162,7 @@ C2H_TEST("then advertises completion schedulers", "[adaptors][then]")
 
   SECTION("for value channel")
   {
-    auto snd = ex::schedule(sched) | ex::then([] {});
+    auto snd = ex::schedule(sched) | ex::then([] {}); // NOLINT(misc-const-correctness)
     STATIC_REQUIRE(ex::sender<decltype(snd)>);
     REQUIRE(ex::get_completion_scheduler<ex::set_value_t>(ex::get_env(snd)) == sched);
   }
@@ -172,13 +172,13 @@ C2H_TEST("then forwards env", "[adaptors][then]")
 {
   SECTION("returns env by value")
   {
-    auto snd = ex::just(0) | ex::write_attrs(ex::prop{get_frob, 100}) | ex::then([](int) {});
+    const auto snd = ex::just(0) | ex::write_attrs(ex::prop{get_frob, 100}) | ex::then([](int) {});
     CHECK(get_frob(ex::get_env(snd)) == 100);
   }
 
   SECTION("returns env by reference")
   {
-    auto snd = ex::just(0) | ex::write_attrs(ex::prop{get_frob, 100}) | ex::then([](int) {});
+    const auto snd = ex::just(0) | ex::write_attrs(ex::prop{get_frob, 100}) | ex::then([](int) {});
     CHECK(get_frob(ex::get_env(snd)) == 100);
   }
 }
@@ -221,10 +221,10 @@ C2H_TEST("then keeps sends_stopped from input sender", "[adaptors][then]")
 C2H_TEST("then can return by reference", "[adaptors][then]")
 {
   string str("hello");
-  string* pstr = &str;
-  auto snd     = ex::just() | ex::then([pstr]() noexcept -> decltype(auto) {
-               return *pstr;
-                 });
+  string* pstr   = &str;
+  const auto snd = ex::just() | ex::then([pstr]() noexcept -> decltype(auto) {
+                     return *pstr;
+                   });
   check_value_types<types<string&>>(snd);
   check_error_types<>(snd);
   check_sends_stopped<false>(snd);

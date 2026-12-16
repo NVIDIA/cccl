@@ -465,7 +465,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
   template <typename ActivePolicyT>
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t Invoke(ActivePolicyT policy = {})
   {
-    auto wrapped_policy = _CUB::detail::segmented_sort::MakeSegmentedSortPolicyWrapper(policy);
+    const auto wrapped_policy = _CUB::detail::segmented_sort::MakeSegmentedSortPolicyWrapper(policy);
 
     CUB_DETAIL_STATIC_ISH_ASSERT(wrapped_policy.LargeSegmentLoadModifier() != CacheLoadModifier::LOAD_LDG,
                                  "The memory consistency model does not apply to texture accesses");
@@ -533,6 +533,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedSort") Dis
       small_segments_indices.grow(max_num_segments_per_invocation);
       group_sizes.grow(num_selected_groups);
 
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto medium_indices_iterator = ::cuda::std::make_reverse_iterator(large_and_medium_segments_indices.get());
 
       // We call partition through dispatch instead of device because c.parallel needs to be able to call the kernel.
@@ -807,6 +808,7 @@ private:
       current_begin_offset += current_seg_offset;
       current_end_offset += current_seg_offset;
 
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto medium_indices_iterator =
         ::cuda::std::make_reverse_iterator(large_and_medium_segments_indices.get() + current_num_segments);
 
@@ -1060,7 +1062,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
     current_begin_offset += current_seg_offset;
     current_end_offset += current_seg_offset;
 
-    auto medium_indices_iterator =
+    const auto medium_indices_iterator =
       ::cuda::std::make_reverse_iterator(large_and_medium_segments_indices.get() + current_num_segments);
 
     using ChooseOffsetT = choose_signed_offset<global_segment_offset_t>;
@@ -1088,7 +1090,7 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
       return error;
     }
 
-    [[maybe_unused]] auto device_path = [&] {
+    [[maybe_unused]] const auto device_path = [&] {
 #ifdef CUB_RDC_ENABLED
       if (const auto error = CubDebug(
             launcher_factory(1, 1, 0, stream)
@@ -1400,7 +1402,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       small_segments_indices.grow(max_num_segments_per_invocation);
       group_sizes.grow(num_selected_groups);
 
-      auto medium_indices_iterator = ::cuda::std::make_reverse_iterator(large_and_medium_segments_indices.get());
+      const auto medium_indices_iterator = ::cuda::std::make_reverse_iterator(large_and_medium_segments_indices.get());
 
       // We call partition through dispatch instead of device because c.parallel needs to be able to call the kernel.
       // This approach propagates the type erasure to partition.

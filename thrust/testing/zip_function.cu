@@ -83,7 +83,7 @@ struct TestZipFunctionConstness
     cuda::std::tuple<int, int> args{1, 2};
     thrust::host_vector<int> first{1};
     thrust::host_vector<int> second{2};
-    auto zipped            = thrust::make_zip_iterator(first.begin(), second.begin());
+    const auto zipped      = thrust::make_zip_iterator(first.begin(), second.begin());
     using zipped_reference = decltype(*zipped);
 
     {
@@ -189,13 +189,13 @@ struct TestZipFunctionMixed
     thrust::device_vector<float> vecC{88.0f, 88.0f, 89.0f, 89.0f};
     const thrust::device_vector<float> expected{88.0f, 89.0f};
 
-    auto inputKeyItBegin =
+    const auto inputKeyItBegin =
       thrust::make_zip_iterator(thrust::make_zip_iterator(vecA.begin(), vecB.begin()), vecC.begin());
-    auto endIt = thrust::remove_if(
+    const auto endIt = thrust::remove_if(
       inputKeyItBegin,
       inputKeyItBegin + static_cast<std::ptrdiff_t>(vecA.size()),
       thrust::make_zip_function(RemovePred{}));
-    auto numEle = endIt - inputKeyItBegin;
+    const auto numEle = endIt - inputKeyItBegin;
     vecA.resize(numEle);
     vecB.resize(numEle);
     vecC.resize(numEle);
@@ -230,12 +230,12 @@ struct TestNestedZipFunction
     thrust::device_vector<unittest::uint32_t> ST{1, 2, 3};
     const thrust::device_vector<float> vecC{88.0f, 88.0f, 89.0f, 89.0f};
 
-    auto segIt = thrust::make_zip_iterator(
+    const auto segIt = thrust::make_zip_iterator(
       thrust::make_zip_iterator(thrust::make_permutation_iterator(PX.begin(), SS.begin()),
                                 thrust::make_permutation_iterator(PY.begin(), SS.begin())),
       thrust::make_zip_iterator(thrust::make_permutation_iterator(PX.begin(), ST.begin()),
                                 thrust::make_permutation_iterator(PY.begin(), ST.begin())));
-    auto idAndSegIt = thrust::make_zip_iterator(thrust::make_counting_iterator(0u), segIt);
+    const auto idAndSegIt = thrust::make_zip_iterator(thrust::make_counting_iterator(0u), segIt);
 
     thrust::device_vector<bool> isMH{false, false, false};
     const thrust::device_vector<bool> expected{false, false, true};
@@ -262,10 +262,10 @@ struct TestNestedZipFunction2
     thrust::device_vector<int> A(5);
     thrust::device_vector<int> B(5);
     thrust::device_vector<int> C(5);
-    auto n = A.size();
+    const auto n = A.size();
 
-    auto tupleIt       = thrust::make_zip_iterator(cuda::std::begin(A), cuda::std::begin(B));
-    auto nestedTupleIt = thrust::make_zip_iterator(tupleIt, cuda::std::begin(C));
+    const auto tupleIt       = thrust::make_zip_iterator(cuda::std::begin(A), cuda::std::begin(B));
+    const auto nestedTupleIt = thrust::make_zip_iterator(tupleIt, cuda::std::begin(C));
     thrust::sort(nestedTupleIt, nestedTupleIt + static_cast<std::ptrdiff_t>(n), SortPred{});
   }
 };

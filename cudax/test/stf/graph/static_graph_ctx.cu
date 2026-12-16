@@ -24,7 +24,7 @@ graph_ctx ctx;
 
 __global__ void dummy() {}
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   double X[1024];
   double Y[1024];

@@ -128,7 +128,7 @@ template <typename Ctx>
 void test_auto_deduction(Ctx& ctx)
 {
   // Create data using the generic function
-  auto data = create_and_initialize_data(ctx, 100, 42);
+  auto data = create_and_initialize_data(ctx, 100, 42); // NOLINT(misc-const-correctness)
 
   // Verify the type is correct
   using expected_type = typename Ctx::template logical_data_t<slice<int>>;
@@ -152,7 +152,7 @@ void run_tests()
 
   // Test 1: Basic creation and usage with template logical_data_t
   {
-    auto data = create_and_initialize_data(ctx, 256, 10);
+    const auto data = create_and_initialize_data(ctx, 256, 10);
 
     ctx.host_launch(data.read())->*[](auto d) {
       for (size_t i = 0; i < d.size(); i++)

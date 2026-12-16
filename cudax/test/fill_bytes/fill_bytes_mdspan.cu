@@ -61,7 +61,7 @@ span_bytes_t to_byte_span(const thrust::host_vector<Tp>& data)
 template <typename Tp>
 host_vector_bytes_t to_byte_vector(const thrust::host_vector<Tp>& data)
 {
-  auto data_bytes = to_byte_span(data);
+  const auto data_bytes = to_byte_span(data);
   host_vector_bytes_t bytes(data_bytes.size());
   for (size_t i = 0; i < data_bytes.size(); ++i)
   {
@@ -189,25 +189,25 @@ TEST_CASE("fill_bytes device mdspan accepts generic fill values", "[fill_bytes][
   using extents_t = cuda::std::extents<int, n>;
   // int16_t
   {
-    auto input              = make_host_data<int16_t>(n, 0xCD);
+    const auto input        = make_host_data<int16_t>(n, 0xCD);
     constexpr int16_t value = -0x1234;
     test_impl(input, contiguous_fill_bytes<int16_t>(n, value), extents_t{}, value);
   }
   // std::byte
   {
-    auto input           = make_host_data<uint8_t>(n, 0xCD);
+    const auto input     = make_host_data<uint8_t>(n, 0xCD);
     constexpr auto value = cuda::std::byte{0xAB};
     test_impl(input, contiguous_fill_bytes<uint8_t>(n, value), extents_t{}, value);
   }
   // int
   {
-    auto input           = make_host_data<int>(n, 0xCD);
+    const auto input     = make_host_data<int>(n, 0xCD);
     constexpr auto value = pattern32::value;
     test_impl(input, contiguous_fill_bytes<int>(n, value), extents_t{}, value);
   }
   // float
   {
-    auto input          = make_host_data<float>(n, 0xCD);
+    const auto input    = make_host_data<float>(n, 0xCD);
     constexpr int value = 0xAB;
     test_impl(input, contiguous_fill_bytes<float>(n, value), extents_t{}, value);
   }
@@ -221,14 +221,14 @@ TEST_CASE("fill_bytes handles layout_stride_relaxed negative strides and offsets
 
   // int8_t
   {
-    auto input = make_host_data<uint8_t>(n, 0xCD);
+    const auto input = make_host_data<uint8_t>(n, 0xCD);
     const mapping_t mapping(extents_t{}, cuda::dstrides<int, 1>(-1), n - 1);
     const uint8_t value = 0x5A;
     test_impl_relaxed(input, contiguous_fill_bytes<uint8_t>(n, value), extents_t{}, mapping.strides(), n - 1, value);
   }
   // uint32_t pattern into int64_t elements
   {
-    auto input = make_host_data<int64_t>(n, 0xCD);
+    const auto input = make_host_data<int64_t>(n, 0xCD);
     const mapping_t mapping(extents_t{}, cuda::dstrides<int, 1>(-1), n - 1);
     const uint32_t value = 0x12345678;
     test_impl_relaxed(input, contiguous_fill_bytes<int64_t>(n, value), extents_t{}, mapping.strides(), n - 1, value);
@@ -245,7 +245,7 @@ TEST_CASE("fill_bytes handles layout_left device mdspan", "[fill_bytes][layout_l
   constexpr int cols = 456;
   using extents_t    = cuda::std::extents<int, rows, cols>;
 
-  auto input           = make_host_data<uint16_t>(rows * cols, 0xCD);
+  const auto input     = make_host_data<uint16_t>(rows * cols, 0xCD);
   const uint16_t value = 0x1234;
   test_impl<cuda::std::layout_left>(input, contiguous_fill_bytes<uint16_t>(rows * cols, value), extents_t{}, value);
 }
@@ -256,7 +256,7 @@ TEST_CASE("fill_bytes handles singleton dimensions", "[fill_bytes][singleton]")
   constexpr int cols = 4;
   using extents_t    = cuda::std::extents<int, rows, 1, cols>;
 
-  auto input           = make_host_data<uint16_t>(rows * cols, 0xCD);
+  const auto input     = make_host_data<uint16_t>(rows * cols, 0xCD);
   constexpr auto value = uint16_t{0x1234};
   test_impl(input, contiguous_fill_bytes<uint16_t>(rows * cols, value), extents_t{}, value);
   test_impl<cuda::std::layout_left>(input, contiguous_fill_bytes<uint16_t>(rows * cols, value), extents_t{}, value);
@@ -272,7 +272,7 @@ TEST_CASE("fill_bytes preserves padding bytes in strided row-major destination l
 
   const cuda::std::array<int, 2> strides{ld, 1};
   const mapping_t mapping(extents_t{}, strides);
-  auto input           = make_host_data<uint16_t>(mapping.required_span_size(), 0xCD);
+  const auto input     = make_host_data<uint16_t>(mapping.required_span_size(), 0xCD);
   const uint16_t value = 0x1234;
 
   auto expected = to_byte_vector(input);
@@ -296,7 +296,7 @@ TEST_CASE("fill_bytes preserves padding bytes in strided column-major destinatio
 
   const cuda::std::array<int, 2> strides{1, ld};
   const mapping_t mapping(extents_t{}, strides);
-  auto input           = make_host_data<uint16_t>(mapping.required_span_size(), 0xCD);
+  const auto input     = make_host_data<uint16_t>(mapping.required_span_size(), 0xCD);
   const uint16_t value = 0x1234;
 
   auto expected = to_byte_vector(input);
@@ -322,7 +322,7 @@ TEST_CASE("fill_bytes handles 3D mdspans", "[fill_bytes][3d]")
   constexpr int total = dim0 * dim1 * dim2;
   using extents_t     = cuda::std::extents<int, dim0, dim1, dim2>;
 
-  auto input           = make_host_data<uint32_t>(total, 0xCD);
+  const auto input     = make_host_data<uint32_t>(total, 0xCD);
   constexpr auto value = pattern32::value;
   test_impl(input, contiguous_fill_bytes<uint32_t>(total, value), extents_t{}, value);
   test_impl<cuda::std::layout_left>(input, contiguous_fill_bytes<uint32_t>(total, value), extents_t{}, value);
@@ -337,7 +337,7 @@ TEST_CASE("fill_bytes handles 3D strided permutation layouts", "[fill_bytes][3d]
   constexpr int span = (dim0 - 1) + ((dim1 - 1) * dim2 * dim0) + ((dim2 - 1) * dim0) + 1;
 
   const cuda::std::array<int, 3> strides{1, dim2 * dim0, dim0};
-  auto input           = make_host_data<uint32_t>(span, 0xCD);
+  const auto input     = make_host_data<uint32_t>(span, 0xCD);
   constexpr auto value = pattern32::value;
 
   auto expected = to_byte_vector(input);
@@ -366,7 +366,7 @@ TEST_CASE("fill_bytes handles 3D strided tile_size greater than one", "[fill_byt
   constexpr int span_size = ((dim0 - 1) * stride0) + ((dim1 - 1) * stride1) + dim2;
 
   const cuda::std::array<int, 3> strides{stride0, stride1, 1};
-  auto input           = make_host_data<uint32_t>(span_size, 0xCD);
+  const auto input     = make_host_data<uint32_t>(span_size, 0xCD);
   constexpr auto value = pattern32::value;
 
   auto expected = to_byte_vector(input);
@@ -394,7 +394,7 @@ TEST_CASE("fill_bytes preserves surrounding bytes in strided subviews with offse
   using extents_t      = cuda::std::extents<int, rows, cols>;
 
   const cuda::std::array<int, 2> strides{1, ld};
-  auto input           = make_host_data<uint32_t>(alloc, 0xCD);
+  const auto input     = make_host_data<uint32_t>(alloc, 0xCD);
   constexpr auto value = uint32_t{0x12345678};
 
   auto expected = to_byte_vector(input);
@@ -416,14 +416,14 @@ TEST_CASE("fill_bytes handles rank-zero and zero-size mdspans", "[fill_bytes][ed
 {
   // rank-zero
   {
-    using extents_t = cuda::std::extents<int>;
-    auto input      = make_host_data<uint32_t>(1, 0xCD);
-    auto value      = pattern32::value;
+    using extents_t  = cuda::std::extents<int>;
+    const auto input = make_host_data<uint32_t>(1, 0xCD);
+    const auto value = pattern32::value;
     test_impl(input, contiguous_fill_bytes<uint32_t>(1, value), extents_t{}, value);
   }
   // zero-size
   {
-    auto input = make_host_data<uint32_t>(1, 0xCD);
+    const auto input = make_host_data<uint32_t>(1, 0xCD);
     test_impl(input, to_byte_vector(input), cuda::std::dims<1>{0}, uint32_t{0xdeadbeef});
   }
 }

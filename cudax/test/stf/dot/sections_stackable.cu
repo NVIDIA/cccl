@@ -45,12 +45,12 @@ int main()
   // This creates a hierarchical structure to verify DOT graph generation
   for (size_t j = 0; j < num_iterations; j++)
   {
-    auto r0 = ctx.dot_section("lvl0");
+    const auto r0 = ctx.dot_section("lvl0");
     ctx.task(lA.rw()).set_symbol("f1")->*[](cudaStream_t, auto) {};
 
     ctx.push();
     {
-      auto r1 = ctx.dot_section("lvl1");
+      const auto r1 = ctx.dot_section("lvl1");
       ctx.task(lA.read(), lB.rw()).set_symbol("f2")->*[](cudaStream_t, auto, auto) {};
       ctx.task(lA.read(), lC.rw()).set_symbol("f2")->*[](cudaStream_t, auto, auto) {};
       ctx.task(lB.read(), lC.read(), lA.rw()).set_symbol("f3")->*[](cudaStream_t, auto, auto, auto) {};

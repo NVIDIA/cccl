@@ -36,7 +36,7 @@ int main()
   }
 
   // Create logical data
-  auto ldata = sctx.logical_data(make_slice(data.data(), sz));
+  const auto ldata = sctx.logical_data(make_slice(data.data(), sz));
 
   bool caught = false;
 

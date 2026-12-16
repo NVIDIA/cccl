@@ -44,7 +44,7 @@ int main()
   // is read-only, it is auto-pushed as read (not rw), and the original host
   // buffer must remain unchanged after finalize.
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     ctx.parallel_for(lOut.shape(), lOut.write(), lConst.read())->*[] __device__(size_t i, auto out, auto cst) {
       out(i) = cst(i) + 1;
@@ -52,7 +52,7 @@ int main()
   }
 
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     ctx.parallel_for(lOut.shape(), lOut.rw(), lConst.read())->*[] __device__(size_t i, auto out, auto cst) {
       out(i) += cst(i);
@@ -61,7 +61,7 @@ int main()
 
   // Third scope: use read-only data alongside the accumulated output
   {
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     ctx.parallel_for(lOut.shape(), lOut.rw(), lConst.read())->*[] __device__(size_t i, auto out, auto cst) {
       out(i) += cst(i) * 2;

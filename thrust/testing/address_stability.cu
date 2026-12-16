@@ -86,30 +86,33 @@ void test_address_stability_lambda()
   using ::cuda::proclaims_copyable_arguments_v;
 
   {
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto l = [](const int& i) {
       return i + 2;
     };
     static_assert(!proclaims_copyable_arguments_v<decltype(l)>);
-    auto pr_l = proclaim_copyable_arguments(l);
+    auto pr_l = proclaim_copyable_arguments(l); // NOLINT(misc-const-correctness)
     REQUIRE(pr_l(3) == 5);
     static_assert(proclaims_copyable_arguments_v<decltype(pr_l)>);
   }
 
   {
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto l = [] _CCCL_DEVICE(const int& i) {
       return i + 2;
     };
     static_assert(!proclaims_copyable_arguments_v<decltype(l)>);
-    [[maybe_unused]] auto pr_device_l = proclaim_copyable_arguments(l);
+    [[maybe_unused]] auto pr_device_l = proclaim_copyable_arguments(l); // NOLINT(misc-const-correctness)
     static_assert(proclaims_copyable_arguments_v<decltype(pr_device_l)>);
   }
 
   {
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto l = [] _CCCL_HOST_DEVICE(const int& i) {
       return i + 2;
     };
     static_assert(!proclaims_copyable_arguments_v<decltype(l)>);
-    auto pr_l = proclaim_copyable_arguments(l);
+    auto pr_l = proclaim_copyable_arguments(l); // NOLINT(misc-const-correctness)
     REQUIRE(pr_l(3) == 5);
     static_assert(proclaims_copyable_arguments_v<decltype(pr_l)>);
   }

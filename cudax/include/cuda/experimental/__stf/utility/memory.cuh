@@ -83,7 +83,7 @@ inline constexpr size_t maxPoolEntries = 16 * 1024;
 _CCCL_HOST_API inline void* allocateHostMemory(size_t sz)
 {
   auto& pool = ::cuda::experimental::stf::reserved::host_pool();
-  if (auto i = pool.find(sz); i != pool.end())
+  if (const auto i = pool.find(sz); i != pool.end())
   {
     void* const result = i->second;
     pool.erase(i);
@@ -124,7 +124,7 @@ _CCCL_HOST_API inline void* allocateManagedMemory(size_t sz)
 {
   auto& pool = ::cuda::experimental::stf::reserved::managed_pool();
 
-  if (auto i = pool.find(sz); i != pool.end())
+  if (const auto i = pool.find(sz); i != pool.end())
   {
     void* const result = i->second;
     pool.erase(i);
@@ -165,7 +165,7 @@ _CCCL_HOST_API inline void deallocateHostMemory(
   ::std::ignore = loc;
   // NOLINTNEXTLINE(bugprone-assert-side-effect) -- the lambda only reports; it changes no state
   assert([&] {
-    auto r = ::cuda::experimental::stf::reserved::host_pool().equal_range(sz);
+    const auto r = ::cuda::experimental::stf::reserved::host_pool().equal_range(sz);
     for (auto i = r.first; i != r.second; ++i)
     {
       if (i->second == p)
@@ -207,7 +207,7 @@ _CCCL_HOST_API inline void deallocateManagedMemory(
   ::std::ignore = loc;
   // NOLINTNEXTLINE(bugprone-assert-side-effect) -- the lambda only reports; it changes no state
   assert([&] {
-    auto r = ::cuda::experimental::stf::reserved::managed_pool().equal_range(sz);
+    const auto r = ::cuda::experimental::stf::reserved::managed_pool().equal_range(sz);
     for (auto i = r.first; i != r.second; ++i)
     {
       if (i->second == p)
@@ -1197,7 +1197,7 @@ UNITTEST("small_vector basics")
   EXPECT(v3[3] == 4);
 
   // Iteration
-  for (auto element : small_vector<char, 3>{'a', 'b', 'c'})
+  for (const auto element : small_vector<char, 3>{'a', 'b', 'c'})
   {
     EXPECT(element < 'd');
   }

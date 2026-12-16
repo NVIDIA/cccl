@@ -24,8 +24,8 @@ using namespace cuda::experimental::stf;
 
 // Z += X*Y
 void fma_lib(stackable_ctx& sctx,
-             stackable_logical_data<slice<int>>& lX,
-             stackable_logical_data<slice<int>>& lY,
+             const stackable_logical_data<slice<int>>& lX,
+             const stackable_logical_data<slice<int>>& lY,
              stackable_logical_data<slice<int>>& lZ)
 {
   const stackable_ctx::graph_scope_guard scope{sctx};

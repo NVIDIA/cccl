@@ -45,12 +45,12 @@ void test_writing_strided_iterator()
   // iterate over all second elements (runtime stride)
   {
     Vector v(10);
-    auto iter = thrust::make_strided_iterator(v.begin(), 2);
+    const auto iter = thrust::make_strided_iterator(v.begin(), 2);
     REQUIRE(v == (Vector{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
     *iter = 33;
     REQUIRE(v == (Vector{33, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
-    auto iter2 = iter + 1;
-    *iter2     = 34;
+    const auto iter2 = iter + 1;
+    *iter2           = 34;
     REQUIRE(v == (Vector{33, 0, 34, 0, 0, 0, 0, 0, 0, 0}));
     thrust::fill(iter + 2, iter + 4, 42);
     REQUIRE(v == (Vector{33, 0, 34, 0, 42, 0, 42, 0, 0, 0}));
@@ -59,7 +59,7 @@ void test_writing_strided_iterator()
   // iterate over all second elements (static stride)
   {
     Vector v(10);
-    auto iter = thrust::make_strided_iterator<2>(v.begin());
+    const auto iter = thrust::make_strided_iterator<2>(v.begin());
     thrust::fill(iter, iter + 3, 42);
     REQUIRE(v == (Vector{42, 0, 42, 0, 42, 0, 0, 0, 0, 0}));
   }
@@ -77,16 +77,16 @@ void test_writing_strided_iterator_to_struct_member()
 
   // iterate over all second elements (runtime stride)
   {
-    auto arr  = data;
-    auto iter = thrust::make_strided_iterator(&arr[0].second, stride);
+    auto arr        = data;
+    const auto iter = thrust::make_strided_iterator(&arr[0].second, stride);
     thrust::fill(iter, iter + 4, 1337);
     REQUIRE(arr == reference);
   }
 
   // iterate over all second elements (static stride)
   {
-    auto arr  = data;
-    auto iter = thrust::make_strided_iterator<stride>(&arr[0].second);
+    auto arr        = data;
+    const auto iter = thrust::make_strided_iterator<stride>(&arr[0].second);
     thrust::fill(iter, iter + 4, 1337);
     REQUIRE(arr == reference);
   }

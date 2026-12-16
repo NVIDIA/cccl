@@ -41,7 +41,7 @@ int main()
   auto var_handle = ctx.logical_data(make_slice(&var, 1));
   var_handle.set_symbol("var");
 
-  auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
+  const auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
 
   // We add i twice (total = N(N-1) + initial_value)
   for (int i = 0; i < N; i++)

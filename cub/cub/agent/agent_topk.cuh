@@ -380,7 +380,7 @@ struct AgentTopK
     // Select all items that fall into the bin of the k-th item (i.e., the 'candidates') and the ones that fall into
     // bins preceding the k-th item bin (i.e., 'selected' items), write them to output.
     // We can skip histogram computation because we don't need to further passes to refine the candidates.
-    auto f_early_stop = [load_from_original_input, in_idx_buf, p_out_cnt, this](key_in_t key, OffsetT i) {
+    const auto f_early_stop = [load_from_original_input, in_idx_buf, p_out_cnt, this](key_in_t key, OffsetT i) {
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate || pre_res == candidate_class::selected)
       {
@@ -396,33 +396,34 @@ struct AgentTopK
 
     // Lambda for early_stop = false, out_buf != nullptr (i.e., we need to further refine the candidates in the next
     // pass): Write out selected items to output, write candidates to out_buf, and build histogram for candidates.
-    auto f_with_out_buf = [load_from_original_input, in_idx_buf, out_buf, out_idx_buf, p_filter_cnt, p_out_cnt, this](
-                            key_in_t key, OffsetT i) {
-      const candidate_class pre_res = identify_candidates_op(key);
-      if (pre_res == candidate_class::candidate)
-      {
-        const OffsetT pos = ::atomicAdd(p_filter_cnt, OffsetT{1});
-        out_buf[pos]      = key;
-        if constexpr (!keys_only)
+    const auto f_with_out_buf =
+      [load_from_original_input, in_idx_buf, out_buf, out_idx_buf, p_filter_cnt, p_out_cnt, this](
+        key_in_t key, OffsetT i) {
+        const candidate_class pre_res = identify_candidates_op(key);
+        if (pre_res == candidate_class::candidate)
         {
-          const OffsetT index = load_from_original_input ? i : in_idx_buf[i];
-          out_idx_buf[pos]    = index;
-        }
+          const OffsetT pos = ::atomicAdd(p_filter_cnt, OffsetT{1});
+          out_buf[pos]      = key;
+          if constexpr (!keys_only)
+          {
+            const OffsetT index = load_from_original_input ? i : in_idx_buf[i];
+            out_idx_buf[pos]    = index;
+          }
 
-        const int bucket = extract_bin_op(key);
-        ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
-      }
-      else if (pre_res == candidate_class::selected)
-      {
-        const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
-        d_keys_out[pos]      = key;
-        if constexpr (!keys_only)
-        {
-          const OffsetT index = in_idx_buf ? in_idx_buf[i] : i;
-          d_values_out[pos]   = d_values_in[index];
+          const int bucket = extract_bin_op(key);
+          ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
         }
-      }
-    };
+        else if (pre_res == candidate_class::selected)
+        {
+          const OutOffsetT pos = ::atomicAdd(p_out_cnt, OutOffsetT{1});
+          d_keys_out[pos]      = key;
+          if constexpr (!keys_only)
+          {
+            const OffsetT index = in_idx_buf ? in_idx_buf[i] : i;
+            d_values_out[pos]   = d_values_in[index];
+          }
+        }
+      };
 
     // Lambda for early_stop = false, out_buf = nullptr (i.e., we need to further refine the candidates in the next
     // pass, but we skip writing candidates to out_buf):
@@ -430,7 +431,7 @@ struct AgentTopK
     // Note: We will only begin writing to d_keys_out starting from the pass in which the number of output-candidates
     // is small enough to fit into the output buffer (otherwise, we would be writing the same items to d_keys_out
     // multiple times).
-    auto f_no_out_buf = [this](key_in_t key, OffsetT i) {
+    const auto f_no_out_buf = [this](key_in_t key, OffsetT i) {
       const candidate_class pre_res = identify_candidates_op(key);
       if (pre_res == candidate_class::candidate)
       {
@@ -508,7 +509,7 @@ struct AgentTopK
     // Initialize histogram bin counts to zeros
     int histo_offset = 0;
 
-    auto body = [&] {
+    const auto body = [&] {
       const int bin_idx  = static_cast<int>(histo_offset + threadIdx.x);
       const OffsetT prev = (bin_idx == 0) ? 0 : temp_storage.histogram[bin_idx - 1];
       const OffsetT cur  = temp_storage.histogram[bin_idx];
@@ -608,8 +609,8 @@ struct AgentTopK
     OutOffsetT* p_out_cnt      = &counter->out_cnt;
     OutOffsetT* p_out_back_cnt = &counter->out_back_cnt;
 
-    auto f = [this, p_out_cnt, in_idx_buf, p_out_back_cnt, num_of_kth_needed, k, load_from_original_input](
-               key_in_t key, OffsetT i) {
+    const auto f = [this, p_out_cnt, in_idx_buf, p_out_back_cnt, num_of_kth_needed, k, load_from_original_input](
+                     key_in_t key, OffsetT i) {
       const candidate_class res = identify_candidates_op(key);
       if (res == candidate_class::selected)
       {
@@ -721,7 +722,7 @@ struct AgentTopK
     __syncthreads();
 
     // Compute per-thread block histograms over the full input
-    auto f = [this](key_in_t key, OffsetT /*index*/) {
+    const auto f = [this](key_in_t key, OffsetT /*index*/) {
       const int bucket = extract_bin_op(key);
       ::atomicAdd(temp_storage.histogram + bucket, OffsetT{1});
     };

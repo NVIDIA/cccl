@@ -64,10 +64,10 @@ int main()
 
   // method 2: use std::async to create asynchrony
   // copy all the algorithm parameters
-  auto begin              = data.begin();
-  auto end                = data.end();
+  const auto begin        = data.begin();
+  const auto end          = data.end();
   const unsigned int init = 0;
-  auto binary_op          = cuda::std::plus<unsigned int>();
+  const auto binary_op    = cuda::std::plus<unsigned int>();
 
   // std::async captures the algorithm parameters by value
   // use std::launch::async to ensure the creation of a new thread

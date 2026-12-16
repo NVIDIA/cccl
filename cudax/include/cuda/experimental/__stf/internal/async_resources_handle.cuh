@@ -115,7 +115,7 @@ class async_resources_handle
       // traversed by another thread).
       const ::std::scoped_lock guard(mtx);
 
-      if (auto i = interactions.find(key); i != interactions.end())
+      if (const auto i = interactions.find(key); i != interactions.end())
       {
         // If there is already an entry, potentially update it
         int& last_event_id = i->second;

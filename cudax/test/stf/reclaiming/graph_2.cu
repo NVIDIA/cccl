@@ -23,7 +23,7 @@ __global__ void kernel()
   // No-op
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int nblocks       = 4;
   size_t block_size = 1024 * 1024;

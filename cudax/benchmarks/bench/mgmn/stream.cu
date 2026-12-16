@@ -105,12 +105,12 @@ void add_summary(nvbench::state& state, cuda::std::size_t num_domains)
   summary.set_int64("value", static_cast<cuda::std::int64_t>(num_domains));
 }
 
-[[nodiscard]] cuda::device_ref state_device(nvbench::state& state)
+[[nodiscard]] cuda::device_ref state_device(const nvbench::state& state)
 {
   return cuda::devices[state.get_device().value().get_id()]; // NOLINT(bugprone-unchecked-optional-access)
 }
 
-[[nodiscard]] std::vector<cuda::__logical_device_ref> state_domains(nvbench::state& state, cuda::device_ref device)
+[[nodiscard]] std::vector<cuda::__logical_device_ref> state_domains(const nvbench::state& state, cuda::device_ref device)
 {
   const auto loc = locality_from_string(state.get_string("Locality"));
 
@@ -192,7 +192,7 @@ void run_forked_iteration(
   cuda::stream_ref timing_stream, Buffers& bufs, cuda::event& fork, std::vector<cuda::event>& join, SubmitFn submit)
 {
   fork.record(timing_stream);
-  for (auto& buf : bufs)
+  for (const auto& buf : bufs)
   {
     buf.stream().wait(fork);
   }
@@ -205,7 +205,7 @@ void run_forked_iteration(
     event.record(buf.stream());
   }
 
-  for (auto& event : join)
+  for (const auto& event : join)
   {
     timing_stream.wait(event);
   }
@@ -220,10 +220,10 @@ void copy(nvbench::state& state, nvbench::type_list<T>)
 
   add_summary(state, domains.size());
 
-  auto comms   = make_communicators(device, domains);
-  auto streams = make_streams(domains);
-  auto a       = make_buffers<T>(domains, streams, elements, start_a<T>);
-  auto c       = make_buffers<T>(domains, streams, elements, start_c<T>);
+  auto comms         = make_communicators(device, domains);
+  const auto streams = make_streams(domains);
+  auto a             = make_buffers<T>(domains, streams, elements, start_a<T>);
+  auto c             = make_buffers<T>(domains, streams, elements, start_c<T>);
 
   cuda::event fork{device};
   auto join = make_events(device, domains.size());
@@ -268,10 +268,10 @@ void mul(nvbench::state& state, nvbench::type_list<T>)
 
   add_summary(state, domains.size());
 
-  auto comms   = make_communicators(device, domains);
-  auto streams = make_streams(domains);
-  auto b       = make_buffers<T>(domains, streams, elements, start_b<T>);
-  auto c       = make_buffers<T>(domains, streams, elements, start_c<T>);
+  auto comms         = make_communicators(device, domains);
+  const auto streams = make_streams(domains);
+  auto b             = make_buffers<T>(domains, streams, elements, start_b<T>);
+  auto c             = make_buffers<T>(domains, streams, elements, start_c<T>);
 
   cuda::event fork{device};
   auto join = make_events(device, domains.size());
@@ -318,11 +318,11 @@ void add(nvbench::state& state, nvbench::type_list<T>)
 
   add_summary(state, domains.size());
 
-  auto comms   = make_communicators(device, domains);
-  auto streams = make_streams(domains);
-  auto a       = make_buffers<T>(domains, streams, elements, start_a<T>);
-  auto b       = make_buffers<T>(domains, streams, elements, start_b<T>);
-  auto c       = make_buffers<T>(domains, streams, elements, start_c<T>);
+  auto comms         = make_communicators(device, domains);
+  const auto streams = make_streams(domains);
+  auto a             = make_buffers<T>(domains, streams, elements, start_a<T>);
+  auto b             = make_buffers<T>(domains, streams, elements, start_b<T>);
+  auto c             = make_buffers<T>(domains, streams, elements, start_c<T>);
 
   cuda::event fork{device};
   auto join = make_events(device, domains.size());
@@ -375,11 +375,11 @@ void triad(nvbench::state& state, nvbench::type_list<T>)
 
   add_summary(state, domains.size());
 
-  auto comms   = make_communicators(device, domains);
-  auto streams = make_streams(domains);
-  auto a       = make_buffers<T>(domains, streams, elements, start_a<T>);
-  auto b       = make_buffers<T>(domains, streams, elements, start_b<T>);
-  auto c       = make_buffers<T>(domains, streams, elements, start_c<T>);
+  auto comms         = make_communicators(device, domains);
+  const auto streams = make_streams(domains);
+  auto a             = make_buffers<T>(domains, streams, elements, start_a<T>);
+  auto b             = make_buffers<T>(domains, streams, elements, start_b<T>);
+  auto c             = make_buffers<T>(domains, streams, elements, start_c<T>);
 
   cuda::event fork{device};
   auto join = make_events(device, domains.size());

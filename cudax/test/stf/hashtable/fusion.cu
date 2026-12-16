@@ -47,8 +47,8 @@ int main()
   B.insert(reserved::KeyValue(7, 14));
   B.insert(reserved::KeyValue(8, 16));
 
-  auto lA = ctx.logical_data(A);
-  auto lB = ctx.logical_data(B);
+  auto lA       = ctx.logical_data(A);
+  const auto lB = ctx.logical_data(B);
 
   ctx.task(lA.rw(), lB.read())->*[](auto stream, auto hA, auto hB) {
     gpu_merge_hashtable<<<32, 128, 0, stream>>>(hA, hB);

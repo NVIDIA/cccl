@@ -17,8 +17,8 @@ int main()
   context ctx;
 
   // NOLINTNEXTLINE(misc-const-correctness) -- the test is about capturing it; a const literal makes the capture unused
-  int nqpoints = 3;
-  auto ltoken  = ctx.token();
+  int nqpoints      = 3;
+  const auto ltoken = ctx.token();
 
 #if _CCCL_CUDA_COMPILER(NVCC) || _CCCL_CUDA_COMPILER(NVHPC)
   ctx.parallel_for(exec_place::host(), box(5), ltoken.read())->*[nqpoints] __host__(size_t) {

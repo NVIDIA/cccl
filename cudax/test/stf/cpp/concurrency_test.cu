@@ -80,7 +80,7 @@ void run(context& ctx, int NTASKS, int ms)
   ctx.finalize();
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int NTASKS = 256;
   int ms     = 40;

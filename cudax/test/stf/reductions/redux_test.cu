@@ -24,9 +24,9 @@ int main()
 {
   stream_ctx ctx;
 
-  int a         = 17;
-  auto handle   = ctx.logical_data(make_slice(&a, 1));
-  auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
+  int a               = 17;
+  auto handle         = ctx.logical_data(make_slice(&a, 1));
+  const auto redux_op = std::make_shared<slice_reduction_op_sum<int>>();
   ctx.task(handle.relaxed(redux_op))->*[](auto stream, auto s) {
     add<<<1, 1, 0, stream>>>(s.data_handle(), 42);
   };

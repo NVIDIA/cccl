@@ -137,7 +137,7 @@ OutputIt _CCCL_HOST_DEVICE_API set_difference(
     ({
       using items1_t  = thrust::detail::it_value_t<ItemsIt1>;
       items1_t* null_ = nullptr;
-      auto tmp        = detail::set_operations(
+      const auto tmp  = detail::set_operations(
         policy,
         items1_first,
         items1_last,
@@ -189,7 +189,7 @@ OutputIt _CCCL_HOST_DEVICE_API set_intersection(
     ({
       using items1_t  = thrust::detail::it_value_t<ItemsIt1>;
       items1_t* null_ = nullptr;
-      auto tmp        = detail::set_operations(
+      const auto tmp  = detail::set_operations(
         policy,
         items1_first,
         items1_last,
@@ -241,7 +241,7 @@ OutputIt _CCCL_HOST_DEVICE_API set_symmetric_difference(
     ({
       using items1_t  = thrust::detail::it_value_t<ItemsIt1>;
       items1_t* null_ = nullptr;
-      auto tmp        = detail::set_operations(
+      const auto tmp  = detail::set_operations(
         policy,
         items1_first,
         items1_last,
@@ -293,7 +293,7 @@ OutputIt _CCCL_HOST_DEVICE_API set_union(
     ({
       using items1_t  = thrust::detail::it_value_t<ItemsIt1>;
       items1_t* null_ = nullptr;
-      auto tmp        = detail::set_operations(
+      const auto tmp  = detail::set_operations(
         policy,
         items1_first,
         items1_last,

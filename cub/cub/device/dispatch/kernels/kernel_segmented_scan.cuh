@@ -680,9 +680,9 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().block.threads_p
     const auto end_offset = ::cuda::std::min<IdT>(suggested_end_offset, n_segments);
     const int size        = end_offset - start_offset;
 
-    auto worker_input_begin_idx_it  = begin_offset_d_in + start_offset;
-    auto worker_input_end_idx_it    = end_offset_d_in + start_offset;
-    auto worker_output_begin_idx_it = begin_offset_d_out + start_offset;
+    const auto worker_input_begin_idx_it  = begin_offset_d_in + start_offset;
+    const auto worker_input_end_idx_it    = end_offset_d_in + start_offset;
+    const auto worker_output_begin_idx_it = begin_offset_d_out + start_offset;
 
     if (size == 1)
     {

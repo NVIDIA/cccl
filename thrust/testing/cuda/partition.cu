@@ -681,7 +681,7 @@ void test_partition_cuda_streams(ExecutionPolicy policy)
   cudaStream_t s;
   REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
-  auto streampolicy = policy.on(s);
+  const auto streampolicy = policy.on(s);
 
   const Iterator iter = thrust::partition(streampolicy, data.begin(), data.end(), cuda::__is_even{});
 

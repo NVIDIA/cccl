@@ -107,9 +107,9 @@ void test_evaluate_blocked_even()
   const size_t n          = 2 * block_size; // bytes, elemsize 1: exactly 2 blocks
   const dim4 data_dims(n);
 
-  auto grid = make_device_grid(1, 2);
+  const auto grid = make_device_grid(1, 2);
 
-  auto stats =
+  const auto stats =
     evaluate_localized_placement(grid, &blocked_partition_custom<0>::get_executor, data_dims, 1, 10, block_size);
 
   EXPECT(stats.total_bytes == n);
@@ -144,9 +144,9 @@ void test_evaluate_straddling_block()
   const size_t n          = 5 * 1024 * 1024 / 2;
   const dim4 data_dims(n);
 
-  auto grid = make_device_grid(1, 2);
+  const auto grid = make_device_grid(1, 2);
 
-  auto stats =
+  const auto stats =
     evaluate_localized_placement(grid, &blocked_partition_custom<0>::get_executor, data_dims, 1, 64, block_size);
 
   EXPECT(stats.nblocks == 2);
@@ -155,7 +155,7 @@ void test_evaluate_straddling_block()
   EXPECT(stats.accuracy > 0.7); // expected ~0.8 (block 0 ~62.5% local, block 1 fully local)
 
   // The decision procedure is seeded: evaluating twice gives the same stats
-  auto stats2 =
+  const auto stats2 =
     evaluate_localized_placement(grid, &blocked_partition_custom<0>::get_executor, data_dims, 1, 64, block_size);
   EXPECT(stats.accuracy == stats2.accuracy);
   EXPECT(stats.bytes_per_place == stats2.bytes_per_place);
@@ -171,12 +171,12 @@ void test_evaluate_cute_matches_mapper()
   const size_t n          = 4 * block_size;
   const dim4 data_dims(n);
 
-  auto grid = make_device_grid(1, 2);
-  auto part = make_partition(data_dims, partition_spec{blocked<0>}, grid.get_dims());
+  const auto grid = make_device_grid(1, 2);
+  const auto part = make_partition(data_dims, partition_spec{blocked<0>}, grid.get_dims());
 
-  auto stats_mapper =
+  const auto stats_mapper =
     evaluate_localized_placement(grid, &blocked_partition_custom<0>::get_executor, data_dims, 1, 10, block_size);
-  auto stats_cute = evaluate_localized_placement(grid, part, 1, 10, block_size);
+  const auto stats_cute = evaluate_localized_placement(grid, part, 1, 10, block_size);
 
   EXPECT(stats_mapper.nblocks == stats_cute.nblocks);
   EXPECT(stats_mapper.nallocs == stats_cute.nallocs);
@@ -194,7 +194,7 @@ void test_shaped_alloc_callback_composite(int ndevs)
   const size_t n = 1024 * 1024; // ints
   const dim4 data_dims(n);
 
-  auto grid           = make_device_grid(ndevs, 2);
+  const auto grid     = make_device_grid(ndevs, 2);
   const data_place dp = data_place::composite(blocked_partition_custom<0>{}, grid);
 
   // The byte-count allocate cannot know the tensor geometry: it must throw
@@ -226,8 +226,8 @@ void test_shaped_alloc_cute_composite(int ndevs)
   const size_t n = 1024 * 1024; // ints
   const dim4 data_dims(n);
 
-  auto grid = make_device_grid(ndevs, 2);
-  auto part = make_partition(data_dims, partition_spec{blocked<0>}, grid.get_dims());
+  const auto grid = make_device_grid(ndevs, 2);
+  const auto part = make_partition(data_dims, partition_spec{blocked<0>}, grid.get_dims());
 
   const data_place dp = make_composite_data_place(grid, part);
 
@@ -260,7 +260,7 @@ void test_shaped_alloc_overflow(int ndevs)
   // one-byte allocation for an astronomically large tensor
   const dim4 wrapping_dims(huge, huge, 1, 1);
 
-  auto expect_invalid = [](const data_place& dp, dim4 dims, size_t elemsize) {
+  const auto expect_invalid = [](const data_place& dp, dim4 dims, size_t elemsize) {
     bool thrown = false;
     try
     {
@@ -282,7 +282,7 @@ void test_shaped_alloc_overflow(int ndevs)
 
   // On a composite place the wrapped geometry used to reach the blocked
   // partitioner with a zero part_size and kill the process with SIGFPE
-  auto grid          = make_device_grid(ndevs, 2);
+  const auto grid    = make_device_grid(ndevs, 2);
   const data_place c = data_place::composite(blocked_partition_custom<1>{}, grid);
   expect_invalid(c, wrapping_dims, 1);
 }
@@ -315,7 +315,7 @@ void test_multi_gpu_residency(int ndevs)
   ::std::vector<exec_place> places;
   places.push_back(exec_place::device(0));
   places.push_back(exec_place::device(1));
-  auto grid = make_grid(mv(places));
+  const auto grid = make_grid(mv(places));
 
   const data_place dp = data_place::composite(blocked_partition_custom<0>{}, grid);
   void* ptr           = dp.allocate_nd(data_dims, sizeof(int));

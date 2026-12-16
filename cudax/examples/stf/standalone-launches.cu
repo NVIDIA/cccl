@@ -44,9 +44,9 @@ int main()
     Z[ind] = 0;
   }
 
-  auto handle_X = ctx.logical_data(X, N);
-  auto handle_Y = ctx.logical_data(Y, N);
-  auto handle_Z = ctx.logical_data(Z, N);
+  const auto handle_X = ctx.logical_data(X, N);
+  auto handle_Y       = ctx.logical_data(Y, N);
+  auto handle_Z       = ctx.logical_data(Z, N);
 
   ctx.task(handle_X.read(), handle_Y.write(), handle_Z.write())
       ->*[](cudaStream_t s, slice<const int> x, slice<int> y, slice<int> z) {

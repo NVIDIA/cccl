@@ -19,7 +19,7 @@ using namespace cuda::experimental::stf;
 
 __global__ void dummy() {}
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   const int dev_id = 0;
   cuda_safe_call(cudaSetDevice(dev_id));

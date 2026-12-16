@@ -23,7 +23,7 @@ void test_roundtrip()
   std::basic_stringstream<CharT> stream;
   stream.setf(std::ios::hex, std::ios::basefield);
   stream.fill(CharT('#'));
-  auto flags = stream.flags();
+  const auto flags = stream.flags();
 
   Engine engine{42};
   engine.discard(1000);
@@ -42,10 +42,10 @@ template <class Engine>
 void test_invalid(const char* const text)
 {
   std::istringstream stream{text};
-  auto flags = stream.flags();
+  const auto flags = stream.flags();
 
   Engine engine{42};
-  auto saved = engine;
+  const auto saved = engine;
   stream >> engine;
   REQUIRE(stream.fail());
   REQUIRE(stream.flags() == flags);

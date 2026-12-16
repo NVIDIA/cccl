@@ -55,9 +55,9 @@ struct bicyclic_monoid_op
 
   pair_t __host__ __device__ operator()(pair_t v1, pair_t v2)
   {
-    auto [m, n] = v1;
-    auto [r, s] = v2;
-    auto min_nr = min_t{}(n, r);
+    auto [m, n]       = v1;
+    auto [r, s]       = v2;
+    const auto min_nr = min_t{}(n, r);
     return {m + r - min_nr, s + n - min_nr};
   }
 };
@@ -268,7 +268,7 @@ CUB_TEST("segmented inclusive scan works correctly for pairs with noncommutative
   thrust::tabulate(input.begin(), input.end(), impl::populate_bicyclic_monoid_input<unsigned int>{});
   c2h::device_vector<pair_t> output(input.size(), thrust::default_init);
 
-  auto inclusive_scan_dispatch = [](auto&&... args) {
+  const auto inclusive_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::No,
       const pair_t*,
@@ -375,8 +375,8 @@ CUB_TEST(
 
   using policy_t = policy_selector_t<block_size, items_per_thread, max_segments_per_block>;
 
-  using d_init_t               = cub::detail::InputValue<value_t>;
-  auto exclusive_scan_dispatch = [](auto&&... args) {
+  using d_init_t                     = cub::detail::InputValue<value_t>;
+  const auto exclusive_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::No,
       const value_t*,
@@ -452,7 +452,7 @@ CUB_TEST("Segmented inclusive scan works correctly for integer types",
   thrust::tabulate(input.begin(), input.end(), init_op<value_t>{});
   c2h::device_vector<value_t> output(input.size(), thrust::default_init);
 
-  auto inclusive_scan_dispatch = [](auto&&... args) {
+  const auto inclusive_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::No,
       const value_t*,
@@ -540,8 +540,8 @@ CUB_TEST("Segmented inclusive scan with init works for integer types",
 
   using policy_t = policy_selector_t<block_size, items_per_thread, max_segments_per_block>;
 
-  using d_init_t                    = cub::detail::InputValue<value_t>;
-  auto inclusive_init_scan_dispatch = [](auto&&... args) {
+  using d_init_t                          = cub::detail::InputValue<value_t>;
+  const auto inclusive_init_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::Yes,
       const value_t*,
@@ -691,7 +691,7 @@ CUB_TEST("Segmented inclusive scan skips empty segments", "[multi_segment][segme
       h_init_v);
   }
 
-  auto inclusive_scan_dispatch = [](auto&&... args) {
+  const auto inclusive_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::No,
       const value_t*,
@@ -797,7 +797,7 @@ CUB_TEST("Segmented inclusive scan handles end_offset < begin_offset", "[multi_s
       h_init_v);
   }
 
-  auto inclusive_scan_dispatch = [](auto&&... args) {
+  const auto inclusive_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::No,
       const value_t*,
@@ -850,7 +850,7 @@ void run_dispatch_scan_iterator(
   const auto n_segments = static_cast<OffsetT>(offsets.size() - 1);
 
   const auto d_input   = input_it;
-  auto d_output        = output_it;
+  const auto d_output  = output_it;
   const auto d_offsets = thrust::raw_pointer_cast(offsets.data());
 
   dispatch_fn(
@@ -902,13 +902,14 @@ CUB_TEST("segmented inclusive scan works correctly with fancy iterators", "[mult
   const auto input_it = cuda::make_transform_iterator(cuda::counting_iterator<value_t>(0), init_op<value_t>{});
 
   c2h::device_vector<value_t> output(num_items);
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto output_it = cuda::make_transform_output_iterator(output.begin(), init_op<value_t>{});
 
   using input_it_t  = decltype(input_it);
   using output_it_t = decltype(output_it);
 
-  using d_init_t                    = cub::detail::InputValue<value_t>;
-  auto inclusive_init_scan_dispatch = [](auto&&... args) {
+  using d_init_t                          = cub::detail::InputValue<value_t>;
+  const auto inclusive_init_scan_dispatch = [](auto&&... args) {
     dispatch_segmented_scan<
       cub::ForceInclusive::Yes,
       input_it_t,

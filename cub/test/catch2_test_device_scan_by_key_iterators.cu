@@ -104,13 +104,13 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
   // Get array of keys from segment offsets
   c2h::device_vector<key_t> segment_keys(num_items);
   c2h::init_key_segments(segment_offsets, segment_keys);
-  auto d_keys_it = segment_keys.begin();
+  const auto d_keys_it = segment_keys.begin();
   const c2h::host_vector<key_t> h_segment_keys(segment_keys);
 
   // Prepare input data
   value_t default_constant{};
   init_default_constant(default_constant);
-  auto values_in_it = cuda::constant_iterator(default_constant);
+  const auto values_in_it = cuda::constant_iterator(default_constant);
 
   SECTION("inclusive sum")
   {
@@ -168,7 +168,7 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     using op_t = cuda::std::plus<>;
 
     // Scan operator
-    auto scan_op = op_t{};
+    const auto scan_op = op_t{};
 
     // Prepare verification data
     c2h::host_vector<output_t> expected_result(num_items);

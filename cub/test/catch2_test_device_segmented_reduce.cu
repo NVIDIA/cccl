@@ -115,7 +115,7 @@ CUB_TEST(
     using op_t = cuda::std::plus<>;
 
     // Binary reduction operator
-    auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, output_t>;
@@ -267,7 +267,7 @@ CUB_TEST("Device fixed size segmented reduce works with all device interfaces",
     using op_t = cuda::std::plus<>;
 
     // Binary reduction operator
-    auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, output_t>;

@@ -30,7 +30,7 @@ __host__ __device__ double X0(int i)
   return sin((double) i);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
 
@@ -82,7 +82,7 @@ int main(int argc, char** argv)
 
   // size_t NDEVS = 1;
   // auto where = exec_place::repeat(exec_place::current_device(), NDEVS);
-  auto where = exec_place::current_device();
+  const auto where = exec_place::current_device();
 
   auto spec = con<8>(con(BLOCK_THREADS, mem((num_levels - 1) * sizeof(size_t))));
 

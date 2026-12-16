@@ -85,7 +85,7 @@ C2H_TEST("nccl_communicator basic", "[multi_gpu][nccl]")
     //! [nccl_communicator_construction]
     const ncclComm_t handle = make_nccl_communicator_handle();
 
-    auto comm = cudax::mgmn::nccl_communicator::from_native_handle(handle);
+    const auto comm = cudax::mgmn::nccl_communicator::from_native_handle(handle);
 
     // comm owns the handle now
     REQUIRE(comm.native_handle() == handle);
@@ -103,7 +103,7 @@ C2H_TEST("nccl_communicator basic", "[multi_gpu][nccl]")
     const ncclComm_t handle = make_nccl_communicator_handle();
     const auto device       = cuda::__logical_device{cuda::devices[0]};
 
-    auto comm = cudax::mgmn::nccl_communicator::from_native_handle(handle, device);
+    const auto comm = cudax::mgmn::nccl_communicator::from_native_handle(handle, device);
 
     REQUIRE(comm.native_handle() == handle);
     REQUIRE(comm.logical_device() == device);
@@ -147,8 +147,8 @@ C2H_TEST("nccl_communicator basic", "[multi_gpu][nccl]")
     //! [nccl_communicator_move_construction]
     const ncclComm_t handle = make_nccl_communicator_handle();
 
-    auto source      = cudax::mgmn::nccl_communicator::from_native_handle(handle);
-    auto destination = cudax::mgmn::nccl_communicator{cuda::std::move(source)};
+    auto source            = cudax::mgmn::nccl_communicator::from_native_handle(handle);
+    const auto destination = cudax::mgmn::nccl_communicator{cuda::std::move(source)};
 
     // moved-from communicator is now invalid
     REQUIRE(source.native_handle() == ncclComm_t{NCCL_COMM_NULL});
@@ -179,7 +179,7 @@ MULTI_GPU_TEST("nccl_communicator_ref basic", )
   {
     int i = 0;
 
-    for (auto& comm : this->communicators())
+    for (const auto& comm : this->communicators())
     {
       REQUIRE(comm.rank() == i);
       REQUIRE(comm.size() == static_cast<int>(cuda::devices.size()));
@@ -189,7 +189,7 @@ MULTI_GPU_TEST("nccl_communicator_ref basic", )
 
   SECTION("native handle")
   {
-    for (auto& comm : this->communicators())
+    for (const auto& comm : this->communicators())
     {
       REQUIRE(comm.native_handle() != NCCL_COMM_NULL);
     }
@@ -199,7 +199,7 @@ MULTI_GPU_TEST("nccl_communicator_ref basic", )
   {
     int i = 0;
 
-    for (auto& comm : this->communicators())
+    for (const auto& comm : this->communicators())
     {
       REQUIRE(comm.logical_device().underlying_device() == cuda::devices[i]);
       ++i;
@@ -209,7 +209,7 @@ MULTI_GPU_TEST("nccl_communicator_ref basic", )
   SECTION("group_guard round trip")
   {
     // Opening and closing a guard with no enqueued ops must not throw.
-    [[maybe_unused]] auto g = this->communicators().front().group_guard();
+    [[maybe_unused]] const auto g = this->communicators().front().group_guard();
   }
 
   SECTION("device mismatch throws")

@@ -64,13 +64,13 @@ CUB_TEST("Device segmented reduce works with fancy input iterators",
   // Prepare input data
   item_t default_constant{};
   init_default_constant(default_constant);
-  auto in_it = cuda::constant_iterator(default_constant);
+  const auto in_it = cuda::constant_iterator(default_constant);
 
   using op_t         = cuda::std::plus<>;
   using init_value_t = output_t;
 
   // Binary reduction operator
-  auto reduction_op = op_t{};
+  const auto reduction_op = op_t{};
 
   // Prepare verification data
   using accum_t = cuda::std::__accumulator_t<op_t, item_t, init_value_t>;

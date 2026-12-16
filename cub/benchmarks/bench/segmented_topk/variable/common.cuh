@@ -69,13 +69,13 @@ gen_data(int num_segments, pattern_kind pattern, const segment_size_t* d_seg_siz
   constexpr int gt_count = cuda::std::max(1, cuda::std::min(K / 4, MaxSegmentSize / 8));
 
   thrust::tabulate(d_keys.begin(), d_keys.end(), [pattern, d_seg_sizes] __device__(std::size_t idx) -> float {
-    auto quantize = [](float base) -> float {
+    const auto quantize = [](float base) -> float {
       const auto r         = cuda::std::rint(base);
       const auto scaled_fr = cuda::std::rint((base - r) * 32.0f);
       return r + (scaled_fr / 32.0f);
     };
 
-    auto random_value = [](unsigned long long idx) -> float {
+    const auto random_value = [](unsigned long long idx) -> float {
       cuda::pcg64 rng(42);
       rng.discard(idx);
       cuda::std::normal_distribution<float> normal(0.f, 1.f);

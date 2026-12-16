@@ -107,9 +107,9 @@ DECLARE_VECTOR_UNITTEST_WITH_TYPES_AND_NAME(
 TEST_CASE("TestFunctionalPlaceholdersArgumentValueCategories", "[functional_placeholders_miscellaneous]")
 {
   using namespace thrust::placeholders;
-  auto expr = _1 * _1 + _2 * _2;
-  int a     = 2;
-  int b     = 3;
+  const auto expr = _1 * _1 + _2 * _2;
+  int a           = 2;
+  int b           = 3;
   REQUIRE(expr(2, 3) == 13); // pass pr-value
   REQUIRE(expr(a, b) == 13); // pass l-value
   REQUIRE(expr(::cuda::std::move(a), ::cuda::std::move(b)) == 13); // pass x-value

@@ -63,10 +63,10 @@ int main()
   // a backslash followed by `n` in a symbol is two characters, not the line break the writer puts between fields
   ctx.task(lA.rw()).set_symbol("two\\nchars")->*[](cudaStream_t, auto) {};
   {
-    auto guard = ctx.dot_section("sec back\\slash");
+    const auto guard = ctx.dot_section("sec back\\slash");
     ctx.task(lA.rw()).set_symbol(R"(mix\""\)")->*[](cudaStream_t, auto) {};
     {
-      auto guard_inner = ctx.dot_section("inner \"sec\"");
+      const auto guard_inner = ctx.dot_section("inner \"sec\"");
       ctx.task(lA.rw()).set_symbol("f2")->*[](cudaStream_t, auto) {};
     }
   }

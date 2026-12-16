@@ -101,7 +101,7 @@ try
 
   // Define the kernel launch parameters
   constexpr int threadsPerBlock = 256;
-  auto config                   = cuda::distribute<threadsPerBlock>(numElements);
+  const auto config             = cuda::distribute<threadsPerBlock>(numElements);
 
   // Launch the vectorAdd kernel
   printf("CUDA kernel launch with %zu blocks of %d threads\n", cuda::block.count(cuda::grid, config), threadsPerBlock);

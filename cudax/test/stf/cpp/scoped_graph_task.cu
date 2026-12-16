@@ -22,7 +22,7 @@
 
 using namespace cuda::experimental::stf;
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   const size_t n = 12;
 

@@ -50,10 +50,10 @@ int main()
   for (size_t j = 0; j < 3; j++)
   {
     ctx.task(lA.rw()).set_symbol("f1")->*[](cudaStream_t, auto) {};
-    auto guard = ctx.dot_section("sec_loop " + ::std::to_string(j));
+    const auto guard = ctx.dot_section("sec_loop " + ::std::to_string(j));
     for (size_t i = 0; i < 2; i++)
     {
-      auto guard_inner = ctx.dot_section("sec_inner_loop " + ::std::to_string(i));
+      const auto guard_inner = ctx.dot_section("sec_inner_loop " + ::std::to_string(i));
       ctx.task(lA.read(), lB.rw()).set_symbol("f2")->*[](cudaStream_t, auto, auto) {};
       ctx.task(lA.read(), lC.rw()).set_symbol("f2")->*[](cudaStream_t, auto, auto) {};
       ctx.task(lB.read(), lC.read(), lA.rw()).set_symbol("f3")->*[](cudaStream_t, auto, auto, auto) {};

@@ -34,7 +34,7 @@ struct verify_args
 
 static void verify_callback(stf_host_launch_deps_handle deps)
 {
-  auto* v = static_cast<verify_args*>(stf_host_launch_deps_get_user_data(deps));
+  const auto* v = static_cast<verify_args*>(stf_host_launch_deps_get_user_data(deps));
 
   if (stf_host_launch_deps_size(deps) != 1)
   {
@@ -48,7 +48,7 @@ static void verify_callback(stf_host_launch_deps_handle deps)
     return;
   }
 
-  auto* data = static_cast<double*>(stf_host_launch_deps_get(deps, 0));
+  const auto* data = static_cast<double*>(stf_host_launch_deps_get(deps, 0));
   for (size_t i = 0; i < v->N; i++)
   {
     if (fabs(data[i] - (42.0 + static_cast<double>(i))) > 1e-10)

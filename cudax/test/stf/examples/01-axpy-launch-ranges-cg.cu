@@ -40,21 +40,21 @@ int main()
 
   const double alpha = 3.14;
 
-  auto handle_X = ctx.logical_data(X, N);
-  auto handle_Y = ctx.logical_data(Y, N);
+  const auto handle_X = ctx.logical_data(X, N);
+  auto handle_Y       = ctx.logical_data(Y, N);
 
-  auto number_devices = 4;
-  auto all_devs       = exec_place::repeat(exec_place::device(0), number_devices);
+  const auto number_devices = 4;
+  const auto all_devs       = exec_place::repeat(exec_place::device(0), number_devices);
 
   auto spec = par(16 * 4, par(4));
   ctx.launch(spec, all_devs, handle_X.read(), handle_Y.rw())->*[=] _CCCL_DEVICE(auto th, auto x, auto y) {
     // Blocked partition among elements in the outer most level
-    auto outer_sh = blocked_partition::apply(shape(x), pos4(th.rank(0)), dim4(th.size(0)));
+    const auto outer_sh = blocked_partition::apply(shape(x), pos4(th.rank(0)), dim4(th.size(0)));
 
     // Cyclic partition among elements in the remaining levels
     auto inner_sh = cyclic_partition::apply(outer_sh, pos4(th.inner().rank()), dim4(th.inner().size()));
 
-    for (auto ind : inner_sh)
+    for (const auto ind : inner_sh)
     {
       y(ind) += alpha * x(ind);
     }

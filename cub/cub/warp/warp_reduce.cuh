@@ -272,7 +272,7 @@ public:
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::std::plus<>{});
+    const auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::std::plus<>{});
     return InternalWarpReduce{temp_storage}.template Reduce<true>(
       thread_reduction, LogicalWarpThreads, ::cuda::std::plus<>{});
   }
@@ -286,7 +286,7 @@ public:
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Max(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::maximum<>{});
+    const auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::maximum<>{});
     return InternalWarpReduce{temp_storage}.template Reduce<true>(
       thread_reduction, LogicalWarpThreads, ::cuda::maximum<>{});
   }
@@ -300,7 +300,7 @@ public:
   _CCCL_REQUIRES(detail::is_fixed_size_random_access_range_v<InputType>)
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Min(const InputType& input)
   {
-    auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::minimum<>{});
+    const auto thread_reduction = _CUB::ThreadReduce(input, ::cuda::minimum<>{});
     return InternalWarpReduce{temp_storage}.template Reduce<true>(
       thread_reduction, LogicalWarpThreads, ::cuda::minimum<>{});
   }

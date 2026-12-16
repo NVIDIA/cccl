@@ -51,9 +51,9 @@ C2H_TEST("simple test of just sender factory", "[just]")
 
 C2H_TEST("simple test of just_error sender factory", "[just]")
 {
-  auto ec    = ::std::errc::invalid_argument;
-  auto sndr  = ex::just_error(ec);
-  using Sndr = decltype(sndr);
+  const auto ec = ::std::errc::invalid_argument;
+  auto sndr     = ex::just_error(ec);
+  using Sndr    = decltype(sndr);
   STATIC_REQUIRE(ex::sender<Sndr>);
 
   auto op = ex::connect(sndr, checked_error_receiver{ec});

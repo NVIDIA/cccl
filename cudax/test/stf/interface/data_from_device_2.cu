@@ -62,9 +62,9 @@ void run()
 
   // We here provide device addresses and memory node 1 (which is assumed to
   // be device 0)
-  auto handle_X = ctx.logical_data(make_slice(dX, N), data_place::device(0));
-  auto handle_Y = ctx.logical_data(make_slice(dY, N), data_place::device(0));
-  auto handle_Z = ctx.logical_data(make_slice(dZ, N), data_place::device(0));
+  const auto handle_X = ctx.logical_data(make_slice(dX, N), data_place::device(0));
+  auto handle_Y       = ctx.logical_data(make_slice(dY, N), data_place::device(0));
+  auto handle_Z       = ctx.logical_data(make_slice(dZ, N), data_place::device(0));
 
   ctx.task(handle_X.read(), handle_Y.rw())->*[&](cudaStream_t stream, auto X, auto Y) {
     axpy<<<16, 128, 0, stream>>>(N, alpha, X.data_handle(), Y.data_handle());

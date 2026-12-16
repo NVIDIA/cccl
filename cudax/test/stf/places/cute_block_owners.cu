@@ -202,7 +202,7 @@ void malformed_providers_throw()
   const size_t n  = 4 * 1024 * 1024; // 16 MB of int: 8 blocks at 2 MB
   const dim4 dims(n);
 
-  auto expect_throw = [&](auto&& provider) {
+  const auto expect_throw = [&](auto&& provider) {
     bool thrown = false;
     try
     {

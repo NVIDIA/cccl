@@ -66,7 +66,7 @@ try
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch,
       cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)

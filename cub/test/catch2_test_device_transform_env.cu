@@ -138,7 +138,7 @@ CUB_TEST("DeviceTransform::TransformIf custom stream", "[device][transform]", CU
       cuda::std::make_tuple(a, b), result.begin(), num_items, (_1 + _2) > 1000, _1 + _2, streamish);
   });
 
-  auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
+  const auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
   CHECK(thrust::equal(result.begin(), result.end(), reference_it));
 }
 
@@ -153,7 +153,7 @@ CUB_TEST("DeviceTransform::TransformIf (single argument) custom stream", "[devic
     cub::DeviceTransform::TransformIf(a, result.begin(), num_items, (_1 + 13) > 1000, _1 + 13, streamish);
   });
 
-  auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
+  const auto reference_it = cuda::transform_iterator{cuda::counting_iterator{42}, reference_func{}};
   CHECK(thrust::equal(result.begin(), result.end(), reference_it));
 }
 
@@ -197,7 +197,7 @@ CUB_TEST("DeviceTransform::Transform can be tuned", "[reduce][device]", CUB_SMAL
 {
   c2h::device_vector<unsigned> result(3 * 8, thrust::no_init);
 
-  auto env = cuda::execution::tune(my_policy_selector{});
+  const auto env = cuda::execution::tune(my_policy_selector{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -234,7 +234,7 @@ CUB_TEST("DeviceTransform::Transform tuning can be modified", "[transform][devic
   }
 
   c2h::device_vector<unsigned> result(expected.size(), thrust::no_init);
-  auto env = cuda::execution::tune(my_policy_transformer{});
+  const auto env = cuda::execution::tune(my_policy_transformer{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -247,7 +247,7 @@ CUB_TEST("DeviceTransform::Transform can be tuned with custom stream", "[reduce]
   c2h::device_vector<unsigned> result(3 * 8, thrust::no_init);
 
   const cuda::stream stream = c2h::make_current_device_stream();
-  auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(my_policy_selector{})};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(my_policy_selector{})};
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(cuda::std::tuple{}, result.data(), result.size(), get_thread_id{}, env));
   stream.sync();

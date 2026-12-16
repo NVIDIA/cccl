@@ -122,7 +122,7 @@ void stf_dowhile()
   stackable_ctx ctx;
 
   {
-    auto repeat_guard = ctx.repeat_graph_scope(10);
+    const auto repeat_guard = ctx.repeat_graph_scope(10);
 
     ctx.task()->*[](cudaStream_t stream) {
       doWhileEmptyKernel<<<1, 1, 0, stream>>>();
@@ -279,7 +279,7 @@ void stf_dowhile_2()
 
   {
     // We force everything to be a CUDA graph
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     // We use a token to ensure that A, B(C) and D are serialized
     auto t = ctx.token();
@@ -291,7 +291,7 @@ void stf_dowhile_2()
 
     // B
     {
-      auto repeat_guard = ctx.repeat_graph_scope(10);
+      const auto repeat_guard = ctx.repeat_graph_scope(10);
 
       // C
       ctx.task(t.rw())->*[](cudaStream_t stream) {
@@ -314,7 +314,7 @@ void stf_dowhile_2_cuda_kernel()
 
   {
     // We force everything to be a CUDA graph
-    auto scope = ctx.graph_scope();
+    const auto scope = ctx.graph_scope();
 
     // We use a token to ensure that A, B(C) and D are serialized
     auto t = ctx.token();
@@ -326,7 +326,7 @@ void stf_dowhile_2_cuda_kernel()
 
     // B
     {
-      auto repeat_guard = ctx.repeat_graph_scope(10);
+      const auto repeat_guard = ctx.repeat_graph_scope(10);
 
       // C
       ctx.cuda_kernel(t.rw())->*[] {

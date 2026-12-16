@@ -66,7 +66,7 @@ void run()
 
   //    std::shared_ptr<execution_grid> all_devs = exec_place::all_devices();
   // use grid [ 0 0 0 0 ] for debugging purpose
-  auto all_devs = exec_place::repeat(exec_place::device(0), 4);
+  const auto all_devs = exec_place::repeat(exec_place::device(0), 4);
 
   // 512k doubles = 4MB (2 pages)
   // A 1D blocking strategy over all devices with a block size of 32 and a round robin distribution of blocks across
@@ -76,8 +76,8 @@ void run()
 
   data_place cdp = data_place::composite(tiled_partition<512 * 1024ULL>(), all_devs);
 
-  auto handle_X = ctx.logical_data(X.data(), {N});
-  auto handle_Y = ctx.logical_data(Y.data(), {N});
+  const auto handle_X = ctx.logical_data(X.data(), {N});
+  auto handle_Y       = ctx.logical_data(Y.data(), {N});
 
   double alpha = 3.14;
 

@@ -34,8 +34,8 @@ C2H_TEST("Green context", "[green_context]")
       }
       {
         cudax::green_context ctx(cuda::devices[0]);
-        auto handle     = ctx.release();
-        auto new_object = cudax::green_context::from_native_handle(handle);
+        auto handle           = ctx.release();
+        const auto new_object = cudax::green_context::from_native_handle(handle);
       }
     }
 
@@ -53,11 +53,11 @@ C2H_TEST("Green context", "[green_context]")
 
       INFO("Can create a side stream");
       {
-        auto ldev1 = stream_under_green_ctx.logical_device();
+        const auto ldev1 = stream_under_green_ctx.logical_device();
         REQUIRE(ldev1.kind() == cudax::logical_device::kinds::green_context);
         const cudax::stream side_stream(ldev1);
         REQUIRE(side_stream.device() == 0);
-        auto ldev2 = side_stream.logical_device();
+        const auto ldev2 = side_stream.logical_device();
         REQUIRE(ldev2.kind() == cudax::logical_device::kinds::green_context);
         REQUIRE(ldev1 == ldev2);
       }
@@ -73,12 +73,12 @@ C2H_TEST("Green context", "[green_context]")
       STATIC_REQUIRE(
         cuda::std::is_same_v<cudax::green_context_id, decltype(cuda::std::declval<cudax::green_context>().id())>);
 
-      cudax::green_context ctx1{cuda::devices[0]};
-      cudax::green_context ctx2{cuda::devices[0]};
+      const cudax::green_context ctx1{cuda::devices[0]};
+      const cudax::green_context ctx2{cuda::devices[0]};
 
       // Test that id() returns a valid ID
-      auto id1 = ctx1.id();
-      auto id2 = ctx2.id();
+      const auto id1 = ctx1.id();
+      const auto id2 = ctx2.id();
 
       // Test that different contexts have different IDs
 #    if _CCCL_COMPILER(NVHPC, <, 25, 11)

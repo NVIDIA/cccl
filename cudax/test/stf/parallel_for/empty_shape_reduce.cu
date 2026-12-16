@@ -34,8 +34,8 @@ void run()
             // This is never going to be called because this is an empty shape
           };
 
-  auto res_sum = ctx.wait(lsum);
-  auto res_max = ctx.wait(lmax);
+  const auto res_sum = ctx.wait(lsum);
+  const auto res_max = ctx.wait(lmax);
 
   ctx.finalize();
 

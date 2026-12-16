@@ -80,7 +80,7 @@ void test_reduce_cuda_streams(ExecutionPolicy policy)
   cudaStream_t s;
   REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
-  auto streampolicy = policy.on(s);
+  const auto streampolicy = policy.on(s);
 
   // no initializer
   REQUIRE(thrust::reduce(streampolicy, v.begin(), v.end()) == 2);

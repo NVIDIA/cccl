@@ -25,7 +25,7 @@ int main()
   auto var_handle = ctx.logical_data(shape_of<slice<int>>(1));
   var_handle.set_symbol("var");
 
-  auto op = std::make_shared<slice_reduction_op_sum<int>>();
+  const auto op = std::make_shared<slice_reduction_op_sum<int>>();
 
   const int niters = 4;
   for (int iter = 0; iter < niters; iter++)

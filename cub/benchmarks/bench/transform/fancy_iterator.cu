@@ -38,13 +38,13 @@ static void triad_transform_iterator(nvbench::state& state)
   state.add_global_memory_reads<T>(2 * n);
   state.add_global_memory_writes<T>(n);
 
-  const T scalar = startScalar;
-  auto id_b      = cuda::transform_iterator{b.begin(), [] _CCCL_HOST_DEVICE(T x) -> T {
-                                         return x;
-                                            }};
-  auto scaled_c  = cuda::transform_iterator{c.begin(), [=] _CCCL_HOST_DEVICE(T x) -> T {
-                                             return static_cast<T>(x * scalar);
-                                            }};
+  const T scalar      = startScalar;
+  const auto id_b     = cuda::transform_iterator{b.begin(), [] _CCCL_HOST_DEVICE(T x) -> T {
+                                               return x;
+                                                 }};
+  const auto scaled_c = cuda::transform_iterator{c.begin(), [=] _CCCL_HOST_DEVICE(T x) -> T {
+                                                   return static_cast<T>(x * scalar);
+                                                 }};
   bench_transform(state, cuda::std::tuple{id_b, scaled_c}, a.begin(), n, [] _CCCL_DEVICE(T ib, T sc) -> T {
     return static_cast<T>(ib + sc);
   });
@@ -99,14 +99,14 @@ static void triad_zip_transform_iterator(nvbench::state& state)
   state.add_global_memory_reads<T>(2 * n);
   state.add_global_memory_writes<T>(n);
 
-  const T scalar = startScalar;
-  auto id_b      = cuda::transform_iterator{b.begin(), [] _CCCL_HOST_DEVICE(T x) -> T {
-                                         return x;
-                                            }};
-  auto scaled_c  = cuda::transform_iterator{c.begin(), [=] _CCCL_HOST_DEVICE(T x) -> T {
-                                             return static_cast<T>(x * scalar);
-                                            }};
-  auto zip       = cuda::zip_iterator{id_b, scaled_c};
+  const T scalar      = startScalar;
+  const auto id_b     = cuda::transform_iterator{b.begin(), [] _CCCL_HOST_DEVICE(T x) -> T {
+                                               return x;
+                                                 }};
+  const auto scaled_c = cuda::transform_iterator{c.begin(), [=] _CCCL_HOST_DEVICE(T x) -> T {
+                                                   return static_cast<T>(x * scalar);
+                                                 }};
+  const auto zip      = cuda::zip_iterator{id_b, scaled_c};
   bench_transform(state, cuda::std::tuple{zip}, a.begin(), n, cuda::make_zip_function([] _CCCL_DEVICE(T ib, T sc) -> T {
                     return static_cast<T>(ib + sc);
                   }));
@@ -132,11 +132,11 @@ static void triad_nested(nvbench::state& state)
   state.add_global_memory_writes<T>(n);
 
   // the constant 1 cancels out, but the iterator is still part of the tree
-  auto inner = cuda::zip_iterator{a.begin(), b.begin(), cuda::constant_iterator{T{1}}};
-  auto sum   = cuda::transform_iterator{inner, cuda::make_zip_function([] _CCCL_HOST_DEVICE(T x, T y, T one) -> T {
-                                        return static_cast<T>((x + y) * one);
-                                        })};
-  auto outer = cuda::zip_iterator{sum, cuda::counting_iterator<int>{0}, cuda::constant_iterator{startScalar}};
+  const auto inner = cuda::zip_iterator{a.begin(), b.begin(), cuda::constant_iterator{T{1}}};
+  const auto sum = cuda::transform_iterator{inner, cuda::make_zip_function([] _CCCL_HOST_DEVICE(T x, T y, T one) -> T {
+                                              return static_cast<T>((x + y) * one);
+                                            })};
+  const auto outer = cuda::zip_iterator{sum, cuda::counting_iterator<int>{0}, cuda::constant_iterator{startScalar}};
   bench_transform(
     state,
     cuda::std::tuple{outer},

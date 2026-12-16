@@ -35,7 +35,7 @@ int main()
   CubDebugExit(cudaMalloc(&tmp, tmp_bytes));
   CubDebugExit(cub::DeviceScan::InclusiveScan(tmp, tmp_bytes, in, out + 1, cuda::std::plus<>{}, 2));
 
-  auto status = cudaDeviceSynchronize();
+  const auto status = cudaDeviceSynchronize();
   if (status != cudaSuccess)
   {
     std::printf("sync failed: %s\n", cudaGetErrorString(status));

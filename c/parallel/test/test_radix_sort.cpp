@@ -245,7 +245,7 @@ C2H_TEST("DeviceRadixSort::SortKeys works", "[radix_sort]", test_params_tuple)
     std::sort(expected_keys.begin(), expected_keys.end());
   }
 
-  auto& output_keys = (is_overwrite_okay && selector == 0) ? input_keys_it : output_keys_it;
+  const auto& output_keys = (is_overwrite_okay && selector == 0) ? input_keys_it : output_keys_it;
   REQUIRE(expected_keys == std::vector<KeyT>(output_keys));
 }
 
@@ -325,8 +325,8 @@ C2H_TEST("DeviceRadixSort::SortPairs works", "[radix_sort]", test_params_tuple)
     std::sort(expected_items.begin(), expected_items.end());
   }
 
-  auto& output_keys  = (is_overwrite_okay && selector == 0) ? input_keys_it : output_keys_it;
-  auto& output_items = (is_overwrite_okay && selector == 0) ? input_items_it : output_items_it;
+  const auto& output_keys  = (is_overwrite_okay && selector == 0) ? input_keys_it : output_keys_it;
+  const auto& output_items = (is_overwrite_okay && selector == 0) ? input_items_it : output_items_it;
   REQUIRE(expected_keys == std::vector<KeyT>(output_keys));
   REQUIRE(expected_items == std::vector<ItemT>(output_items));
 }

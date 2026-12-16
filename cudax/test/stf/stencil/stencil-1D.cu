@@ -132,7 +132,7 @@ void copy_array(data_block<T>& bn, data_block<T>& bn1)
           };
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   const size_t NBLOCKS    = 2;
   const size_t BLOCK_SIZE = 1024 * 64;

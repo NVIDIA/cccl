@@ -294,7 +294,7 @@ CUB_TEST("Device select uses environment", "[select][device]", CUB_SMALL)
     == cub::DeviceSelect::If(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_select_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
 
@@ -329,7 +329,7 @@ CUB_TEST("Device select flagged uses environment", "[select][device]", CUB_SMALL
       d_num_selected.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_select_flagged(d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), num_items, env);
 
@@ -367,7 +367,7 @@ CUB_TEST("Device select flagged_if uses environment", "[select][device]", CUB_SM
       num_items,
       select_op));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_select_flagged_if(
     d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
@@ -402,7 +402,7 @@ CUB_TEST("Device select flagged in-place uses environment", "[select][device]", 
       d_num_selected.begin(),
       num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(
     cudaSuccess == cub::DeviceSelect::Flagged(d_data.begin(), d_flags.begin(), d_num_selected.begin(), num_items, env));
@@ -432,7 +432,7 @@ CUB_TEST("Device select if in-place uses environment", "[select][device]", CUB_S
     == cub::DeviceSelect::If(
       nullptr, expected_bytes_allocated, d_data.begin(), d_data.begin(), d_num_selected.begin(), num_items, select_op));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::If(d_data.begin(), d_num_selected.begin(), num_items, select_op, env));
 
@@ -469,7 +469,7 @@ CUB_TEST("Device select flagged_if in-place uses environment", "[select][device]
       num_items,
       select_op));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess
           == cub::DeviceSelect::FlaggedIf(
@@ -498,7 +498,7 @@ CUB_TEST("Device select unique uses environment", "[select][device]", CUB_SMALL)
           == cub::DeviceSelect::Unique(
             nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, env);
 
@@ -528,7 +528,7 @@ CUB_TEST("Device select unique with custom equality_op uses environment", "[sele
     == cub::DeviceSelect::Unique(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, eq_mod3));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, eq_mod3, env);
 
@@ -554,7 +554,7 @@ CUB_TEST("Device select unique in-place uses environment", "[select][device]", C
     cudaSuccess
     == cub::DeviceSelect::Unique(nullptr, expected_bytes_allocated, d_data.begin(), d_num_selected.begin(), num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Unique(d_data.begin(), d_num_selected.begin(), num_items, env));
 
@@ -582,7 +582,7 @@ CUB_TEST("Device select unique in-place with custom equality_op uses environment
           == cub::DeviceSelect::Unique(
             nullptr, expected_bytes_allocated, d_data.begin(), d_num_selected.begin(), num_items, eq_mod3));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Unique(d_data.begin(), d_num_selected.begin(), num_items, eq_mod3, env));
 
@@ -615,8 +615,8 @@ CUB_TEST_CASE("Device select uses custom stream", "[select][device]", CUB_SMALL)
     == cub::DeviceSelect::If(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
 
@@ -658,8 +658,8 @@ CUB_TEST_CASE("Device select flagged uses custom stream", "[select][device]", CU
       d_num_selected.begin(),
       num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_flagged(d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), num_items, env);
 
@@ -704,8 +704,8 @@ CUB_TEST_CASE("Device select flagged_if uses custom stream", "[select][device]",
       num_items,
       select_op));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_flagged_if(
     d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), num_items, select_op, env);
@@ -740,8 +740,8 @@ CUB_TEST_CASE("Device select unique uses custom stream", "[select][device]", CUB
           == cub::DeviceSelect::Unique(
             nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   device_select_unique(d_in.begin(), d_out.begin(), d_num_selected.begin(), num_items, env);
 
@@ -774,8 +774,8 @@ CUB_TEST_CASE("Device select unique in-place uses custom stream", "[select][devi
     cudaSuccess
     == cub::DeviceSelect::Unique(nullptr, expected_bytes_allocated, d_data.begin(), d_num_selected.begin(), num_items));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Unique(d_data.begin(), d_num_selected.begin(), num_items, env));
 
@@ -810,8 +810,8 @@ CUB_TEST_CASE("Device select unique in-place with custom equality_op uses custom
           == cub::DeviceSelect::Unique(
             nullptr, expected_bytes_allocated, d_data.begin(), d_num_selected.begin(), num_items, eq_mod3));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Unique(d_data.begin(), d_num_selected.begin(), num_items, eq_mod3, env));
 
@@ -877,7 +877,7 @@ CUB_TEST("DeviceSelect::If can be tuned", "[select][device]", CUB_SMALL, block_s
 
   const block_size_extracting_op<less_than_5_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   device_select_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, env);
   REQUIRE(d_num_selected[0] == 4);
@@ -893,7 +893,7 @@ CUB_TEST("DeviceSelect::If in-place can be tuned", "[select][device]", CUB_SMALL
 
   const block_size_extracting_op<less_than_5_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::If(d_data.begin(), d_num_selected.begin(), 8, select_op, env));
   REQUIRE(d_num_selected[0] == 4);
@@ -910,7 +910,7 @@ CUB_TEST("DeviceSelect::Flagged can be tuned", "[select][device]", CUB_SMALL, bl
 
   const block_size_extracting_constant_iterator flags_begin(1, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   device_select_flagged(d_in.begin(), flags_begin, d_out.begin(), d_num_selected.begin(), 8, env);
   REQUIRE(d_num_selected[0] == 8);
@@ -926,7 +926,7 @@ CUB_TEST("DeviceSelect::Flagged in-place can be tuned", "[select][device]", CUB_
 
   const block_size_extracting_constant_iterator flags_begin(1, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   REQUIRE(cudaSuccess == cub::DeviceSelect::Flagged(d_data.begin(), flags_begin, d_num_selected.begin(), 8, env));
   REQUIRE(d_num_selected[0] == 8);
@@ -944,7 +944,7 @@ CUB_TEST("DeviceSelect::FlaggedIf can be tuned", "[select][device]", CUB_SMALL, 
 
   const block_size_extracting_op<even_flag_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   device_select_flagged_if(d_in.begin(), d_flags.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, env);
   REQUIRE(d_num_selected[0] == 4);
@@ -961,7 +961,7 @@ CUB_TEST("DeviceSelect::FlaggedIf in-place can be tuned", "[select][device]", CU
 
   const block_size_extracting_op<even_flag_t> select_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   REQUIRE(cudaSuccess
           == cub::DeviceSelect::FlaggedIf(d_data.begin(), d_flags.begin(), d_num_selected.begin(), 8, select_op, env));
@@ -980,7 +980,7 @@ CUB_TEST("DeviceSelect::Unique can be tuned", "[select][device]", CUB_SMALL, blo
   using eq_op_t = block_size_extracting_op<cuda::std::equal_to<>>;
   const eq_op_t equality_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(select_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning<target_block_size>{});
 
   device_select_unique(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, equality_op, env);
   REQUIRE(d_num_selected[0] == 4);
@@ -1015,7 +1015,7 @@ CUB_TEST("DeviceSelect::If tuning can be modified", "[select][device]", CUB_SMAL
     d_block_size[0] = 0u;
   }
 
-  auto env = cuda::execution::tune(select_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(select_tuning_transform<target_block_size>{});
 
   device_select_if(d_in.begin(), d_out.begin(), d_num_selected.begin(), 8, select_op, env);
   REQUIRE(d_num_selected[0] == 4);

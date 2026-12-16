@@ -86,7 +86,8 @@ void test_static_codegen_parity(stream_ctx& ctx, const exec_place& grid)
   auto typed_data   = ctx.logical_data(shape_of<slice<size_t, 2>>(nx, ny));
   auto classic_data = ctx.logical_data(shape_of<slice<size_t, 2>>(nx, ny));
   const auto part   = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
-  auto write        = [] _CCCL_DEVICE(size_t x, size_t y, auto values) {
+  // NOLINTNEXTLINE(misc-const-correctness)
+  auto write = [] _CCCL_DEVICE(size_t x, size_t y, auto values) {
     values(x, y) = x + (100 * y);
   };
 
@@ -159,7 +160,7 @@ int main()
   ::std::vector<exec_place> places;
   places.push_back(exec_place::device(0));
   places.push_back(exec_place::device(ndevs > 1 ? 1 : 0));
-  auto grid = make_grid(mv(places));
+  const auto grid = make_grid(mv(places));
 
   test_cute_composite_cache(grid);
   test_static_codegen_parity(ctx, grid);
@@ -170,7 +171,7 @@ int main()
     const size_t n = 1024 * 1024;
     auto lA        = ctx.logical_data(shape_of<slice<size_t>>(n));
 
-    auto part = make_partition(dim4(n), partition_spec{blocked<0>}, grid.get_dims());
+    const auto part = make_partition(dim4(n), partition_spec{blocked<0>}, grid.get_dims());
 
     ctx.parallel_for(part, grid, lA.shape(), lA.write())->*[] _CCCL_DEVICE(size_t i, auto a) {
       a(i) = (3 * i) + 7;
@@ -192,7 +193,7 @@ int main()
     const size_t nz = 16;
     auto lB         = ctx.logical_data(shape_of<slice<size_t, 3>>(nx, ny, nz));
 
-    auto part = make_partition(dim4(nx, ny, nz), partition_spec{whole, blocked<0>, whole}, grid.get_dims());
+    const auto part = make_partition(dim4(nx, ny, nz), partition_spec{whole, blocked<0>, whole}, grid.get_dims());
 
     ctx.parallel_for(part, grid, lB.shape(), lB.write())->*[] _CCCL_DEVICE(size_t x, size_t y, size_t z, auto b) {
       b(x, y, z) = x + (100 * y) + (10000 * z);
@@ -235,7 +236,7 @@ int main()
     const size_t n = 1023; // not divisible by 2 places
     auto lD        = ctx.logical_data(shape_of<slice<size_t>>(n));
 
-    auto part = make_partition(dim4(n), partition_spec{blocked<0>}, grid.get_dims());
+    const auto part = make_partition(dim4(n), partition_spec{blocked<0>}, grid.get_dims());
 
     ctx.parallel_for(part, grid, lD.shape(), lD.write())->*[] _CCCL_DEVICE(size_t i, auto d) {
       d(i) = (2 * i) + 1;
@@ -257,7 +258,7 @@ int main()
     const size_t ny = 32;
     auto lE         = ctx.logical_data(shape_of<slice<size_t, 2>>(nx, ny));
 
-    auto part = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
+    const auto part = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
 
     ctx.parallel_for(part, grid, lE.shape(), lE.write())->*[] _CCCL_DEVICE(size_t x, size_t y, auto e) {
       e(x, y) = 7;
@@ -290,8 +291,8 @@ int main()
     const size_t ny = 32;
     auto lF         = ctx.logical_data(shape_of<slice<size_t, 2>>(nx, ny));
 
-    auto part                  = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
-    auto dist                  = cuda::experimental::places::make_composite_data_place(grid, part);
+    const auto part            = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
+    const auto dist            = cuda::experimental::places::make_composite_data_place(grid, part);
     const auto equivalent_part = make_partition(dim4(nx, ny), partition_spec{whole, blocked<0>}, grid.get_dims());
 
     EXPECT(dist == cuda::experimental::places::make_composite_data_place(grid, equivalent_part),

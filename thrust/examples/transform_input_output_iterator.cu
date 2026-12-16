@@ -84,13 +84,13 @@ int main()
   const int B_scale = 8; // Values in B are left shifted by 8
   const int C_scale = 4; // Values in C are left shifted by 4
 
-  auto A_begin = thrust::make_transform_input_output_iterator(
+  const auto A_begin = thrust::make_transform_input_output_iterator(
     A.begin(), ValueToScaledInteger{A_scale}, ScaledIntegerToValue{A_scale});
-  auto A_end =
+  const auto A_end =
     thrust::make_transform_input_output_iterator(A.end(), ValueToScaledInteger{A_scale}, ScaledIntegerToValue{A_scale});
-  auto B_begin = thrust::make_transform_input_output_iterator(
+  const auto B_begin = thrust::make_transform_input_output_iterator(
     B.begin(), ValueToScaledInteger{B_scale}, ScaledIntegerToValue{B_scale});
-  auto C_begin = thrust::make_transform_input_output_iterator(
+  const auto C_begin = thrust::make_transform_input_output_iterator(
     C.begin(), ValueToScaledInteger{C_scale}, ScaledIntegerToValue{C_scale});
 
   // Sum A and B as ScaledIntegers, storing the scaled result in C

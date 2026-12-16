@@ -27,7 +27,7 @@ __global__ void stencil_kernel(slice<T> Un, slice<const T> Un1)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
 
@@ -61,7 +61,7 @@ int main(int argc, char** argv)
 
   //    std::shared_ptr<execution_grid> all_devs = exec_place::all_devices();
   // use grid [ 0 0 0 0 ] for debugging purpose
-  auto all_devs = exec_place::repeat(exec_place::device(0), 4);
+  const auto all_devs = exec_place::repeat(exec_place::device(0), 4);
 
   data_place cdp = data_place::composite(tiled_partition<BLOCK_SIZE>(), all_devs);
 

@@ -59,8 +59,8 @@ int main()
     Y[ind] = (2.0 * ind) - 3.0;
   }
 
-  auto handle_X = ctx.logical_data(make_slice(&X[0], n));
-  auto handle_Y = ctx.logical_data(make_slice(&Y[0], n));
+  const auto handle_X = ctx.logical_data(make_slice(&X[0], n));
+  auto handle_Y       = ctx.logical_data(make_slice(&Y[0], n));
 
   // Visit every domain the same number of times
   for (int iter = 0; iter < NITER; iter++)

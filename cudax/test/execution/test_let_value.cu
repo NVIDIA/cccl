@@ -40,6 +40,7 @@ struct let_value_test_domain
 
 C2H_TEST("let_value returns a sender", "[adaptors][let_value]")
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr  = ex::let_value(ex::just(), [] {
     return ex::just();
   });
@@ -51,6 +52,7 @@ C2H_TEST("let_value returns a sender", "[adaptors][let_value]")
 
 C2H_TEST("let_value with environment returns a sender", "[adaptors][let_value]")
 {
+  // NOLINTNEXTLINE(misc-const-correctness)
   auto sndr  = ex::let_value(ex::just(), [] {
     return ex::just();
   });
@@ -76,9 +78,9 @@ C2H_TEST("let_value simple example", "[adaptors][let_value]")
 
 C2H_TEST("let_value can be piped", "[adaptors][let_value]")
 {
-  auto sndr = ex::just() | ex::let_value([] {
-                return ex::just();
-              });
+  const auto sndr = ex::just() | ex::let_value([] {
+                      return ex::just();
+                    });
   (void) sndr;
 }
 
@@ -503,11 +505,11 @@ C2H_TEST("let_value predecessor's domain is accessible via the receiver connecte
 
 C2H_TEST("let_value has the correct completion domain", "[adaptors][let_value]")
 {
-  auto attrs = ex::prop{ex::get_completion_domain<ex::set_value_t>, let_value_test_domain{}};
-  auto sndr  = ex::just() | ex::let_value([=] {
-                return ex::write_attrs(ex::just(), attrs);
-               });
-  auto dom   = ex::get_completion_domain<ex::set_value_t>(ex::get_env(sndr));
+  const auto attrs = ex::prop{ex::get_completion_domain<ex::set_value_t>, let_value_test_domain{}};
+  const auto sndr  = ex::just() | ex::let_value([=] {
+                      return ex::write_attrs(ex::just(), attrs);
+                     });
+  auto dom         = ex::get_completion_domain<ex::set_value_t>(ex::get_env(sndr)); // NOLINT(misc-const-correctness)
   static_assert(::cuda::std::is_same_v<decltype(dom), let_value_test_domain>);
 }
 } // namespace

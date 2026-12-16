@@ -108,7 +108,7 @@ TEST_CASE("TestUniqueCountDispatchImplicit", "[unique]")
 {
   thrust::device_vector<int> vec(1);
 
-  auto result = thrust::unique_count(thrust::retag<my_tag>(vec.begin()), thrust::retag<my_tag>(vec.begin()));
+  const auto result = thrust::unique_count(thrust::retag<my_tag>(vec.begin()), thrust::retag<my_tag>(vec.begin()));
 
   REQUIRE(13 == result);
 }

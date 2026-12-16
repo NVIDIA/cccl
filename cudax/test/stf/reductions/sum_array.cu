@@ -48,8 +48,8 @@ public:
     const exec_place& /*unused*/,
     cudaStream_t s) override
   {
-    auto& in_instance    = d.instance<scalar_t::element_type>(in_instance_id);
-    auto& inout_instance = d.instance<scalar_t::element_type>(inout_instance_id);
+    const auto& in_instance    = d.instance<scalar_t::element_type>(in_instance_id);
+    const auto& inout_instance = d.instance<scalar_t::element_type>(inout_instance_id);
     add<<<1, 1, 0, s>>>(in_instance.data_handle(), inout_instance.data_handle());
   }
 
@@ -59,7 +59,7 @@ public:
                       const exec_place& /*unused*/,
                       cudaStream_t s) override
   {
-    auto& out_instance = d.instance<scalar_t::element_type>(out_instance_id);
+    const auto& out_instance = d.instance<scalar_t::element_type>(out_instance_id);
     // fprintf(stderr, "REDUX INIT d %p memory node %d instance id %d => addr %p\n", d, out_memory_node,
     //        out_instance_id, *out_instance);
     set_value<<<1, 1, 0, s>>>(out_instance.data_handle(), 0);
@@ -95,9 +95,9 @@ int main()
     check_sum += v;
   }
 
-  auto redux_op = std::make_shared<scalar_sum_t>();
+  const auto redux_op = std::make_shared<scalar_sum_t>();
 
-  for (auto& h : array_handles)
+  for (const auto& h : array_handles)
   {
     ctx.task(var_handle.relaxed(redux_op), h.read())->*[](cudaStream_t stream, auto d_var, auto d_array_i) {
       add<<<1, 1, 0, stream>>>(d_array_i.data_handle(), d_var.data_handle());

@@ -34,7 +34,7 @@ __global__ void stencil2D_kernel(slice<T, 2> sUn, slice<const T, 2> sUn1)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
 
@@ -74,7 +74,7 @@ int main(int argc, char** argv)
 
   //    std::shared_ptr<execution_grid> all_devs = exec_place::all_devices();
   // use grid [ 0 0 0 0 ] for debugging purpose
-  auto all_devs = exec_place::repeat(exec_place::device(0), 4);
+  const auto all_devs = exec_place::repeat(exec_place::device(0), 4);
 
   // Partition over the vector of processor along the y-axis of the data domain
   // TODO implement the proper tiled_partitioning along y !

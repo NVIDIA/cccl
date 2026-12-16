@@ -49,7 +49,7 @@ void dump_iter(slice<const double, 2> sUn, int iter)
   fclose(f);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
 

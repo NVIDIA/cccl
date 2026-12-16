@@ -283,8 +283,8 @@ C2H_TEST("graph_buffer move semantics", "[graph][graph_buffer]")
   const cudax::graph_memory_resource mr{cuda::device_ref{0}};
   cudax::graph_buffer<int> buf1(pb, mr, 4, cuda::no_init);
 
-  auto* original_data = buf1.data();
-  auto original_size  = buf1.size();
+  const auto* original_data = buf1.data();
+  const auto original_size  = buf1.size();
 
   // Move construct
   cudax::graph_buffer<int> buf2(::cuda::std::move(buf1));

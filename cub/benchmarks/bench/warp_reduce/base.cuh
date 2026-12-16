@@ -71,7 +71,7 @@ __launch_bounds__(32) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_latency_ke
   sink(data);
 }
 
-[[nodiscard]] _CCCL_HOST_API inline benchmark_op_t make_action([[maybe_unused]] nvbench::state& state)
+[[nodiscard]] _CCCL_HOST_API inline benchmark_op_t make_action([[maybe_unused]] const nvbench::state& state)
 {
 #if PARTIAL_REDUCE()
   return benchmark_op_t{static_cast<int>(state.get_int64("ValidItems"))};

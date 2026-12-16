@@ -64,7 +64,7 @@ CUB_TEST(
                        params::total_warps,
                        cub::WARP_EXCHANGE_SMEM>(d_in, d_out);
 
-  auto h_expected_output = compute_host_reference(d_in, params::tile_size);
+  const auto h_expected_output = compute_host_reference(d_in, params::tile_size);
   REQUIRE(h_expected_output == d_out);
 }
 

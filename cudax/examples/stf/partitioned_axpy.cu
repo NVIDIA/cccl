@@ -63,16 +63,16 @@ int main()
 {
   // The places machinery enumerates the devices and sets up peer/mempool
   // access between them; on a single-GPU machine this is one place.
-  auto all_devs        = exec_place::all_devices();
+  const auto all_devs  = exec_place::all_devices();
   const size_t nplaces = all_devs.get_dims().size();
 
   const size_t N = 4 * 1024 * 1024;
 
   // "Dimension 0, blocked over grid axis 0" - the per-dimension specification
-  auto part = make_partition(dim4(N), partition_spec{blocked<0>}, all_devs.get_dims());
+  const auto part = make_partition(dim4(N), partition_spec{blocked<0>}, all_devs.get_dims());
 
   // 1. Score the mapping before allocating anything
-  auto stats = evaluate_localized_placement(all_devs, part, sizeof(double));
+  const auto stats = evaluate_localized_placement(all_devs, part, sizeof(double));
   printf("Placement over %zu place(s): %zu blocks in %zu allocations, accuracy %.1f%%\n",
          nplaces,
          stats.nblocks,
@@ -94,14 +94,14 @@ int main()
     Y[i] = Y0(i);
   }
 
-  auto lX = ctx.logical_data(X.data(), N);
-  auto lY = ctx.logical_data(Y.data(), N);
+  const auto lX = ctx.logical_data(X.data(), N);
+  auto lY       = ctx.logical_data(Y.data(), N);
 
   const double alpha = 3.14;
 
   // The composite data place distributes instances across the grid with the
   // classic blocked partitioner (the callback form of the same policy)
-  auto dist = data_place::composite(blocked_partition_custom<0>{}, all_devs);
+  const auto dist = data_place::composite(blocked_partition_custom<0>{}, all_devs);
 
   // One task over the grid; each place computes its own blocked chunk
   auto t = ctx.task(all_devs, lX.read(dist), lY.rw(dist));
@@ -134,9 +134,9 @@ int main()
   printf("STF task over composite-placed data: verified\n");
 
   // 3. Raw geometry-aware allocation, no STF context involved
-  auto dp     = ::cuda::experimental::places::make_composite_data_place(all_devs, part);
-  void* raw   = dp.allocate_nd(dim4(N), sizeof(double));
-  auto* d_buf = static_cast<double*>(raw);
+  const auto dp = ::cuda::experimental::places::make_composite_data_place(all_devs, part);
+  void* raw     = dp.allocate_nd(dim4(N), sizeof(double));
+  auto* d_buf   = static_cast<double*>(raw);
   cuda_safe_call(cudaMemset(d_buf, 0, N * sizeof(double)));
   cuda_safe_call(cudaDeviceSynchronize());
   dp.deallocate(raw, N * sizeof(double));

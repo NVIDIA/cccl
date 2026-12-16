@@ -190,8 +190,8 @@ CUB_TEST("Warp shuffle warp_sort preserves blocked keys and permutations",
   {
     if (is_active_tile(tile))
     {
-      auto tile_start = reference.begin() + tile * tile_size;
-      auto tile_end   = reference.begin() + (tile + 1) * tile_size;
+      const auto tile_start = reference.begin() + tile * tile_size;
+      const auto tile_end   = reference.begin() + (tile + 1) * tile_size;
       std::sort(tile_start, tile_end, compare_keys{descending});
     }
   }

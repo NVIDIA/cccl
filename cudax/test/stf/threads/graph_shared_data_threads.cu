@@ -112,7 +112,7 @@ int main()
 
   {
     graph_ctx ctx;
-    auto lshared = ctx.logical_data(shared);
+    const auto lshared = ctx.logical_data(shared);
 
     ::std::vector<::std::thread> threads;
     threads.reserve(num_threads);

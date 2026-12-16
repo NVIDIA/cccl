@@ -33,12 +33,12 @@ int main()
   for (size_t i = 0; i < 2; i++)
   {
     // Section named "bar" using RAII
-    auto s_bar = ctx.dot_section("bar");
+    const auto s_bar = ctx.dot_section("bar");
     ctx.task(lA.read(), lB.rw()).set_symbol("t1")->*[](cudaStream_t) {};
     for (size_t j = 0; j < 2; j++)
     {
       // Section named "baz" using RAII
-      auto s_baz = ctx.dot_section("baz");
+      const auto s_baz = ctx.dot_section("baz");
       ctx.task(lA.read(), lC.rw()).set_symbol("t2")->*[](cudaStream_t) {};
       ctx.task(lB.read(), lC.read(), lA.rw()).set_symbol("t3")->*[](cudaStream_t) {};
       // Implicit end of section "baz"

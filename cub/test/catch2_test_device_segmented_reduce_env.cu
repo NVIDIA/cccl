@@ -284,7 +284,7 @@ CUB_TEST("Device segmented reduce uses environment", "[segmented_reduce][device]
       ::cuda::std::plus<>{},
       0));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, ::cuda::std::plus<>{}, 0, env);
@@ -307,7 +307,7 @@ CUB_TEST("Device segmented sum uses environment", "[segmented_reduce][device]", 
     == cub::DeviceSegmentedReduce::Sum(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce_sum(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -329,7 +329,7 @@ CUB_TEST("Device segmented min uses environment", "[segmented_reduce][device]", 
     == cub::DeviceSegmentedReduce::Min(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce_min(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -351,7 +351,7 @@ CUB_TEST("Device segmented max uses environment", "[segmented_reduce][device]", 
     == cub::DeviceSegmentedReduce::Max(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce_max(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -373,7 +373,7 @@ CUB_TEST("Device segmented argmin uses environment", "[segmented_reduce][device]
     == cub::DeviceSegmentedReduce::ArgMin(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce_argmin(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -395,7 +395,7 @@ CUB_TEST("Device segmented argmax uses environment", "[segmented_reduce][device]
     == cub::DeviceSegmentedReduce::ArgMax(
       nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_segmented_reduce_argmax(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -408,7 +408,7 @@ struct segmented_reduce_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> cub::SegmentedReducePolicy
   {
-    auto rp = cub::ReducePassPolicy{ThreadsPerBlock, 1, 1, cub::BLOCK_REDUCE_WARP_REDUCTIONS, cub::LOAD_DEFAULT};
+    const auto rp = cub::ReducePassPolicy{ThreadsPerBlock, 1, 1, cub::BLOCK_REDUCE_WARP_REDUCTIONS, cub::LOAD_DEFAULT};
     // need the repetition of the return type for GCC9
     return cub::SegmentedReducePolicy{
       rp,
@@ -450,7 +450,7 @@ CUB_TEST("DeviceSegmentedReduce::Reduce can be tuned", "[segmented_reduce][devic
   const block_size_extracting_op<::cuda::std::plus<>> reduce_op{thrust::raw_pointer_cast(d_block_size.data())};
 
   // We are expecting that `unrelated_tuning` is ignored
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, reduce_op, 0, env);
 
@@ -480,7 +480,7 @@ CUB_TEST("DeviceSegmentedReduce::Reduce tuning can be modified", "[segmented_red
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning_transform<target_block_size>{});
 
   device_segmented_reduce(d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, reduce_op, 0, env);
 
@@ -501,7 +501,7 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::Reduce can be tuned", "[segmented_re
 
   const block_size_extracting_op<::cuda::std::plus<>> reduce_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce(d_in.begin(), d_out.begin(), num_segments, segment_size, reduce_op, 0, env);
 
@@ -522,9 +522,9 @@ CUB_TEST("DeviceSegmentedReduce::Sum can be tuned", "[segmented_reduce][device]"
 
   // use block_size_recording_iterator to embed blockDim info in the input type and query after
   // since Sum can not take a custom reduction_op
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_sum(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -544,9 +544,9 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::Sum can be tuned", "[segmented_reduc
 
   // use block_size_recording_iterator to embed blockDim info in the input type and query after
   // since Sum can not take a custom reduction_op
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_sum(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -565,8 +565,8 @@ CUB_TEST("DeviceSegmentedReduce::Min can be tuned", "[segmented_reduce][device]"
   c2h::device_vector<int> d_out(3, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_min(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -584,8 +584,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::Min can be tuned", "[segmented_reduc
   c2h::device_vector<int> d_out(2, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_min(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -604,8 +604,8 @@ CUB_TEST("DeviceSegmentedReduce::Max can be tuned", "[segmented_reduce][device]"
   c2h::device_vector<int> d_out(3, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_max(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -623,8 +623,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::Max can be tuned", "[segmented_reduc
   c2h::device_vector<int> d_out(2, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_max(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -643,8 +643,8 @@ CUB_TEST("DeviceSegmentedReduce::ArgMin can be tuned", "[segmented_reduce][devic
   c2h::device_vector<cub::KeyValuePair<int, int>> d_out(3);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmin(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -666,8 +666,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::ArgMin can be tuned", "[segmented_re
   c2h::device_vector<cuda::std::pair<int, int>> d_out(2);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmin(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -686,8 +686,8 @@ CUB_TEST("DeviceSegmentedReduce::ArgMax can be tuned", "[segmented_reduce][devic
   c2h::device_vector<cub::KeyValuePair<int, int>> d_out(3);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmax(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -709,8 +709,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::ArgMax can be tuned", "[segmented_re
   c2h::device_vector<cuda::std::pair<int, int>> d_out(2);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmax(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -1043,7 +1043,7 @@ CUB_TEST("DeviceSegmentedReduce::Reduce two-phase can be tuned", "[segmented_red
 
   const block_size_extracting_op<::cuda::std::plus<>> reduce_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_two_phase(
     d_in.begin(), d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, reduce_op, 0, env);
@@ -1068,7 +1068,7 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::Reduce two-phase can be tuned",
 
   const block_size_extracting_op<::cuda::std::plus<>> reduce_op{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_two_phase(d_in.begin(), d_out.begin(), num_segments, segment_size, reduce_op, 0, env);
 
@@ -1088,8 +1088,8 @@ CUB_TEST("DeviceSegmentedReduce::Sum two-phase can be tuned", "[segmented_reduce
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
   // Sum can not take a custom reduction_op, so the input iterator records the block size
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_sum_two_phase(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -1109,8 +1109,8 @@ CUB_TEST(
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
   // Sum can not take a custom reduction_op, so the input iterator records the block size
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_sum_two_phase(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -1129,8 +1129,8 @@ CUB_TEST("DeviceSegmentedReduce::Min two-phase can be tuned", "[segmented_reduce
   c2h::device_vector<int> d_out(3, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_min_two_phase(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -1149,8 +1149,8 @@ CUB_TEST(
   c2h::device_vector<int> d_out(2, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_min_two_phase(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -1169,8 +1169,8 @@ CUB_TEST("DeviceSegmentedReduce::Max two-phase can be tuned", "[segmented_reduce
   c2h::device_vector<int> d_out(3, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_max_two_phase(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -1189,8 +1189,8 @@ CUB_TEST(
   c2h::device_vector<int> d_out(2, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_max_two_phase(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -1209,8 +1209,8 @@ CUB_TEST("DeviceSegmentedReduce::ArgMin two-phase can be tuned", "[segmented_red
   c2h::device_vector<cub::KeyValuePair<int, int>> d_out(3);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmin_two_phase(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -1231,8 +1231,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::ArgMin two-phase can be tuned",
   c2h::device_vector<cuda::std::pair<int, int>> d_out(2);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmin_two_phase(d_in, d_out.begin(), num_segments, segment_size, env);
 
@@ -1251,8 +1251,8 @@ CUB_TEST("DeviceSegmentedReduce::ArgMax two-phase can be tuned", "[segmented_red
   c2h::device_vector<cub::KeyValuePair<int, int>> d_out(3);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmax_two_phase(d_in, d_out.begin(), num_segments, d_offsets_it, d_offsets_it + 1, env);
 
@@ -1273,8 +1273,8 @@ CUB_TEST("Fixed-size DeviceSegmentedReduce::ArgMax two-phase can be tuned",
   c2h::device_vector<cuda::std::pair<int, int>> d_out(2);
   c2h::device_vector<unsigned int> d_block_size(1, 0u);
 
-  auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env  = cuda::execution::tune(segmented_reduce_tuning<target_block_size>{});
 
   device_segmented_reduce_argmax_two_phase(d_in, d_out.begin(), num_segments, segment_size, env);
 

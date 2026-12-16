@@ -182,13 +182,13 @@ thrust_partition(FirstPartSelectionOp first_selector, SecondPartSelectionOp seco
 
   c2h::device_vector<T> intermediate_result(num_items);
 
-  auto intermediate_iterators = thrust::partition_copy(
+  const auto intermediate_iterators = thrust::partition_copy(
     c2h::device_policy, in.begin(), in.end(), result.first_part.begin(), intermediate_result.begin(), first_selector);
 
   result.num_items_in_first_part =
     static_cast<int>(cuda::std::distance(result.first_part.begin(), intermediate_iterators.first));
 
-  auto final_iterators = thrust::partition_copy(
+  const auto final_iterators = thrust::partition_copy(
     c2h::device_policy,
     intermediate_result.begin(),
     intermediate_result.begin() + (num_items - result.num_items_in_first_part),
@@ -222,8 +222,8 @@ CUB_TEST("Device three-way partition is stable", "[partition][device]", CUB_SMAL
   const less_than_t<pair_type> le(first_unselected_val);
   const greater_or_equal_t<pair_type> ge(first_val_of_second_part);
 
-  auto cub_result    = cub_partition(le, ge, in);
-  auto thrust_result = thrust_partition(le, ge, in);
+  const auto cub_result    = cub_partition(le, ge, in);
+  const auto thrust_result = thrust_partition(le, ge, in);
 
   REQUIRE(cub_result == thrust_result);
 }
@@ -242,8 +242,8 @@ CUB_TEST("Device three-way partition handles empty first part", "[partition][dev
   const less_than_t<type> le(first_unselected_val);
   const greater_or_equal_t<type> ge(first_val_of_second_part);
 
-  auto cub_result    = cub_partition(le, ge, in);
-  auto thrust_result = thrust_partition(le, ge, in);
+  const auto cub_result    = cub_partition(le, ge, in);
+  const auto thrust_result = thrust_partition(le, ge, in);
 
   REQUIRE(cub_result == thrust_result);
   REQUIRE(cub_result.num_items_in_first_part == 0);
@@ -263,8 +263,8 @@ CUB_TEST("Device three-way partition handles empty second part", "[partition][de
   const less_than_t<type> le(first_unselected_val);
   const greater_or_equal_t<type> ge(first_val_of_second_part);
 
-  auto cub_result    = cub_partition(ge, le, in);
-  auto thrust_result = thrust_partition(ge, le, in);
+  const auto cub_result    = cub_partition(ge, le, in);
+  const auto thrust_result = thrust_partition(ge, le, in);
 
   REQUIRE(cub_result == thrust_result);
   REQUIRE(cub_result.num_items_in_second_part == 0);
@@ -283,8 +283,8 @@ CUB_TEST("Device three-way partition handles empty unselected part", "[partition
   const less_than_t<type> le(first_unselected_val);
   const greater_or_equal_t<type> ge(first_unselected_val);
 
-  auto cub_result    = cub_partition(le, ge, in);
-  auto thrust_result = thrust_partition(le, ge, in);
+  const auto cub_result    = cub_partition(le, ge, in);
+  const auto thrust_result = thrust_partition(le, ge, in);
 
   REQUIRE(cub_result == thrust_result);
   REQUIRE(cub_result.num_unselected_items == 0);
@@ -302,8 +302,8 @@ CUB_TEST("Device three-way partition handles only unselected items", "[partition
 
   const less_than_t<type> le(first_unselected_val);
 
-  auto cub_result    = cub_partition(le, le, in);
-  auto thrust_result = thrust_partition(le, le, in);
+  const auto cub_result    = cub_partition(le, le, in);
+  const auto thrust_result = thrust_partition(le, le, in);
 
   REQUIRE(cub_result == thrust_result);
   REQUIRE(cub_result.num_unselected_items == num_items);
@@ -439,26 +439,26 @@ try
       {num_items_max, static_cast<offset_t>(num_items_max - 1), static_cast<offset_t>(1), static_cast<offset_t>(3)}),
     take(2, random(num_items_min, num_items_max)));
 
-  auto in = cuda::counting_iterator(offset_t{0});
+  const auto in = cuda::counting_iterator(offset_t{0});
 
-  auto first_selector  = mod_equal_to<offset_t>{3, 0};
-  auto second_selector = mod_equal_to<offset_t>{3, 1};
+  const auto first_selector  = mod_equal_to<offset_t>{3, 0};
+  const auto second_selector = mod_equal_to<offset_t>{3, 1};
 
   const offset_t expected_first  = num_items / offset_t{3} + (num_items % offset_t{3} >= 1);
   const offset_t expected_second = num_items / offset_t{3} + (num_items % offset_t{3} >= 2);
   const offset_t expected_third  = num_items / offset_t{3};
 
-  auto expected_first_it  = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 0});
-  auto expected_second_it = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 1});
-  auto expected_third_it  = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 2});
+  const auto expected_first_it  = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 0});
+  const auto expected_second_it = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 1});
+  const auto expected_third_it  = cuda::transform_iterator(in, multiply_and_add<offset_t>{3, 2});
 
   // Prepare tabulate output iterators to verify results in a memory-efficient way
   auto check_first_partition_helper  = detail::large_problem_test_helper(expected_first);
-  auto check_first_it                = check_first_partition_helper.get_flagging_output_iterator(expected_first_it);
+  const auto check_first_it          = check_first_partition_helper.get_flagging_output_iterator(expected_first_it);
   auto check_second_partition_helper = detail::large_problem_test_helper(expected_second);
-  auto check_second_it               = check_second_partition_helper.get_flagging_output_iterator(expected_second_it);
+  const auto check_second_it         = check_second_partition_helper.get_flagging_output_iterator(expected_second_it);
   auto check_third_partition_helper  = detail::large_problem_test_helper(expected_third);
-  auto check_third_it                = check_third_partition_helper.get_flagging_output_iterator(expected_third_it);
+  const auto check_third_it          = check_third_partition_helper.get_flagging_output_iterator(expected_third_it);
 
   // Needs to be device accessible
   c2h::device_vector<offset_t> num_selected_out{0, 0};

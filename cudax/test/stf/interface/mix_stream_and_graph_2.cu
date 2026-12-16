@@ -110,7 +110,7 @@ int main()
     //        };
 
     // gctx.print_to_dot("gctx" + std::to_string(iter));
-    auto exec_graph = gctx.instantiate();
+    const auto exec_graph = gctx.instantiate();
     for (size_t iter = 0; iter < K; iter++)
     {
       cuda_safe_call(cudaGraphLaunch(*exec_graph, stream));

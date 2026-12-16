@@ -23,7 +23,7 @@ int main(int, char**)
 
   pooled_allocator_config config;
   config.max_entries_per_place = 8;
-  auto fixed_alloc             = block_allocator<pooled_allocator>(ctx, config);
+  const auto fixed_alloc       = block_allocator<pooled_allocator>(ctx, config);
 
   /* Create a large device buffer which will be used part by part. */
   double* dA;

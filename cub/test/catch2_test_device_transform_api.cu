@@ -20,9 +20,9 @@
 void test_transform_many_many_api()
 {
   // example-begin transform-many-many
-  auto input1 = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
-  auto input2 = thrust::device_vector<double>{5.2, 3.1, -1.1, 3.0, 3.2, 0.0};
-  auto op     = [] __device__(int a, double b) -> cuda::std::tuple<double, bool> {
+  auto input1   = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
+  auto input2   = thrust::device_vector<double>{5.2, 3.1, -1.1, 3.0, 3.2, 0.0};
+  const auto op = [] __device__(int a, double b) -> cuda::std::tuple<double, bool> {
     const double product = a * b;
     return {product, product < 0};
   };
@@ -56,10 +56,10 @@ CUB_TEST("DeviceTransform::Transform many->many API example", "[device][device_t
 void test_transform_api()
 {
   // example-begin transform-many
-  auto input1 = thrust::device_vector<int>{0, -2, 5, 3};
-  auto input2 = thrust::device_vector<float>{5.2f, 3.1f, -1.1f, 3.0f};
-  auto input3 = cuda::counting_iterator<int>{100};
-  auto op     = [] __device__(int a, float b, int c) {
+  auto input1       = thrust::device_vector<int>{0, -2, 5, 3};
+  auto input2       = thrust::device_vector<float>{5.2f, 3.1f, -1.1f, 3.0f};
+  const auto input3 = cuda::counting_iterator<int>{100};
+  const auto op     = [] __device__(int a, float b, int c) {
     return (static_cast<float>(a) + b) * static_cast<float>(c);
   };
 
@@ -85,11 +85,11 @@ CUB_TEST("DeviceTransform::Transform API example", "[device][device_transform]",
 void test_transform_if_api()
 {
   // example-begin transform-if
-  auto input     = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
-  auto predicate = [] __device__(int value) {
+  auto input           = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
+  const auto predicate = [] __device__(int value) {
     return value < 0;
   };
-  auto op = [] __device__(int value) {
+  const auto op = [] __device__(int value) {
     return value * 2;
   };
 
@@ -115,11 +115,11 @@ CUB_TEST("DeviceTransform::TransformIf API example", "[device][device_transform]
 void test_transform_if_single_api()
 {
   // example-begin transform-if-single
-  auto input     = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
-  auto predicate = [] __device__(int value) {
+  auto input           = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
+  const auto predicate = [] __device__(int value) {
     return value < 0;
   };
-  auto op = [] __device__(int value) {
+  const auto op = [] __device__(int value) {
     return value * 2;
   };
 
@@ -148,10 +148,10 @@ void test_transform_stable_api()
   auto input1 = thrust::device_vector<int>{0, -2, 5, 3};
   auto input2 = thrust::device_vector<int>{52, 31, -11, 30};
 
-  auto* input1_ptr = thrust::raw_pointer_cast(input1.data());
-  auto* input2_ptr = thrust::raw_pointer_cast(input2.data());
+  auto* input1_ptr       = thrust::raw_pointer_cast(input1.data());
+  const auto* input2_ptr = thrust::raw_pointer_cast(input2.data());
 
-  auto op = [input1_ptr, input2_ptr] __device__(const int& a) -> int {
+  const auto op = [input1_ptr, input2_ptr] __device__(const int& a) -> int {
     const auto i = &a - input1_ptr; // we depend on the address of a
     return a + input2_ptr[i];
   };

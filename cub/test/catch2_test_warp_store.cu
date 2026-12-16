@@ -188,7 +188,7 @@ CUB_TEST("Warp store guarded range works with pointer",
   auto out              = thrust::raw_pointer_cast(d_out.data());
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, guarded_store_t{valid_items});
-  auto d_expected_output =
+  const auto d_expected_output =
     compute_reference<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
       valid_items);
   REQUIRE(d_expected_output == d_out);
@@ -209,10 +209,11 @@ CUB_TEST("Warp store guarded range works with cache modified iterator",
 
   c2h::device_vector<type> d_out(params::total_item_count, type{});
   const int valid_items = GENERATE_COPY(take(guarded_store_tests_count, random(0, params::tile_size - 1)));
-  auto out = cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
+  const auto out =
+    cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, guarded_store_t{valid_items});
-  auto d_expected_output =
+  const auto d_expected_output =
     compute_reference<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
       valid_items);
   REQUIRE(d_expected_output == d_out);
@@ -234,7 +235,7 @@ CUB_TEST("Warp store unguarded range works with pointer",
   auto out                  = thrust::raw_pointer_cast(d_out.data());
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, unguarded_store_t{});
-  auto d_expected_output =
+  const auto d_expected_output =
     compute_reference<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
       valid_items);
   REQUIRE(d_expected_output == d_out);
@@ -255,10 +256,11 @@ CUB_TEST("Warp store unguarded range works with cache modified iterator",
 
   c2h::device_vector<type> d_out(params::total_item_count, type{});
   constexpr int valid_items = params::tile_size;
-  auto out = cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
+  const auto out =
+    cub::detail::CacheModifiedOutputIterator<store_modifier, type>(thrust::raw_pointer_cast(d_out.data()));
   warp_store<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
     out, unguarded_store_t{});
-  auto d_expected_output =
+  const auto d_expected_output =
     compute_reference<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
       valid_items);
   REQUIRE(d_expected_output == d_out);
@@ -287,7 +289,7 @@ CUB_TEST("Vectorized warp store with different alignment cases",
     out + offset_for_elements, unguarded_store_t{});
   thrust::copy_n(d_out.begin() + offset_for_elements, params::total_item_count, d_out_ref.begin());
 
-  auto d_expected_output =
+  const auto d_expected_output =
     compute_reference<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
       valid_items);
 

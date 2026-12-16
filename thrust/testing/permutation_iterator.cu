@@ -261,8 +261,8 @@ THRUST_DISABLE_BROKEN_GCC_VECTORIZER void test_permutation_iterator_with_countin
   {
     Vector output(4, 0);
 
-    auto first = thrust::make_permutation_iterator(input, index);
-    auto last  = thrust::make_permutation_iterator(input, index + static_cast<diff_t>(output.size()));
+    const auto first = thrust::make_permutation_iterator(input, index);
+    const auto last  = thrust::make_permutation_iterator(input, index + static_cast<diff_t>(output.size()));
 
     thrust::copy(first, last, output.begin());
 

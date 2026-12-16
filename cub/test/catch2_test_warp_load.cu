@@ -270,7 +270,8 @@ CUB_TEST("Warp load guarded range works with cache modified iterator",
 
   auto d_in =
     generate_input<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>();
-  auto in_it = cub::detail::CacheModifiedInputIterator<load_modifier, type>(thrust::raw_pointer_cast(d_in.data()));
+  const auto in_it =
+    cub::detail::CacheModifiedInputIterator<load_modifier, type>(thrust::raw_pointer_cast(d_in.data()));
   c2h::device_vector<int> d_error_counter(1, 0);
 
   warp_load<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(
@@ -321,7 +322,8 @@ CUB_TEST("Warp load unguarded range works with cache modified iterator",
 
   auto d_in =
     generate_input<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>();
-  auto in_it = cub::detail::CacheModifiedInputIterator<load_modifier, type>(thrust::raw_pointer_cast(d_in.data()));
+  const auto in_it =
+    cub::detail::CacheModifiedInputIterator<load_modifier, type>(thrust::raw_pointer_cast(d_in.data()));
   c2h::device_vector<int> d_error_counter(1, 0);
 
   warp_load<params::algorithm, params::logical_warp_threads, params::items_per_thread, params::total_warps, type>(

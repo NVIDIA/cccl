@@ -38,7 +38,7 @@ _CCCL_HOST_API void fixed_size_segmented_reduce(nvbench::state& state, nvbench::
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE

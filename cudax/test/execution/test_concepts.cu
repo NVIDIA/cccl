@@ -77,7 +77,7 @@ C2H_TEST("tests for the sender concepts", "[concepts]")
   static_assert(!ex::sender_in<non_constexpr_complsigs>);
   static_assert(!ex::sender_in<non_constexpr_complsigs, ex::env<>>);
 
-  [[maybe_unused]] auto read_env = ex::read_env(ex::get_scheduler);
+  [[maybe_unused]] auto read_env = ex::read_env(ex::get_scheduler); // NOLINT(misc-const-correctness)
   using read_env_t               = decltype(read_env);
   static_assert(ex::sender<read_env_t>);
   static_assert(!ex::sender_in<read_env_t>);

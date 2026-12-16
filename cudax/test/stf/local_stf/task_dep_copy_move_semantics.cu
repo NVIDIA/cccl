@@ -136,14 +136,14 @@ int main()
   const size_t N = 64;
 
   // Create test data
-  auto ldata_int    = ctx.logical_data(shape_of<slice<int>>(N));
-  auto ldata_double = ctx.logical_data(shape_of<slice<double>>(N));
+  auto ldata_int          = ctx.logical_data(shape_of<slice<int>>(N));
+  const auto ldata_double = ctx.logical_data(shape_of<slice<double>>(N));
 
   // Test runtime copy/move semantics for stackable_task_dep
   {
-    auto stackable_read_dep  = ldata_int.read();
-    auto stackable_write_dep = ldata_int.write();
-    auto stackable_rw_dep    = ldata_int.rw();
+    const auto stackable_read_dep  = ldata_int.read();
+    const auto stackable_write_dep = ldata_int.write();
+    const auto stackable_rw_dep    = ldata_int.rw();
 
     // Test copy/move operations on stackable task dependencies
     test_copy_move_semantics(stackable_read_dep);
@@ -151,17 +151,17 @@ int main()
     test_copy_move_semantics(stackable_rw_dep);
 
     // Test with different data types
-    auto stackable_double_dep = ldata_double.read();
+    const auto stackable_double_dep = ldata_double.read();
     test_copy_move_semantics(stackable_double_dep);
   }
 
   // Test that stackable logical data itself is movable
   {
-    auto ldata_copy  = ldata_int; // Copy
-    auto ldata_moved = mv(ldata_int); // Move using STF's mv() utility
+    const auto ldata_copy  = ldata_int; // Copy
+    const auto ldata_moved = mv(ldata_int); // Move using STF's mv() utility
 
     // Verify we can still use the moved-to object
-    auto dep_from_moved = ldata_moved.read();
+    const auto dep_from_moved = ldata_moved.read();
     test_copy_move_semantics(dep_from_moved);
   }
 
@@ -177,8 +177,8 @@ int main()
     write_deps.emplace_back(ldata_container_test.write());
 
     // Verify container operations work (copy, move, etc.)
-    auto read_deps_copy   = read_deps; // Copy container
-    auto write_deps_moved = ::std::move(write_deps); // Move container
+    const auto read_deps_copy   = read_deps; // Copy container
+    const auto write_deps_moved = ::std::move(write_deps); // Move container
 
     (void) read_deps_copy; // Suppress unused variable warnings
     (void) write_deps_moved;
@@ -196,8 +196,8 @@ int main()
     ctx.push(); // Enter nested context
 
     // Create dependencies that will be copied/moved through deferred operations
-    auto read_dep  = ltest.read();
-    auto write_dep = ltest.write();
+    const auto read_dep  = ltest.read();
+    const auto write_dep = ltest.write();
 
     // Use add_deps which relies on copy/move semantics
     auto task = ctx.task();
@@ -206,8 +206,8 @@ int main()
 
     task->*[&task](cudaStream_t stream) {
       // Get dependencies by index - this is how add_deps works
-      auto input  = task.template get<slice<int>>(0); // First dependency (read)
-      auto output = task.template get<slice<int>>(1); // Second dependency (write)
+      const auto input  = task.template get<slice<int>>(0); // First dependency (read)
+      const auto output = task.template get<slice<int>>(1); // Second dependency (write)
 
       // Simple kernel that doubles the values
       const int num_items = static_cast<int>(input.size());

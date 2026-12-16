@@ -96,7 +96,7 @@ public:
   _CCCL_HOST_API void*
   allocate(backend_ctx_untyped& ctx, const data_place& memory_node, ::std::ptrdiff_t& s, event_list& prereqs) override
   {
-    auto dstream = memory_node.getDataStream(ctx.async_resources().get_place_resources());
+    const auto dstream = memory_node.getDataStream(ctx.async_resources().get_place_resources());
 
     if (!memory_node.allocation_is_stream_ordered())
     {
@@ -118,7 +118,7 @@ public:
   _CCCL_HOST_API void deallocate(
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
-    auto dstream = memory_node.getDataStream(ctx.async_resources().get_place_resources());
+    const auto dstream = memory_node.getDataStream(ctx.async_resources().get_place_resources());
 
     if (!memory_node.allocation_is_stream_ordered())
     {
@@ -811,7 +811,7 @@ private:
         {
           if (it == current_writer.end())
           { // WAR
-            if (auto readers_it = current_readers.find(symbol); readers_it != current_readers.end())
+            if (const auto readers_it = current_readers.find(symbol); readers_it != current_readers.end())
             {
               for (auto& readers_queue = readers_it->second; !readers_queue.empty();)
               {
@@ -842,7 +842,7 @@ private:
           if (it == current_writer.end())
           { // RAR
 
-            auto previous_writer_it = previous_writer.find(symbol);
+            const auto previous_writer_it = previous_writer.find(symbol);
             if (previous_writer_it != previous_writer.end())
             {
               const int previous_writer_id = previous_writer_it->second;
@@ -943,8 +943,8 @@ UNITTEST("copyable stream_ctx")
 {
   stream_ctx ctx;
   stream_ctx ctx2 = ctx;
-  auto t          = ctx.task();
-  auto t2         = ctx2.task();
+  const auto t    = ctx.task();
+  const auto t2   = ctx2.task();
 
   ctx2.submit();
   ctx2.finalize();
@@ -953,9 +953,9 @@ UNITTEST("copyable stream_ctx")
 UNITTEST("movable stream_ctx")
 {
   stream_ctx ctx;
-  auto t          = ctx.task();
+  const auto t    = ctx.task();
   stream_ctx ctx2 = ::cuda::experimental::stf::mv(ctx);
-  auto t2         = ctx2.task();
+  const auto t2   = ctx2.task();
 
   ctx2.submit();
   ctx2.finalize();
@@ -1149,7 +1149,7 @@ UNITTEST("const class containing a stream_ctx")
   const foo f;
 
   // Create a non-contiguous slice
-  auto lX = f.get_ctx().logical_data(shape_of<slice<char>>(24));
+  const auto lX = f.get_ctx().logical_data(shape_of<slice<char>>(24));
 
   f.get_ctx().finalize();
 };
@@ -1185,11 +1185,11 @@ UNITTEST("get logical_data from a task_dep")
 {
   stream_ctx ctx;
 
-  using T = slice<size_t>;
-  auto lA = ctx.logical_data(shape_of<T>(64));
+  using T       = slice<size_t>;
+  const auto lA = ctx.logical_data(shape_of<T>(64));
 
   // Create a task dependency using that logical data
-  auto d = lA.read();
+  const auto d = lA.read();
 
   const logical_data_untyped ul = d.get_data();
   EXPECT(ul == lA);
@@ -1197,10 +1197,10 @@ UNITTEST("get logical_data from a task_dep")
   const logical_data<T> lB = d.get_data();
   EXPECT(lB == lA);
 
-  auto lC = logical_data<T>(d.get_data());
+  const auto lC = logical_data<T>(d.get_data());
   EXPECT(lC == lA);
 
-  auto lD = static_cast<logical_data<T>>(d.get_data());
+  const auto lD = static_cast<logical_data<T>>(d.get_data());
   EXPECT(lD == lA);
 
   ctx.finalize();
@@ -1348,8 +1348,8 @@ UNITTEST("basic parallel_for test on host (untyped execution place)")
 _CCCL_HOST_API inline void unit_test_pfor_grid()
 {
   stream_ctx ctx;
-  auto where = ::cuda::experimental::stf::exec_place::all_devices();
-  auto lA    = ctx.logical_data(shape_of<slice<size_t>>(64));
+  const auto where = ::cuda::experimental::stf::exec_place::all_devices();
+  auto lA          = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.parallel_for(blocked_partition(), where, lA.shape(), lA.write())->*[] _CCCL_DEVICE(size_t i, slice<size_t> A) {
     A(i) = 2 * i;
   };
@@ -1404,7 +1404,7 @@ _CCCL_HOST_API inline void unit_test_launch()
   };
   auto lA = ctx.logical_data(shape_of<slice<size_t>>(64));
   ctx.launch(lA.write())->*[] _CCCL_DEVICE(auto t, slice<size_t> A) {
-    for (auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
+    for (const auto i : t.apply_partition(::cuda::experimental::stf::shape(A)))
     {
       A(i) = 2 * i;
     }

@@ -41,7 +41,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_reduce sum", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {i + 1, i + 1, i + 1, i + 1};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -55,16 +55,16 @@ MULTI_GPU_TEST("nccl_communicator_ref all_reduce sum", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
 
   const auto sum = static_cast<cuda::std::int32_t>(cuda::devices.size() * (cuda::devices.size() + 1) / 2);
 
-  for (auto& buf : recv)
+  for (const auto& buf : recv)
   {
-    auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected = cuda::make_buffer(buf.stream(), pool, buf.size(), sum);
     const auto actual   = cuda::make_buffer(buf.stream(), pool, buf);
 
@@ -83,7 +83,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_reduce maximum", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {i, 100 - i, 2 * i};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -97,16 +97,16 @@ MULTI_GPU_TEST("nccl_communicator_ref all_reduce maximum", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
 
   const auto n = static_cast<cuda::std::int32_t>(cuda::devices.size());
 
-  for (auto& buf : recv)
+  for (const auto& buf : recv)
   {
-    auto pool                  = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool            = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected_values = {n - 1, cuda::std::int32_t{100}, 2 * (n - 1)};
     const auto expected        = cuda::make_buffer(buf.stream(), pool, expected_values);
     const auto actual          = cuda::make_buffer(buf.stream(), pool, buf);
@@ -126,7 +126,7 @@ MULTI_GPU_TEST("nccl_communicator_ref reduce sum to root 0", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {i + 1, i + 1, i + 1, i + 1};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -140,13 +140,13 @@ MULTI_GPU_TEST("nccl_communicator_ref reduce sum to root 0", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
 
   const auto sum      = static_cast<cuda::std::int32_t>(cuda::devices.size() * (cuda::devices.size() + 1) / 2);
-  auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+  const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
   const auto actual   = cuda::make_buffer(recv[ROOT_RANK].stream(), pool, recv[ROOT_RANK]);
   const auto expected = cuda::make_buffer(actual.stream(), pool, actual.size(), sum);
 
@@ -165,7 +165,7 @@ MULTI_GPU_TEST("nccl_communicator_ref broadcast from root 0", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {10, 20, 30, 40};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -178,14 +178,14 @@ MULTI_GPU_TEST("nccl_communicator_ref broadcast from root 0", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
 
-  for (auto& buf : recv)
+  for (const auto& buf : recv)
   {
-    auto pool                  = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool            = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected_values = {
       cuda::std::int32_t{10},
       cuda::std::int32_t{20},
@@ -211,7 +211,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_gather", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {10 * i, (10 * i) + 1};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size() * cuda::devices.size(), cuda::std::int32_t{-1}));
   }
 
@@ -224,7 +224,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_gather", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -238,9 +238,9 @@ MULTI_GPU_TEST("nccl_communicator_ref all_gather", )
     expected_values[(r * per_rank) + 1] = static_cast<cuda::std::int32_t>((10 * r) + 1);
   }
 
-  for (auto& buf : recv)
+  for (const auto& buf : recv)
   {
-    auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected = cuda::make_buffer<cuda::std::int32_t>(buf.stream(), pool, expected_values);
     const auto actual   = cuda::make_buffer(buf.stream(), pool, buf);
 
@@ -293,7 +293,7 @@ MULTI_GPU_TEST("nccl_communicator_ref gather_v to root 0", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -308,7 +308,7 @@ MULTI_GPU_TEST("nccl_communicator_ref gather_v to root 0", )
     }
   }
 
-  auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+  const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
   const auto expected = cuda::make_buffer<cuda::std::int32_t>(recv.stream(), pool, expected_values);
   const auto actual   = cuda::make_buffer(recv.stream(), pool, recv);
 
@@ -346,7 +346,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all_v", )
       h[(block * j) + 1] = static_cast<cuda::std::int32_t>((100 * i) + (10 * j) + 1);
     }
 
-    auto& s = send.emplace_back(streams[i], pool, h);
+    const auto& s = send.emplace_back(streams[i], pool, h);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -360,7 +360,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all_v", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -376,7 +376,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all_v", )
       expected_values[(block * i) + 1] = static_cast<cuda::std::int32_t>((100 * i) + (10 * r) + 1);
     }
 
-    auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected = cuda::make_buffer<cuda::std::int32_t>(recv[r].stream(), pool, expected_values);
     const auto actual   = cuda::make_buffer(recv[r].stream(), pool, recv[r]);
 
@@ -397,7 +397,7 @@ MULTI_GPU_TEST("nccl_communicator_ref gather to root", )
   {
     auto pool         = cuda::device_default_memory_pool(cuda::devices[i]);
     const auto values = {10 * i, (10 * i) + 1};
-    auto& s           = send.emplace_back(streams[i], pool, values);
+    const auto& s     = send.emplace_back(streams[i], pool, values);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size() * cuda::devices.size(), cuda::std::int32_t{-1}));
   }
 
@@ -410,7 +410,7 @@ MULTI_GPU_TEST("nccl_communicator_ref gather to root", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -424,7 +424,7 @@ MULTI_GPU_TEST("nccl_communicator_ref gather to root", )
     expected_values[(r * per_rank) + 1] = static_cast<cuda::std::int32_t>((10 * r) + 1);
   }
 
-  auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+  const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
   const auto expected = cuda::make_buffer<cuda::std::int32_t>(recv[ROOT_RANK].stream(), pool, expected_values);
   const auto actual   = cuda::make_buffer(recv[ROOT_RANK].stream(), pool, recv[ROOT_RANK]);
 
@@ -454,7 +454,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all", )
       h[(block * j) + 1] = static_cast<cuda::std::int32_t>((100 * i) + (10 * j) + 1);
     }
 
-    auto& s = send.emplace_back(streams[i], pool, h);
+    const auto& s = send.emplace_back(streams[i], pool, h);
     recv.emplace_back(cuda::make_buffer(streams[i], pool, s.size(), cuda::std::int32_t{-1}));
   }
 
@@ -467,7 +467,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all", )
     }
   }
 
-  for (auto& stream : streams)
+  for (const auto& stream : streams)
   {
     stream.sync();
   }
@@ -483,7 +483,7 @@ MULTI_GPU_TEST("nccl_communicator_ref all_to_all", )
       expected_values[(block * i) + 1] = static_cast<cuda::std::int32_t>((100 * i) + (10 * r) + 1);
     }
 
-    auto pool           = cuda::mr::legacy_pinned_memory_resource{};
+    const auto pool     = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected = cuda::make_buffer<cuda::std::int32_t>(recv[r].stream(), pool, expected_values);
     const auto actual   = cuda::make_buffer(recv[r].stream(), pool, recv[r]);
 

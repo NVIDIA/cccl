@@ -78,7 +78,7 @@ int main()
     EXPECT(pool_size == async_resources_handle::pool_size);
 
     // Get all streams from the pool as a vector
-    auto all_streams = place.pick_all_streams(resources);
+    const auto all_streams = place.pick_all_streams(resources);
     EXPECT(all_streams.size() == pool_size);
 
     // Verify all streams are valid and on the correct device
@@ -122,7 +122,7 @@ int main()
     // Use activate() to switch to current device (no-op but verifies it works)
     exec_place current_place = exec_place::current_device();
     {
-      auto active = current_place.activate();
+      const auto active = current_place.activate();
 
       int after_activate;
       cuda_safe_call(cudaGetDevice(&after_activate));
@@ -141,7 +141,7 @@ int main()
     // Switch to device 1 using RAII scope
     {
       exec_place place1 = exec_place::device(1);
-      auto active       = place1.activate();
+      const auto active = place1.activate();
 
       // Verify we're now on device 1
       int new_device;
@@ -157,16 +157,16 @@ int main()
 
     // Nested activation test
     {
-      exec_place place0 = exec_place::device(0);
-      auto active0      = place0.activate();
+      exec_place place0  = exec_place::device(0);
+      const auto active0 = place0.activate();
 
       int new_device;
       cuda_safe_call(cudaGetDevice(&new_device));
       EXPECT(new_device == 0);
 
       {
-        exec_place place1 = exec_place::device(1);
-        auto active1      = place1.activate();
+        exec_place place1  = exec_place::device(1);
+        const auto active1 = place1.activate();
 
         cuda_safe_call(cudaGetDevice(&new_device));
         EXPECT(new_device == 1);
@@ -185,7 +185,7 @@ int main()
   // Test that host exec_place activate works (no-op in practice)
   {
     exec_place host_place = exec_place::host();
-    auto active           = host_place.activate();
+    const auto active     = host_place.activate();
   }
 
   // ==========================================================================

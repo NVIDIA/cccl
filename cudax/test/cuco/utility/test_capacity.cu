@@ -53,9 +53,9 @@ C2H_TEST("cuco make_valid_capacity rounding and validation", "[capacity]")
   REQUIRE(cudax::cuco::make_valid_capacity<dh4, bucket4>(::cuda::std::size_t{1234}) == ::cuda::std::size_t{1256});
 
   // a desired load factor outside (0, 1] is rejected
-  using lp4   = cudax::cuco::linear_probing<2, cuda::hash<int>>;
-  auto bad_lf = [](double __lf) {
-    [[maybe_unused]] auto __r = cudax::cuco::make_valid_capacity<lp4, bucket4>(::cuda::std::size_t{1000}, __lf);
+  using lp4         = cudax::cuco::linear_probing<2, cuda::hash<int>>;
+  const auto bad_lf = [](double __lf) {
+    [[maybe_unused]] const auto __r = cudax::cuco::make_valid_capacity<lp4, bucket4>(::cuda::std::size_t{1000}, __lf);
   };
   REQUIRE_THROWS(bad_lf(0.0));
   REQUIRE_THROWS(bad_lf(-0.5));

@@ -44,7 +44,7 @@ C2H_TEST("can default construct a graph and destroy it", "[graph]")
 C2H_TEST("can create an empty node in a graph", "[graph]")
 {
   cuda::experimental::graph_builder g;
-  auto node = g.add(empty_node_descriptor{});
+  const auto node = g.add(empty_node_descriptor{});
   REQUIRE(node.get() != nullptr);
   REQUIRE(node.type() == cuda::experimental::graph_node_type::empty);
 }
@@ -54,9 +54,9 @@ C2H_TEST("can create multiple nodes and establish dependencies", "[graph]")
   cuda::experimental::graph_builder g;
 
   // Create three empty nodes
-  auto node1 = g.add(empty_node_descriptor{});
-  auto node2 = g.add(empty_node_descriptor{});
-  auto node3 = g.add(empty_node_descriptor{});
+  const auto node1 = g.add(empty_node_descriptor{});
+  const auto node2 = g.add(empty_node_descriptor{});
+  auto node3       = g.add(empty_node_descriptor{});
 
   // Set up dependencies: node3 depends on node1 and node2
   node3.depends_on(node1, node2);
@@ -77,8 +77,8 @@ C2H_TEST("can instantiate and launch a graph", "[graph]")
   cuda::experimental::graph_builder g;
 
   // Create a simple graph with two nodes
-  auto node1 = g.add(empty_node_descriptor{});
-  auto node2 = g.add(empty_node_descriptor{});
+  const auto node1 = g.add(empty_node_descriptor{});
+  auto node2       = g.add(empty_node_descriptor{});
   node2.depends_on(node1);
 
   // Instantiate the graph
@@ -98,8 +98,8 @@ C2H_TEST("graph_node_ref comparison operators work correctly", "[graph]")
   cuda::experimental::graph_builder g;
 
   // Create two nodes
-  auto node1 = g.add(empty_node_descriptor{});
-  auto node2 = g.add(empty_node_descriptor{}, cuda::experimental::depends_on(node1.get()));
+  const auto node1 = g.add(empty_node_descriptor{});
+  const auto node2 = g.add(empty_node_descriptor{}, cuda::experimental::depends_on(node1.get()));
 
   // Test equality operators
   REQUIRE(node1 == node1);
@@ -140,7 +140,7 @@ C2H_TEST("graph_node_ref can be copied", "[graph]")
   cuda::experimental::graph_builder g;
 
   // Create a node
-  auto node1        = g.add(empty_node_descriptor{});
+  const auto node1  = g.add(empty_node_descriptor{});
   auto node1_handle = node1.get();
 
   // Move construct a new node
@@ -172,7 +172,7 @@ C2H_TEST("Path builder with kernel nodes", "[graph]")
     cudax::path_builder pb = cudax::start_path(g);
 
     // Create a kernel node
-    [[maybe_unused]] auto node = cudax::launch(pb, test::one_thread_dims, test::empty_kernel{});
+    [[maybe_unused]] const auto node = cudax::launch(pb, test::one_thread_dims, test::empty_kernel{});
 
     auto exec = g.instantiate();
     exec.launch(s);
@@ -182,10 +182,10 @@ C2H_TEST("Path builder with kernel nodes", "[graph]")
   SECTION("graph with a branching path")
   {
     cudax::graph_builder g;
-    cudax::path_builder pb     = cudax::start_path(g);
-    [[maybe_unused]] auto node = cudax::launch(pb, test::one_thread_dims, test::assign_42{}, ptr);
-    auto node2                 = cudax::launch(pb, test::one_thread_dims, test::verify_42{}, ptr);
-    auto exec                  = g.instantiate();
+    cudax::path_builder pb           = cudax::start_path(g);
+    [[maybe_unused]] const auto node = cudax::launch(pb, test::one_thread_dims, test::assign_42{}, ptr);
+    const auto node2                 = cudax::launch(pb, test::one_thread_dims, test::verify_42{}, ptr);
+    auto exec                        = g.instantiate();
     exec.launch(s);
     s.sync();
     REQUIRE(*ptr == 42);
@@ -219,12 +219,12 @@ C2H_TEST("Path builder with kernel nodes", "[graph]")
     cudax::path_builder pb = cudax::start_path(g);
     cudax::launch(pb, test::one_thread_dims, test::assign_42{}, ptr);
 
-    auto node  = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
-    auto node2 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
-    auto node3 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
-    auto node4 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
-    auto node5 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
-    auto node6 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    const auto node  = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    const auto node2 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    const auto node3 = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    auto node4       = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    auto node5       = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
+    auto node6       = cudax::launch(start_path(g, pb), test::one_thread_dims, test::atomic_add_one{}, ptr);
 
     auto another_path_builder = cudax::start_path(g, pb);
     cudax::launch(another_path_builder, test::one_thread_dims, test::atomic_add_one{}, ptr);

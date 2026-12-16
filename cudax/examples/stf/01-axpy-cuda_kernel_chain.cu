@@ -62,8 +62,8 @@ int main()
   double beta  = 4.5;
   double gamma = -4.1;
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   /* Compute Y = Y + alpha X, Y = Y + beta X and then  Y = Y + gamma X */
   ctx.cuda_kernel_chain(lX.read(), lY.rw())->*[&](auto dX, auto dY) {

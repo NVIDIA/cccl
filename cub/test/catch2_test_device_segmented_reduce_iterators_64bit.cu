@@ -55,7 +55,7 @@ CUB_TEST(
   c2h::device_vector<offset_t> device_result(num_segments);
 
   // prepare device iterators
-  auto in_it        = cuda::constant_iterator(iterator_value);
+  const auto in_it  = cuda::constant_iterator(iterator_value);
   auto d_offsets_it = thrust::raw_pointer_cast(segment_offsets.data());
   auto d_out_it     = thrust::raw_pointer_cast(device_result.data());
 

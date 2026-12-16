@@ -219,7 +219,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs uses environment", "[segmented_rad
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -263,7 +263,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairsDescending uses environment", "[seg
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -303,7 +303,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys uses environment", "[segmented_radi
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -339,7 +339,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeysDescending uses environment", "[segm
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -382,8 +382,8 @@ CUB_TEST_CASE("DeviceSegmentedRadixSort::SortPairs uses custom stream", "[segmen
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -436,8 +436,8 @@ CUB_TEST_CASE("DeviceSegmentedRadixSort::SortPairsDescending uses custom stream"
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -484,8 +484,8 @@ CUB_TEST_CASE("DeviceSegmentedRadixSort::SortKeys uses custom stream", "[segment
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -530,8 +530,8 @@ CUB_TEST_CASE("DeviceSegmentedRadixSort::SortKeysDescending uses custom stream",
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -572,7 +572,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys DoubleBuffer uses environment", "[s
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys(
     d_keys,
@@ -613,7 +613,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeysDescending DoubleBuffer uses environ
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_keys_descending(
     d_keys,
@@ -717,7 +717,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs DoubleBuffer uses environment",
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs(
     d_keys,
@@ -768,7 +768,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairsDescending DoubleBuffer uses enviro
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs_descending(
     d_keys,
@@ -822,8 +822,8 @@ CUB_TEST_CASE("DeviceSegmentedRadixSort::SortPairs DoubleBuffer uses custom stre
       offsets.begin(),
       offsets.begin() + 1));
 
-  auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
-  auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
+  const auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
+  const auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   sort_pairs(
     d_keys,
@@ -895,10 +895,12 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs can be tuned", "[segmented_radix_s
   auto values_out = c2h::device_vector<int>(10'000);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
 
   sort_pairs(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -925,8 +927,10 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs tuning can be modified", "[segment
   auto values_out = c2h::device_vector<int>(10'000, thrust::no_init);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
   {
     sort_pairs(
@@ -946,7 +950,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs tuning can be modified", "[segment
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(segmented_radix_sort_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_radix_sort_tuning_transform<target_block_size>{});
 
   sort_pairs(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -976,10 +980,12 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairsDescending can be tuned",
   auto values_out = c2h::device_vector<int>(10'000);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
 
   sort_pairs_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -1004,10 +1010,13 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys can be tuned", "[segmented_radix_so
   auto keys_out = c2h::device_vector<int>(10'000);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
+  const auto env =
+    cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
 
   sort_keys(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -1031,10 +1040,13 @@ CUB_TEST(
   auto keys_out = c2h::device_vector<int>(10'000);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
+  const auto env =
+    cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
 
   sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),
@@ -1067,10 +1079,12 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs DoubleBuffer can be tuned",
   // NOLINTNEXTLINE(misc-const-correctness)
   cub::DoubleBuffer<int> d_values(thrust::raw_pointer_cast(values.data()), thrust::raw_pointer_cast(alt_values.data()));
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
 
   sort_pairs(
     d_keys,
@@ -1103,10 +1117,12 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairsDescending DoubleBuffer can be tune
   // NOLINTNEXTLINE(misc-const-correctness)
   cub::DoubleBuffer<int> d_values(thrust::raw_pointer_cast(values.data()), thrust::raw_pointer_cast(alt_values.data()));
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
 
   sort_pairs_descending(
     d_keys,
@@ -1135,10 +1151,13 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys DoubleBuffer can be tuned",
   // NOLINTNEXTLINE(misc-const-correctness)
   cub::DoubleBuffer<int> d_keys(thrust::raw_pointer_cast(keys.data()), thrust::raw_pointer_cast(alt_keys.data()));
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
+  const auto env =
+    cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
 
   sort_keys(
     d_keys,
@@ -1166,10 +1185,13 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeysDescending DoubleBuffer can be tuned
   // NOLINTNEXTLINE(misc-const-correctness)
   cub::DoubleBuffer<int> d_keys(thrust::raw_pointer_cast(keys.data()), thrust::raw_pointer_cast(alt_keys.data()));
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
+  const auto env =
+    cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
 
   sort_keys_descending(
     d_keys,
@@ -1440,8 +1462,10 @@ CUB_TEST(
   int* d_keys_buf = thrust::raw_pointer_cast(keys.data());
   int* d_keys_alt = thrust::raw_pointer_cast(alt_keys.data());
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
   const auto env =
     cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, cub::NullType, target_block_size>{});
 
@@ -1561,9 +1585,11 @@ CUB_TEST(
   int* d_keys_alt   = thrust::raw_pointer_cast(alt_keys.data());
   int* d_values_alt = thrust::raw_pointer_cast(alt_values.data());
 
-  auto d_begin_offsets = block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_end_offsets   = block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
-  const auto env       = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
+  const auto d_begin_offsets =
+    block_size_extracting_constant_iterator(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto d_end_offsets =
+    block_size_extracting_constant_iterator(10'000, thrust::raw_pointer_cast(d_block_size.data()));
+  const auto env = cuda::execution::tune(segmented_radix_sort_block_size_tuning<int, int, target_block_size>{});
 
   SECTION("pointers")
   {

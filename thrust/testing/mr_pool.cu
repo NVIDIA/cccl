@@ -326,16 +326,16 @@ void test_pool_caching_oversized()
   {
     upstream.id_to_allocate = -1u;
 
-    auto ptr1 = pool.allocate(43920240);
-    auto ptr2 = pool.allocate(2465264);
+    const auto ptr1 = pool.allocate(43920240);
+    const auto ptr2 = pool.allocate(2465264);
     pool.deallocate(ptr1, 43920240);
     pool.deallocate(ptr2, 2465264);
-    auto ptr3 = pool.allocate(4930528);
+    const auto ptr3 = pool.allocate(4930528);
     pool.deallocate(ptr3, 4930528);
-    auto ptr4 = pool.allocate(14640080);
+    const auto ptr4 = pool.allocate(14640080);
     std::memset(thrust::raw_pointer_cast(ptr4), 0xff, 14640080);
 
-    auto crash = pool.allocate(4930528);
+    const auto crash = pool.allocate(4930528);
 
     pool.deallocate(crash, 4930528);
     pool.deallocate(ptr4, 14640080);

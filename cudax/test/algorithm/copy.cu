@@ -154,16 +154,16 @@ C2H_TEST("Mdspan copy", "[data_manipulation]")
 
   SECTION("Different extents")
   {
-    auto static_extents = cuda::std::extents<size_t, 3, 4>();
+    const auto static_extents = cuda::std::extents<size_t, 3, 4>();
     test_mdspan_copy_bytes(stream, static_extents, static_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, static_extents);
 
-    auto dynamic_extents = cuda::std::dims<2>(3, 4);
+    const auto dynamic_extents = cuda::std::dims<2>(3, 4);
     test_mdspan_copy_bytes(stream, dynamic_extents, dynamic_extents);
     test_mdspan_copy_bytes(stream, static_extents, dynamic_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, dynamic_extents);
 
-    auto mixed_extents = cuda::std::extents<int, cuda::std::dynamic_extent, 4>(3);
+    const auto mixed_extents = cuda::std::extents<int, cuda::std::dynamic_extent, 4>(3);
     test_mdspan_copy_bytes(stream, dynamic_extents, mixed_extents);
     test_mdspan_copy_bytes(stream, mixed_extents, static_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, mixed_extents, static_extents);
@@ -172,8 +172,10 @@ C2H_TEST("Mdspan copy", "[data_manipulation]")
   SECTION("Launch transform")
   {
     auto host_resource = cuda::mr::legacy_pinned_memory_resource{};
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto mixed_extents =
       cuda::std::extents<size_t, 1024, cuda::std::dynamic_extent, 2, cuda::std::dynamic_extent>(1024, 2);
+    // NOLINTNEXTLINE(misc-const-correctness)
     [[maybe_unused]] auto static_extents = cuda::std::extents<size_t, 1024, 1024, 2, 2>();
     auto mdspan_buffer                   = make_buffer_for_mdspan(mixed_extents, 1);
     cuda::std::mdspan<int, decltype(mixed_extents)> mdspan(mdspan_buffer.data(), mixed_extents);

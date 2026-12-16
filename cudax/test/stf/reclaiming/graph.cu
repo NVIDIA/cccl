@@ -25,7 +25,7 @@ __global__ void kernel()
 }
 #endif // !_CCCL_COMPILER(MSVC)
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 // TODO fix setenv
 #if !_CCCL_COMPILER(MSVC)

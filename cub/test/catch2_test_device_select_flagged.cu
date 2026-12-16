@@ -246,7 +246,7 @@ CUB_TEST("DeviceSelect::Flagged works with user provided memory and environment"
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_flagged = [&](const auto& env) {
+  const auto test_flagged = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::Flagged(
       static_cast<void*>(nullptr), num_bytes, in.data(), flags.begin(), out.data(), d_num_selected_out, num_items, env);
@@ -582,8 +582,8 @@ try
 
   // Input
   constexpr offset_t match_every_nth = 1000000;
-  auto in                            = cuda::counting_iterator(static_cast<type>(0));
-  auto flags_in = cuda::transform_iterator(in, mod_n<offset_t>{static_cast<offset_t>(match_every_nth)});
+  const auto in                      = cuda::counting_iterator(static_cast<type>(0));
+  const auto flags_in = cuda::transform_iterator(in, mod_n<offset_t>{static_cast<offset_t>(match_every_nth)});
 
   // Needs to be device accessible
   c2h::device_vector<offset_t> num_selected_out(1, 0);
@@ -596,7 +596,8 @@ try
 
   // Ensure that we created the correct output
   REQUIRE(num_selected_out[0] == expected_num_copied);
-  auto expected_out_it = cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
+  const auto expected_out_it =
+    cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
   const bool all_results_correct = thrust::equal(out.cbegin(), out.cend(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }

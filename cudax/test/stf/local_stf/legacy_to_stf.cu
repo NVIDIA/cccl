@@ -96,7 +96,8 @@ void lib_call(cudaStream_t stream, double* d_ptrA, double* d_ptrB, size_t N)
   ctx.finalize();
 }
 
-void lib_call_with_handle(async_resources_handle& handle, cudaStream_t stream, double* d_ptrA, double* d_ptrB, size_t N)
+void lib_call_with_handle(
+  const async_resources_handle& handle, cudaStream_t stream, double* d_ptrA, double* d_ptrB, size_t N)
 {
   stream_ctx ctx(stream, handle);
   auto lA = ctx.logical_data(make_slice(d_ptrA, N), data_place::current_device());

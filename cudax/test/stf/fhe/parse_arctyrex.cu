@@ -155,7 +155,7 @@ logical_slice CONCAT(Ctx& ctx, size_t sz, std::vector<logical_slice> inputs, std
   auto t = ctx.task();
   t.add_deps(y.write());
   t.set_symbol("CONCAT");
-  for (auto& input : inputs)
+  for (const auto& input : inputs)
   {
     t.add_deps(input.read());
   }
@@ -297,8 +297,8 @@ void run(const char* inputfile)
 
         // std::cout << "OR GATE on symbols" << symbol_left << " AND " << symbol_right << '\n';
 
-        auto data_left                     = logical_slices[symbol_left];
-        auto data_right                    = logical_slices[symbol_right];
+        const auto data_left               = logical_slices[symbol_left];
+        const auto data_right              = logical_slices[symbol_right];
         logical_slices[gate_outvar_symbol] = OR(ctx, data_left, data_right, gate_outvar_symbol);
 
         continue;
@@ -315,8 +315,8 @@ void run(const char* inputfile)
         const std::string symbol_right = gate_args.substr(0, pos);
         gate_args.erase(0, pos + 2);
 
-        auto data_left                     = logical_slices[symbol_left];
-        auto data_right                    = logical_slices[symbol_right];
+        const auto data_left               = logical_slices[symbol_left];
+        const auto data_right              = logical_slices[symbol_right];
         logical_slices[gate_outvar_symbol] = AND(ctx, data_left, data_right, gate_outvar_symbol);
 
         continue;
@@ -333,7 +333,7 @@ void run(const char* inputfile)
         // hardcoded ...
         const size_t sz = 1;
 
-        auto data_in                       = logical_slices[symbol_in];
+        const auto data_in                 = logical_slices[symbol_in];
         logical_slices[gate_outvar_symbol] = BIT_SLICE(ctx, data_in, 42, sz, gate_outvar_symbol);
 
         // std::cout << "PRODUCED DATA FOR " << gate_outvar_symbol << '\n';
@@ -361,8 +361,8 @@ void run(const char* inputfile)
         // hardcoded ...
         const size_t sz = 1;
 
-        auto data_in                       = logical_slices[symbol_in];
-        auto data_in_2                     = logical_slices[symbol_in_2];
+        const auto data_in                 = logical_slices[symbol_in];
+        const auto data_in_2               = logical_slices[symbol_in_2];
         logical_slices[gate_outvar_symbol] = ARRAY_INDEX(ctx, data_in, data_in_2, sz, gate_outvar_symbol);
 
         // std::cout << "PRODUCED DATA FOR " << gate_outvar_symbol << '\n';
@@ -377,7 +377,7 @@ void run(const char* inputfile)
         const std::string symbol_in = gate_args.substr(0, pos);
         gate_args.erase(0, pos + 2);
 
-        auto data_in                       = logical_slices[symbol_in];
+        const auto data_in                 = logical_slices[symbol_in];
         logical_slices[gate_outvar_symbol] = NOT(ctx, data_in, gate_outvar_symbol);
 
         continue;
@@ -419,12 +419,12 @@ void run(const char* inputfile)
     }
   }
 
-  auto output_data = logical_slices[output_data_symbol];
+  const auto output_data = logical_slices[output_data_symbol];
 
   ctx.finalize();
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   /* Until we find a simple and "safe" way to pass a file to the test, we
    * consider this is not an error ...

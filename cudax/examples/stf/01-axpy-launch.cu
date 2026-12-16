@@ -46,12 +46,12 @@ int main()
 
   double alpha = 3.14;
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   /* Compute Y = Y + alpha X */
   ctx.launch(lX.read(), lY.rw())->*[=] _CCCL_DEVICE(auto t, auto dX, auto dY) {
-    for (auto ind : t.apply_partition(shape(dX)))
+    for (const auto ind : t.apply_partition(shape(dX)))
     {
       dY(ind) += alpha * dX(ind);
     }

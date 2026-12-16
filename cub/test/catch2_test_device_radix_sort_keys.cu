@@ -93,7 +93,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: basic testing", "[keys][radix][sort][device
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   if (is_descending)
   {
@@ -141,7 +141,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: bit windows", "[keys][radix][sort][device]"
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending, begin_bit, end_bit);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending, begin_bit, end_bit);
 
   if (is_descending)
   {
@@ -190,15 +190,15 @@ CUB_TEST("DeviceRadixSort::SortKeys: negative zero handling", "[keys][radix][sor
     for (int i = 0; i < 2; ++i)
     {
       c2h::gen(C2H_SEED(1), indices, std::size_t(0), num_items);
-      auto begin = cuda::constant_iterator(i == 0 ? positive_zero : negative_zero);
-      auto end   = begin + num_indices;
+      const auto begin = cuda::constant_iterator(i == 0 ? positive_zero : negative_zero);
+      const auto end   = begin + num_indices;
       thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), in_keys.begin());
     }
   }
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   if (is_descending)
   {
@@ -249,8 +249,8 @@ CUB_TEST("DeviceRadixSort::SortKeys: NaN handling", "[keys][radix][sort][device]
       {
         has_nans = true;
         c2h::gen(C2H_SEED(1), indices, std::size_t(0), num_items);
-        auto begin = cuda::constant_iterator(nan_val);
-        auto end   = begin + num_indices;
+        const auto begin = cuda::constant_iterator(nan_val);
+        const auto end   = begin + num_indices;
         thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), in_keys.begin());
       }
     }
@@ -263,7 +263,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: NaN handling", "[keys][radix][sort][device]
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   if (is_descending)
   {
@@ -319,7 +319,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: entropy reduction", "[keys][radix][sort][de
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   c2h::device_vector<key_t> out_keys(num_items);
   if (is_descending)
@@ -353,7 +353,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: uniform values", "[keys][radix][sort][devic
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   c2h::device_vector<key_t> out_keys(num_items);
   if (is_descending)
@@ -395,7 +395,7 @@ CUB_TEST(
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   c2h::device_vector<key_t> out_keys(num_items);
   if (is_descending)
@@ -432,7 +432,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: DoubleBuffer API", "[keys][radix][sort][dev
 
   const bool is_descending = GENERATE(false, true);
 
-  auto ref_keys = radix_sort_reference(in_keys, is_descending);
+  const auto ref_keys = radix_sort_reference(in_keys, is_descending);
 
   c2h::device_vector<key_t> out_keys(num_items);
   cub::DoubleBuffer<key_t> key_buffer(
@@ -445,7 +445,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: DoubleBuffer API", "[keys][radix][sort][dev
   key_buffer.selector = action.selector();
   action.finalize();
 
-  auto& keys = key_buffer.selector == 0 ? in_keys : out_keys;
+  const auto& keys = key_buffer.selector == 0 ? in_keys : out_keys;
 
   REQUIRE(ref_keys == keys);
 }
@@ -476,7 +476,7 @@ void do_large_offset_test(std::size_t num_items)
     arrays.keys_buffer.selector = action.selector();
     action.finalize();
 
-    auto& sorted_keys = arrays.keys_buffer.selector == 0 ? arrays.keys_in : arrays.keys_out;
+    const auto& sorted_keys = arrays.keys_buffer.selector == 0 ? arrays.keys_in : arrays.keys_out;
 
     TIME(timer.print_elapsed_seconds_and_reset("Device sort"));
 

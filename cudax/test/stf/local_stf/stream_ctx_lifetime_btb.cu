@@ -87,7 +87,7 @@ bool has_mismatch(const std::vector<int>& values, int expected)
   });
 }
 
-void validate_buffer(int* d_arr)
+void validate_buffer(const int* d_arr)
 {
   std::vector<int> h_arr(N, 0);
   cuda_safe_call(cudaMemcpy(h_arr.data(), d_arr, N * sizeof(int), cudaMemcpyDeviceToHost));

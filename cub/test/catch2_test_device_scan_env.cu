@@ -83,7 +83,7 @@ CUB_TEST_CASE("Device scan exclusive scan works with default environment", "[sca
   using offset_t    = cub::detail::choose_offset_t<num_items_t>;
 
   const num_items_t num_items = 2;
-  auto d_in                   = cuda::constant_iterator(value_t{1});
+  auto d_in                   = cuda::constant_iterator(value_t{1}); // NOLINT(misc-const-correctness)
   auto d_out                  = c2h::device_vector<value_t>(num_items);
 
   using selector_t = cub::detail::scan::
@@ -96,7 +96,7 @@ CUB_TEST_CASE("Device scan exclusive scan works with default environment", "[sca
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto init = value_t{42};
+  const auto init = value_t{42};
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveScan(d_in, d_out.begin(), block_size_check, init, num_items));
   REQUIRE(d_out[0] == init);
   REQUIRE(d_out[1] == (init + value_t{1}));
@@ -114,13 +114,13 @@ CUB_TEST_CASE("Device scan exclusive scan with FutureValue works with default en
   auto d_in  = c2h::device_vector<int>{1, 1, 1, 1};
   auto d_out = c2h::device_vector<int>(num_items);
 
-  auto init_value_vec = c2h::device_vector<int>{42};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = c2h::device_vector<int>{42};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveScan(d_in.begin(), d_out.begin(), cuda::std::plus{}, future_init, num_items));
 
-  auto expected = c2h::device_vector<int>{42, 43, 44, 45};
+  const auto expected = c2h::device_vector<int>{42, 43, 44, 45};
   REQUIRE(d_out == expected);
 }
 
@@ -131,8 +131,8 @@ CUB_TEST_CASE("Device scan exclusive sum works with default environment", "[sum]
 
   const num_items_t num_items = 2;
 
-  auto d_in  = cuda::constant_iterator(value_t{1});
-  auto d_out = c2h::device_vector<value_t>(num_items);
+  const auto d_in = cuda::constant_iterator(value_t{1});
+  auto d_out      = c2h::device_vector<value_t>(num_items);
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(d_in, d_out.begin(), num_items));
   REQUIRE(d_out[0] == value_t{});
@@ -145,7 +145,7 @@ CUB_TEST_CASE("Device scan inclusive-scan-init works with default environment", 
   using value_t     = int;
 
   const num_items_t num_items = 3;
-  auto d_in                   = cuda::constant_iterator(value_t{1});
+  const auto d_in             = cuda::constant_iterator(value_t{1});
   auto d_out                  = c2h::device_vector<value_t>(num_items);
 
   const value_t init{10};
@@ -243,10 +243,10 @@ CUB_TEST("Device scan works with lookback delays above INT_MAX", "[scan][device]
   constexpr int tile_size = 32;
   constexpr int num_items = 600 * tile_size;
 
-  auto d_in  = cuda::constant_iterator(1);
-  auto d_out = c2h::device_vector<int>(num_items);
+  const auto d_in = cuda::constant_iterator(1);
+  auto d_out      = c2h::device_vector<int>(num_items);
 
-  auto env = cuda::execution::tune(large_delay_scan_tuning<delay_algorithm>{});
+  const auto env = cuda::execution::tune(large_delay_scan_tuning<delay_algorithm>{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSum(d_in, d_out.begin(), num_items, env));
   REQUIRE(thrust::equal(d_out.begin(), d_out.end(), thrust::make_counting_iterator(1)));
@@ -258,13 +258,13 @@ CUB_TEST("Device scan exclusive-scan can be tuned", "[scan][device]", CUB_SMALL,
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto num_items = 3;
-  auto d_in      = cuda::constant_iterator(1);
-  auto d_out     = c2h::device_vector<int>(num_items);
-  auto init      = 42;
+  const auto num_items = 3;
+  const auto d_in      = cuda::constant_iterator(1);
+  auto d_out           = c2h::device_vector<int>(num_items);
+  const auto init      = 42;
 
   // We are expecting that `unrelated_tuning` is ignored
-  auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
+  const auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveScan(d_in, d_out.begin(), block_size_check, init, num_items, env));
 
@@ -278,10 +278,10 @@ CUB_TEST("Device scan exclusive-scan tuning can be modified", "[scan][device]", 
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto num_items = 3;
-  auto d_in      = cuda::constant_iterator(1);
-  auto d_out     = c2h::device_vector<int>(num_items, thrust::no_init);
-  auto init      = 42;
+  const auto num_items = 3;
+  const auto d_in      = cuda::constant_iterator(1);
+  auto d_out           = c2h::device_vector<int>(num_items, thrust::no_init);
+  const auto init      = 42;
 
   {
     device_scan_exclusive(d_in, d_out.begin(), block_size_check, init, num_items, stdexec::env<>{});
@@ -290,7 +290,7 @@ CUB_TEST("Device scan exclusive-scan tuning can be modified", "[scan][device]", 
     d_block_size[0] = 0;
   }
 
-  auto env = cuda::execution::tune(scan_tuning_transform<target_block_size>{});
+  const auto env = cuda::execution::tune(scan_tuning_transform<target_block_size>{});
 
   device_scan_exclusive(d_in, d_out.begin(), block_size_check, init, num_items, env);
 
@@ -302,15 +302,15 @@ CUB_TEST("Device scan exclusive-sum can be tuned", "[scan][device]", CUB_SMALL, 
 {
   constexpr unsigned int target_block_size = c2h::get<0, TestType>::value;
 
-  auto num_items = target_block_size;
+  const auto num_items = target_block_size;
   c2h::device_vector<unsigned int> d_block_size(1, 0);
   // use block_size_recording_iterator to embed blockDim info in the input type and query after
   // since ExclusiveSum can not take a custom scan_op
-  auto d_in  = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_out = c2h::device_vector<int>(num_items);
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  auto d_out      = c2h::device_vector<int>(num_items);
 
   // We are expecting that `unrelated_tuning` is ignored
-  auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
+  const auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(d_in, d_out.begin(), num_items, env));
 
@@ -330,7 +330,7 @@ CUB_TEST_CASE("Device scan inclusive sum works with default environment", "[sum]
 
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSum(d_in.begin(), d_out.begin(), num_items));
 
-  auto expected = c2h::device_vector<value_t>{1, 2, 3};
+  const auto expected = c2h::device_vector<value_t>{1, 2, 3};
   REQUIRE(d_out == expected);
 }
 
@@ -341,7 +341,7 @@ CUB_TEST_CASE("Device scan inclusive-scan works with default environment", "[sca
   using offset_t    = cub::detail::choose_offset_t<num_items_t>;
 
   const num_items_t num_items = 2;
-  auto d_in                   = cuda::constant_iterator(value_t{1});
+  auto d_in                   = cuda::constant_iterator(value_t{1}); // NOLINT(misc-const-correctness)
   auto d_out                  = c2h::device_vector<value_t>(num_items);
 
   using selector_t = cub::detail::scan::
@@ -368,12 +368,12 @@ CUB_TEST("Device scan inclusive-scan can be tuned", "[scan][device]", CUB_SMALL,
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto num_items = 3;
-  auto d_in      = cuda::constant_iterator(1);
-  auto d_out     = c2h::device_vector<int>(num_items);
+  const auto num_items = 3;
+  const auto d_in      = cuda::constant_iterator(1);
+  auto d_out           = c2h::device_vector<int>(num_items);
 
   // We are expecting that `unrelated_tuning` is ignored
-  auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
+  const auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
 
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveScan(d_in, d_out.begin(), block_size_check, num_items, env));
 
@@ -387,14 +387,14 @@ CUB_TEST("Device scan inclusive-scan-init can be tuned", "[scan][device]", CUB_S
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
-  auto num_items = 3;
-  auto d_in      = cuda::constant_iterator(1);
-  auto d_out     = c2h::device_vector<int>(num_items);
+  const auto num_items = 3;
+  const auto d_in      = cuda::constant_iterator(1);
+  auto d_out           = c2h::device_vector<int>(num_items);
 
   const int init{10};
 
   // We are expecting that `unrelated_tuning` is ignored
-  auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
+  const auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
 
   REQUIRE(
     cudaSuccess == cub::DeviceScan::InclusiveScanInit(d_in, d_out.begin(), block_size_check, init, num_items, env));
@@ -407,10 +407,10 @@ CUB_TEST_CASE("Device scan exclusive sum in-place works with default environment
 {
   auto d_data = c2h::device_vector<int>{1, 2, 3, 4};
 
-  auto error = cub::DeviceScan::ExclusiveSum(d_data.begin(), static_cast<int>(d_data.size()));
+  const auto error = cub::DeviceScan::ExclusiveSum(d_data.begin(), static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
-  auto expected = c2h::device_vector<int>{0, 1, 3, 6};
+  const auto expected = c2h::device_vector<int>{0, 1, 3, 6};
   REQUIRE(d_data == expected);
 }
 
@@ -418,10 +418,11 @@ CUB_TEST_CASE("Device scan exclusive scan in-place works with default environmen
 {
   auto d_data = c2h::device_vector<int>{1, 2, 3, 4};
 
-  auto error = cub::DeviceScan::ExclusiveScan(d_data.begin(), cuda::std::plus{}, 42, static_cast<int>(d_data.size()));
+  const auto error =
+    cub::DeviceScan::ExclusiveScan(d_data.begin(), cuda::std::plus{}, 42, static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
-  auto expected = c2h::device_vector<int>{42, 43, 45, 48};
+  const auto expected = c2h::device_vector<int>{42, 43, 45, 48};
   REQUIRE(d_data == expected);
 }
 
@@ -429,10 +430,10 @@ CUB_TEST_CASE("Device scan inclusive sum in-place works with default environment
 {
   auto d_data = c2h::device_vector<int>{1, 2, 3, 4};
 
-  auto error = cub::DeviceScan::InclusiveSum(d_data.begin(), static_cast<int>(d_data.size()));
+  const auto error = cub::DeviceScan::InclusiveSum(d_data.begin(), static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
-  auto expected = c2h::device_vector<int>{1, 3, 6, 10};
+  const auto expected = c2h::device_vector<int>{1, 3, 6, 10};
   REQUIRE(d_data == expected);
 }
 
@@ -440,7 +441,7 @@ CUB_TEST_CASE("Device scan inclusive scan in-place works with default environmen
 {
   auto d_data = c2h::device_vector<int>{1, 2, 3, 4};
 
-  auto error = cub::DeviceScan::InclusiveScan(d_data.begin(), cuda::std::plus{}, static_cast<int>(d_data.size()));
+  const auto error = cub::DeviceScan::InclusiveScan(d_data.begin(), cuda::std::plus{}, static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
   auto expected = c2h::device_vector<int>{1, 3, 6, 10};
@@ -453,14 +454,14 @@ CUB_TEST_CASE("Device scan exclusive scan with FutureValue in-place works with d
 {
   auto d_data = c2h::device_vector<int>{1, 2, 3, 4};
 
-  auto init_value_vec = c2h::device_vector<int>{42};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = c2h::device_vector<int>{42};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
-  auto error =
+  const auto error =
     cub::DeviceScan::ExclusiveScan(d_data.begin(), cuda::std::plus{}, future_init, static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
-  auto expected = c2h::device_vector<int>{42, 43, 45, 48};
+  const auto expected = c2h::device_vector<int>{42, 43, 45, 48};
   REQUIRE(d_data == expected);
 }
 
@@ -472,7 +473,7 @@ CUB_TEST("Device scan exclusive-scan uses environment", "[scan][device]", CUB_SM
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_in                   = cuda::constant_iterator(1.0f);
+  const auto d_in             = cuda::constant_iterator(1.0f);
   auto d_out                  = c2h::device_vector<float>(num_items);
 
   using init_value_t = float;
@@ -484,7 +485,7 @@ CUB_TEST("Device scan exclusive-scan uses environment", "[scan][device]", CUB_SM
           == cub::DeviceScan::ExclusiveScan(
             nullptr, expected_bytes_allocated, d_in, d_out.begin(), scan_op_t{}, init, num_items));
 
-  auto env = stdexec::env{
+  const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
     expected_allocation_size(expected_bytes_allocated),
   }; // temp storage size
@@ -500,18 +501,18 @@ CUB_TEST("Device scan exclusive-scan with FutureValue uses environment", "[scan]
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_in                   = cuda::constant_iterator(1);
+  const auto d_in             = cuda::constant_iterator(1);
   auto d_out                  = c2h::device_vector<int>(num_items);
 
-  auto init_value_vec = c2h::device_vector<int>{42};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = c2h::device_vector<int>{42};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
   size_t expected_bytes_allocated{};
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveScan(
             nullptr, expected_bytes_allocated, d_in, d_out.begin(), scan_op_t{}, future_init, num_items));
 
-  auto env = stdexec::env{
+  const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
     expected_allocation_size(expected_bytes_allocated),
   }; // temp storage size
@@ -527,14 +528,14 @@ CUB_TEST("Device scan exclusive-sum uses environment", "[scan][device]", CUB_SMA
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_in                   = cuda::constant_iterator(1.0f);
+  const auto d_in             = cuda::constant_iterator(1.0f);
   auto d_out                  = c2h::device_vector<float>(num_items);
 
   size_t expected_bytes_allocated{};
   REQUIRE(
     cudaSuccess == cub::DeviceScan::ExclusiveSum(nullptr, expected_bytes_allocated, d_in, d_out.begin(), num_items));
 
-  auto env = stdexec::env{
+  const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
     expected_allocation_size(expected_bytes_allocated),
   }; // temp storage size
@@ -578,7 +579,7 @@ CUB_TEST("Device scan inclusive-scan uses environment", "[scan][device]", CUB_SM
   using num_items_t = int;
 
   const num_items_t num_items = 10;
-  auto d_in                   = cuda::constant_iterator(1.0f);
+  const auto d_in             = cuda::constant_iterator(1.0f);
   auto d_out                  = c2h::device_vector<float>(num_items);
 
   size_t expected_bytes_allocated{};
@@ -586,7 +587,7 @@ CUB_TEST("Device scan inclusive-scan uses environment", "[scan][device]", CUB_SM
     cudaSuccess
     == cub::DeviceScan::InclusiveScan(nullptr, expected_bytes_allocated, d_in, d_out.begin(), scan_op_t{}, num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_scan_inclusive(d_in, d_out.begin(), scan_op_t{}, num_items, env);
 
@@ -611,7 +612,7 @@ CUB_TEST("Device scan inclusive-scan-init uses environment", "[scan][device]", C
 
   device_scan_inclusive_init(d_in.begin(), d_out.begin(), cuda::std::plus{}, init, num_items, env);
 
-  auto expected = c2h::device_vector<float>{11.0f, 13.0f, 16.0f, 20.0f};
+  const auto expected = c2h::device_vector<float>{11.0f, 13.0f, 16.0f, 20.0f};
   REQUIRE(d_out == expected);
 }
 
@@ -624,11 +625,11 @@ CUB_TEST("Device scan exclusive-sum in-place uses environment", "[scan][device]"
           == cub::DeviceScan::ExclusiveSum(
             nullptr, expected_bytes_allocated, d_data.begin(), d_data.begin(), static_cast<int>(d_data.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_exclusive_sum(d_data.begin(), static_cast<int>(d_data.size()), env);
 
-  auto expected = c2h::device_vector<int>{0, 1, 3, 6};
+  const auto expected = c2h::device_vector<int>{0, 1, 3, 6};
   REQUIRE(d_data == expected);
 }
 
@@ -648,11 +649,11 @@ CUB_TEST("Device scan exclusive-scan in-place uses environment", "[scan][device]
       42,
       static_cast<int>(d_data.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_exclusive(d_data.begin(), cuda::std::plus{}, 42, static_cast<int>(d_data.size()), env);
 
-  auto expected = c2h::device_vector<int>{42, 43, 45, 48};
+  const auto expected = c2h::device_vector<int>{42, 43, 45, 48};
   REQUIRE(d_data == expected);
 }
 
@@ -660,8 +661,8 @@ CUB_TEST("Device scan exclusive-scan with FutureValue in-place uses environment"
 {
   auto d_data = c2h::device_vector<int>{1, 1, 1, 1};
 
-  auto init_value_vec = c2h::device_vector<int>{42};
-  auto future_init    = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
+  auto init_value_vec    = c2h::device_vector<int>{42};
+  const auto future_init = cub::FutureValue<int>(thrust::raw_pointer_cast(init_value_vec.data()));
 
   size_t expected_bytes_allocated{};
   REQUIRE(
@@ -675,11 +676,11 @@ CUB_TEST("Device scan exclusive-scan with FutureValue in-place uses environment"
       future_init,
       static_cast<int>(d_data.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_exclusive(d_data.begin(), cuda::std::plus{}, future_init, static_cast<int>(d_data.size()), env);
 
-  auto expected = c2h::device_vector<int>{42, 43, 44, 45};
+  const auto expected = c2h::device_vector<int>{42, 43, 44, 45};
   REQUIRE(d_data == expected);
 }
 
@@ -692,11 +693,11 @@ CUB_TEST("Device scan inclusive-sum in-place uses environment", "[scan][device]"
           == cub::DeviceScan::InclusiveSum(
             nullptr, expected_bytes_allocated, d_data.begin(), d_data.begin(), static_cast<int>(d_data.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_inclusive_sum(d_data.begin(), static_cast<int>(d_data.size()), env);
 
-  auto expected = c2h::device_vector<int>{1, 3, 6, 10};
+  const auto expected = c2h::device_vector<int>{1, 3, 6, 10};
   REQUIRE(d_data == expected);
 }
 
@@ -979,7 +980,7 @@ CUB_TEST("Device scan exclusive-scan two-phase can be tuned", "[scan][device]", 
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
   const int num_items = 3;
-  auto d_in           = cuda::constant_iterator(1);
+  const auto d_in     = cuda::constant_iterator(1);
   auto d_out          = c2h::device_vector<int>(num_items, thrust::no_init);
   const int init{42};
 
@@ -999,8 +1000,8 @@ CUB_TEST("Device scan exclusive-sum two-phase can be tuned", "[scan][device]", C
   const auto num_items = static_cast<int>(target_block_size);
   c2h::device_vector<unsigned int> d_block_size(1, 0);
   // ExclusiveSum can not take a custom scan_op, so the input iterator records the block size
-  auto d_in  = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
-  auto d_out = c2h::device_vector<int>(num_items, thrust::no_init);
+  const auto d_in = block_size_extracting_constant_iterator(1, thrust::raw_pointer_cast(d_block_size.data()));
+  auto d_out      = c2h::device_vector<int>(num_items, thrust::no_init);
 
   // We are expecting that `unrelated_tuning` is ignored
   const auto env = cuda::execution::tune(scan_tuning<target_block_size>{}, unrelated_tuning{});
@@ -1018,7 +1019,7 @@ CUB_TEST("Device scan inclusive-scan two-phase can be tuned", "[scan][device]", 
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
   const int num_items = 3;
-  auto d_in           = cuda::constant_iterator(1);
+  const auto d_in     = cuda::constant_iterator(1);
   auto d_out          = c2h::device_vector<int>(num_items, thrust::no_init);
 
   // We are expecting that `unrelated_tuning` is ignored

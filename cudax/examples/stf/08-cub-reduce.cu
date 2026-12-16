@@ -28,7 +28,7 @@ __global__ void reduce(slice<const T> values, slice<T> partials, size_t nelems)
   using namespace cub;
   using BlockReduceT = BlockReduce<T, BLOCK_THREADS>;
 
-  auto thread_id = (BLOCK_THREADS * blockIdx.x) + threadIdx.x;
+  const auto thread_id = (BLOCK_THREADS * blockIdx.x) + threadIdx.x;
 
   // Local reduction
   T local_sum = 0;
@@ -70,9 +70,9 @@ void run()
     ref_tot += X[ind];
   }
 
-  auto values   = ctx.logical_data(X, {N});
-  auto partials = ctx.logical_data(shape_of<slice<int>>(num_blocks));
-  auto result   = ctx.logical_data(shape_of<slice<int>>(1));
+  const auto values = ctx.logical_data(X, {N});
+  auto partials     = ctx.logical_data(shape_of<slice<int>>(num_blocks));
+  auto result       = ctx.logical_data(shape_of<slice<int>>(1));
 
   ctx.task(values.read(), partials.write(), result.write())
       ->*[&](auto stream, auto svalues, auto spartials, auto sresult) {

@@ -345,7 +345,7 @@ CUB_TEST("Partial warp scan returns valid warp aggregate",
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates =
+  const auto h_warp_aggregates =
     compute_host_reference(params::mode, h_out, params::logical_warp_threads, std::plus<type>{}, valid_items);
   // From the documentation -
   // Computes an exclusive prefix scan using the specified binary scan functor across the calling warp. Because no
@@ -444,7 +444,7 @@ CUB_TEST("Partial warp custom op scan returns valid warp aggregate",
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode,
     h_out,
     params::logical_warp_threads,
@@ -547,7 +547,7 @@ CUB_TEST("Partial warp custom op scan with initial value returns valid warp aggr
 
   c2h::host_vector<type> h_out = d_in;
 
-  auto h_warp_aggregates = compute_host_reference(
+  const auto h_warp_aggregates = compute_host_reference(
     params::mode,
     h_out,
     params::logical_warp_threads,

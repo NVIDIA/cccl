@@ -42,7 +42,7 @@ __global__ void setup_vectors(int N, T* x, T* y, T* z)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   graph_ctx ctx;
   const int N        = 12;
@@ -62,9 +62,9 @@ int main(int argc, char** argv)
 
   // We here provide device addresses and memory node 1 (which is assumed to
   // be device 0)
-  auto handle_X = ctx.logical_data(make_slice(dX, N), data_place::device(0));
-  auto handle_Y = ctx.logical_data(make_slice(dY, N), data_place::device(0));
-  auto handle_Z = ctx.logical_data(make_slice(dZ, N), data_place::device(0));
+  const auto handle_X = ctx.logical_data(make_slice(dX, N), data_place::device(0));
+  auto handle_Y       = ctx.logical_data(make_slice(dY, N), data_place::device(0));
+  auto handle_Z       = ctx.logical_data(make_slice(dZ, N), data_place::device(0));
 
   // Y = Y + alpha X
   ctx.task(handle_X.read(), handle_Y.rw())->*[&](cudaStream_t stream, auto sX, auto sY) {

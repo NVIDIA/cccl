@@ -250,7 +250,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
     using op_t = cuda::std::plus<>;
 
     // Binary reduction operator
-    auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto reduction_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     using accum_t = cuda::std::__accumulator_t<op_t, item_t, output_t>;
@@ -294,7 +294,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = *std::min_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = *std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test
     c2h::device_vector<output_t> out_result(num_segments);
@@ -309,7 +309,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = *std::max_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = *std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test
     c2h::device_vector<output_t> out_result(num_segments);
@@ -325,7 +325,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test
     using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;
@@ -365,7 +365,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
     auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
     void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-    auto test_argmax = [&](const auto& env) {
+    const auto test_argmax = [&](const auto& env) {
       size_t num_bytes = 0;
       error            = cub::DeviceReduce::ArgMax(
         static_cast<void*>(nullptr), num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
@@ -394,7 +394,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test
     using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;
@@ -434,7 +434,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
     auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
     void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-    auto test_argmin = [&](const auto& env) {
+    const auto test_argmin = [&](const auto& env) {
       size_t num_bytes = 0;
       error            = cub::DeviceReduce::ArgMin(
         static_cast<void*>(nullptr), num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
@@ -463,7 +463,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test using the deprecated interface
     using result_t = cub::KeyValuePair<int, unwrap_value_t<output_t>>;
@@ -481,7 +481,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
   {
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
+    const auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test using the deprecated interface
     using result_t = cub::KeyValuePair<int, unwrap_value_t<output_t>>;
@@ -502,7 +502,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
 
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = cuda::std::min_element(host_items.cbegin(), host_items.cend(), compare_op);
+    const auto expected_result = cuda::std::min_element(host_items.cbegin(), host_items.cend(), compare_op);
 
     // Run test
     using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;
@@ -525,7 +525,7 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
 
     // Prepare verification data
     const c2h::host_vector<item_t> host_items(in_items);
-    auto expected_result = cuda::std::max_element(host_items.cbegin(), host_items.cend(), compare_op);
+    const auto expected_result = cuda::std::max_element(host_items.cbegin(), host_items.cend(), compare_op);
 
     // Run test
     using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;

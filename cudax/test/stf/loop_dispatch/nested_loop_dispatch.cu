@@ -28,7 +28,7 @@ int main()
   };
 
   // A fake grid which should work regardless of the underlying machine
-  auto grid = exec_place::repeat(exec_place::current_device(), 8);
+  const auto grid = exec_place::repeat(exec_place::current_device(), 8);
 
   // Split the affinity into 4 parts
   loop_dispatch(ctx, grid, place_partition_scope::cuda_device, 0, 4, [&](size_t) {

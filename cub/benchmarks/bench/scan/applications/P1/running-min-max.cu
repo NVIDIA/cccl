@@ -83,8 +83,8 @@ struct scan_op
   template <typename T>
   min_max_t<T> __host__ __device__ operator()(min_max_t<T> v1, min_max_t<T> v2) const
   {
-    auto min_r = cuda::minimum{}(v1.minimum(), v2.minimum());
-    auto max_r = cuda::maximum{}(v1.maximum(), v2.maximum());
+    const auto min_r = cuda::minimum{}(v1.minimum(), v2.minimum());
+    const auto max_r = cuda::maximum{}(v1.maximum(), v2.maximum());
     return {min_r, max_r};
   }
 };
@@ -218,7 +218,7 @@ void benchmark_impl(nvbench::state& state, nvbench::type_list<T, OffsetT>)
 
   caching_allocator_t alloc;
   state.exec(nvbench::exec_tag::gpu | nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    auto env = cub_bench_env(
+    const auto env = cub_bench_env(
       alloc,
       launch
 #if !TUNE_BASE

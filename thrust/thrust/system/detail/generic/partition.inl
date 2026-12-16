@@ -87,7 +87,7 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> stable
   OutputIterator2 out_false,
   Predicate pred)
 {
-  auto not_pred = ::cuda::std::not_fn(pred);
+  const auto not_pred = ::cuda::std::not_fn(pred);
 
   // remove_copy_if the true partition to out_true
   OutputIterator1 end_of_true_partition = thrust::remove_copy_if(exec, first, last, out_true, not_pred);
@@ -113,7 +113,7 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> stable
   OutputIterator2 out_false,
   Predicate pred)
 {
-  auto not_pred = ::cuda::std::not_fn(pred);
+  const auto not_pred = ::cuda::std::not_fn(pred);
 
   // remove_copy_if the true partition to out_true
   OutputIterator1 end_of_true_partition = thrust::remove_copy_if(exec, first, last, stencil, out_true, not_pred);

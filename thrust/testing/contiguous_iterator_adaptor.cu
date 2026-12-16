@@ -144,8 +144,8 @@ TEST_CASE("contiguous iterator adaptor nested transform_iterator", "[iterators]"
   int input[]  = {1, 2, 3, 4};
   int staged[] = {10, 20, 30, 40};
 
-  auto inner = thrust::make_transform_iterator(input, plus_one{});
-  auto outer = thrust::make_transform_iterator(inner, plus_one{});
+  const auto inner = thrust::make_transform_iterator(input, plus_one{});
+  auto outer       = thrust::make_transform_iterator(inner, plus_one{});
   REQUIRE(cuda::__unwrap_iterator_adaptor(outer) == input);
   REQUIRE(*outer == 3);
 

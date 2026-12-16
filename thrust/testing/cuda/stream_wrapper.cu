@@ -55,7 +55,7 @@ void test_on_stream(ExecutionPolicy policy)
 
   Wrapper wrapper(s);
 
-  auto streampolicy = policy.on(wrapper);
+  const auto streampolicy = policy.on(wrapper);
 
   REQUIRE(thrust::reduce(streampolicy, v.begin(), v.end()) == 2);
 

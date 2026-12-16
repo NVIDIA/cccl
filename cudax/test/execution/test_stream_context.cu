@@ -189,7 +189,7 @@ void starts_on_with_stream_scheduler1()
   const cuda::device_ref _dev{0};
   const cudax::stream sctx{_dev};
   ex::thread_context tctx; // NOLINT(misc-const-correctness)
-  auto sch = sctx.get_scheduler();
+  const auto sch = sctx.get_scheduler();
 
   auto start = ex::starts_on(sch, ex::just() | ex::then([] __device__() noexcept -> int {
                                     return 42;
@@ -204,7 +204,7 @@ void starts_on_with_stream_scheduler2()
   const cuda::device_ref _dev{0};
   const cudax::stream sctx{_dev};
   ex::thread_context tctx;
-  auto sch = sctx.get_scheduler();
+  const auto sch = sctx.get_scheduler();
 
   auto start =
     ex::starts_on(sch, ex::just() | ex::then([] __device__() noexcept -> int {

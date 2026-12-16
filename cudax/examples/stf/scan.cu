@@ -66,7 +66,7 @@ void scan(Ctx& ctx, logical_data<slice<T>>& ld, data_place dp)
           };
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   stream_ctx ctx;
   // graph_ctx ctx;
@@ -91,7 +91,7 @@ int main(int argc, char** argv)
 
   const size_t BLOCK_SIZE = (N + NBLOCKS - 1) / NBLOCKS;
 
-  auto fixed_alloc = block_allocator<fixed_size_allocator>(ctx, BLOCK_SIZE * sizeof(double));
+  const auto fixed_alloc = block_allocator<fixed_size_allocator>(ctx, BLOCK_SIZE * sizeof(double));
   ctx.set_allocator(fixed_alloc);
 
   // dummy task to initialize the allocator XXX

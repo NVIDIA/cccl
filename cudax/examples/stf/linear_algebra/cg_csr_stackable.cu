@@ -48,7 +48,7 @@ struct csr_matrix
 };
 
 // Note that a and b might be the same logical data
-void DOT(context_t& ctx, vector_t& a, vector_t& b, scalar_t& res)
+void DOT(context_t& ctx, const vector_t& a, const vector_t& b, scalar_t& res)
 {
   ctx.parallel_for(a.shape(), a.read(), b.read(), res.reduce(reducer::sum<double>{})).set_symbol("DOT")->*
     [] __device__(size_t i, auto da, auto db, double& dres) {
@@ -56,7 +56,7 @@ void DOT(context_t& ctx, vector_t& a, vector_t& b, scalar_t& res)
     };
 };
 
-void SPMV(context_t& ctx, csr_matrix& a, vector_t& x, vector_t& y)
+void SPMV(context_t& ctx, const csr_matrix& a, const vector_t& x, vector_t& y)
 {
   ctx.parallel_for(y.shape(), a.val_handle.read(), a.col_handle.read(), a.row_handle.read(), x.read(), y.write())
       .set_symbol("SPMV")
@@ -119,7 +119,7 @@ void genTridiag(size_t* I, size_t* J, double* val, size_t N, size_t nz)
   I[N] = nz;
 }
 
-void cg_solver(context_t& ctx, csr_matrix& A, vector_t& X, vector_t& B)
+void cg_solver(context_t& ctx, csr_matrix& A, vector_t& X, const vector_t& B)
 {
   // Initial guess X = 1
   ctx.parallel_for(X.shape(), X.write()).set_symbol("init_guess")->*[] _CCCL_DEVICE(size_t i, auto dX) {
@@ -200,7 +200,7 @@ void cg_solver(context_t& ctx, csr_matrix& A, vector_t& X, vector_t& B)
 }
 #endif
 
-int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) // NOLINT(misc-const-correctness)
 {
 #if _CCCL_CTK_BELOW(12, 4)
   fprintf(stderr, "Waiving test: conditional nodes are only available since CUDA 12.4.\n");

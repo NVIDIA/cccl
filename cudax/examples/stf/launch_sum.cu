@@ -43,11 +43,11 @@ int main()
     ref_sum += X[ind];
   }
 
-  auto lX   = ctx.logical_data(X.data(), N);
-  auto lsum = ctx.logical_data(&sum, 1);
+  const auto lX = ctx.logical_data(X.data(), N);
+  auto lsum     = ctx.logical_data(&sum, 1);
 
-  auto number_devices = 1; //
-  auto where          = exec_place::repeat(exec_place::device(0), number_devices);
+  const auto number_devices = 1; //
+  const auto where          = exec_place::repeat(exec_place::device(0), number_devices);
 
   auto spec = par<16>(con<32>());
 

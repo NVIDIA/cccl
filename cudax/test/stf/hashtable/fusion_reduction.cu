@@ -98,7 +98,7 @@ int main()
   const hashtable refh(2048);
   auto h_handle = ctx.logical_data(refh);
 
-  auto fusion_op = std::make_shared<hashtable_fusion_t>();
+  const auto fusion_op = std::make_shared<hashtable_fusion_t>();
 
   for (size_t dev_id = 0; dev_id < 4; dev_id++)
   {

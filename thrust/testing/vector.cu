@@ -953,13 +953,13 @@ TEST_CASE("TestVectorDefaultInitCtor", "[vector]")
   // non-trivially-constructible type: check that initialization was performed
   {
     const thrust::host_vector<IntWithInit> hv(10, thrust::default_init);
-    for (auto e : hv)
+    for (const auto e : hv)
     {
       REQUIRE(e.value == 42);
     }
 
     const thrust::device_vector<IntWithInit> dv(10, thrust::default_init);
-    for (auto e : dv)
+    for (const auto e : dv)
     {
       REQUIRE(static_cast<IntWithInit>(e).value == 42);
     }
@@ -995,7 +995,7 @@ TEST_CASE("TestVectorDefaultInitResize", "[vector]")
   {
     thrust::host_vector<IntWithInit> hv(5);
     hv.resize(10, thrust::default_init);
-    for (auto e : hv)
+    for (const auto e : hv)
     {
       REQUIRE(e.value == 42);
     }
@@ -1003,7 +1003,7 @@ TEST_CASE("TestVectorDefaultInitResize", "[vector]")
   {
     thrust::device_vector<IntWithInit> dv(5, thrust::default_init);
     dv.resize(10, thrust::default_init);
-    for (auto e : dv)
+    for (const auto e : dv)
     {
       REQUIRE(static_cast<IntWithInit>(e).value == 42);
     }

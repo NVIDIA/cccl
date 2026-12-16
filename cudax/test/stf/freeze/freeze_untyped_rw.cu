@@ -49,8 +49,8 @@ int main()
     X[i] = X0(i);
   }
 
-  auto lX = ctx.logical_data(X).set_symbol("X");
-  auto lY = ctx.logical_data(lX.shape()).set_symbol("Y");
+  const auto lX = ctx.logical_data(X).set_symbol("X");
+  auto lY       = ctx.logical_data(lX.shape()).set_symbol("Y");
 
   for (int k = 0; k < 4; k++)
   {
@@ -59,7 +59,7 @@ int main()
 
     _CCCL_ASSERT(fx.get_access_mode() == access_mode::rw, "invalid access mode");
 
-    auto dX = fx.template get<slice<int>>(data_place::current_device(), stream);
+    const auto dX = fx.template get<slice<int>>(data_place::current_device(), stream);
     mult<<<8, 4, 0, stream>>>(dX, 4);
     fx.unfreeze(stream);
 

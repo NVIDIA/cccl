@@ -49,12 +49,12 @@ get_reference(c2h::device_vector<T> const& in, c2h::device_vector<FlagT> const& 
   c2h::host_vector<T> reference         = in;
   const c2h::host_vector<FlagT> h_flags = flags;
   // Zips flags and items
-  auto zipped_in_it = thrust::make_zip_iterator(h_flags.cbegin(), reference.cbegin());
+  const auto zipped_in_it = thrust::make_zip_iterator(h_flags.cbegin(), reference.cbegin());
 
   // Discards the flags part and only keeps the items
-  auto zipped_out_it = thrust::make_zip_iterator(thrust::make_discard_iterator(), reference.begin());
+  const auto zipped_out_it = thrust::make_zip_iterator(thrust::make_discard_iterator(), reference.begin());
 
-  auto end =
+  const auto end =
     std::copy_if(zipped_in_it, zipped_in_it + in.size(), zipped_out_it, predicate_op_wrapper_t<Pred>{if_predicate});
   reference.resize(cuda::std::distance(zipped_out_it, end));
   return reference;
@@ -252,7 +252,8 @@ CUB_TEST("DeviceSelect::FlaggedIf works with user provided memory and environmen
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_flagged_if = [&, num_selected](const auto& env) { // Avoid GCC-7 ICE when taking num_selected by reference
+  const auto test_flagged_if = [&, num_selected](const auto& env) { // Avoid GCC-7 ICE when taking num_selected by
+                                                                    // reference
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::FlaggedIf(
       static_cast<void*>(nullptr),
@@ -323,7 +324,8 @@ CUB_TEST("DeviceSelect::FlaggedIf works in place with user provided memory and e
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_flagged_if = [&, num_selected](const auto& env) { // Avoid GCC-7 ICE when taking num_selected by reference
+  const auto test_flagged_if = [&, num_selected](const auto& env) { // Avoid GCC-7 ICE when taking num_selected by
+                                                                    // reference
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::FlaggedIf(
       static_cast<void*>(nullptr),

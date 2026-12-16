@@ -45,11 +45,11 @@ CUB_RUNTIME_FUNCTION static cudaError_t dispatch_topk_pairs(
   NumOutItemsT k,
   cudaStream_t stream = nullptr)
 {
-  auto stream_env = cuda::stream_ref{stream};
-  auto requirements =
+  const auto stream_env = cuda::stream_ref{stream};
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
 
-  auto env = cuda::std::execution::env{stream_env, requirements};
+  const auto env = cuda::std::execution::env{stream_env, requirements};
 
   return cub::detail::dispatch_topk_hub<SelectDirection>(
     d_temp_storage, temp_storage_bytes, d_keys_in, d_keys_out, d_values_in, d_values_out, num_items, k, env);
@@ -205,8 +205,9 @@ CUB_TEST("DeviceTopK::MaxPairs: Works with iterators", "[pairs][topk][device]", 
   const num_items_t k         = GENERATE_COPY(take(3, random(min_k, num_items)));
 
   // Prepare input and output
-  auto keys_in   = cuda::make_transform_iterator(cuda::make_counting_iterator(num_items_t{}), inc_t<key_t>{num_items});
-  auto values_in = cuda::make_counting_iterator(value_t{});
+  const auto keys_in =
+    cuda::make_transform_iterator(cuda::make_counting_iterator(num_items_t{}), inc_t<key_t>{num_items});
+  const auto values_in = cuda::make_counting_iterator(value_t{});
   c2h::device_vector<key_t> keys_out(k, key_t{42});
   c2h::device_vector<value_t> values_out(k, value_t{42});
 
@@ -249,8 +250,9 @@ CUB_TEST("DeviceTopK::MaxPairs: Test for large num_items", "[pairs][topk][device
   const num_items_t k         = GENERATE_COPY(take(3, random(min_k, (cuda::std::min) (num_items, max_k))));
 
   // Prepare input and output
-  auto keys_in   = cuda::make_transform_iterator(cuda::make_counting_iterator(num_items_t{}), inc_t<key_t>{num_items});
-  auto values_in = cuda::make_counting_iterator(value_t{});
+  const auto keys_in =
+    cuda::make_transform_iterator(cuda::make_counting_iterator(num_items_t{}), inc_t<key_t>{num_items});
+  const auto values_in = cuda::make_counting_iterator(value_t{});
   c2h::device_vector<key_t> keys_out(k, static_cast<key_t>(42));
   c2h::device_vector<value_t> values_out(k, static_cast<value_t>(42));
 
@@ -264,9 +266,9 @@ CUB_TEST("DeviceTopK::MaxPairs: Test for large num_items", "[pairs][topk][device
     k);
 
   // Verify results
-  auto keys_expected_it   = cuda::std::make_reverse_iterator(keys_in + num_items);
-  auto values_expected_it = cuda::std::make_reverse_iterator(values_in + num_items);
-  const bool res          = check_results(
+  const auto keys_expected_it   = cuda::std::make_reverse_iterator(keys_in + num_items);
+  const auto values_expected_it = cuda::std::make_reverse_iterator(values_in + num_items);
+  const bool res                = check_results(
     keys_expected_it, values_expected_it, keys_out, values_out, num_items, static_cast<num_items_t>(k), comparator_t{});
   REQUIRE(res == true);
 }
@@ -295,9 +297,9 @@ CUB_TEST(
   gen_topk_custom_keys(C2H_SEED(3), keys_in);
   c2h::gen(C2H_SEED(5), values_in);
 
-  auto requirements =
+  const auto requirements =
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, cuda::execution::output_ordering::unsorted);
-  auto env = cuda::std::execution::env{cuda::stream_ref{cudaStream_t{}}, requirements};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{cudaStream_t{}}, requirements};
 
   size_t temp_storage_bytes = 0;
   if constexpr (direction == cub::detail::topk::select::max)

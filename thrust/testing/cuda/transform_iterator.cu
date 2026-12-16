@@ -8,7 +8,7 @@
 // see also: https://github.com/NVIDIA/cccl/issues/3541
 void test_transform_with_lambda()
 {
-  auto l = [] __host__ __device__(int v) {
+  const auto l = [] __host__ __device__(int v) {
     return v < 4;
   };
   thrust::host_vector<int> A{1, 2, 3, 4, 5, 6, 7};

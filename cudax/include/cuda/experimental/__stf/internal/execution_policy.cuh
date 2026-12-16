@@ -121,7 +121,7 @@ _CCCL_HOST_API inline hw_scope operator~(const hw_scope& s)
 {
   assert(::cuda::experimental::stf::as_underlying(s) <= ::cuda::experimental::stf::as_underlying(hw_scope::all));
   // Keep the bits beyond `all` zero at all times, and
-  auto x = ~::cuda::experimental::stf::as_underlying(s) & ::cuda::experimental::stf::as_underlying(hw_scope::all);
+  const auto x = ~::cuda::experimental::stf::as_underlying(s) & ::cuda::experimental::stf::as_underlying(hw_scope::all);
   return hw_scope(x);
 }
 
@@ -501,7 +501,7 @@ _CCCL_HOST_API constexpr auto con(const P&... p)
 // clang-format off
 UNITTEST("par") {
     {
-        auto x = ::cuda::experimental::stf::par();
+        auto x = ::cuda::experimental::stf::par(); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0)>>);
         static_assert(x.depth() == 1);
         static_assert(!thread_hierarchy_spec<false, size_t(0)>::template is_synchronizable<0>);
@@ -510,14 +510,14 @@ UNITTEST("par") {
     }
 
     {
-        auto x = ::cuda::experimental::stf::par<1024>();
+        auto x = ::cuda::experimental::stf::par<1024>(); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(1024)>>);
         static_assert(x.depth() == 1);
         ::std::ignore = x;
     }
 
     {
-        auto x = ::cuda::experimental::stf::par(1024);
+        auto x = ::cuda::experimental::stf::par(1024); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0)>>);
         static_assert(x.depth() == 1);
         ::std::ignore = x;
@@ -525,7 +525,7 @@ UNITTEST("par") {
     }
 
     {
-        auto x = ::cuda::experimental::stf::par(::cuda::experimental::stf::par());
+        auto x = ::cuda::experimental::stf::par(::cuda::experimental::stf::par()); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0), false, size_t(0)>>);
         static_assert(x.depth() == 2);
         static_assert(!thread_hierarchy_spec<false, size_t(0), false, size_t(0)>::template is_synchronizable<0>);
@@ -534,6 +534,7 @@ UNITTEST("par") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::par<1024>(::cuda::experimental::stf::par());
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(1024), false, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -542,6 +543,7 @@ UNITTEST("par") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::par(::cuda::experimental::stf::par(), 512);
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0), false, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -550,6 +552,7 @@ UNITTEST("par") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::par(::cuda::experimental::stf::par(), mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0), false, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -557,6 +560,7 @@ UNITTEST("par") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::par<256>(::cuda::experimental::stf::par(), mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(256), false, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -564,6 +568,7 @@ UNITTEST("par") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<256>(), 1024, mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<false, size_t(0), false, size_t(256)>>);
         static_assert(x.depth() == 2);
@@ -576,7 +581,7 @@ UNITTEST("par") {
 
 UNITTEST("con") {
     {
-        auto x = ::cuda::experimental::stf::con();
+        auto x = ::cuda::experimental::stf::con(); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0)>>);
         static_assert(x.depth() == 1);
         static_assert(thread_hierarchy_spec<true, size_t(0)>::template is_synchronizable<0>);
@@ -584,14 +589,14 @@ UNITTEST("con") {
     }
 
     {
-        auto x = ::cuda::experimental::stf::con<1024>();
+        auto x = ::cuda::experimental::stf::con<1024>(); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(1024)>>);
         static_assert(x.depth() == 1);
         ::std::ignore = x;
     }
 
     {
-        auto x = ::cuda::experimental::stf::con(1024);
+        auto x = ::cuda::experimental::stf::con(1024); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0)>>);
         static_assert(x.depth() == 1);
         ::std::ignore = x;
@@ -599,13 +604,14 @@ UNITTEST("con") {
     }
 
     {
-        auto x = ::cuda::experimental::stf::con(::cuda::experimental::stf::con());
+        auto x = ::cuda::experimental::stf::con(::cuda::experimental::stf::con()); // NOLINT(misc-const-correctness)
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0), true, size_t(0)>>);
         static_assert(x.depth() == 2);
         ::std::ignore = x;
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::con<1024>(::cuda::experimental::stf::con());
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(1024), true, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -614,6 +620,7 @@ UNITTEST("con") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::con(::cuda::experimental::stf::con(), 512);
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0), true, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -622,6 +629,7 @@ UNITTEST("con") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::con(::cuda::experimental::stf::con(), mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0), true, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -629,6 +637,7 @@ UNITTEST("con") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::con<256>(::cuda::experimental::stf::con(), mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(256), true, size_t(0)>>);
         static_assert(x.depth() == 2);
@@ -636,6 +645,7 @@ UNITTEST("con") {
     }
 
     {
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto x = ::cuda::experimental::stf::con(::cuda::experimental::stf::con<256>(), 1024, mem(512));
         static_assert(::cuda::std::is_same_v<decltype(x), thread_hierarchy_spec<true, size_t(0), true, size_t(256)>>);
         static_assert(x.depth() == 2);
@@ -673,7 +683,7 @@ UNITTEST("thread hierarchy spec equality")
 
 UNITTEST("spec with scope")
 {
-  auto spec = ::cuda::experimental::stf::par(
+  const auto spec = ::cuda::experimental::stf::par(
     hw_scope::device | hw_scope::block, ::cuda::experimental::stf::par<128>(hw_scope::thread));
 
   EXPECT(spec.get_scope(0) == (hw_scope::device | hw_scope::block));
@@ -682,7 +692,7 @@ UNITTEST("spec with scope")
 
 UNITTEST("spec with scope and implicit scopes")
 {
-  auto spec = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<128>(hw_scope::thread));
+  const auto spec = ::cuda::experimental::stf::par(::cuda::experimental::stf::par<128>(hw_scope::thread));
 
   EXPECT(spec.get_scope(1) == hw_scope::thread);
 
@@ -717,7 +727,7 @@ UNITTEST("thread hierarchy spec equality")
 
 UNITTEST("spec with scope")
 {
-  auto spec = ::cuda::experimental::stf::par(
+  const auto spec = ::cuda::experimental::stf::par(
     hw_scope::device | hw_scope::block, ::cuda::experimental::stf::par<128>(hw_scope::thread));
 
   EXPECT(spec.get_scope(0) == (hw_scope::device | hw_scope::block));

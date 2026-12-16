@@ -390,8 +390,8 @@ c2h::host_vector<KeyT> segmented_radix_sort_reference(
   const c2h::host_vector<OffsetT> h_offsets_begin(d_offsets_begin);
   const c2h::host_vector<OffsetT> h_offsets_end(d_offsets_end);
   const std::size_t num_segments = h_offsets_begin.size();
-  auto h_seg_begin_it            = h_offsets_begin.cbegin();
-  auto h_seg_end_it              = h_offsets_end.cbegin();
+  const auto h_seg_begin_it      = h_offsets_begin.cbegin();
+  const auto h_seg_end_it        = h_offsets_end.cbegin();
   return segmented_radix_sort_reference(
     d_keys, is_descending, num_segments, h_seg_begin_it, h_seg_end_it, begin_bit, end_bit);
 }
@@ -407,8 +407,8 @@ std::pair<c2h::host_vector<KeyT>, c2h::host_vector<ValueT>> segmented_radix_sort
 {
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
   const std::size_t num_segments = h_offsets.size() - 1;
-  auto h_seg_begin_it            = h_offsets.cbegin();
-  auto h_seg_end_it              = h_offsets.cbegin() + 1;
+  const auto h_seg_begin_it      = h_offsets.cbegin();
+  const auto h_seg_end_it        = h_offsets.cbegin() + 1;
   return segmented_radix_sort_reference(
     d_keys, d_values, is_descending, num_segments, h_seg_begin_it, h_seg_end_it, begin_bit, end_bit);
 }
@@ -426,8 +426,8 @@ std::pair<c2h::host_vector<KeyT>, c2h::host_vector<ValueT>> segmented_radix_sort
   const c2h::host_vector<OffsetT> h_offsets_begin(d_offsets_begin);
   const c2h::host_vector<OffsetT> h_offsets_end(d_offsets_end);
   const std::size_t num_segments = h_offsets_begin.size();
-  auto h_seg_begin_it            = h_offsets_begin.cbegin();
-  auto h_seg_end_it              = h_offsets_end.cbegin();
+  const auto h_seg_begin_it      = h_offsets_begin.cbegin();
+  const auto h_seg_end_it        = h_offsets_end.cbegin();
   return segmented_radix_sort_reference(
     d_keys, d_values, is_descending, num_segments, h_seg_begin_it, h_seg_end_it, begin_bit, end_bit);
 }

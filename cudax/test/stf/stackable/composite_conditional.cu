@@ -76,7 +76,7 @@ int main()
   // Fixed-count form on the same composite field (also exercises reuse of
   // the cached localized_array imported into the parent by the first pop)
   {
-    auto rg = ctx.repeat_graph_scope(iters);
+    const auto rg = ctx.repeat_graph_scope(iters);
     ctx.parallel_for(part, grid, l.shape(), l.rw(dp)).set_symbol("body2")->*
       [] __device__(size_t i, size_t k, size_t v, auto s) {
         s(i, k, v) += 1.0;

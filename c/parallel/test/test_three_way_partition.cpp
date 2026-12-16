@@ -178,13 +178,13 @@ std_partition(FirstPartSelectionOp first_selector, SecondPartSelectionOp second_
 
   std::vector<T> intermediate_result(num_items);
 
-  auto intermediate_iterators =
+  const auto intermediate_iterators =
     std::partition_copy(in.begin(), in.end(), result.first_part.begin(), intermediate_result.begin(), first_selector);
 
   result.num_items_in_first_part =
     static_cast<int>(std::distance(result.first_part.begin(), intermediate_iterators.first));
 
-  auto final_iterators = std::partition_copy(
+  const auto final_iterators = std::partition_copy(
     intermediate_result.begin(),
     intermediate_result.begin() + (num_items - result.num_items_in_first_part),
     result.second_part.begin(),

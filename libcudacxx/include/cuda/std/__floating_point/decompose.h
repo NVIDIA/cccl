@@ -70,7 +70,8 @@ template <__fp_format _Fmt>
 __fp_set_exp_biased(__fp_storage_t<_Fmt> __v, int __exp) noexcept
 {
   using _Storage = __fp_storage_t<_Fmt>;
-  auto __result  = static_cast<_Storage>(
+  // NOLINTNEXTLINE(misc-const-correctness)
+  auto __result = static_cast<_Storage>(
     (__v & __fp_inv_exp_mask_v<_Fmt>)
     | ((static_cast<_Storage>(__exp) << __fp_mant_nbits_v<_Fmt>) &__fp_exp_mask_v<_Fmt>) );
 

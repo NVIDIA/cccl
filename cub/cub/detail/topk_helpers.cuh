@@ -307,7 +307,7 @@ struct identify_candidates_op_t<T, SelectDirection, BitsPerPass, DecomposerT, No
       const int start_bit = _CUB::detail::topk::calc_start_bit<BitsPerPass>(total_bits, prefix_pass);
       const int num_bits  = _CUB::detail::topk::calc_start_bit<BitsPerPass>(total_bits, prefix_pass - 1)
                           - _CUB::detail::topk::calc_start_bit<BitsPerPass>(total_bits, prefix_pass);
-      auto extractor =
+      const auto extractor =
         radix_traits_t::template digit_extractor<ShiftDigitExtractor<T>>(start_bit, num_bits, decomposer);
       key_prefix.shift_or(BitsPerPass, static_cast<unsigned int>(extractor.Digit(ordered)));
     }

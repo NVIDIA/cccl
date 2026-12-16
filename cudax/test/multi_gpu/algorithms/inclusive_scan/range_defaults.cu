@@ -84,8 +84,8 @@ MULTI_GPU_TEST("inclusive_scan, range overloads default values", )
     }
   };
 
-  auto input_iters = in | cuda::std::views::transform(cuda::std::ranges::begin);
-  auto input_sizes = in | cuda::std::views::transform(cuda::std::ranges::size);
+  const auto input_iters = in | cuda::std::views::transform(cuda::std::ranges::begin);
+  const auto input_sizes = in | cuda::std::views::transform(cuda::std::ranges::size);
 
   SECTION("Default init, op, ident (all)")
   {

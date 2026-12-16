@@ -13,7 +13,7 @@
 
 TEST_CASE("discard_iterator", "[iterators]")
 {
-  auto discard = cuda::discard_iterator{};
+  const auto discard = cuda::discard_iterator{};
   { // device system
     thrust::device_vector<int> vec{1, 2, 3, 4};
     thrust::copy(vec.begin(), vec.end(), discard);
@@ -247,7 +247,7 @@ TEST_CASE("transform_input_output_iterator", "[iterators]")
 {
   { // device system
     thrust::device_vector<int> vec{-1, -1, -1, -1, -1};
-    auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
+    const auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
     thrust::copy(cuda::counting_iterator{3}, cuda::counting_iterator{8}, iter);
 
     // Ensure we did write the right output, sequence starts at 3 + 1 == 4
@@ -260,7 +260,7 @@ TEST_CASE("transform_input_output_iterator", "[iterators]")
 
   { // host system
     thrust::host_vector<int> vec{-1, -1, -1, -1, -1};
-    auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
+    const auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
     thrust::copy(cuda::counting_iterator{3}, cuda::counting_iterator{8}, iter);
 
     // Ensure we did write the right output, sequence starts at 3 + 1 == 4
@@ -273,7 +273,7 @@ TEST_CASE("transform_input_output_iterator", "[iterators]")
 
   { // plain std::vector
     std::vector<int> vec{-1, -1, -1, -1, -1};
-    auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
+    const auto iter = cuda::transform_input_output_iterator(vec.begin(), plus_one{}, plus_one{});
     thrust::copy(cuda::counting_iterator{3}, cuda::counting_iterator{8}, iter);
 
     // Ensure we did write the right output, sequence starts at 3 + 1 == 4
@@ -350,7 +350,8 @@ TEST_CASE("zip_iterator", "[iterators]")
   const cuda::zip_function<cuda::std::plus<void>> fun{};
   { // device system
     thrust::device_vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
+    const auto iter =
+      cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
     thrust::copy(iter, iter + 4, vec.begin());
     thrust::device_vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));
@@ -358,7 +359,8 @@ TEST_CASE("zip_iterator", "[iterators]")
 
   { // host system
     thrust::host_vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
+    const auto iter =
+      cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
     thrust::copy(iter, iter + 4, vec.begin());
     thrust::host_vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));
@@ -366,7 +368,8 @@ TEST_CASE("zip_iterator", "[iterators]")
 
   { // plain std::vector
     std::vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
+    const auto iter =
+      cuda::make_transform_iterator(cuda::make_zip_iterator(vec.begin(), cuda::counting_iterator{4}), fun);
     thrust::copy(iter, iter + 4, vec.begin());
     std::vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));
@@ -377,7 +380,8 @@ TEST_CASE("zip_transform_iterator", "[iterators]")
 {
   { // device system
     thrust::device_vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
+    const auto iter =
+      cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
     thrust::copy(iter, iter + 4, vec.begin());
     thrust::device_vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));
@@ -385,7 +389,8 @@ TEST_CASE("zip_transform_iterator", "[iterators]")
 
   { // host system
     thrust::host_vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
+    const auto iter =
+      cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
     thrust::copy(iter, iter + 4, vec.begin());
     thrust::host_vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));
@@ -393,7 +398,8 @@ TEST_CASE("zip_transform_iterator", "[iterators]")
 
   { // plain std::vector
     std::vector<int> vec{-1, -1, -1, -1};
-    auto iter = cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
+    const auto iter =
+      cuda::make_zip_transform_iterator(cuda::std::plus<void>{}, vec.begin(), cuda::counting_iterator{4});
     thrust::copy(iter, iter + 4, vec.begin());
     std::vector<int> expected{3, 4, 5, 6};
     CHECK(thrust::equal(vec.begin(), vec.end(), expected.begin()));

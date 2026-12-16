@@ -284,7 +284,7 @@ UNITTEST("Weak handle")
   };
   const handle<test> h(42);
   EXPECT(h->a == 42);
-  auto w = h.weak();
+  const auto w = h.weak();
   handle<test>::if_valid(w, [](handle<test> x) {
     x->a++;
   });

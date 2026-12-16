@@ -198,7 +198,8 @@ C2H_TEST("reduce/this_thread Integral Type Tests", "[reduce][this_thread]", inte
   const cuda::stream stream{cuda::devices[0]};
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
-    auto reference_result = cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
+    const auto reference_result =
+      cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
     run_reduce_kernel(stream, num_items, d_in, d_out, reduce_op);
     verify_results(reference_result, c2h::host_vector<value_t>(d_out)[0]);
   }
@@ -218,7 +219,8 @@ C2H_TEST("reduce/this_thread Floating-Point Type Tests", "[reduce][this_thread]"
   const cuda::stream stream{cuda::devices[0]};
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
-    auto reference_result = cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
+    const auto reference_result =
+      cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
     run_reduce_kernel(stream, num_items, d_in, d_out, reduce_op);
     verify_results(reference_result, c2h::host_vector<value_t>(d_out)[0]);
   }
@@ -238,7 +240,8 @@ C2H_TEST("reduce/this_thread Broadcasted", "[reduce][this_thread]", integral_typ
   const cuda::stream stream{cuda::devices[0]};
   for (int num_items = 1; num_items <= max_size; ++num_items)
   {
-    auto reference_result = cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
+    const auto reference_result =
+      cuda::std::accumulate(h_in.begin(), h_in.begin() + num_items, operator_identity, reduce_op);
     run_reduce_kernel(stream, num_items, d_in, d_out, reduce_op, cuda::std::true_type{});
     verify_results(reference_result, c2h::host_vector<value_t>(d_out)[0]);
   }

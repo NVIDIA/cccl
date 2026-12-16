@@ -75,7 +75,7 @@ int main()
 
   // print results
   std::cout << "[ ";
-  for (auto& e : host_data)
+  for (const auto& e : host_data)
   {
     std::cout << e << " ";
   }

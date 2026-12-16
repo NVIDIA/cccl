@@ -208,7 +208,7 @@ CUB_TEST("DeviceSelect::If works with user provided memory and environment", "[d
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_select_if = [&](const auto& env) {
+  const auto test_select_if = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::If(
       static_cast<void*>(nullptr), num_bytes, in.begin(), out.begin(), d_first_num_selected_out, num_items, le, env);
@@ -259,7 +259,7 @@ CUB_TEST("DeviceSelect::If works in place with user provided memory and environm
   auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
   void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
 
-  auto test_select_if = [&](const auto& env) {
+  const auto test_select_if = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceSelect::If(
       static_cast<void*>(nullptr), num_bytes, in.begin(), d_first_num_selected_out, num_items, le, env);
@@ -419,7 +419,7 @@ try
     take(2, random(max_partition_size - offset_t{1000000}, max_partition_size + offset_t{1000000})));
 
   // Input
-  auto in = cuda::counting_iterator(static_cast<type>(0));
+  const auto in = cuda::counting_iterator(static_cast<type>(0));
 
   // Needs to be device accessible
   c2h::device_vector<offset_t> num_selected_out(1, 0);
@@ -434,7 +434,8 @@ try
 
   // Ensure that we created the correct output
   REQUIRE(num_selected_out[0] == expected_num_copied);
-  auto expected_out_it = cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
+  const auto expected_out_it =
+    cuda::transform_iterator(in, multiply_n<offset_t>{static_cast<offset_t>(match_every_nth)});
   const bool all_results_correct = thrust::equal(out.cbegin(), out.cend(), expected_out_it);
   REQUIRE(all_results_correct == true);
 }
@@ -470,7 +471,8 @@ try
   // Prepare input iterator: it[i] = (i%mod)+(i/div)
   static constexpr offset_t mod = 200;
   static constexpr offset_t div = 1000000000;
-  auto in = cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), modx_and_add_divy<offset_t, type>{mod, div});
+  const auto in =
+    cuda::transform_iterator(cuda::counting_iterator(offset_t{0}), modx_and_add_divy<offset_t, type>{mod, div});
 
   // Prepare output
   c2h::device_vector<type> out(num_items);
@@ -506,7 +508,7 @@ CUB_TEST("DeviceSelect::If works with iterators", "[device][select_if]", CUB_SMA
   // host
   c2h::device_vector<int> num_selected_out(2);
   select_if(in.begin(), out.begin(), num_selected_out.begin(), num_items, _1 < 1000); // [0;999]
-  auto output_end = thrust::offset_iterator{out.begin(), num_selected_out.begin()};
+  const auto output_end = thrust::offset_iterator{out.begin(), num_selected_out.begin()};
   select_if(in.begin(), output_end, num_selected_out.begin() + 1, num_items, _1 >= 9000); // [9000;9999]
 
   c2h::device_vector<type> expected(2000);

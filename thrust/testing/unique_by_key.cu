@@ -419,8 +419,9 @@ struct TestUniqueCopyByKeyLargeInput
     const thrust::host_vector<type> reference_keys{static_cast<type>(0), static_cast<type>(1), static_cast<type>(0)};
     const thrust::host_vector<index_type> reference_values{0, 4300000000ULL, 4300000001ULL};
 
-    auto keys_in   = thrust::make_transform_iterator(thrust::make_counting_iterator(0ULL), index_to_value_t<type>{});
-    auto values_in = thrust::make_counting_iterator(0ULL);
+    const auto keys_in =
+      thrust::make_transform_iterator(thrust::make_counting_iterator(0ULL), index_to_value_t<type>{});
+    const auto values_in = thrust::make_counting_iterator(0ULL);
     thrust::device_vector<type> keys_out(reference_keys.size());
     thrust::device_vector<index_type> values_out(reference_values.size());
 
@@ -447,12 +448,12 @@ struct TestUniqueCopyByKeyLargeOutCount
   {
     constexpr std::size_t num_items = 4400000000ULL;
 
-    auto keys_in   = thrust::make_counting_iterator(0ULL);
-    auto values_in = thrust::make_counting_iterator(0ULL);
+    const auto keys_in   = thrust::make_counting_iterator(0ULL);
+    const auto values_in = thrust::make_counting_iterator(0ULL);
 
     // Run test
-    auto keys_out   = thrust::make_discard_iterator();
-    auto values_out = thrust::make_discard_iterator();
+    const auto keys_out   = thrust::make_discard_iterator();
+    const auto values_out = thrust::make_discard_iterator();
     const auto selected_aut_end =
       thrust::unique_by_key_copy(thrust::device, keys_in, keys_in + num_items, values_in, keys_out, values_out);
 

@@ -291,7 +291,7 @@ try
     const segmented_verification_helper<key_t> verification_helper{max_histo_size};
     verification_helper.prepare_input_data(in_keys);
 
-    auto offsets = cuda::transform_iterator(
+    const auto offsets = cuda::transform_iterator(
       cuda::counting_iterator(std::size_t{0}),
       segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
 

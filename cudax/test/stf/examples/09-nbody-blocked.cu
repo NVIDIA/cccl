@@ -124,7 +124,7 @@ void load_input_file(std::string filename, std::vector<body>& particles)
   fprintf(stderr, "Loaded %zu bodies from %s...\n", ind, filename.c_str());
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   constexpr double kSofteningSquared = 1e-9;
   //    constexpr double kG = 6.67259e-11;
@@ -186,10 +186,10 @@ int main(int argc, char** argv)
   {
     const size_t first = i * BLOCK_SIZE;
     const size_t last  = std::min((i + 1) * BLOCK_SIZE, BODY_CNT);
-    auto p_i           = ctx.logical_data(make_slice(&particles[first], last - first));
+    const auto p_i     = ctx.logical_data(make_slice(&particles[first], last - first));
     parts.push_back(p_i);
 
-    auto acc_p_i = ctx.logical_data(shape_of<slice<double, 2>>(last - first, 3));
+    const auto acc_p_i = ctx.logical_data(shape_of<slice<double, 2>>(last - first, 3));
     acc_parts.push_back(acc_p_i);
   }
 

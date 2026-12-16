@@ -285,7 +285,7 @@ C2H_TEST("HyperLogLog Spark parity deterministic", "[hyperloglog]")
   REQUIRE(estimator_type::sketch_bytes(sd) == expected_sketch_bytes);
   REQUIRE(estimator_type::sketch_bytes(sd) == estimator_type::sketch_bytes(sb));
 
-  auto items_begin = cuda::transform_iterator(cuda::counting_iterator<std::size_t>{0}, scaled_index{repeats});
+  const auto items_begin = cuda::transform_iterator(cuda::counting_iterator<std::size_t>{0}, scaled_index{repeats});
 
   const ::cuda::stream stream{::cuda::device_ref{0}};
   auto mr = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
@@ -423,7 +423,7 @@ C2H_TEST("Hyperloglog estimate works with pinned memory pool", "[hyperloglog]")
   estimator_type estimator{stream, mr, sketch_size_kb};
   estimator.add(stream, items.begin(), items.end());
 
-  auto host_mr        = ::cuda::pinned_default_memory_pool();
+  const auto host_mr  = ::cuda::pinned_default_memory_pool();
   const auto estimate = estimator.estimate(stream, host_mr);
 
   const double relative_error = std::abs((static_cast<double>(estimate) / static_cast<double>(num_items)) - 1.0);

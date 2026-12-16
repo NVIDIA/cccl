@@ -371,7 +371,7 @@ cuda_status_traits_base<T>::to_exception(const T status, const ::cuda::std::sour
 //! [cuda_exception]
 UNITTEST("cuda_exception")
 {
-  auto e = cuda_exception(CUDA_SUCCESS);
+  const auto e = cuda_exception(CUDA_SUCCESS);
   EXPECT(e.what()[0] == 0);
 #  if __has_include(<cusolverDn.h>)
   auto e1 = cuda_exception(CUSOLVER_STATUS_ZERO_PIVOT);

@@ -31,7 +31,7 @@ CUB_TEST("cub::detail::DeviceSetOps::SetDifference accepts an environment", "[se
 
   const cuda::stream stream{cuda::devices[0]};
 
-  auto error = cub::detail::DeviceSetOps::SetDifference(
+  const auto error = cub::detail::DeviceSetOps::SetDifference(
     keys1.begin(),
     keys1.size(),
     keys2.begin(),
@@ -65,7 +65,7 @@ CUB_TEST("cub::detail::DeviceSetOps::SetUnion accepts an environment", "[set_ops
 
   const cuda::stream stream{cuda::devices[0]};
 
-  auto error = cub::detail::DeviceSetOps::SetUnion(
+  const auto error = cub::detail::DeviceSetOps::SetUnion(
     keys1.begin(),
     keys1.size(),
     keys2.begin(),
@@ -99,7 +99,7 @@ CUB_TEST("cub::detail::DeviceSetOps::SetIntersection accepts an environment", "[
 
   const cuda::stream stream{cuda::devices[0]};
 
-  auto error = cub::detail::DeviceSetOps::SetIntersection(
+  const auto error = cub::detail::DeviceSetOps::SetIntersection(
     keys1.begin(),
     keys1.size(),
     keys2.begin(),
@@ -133,7 +133,7 @@ CUB_TEST("cub::detail::DeviceSetOps::SetSymmetricDifference accepts an environme
 
   const cuda::stream stream{cuda::devices[0]};
 
-  auto error = cub::detail::DeviceSetOps::SetSymmetricDifference(
+  const auto error = cub::detail::DeviceSetOps::SetSymmetricDifference(
     keys1.begin(),
     keys1.size(),
     keys2.begin(),

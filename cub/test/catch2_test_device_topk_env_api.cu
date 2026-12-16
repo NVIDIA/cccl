@@ -52,7 +52,7 @@ CUB_TEST("cub::DeviceTopK::MaxKeys env-alloc accepts stream_ref", "[topk][env]",
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
@@ -83,13 +83,13 @@ CUB_TEST("cub::DeviceTopK::MinKeys env-alloc accepts stream_ref", "[topk][env]",
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MinKeys(d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, env);
+  const auto error = cub::DeviceTopK::MinKeys(d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, env);
   if (error != cudaSuccess)
   {
     std::cerr << "cub::DeviceTopK::MinKeys failed with status: " << error << '\n';
@@ -115,13 +115,13 @@ CUB_TEST("cub::DeviceTopK::MaxPairs env-alloc accepts stream_ref", "[topk][env]"
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MaxPairs(
+  const auto error = cub::DeviceTopK::MaxPairs(
     d_keys_in.begin(),
     d_keys_out.begin(),
     d_values_in.begin(),
@@ -154,13 +154,13 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc accepts stream_ref", "[topk][env]"
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MinPairs(
+  const auto error = cub::DeviceTopK::MinPairs(
     d_keys_in.begin(),
     d_keys_out.begin(),
     d_values_in.begin(),
@@ -203,13 +203,13 @@ CUB_TEST("cub::DeviceTopK::MaxKeys env-alloc with decomposer accepts stream_ref"
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MaxKeys(
+  const auto error = cub::DeviceTopK::MaxKeys(
     d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, topk_custom_decomposer_t{}, env);
   if (error != cudaSuccess)
   {
@@ -250,13 +250,13 @@ CUB_TEST("cub::DeviceTopK::MinKeys env-alloc with decomposer accepts stream_ref"
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MinKeys(
+  const auto error = cub::DeviceTopK::MinKeys(
     d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, topk_custom_decomposer_t{}, env);
   if (error != cudaSuccess)
   {
@@ -299,13 +299,13 @@ CUB_TEST("cub::DeviceTopK::MaxPairs env-alloc with decomposer accepts stream_ref
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MaxPairs(
+  const auto error = cub::DeviceTopK::MaxPairs(
     d_keys_in.begin(),
     d_keys_out.begin(),
     d_values_in.begin(),
@@ -361,7 +361,7 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc with decomposer accepts stream_ref
     stream_ref,
   };
 
-  auto error = cub::DeviceTopK::MinPairs(
+  const auto error = cub::DeviceTopK::MinPairs(
     d_keys_in.begin(),
     d_keys_out.begin(),
     d_values_in.begin(),

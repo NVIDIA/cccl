@@ -30,7 +30,7 @@ int word_count(const thrust::device_vector<char>& input)
   }
 
   // determines whether the right character begins a new word
-  auto is_word_start = [] __host__ __device__(const char& left, const char& right) {
+  const auto is_word_start = [] __host__ __device__(const char& left, const char& right) {
     return is_alpha(right) && !is_alpha(left);
   };
 

@@ -269,8 +269,8 @@ static void assert_inits_are_parallel(cudaGraph_t graph)
   int combiner_idx = -1;
   for (int i = 0; i < 3; ++i)
   {
-    auto deps = transitive_dependencies(fork_join_kernels[i]);
-    int hits  = 0;
+    const auto deps = transitive_dependencies(fork_join_kernels[i]);
+    int hits        = 0;
     for (int j = 0; j < 3; ++j)
     {
       if (j != i && deps.count(fork_join_kernels[j]) > 0)
@@ -298,8 +298,8 @@ static void assert_inits_are_parallel(cudaGraph_t graph)
   }
   EXPECT(inits.size() == 2);
 
-  auto deps_a = transitive_dependencies(inits[0]);
-  auto deps_b = transitive_dependencies(inits[1]);
+  const auto deps_a = transitive_dependencies(inits[0]);
+  const auto deps_b = transitive_dependencies(inits[1]);
 
   EXPECT(deps_a.count(inits[1]) == 0,
          "init branch A transitively depends on init branch B -- STF serialized the fork-join");

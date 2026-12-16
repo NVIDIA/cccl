@@ -1559,9 +1559,9 @@ private:
     {
       _CCCL_ASSERT(pos < k && seg_idx < layout.segment_size,
                    "value write must land in the top-k output and read inside the segment");
-      auto block_vals_in  = d_value_segments_it[segment_id];
-      auto block_vals_out = d_value_segments_out_it[segment_id];
-      block_vals_out[pos] = block_vals_in[static_cast<segment_size_val_t>(seg_idx)];
+      const auto block_vals_in = d_value_segments_it[segment_id];
+      auto block_vals_out      = d_value_segments_out_it[segment_id];
+      block_vals_out[pos]      = block_vals_in[static_cast<segment_size_val_t>(seg_idx)];
     }
   }
 
@@ -2135,8 +2135,8 @@ private:
       // Resident keys are densely packed in slot order (aligned bulks only), so a running cursor recovers per-chunk
       // spans. Only the global-last chunk can be partial (its unaligned suffix is peeled into `edge_keys` and consumed
       // below), so iterate `chunk.num_items` (the aligned bulk on this block-load path).
-      key_t* const resident_ptr = state.resident_keys.data();
-      int running_offset_items  = 0;
+      const key_t* const resident_ptr = state.resident_keys.data();
+      int running_offset_items        = 0;
       _CCCL_PRAGMA_NOUNROLL()
       for (offset_t local_resident_chunk_idx = 0; local_resident_chunk_idx < layout.num_local_resident_chunks;
            ++local_resident_chunk_idx)
@@ -2589,8 +2589,10 @@ private:
         const int num_upfront_copies = prime_complement ? num_stream_stages : num_prologue_stages;
         // Resident-load mbarrier cursor (see the rotation note above): forward walks `+1` from `stage_base`, reverse
         // walks the cycle position `-1` from `reverse_cycle_seed`; both select-wrap, no runtime modulo.
+        // NOLINTBEGIN(misc-const-correctness)
         [[maybe_unused]] int resident_stage     = first_wave_is_forward ? stage_base + static_cast<int>(stage_rot) : 0;
         [[maybe_unused]] int resident_cycle_pos = reverse_cycle_seed;
+        // NOLINTEND(misc-const-correctness)
         _CCCL_PRAGMA_NOUNROLL()
         for (int upfront_copy_idx = 0; upfront_copy_idx < num_upfront_copies; ++upfront_copy_idx)
         {
@@ -2693,9 +2695,11 @@ private:
         resident,
         stream,
       };
-      const offset_t num_local_chunks         = layout.num_local_resident_chunks + layout.num_local_overflow_chunks;
+      const offset_t num_local_chunks = layout.num_local_resident_chunks + layout.num_local_overflow_chunks;
+      // NOLINTBEGIN(misc-const-correctness)
       [[maybe_unused]] int resident_stage     = first_wave_is_forward ? stage_base + static_cast<int>(stage_rot) : 0;
       [[maybe_unused]] int resident_cycle_pos = reverse_cycle_seed;
+      // NOLINTEND(misc-const-correctness)
       int streaming_stage = first_wave_is_forward ? 0 : static_cast<int>(reverse_first_stage); // reverse 1st-consumed
                                                                                                // stage
       // `first_wave_chunk_idx` carries over from the up-front prime in consume order: sub-case A walked it through the
@@ -3081,7 +3085,7 @@ private:
     // The unaligned suffix of the global tail chunk, peeled into `edge_keys` when this rank owns it (block-load path
     // only; the generic fallback reads any trailing items straight from gmem and never peels). Stays 0 for every other
     // rank and for an aligned tail, so it doubles as the "peel this tail" predicate.
-    offset_t tail_suffix_items = offset_t{0};
+    offset_t tail_suffix_items = offset_t{0}; // NOLINT(misc-const-correctness)
     if constexpr (use_block_load_to_shared)
     {
       // This rank owns the global tail iff its last owned chunk is chunk `num_cluster_chunks-1` (its local index
@@ -3097,7 +3101,7 @@ private:
     }
 
     // Streaming-slot reservation: clamped into `[1, num_local_slots]` when this rank overflows, else 0.
-    offset_t num_local_stream_slots = offset_t{0};
+    offset_t num_local_stream_slots = offset_t{0}; // NOLINT(misc-const-correctness)
     if constexpr (use_block_load_to_shared)
     {
       if (needs_streaming)
@@ -3486,7 +3490,7 @@ private:
     // `num_executed_passes` controls how many radix levels of `kth_key_bits_local` are significant. After an early-stop
     // break, only the first `num_executed_passes` digits of the splitter were folded; comparing all bits would treat
     // the (still-zero) trailing digits as smaller and erroneously reject candidates that share the identified prefix.
-    identify_candidates_op_t identify_op(&kth_key_bits_local, num_executed_passes, total_bits, decomposer_t{});
+    const identify_candidates_op_t identify_op(&kth_key_bits_local, num_executed_passes, total_bits, decomposer_t{});
 
     // Publish the final pass's per-rank `num_local_strictly_selected`/`num_local_candidates` (written by one lane after
     // the last cluster barrier) block-wide before the final-filter scan below reads them. Each filter loads the
@@ -3532,7 +3536,7 @@ private:
     {
       const offset_t thread_base = base + cluster_tid;
       key_t keys[copy_items];
-      [[maybe_unused]] value_t vals[copy_items];
+      [[maybe_unused]] value_t vals[copy_items]; // NOLINT(misc-const-correctness)
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int j = 0; j < copy_items; ++j)
       {
@@ -3542,7 +3546,7 @@ private:
       }
       if constexpr (!is_keys_only)
       {
-        auto vals_in_it = d_value_segments_it[segment_id];
+        const auto vals_in_it = d_value_segments_it[segment_id];
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int j = 0; j < copy_items; ++j)
         {
@@ -3581,9 +3585,9 @@ private:
       keys_out_it[seg_idx] = keys_in_it[seg_idx];
       if constexpr (!is_keys_only)
       {
-        auto vals_in_it      = d_value_segments_it[segment_id];
-        auto vals_out_it     = d_value_segments_out_it[segment_id];
-        vals_out_it[seg_idx] = vals_in_it[seg_idx];
+        const auto vals_in_it = d_value_segments_it[segment_id];
+        auto vals_out_it      = d_value_segments_out_it[segment_id];
+        vals_out_it[seg_idx]  = vals_in_it[seg_idx];
       }
     }
   }

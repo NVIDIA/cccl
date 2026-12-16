@@ -136,23 +136,23 @@ void test_tabulate_output_iterator()
 
   // Construct tabulate_output_iterator
   const op_t op{output.begin()};
-  auto tabulate_out_it = thrust::make_tabulate_output_iterator(op);
+  const auto tabulate_out_it = thrust::make_tabulate_output_iterator(op);
 
   // Prepare input
   thrust::sequence(input.begin(), input.end(), 1);
-  auto iota_it   = thrust::make_counting_iterator(0);
-  auto zipped_in = thrust::make_zip_iterator(input.begin(), iota_it);
+  const auto iota_it   = thrust::make_counting_iterator(0);
+  const auto zipped_in = thrust::make_zip_iterator(input.begin(), iota_it);
 
   // Run copy_if using tabulate_output_iterator as the output iterator
   static constexpr std::size_t select_every_nth = 3;
-  auto selected_it_end =
+  const auto selected_it_end =
     thrust::copy_if(zipped_in, zipped_in + num_items, tabulate_out_it, select_op{select_every_nth});
   const auto num_selected = static_cast<std::size_t>(::cuda::std::distance(tabulate_out_it, selected_it_end));
 
   // Prepare expected data
   Vector expected_output(num_items, T{42});
   const std::size_t expected_num_selected = (num_items + select_every_nth - 1) / select_every_nth;
-  auto gather_index_it =
+  const auto gather_index_it =
     thrust::make_transform_iterator(thrust::make_counting_iterator(0), index_to_gather_index_op{select_every_nth});
   thrust::gather(gather_index_it, gather_index_it + expected_num_selected, input.cbegin(), expected_output.begin());
 

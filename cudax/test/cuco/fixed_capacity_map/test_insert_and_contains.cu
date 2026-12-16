@@ -110,7 +110,7 @@ C2H_TEST("fixed_capacity_map insert and contains", "[container]", key_types, cg_
     cudax::cuco::empty_value{static_cast<key_type>(-1)},
   };
 
-  auto __pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
+  const auto __pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
   map.insert(stream, __pairs, __pairs + num_keys);
 
   // Query present keys [0, num_keys) and absent keys [num_keys, 2 * num_keys)

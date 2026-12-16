@@ -24,7 +24,7 @@ void rec_func(exec_place places)
     for (int i = 0; i < 2; i++)
     {
       // Take every other places from the grid
-      auto half_places = partition_cyclic(places, dim4(2), pos4(i));
+      const auto half_places = partition_cyclic(places, dim4(2), pos4(i));
       rec_func(half_places);
     }
   }
@@ -32,7 +32,7 @@ void rec_func(exec_place places)
 
 int main()
 {
-  auto places = exec_place::all_devices();
+  const auto places = exec_place::all_devices();
   // places->print("ALL");
 
   rec_func(places);

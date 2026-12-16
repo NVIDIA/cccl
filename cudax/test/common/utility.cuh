@@ -45,7 +45,7 @@ public:
   ~_malloc_pinned()
   {
     const cuda::__ensure_current_context guard(cuda::device_ref{0});
-    [[maybe_unused]] auto status = ::cudaFreeHost(pv);
+    [[maybe_unused]] const auto status = ::cudaFreeHost(pv);
   }
 
   template <class T>

@@ -75,8 +75,8 @@ CUB_TEST("Warp array-based inclusive scan works with initial value", "[scan][war
 
   for (int i = 0; i < num_warps; ++i)
   {
-    auto start = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
-    auto end   = start + 32;
+    const auto start = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
+    const auto end   = start + 32;
 
     cuda::std::iota(start, end, i); // initialize host input for every warp
 
@@ -133,8 +133,8 @@ CUB_TEST("Warp array-based inclusive scan aggregate works with initial value", "
 
   for (int i = 0; i < num_warps; ++i)
   {
-    auto start         = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
-    auto end           = start + 32;
+    const auto start   = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
+    const auto end     = start + 32;
     const int init_val = 3;
 
     cuda::std::fill(start, end, 1); // initialize host input for every warp
@@ -208,8 +208,8 @@ CUB_TEST("Warp array-based partial inclusive scan works with initial value", "[s
 
   for (int i = 0; i < num_warps; ++i)
   {
-    auto start            = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
-    auto end              = start + 32;
+    const auto start      = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
+    const auto end        = start + 32;
     const int valid_items = cuda::std::clamp(40 - (i * 16), 0, 32);
 
     cuda::std::iota(start, end, i); // initialize host input for every warp
@@ -287,8 +287,8 @@ CUB_TEST("Warp array-based partial inclusive scan aggregate works with initial v
 
   for (int i = 0; i < num_warps; ++i)
   {
-    auto start            = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
-    auto end              = start + 32;
+    const auto start      = expected.begin() + i * 32; // NOLINT(bugprone-misplaced-widening-cast)
+    const auto end        = start + 32;
     const int valid_items = cuda::std::clamp(40 - (i * 16), 0, 32);
     const int init_val    = 3;
 

@@ -355,7 +355,7 @@ C2H_TEST("graph record_event node has the correct node type", "[graph][event_rec
   cudax::path_builder pb = cudax::start_path(g);
 
   const cuda::event ev{cuda::device_ref{0}};
-  auto node = pb.record_event(ev);
+  const auto node = pb.record_event(ev);
 
   REQUIRE(node.type() == cudax::graph_node_type::event_record);
 }
@@ -366,7 +366,7 @@ C2H_TEST("graph wait(event_ref) node has the correct node type", "[graph][event_
   cudax::path_builder pb = cudax::start_path(g);
 
   const cuda::event ev{cuda::device_ref{0}};
-  auto node = pb.wait(ev);
+  const auto node = pb.wait(ev);
 
   REQUIRE(node.type() == cudax::graph_node_type::wait_event);
 }
@@ -443,7 +443,7 @@ C2H_TEST("graph insert_child_graph node has the correct node type", "[graph][chi
   cudax::graph_builder parent_g; // NOLINT(misc-const-correctness)
   cudax::path_builder pb = cudax::start_path(parent_g);
 
-  auto node = cudax::insert_child_graph(pb, child_g);
+  const auto node = cudax::insert_child_graph(pb, child_g);
 
   REQUIRE(node.type() == cudax::graph_node_type::graph);
 }

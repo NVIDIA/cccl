@@ -53,7 +53,7 @@ int main()
 
   // Test 2: Factory method style (convenience)
   {
-    auto scope = ctx.graph_scope(); // push() called here
+    const auto scope = ctx.graph_scope(); // push() called here
 
     auto temp = ctx.logical_data(data.shape()).set_symbol("temp2");
 
@@ -137,7 +137,7 @@ int main()
 
     {
       // Inner scope using factory method
-      auto inner = ctx.graph_scope();
+      const auto inner = ctx.graph_scope();
 
       auto temp2 = ctx.logical_data(data.shape()).set_symbol("temp2");
 

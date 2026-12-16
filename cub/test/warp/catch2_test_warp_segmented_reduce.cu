@@ -36,7 +36,7 @@ __global__ void warp_reduce_kernel(T* in, T* out, ActionT action)
   T thread_data = in[tid];
   // Instantiate and run warp reduction
   warp_reduce_t warp_reduce(storage[warp_id]);
-  auto result = action(tid, warp_reduce, thread_data);
+  const auto result = action(tid, warp_reduce, thread_data);
 
   // Write warp aggregate
   out[tid] = result;
@@ -53,7 +53,7 @@ struct warp_seg_sum_tail_t
   __device__ T operator()(int linear_tid, cub::WarpReduce<T, LogicalWarpThreads>& warp_reduce, T& thread_data) const
   {
     const bool has_agg = (linear_tid % LogicalWarpThreads == 0) || ((linear_tid == 0) ? 0 : d_flags[linear_tid - 1]);
-    auto result        = warp_reduce.TailSegmentedSum(thread_data, d_flags[linear_tid]);
+    const auto result  = warp_reduce.TailSegmentedSum(thread_data, d_flags[linear_tid]);
     return has_agg ? result : thread_data;
   }
 };
@@ -69,7 +69,7 @@ struct warp_seg_sum_head_t
   __device__ T operator()(int linear_tid, cub::WarpReduce<T, LogicalWarpThreads>& warp_reduce, T& thread_data) const
   {
     const bool has_agg = ((linear_tid % LogicalWarpThreads == 0) || d_flags[linear_tid]);
-    auto result        = warp_reduce.HeadSegmentedSum(thread_data, d_flags[linear_tid]);
+    const auto result  = warp_reduce.HeadSegmentedSum(thread_data, d_flags[linear_tid]);
     return has_agg ? result : thread_data;
   }
 };
@@ -86,7 +86,7 @@ struct warp_seg_reduce_tail_t
   __device__ T operator()(int linear_tid, cub::WarpReduce<T, LogicalWarpThreads>& warp_reduce, T& thread_data) const
   {
     const bool has_agg = (linear_tid % LogicalWarpThreads == 0) || ((linear_tid == 0) ? 0 : d_flags[linear_tid - 1]);
-    auto result        = warp_reduce.TailSegmentedReduce(thread_data, d_flags[linear_tid], reduction_op);
+    const auto result  = warp_reduce.TailSegmentedReduce(thread_data, d_flags[linear_tid], reduction_op);
     return has_agg ? result : thread_data;
   }
 };
@@ -103,7 +103,7 @@ struct warp_seg_reduce_head_t
   __device__ T operator()(int linear_tid, cub::WarpReduce<T, LogicalWarpThreads>& warp_reduce, T& thread_data) const
   {
     const bool has_agg = ((linear_tid % LogicalWarpThreads == 0) || d_flags[linear_tid]);
-    auto result        = warp_reduce.HeadSegmentedReduce(thread_data, d_flags[linear_tid], reduction_op);
+    const auto result  = warp_reduce.HeadSegmentedReduce(thread_data, d_flags[linear_tid], reduction_op);
     return has_agg ? result : thread_data;
   }
 };

@@ -149,7 +149,7 @@ void generate_random_sites(thrust::host_vector<int>& t, int Nb, int m, int n)
 }
 
 // Export the tab to PGM image format
-void vector_to_pgm(thrust::host_vector<int>& t, int m, int n, const char* out)
+void vector_to_pgm(const thrust::host_vector<int>& t, int m, int n, const char* out)
 {
   assert(static_cast<int>(t.size()) == m * n && "Vector size does not match image dims.");
 
@@ -159,7 +159,7 @@ void vector_to_pgm(thrust::host_vector<int>& t, int m, int n, const char* out)
   f << "253\n";
 
   // Hash function to map values to [0,255]
-  auto to_grey_level = [](int in_value) -> int {
+  const auto to_grey_level = [](int in_value) -> int {
     return (71 * in_value) % 253;
   };
 

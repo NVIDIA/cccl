@@ -62,7 +62,7 @@ CUB_TEST("unwrap_it preserves constant iterator values and offset types",
 
   const wrapped_t value{42};
   const cuda::constant_iterator<wrapped_t, offset_t> it{value};
-  auto unwrapped = unwrap_it(it);
+  auto unwrapped = unwrap_it(it); // NOLINT(misc-const-correctness)
 
   STATIC_REQUIRE(cuda::std::is_same_v<decltype(unwrapped), cuda::constant_iterator<unwrapped_t, offset_t>>);
   CHECK(wrapped_t{*unwrapped} == value);

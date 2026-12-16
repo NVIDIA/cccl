@@ -236,7 +236,7 @@ void bench(context& ctx, test_id id, size_t width, size_t nsteps, size_t repeat_
             auto tsk = ctx.task();
             tsk.add_deps(data[((t % b) * width) + i].rw());
 
-            auto deps = input_deps(id, static_cast<int>(t), static_cast<int>(i), static_cast<int>(width));
+            const auto deps = input_deps(id, static_cast<int>(t), static_cast<int>(i), static_cast<int>(width));
             for (const int d : deps)
             {
               tsk.add_deps(data[(((t - 1 + b) % b) * width) + d].read());
@@ -282,7 +282,7 @@ void bench(context& ctx, test_id id, size_t width, size_t nsteps, size_t repeat_
           (1.0 * static_cast<double>(deps_cnt)) / static_cast<double>(task_cnt));
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   context ctx;
 

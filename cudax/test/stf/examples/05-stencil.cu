@@ -192,7 +192,7 @@ void copy_array(data_block<T>& bn, data_block<T>& bn1)
     bn.get_block_size() + (2 * bn.get_ghost_size()), bn1.get_handle(), 0, bn.get_handle(), 0, bn.get_preferred_devid());
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int NITER         = 500;
   size_t NBLOCKS    = 4;

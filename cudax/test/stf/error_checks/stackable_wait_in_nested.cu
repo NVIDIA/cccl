@@ -33,7 +33,7 @@ int main()
 
   bool caught = false;
   {
-    auto scope = sctx.graph_scope();
+    const auto scope = sctx.graph_scope();
 
     sctx.parallel_for(box(1), lval.rw())->*[] __device__(size_t, auto val) {
       *val += 1;

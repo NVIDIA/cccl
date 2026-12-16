@@ -39,7 +39,7 @@ int main()
   lA.push(access_mode::rw);
   ltoken.push(access_mode::rw);
 
-  auto ltoken2 = sctx.token();
+  const auto ltoken2 = sctx.token();
 
   auto lB = sctx.logical_data(lA.shape());
   lB.set_symbol("B");

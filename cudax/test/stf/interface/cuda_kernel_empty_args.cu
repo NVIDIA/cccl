@@ -47,8 +47,8 @@ int main()
     Y[i] = Y0(static_cast<int>(i));
   }
 
-  auto lX = ctx.logical_data(X);
-  auto lY = ctx.logical_data(Y);
+  const auto lX = ctx.logical_data(X);
+  auto lY       = ctx.logical_data(Y);
 
   // Ensure this works without arguments in the kernel
   ctx.cuda_kernel(lX.read(), lY.rw())->*[&](auto, auto) {

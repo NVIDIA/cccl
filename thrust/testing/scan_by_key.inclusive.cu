@@ -266,7 +266,7 @@ void test_scan_by_key_discard_output(std::size_t n)
   }
   const thrust::device_vector<T> d_vals = h_vals;
 
-  auto out = thrust::make_discard_iterator();
+  const auto out = thrust::make_discard_iterator();
 
   // These are no-ops, but they should compile.
   thrust::inclusive_scan_by_key(d_keys.cbegin(), d_keys.cend(), d_vals.cbegin(), out);

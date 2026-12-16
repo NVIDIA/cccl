@@ -14,7 +14,7 @@
 
 #include <cuda.h>
 
-void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, void* args[]);
+void test_launch_kernel_replacement(const CUlaunchConfig& config, CUfunction kernel, void* args[]);
 
 // This is a replacement for the launch kernel function that is used to test
 // the configuration of the launch kernel. It checks if the configuration
@@ -29,7 +29,7 @@ void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, v
 static CUlaunchConfig expectedConfig;
 static bool replacementCalled = false;
 
-void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, void* args[])
+void test_launch_kernel_replacement(const CUlaunchConfig& config, CUfunction kernel, void* args[])
 {
   replacementCalled = true;
   bool has_cluster  = false;

@@ -90,7 +90,7 @@ void test_device_vmm_allocation()
   const int test_value    = 42;
 
   // Create physical memory using data_place::mem_create
-  auto place = data_place::device(dev_id);
+  const auto place = data_place::device(dev_id);
   CUmemGenericAllocationHandle handle;
   const CUresult result = place.mem_create(&handle, alloc_size);
   EXPECT(result == CUDA_SUCCESS);
@@ -178,7 +178,7 @@ void test_host_vmm_allocation()
   const size_t n          = alloc_size / sizeof(int);
 
   // Create physical memory using data_place::mem_create with host place
-  auto place = data_place::host();
+  const auto place = data_place::host();
   CUmemGenericAllocationHandle handle;
   const CUresult result = place.mem_create(&handle, alloc_size);
   if (result != CUDA_SUCCESS)
@@ -240,7 +240,7 @@ void test_multi_segment_vmm()
   const size_t n            = total_size / sizeof(int);
   const int test_value      = 100;
 
-  auto place = data_place::device(dev_id);
+  const auto place = data_place::device(dev_id);
 
   // Create two physical allocations
   CUmemGenericAllocationHandle handle1;
@@ -311,8 +311,8 @@ void test_green_ctx_vmm_allocation()
   // Split the device into green contexts (8 SMs each).
   green_context_helper gc_helper(8, dev_id);
 
-  auto gc_view = gc_helper.get_view(0);
-  auto place   = data_place::green_ctx(gc_view);
+  const auto gc_view = gc_helper.get_view(0);
+  const auto place   = data_place::green_ctx(gc_view);
 
   const size_t granularity = get_granularity(dev_id);
   const size_t alloc_size  = granularity;

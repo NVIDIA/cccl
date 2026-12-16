@@ -97,12 +97,12 @@ CUB_TEST("DeviceTransform::Transform works for large number of items",
   CAPTURE(c2h::type_name<offset_t>());
   const auto num_items = detail::make_large_offset<offset_t>();
 
-  auto in_it              = cuda::counting_iterator(offset_t{0});
-  auto expected_result_it = in_it;
+  const auto in_it              = cuda::counting_iterator(offset_t{0});
+  const auto expected_result_it = in_it;
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
   transform_many(in_it, check_result_it, num_items, cuda::std::identity{});
 
@@ -117,13 +117,13 @@ CUB_TEST("DeviceTransform::Transform with multiple inputs works for large number
   CAPTURE(c2h::type_name<offset_t>());
   const offset_t num_items = detail::make_large_offset<offset_t>();
 
-  auto a_it               = cuda::counting_iterator(offset_t{0});
-  auto b_it               = cuda::constant_iterator(offset_t{42});
-  auto expected_result_it = cuda::counting_iterator(offset_t{42});
+  const auto a_it               = cuda::counting_iterator(offset_t{0});
+  const auto b_it               = cuda::constant_iterator(offset_t{42});
+  const auto expected_result_it = cuda::counting_iterator(offset_t{42});
 
   // Prepare helper to check results
-  auto check_result_helper = detail::large_problem_test_helper(num_items);
-  auto check_result_it     = check_result_helper.get_flagging_output_iterator(expected_result_it);
+  auto check_result_helper   = detail::large_problem_test_helper(num_items);
+  const auto check_result_it = check_result_helper.get_flagging_output_iterator(expected_result_it);
 
   transform_many(cuda::std::make_tuple(a_it, b_it), check_result_it, num_items, cuda::std::plus<offset_t>{});
 
@@ -350,7 +350,7 @@ CUB_TEST("DeviceTransform::Transform BabelStream nstream",
   transform_many(cuda::std::make_tuple(a.begin(), b.begin(), c.begin()), a.begin(), num_items, nstream_kernel<type>{});
 
   // compute reference and verify
-  auto z = thrust::make_zip_iterator(a_h.begin(), b_h.begin(), c_h.begin());
+  const auto z = thrust::make_zip_iterator(a_h.begin(), b_h.begin(), c_h.begin());
   std::transform(z, z + num_items, a_h.begin(), thrust::make_zip_function(nstream_kernel<type>{}));
   REQUIRE(a_h == a);
 }
@@ -391,7 +391,7 @@ CUB_TEST("DeviceTransform::Transform add five streams", "[device][transform]", C
   c2h::host_vector<std::int64_t> d_h = d;
   c2h::host_vector<float> e_h        = e;
   c2h::host_vector<double> reference_h(num_items, thrust::no_init);
-  auto zip = thrust::zip_iterator{a_h.begin(), b_h.begin(), c_h.begin(), d_h.begin(), e_h.begin()};
+  const auto zip = thrust::zip_iterator{a_h.begin(), b_h.begin(), c_h.begin(), d_h.begin(), e_h.begin()};
   std::transform(zip, zip + num_items, reference_h.begin(), thrust::zip_function{sum_five{}});
   REQUIRE(reference_h == result);
 }
@@ -518,7 +518,7 @@ CUB_TEST("DeviceTransform::Transform unpacks cuda::zip_iterator", "[device][tran
   constexpr int num_items = 1337;
   c2h::device_vector<int> a(num_items, 3);
   c2h::device_vector<int> b(num_items, 1);
-  auto zip = cuda::make_zip_iterator(a.begin(), b.begin());
+  const auto zip = cuda::make_zip_iterator(a.begin(), b.begin());
 
   c2h::device_vector<int> result(num_items, thrust::no_init);
   transform_many(
@@ -546,7 +546,7 @@ CUB_TEST("DeviceTransform::Transform unpacks thrust::zip_iterator", "[device][tr
   constexpr int num_items = 1337;
   c2h::device_vector<int> a(num_items, 3);
   c2h::device_vector<int> b(num_items, 1);
-  auto zip = thrust::make_zip_iterator(a.begin(), b.begin());
+  const auto zip = thrust::make_zip_iterator(a.begin(), b.begin());
 
   c2h::device_vector<int> result(num_items, thrust::no_init);
   transform_many(
@@ -624,7 +624,7 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type", "[device][tran
   c2h::device_vector<type> result(num_items, thrust::no_init);
 
   using thrust::placeholders::_1;
-  auto out = cuda::transform_output_iterator(result.begin(), _1 + 4);
+  const auto out = cuda::transform_output_iterator(result.begin(), _1 + 4);
   transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, cuda::std::plus<type>{});
   REQUIRE(result == c2h::device_vector<type>(num_items, (13 + 35) + 4));
 }
@@ -639,7 +639,7 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type with void value 
 
   using it_t = cub::detail::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, int>;
   static_assert(cuda::std::is_void_v<it_t::value_type>);
-  auto out = it_t{thrust::raw_pointer_cast(result.data())};
+  const auto out = it_t{thrust::raw_pointer_cast(result.data())};
   transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, cuda::std::plus<type>{});
   REQUIRE(result == c2h::device_vector<type>(num_items, 3));
 }
@@ -869,7 +869,7 @@ CUB_TEST("DeviceTransform::Transform vectorized output bug", "[device][transform
   c2h::device_vector<std::uint16_t> output(num_items);
   thrust::sequence(input.begin(), input.end());
 
-  auto out_it = cuda::transform_output_iterator(output.begin(), _1);
+  const auto out_it = cuda::transform_output_iterator(output.begin(), _1);
   transform_many(input.begin(), out_it, num_items, _1 + 1);
 
   c2h::host_vector<std::uint16_t> reference(num_items);
@@ -929,7 +929,7 @@ CUB_TEST("DeviceTransform::Transform function/output_iter return type not conver
   c2h::device_vector<A> input(num_items, A{42});
   c2h::device_vector<C> output(num_items, thrust::no_init);
 
-  auto out_it = cuda::transform_output_iterator(output.begin(), BtoC{});
+  const auto out_it = cuda::transform_output_iterator(output.begin(), BtoC{});
   transform_many(input.begin(), out_it, num_items, AtoB{});
 
   const c2h::device_vector<C> reference(num_items, C{-43});
@@ -1041,10 +1041,11 @@ CUB_TEST("aligned_unwrapped_ptr", "[device][transform]", CUB_SMALL)
   STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<aligned_unwrapped_ptr<const int*>>, int>);
 
   // for iterators that can be unwrapped, the aligned pointer describes the memory of the underlying pointer
-  auto plus_one = _1 + 1; // promotes short -> int
-  auto it       = cuda::transform_iterator{&arr[5], plus_one};
-  using ptr_t   = aligned_unwrapped_ptr<decltype(it)>;
-  auto aligned  = ptr_t{it, 128};
+  // NOLINTNEXTLINE(misc-const-correctness)
+  auto plus_one      = _1 + 1; // promotes short -> int
+  auto it            = cuda::transform_iterator{&arr[5], plus_one}; // NOLINT(misc-const-correctness)
+  using ptr_t        = aligned_unwrapped_ptr<decltype(it)>;
+  const auto aligned = ptr_t{it, 128};
   STATIC_REQUIRE(cuda::std::is_same_v<aligned_ptr_value_t<ptr_t>, short>);
   STATIC_REQUIRE(cuda::std::is_same_v<cuda::std::iter_value_t<decltype(it)>, int>);
   CHECK(aligned.__ptr_ == reinterpret_cast<char*>(&arr[0]));
@@ -1094,7 +1095,7 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
   c2h::device_vector<int> result(num_items, thrust::no_init);
 
   // a transform_iterator over a pointer can be bulk copied
-  auto env = cuda::execution::tune(check_bulk_copy_policy<true>{});
+  const auto env = cuda::execution::tune(check_bulk_copy_policy<true>{});
   REQUIRE(
     cudaSuccess
     == cub::DeviceTransform::Transform(
@@ -1115,7 +1116,7 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
   REQUIRE(result_h == expected);
 
   // an iterator that cannot be unwrapped to a pointer cannot be bulk copied
-  auto no_bulk_copy_env = cuda::execution::tune(check_bulk_copy_policy<false>{});
+  const auto no_bulk_copy_env = cuda::execution::tune(check_bulk_copy_policy<false>{});
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(
             cuda::std::make_tuple(cuda::counting_iterator<int>{0}, thrust::raw_pointer_cast(input.data())),

@@ -30,7 +30,7 @@ static __global__ void cuda_sleep_kernel(long long int clock_cnt)
   }
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int NTASKS = 256;
   int ms     = 40;

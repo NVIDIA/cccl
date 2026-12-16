@@ -40,7 +40,7 @@ int main()
     X[i] = X0(i);
   }
 
-  auto lX = ctx.logical_data(X);
+  const auto lX = ctx.logical_data(X);
 
   auto fX = ctx.freeze(lX, access_mode::rw, data_place::current_device());
 
@@ -48,8 +48,8 @@ int main()
 
   graph_ctx gctx(stream);
 
-  auto frozen_X = fX.get(data_place::current_device(), stream);
-  auto lX_alias = gctx.logical_data(frozen_X, data_place::current_device());
+  const auto frozen_X = fX.get(data_place::current_device(), stream);
+  auto lX_alias       = gctx.logical_data(frozen_X, data_place::current_device());
 
   auto lY = gctx.logical_data(lX.shape());
 

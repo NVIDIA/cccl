@@ -52,7 +52,7 @@ void for_each_in_extents(nvbench::state& state, nvbench::type_list<T, OffsetT>)
   state.add_global_memory_reads<T>(elements);
   state.add_global_memory_writes<T>(elements);
 
-  auto elements_1D = ::cuda::isqrt(elements);
+  const auto elements_1D = ::cuda::isqrt(elements);
   ext_t ext{elements_1D, elements_1D};
   const cuda::std::mdspan<T, ext_t> temp_in{d_in, ext};
   const cuda::std::mdspan<T, ext_t> temp_out{d_out, ext};

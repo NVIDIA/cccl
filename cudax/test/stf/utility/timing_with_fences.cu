@@ -85,7 +85,7 @@ void run(int NTASKS, int ms)
   // EXPECT(elapsed >= expected);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char** argv) // NOLINT(misc-const-correctness)
 {
   int NTASKS = 25;
   int ms     = 200;

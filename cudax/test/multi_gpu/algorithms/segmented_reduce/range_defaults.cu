@@ -79,12 +79,12 @@ MULTI_GPU_TEST("segmented_reduce, range overloads default values", )
     return cuda::make_buffer<T>(cuda::stream_ref{::CUstream{}}, cuda::mr::legacy_pinned_memory_resource{}, reference);
   }();
 
-  auto input_iters  = in | cuda::std::views::transform(cuda::std::ranges::begin);
-  auto begin_iters  = offsets | cuda::std::views::transform(cuda::std::ranges::begin);
-  auto end_iters    = offsets | cuda::std::views::transform([](auto& buf) {
-                     return cuda::std::ranges::begin(buf) + 1;
-                      });
-  auto output_iters = out | cuda::std::views::transform(cuda::std::ranges::begin);
+  const auto input_iters  = in | cuda::std::views::transform(cuda::std::ranges::begin);
+  const auto begin_iters  = offsets | cuda::std::views::transform(cuda::std::ranges::begin);
+  const auto end_iters    = offsets | cuda::std::views::transform([](auto& buf) {
+                           return cuda::std::ranges::begin(buf) + 1;
+                            });
+  const auto output_iters = out | cuda::std::views::transform(cuda::std::ranges::begin);
 
   SECTION("Default init, op, ident (all)")
   {

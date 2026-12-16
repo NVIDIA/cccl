@@ -106,9 +106,9 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs: Basic testing",
       end_bit<key_t>());
   }
 
-  auto refs        = segmented_radix_sort_reference(in_keys, in_values, is_descending, offsets);
-  auto& ref_keys   = refs.first;
-  auto& ref_values = refs.second;
+  const auto refs        = segmented_radix_sort_reference(in_keys, in_values, is_descending, offsets);
+  const auto& ref_keys   = refs.first;
+  const auto& ref_values = refs.second;
 
   REQUIRE(ref_keys == out_keys);
   REQUIRE(ref_values == out_values);
@@ -170,12 +170,12 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs: DoubleBuffer API",
   value_buffer.selector = action.selector();
   action.finalize();
 
-  auto refs        = segmented_radix_sort_reference(in_keys, in_values, is_descending, offsets);
-  auto& ref_keys   = refs.first;
-  auto& ref_values = refs.second;
+  const auto refs        = segmented_radix_sort_reference(in_keys, in_values, is_descending, offsets);
+  const auto& ref_keys   = refs.first;
+  const auto& ref_values = refs.second;
 
-  auto& keys   = key_buffer.selector == 0 ? in_keys : out_keys;
-  auto& values = value_buffer.selector == 0 ? in_values : out_values;
+  const auto& keys   = key_buffer.selector == 0 ? in_keys : out_keys;
+  const auto& values = value_buffer.selector == 0 ? in_values : out_values;
 
   REQUIRE(ref_keys == keys);
   REQUIRE(ref_values == values);
@@ -220,8 +220,8 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs: unspecified ranges",
     const std::size_t num_empty_segments = num_segments / 16;
     c2h::device_vector<std::size_t> indices(num_empty_segments);
     c2h::gen(C2H_SEED(1), indices, std::size_t{0}, num_segments - 1);
-    auto begin = cuda::constant_iterator(key_t{0});
-    auto end   = begin + static_cast<std::ptrdiff_t>(num_empty_segments);
+    const auto begin = cuda::constant_iterator(key_t{0});
+    const auto end   = begin + static_cast<std::ptrdiff_t>(num_empty_segments);
     thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), begin_offsets.begin());
     thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), end_offsets.begin());
   }
@@ -261,9 +261,9 @@ CUB_TEST("DeviceSegmentedRadixSort::SortPairs: unspecified ranges",
       end_bit<key_t>());
   }
 
-  auto refs        = segmented_radix_sort_reference(in_keys, in_values, is_descending, begin_offsets, end_offsets);
-  auto& ref_keys   = refs.first;
-  auto& ref_values = refs.second;
+  const auto refs      = segmented_radix_sort_reference(in_keys, in_values, is_descending, begin_offsets, end_offsets);
+  const auto& ref_keys = refs.first;
+  const auto& ref_values = refs.second;
 
   REQUIRE((ref_keys == out_keys) == true);
   REQUIRE((ref_values == out_values) == true);
@@ -300,10 +300,10 @@ try
   c2h::device_vector<key_t> out_keys(num_items);
   c2h::device_vector<value_t> out_values(num_items);
 
-  auto offsets = cuda::transform_iterator(
+  const auto offsets = cuda::transform_iterator(
     cuda::counting_iterator(std::size_t{0}),
     segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
-  auto offsets_plus_1 = offsets + 1;
+  const auto offsets_plus_1 = offsets + 1;
 
   sort_pairs(
     thrust::raw_pointer_cast(in_keys.data()),

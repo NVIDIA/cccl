@@ -53,24 +53,24 @@ void thrust_algorithm(context& ctx, ZippedIt& first, ZippedIt& last, OutIt& outp
   const size_t num_elements = cuda::std::distance(first, last);
 
   // Extract underlying iterators from the zip iterator
-  auto itA = cuda::std::get<0>(first.get_iterator_tuple());
-  int* A   = thrust::raw_pointer_cast(&(*itA));
+  const auto itA = cuda::std::get<0>(first.get_iterator_tuple());
+  int* A         = thrust::raw_pointer_cast(&(*itA));
 
-  auto itB = cuda::std::get<1>(first.get_iterator_tuple());
-  char* B  = thrust::raw_pointer_cast(&(*itB));
+  const auto itB = cuda::std::get<1>(first.get_iterator_tuple());
+  char* B        = thrust::raw_pointer_cast(&(*itB));
 
   int* C = thrust::raw_pointer_cast(output.data());
 
-  auto lA = ctx.logical_data(make_slice(A, num_elements), data_location);
-  auto lB = ctx.logical_data(make_slice(B, num_elements), data_location);
-  auto lC = ctx.logical_data(make_slice(C, num_elements), data_location);
+  const auto lA = ctx.logical_data(make_slice(A, num_elements), data_location);
+  const auto lB = ctx.logical_data(make_slice(B, num_elements), data_location);
+  auto lC       = ctx.logical_data(make_slice(C, num_elements), data_location);
 
   /* Important : result C will only be valid once we finalize the context or introduce a task fence ! */
   ctx.task(lA.read(), lB.read(), lC.write())->*[](cudaStream_t stream, auto dA, auto dB, auto dC) {
     // Reconstruct a zipped iterator from the data instances passed to the lambda function
-    const size_t n = dA.size();
-    auto dfirst    = thrust::make_zip_iterator(cuda::std::tuple(dA.data_handle(), dB.data_handle()));
-    auto dlast     = dfirst + n;
+    const size_t n    = dA.size();
+    const auto dfirst = thrust::make_zip_iterator(cuda::std::tuple(dA.data_handle(), dB.data_handle()));
+    const auto dlast  = dfirst + n;
 
     // Create a device pointer from the raw pointer
     const thrust::device_ptr<int> dout = thrust::device_pointer_cast(dC.data_handle());

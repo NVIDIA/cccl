@@ -87,7 +87,7 @@ int main()
   auto var_handle = ctx.logical_data(shape_of<slice<int>>(1));
   var_handle.set_symbol("var");
 
-  auto redux_op = std::make_shared<scalar_sum_t>();
+  const auto redux_op = std::make_shared<scalar_sum_t>();
 
   // We add i twice (total = N(N-1) + initial_value)
   for (int i = 0; i < N; i++)

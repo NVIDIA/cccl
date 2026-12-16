@@ -305,14 +305,14 @@ TEST_CASE("TestMergeByKeyFromCuDFDremel", "[merge_by_key]")
   thrust::device_vector<std::uint8_t> rep_level(max_vals_size);
   thrust::device_vector<std::uint8_t> def_level(max_vals_size);
 
-  auto offset_transformer  = offset_transform{};
-  auto transformed_empties = thrust::make_transform_iterator(empties.begin(), offset_transformer);
+  const auto offset_transformer  = offset_transform{};
+  const auto transformed_empties = thrust::make_transform_iterator(empties.begin(), offset_transformer);
 
-  auto input_parent_rep_it = cuda::make_constant_iterator(level);
-  auto input_parent_def_it = thrust::make_transform_iterator(empties_idx.begin(), def_level_fn{});
-  auto input_parent_zip_it = thrust::make_zip_iterator(input_parent_rep_it, input_parent_def_it);
-  auto input_child_zip_it  = thrust::make_zip_iterator(temp_rep_vals.begin(), temp_def_vals.begin());
-  auto output_zip_it       = thrust::make_zip_iterator(rep_level.begin(), def_level.begin());
+  const auto input_parent_rep_it = cuda::make_constant_iterator(level);
+  const auto input_parent_def_it = thrust::make_transform_iterator(empties_idx.begin(), def_level_fn{});
+  const auto input_parent_zip_it = thrust::make_zip_iterator(input_parent_rep_it, input_parent_def_it);
+  const auto input_child_zip_it  = thrust::make_zip_iterator(temp_rep_vals.begin(), temp_def_vals.begin());
+  const auto output_zip_it       = thrust::make_zip_iterator(rep_level.begin(), def_level.begin());
 
   thrust::merge_by_key(
     transformed_empties,

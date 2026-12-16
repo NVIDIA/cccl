@@ -274,7 +274,7 @@ C2H_TEST("fixed_capacity_map_ref make_copy — shared memory copy of a map",
 
   SECTION("all keys are found after insertion and pairs are correct")
   {
-    auto pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
+    const auto pairs = cuda::transform_iterator(cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{});
     map.insert(stream, pairs, pairs + num_keys);
 
     cuda::launch(

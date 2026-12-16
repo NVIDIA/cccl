@@ -228,7 +228,7 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
     CAPTURE(c2h::type_name<op_t>(), c2h::type_name<accum_t>());
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     const c2h::host_vector<input_t> host_items(in_items);
@@ -264,7 +264,7 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
     CAPTURE(c2h::type_name<op_t>(), c2h::type_name<accum_t>());
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     const c2h::host_vector<input_t> host_items(in_items);
@@ -298,7 +298,7 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
     CAPTURE(c2h::type_name<op_t>(), c2h::type_name<accum_t>());
 
     // Scan operator
-    auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
+    const auto scan_op = unwrap_op(reference_extended_fp(d_in_it), op_t{});
 
     // Prepare verification data
     accum_t init_value{};
@@ -313,8 +313,8 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
     auto d_out_it      = thrust::raw_pointer_cast(out_result.data());
     using init_value_t = cub::detail::it_value_t<decltype(unwrap_it(d_out_it))>;
     c2h::device_vector<init_value_t> d_initial_value(1);
-    d_initial_value[0]     = static_cast<init_value_t>(*unwrap_it(&init_value));
-    auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
+    d_initial_value[0]           = static_cast<init_value_t>(*unwrap_it(&init_value));
+    const auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
     device_exclusive_scan(unwrap_it(d_in_it), unwrap_it(d_out_it), scan_op, future_init_value, num_items);
 
     // Verify result

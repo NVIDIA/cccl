@@ -42,8 +42,8 @@ inline constexpr auto query1 = query1_t{};
 C2H_TEST("write_env basic functionality", "[write_env][adaptors]")
 {
   // Test that write_env wraps a sender and adds environment information
-  auto env  = ex::prop{query1, 42};
-  auto sndr = ex::write_env(ex::just(42), env);
+  const auto env = ex::prop{query1, 42};
+  auto sndr      = ex::write_env(ex::just(42), env);
 
   auto op = ex::connect(std::move(sndr), checked_value_receiver{42});
   ex::start(op);
@@ -53,8 +53,8 @@ C2H_TEST("write_env basic functionality", "[write_env][adaptors]")
 C2H_TEST("write_env pipe syntax", "[write_env][adaptors]")
 {
   // Test that write_env supports pipe syntax (sndr | write_env(env))
-  auto env  = ex::prop{query1, 42};
-  auto sndr = ex::just(42) | ex::write_env(env);
+  const auto env = ex::prop{query1, 42};
+  auto sndr      = ex::just(42) | ex::write_env(env);
 
   auto op = ex::connect(std::move(sndr), checked_value_receiver{42});
   ex::start(op);

@@ -55,10 +55,10 @@ int main()
     Y[ind] = cos(1.0 * static_cast<double>(ind));
   }
 
-  auto handle_X = ctx.logical_data(make_slice(X.data(), n));
-  auto handle_Y = ctx.logical_data(make_slice(Y.data(), n));
+  auto handle_X       = ctx.logical_data(make_slice(X.data(), n));
+  const auto handle_Y = ctx.logical_data(make_slice(Y.data(), n));
 
-  auto where = exec_place::locality_domains(dev);
+  const auto where = exec_place::locality_domains(dev);
   EXPECT(where.size() == ndomains);
 
   for (int iter = 0; iter < NITER; iter++)

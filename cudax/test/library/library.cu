@@ -200,7 +200,7 @@ C2H_CCCLRT_TEST("Library", "[library]")
                            cudax::kernel_ref<void(int*, int)>>);
 
     cudax::library lib = cudax::library::from_native_handle(lib1_native);
-    auto kernel        = lib.kernel<void(int*, int)>(kernel_name);
+    const auto kernel  = lib.kernel<void(int*, int)>(kernel_name);
 
     CUkernel kernel_handle;
     REQUIRE_CUDART(::cuda::__driver::__libraryGetKernelNoThrow(kernel_handle, lib1_native, kernel_name));
@@ -232,7 +232,7 @@ C2H_CCCLRT_TEST("Library", "[library]")
 
     // Test global_symbol_name
     {
-      auto global_sym = lib.global(global_symbol_name, device);
+      const auto global_sym = lib.global(global_symbol_name, device);
 
       const cuda::__ensure_current_context context_guard{device};
 
@@ -248,7 +248,7 @@ C2H_CCCLRT_TEST("Library", "[library]")
 
     // Test const_symbol_name
     {
-      auto const_sym = lib.global(const_symbol_name, device);
+      const auto const_sym = lib.global(const_symbol_name, device);
 
       const cuda::__ensure_current_context context_guard{device};
 
@@ -282,8 +282,8 @@ C2H_CCCLRT_TEST("Library", "[library]")
     STATIC_REQUIRE(cuda::std::is_same_v<decltype(cuda::std::declval<cudax::library>().managed(managed_symbol_name)),
                                         cudax::library_symbol_info>);
 
-    cudax::library lib = cudax::library::from_native_handle(lib1_native);
-    auto managed_sym   = lib.managed(managed_symbol_name);
+    cudax::library lib     = cudax::library::from_native_handle(lib1_native);
+    const auto managed_sym = lib.managed(managed_symbol_name);
 
     CUdeviceptr managed_symbol_ptr;
     cuda::std::size_t managed_symbol_size;

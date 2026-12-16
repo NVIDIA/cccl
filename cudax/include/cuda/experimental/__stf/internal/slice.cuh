@@ -158,8 +158,8 @@ _CCCL_HOST_DEVICE_API auto
 make_slice(ElementType* data, const ::std::tuple<Extents...>& extents, const Strides&... strides)
 {
   static_assert(sizeof...(Extents) == sizeof...(Strides) + 1);
-  using Result = slice<ElementType, sizeof...(Extents)>;
-  auto sizes   = ::std::apply(
+  using Result     = slice<ElementType, sizeof...(Extents)>;
+  const auto sizes = ::std::apply(
     [&](auto&&... e) {
       return ::cuda::std::array<size_t, sizeof...(Extents)>{size_t(e)...};
     },
@@ -946,8 +946,8 @@ _CCCL_HOST_API size_t data_hash(mdspan<E, X, L, A> s, ::cuda::std::index_sequenc
       return 0;
     }
 
-    size_t h          = 0;
-    auto content_hash = [&](auto... indices) -> void {
+    size_t h                = 0;
+    const auto content_hash = [&](auto... indices) -> void {
       for (;;)
       {
         ::cuda::experimental::stf::hash_combine(h, s(indices...));
@@ -1004,7 +1004,7 @@ _CCCL_HOST_API void data_dump(
         return;
       }
 
-      auto print_element = [&](auto... indices) -> void {
+      const auto print_element = [&](auto... indices) -> void {
         for (;;)
         {
           file << s(indices...) << ' ';
@@ -1053,10 +1053,10 @@ _CCCL_HOST_API void data_dump(
 UNITTEST("data_dump")
 {
   double data[4] = {1, 2, 3, 4};
-  auto s         = ::cuda::experimental::stf::make_slice(data, 4);
+  auto s         = ::cuda::experimental::stf::make_slice(data, 4); // NOLINT(misc-const-correctness)
   ::std::cerr << type_name<decltype(s)> << '\n';
   ::cuda::experimental::stf::data_dump(s, ::std::cerr);
-  auto s1 = ::cuda::experimental::stf::make_slice(data, 2, 2);
+  auto s1 = ::cuda::experimental::stf::make_slice(data, 2, 2); // NOLINT(misc-const-correctness)
   ::std::cerr << type_name<decltype(s1)> << '\n';
   ::cuda::experimental::stf::data_dump(s1, ::std::cerr);
 };
@@ -1065,15 +1065,15 @@ UNITTEST("data_hash")
 {
   // Select a random filename
   double data[4] = {1, 2, 3, 4};
-  auto s         = ::cuda::experimental::stf::make_slice(data, 4);
+  const auto s   = ::cuda::experimental::stf::make_slice(data, 4);
 
   double same_data[4] = {1, 2, 3, 4};
-  auto same_s         = ::cuda::experimental::stf::make_slice(same_data, 4);
+  const auto same_s   = ::cuda::experimental::stf::make_slice(same_data, 4);
 
   EXPECT(::cuda::experimental::stf::data_hash(s) == ::cuda::experimental::stf::data_hash(same_s));
 
   double other_data[5] = {1, 2, 3, 4, 5};
-  auto other_s         = ::cuda::experimental::stf::make_slice(other_data, 5);
+  const auto other_s   = ::cuda::experimental::stf::make_slice(other_data, 5);
 
   EXPECT(::cuda::experimental::stf::data_hash(s) != ::cuda::experimental::stf::data_hash(other_s));
 };
@@ -1115,8 +1115,8 @@ struct hash<mdspan<P...>>
 UNITTEST("slice hash")
 {
   double A[5 * 2];
-  auto s  = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2}, 5);
-  auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2}, 5);
+  const auto s  = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2}, 5);
+  const auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2}, 5);
 
   const size_t h  = hash<slice<double, 2>>{}(s);
   const size_t h2 = hash<slice<double, 2>>{}(s2);
@@ -1129,10 +1129,10 @@ UNITTEST("slice hash 3D")
   double A[5 * 2 * 40];
 
   // contiguous
-  auto s = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2, 40}, 5, 5 * 2);
+  const auto s = ::cuda::experimental::stf::make_slice(A, ::std::tuple{5, 2, 40}, 5, 5 * 2);
 
   // non-contiguous
-  auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2, 40}, 5, 5 * 2);
+  const auto s2 = ::cuda::experimental::stf::make_slice(A, ::std::tuple{4, 2, 40}, 5, 5 * 2);
 
   const size_t h  = hash<slice<double, 3>>{}(s);
   const size_t h2 = hash<slice<double, 3>>{}(s2);
@@ -1143,8 +1143,8 @@ UNITTEST("slice hash 3D")
 UNITTEST("shape_of<slice> basics")
 {
   using namespace cuda::experimental::stf;
-  auto s1 = shape_of<slice<double, 3>>(1, 2, 3);
-  auto s2 = shape_of<slice<double, 3>>(::cuda::std::array<size_t, 3>{1, 2, 3});
+  const auto s1 = shape_of<slice<double, 3>>(1, 2, 3);
+  const auto s2 = shape_of<slice<double, 3>>(::cuda::std::array<size_t, 3>{1, 2, 3});
   EXPECT(s1 == s2);
 };
 

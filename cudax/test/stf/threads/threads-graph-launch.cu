@@ -66,7 +66,7 @@ int main()
       {
         // ctx.launch : adds a kernel node to the shared context graph
         ctx.launch(data[tid].rw())->*[] __device__(auto th, auto s) {
-          for (auto i : th.apply_partition(shape(s)))
+          for (const auto i : th.apply_partition(shape(s)))
           {
             s(i) += 1;
           }
