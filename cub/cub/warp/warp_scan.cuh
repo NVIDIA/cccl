@@ -994,7 +994,7 @@ public:
   {
     InternalWarpScan internal(temp_storage);
 
-    T inclusive_output;
+    T inclusive_output; // NOLINT(cppcoreguidelines-pro-type-member-init) output of InclusiveScan
     internal.InclusiveScan(input, inclusive_output, scan_op);
 
     internal.Update(input, inclusive_output, exclusive_output, scan_op, detail::bool_constant_v<IS_INTEGER>);

@@ -236,7 +236,7 @@ template <int NumTileStatesPerThread, typename AccumT, typename ScanOpT>
       const ::cuda::std::uint32_t warp_right_aggregates_count = ::cuda::std::popcount(warp_right_aggregates_mask);
 
       // Accumulate the rightmost tile aggregates
-      AccumT local_aggr;
+      AccumT local_aggr; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_80,
         ({ // NOTE: Inlined from warp_reduce_shfl

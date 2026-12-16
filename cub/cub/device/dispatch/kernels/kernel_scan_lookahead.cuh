@@ -206,7 +206,7 @@ _CCCL_DEVICE_API Tp warpScanExclusive(const Tp regInput, ScanOpT& scan_op)
   static_assert(::cuda::std::is_same_v<typename warp_scan_t::TempStorage, Uninitialized<NullType>>,
                 "WarpScan for a full warp must not require temporary storage");
   typename warp_scan_t::TempStorage temp_storage;
-  Tp result;
+  Tp result; // NOLINT(cppcoreguidelines-pro-type-member-init) output of ExclusiveScan
   warp_scan_t{temp_storage}.ExclusiveScan(regInput, result, scan_op);
   return result;
 }
@@ -229,7 +229,7 @@ warpScanExclusivePartial(Tp regInput, ScanOpT& scan_op, const int num_items, boo
     using warp_scan_t = WarpScan<Tp>;
     static_assert(::cuda::std::is_same_v<typename warp_scan_t::TempStorage, Uninitialized<NullType>>,
                   "WarpScan for a full warp must not require temporary storage");
-    Tp result;
+    Tp result; // NOLINT(cppcoreguidelines-pro-type-member-init) output of ExclusiveScanPartial
     typename warp_scan_t::TempStorage temp_storage;
     warp_scan_t{temp_storage}.ExclusiveScanPartial(regInput, result, scan_op, num_items);
     return result;
@@ -416,8 +416,10 @@ struct lookahead_scan_closure
     _CCCL_ASSERT(0 < valid_warps && valid_warps <= squad.warpCount(), "");
 
     // Load tile from shared memory and reduce across thread and warp
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-member-init) assigned below
     AccumT regThreadAggr;
     AccumT regWarpAggr;
+    // NOLINTEND(cppcoreguidelines-pro-type-member-init)
     {
       // Acquire phaseInOutRW only in this short scope
       warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
@@ -456,7 +458,7 @@ struct lookahead_scan_closure
     // Reduce across squad
     // We need to accumulate the first element by hand because of the potential initial element and partial tiles
     _CCCL_IKET_RANGE_PUSH(ReduceSquad);
-    AccumT regSquadAggr;
+    AccumT regSquadAggr; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
     if constexpr (hasInit)
     {
       if (is_first_tile)
@@ -542,7 +544,7 @@ struct lookahead_scan_closure
     }
 
     // Aggregate of all threads up to but not including this one
-    AccumT aggrExclusive;
+    AccumT aggrExclusive; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
 
     // Include warp and thread aggregates of current tile
     {
@@ -601,7 +603,7 @@ struct lookahead_scan_closure
       // scan_op, and aggrExclusiveIntraWarp is invalid when the inputs were
       // invalid.
       AccumT regAggrThread = refThreadAndWarpAggrR.data()[squad.threadRank()];
-      AccumT aggrExclusiveIntraWarp;
+      AccumT aggrExclusiveIntraWarp; // NOLINT(cppcoreguidelines-pro-type-member-init) assigned below
       if constexpr (IsLastTile) // this branch would cost up to 4% BW for I8 and I16 if it were at
                                 // runtime
       {
@@ -802,6 +804,7 @@ struct lookahead_scan_closure
 
     // Lookahead-specific variables:
     int idxTilePrev = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     AccumT AggrExclusiveCtaPrev; // only valid in squadLookahead lane_0
 
     _CCCL_PDL_GRID_DEPENDENCY_SYNC();
