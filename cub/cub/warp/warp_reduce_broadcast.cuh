@@ -69,14 +69,14 @@ CUB_NAMESPACE_BEGIN
 //! See *Performance Considerations* in :cpp:class:`cub::WarpReduce` for the supported hardware reductions
 //! and warp votes. These instructions already return the result to every participating lane.
 //!
-//! The performance of `WarpReduceBroadcast` differs from `WarpReduce` in the following ways:
+//! The performance of ``WarpReduceBroadcast`` differs from ``WarpReduce`` in the following ways:
 //!
 //! - **Commutative Operator**: The XOR shuffle path exchanges partial results between pairs of lanes. After
-//!   `log2(LogicalWarpThreads)`` steps, every lane has the result. It can be slightly slower than `WarpReduce`.
+//!   ``log2(LogicalWarpThreads)`` steps, every lane has the result. It can be slightly slower than ``WarpReduce``.
 //!   To enable this path for a custom commutative operator, specialize the trait as described in
 //!   :ref:`libcudacxx-extended-api-functional-operator-properties`.
-//! - **Non-Commutative Operator**: The reduction is computed in the same way of `WarpReduce` and needs one additional
-//!   broadcast from that lane.
+//! - **Non-Commutative Operator**: The reduction uses the same steps as ``WarpReduce``. An additional broadcast
+//!   sends the result from lane 0 to the other lanes in the logical warp.
 //!
 //! @endrst
 //!
