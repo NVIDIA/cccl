@@ -38,8 +38,7 @@ static_assert(cuda::std::is_standard_layout_v<cuda::std::mutex>, "");
 
 TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr_mutex()
 {
-  cuda::std::mutex mutex{};
-  (void) mutex;
+  [[maybe_unused]] cuda::std::mutex mutex{};
   return true;
 }
 static_assert(test_constexpr_mutex(), "");
