@@ -1130,15 +1130,15 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
     cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 832, 1165}};
   constexpr auto p1_la = cub::ScanLookaheadPolicy{3, 8, 4, 2};
   constexpr auto p1    = cub::ScanPolicy{cub::ScanAlgorithm::lookback, p1_lb, p1_la};
-  STATIC_REQUIRE(p1_lb.tiles_per_batch == 65536);
-  STATIC_REQUIRE(p1_la.tiles_per_batch == 65536);
-  STATIC_REQUIRE(p1_la.num_buffers == 2);
-  STATIC_REQUIRE(p1_la.completed_tiles_per_flush == 8);
+  STATIC_REQUIRE(p1_lb.deferred_tiles_per_batch == 65536);
+  STATIC_REQUIRE(p1_la.deferred_tiles_per_batch == 65536);
+  STATIC_REQUIRE(p1_la.deferred_num_buffers == 2);
+  STATIC_REQUIRE(p1_la.deferred_completed_tiles_per_flush == 8);
   constexpr auto custom_batch = [](auto p) {
-    p.tiles_per_batch = 17;
+    p.deferred_tiles_per_batch = 17;
     return p;
   }(p1_lb);
-  STATIC_REQUIRE(custom_batch.tiles_per_batch == 17);
+  STATIC_REQUIRE(custom_batch.deferred_tiles_per_batch == 17);
   STATIC_REQUIRE(custom_batch != p1_lb);
   STATIC_REQUIRE_FALSE(custom_batch == p1_lb);
 
@@ -1170,15 +1170,21 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
   STATIC_REQUIRE(p1_la == p2_la);
   STATIC_REQUIRE_FALSE(p1_la != p2_la);
 
-  for (auto field : {&cub::ScanLookaheadPolicy::tiles_per_batch,
-                     &cub::ScanLookaheadPolicy::num_buffers,
-                     &cub::ScanLookaheadPolicy::completed_tiles_per_flush})
-  {
-    auto custom = p1_la;
-    ++(custom.*field);
-    REQUIRE(custom != p1_la);
-    REQUIRE_FALSE(custom == p1_la);
-  }
+  // the parameters of a deferred problem size take part in the comparison
+  auto p3_la                     = p1_la;
+  p3_la.deferred_tiles_per_batch = 1024;
+  REQUIRE(p3_la != p1_la);
+  REQUIRE_FALSE(p3_la == p1_la);
+
+  auto p4_la                 = p1_la;
+  p4_la.deferred_num_buffers = 4;
+  REQUIRE(p4_la != p1_la);
+  REQUIRE_FALSE(p4_la == p1_la);
+
+  auto p5_la                               = p1_la;
+  p5_la.deferred_completed_tiles_per_flush = 16;
+  REQUIRE(p5_la != p1_la);
+  REQUIRE_FALSE(p5_la == p1_la);
 
   STATIC_REQUIRE(p1 == p2);
   STATIC_REQUIRE_FALSE(p1 != p2);
@@ -1199,11 +1205,12 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
              ", .load_algorithm = BLOCK_LOAD_DIRECT, .load_modifier = LOAD_DEFAULT"
              ", .store_algorithm = BLOCK_STORE_DIRECT, .scan_algorithm = BLOCK_SCAN_RAKING"
              ", .lookback_delay = LookbackDelayPolicy { .kind = LookbackDelayAlgorithm::fixed_delay"
-             ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }");
+             ", .delay = 832, .l2_write_latency = 1165 }, .deferred_tiles_per_batch = 65536 }");
   REQUIRE(to_string(p1_la)
           == "ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
              ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1, .__smem_load = "
-             "__smem_access::items, .tiles_per_batch = 65536, .num_buffers = 2, .completed_tiles_per_flush = 8 }");
+             "__smem_access::items, .deferred_tiles_per_batch = 65536, .deferred_num_buffers = 2, "
+             ".deferred_completed_tiles_per_flush = 8 }");
   REQUIRE(
     to_string(p1)
     == "ScanPolicy { .algorithm = ScanAlgorithm::lookback"
@@ -1211,10 +1218,11 @@ CUB_TEST("Test ScanPolicy properties", "[scan][device]", CUB_SMALL)
        ", .load_algorithm = BLOCK_LOAD_DIRECT, .load_modifier = LOAD_DEFAULT"
        ", .store_algorithm = BLOCK_STORE_DIRECT, .scan_algorithm = BLOCK_SCAN_RAKING"
        ", .lookback_delay = LookbackDelayPolicy { .kind = LookbackDelayAlgorithm::fixed_delay"
-       ", .delay = 832, .l2_write_latency = 1165 }, .tiles_per_batch = 65536 }"
+       ", .delay = 832, .l2_write_latency = 1165 }, .deferred_tiles_per_batch = 65536 }"
        ", .lookahead = ScanLookaheadPolicy { .reduce_and_scan_warps = 3, .items_per_thread = 8"
        ", .lookahead_items_per_thread = 4, .lookahead_stages = 2, .block_idx_stages = -1"
-       ", .__smem_load = __smem_access::items, .tiles_per_batch = 65536, .num_buffers = 2, .completed_tiles_per_flush "
+       ", .__smem_load = __smem_access::items, .deferred_tiles_per_batch = 65536, .deferred_num_buffers = 2, "
+       ".deferred_completed_tiles_per_flush "
        "= 8 } }");
 }
 #endif // _CCCL_COMPILER(GCC, >=, 8)

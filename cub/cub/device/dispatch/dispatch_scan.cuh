@@ -175,10 +175,11 @@ struct DeviceScanKernelSource
     return sizeof(scan_batch_state<AccumT>);
   }
 
-  CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_batch_state_size(int num_buffers)
+  _CCCL_API static constexpr ::cuda::std::size_t lookahead_batch_state_size(int num_buffers)
   {
-    return sizeof(warpspeed::lookahead_batch_state<AccumT, 1>)
-         + (static_cast<::cuda::std::size_t>(num_buffers - 1) * sizeof(warpspeed::lookahead_buffer_state<AccumT>));
+    return sizeof(warpspeed::deferred_lookahead_batch_state<AccumT, 1>)
+         + (static_cast<::cuda::std::size_t>(num_buffers - 1)
+            * sizeof(warpspeed::deferred_lookahead_buffer_state<AccumT>));
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_size()
@@ -988,7 +989,7 @@ template <typename PolicyGetter,
           typename NumItemsT,
           typename KernelSource,
           typename KernelLauncherFactory>
-CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_lookahead(
+_CCCL_CDP_API _CCCL_FORCEINLINE cudaError_t invoke_batched_lookahead(
   PolicyGetter policy_getter,
   void* d_temp_storage,
   size_t& temp_storage_bytes,
@@ -1004,9 +1005,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
 {
 #if __cccl_ptx_isa >= 860
   CUB_DETAIL_CONSTEXPR_ISH const ScanLookaheadPolicy policy = policy_getter().lookahead;
-  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states              = policy.num_buffers * policy.tiles_per_batch;
+  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states = policy.deferred_num_buffers * policy.deferred_tiles_per_batch;
   size_t allocation_sizes[2] = {static_cast<size_t>(num_tile_states) * kernel_source.lookahead_tile_state_size(),
-                                kernel_source.lookahead_batch_state_size(policy.num_buffers)};
+                                kernel_source.lookahead_batch_state_size(policy.deferred_num_buffers)};
   void* allocations[2]{};
   if (const auto error =
         CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
@@ -1129,7 +1130,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
   KernelLauncherFactory launcher_factory)
 {
   constexpr ScanLookbackPolicy policy = policy_getter().lookback;
-  constexpr int tiles_per_batch       = policy.tiles_per_batch;
+  constexpr int tiles_per_batch       = policy.deferred_tiles_per_batch;
   auto tile_state                     = kernel_source.TileState();
 
   // Specify temporary storage requirements for the reusable tile states and batch state
@@ -1236,9 +1237,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
     active_policy.items_per_thread >= 1, "Lookback scan policy must have at least 1 item per thread");
   CUB_DETAIL_STATIC_ISH_ASSERT(active_policy.load_modifier != CacheLoadModifier::LOAD_LDG,
                                "The memory consistency model does not apply to texture accesses");
-  CUB_DETAIL_STATIC_ISH_ASSERT(active_policy.tiles_per_batch > 0, "Lookback scan batch size must be positive");
+  CUB_DETAIL_STATIC_ISH_ASSERT(active_policy.deferred_tiles_per_batch > 0, "Lookback scan batch size must be positive");
   CUB_DETAIL_STATIC_ISH_ASSERT(
-    active_policy.tiles_per_batch <= (::cuda::std::numeric_limits<int>::max)() - detail::warp_threads,
+    active_policy.deferred_tiles_per_batch <= (::cuda::std::numeric_limits<int>::max)() - detail::warp_threads,
     "Lookback scan batch size must leave room for tile-state padding");
 
   // Number of input tiles
@@ -1248,7 +1249,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
                      static_cast<::cuda::std::uint64_t>(tile_size));
   if constexpr (::cuda::args::__is_deferred_v<NumItemsT>)
   {
-    if (max_tiles > static_cast<::cuda::std::uint64_t>(active_policy.tiles_per_batch))
+    if (max_tiles > static_cast<::cuda::std::uint64_t>(active_policy.deferred_tiles_per_batch))
     {
       return _CUB::detail::scan::invoke_batched_lookback(
         policy_getter,
@@ -1431,12 +1432,15 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
     lookahead_policy.items_per_thread >= 1, "Lookahead scan policy must have at least 1 item per thread");
   CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.lookahead_items_per_thread >= 1,
                                "Lookahead scan policy must look ahead at least 1 item per thread");
-  CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.tiles_per_batch > 0, "Lookahead scan batch size must be positive");
-  CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.num_buffers >= 2, "Lookahead scan requires at least two buffers");
   CUB_DETAIL_STATIC_ISH_ASSERT(
-    lookahead_policy.completed_tiles_per_flush > 0, "Lookahead scan completed tiles per flush must be positive");
+    lookahead_policy.deferred_tiles_per_batch > 0, "Lookahead scan batch size must be positive");
   CUB_DETAIL_STATIC_ISH_ASSERT(
-    static_cast<::cuda::std::uint64_t>(lookahead_policy.num_buffers) * lookahead_policy.tiles_per_batch
+    lookahead_policy.deferred_num_buffers >= 2, "Lookahead scan requires at least two buffers");
+  CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.deferred_completed_tiles_per_flush > 0,
+                               "Lookahead scan completed tiles per flush must be positive");
+  CUB_DETAIL_STATIC_ISH_ASSERT(
+    static_cast<::cuda::std::uint64_t>(lookahead_policy.deferred_num_buffers)
+        * lookahead_policy.deferred_tiles_per_batch
       <= static_cast<::cuda::std::uint64_t>((::cuda::std::numeric_limits<int>::max)()),
     "Lookahead scan tile-state count must fit in int");
 
@@ -1444,7 +1448,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
                                           static_cast<::cuda::std::uint64_t>(lookahead_policy.tile_size()));
   if constexpr (::cuda::args::__is_deferred_v<NumItemsT>)
   {
-    if (max_tiles > static_cast<::cuda::std::uint64_t>(lookahead_policy.tiles_per_batch))
+    if (max_tiles > static_cast<::cuda::std::uint64_t>(lookahead_policy.deferred_tiles_per_batch))
     {
       return _CUB::detail::scan::invoke_batched_lookahead(
         policy_getter,
