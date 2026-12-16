@@ -27,13 +27,20 @@
 #include <cuda/std/__algorithm/find.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__type_traits/is_class.h>
+#include <cuda/std/__type_traits/is_valid_expansion.h>
 #include <cuda/std/__type_traits/negation.h>
 #include <cuda/std/__type_traits/remove_const.h>
+#include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__type_traits/type_list_operations.h>
 #include <cuda/std/__type_traits/type_set.h>
+#include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/move.h>
+#include <cuda/std/initializer_list>
 
 #include <cuda/std/__cccl/prologue.h>
 
