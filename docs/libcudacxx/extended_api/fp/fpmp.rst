@@ -279,6 +279,12 @@ So ``fp64mp2 acc = 0;`` and ``fp32mp2 t = some_float;`` compile as expected, whi
 ``fp32mp2 t = some_double;`` does not. The cast is ``constexpr``, so full-precision coefficient
 tables can be built at compile time.
 
+Assignment follows initialization: ``t = some_float;`` compiles, and ``t = some_double;`` and
+``t = some_int64;`` need the cast, as in ``t = fp32mp2(some_double);``. That holds for a literal
+too, since the rule looks at the type and not at the value: ``t = 1.0;`` needs ``t = 1.0f;`` or
+the cast. ``CCCL_FPMP_IMPLICIT_CONSTANTS``, described below, accepts a ``double`` constant in both
+places. An ``fp64mp2`` can be assigned to an ``fp32mp2`` of the same accuracy level.
+
 The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implicitly, because a
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
@@ -426,12 +432,11 @@ depends on the dialect:
 
 The macro is off by default because it changes overload resolution. ``double`` becomes implicitly
 convertible to ``fp32mp2``, so a call that resolved to another overload taking a type a ``double``
-also converts to can become ambiguous. ``x = d``, which compiles without the macro through
-``fp64mp2``, is rejected. ``cond ? x : 0.1`` is ambiguous with it, since each operand converts to
-the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks whether a ``double``
-converts and then converts one at run time, as ``std::function<fp32mp2(double)>`` does with a
-callable returning ``double``, is told yes and then fails to compile in C++20. Under
-``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
+also converts to can become ambiguous. ``cond ? x : 0.1`` is ambiguous with it, since each
+operand converts to the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks
+whether a ``double`` converts and then converts one at run time, as
+``std::function<fp32mp2(double)>`` does with a callable returning ``double``, is told yes and then
+fails to compile in C++20. Under ``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
 
 One form of initialization stays rejected: a braced list for the pair itself, as in
 ``fp32mp2 a = {0.1};`` or ``return {0.1};``. List-initialization considers the explicit

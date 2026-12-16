@@ -3,6 +3,8 @@
 
 #include <cub/warp/warp_reduce.cuh>
 
+#include <thrust/host_vector.h>
+
 #include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>

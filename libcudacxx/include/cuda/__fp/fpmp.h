@@ -588,9 +588,12 @@ public:
       : fpmp2{fpmp2<double, _TypeAcc>{__src.hi(), __src.lo()}}
   {}
 
-  _CCCL_TEMPLATE(typename _Up = _FpType)
-  _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up>)
-  _CCCL_HOST_DEVICE_API fpmp2& operator=(const fpmp2<double, _TypeAcc>& __src) noexcept
+  // The source accuracy is deduced so that only an fpmp2<double, _TypeAcc> argument matches. With a
+  // fixed parameter type, a double or a 64-bit integer would convert implicitly to fpmp2<double, _TypeAcc>
+  // and be assigned, although the copy-initialization `fp32mp2 x = d;` is rejected.
+  _CCCL_TEMPLATE(typename _Up = _FpType, fpmp2_accuracy _TypeAcc2)
+  _CCCL_REQUIRES(__fpmp2_is_fp32_v<_Up> _CCCL_AND(_TypeAcc2 == _TypeAcc))
+  _CCCL_HOST_DEVICE_API fpmp2& operator=(const fpmp2<double, _TypeAcc2>& __src) noexcept
   {
     float __a_hi;
     float __a_lo;
@@ -667,8 +670,8 @@ public:
   //
   // There is no assignment operator for a double on purpose. `x = c` converts c with this
   // constructor and copy-assigns, so assignment accepts what initialization accepts: a
-  // constant, and not a run-time double. The copy assignment wins over the assignment
-  // from fp64mp2, which is a template.
+  // constant, and not a run-time double. The assignment from fp64mp2 does not compete:
+  // it deduces its source.
   */
   _CCCL_TEMPLATE(typename _Tp, typename _Up = _FpType)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Tp, double> _CCCL_AND __fpmp2_is_fp32_v<_Up>)
