@@ -79,9 +79,8 @@ template <class _Tp>
   // On SM100+ (new NVVM), the compiler recognizes the pattern (storage & 0xFF...FF) as fabs(), reintroducing double
   // instructions. The workaround is to shift both operands by 1. This generates the same number of instructions on all
   // gpu archs with 64-bit integer ops (roughly SM107+)
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_100,
-                    (return (__storage << 1) > (__fp_exp_mask_of_v<_Tp> << 1);),
-                    (return (__storage & __fp_exp_mant_mask_of_v<_Tp>) > __fp_exp_mask_of_v<_Tp>;))
+  _CCCL_IF_ELSE_NVVM_LATEST_TARGET((return (__storage << 1) > (__fp_exp_mask_of_v<_Tp> << 1);),
+                                   (return (__storage & __fp_exp_mant_mask_of_v<_Tp>) > __fp_exp_mask_of_v<_Tp>;))
 }
 
 [[nodiscard]] _CCCL_API constexpr bool isnan(double __x) noexcept
