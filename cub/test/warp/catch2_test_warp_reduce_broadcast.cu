@@ -88,6 +88,27 @@ struct boolean_cases
 };
 
 template <typename T>
+struct bitwise_cases
+{
+  using results_t = cuda::std::array<T, 6>;
+
+  template <typename WarpReduceT>
+  __device__ results_t operator()(WarpReduceT reduce, int, int lane) const
+  {
+    // All lanes share the high bit. The low bits vary across lanes
+    constexpr T high_bit = T{1} << (cuda::std::numeric_limits<T>::digits - 1);
+    const T value        = static_cast<T>(high_bit | (T{1} << (lane % 5)));
+    const T items[]      = {value, static_cast<T>(32 + (lane % 3))};
+    return {reduce.Reduce(value, cuda::std::bit_and<>{}),
+            reduce.Reduce(value, cuda::std::bit_or<>{}),
+            reduce.Reduce(value, cuda::std::bit_xor<>{}),
+            reduce.Reduce(items, cuda::std::bit_and<>{}),
+            reduce.Reduce(items, cuda::std::bit_or<>{}),
+            reduce.Reduce(items, cuda::std::bit_xor<>{})};
+  }
+};
+
+template <typename T>
 struct integer_cases
 {
   using results_t = cuda::std::array<T, 6>;
@@ -258,6 +279,17 @@ CUB_TEST("WarpReduceBroadcast boolean", "[warp][reduce][broadcast]", CUB_SMALL, 
 {
   constexpr int width = c2h::get<0, TestType>::value;
   check_results<bool, width>(boolean_cases{});
+}
+
+CUB_TEST("WarpReduceBroadcast bitwise AND, OR, and XOR",
+         "[warp][reduce][broadcast]",
+         CUB_SMALL,
+         integer_types,
+         logical_warp_sizes)
+{
+  using T             = c2h::get<0, TestType>;
+  constexpr int width = c2h::get<1, TestType>::value;
+  check_results<T, width>(bitwise_cases<T>{});
 }
 
 CUB_TEST("WarpReduceBroadcast integer sum, min, and max",
