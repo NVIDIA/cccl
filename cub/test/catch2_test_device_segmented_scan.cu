@@ -88,7 +88,7 @@ bool check_segment(const c2h::host_vector<ValueT>& h_output,
       ValueT act_av = (act_v > ValueT{0}) ? act_v : -act_v;
 
       ValueT eps = ::cuda::std::numeric_limits<ValueT>::epsilon();
-      correct    = correct && (adiff < 3 * eps + 2 * eps * (::cuda::std::max(ref_av, act_av)));
+      correct    = correct && (adiff < 3 * eps + 2 * eps * ::cuda::std::max(ref_av, act_av));
     }
     else if constexpr (cuda::std::is_same_v<ValueT, half_t> || cuda::std::is_same_v<ValueT, bfloat16_t>)
     {
@@ -102,7 +102,7 @@ bool check_segment(const c2h::host_vector<ValueT>& h_output,
         const float act_av = (act_v > float{0}) ? act_v : -act_v;
 
         const float eps = float{1} / float{128};
-        correct         = correct && (adiff < (3 * eps) + (5 * eps * (::cuda::std::max(ref_av, act_av))));
+        correct         = correct && (adiff < (3 * eps) + (5 * eps * ::cuda::std::max(ref_av, act_av)));
       }
     }
     else

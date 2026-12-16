@@ -141,7 +141,7 @@ _CCCL_HOST_DEVICE_API inline complex<float> cexpf(const complex<float>& z)
      * x is between 88.7 and 192, so we must scale to avoid
      * overflow in expf(x).
      */
-    return (ldexp_cexpf(z, 0));
+    return ldexp_cexpf(z, 0);
   }
 
   /*

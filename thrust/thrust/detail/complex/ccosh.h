@@ -197,7 +197,7 @@ _CCCL_HOST_DEVICE_API inline thrust::complex<double> ccosh(const thrust::complex
 _CCCL_HOST_DEVICE_API inline thrust::complex<double> ccos(const thrust::complex<double>& z)
 {
   /* ccos(z) = ccosh(I * z) */
-  return (ccosh(thrust::complex<double>(-z.imag(), z.real())));
+  return ccosh(thrust::complex<double>(-z.imag(), z.real()));
 }
 } // namespace detail::complex
 

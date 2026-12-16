@@ -737,7 +737,7 @@ try
       [beta, threshold] __device__(T a) -> T {
         using opmath_t     = opmath_type<T>;
         const opmath_t aop = static_cast<opmath_t>(a);
-        return (aop * beta) > threshold ? aop : (::log1p(std::exp(aop * beta))) / beta;
+        return (aop * beta) > threshold ? aop : ::log1p(std::exp(aop * beta)) / beta;
       },
       s);
 
