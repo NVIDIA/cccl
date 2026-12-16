@@ -387,7 +387,7 @@ public:
   // Indicate if the data was frozen, and the corresponding mode (mode is ignored otherwise)
   bool frozen_flag = false;
   access_mode frozen_mode; // meaningful only if frozen
-  data_place frozen_place; // meaningful only if frozen and frozen_mode is write or rw
+  data_place frozen_place; // also identifies the bound instance of a promotable read
 
   // When set, frozen data will automatically be unfrozen when getting
   // destroyed. This assumed all dependencies are solved by other means (eg.
@@ -1797,6 +1797,9 @@ public:
   }
 
 private:
+  friend class frozen_logical_data_untyped;
+  event_list __promote_frozen_read(task& __get);
+
   ::std::shared_ptr<reserved::logical_data_untyped_impl> pimpl;
 };
 
@@ -2224,6 +2227,33 @@ reserved::logical_data_untyped_impl::get_frozen(task& fake_task, const data_plac
   }
 
   return ::std::pair<T, event_list>(dinterface->instance<T>(id), mv(prereqs));
+}
+
+// The single read get already bound a valid instance and recorded the last writer
+// and any inbound copy. Only the outstanding readers and target write waits are missing.
+inline event_list logical_data_untyped::__promote_frozen_read(task& __get)
+{
+  _CCCL_ASSERT(pimpl->frozen_flag && pimpl->frozen_mode == access_mode::read, "expected a frozen read");
+  const auto __id = find_instance_id(pimpl->frozen_place);
+  auto __extra =
+    reserved::enforce_stf_deps_before(pimpl->ctx, *this, __id, __get, access_mode::rw, ::cuda::std::nullopt);
+
+  if (has_interface() && !is_void_interface())
+  {
+    auto& __target = get_data_instance(__id);
+    _CCCL_ASSERT(__target.get_msir() != reserved::msir_state_id::invalid, "lost the frozen instance");
+    __extra.merge(__target.get_write_prereq());
+
+    // Keep the events intact. Writable unfreeze publishes the child completion
+    // on every instance, including the ones invalidated here.
+    for (auto& __instance : pimpl->used_instances)
+    {
+      __instance.set_msir(reserved::msir_state_id::invalid);
+    }
+    __target.set_msir(reserved::msir_state_id::modified);
+  }
+  pimpl->frozen_mode = access_mode::rw;
+  return __extra;
 }
 
 // This implementation is deferred because we need the logical_data_untyped type in it

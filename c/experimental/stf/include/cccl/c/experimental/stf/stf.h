@@ -2549,15 +2549,14 @@ stf_error_t stf_stackable_logical_data_set_read_only(stf_logical_data_handle ld)
 //!        (innermost) scope with the given access mode and, optionally, data
 //!        place.
 //!
-//! By default, the very first task that touches a piece of data inside a
-//! nested scope auto-pushes it through the intermediate contexts with a
-//! conservative mode (typically \c STF_RW), which in turn serialises sibling
-//! scopes that only need to read it. \c stf_stackable_logical_data_push() gives
-//! the caller control over that import: the data is made visible in the
-//! current scope with exactly \c m, so e.g. calling it with \c STF_READ from
-//! inside each of several sibling graph scopes lets those scopes execute
-//! concurrently without having to mark the data globally read-only via
-//! \c stf_stackable_logical_data_set_read_only().
+//! By default, a first read of a single instance imports it through the
+//! intermediate graph scopes with \c STF_READ. A later write promotes the
+//! implicit imports to \c STF_RW. A first \c STF_WRITE discards the incoming
+//! value, so later reads leave that import write-only.
+//!
+//! Use \c stf_stackable_logical_data_push() to request a fixed grant.
+//! Explicit \c STF_READ imports and reads shared across scopes cannot be
+//! promoted.
 //!
 //! Must be called while a stackable scope is open on \c ctx (i.e. after
 //! \c stf_stackable_push_graph() / \c stf_stackable_push_while() /

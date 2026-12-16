@@ -461,7 +461,6 @@ def test_launchable_graph_k_branches_then_while_warp():
     with graph:
         for branch_id, lbranch in enumerate(branch_lds):
             with ctx.graph_scope():
-                lX.push(stf.AccessMode.READ)
                 _submit_branch_task(ctx, lX, lbranch, branch_id, n, device)
 
         _submit_join4_task(ctx, branch_lds, lX, lresidual, n, while_iters, device)

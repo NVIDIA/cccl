@@ -4150,12 +4150,13 @@ cdef class stackable_logical_data:
         """Explicitly import this logical data into the current stackable scope.
 
         Must be called while a ``graph_scope`` / ``while_loop`` / ``repeat``
-        scope is open on the parent context. By default, the first access to a
-        logical data from a nested scope auto-pushes it with a conservative
-        (read-write) mode, which serialises sibling scopes that only need to
-        read it. Calling ``ld.push(AccessMode.READ)`` inside each sibling scope
-        lets them execute concurrently without having to mark the data
-        globally read-only via :meth:`set_read_only`.
+        scope is open on the parent context. By default, the first read of a
+        single instance imports it for reading. A later write promotes the
+        implicit imports to read-write. If the first access is write-only,
+        later reads use the new value and the import stays write-only.
+
+        Use ``ld.push(AccessMode.READ)`` to require read-only access in this
+        scope. Explicit read imports and shared reads cannot be promoted.
 
         Parameters
         ----------

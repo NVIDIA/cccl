@@ -1,0 +1,179 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of CUDASTF in CUDA C++ Core Libraries,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+#include <cuda/experimental/stf.cuh>
+
+#include <algorithm>
+#include <cstddef>
+#include <stdexcept>
+
+using namespace cuda::experimental::stf;
+
+template <typename T>
+void check_mode(const stackable_logical_data<T>& x, int parent, access_mode expected)
+{
+  const auto frozen = x.get_ld(parent).is_frozen();
+  EXPECT(frozen.first);
+  EXPECT(frozen.second == expected);
+}
+
+void nested_promotion()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int value = 7, seen = 0, previous = 0;
+  auto x     = ctx.logical_data(make_slice(&value, 1));
+  auto y     = ctx.logical_data(make_slice(&seen, 1));
+  auto z     = ctx.logical_data(make_slice(&previous, 1));
+  auto token = ctx.token();
+
+  // The read import can overlap this reader. Promotion must wait for it.
+  ctx.parallel_for(x.shape(), x.read(), z.write(), token.read())->*[] __device__(size_t i, auto in, auto out) {
+    out(i) = in(i);
+  };
+
+  const auto readers = x.get_ld(root).get_state().current_readers.get_done_prereqs();
+  EXPECT(readers.size() != 0);
+
+  {
+    auto outer       = ctx.graph_scope();
+    const int parent = ctx.get_head_offset();
+    {
+      auto inner = ctx.graph_scope();
+      ctx.parallel_for(x.shape(), x.read(), y.write(), token.read())->*[] __device__(size_t i, auto in, auto out) {
+        out(i) = in(i);
+      };
+      check_mode(x, root, access_mode::read);
+      check_mode(x, parent, access_mode::read);
+      check_mode(token, root, access_mode::read);
+      check_mode(y, root, access_mode::write);
+
+      // A write after a read needs the original value at graph entry.
+      // Conversely, y was first written, so this read needs only the new value.
+      ctx.parallel_for(x.shape(), x.write(), y.read(), token.rw())->*[] __device__(size_t i, auto out, auto in) {
+        out(i) = in(i) + 4;
+      };
+      check_mode(x, root, access_mode::rw);
+      check_mode(x, parent, access_mode::rw);
+      check_mode(token, root, access_mode::rw);
+      check_mode(y, root, access_mode::write);
+      check_mode(y, parent, access_mode::write);
+
+      // Check the actual graph entry waits independently of GPU scheduling.
+      const auto& waits = ctx.get_node(parent)->ctx_prereqs;
+      for (const auto& reader : readers)
+      {
+        EXPECT(::std::any_of(waits.begin(), waits.end(), [&](const auto& e) {
+          return e->unique_prereq_id == reader->unique_prereq_id;
+        }));
+      }
+    }
+    ctx.parallel_for(x.shape(), x.rw())->*[] __device__(size_t i, auto inout) {
+      inout(i)++;
+    };
+  }
+
+  ctx.finalize();
+  EXPECT(previous == 7);
+  EXPECT(seen == 7);
+  EXPECT(value == 12);
+}
+
+void descendant_write()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int value = 3, seen = 0;
+  auto x = ctx.logical_data(make_slice(&value, 1));
+  auto y = ctx.logical_data(make_slice(&seen, 1));
+  {
+    auto outer = ctx.graph_scope();
+    ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t i, auto in, auto out) {
+      out(i) = in(i);
+    };
+    check_mode(x, root, access_mode::read);
+    {
+      auto inner = ctx.graph_scope();
+      ctx.parallel_for(x.shape(), x.rw())->*[] __device__(size_t i, auto inout) {
+        inout(i) *= 2;
+      };
+      check_mode(x, root, access_mode::rw);
+    }
+  }
+  ctx.finalize();
+  EXPECT(seen == 3);
+  EXPECT(value == 6);
+}
+
+void fixed_ancestor()
+{
+  stackable_ctx ctx;
+  auto x         = ctx.token();
+  const int root = ctx.get_head_offset();
+  {
+    auto outer = ctx.graph_scope();
+    x.push(access_mode::read);
+    const int parent = ctx.get_head_offset();
+    auto inner       = ctx.graph_scope();
+    const int child  = ctx.get_head_offset();
+    x.validate_access(child, ctx, access_mode::read);
+    bool caught = false;
+    try
+    {
+      x.validate_access(child, ctx, access_mode::write);
+    }
+    catch (const ::std::logic_error&)
+    {
+      caught = true;
+    }
+    EXPECT(caught);
+    check_mode(x, root, access_mode::read);
+    check_mode(x, parent, access_mode::read);
+  }
+  ctx.finalize();
+}
+
+void shared_read()
+{
+  stackable_ctx ctx;
+  auto x         = ctx.token();
+  const int root = ctx.get_head_offset();
+  ctx.push();
+  const int first = ctx.get_head_offset();
+  x.validate_access(first, ctx, access_mode::read);
+  ctx.set_head_offset(root);
+  ctx.push();
+  x.validate_access(ctx.get_head_offset(), ctx, access_mode::read);
+  ctx.pop();
+
+  // The sibling's completion is still pending on the shared freeze.
+  ctx.set_head_offset(first);
+  bool caught = false;
+  try
+  {
+    x.validate_access(first, ctx, access_mode::rw);
+  }
+  catch (const ::std::logic_error&)
+  {
+    caught = true;
+  }
+  EXPECT(caught);
+  check_mode(x, root, access_mode::read);
+  ctx.pop();
+  ctx.finalize();
+}
+
+int main()
+{
+  nested_promotion();
+  descendant_write();
+  fixed_ancestor();
+  shared_read();
+}
