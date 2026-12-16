@@ -193,7 +193,7 @@ ciphertext plaintext::encrypt() const
   ctx.parallel_for(ld.shape(), ld.read(), c.ld.write()).set_symbol("encrypt")->*
     [] __device__(size_t i, auto dptxt, auto dctxt) {
       // A super safe encryption !
-      dctxt(i) = ((uint64_t) (dptxt(i)) << 32 | 0x4);
+      dctxt(i) = ((uint64_t) dptxt(i) << 32 | 0x4);
     };
 
   return c;

@@ -510,7 +510,7 @@ public:
   _CCCL_HOST_API cudaGraph_t& get_graph() const
   {
     assert(state()._graph);
-    return *(state()._graph);
+    return *state()._graph;
   }
 
   _CCCL_HOST_API size_t get_graph_stage() const

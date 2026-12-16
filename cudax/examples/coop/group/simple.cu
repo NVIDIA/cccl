@@ -63,7 +63,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
   }
 
   // Root thread in group returns result, and others return T(-1).
-  return (cuda::gpu_thread.is_root_rank(g)) ? val : static_cast<T>(-1);
+  return cuda::gpu_thread.is_root_rank(g) ? val : static_cast<T>(-1);
 }
 
 // Kernel functor that demonstrates how the CCCL Cooperative Groups can be used.

@@ -62,7 +62,7 @@ C2H_TEST("sender visitation API works", "[visit]")
 
   auto count_leaves = recursive_lambda{[](auto& self, int& leaf_count, auto, auto&, auto&... child) {
     leaf_count += (sizeof...(child) == 0);
-    ((cudax_async::visit(self, child, leaf_count)), ...);
+    (cudax_async::visit(self, child, leaf_count), ...);
   }};
 
   cudax_async::visit(count_leaves, snd1, leaves);
@@ -71,7 +71,7 @@ C2H_TEST("sender visitation API works", "[visit]")
   auto max_depth = recursive_lambda{[i = 0](auto& self, int& max_d, auto, auto&, auto&... child) mutable {
     ++i;
     max_d = cuda::std::max(max_d, i);
-    ((cudax_async::visit(self, child, max_d)), ...);
+    (cudax_async::visit(self, child, max_d), ...);
     --i;
   }};
 

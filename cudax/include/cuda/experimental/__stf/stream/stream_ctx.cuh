@@ -298,7 +298,7 @@ public:
     const auto& user_dstream = state().user_dstream;
     // We either use the user-provided stream, or we get one stream from the pool
     augmented_stream dstream =
-      (user_dstream.has_value())
+      user_dstream.has_value()
         ? user_dstream.value()
         : ::cuda::experimental::stf::exec_place::current_device().getStream(
             async_resources().get_place_resources(), true /* stream for computation */);

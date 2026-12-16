@@ -14,7 +14,7 @@ struct total_warps_t
 {
 private:
   static constexpr unsigned int total_warps =
-    (::cuda::is_power_of_two(LogicalWarpThreads)) ? cub::detail::warp_threads / LogicalWarpThreads : 1;
+    ::cuda::is_power_of_two(LogicalWarpThreads) ? cub::detail::warp_threads / LogicalWarpThreads : 1;
 
 public:
   static constexpr unsigned int value()

@@ -1108,7 +1108,7 @@ public:
   _CCCL_HOST_API const exec_place& current_exec_place() const
   {
     _CCCL_ASSERT(!current_affinity().empty(), "current_exec_place no affinity set");
-    return *(current_affinity()[0]);
+    return *current_affinity()[0];
   }
 
   _CCCL_HOST_API bool has_affinity() const
