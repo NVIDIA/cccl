@@ -123,6 +123,7 @@ file(
   *.cu
   *.cpp
 )
+list(REMOVE_ITEM test_srcs "hpx_catch2_main.cpp")
 
 # Add common tests to all configs:
 foreach (thrust_target IN LISTS THRUST_TARGETS)
