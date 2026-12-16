@@ -156,7 +156,8 @@ struct TransformKernelSource<PolicySelector,
 
 private:
   template <typename T>
-  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static auto is_pointer_aligned(T it, [[maybe_unused]] int alignment)
+  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static auto
+  is_pointer_aligned([[maybe_unused]] T it, [[maybe_unused]] int alignment)
   {
     if constexpr (is_contiguous_or_can_unwrap<T>)
     {
