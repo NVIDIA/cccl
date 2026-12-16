@@ -5,6 +5,7 @@
 
 #include <thrust/detail/config.h>
 
+#include <cub/detail/launcher/cuda_runtime.cuh> // IWYU pragma: keep
 #include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/device_transform.cuh>
 #include <cub/device/dispatch/kernels/kernel_transform.cuh>
@@ -21,7 +22,6 @@
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/reduce.h> // IWYU pragma: keep
 #include <thrust/sequence.h>
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h> // IWYU pragma: keep
 #include <thrust/system/cuda/execution_policy.h> // IWYU pragma: keep
 #include <thrust/zip_function.h>
 
@@ -1045,8 +1045,7 @@ void fill_pdl(T* data, size_t n, T value)
   constexpr auto items_per_thread  = 4;
   const auto blocks                = static_cast<unsigned>(::cuda::ceil_div(n, threads_per_block * items_per_thread));
 
-  THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
-    blocks, threads_per_block, /* smem */ 0, /*stream*/ nullptr, /* pdl */ true)
+  _CUB::detail::triple_chevron(blocks, threads_per_block, /* smem */ 0, /*stream*/ nullptr, /* pdl */ true)
     .doit(fill_pdl_kernel<threads_per_block, items_per_thread, T>, data, n, value);
 }
 

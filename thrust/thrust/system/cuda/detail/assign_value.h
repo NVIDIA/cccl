@@ -15,9 +15,10 @@
 
 #if _CCCL_CUDA_COMPILATION()
 
+#  include <cub/detail/launcher/cuda_runtime.cuh>
+
 #  include <thrust/detail/raw_pointer_cast.h>
 #  include <thrust/iterator/iterator_traits.h>
-#  include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 #  include <thrust/system/cuda/detail/cross_system.h>
 #  include <thrust/system/cuda/detail/execution_policy.h>
 #  include <thrust/system/cuda/detail/util.h>
@@ -68,7 +69,7 @@ _CCCL_HOST_DEVICE_API void assign_value(execution_policy<DerivedPolicy>& exec, P
       else
       {
         const cudaError status =
-          cuda_cub::detail::triple_chevron(1, 1, 0, stream(exec))
+          _CUB::detail::triple_chevron(1, 1, 0, stream(exec))
             .doit(detail::assign_value_kernel<V1, V2>, raw_pointer_cast(dst), raw_pointer_cast(src));
         throw_on_error(status, "__copy:: D->D with different data types: kernel failed");
         throw_on_error(synchronize_optional(exec), "__copy:: D->D with different data types: sync failed");
