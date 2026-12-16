@@ -16,6 +16,8 @@
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__functional/operator_properties.h>
+#include <cuda/__ptx/instructions/shfl_sync.h>
+#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
 
@@ -32,73 +34,33 @@ inline constexpr bool is_shfl_down_op_supported_v =
       || ::cuda::std::is_same_v<T, double>);
 
 // Use the predicate set by SHFL to guard against invalid peers.
-#define _CUB_SHFL_DOWN_OP_32BIT(TYPE, PTX_TYPE, CONSTRAINT)                                                  \
-  template <typename ReductionOp>                                                                            \
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE TYPE shfl_down_op(                                        \
-    const TYPE input,                                                                                        \
-    const ReductionOp /*reduction_op*/,                                                                      \
-    const int offset,                                                                                        \
-    const int shfl_c,                                                                                        \
-    const ::cuda::std::uint32_t member_mask)                                                                 \
-  {                                                                                                          \
-    static_assert(is_shfl_down_op_supported_v<ReductionOp, TYPE>, "Unsupported shuffle reduction operator"); \
-    TYPE output;                                                                                             \
-    asm volatile(                                                                                            \
-      "{"                                                                                                    \
-      "  .reg ." PTX_TYPE " r0;"                                                                             \
-      "  .reg .pred p;"                                                                                      \
-      "  shfl.sync.down.b32 r0|p, %1, %2, %3, %5;"                                                           \
-      "  @p add." PTX_TYPE " r0, r0, %4;"                                                                    \
-      "  mov." PTX_TYPE " %0, r0;"                                                                           \
-      "}"                                                                                                    \
-      : "=" CONSTRAINT(output)                                                                               \
-      : CONSTRAINT(input), "r"(offset), "r"(shfl_c), CONSTRAINT(input), "r"(member_mask));                   \
-    return output;                                                                                           \
+template <typename T, typename ReductionOp>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T shfl_down_op(
+  const T input,
+  const ReductionOp /*reduction_op*/,
+  const int offset,
+  const int shfl_c,
+  const ::cuda::std::uint32_t member_mask)
+{
+  static_assert(is_shfl_down_op_supported_v<ReductionOp, T>, "Unsupported shuffle reduction operator");
+  const auto delta = static_cast<::cuda::std::uint32_t>(offset);
+  const auto clamp = static_cast<::cuda::std::uint32_t>(shfl_c);
+  bool is_valid_peer;
+  T peer;
+  if constexpr (sizeof(T) == sizeof(::cuda::std::uint32_t))
+  {
+    peer = ::cuda::ptx::shfl_sync_down(input, is_valid_peer, delta, clamp, member_mask);
   }
-
-// No cuda::ptx equivalent, the add reuses the predicate register set by shfl
-// NOLINTBEGIN(cccl-prefer-cuda-ptx)
-_CUB_SHFL_DOWN_OP_32BIT(unsigned, "u32", "r")
-_CUB_SHFL_DOWN_OP_32BIT(float, "f32", "f")
-// NOLINTEND(cccl-prefer-cuda-ptx)
-
-#undef _CUB_SHFL_DOWN_OP_32BIT
-
-#define _CUB_SHFL_DOWN_OP_64BIT(TYPE, PTX_TYPE, CONSTRAINT)                                                  \
-  template <typename ReductionOp>                                                                            \
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE TYPE shfl_down_op(                                        \
-    const TYPE input,                                                                                        \
-    const ReductionOp /*reduction_op*/,                                                                      \
-    const int offset,                                                                                        \
-    const int shfl_c,                                                                                        \
-    const ::cuda::std::uint32_t member_mask)                                                                 \
-  {                                                                                                          \
-    static_assert(is_shfl_down_op_supported_v<ReductionOp, TYPE>, "Unsupported shuffle reduction operator"); \
-    TYPE output;                                                                                             \
-    asm volatile(                                                                                            \
-      "{"                                                                                                    \
-      "  .reg .u32 lo;"                                                                                      \
-      "  .reg .u32 hi;"                                                                                      \
-      "  .reg .pred p;"                                                                                      \
-      "  .reg ." PTX_TYPE " r0;"                                                                             \
-      "  mov.b64 %0, %1;"                                                                                    \
-      "  mov.b64 {lo, hi}, %1;"                                                                              \
-      "  shfl.sync.down.b32 lo|p, lo, %2, %3, %4;"                                                           \
-      "  shfl.sync.down.b32 hi|p, hi, %2, %3, %4;"                                                           \
-      "  mov.b64 r0, {lo, hi};"                                                                              \
-      "  @p add." PTX_TYPE " %0, %0, r0;"                                                                    \
-      "}"                                                                                                    \
-      : "=" CONSTRAINT(output)                                                                               \
-      : CONSTRAINT(input), "r"(offset), "r"(shfl_c), "r"(member_mask));                                      \
-    return output;                                                                                           \
+  else
+  {
+    const auto bits = ::cuda::std::bit_cast<::cuda::std::uint64_t>(input);
+    const auto lo =
+      ::cuda::ptx::shfl_sync_down(static_cast<::cuda::std::uint32_t>(bits), is_valid_peer, delta, clamp, member_mask);
+    const auto hi = ::cuda::ptx::shfl_sync_down(
+      static_cast<::cuda::std::uint32_t>(bits >> 32), is_valid_peer, delta, clamp, member_mask);
+    peer = ::cuda::std::bit_cast<T>((::cuda::std::uint64_t{hi} << 32) | lo);
   }
-
-// NOLINTBEGIN(cccl-prefer-cuda-ptx)
-_CUB_SHFL_DOWN_OP_64BIT(unsigned long long, "u64", "l")
-_CUB_SHFL_DOWN_OP_64BIT(long long, "s64", "l")
-_CUB_SHFL_DOWN_OP_64BIT(double, "f64", "d")
-// NOLINTEND(cccl-prefer-cuda-ptx)
-
-#undef _CUB_SHFL_DOWN_OP_64BIT
+  return is_valid_peer ? input + peer : input;
+}
 } // namespace detail
 CUB_NAMESPACE_END
