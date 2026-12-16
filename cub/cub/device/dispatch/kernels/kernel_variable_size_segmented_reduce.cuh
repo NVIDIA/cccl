@@ -397,10 +397,10 @@ _CCCL_DEVICE _CCCL_FORCEINLINE AccumT LoadPublished(ScanTileStateT& tile_state, 
   {
     // The status and the value are in different arrays.
     auto* const status = tile_state.d_tile_status + ScanTileStateT::TILE_STATUS_PADDING + tile;
-    do
+    // The acquire pairs with the release store of the status in SetInclusive, which follows the store of the value.
+    while (_CUB::detail::load_acquire(status) == SCAN_TILE_INVALID)
     {
-      __threadfence();
-    } while (_CUB::detail::load_relaxed(status) == SCAN_TILE_INVALID);
+    }
     return _CUB::ThreadLoad<_CUB::LOAD_CG>(tile_state.d_tile_inclusive + ScanTileStateT::TILE_STATUS_PADDING + tile);
   }
 }
