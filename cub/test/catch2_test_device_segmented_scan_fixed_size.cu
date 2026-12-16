@@ -5,18 +5,25 @@
 
 #include <cub/device/device_segmented_scan.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/tabulate.h>
 
 #include <cuda/argument>
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "catch2_test_device_scan.cuh"
+#include <cstddef>
+
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedScan::InclusiveSegmentedSum, device_inclusive_segmented_sum);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedScan::ExclusiveSegmentedSum, device_exclusive_segmented_sum);

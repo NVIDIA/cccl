@@ -10,4 +10,4 @@
 #include <nvbench_helper.cuh>
 
 using op_t = max_t;
-#include "fixed_base.cuh"
+#include "fixed_base.cuh" // IWYU pragma: keep

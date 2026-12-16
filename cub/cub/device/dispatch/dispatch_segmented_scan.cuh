@@ -417,7 +417,7 @@ _CCCL_API _CCCL_FORCEINLINE cudaError_t dispatch_fixed_size(
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()); cudaSuccess != error)
+    if (const auto error = CubDebug(::cudaPeekAtLastError()); cudaSuccess != error)
     {
       return error;
     }
