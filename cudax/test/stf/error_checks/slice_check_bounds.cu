@@ -39,11 +39,8 @@ void cleanupRoutine(int /*unused*/)
   {
     exit(EXIT_SUCCESS);
   }
-  else
-  {
-    fprintf(stderr, "Unexpected SIGABRT !\n");
-    exit(EXIT_FAILURE);
-  }
+  fprintf(stderr, "Unexpected SIGABRT !\n");
+  exit(EXIT_FAILURE);
 }
 
 int main()
