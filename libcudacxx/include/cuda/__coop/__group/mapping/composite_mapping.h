@@ -26,9 +26,10 @@
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
-#  include <cuda/std/__tuple_dir/apply.h>
 #  include <cuda/std/__tuple_dir/get.h>
+#  include <cuda/std/__tuple_dir/tie.h>
 #  include <cuda/std/__tuple_dir/tuple.h>
+#  include <cuda/std/__utility/integer_sequence.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -99,6 +100,17 @@ public:
 template <class... _Mappings>
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES composite_mapping(const _Mappings&...) -> composite_mapping<_Mappings...>;
 
+// Creates a composite mapping of the mappings in two tuples
+template <class _Result, class _LhsTuple, ::cuda::std::size_t... _LhsIds, class _RhsTuple, ::cuda::std::size_t... _RhsIds>
+[[nodiscard]] _CCCL_DEVICE_API constexpr _Result __concat_mappings(
+  const _LhsTuple& __lhs,
+  ::cuda::std::index_sequence<_LhsIds...>,
+  const _RhsTuple& __rhs,
+  ::cuda::std::index_sequence<_RhsIds...>)
+{
+  return _Result{::cuda::std::get<_LhsIds>(__lhs)..., ::cuda::std::get<_RhsIds>(__rhs)...};
+}
+
 _CCCL_TEMPLATE(class _Lhs, class _Rhs)
 _CCCL_REQUIRES(__is_group_mapping_v<_Lhs> _CCCL_AND __is_group_mapping_v<_Rhs>)
 [[nodiscard]] _CCCL_DEVICE_API constexpr composite_mapping<_Lhs, _Rhs> operator|(const _Lhs& __lhs, const _Rhs& __rhs)
@@ -111,11 +123,11 @@ _CCCL_REQUIRES(__is_group_mapping_v<_Rhs>)
 [[nodiscard]] _CCCL_DEVICE_API constexpr composite_mapping<_LhsMappings..., _Rhs>
 operator|(const composite_mapping<_LhsMappings...>& __lhs, const _Rhs& __rhs)
 {
-  return ::cuda::std::apply(
-    [&](const auto&... __lhs_mappings) {
-      return composite_mapping{__lhs_mappings..., __rhs};
-    },
-    __lhs.get());
+  return ::cuda::__coop::__concat_mappings<composite_mapping<_LhsMappings..., _Rhs>>(
+    __lhs.get(),
+    ::cuda::std::index_sequence_for<_LhsMappings...>{},
+    ::cuda::std::tie(__rhs),
+    ::cuda::std::index_sequence<0>{});
 }
 
 _CCCL_TEMPLATE(class _Lhs, class... _RhsMappings)
@@ -123,26 +135,22 @@ _CCCL_REQUIRES(__is_group_mapping_v<_Lhs>)
 [[nodiscard]] _CCCL_DEVICE_API constexpr composite_mapping<_Lhs, _RhsMappings...>
 operator|(const _Lhs& __lhs, const composite_mapping<_RhsMappings...>& __rhs)
 {
-  return ::cuda::std::apply(
-    [&](const auto&... __rhs_mappings) {
-      return composite_mapping{__lhs, __rhs_mappings...};
-    },
-    __rhs.get());
+  return ::cuda::__coop::__concat_mappings<composite_mapping<_Lhs, _RhsMappings...>>(
+    ::cuda::std::tie(__lhs),
+    ::cuda::std::index_sequence<0>{},
+    __rhs.get(),
+    ::cuda::std::index_sequence_for<_RhsMappings...>{});
 }
 
 template <class... _LhsMappings, class... _RhsMappings>
 [[nodiscard]] _CCCL_DEVICE_API constexpr composite_mapping<_LhsMappings..., _RhsMappings...>
 operator|(const composite_mapping<_LhsMappings...>& __lhs, const composite_mapping<_RhsMappings...>& __rhs)
 {
-  return ::cuda::std::apply(
-    [&](const auto&... __lhs_mappings) {
-      return ::cuda::std::apply(
-        [&](const auto&... __rhs_mappings) {
-          return composite_mapping{__lhs_mappings..., __rhs_mappings...};
-        },
-        __rhs.get());
-    },
-    __lhs.get());
+  return ::cuda::__coop::__concat_mappings<composite_mapping<_LhsMappings..., _RhsMappings...>>(
+    __lhs.get(),
+    ::cuda::std::index_sequence_for<_LhsMappings...>{},
+    __rhs.get(),
+    ::cuda::std::index_sequence_for<_RhsMappings...>{});
 }
 
 _CCCL_END_NAMESPACE_CUDA_COOP
