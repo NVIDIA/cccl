@@ -41,8 +41,8 @@ bool all_of(
   {
     return ::hpx::all_of(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
   }
   else
@@ -66,8 +66,8 @@ bool any_of(
   {
     return ::hpx::any_of(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
   }
   else
@@ -91,8 +91,8 @@ bool none_of(
   {
     return ::hpx::none_of(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
   }
   else

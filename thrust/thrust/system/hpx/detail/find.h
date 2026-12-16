@@ -34,8 +34,8 @@ find(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator first
   {
     auto res = ::hpx::find(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       value);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -56,8 +56,8 @@ find_if(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator fi
   {
     auto res = ::hpx::find_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -78,8 +78,8 @@ InputIterator find_if_not(
   {
     auto res = ::hpx::find_if_not(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }

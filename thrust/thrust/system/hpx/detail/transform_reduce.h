@@ -46,8 +46,8 @@ OutputType transform_reduce(
   {
     return ::hpx::transform_reduce(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       init,
       wrapped_binary_op,
       wrapped_unary_op);

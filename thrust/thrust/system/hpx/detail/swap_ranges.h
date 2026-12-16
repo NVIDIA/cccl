@@ -37,9 +37,9 @@ ForwardIterator2 swap_ranges(
   {
     auto res = ::hpx::swap_ranges(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2));
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2));
     return detail::rewrap_contiguous_iterator(res, first2);
   }
   else

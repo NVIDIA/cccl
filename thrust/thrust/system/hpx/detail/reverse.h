@@ -33,8 +33,8 @@ void reverse(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
   if constexpr (::hpx::traits::is_forward_iterator_v<BidirectionalIterator>)
   {
     ::hpx::reverse(hpx::detail::to_hpx_execution_policy(exec),
-                   ::thrust::try_unwrap_contiguous_iterator(first),
-                   ::thrust::try_unwrap_contiguous_iterator(last));
+                   THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+                   THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last));
   }
   else
   {
@@ -53,9 +53,9 @@ OutputIterator reverse_copy(execution_policy<ExecutionPolicy>& exec [[maybe_unus
   {
     auto res = ::hpx::reverse_copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result));
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result));
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else

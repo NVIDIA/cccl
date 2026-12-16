@@ -38,8 +38,8 @@ ForwardIterator remove(
   {
     auto res = ::hpx::remove(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       value);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -59,8 +59,8 @@ ForwardIterator remove_if(
   {
     auto res = ::hpx::remove_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -102,9 +102,9 @@ OutputIterator remove_copy(
   {
     auto res = ::hpx::remove_copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       value);
     return detail::rewrap_contiguous_iterator(res, result);
   }
@@ -129,9 +129,9 @@ OutputIterator remove_copy_if(
   {
     auto res = ::hpx::remove_copy_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, result);
   }

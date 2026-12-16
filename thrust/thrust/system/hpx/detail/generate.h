@@ -36,8 +36,8 @@ void generate(
   if constexpr (::hpx::traits::is_forward_iterator_v<ForwardIterator>)
   {
     ::hpx::generate(hpx::detail::to_hpx_execution_policy(exec),
-                    ::thrust::try_unwrap_contiguous_iterator(first),
-                    ::thrust::try_unwrap_contiguous_iterator(last),
+                    THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+                    THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
                     wrapped_gen);
   }
   else
@@ -55,7 +55,10 @@ generate_n(execution_policy<ExecutionPolicy>& exec [[maybe_unused]], OutputItera
   if constexpr (::hpx::traits::is_forward_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::generate_n(
-      hpx::detail::to_hpx_execution_policy(exec), ::thrust::try_unwrap_contiguous_iterator(first), n, wrapped_gen);
+      hpx::detail::to_hpx_execution_policy(exec),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      n,
+      wrapped_gen);
     return detail::rewrap_contiguous_iterator(res, first);
   }
   else

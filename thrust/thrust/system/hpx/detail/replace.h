@@ -39,8 +39,8 @@ void replace(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
   if constexpr (::hpx::traits::is_forward_iterator_v<ForwardIterator>)
   {
     ::hpx::replace(hpx::detail::to_hpx_execution_policy(exec),
-                   ::thrust::try_unwrap_contiguous_iterator(first),
-                   ::thrust::try_unwrap_contiguous_iterator(last),
+                   THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+                   THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
                    old_value,
                    new_value);
   }
@@ -63,8 +63,8 @@ void replace_if(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
   {
     ::hpx::replace_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred,
       new_value);
   }
@@ -107,9 +107,9 @@ OutputIterator replace_copy(
   {
     auto res = ::hpx::replace_copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       old_value,
       new_value);
     return detail::rewrap_contiguous_iterator(res, result);
@@ -136,9 +136,9 @@ OutputIterator replace_copy_if(
   {
     auto res = ::hpx::replace_copy_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_pred,
       new_value);
     return detail::rewrap_contiguous_iterator(res, result);

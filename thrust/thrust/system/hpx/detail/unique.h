@@ -42,8 +42,8 @@ ForwardIterator unique(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
   {
     auto res = ::hpx::unique(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }
@@ -75,9 +75,9 @@ OutputIterator unique_copy(
   {
     auto res = ::hpx::unique_copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(output),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(output),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, output);
   }
