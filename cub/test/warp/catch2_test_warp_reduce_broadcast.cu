@@ -33,7 +33,7 @@ warp_reduce_broadcast_test_kernel(typename Cases::results_t* results, typename C
   const int tid   = static_cast<int>(threadIdx.x);
   const int group = tid / Width;
   // half of the groups are not active
-  if ((tid / Width) % 2 == 1)
+  if (group % 2 == 1)
   {
     const auto ref_result = cases(Reference{owner_storage[group]}, tid, tid % Width);
     if (tid % Width == 0)
@@ -75,10 +75,10 @@ struct boolean_cases
 {
   using results_t = cuda::std::array<bool, 2>;
 
-  template <typename BroadcastReduce>
-  __device__ results_t operator()(BroadcastReduce reduce, int tid, int lane) const
+  template <typename WarpReduceT>
+  __device__ results_t operator()(WarpReduceT reduce, int tid, int lane) const
   {
-    const bool flag = tid < 32 && lane == 0;
+    const bool flag = lane == 0;
     return {reduce.Reduce(flag, cuda::std::logical_or<>{}), //
             reduce.Reduce(!flag, cuda::std::logical_and<>{})};
   }
@@ -109,8 +109,8 @@ struct floating_point_cases
   using bits_t    = typename cub::Traits<T>::UnsignedBits;
   using results_t = cuda::std::array<bits_t, 3>;
 
-  template <typename BroadcastReduce>
-  __device__ results_t operator()(BroadcastReduce reduce, int tid, int lane) const
+  template <typename WarpReduceT>
+  __device__ results_t operator()(WarpReduceT reduce, int tid, int lane) const
   {
     const T finite   = static_cast<float>(tid);
     const T inputs[] = {cuda::std::numeric_limits<T>::max(), finite, cuda::std::numeric_limits<T>::lowest(), T{-0.f}};

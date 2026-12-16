@@ -372,6 +372,7 @@ struct WarpReduceShfl
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
   SegmentedReduce(const T input, const FlagT flag, ReductionOp reduction_op)
   {
+    static_assert(!Broadcast, "Broadcasting is not currently supported for segmented reductions.");
     // Get the start flags for each thread in the warp.
     unsigned warp_flags = ::__ballot_sync(member_mask, flag);
     // Convert to tail-segmented
