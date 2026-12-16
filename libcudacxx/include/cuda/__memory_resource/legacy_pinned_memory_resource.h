@@ -24,7 +24,6 @@
 #if _CCCL_HAS_CTK()
 
 #  include <cuda/__device/device_ref.h>
-#  include <cuda/__memory/is_valid_alignment.h>
 #  include <cuda/__memory_resource/memory_resource_base.h>
 #  include <cuda/__memory_resource/properties.h>
 #  include <cuda/__memory_resource/resource.h>
@@ -61,7 +60,7 @@ public:
   allocate_sync(const size_t __bytes, const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment)
   {
     // We need to ensure that the provided alignment matches the minimal provided alignment
-    if (!::cuda::__is_valid_cuda_alignment(__alignment))
+    if (!::cuda::mr::__is_valid_cuda_alignment(__alignment))
     {
       _CCCL_THROW_STD(invalid_argument,
                       "Invalid alignment passed to "
@@ -83,7 +82,7 @@ public:
     [[maybe_unused]] const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment) noexcept
   {
     // We need to ensure that the provided alignment matches the minimal provided alignment
-    _CCCL_ASSERT(::cuda::__is_valid_cuda_alignment(__alignment),
+    _CCCL_ASSERT(::cuda::mr::__is_valid_cuda_alignment(__alignment),
                  "Invalid alignment passed to legacy_pinned_memory_resource::deallocate_sync.");
     _CCCL_ASSERT_DRIVER_API(
       ::cuda::__driver::__freeHostNoThrow, "legacy_pinned_memory_resource::deallocate_sync failed", __ptr);

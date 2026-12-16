@@ -26,7 +26,6 @@
 #  include <cuda/__container/simple_vector.h>
 #  include <cuda/__device/attributes.h>
 #  include <cuda/__device/device_ref.h>
-#  include <cuda/__memory/is_valid_alignment.h>
 #  include <cuda/__memory_resource/any_resource.h>
 #  include <cuda/__memory_resource/properties.h>
 #  include <cuda/__runtime/types.h>
@@ -502,7 +501,7 @@ public:
   [[nodiscard]] _CCCL_HOST_API void*
   allocate_sync(const size_t __bytes, const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment)
   {
-    if (!::cuda::__is_valid_cuda_alignment(__alignment))
+    if (!::cuda::mr::__is_valid_cuda_alignment(__alignment))
     {
       _CCCL_THROW_STD(invalid_argument, "Invalid alignment passed to __memory_pool_base::allocate_sync.");
     }
@@ -528,7 +527,7 @@ public:
     const size_t,
     [[maybe_unused]] const size_t __alignment = ::cuda::mr::default_cuda_malloc_alignment) noexcept
   {
-    _CCCL_ASSERT(::cuda::__is_valid_cuda_alignment(__alignment),
+    _CCCL_ASSERT(::cuda::mr::__is_valid_cuda_alignment(__alignment),
                  "Invalid alignment passed to __memory_pool_base::deallocate_sync.");
     _CCCL_ASSERT_DRIVER_API(
       ::cuda::__driver::__freeAsyncNoThrow,
@@ -548,7 +547,7 @@ public:
   [[nodiscard]] _CCCL_HOST_API void*
   allocate(const ::cuda::stream_ref __stream, const size_t __bytes, const size_t __alignment)
   {
-    if (!::cuda::__is_valid_cuda_alignment(__alignment))
+    if (!::cuda::mr::__is_valid_cuda_alignment(__alignment))
     {
       _CCCL_THROW_STD(invalid_argument, "Invalid alignment passed to __memory_pool_base::allocate.");
     }
@@ -590,7 +589,7 @@ public:
   {
     // We need to ensure that the provided alignment matches the minimal
     // provided alignment
-    _CCCL_ASSERT(::cuda::__is_valid_cuda_alignment(__alignment),
+    _CCCL_ASSERT(::cuda::mr::__is_valid_cuda_alignment(__alignment),
                  "Invalid alignment passed to __memory_pool_base::deallocate.");
     deallocate(__stream, __ptr, __bytes);
   }
