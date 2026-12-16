@@ -560,12 +560,14 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
 #if __cccl_ptx_isa >= 800
   if constexpr (_Scope == thread_scope_block)
   {
-    NV_IF_TARGET(
-      NV_PROVIDES_SM_90,
-      (auto& __stage_barrier = __pipeline.__produced_barrier(); if (::cuda::__is_local_smem_barrier(__stage_barrier)) {
-        __bh = ::cuda::__try_get_barrier_handle(__stage_barrier);
-        __allowed_completions |= ::cuda::std::uint32_t(__completion_mechanism::__mbarrier_complete_tx);
-      }))
+    NV_IF_TARGET(NV_PROVIDES_SM_90, ({
+                   auto& __stage_barrier = __pipeline.__produced_barrier();
+                   if (::cuda::__is_local_smem_barrier(__stage_barrier))
+                   {
+                     __bh = ::cuda::__try_get_barrier_handle(__stage_barrier);
+                     __allowed_completions |= ::cuda::std::uint32_t(__completion_mechanism::__mbarrier_complete_tx);
+                   }
+                 }))
   }
 #endif // __cccl_ptx_isa >= 800
 
