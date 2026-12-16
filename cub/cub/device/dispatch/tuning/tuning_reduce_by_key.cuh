@@ -1110,6 +1110,11 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
     -> ReduceByKeyLookbackPolicy
   {
+    if (cc >= ::cuda::compute_capability{9, 0} && key_size == 1 && accum_size == 2 && !small_input)
+    {
+      return __make_thrust_policy(11, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
+    }
+
     if (cc >= ::cuda::compute_capability{12, 0})
     {
       // The SM100 tunings for small keys and accumulators use large tiles, which lose occupancy on SM120
@@ -1224,11 +1229,6 @@ private:
       if (key_size == 8 && accum_size == 1)
       {
         return __make_thrust_policy(9, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
-      }
-      if ((cc == ::cuda::compute_capability{10, 0} || cc == ::cuda::compute_capability{10, 3}) && key_size == 1
-          && accum_size == 2 && !small_input)
-      {
-        return __make_thrust_policy(11, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
       }
       if (((key_size == 2 || key_size == 4) && accum_size == 2)
           || (key_size == 4 && accum_size == 4 && accum_t == type_t::float32))

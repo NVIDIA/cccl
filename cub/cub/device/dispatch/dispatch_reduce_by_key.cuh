@@ -926,9 +926,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   if constexpr (sizeof(KeyT) == 1 && sizeof(AccumT) == 2
                 && ::cuda::std::is_same_v<PolicySelector, policy_selector_from_types<AccumT, KeyT, value_t>>)
   {
-    if (cc == ::cuda::compute_capability{10, 0} || cc == ::cuda::compute_capability{10, 3})
+    if (cc >= ::cuda::compute_capability{9, 0})
     {
-      // The direct-load policy wins for small grids. Keep custom tuning environments intact.
+      // Keep the architecture's existing policy for small grids and preserve custom tuning environments.
       constexpr OffsetT threshold = 1 << 21;
       using small_policy          = policy_selector_from_types<AccumT, KeyT, value_t, true>;
       if (num_items < threshold)
