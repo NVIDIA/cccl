@@ -12,16 +12,17 @@
 #include <cuda/std/bit>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
-#include <cuda/std/iterator>
 #include <cuda/std/limits>
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
 #include <c2h/operator.cuh>
+#include <c2h/vector_generators.h>
 
 constexpr int block_threads = 64;
 
+// check the results against WarpReduce for the same operator and inputs
 template <typename T, int Width, typename Cases>
 __global__ void
 warp_reduce_broadcast_test_kernel(typename Cases::results_t* results, typename Cases::results_t* reference, Cases cases)
@@ -126,6 +127,33 @@ struct floating_point_cases
   }
 };
 
+template <typename T>
+struct random_values_sum_cases
+{
+  using bits_t    = typename cub::Traits<T>::UnsignedBits;
+  using results_t = cuda::std::array<bits_t, 2>;
+
+  const T* inputs;
+
+  template <typename WarpReduceT>
+  __device__ results_t operator()(WarpReduceT reduce, int tid, int) const
+  {
+    const T items[] = {inputs[tid], inputs[tid + block_threads]};
+    return {cuda::std::bit_cast<bits_t>(reduce.Sum(items[0])), cuda::std::bit_cast<bits_t>(reduce.Sum(items))};
+  }
+};
+
+template <typename T, int Width>
+void check_random_values_sums()
+{
+  // Keep the sum of up to 64 items in range, including for uint8_t and __half
+  const T lower = static_cast<T>(cuda::std::numeric_limits<T>::is_signed ? -100 : 0);
+  const T upper = static_cast<T>(sizeof(T) == 1 ? 3 : 100);
+  c2h::device_vector<T> inputs(2 * block_threads);
+  c2h::gen(C2H_SEED(10), inputs, lower, upper);
+  check_results<T, Width>(random_values_sum_cases<T>{thrust::raw_pointer_cast(inputs.data())});
+}
+
 //----------------------------------------------------------------------------------------------------------------------
 // Custom commutative operator
 
@@ -227,7 +255,14 @@ CUB_TEST("WarpReduceBroadcast integer sum, min, and max",
 {
   using T             = c2h::get<0, TestType>;
   constexpr int width = c2h::get<1, TestType>::value;
-  check_results<T, width>(integer_cases<T>{});
+  SECTION("Scalar and range sum, min, and max")
+  {
+    check_results<T, width>(integer_cases<T>{});
+  }
+  SECTION("Random scalar and range sums match WarpReduce")
+  {
+    check_random_values_sums<T, width>();
+  }
 }
 
 CUB_TEST("WarpReduceBroadcast floating-point sum, min, and max",
@@ -238,7 +273,14 @@ CUB_TEST("WarpReduceBroadcast floating-point sum, min, and max",
 {
   using T             = c2h::get<0, TestType>;
   constexpr int width = c2h::get<1, TestType>::value;
-  check_results<T, width>(floating_point_cases<T, width>{});
+  SECTION("Scalar and range sum, min, and max")
+  {
+    check_results<T, width>(floating_point_cases<T, width>{});
+  }
+  SECTION("Random scalar and range sums match WarpReduce")
+  {
+    check_random_values_sums<T, width>();
+  }
 }
 
 CUB_TEST(
