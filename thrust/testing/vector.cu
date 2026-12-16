@@ -12,6 +12,7 @@ _CCCL_DIAG_SUPPRESS_GCC("-Warray-bounds")
 #include <cstddef>
 #include <initializer_list>
 #include <list>
+#include <ostream>
 #include <utility>
 #include <vector>
 
@@ -677,6 +678,7 @@ struct nontrivial_deleted_address_of
       : value(v)
   {}
 
+  // NOLINTNEXTLINE(modernize-use-equals-default) the copy constructor must not be trivial
   _CCCL_HOST_DEVICE nontrivial_deleted_address_of(const nontrivial_deleted_address_of& other)
       : value(other.value)
   {}

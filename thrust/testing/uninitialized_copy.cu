@@ -202,6 +202,7 @@ struct deleted_address_of
 
   deleted_address_of() = default;
 
+  // NOLINTNEXTLINE(modernize-use-equals-default) a trivial copy constructor would not construct each element
   _CCCL_HOST_DEVICE deleted_address_of(const deleted_address_of& other)
       : value(other.value)
   {}
@@ -216,7 +217,8 @@ TEST_CASE("TestUninitializedCopyDeletedAddressOf", "[uninitialized_copy]")
   using T = deleted_address_of;
 
   // Elements must be constructed without their operator&
-  thrust::host_vector<T> h1(2), h2(2);
+  thrust::host_vector<T> h1(2);
+  thrust::host_vector<T> h2(2);
   h1[1].value = 1;
   thrust::uninitialized_copy(h1.begin(), h1.end(), h2.begin());
   REQUIRE(h2[1].value == 1);

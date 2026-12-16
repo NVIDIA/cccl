@@ -5,9 +5,8 @@
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/memory.h>
 
-#include <cuda/std/type_traits>
-
 #include <cuda/std/memory>
+#include <cuda/std/type_traits>
 
 #include <vector>
 

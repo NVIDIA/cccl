@@ -163,7 +163,7 @@ _CCCL_HOST_DEVICE_API typename detail::raw_reference<const T>::type raw_referenc
   }
   else
   {
-    return ref;
+    return ref; // NOLINT(bugprone-return-const-ref-from-parameter) a cast refers to its argument
   }
 }
 
