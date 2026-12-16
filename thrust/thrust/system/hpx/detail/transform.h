@@ -20,6 +20,9 @@
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
 
+#include <iterator>
+#include <type_traits>
+
 #include <hpx/parallel/algorithms/transform.hpp>
 
 THRUST_NAMESPACE_BEGIN
@@ -36,7 +39,14 @@ OutputIterator transform(
   // wrap op
   hpx_wrapped_function<UnaryFunction> wrapped_op{op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
+  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<OutputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
+                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
   {
     auto res = ::hpx::transform(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -48,7 +58,11 @@ OutputIterator transform(
   }
   else
   {
-    return ::hpx::transform(first, last, result, wrapped_op);
+    for (; first != last; ++first, (void) ++result)
+    {
+      *result = op(*first);
+    }
+    return result;
   }
 }
 
@@ -68,8 +82,15 @@ OutputIterator transform(
   // wrap op
   hpx_wrapped_function<BinaryFunction> wrapped_op{op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>)
+  if constexpr (
+    ::hpx::traits::is_forward_iterator_v<InputIterator1> && ::hpx::traits::is_forward_iterator_v<InputIterator2>
+    && ::hpx::traits::is_forward_iterator_v<OutputIterator>
+    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<InputIterator1>::iterator_category>
+    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<InputIterator2>::iterator_category>
+    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<OutputIterator>::iterator_category>
+    && std::is_reference_v<typename std::iterator_traits<InputIterator1>::reference>
+    && std::is_reference_v<typename std::iterator_traits<InputIterator2>::reference>
+    && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
   {
     auto res = ::hpx::transform(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -82,7 +103,11 @@ OutputIterator transform(
   }
   else
   {
-    return ::hpx::transform(first1, last1, first2, result, wrapped_op);
+    for (; first1 != last1; ++first1, (void) ++first2, (void) ++result)
+    {
+      *result = op(*first1, *first2);
+    }
+    return result;
   }
 }
 } // end namespace system::hpx::detail

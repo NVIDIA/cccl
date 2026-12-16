@@ -22,6 +22,9 @@
 
 #include <cuda/std/iterator>
 
+#include <iterator>
+#include <type_traits>
+
 #include <hpx/parallel/algorithms/count.hpp>
 
 THRUST_NAMESPACE_BEGIN
@@ -34,7 +37,10 @@ count(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
       InputIterator last,
       const EqualityComparable& value)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
+  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>)
   {
     return ::hpx::count(hpx::detail::to_hpx_execution_policy(exec),
                         ::thrust::try_unwrap_contiguous_iterator(first),
@@ -43,7 +49,15 @@ count(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
   }
   else
   {
-    return ::hpx::count(first, last, value);
+    typename ::cuda::std::iterator_traits<InputIterator>::difference_type result = 0;
+    for (; first != last; ++first)
+    {
+      if (*first == value)
+      {
+        ++result;
+      }
+    }
+    return result;
   }
 }
 
@@ -54,7 +68,10 @@ typename ::cuda::std::iterator_traits<InputIterator>::difference_type count_if(
   // wrap pred
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>)
+  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>)
   {
     return ::hpx::count_if(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -64,7 +81,15 @@ typename ::cuda::std::iterator_traits<InputIterator>::difference_type count_if(
   }
   else
   {
-    return ::hpx::count_if(first, last, wrapped_pred);
+    typename ::cuda::std::iterator_traits<InputIterator>::difference_type result = 0;
+    for (; first != last; ++first)
+    {
+      if (pred(*first))
+      {
+        ++result;
+      }
+    }
+    return result;
   }
 }
 } // end namespace system::hpx::detail
