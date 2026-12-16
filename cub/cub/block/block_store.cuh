@@ -411,8 +411,10 @@ StoreDirectWarpStriped(int linear_tid, OutputIteratorT block_itr, T (&items)[Ite
 
   // The items of this thread are warp_threads apart, so the valid ones form a prefix. Leaving the loop at the first
   // invalid item needs fewer registers than a bounds check per item, which would cost occupancy on some architectures.
+  // remaining is zero or negative if this thread has no valid item. The count is then zero or negative as well and the
+  // loop is left right away. This rules out cuda::ceil_div, which requires a non-negative dividend.
   const int remaining       = valid_items - warp_offset - tid;
-  const int num_valid_items = remaining <= 0 ? 0 : (remaining + detail::warp_threads - 1) >> detail::log2_warp_threads;
+  const int num_valid_items = (remaining + detail::warp_threads - 1) / detail::warp_threads;
 
   // Store directly in warp-striped order
   _CCCL_PRAGMA_UNROLL_FULL()
