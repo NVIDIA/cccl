@@ -45,6 +45,7 @@ class _Scan(Serializable):
         "d_in_cccl",
         "d_out_cccl",
         "init_value_cccl",
+        "_device_init_owner",
         "op_cccl",
         "init_kind",
         "force_inclusive",
@@ -89,6 +90,7 @@ class _Scan(Serializable):
         self.d_out_cccl = cccl.to_cccl_output_iter(d_out)
 
         self.init_kind = get_init_kind(init_value)
+        self._device_init_owner: DeviceArrayLike | None = None
 
         self.init_value_cccl: _bindings.Iterator | _bindings.Value | None
 
@@ -145,6 +147,7 @@ class _Scan(Serializable):
         # where this cache is otherwise initialized.
         self._last_loaded_build_result = None
         # Reconstruction drops runtime bytes and device addresses.
+        self._device_init_owner = None
         self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
         if self.init_kind is not _bindings.InitKind.NO_INIT:
             self._args_with_unset_state += ("init_value",)
@@ -166,6 +169,7 @@ class _Scan(Serializable):
             # Bind the original factory argument before the executor can launch.
             if self.init_kind is _bindings.InitKind.FUTURE_VALUE_INIT:
                 executor.init_value_cccl = cccl.to_cccl_input_iter(init_value)
+                executor._device_init_owner = cast(DeviceArrayLike, init_value)
             else:
                 executor.init_value_cccl = cccl.to_cccl_value(
                     cast("np.ndarray | GpuStruct", init_value)
@@ -233,6 +237,8 @@ class _Scan(Serializable):
         )
         self._bind_device_scan_fn(loaded_build_result)
 
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
@@ -250,7 +256,9 @@ class _Scan(Serializable):
                     self.init_value_cccl = cast(
                         _bindings.Iterator, self.init_value_cccl
                     )
-                    set_cccl_iterator_state(self.init_value_cccl, init_value)
+                    device_init = cast(DeviceArrayLike, init_value)
+                    set_cccl_iterator_state(self.init_value_cccl, device_init)
+                    self._device_init_owner = device_init
 
                 case _bindings.InitKind.VALUE_INIT:
                     self.init_value_cccl = cast(_bindings.Value, self.init_value_cccl)
@@ -263,8 +271,6 @@ class _Scan(Serializable):
             self.op_cccl.state = op_state
         if args_with_unset_state:
             self._args_with_unset_state = ()
-
-        stream_handle = validate_and_get_stream(stream)
 
         if temp_storage is None:
             temp_storage_bytes = 0
@@ -314,9 +320,9 @@ def make_exclusive_scan(
             The signature is ``(T, T) -> T``, where ``T`` is the data type of
             the initial value ``init_value``.
         init_value: Numpy array, device array, or GPU struct storing initial value of the scan
-            If it is a device array, keep the allocation alive at its bound
-            address until every launch using it has completed, including
-            calls that omit ``init_value``.
+            The executor holds a reference to the currently bound device array.
+            When replacing it or releasing the executor, keep the array alive
+            until all GPU work that uses it has completed.
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
@@ -415,9 +421,9 @@ def make_inclusive_scan(
             The signature is ``(T, T) -> T``, where ``T`` is the data type of
             the initial value ``init_value``.
         init_value: Numpy array, device array, or GPU struct storing initial value of the scan, or None for no initial value
-            If it is a device array, keep the allocation alive at its bound
-            address until every launch using it has completed, including
-            calls that omit ``init_value``.
+            The executor holds a reference to the currently bound device array.
+            When replacing it or releasing the executor, keep the array alive
+            until all GPU work that uses it has completed.
         compute_capability: Compute capability, or list of capabilities, to
             build for ahead of time. Accepts a packed int (e.g. ``90``), a
             ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list

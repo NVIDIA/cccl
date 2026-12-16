@@ -224,6 +224,8 @@ class _Reduce(Serializable):
         )
         self._bind_device_reduce_fn(loaded_build_result)
 
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
@@ -245,8 +247,6 @@ class _Reduce(Serializable):
             self.op_cccl.state = op_state
         if args_with_unset_state:
             self._args_with_unset_state = ()
-
-        stream_handle = validate_and_get_stream(stream)
 
         if temp_storage is None:
             temp_storage_bytes = 0

@@ -124,6 +124,8 @@ class _MergeSort(Serializable):
         present_out_values = d_out_values is not None
         assert present_in_values == present_out_values
 
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_keys_cccl, d_in_keys)
         if present_in_values:
             set_cccl_iterator_state(self.d_in_values_cccl, d_in_values)
@@ -135,7 +137,6 @@ class _MergeSort(Serializable):
             rebind_op_state(self.op_cccl, op)
             self._args_with_unset_state = ()
 
-        stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
             temp_storage_bytes = 0
             d_temp_storage = 0

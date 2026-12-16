@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 
+import weakref
+
 import numpy as np
 import pytest
 from _utils.device_array import DeviceArray
@@ -438,6 +440,50 @@ def test_scan_factory_keeps_independent_initializers(force_inclusive, device_ini
     run(second, h_init_10)
     run(first, h_init_0)
     run(second, h_init_10)
+
+
+@pytest.mark.parametrize(
+    "make_scan, expected",
+    [
+        pytest.param(make_exclusive_scan, [7, 8, 10], id="exclusive"),
+        pytest.param(make_inclusive_scan, [8, 10, 13], id="inclusive"),
+    ],
+)
+def test_scan_keeps_current_device_initializer_alive(make_scan, expected, cuda_stream):
+    h_in = np.asarray([1, 2, 3], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_out = DeviceArray.empty(h_in.shape, h_in.dtype, stream=cuda_stream)
+    initial = DeviceArray.from_numpy(
+        np.array([7], dtype=h_in.dtype), stream=cuda_stream
+    )
+    initial_ref = weakref.ref(initial)
+    scanner = make_scan(d_in=d_in, d_out=d_out, op=OpKind.PLUS, init_value=initial)
+    del initial
+    assert initial_ref() is not None
+
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_in.size, stream=cuda_stream)
+    scratch_size = scanner(temp_storage=None, **args)
+    scratch = DeviceArray.empty(scratch_size, np.uint8, stream=cuda_stream)
+    scanner(temp_storage=scratch, **args)
+    cuda_stream.sync()
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), expected)
+
+    replacement = DeviceArray.from_numpy(
+        np.array([17], dtype=h_in.dtype), stream=cuda_stream
+    )
+    replacement_ref = weakref.ref(replacement)
+    scanner(temp_storage=None, init_value=replacement, **args)
+    del replacement
+    assert initial_ref() is None
+    assert replacement_ref() is not None
+
+    scanner(temp_storage=scratch, **args)
+    cuda_stream.sync()
+    np.testing.assert_array_equal(
+        d_out.copy_to_host(stream=cuda_stream), np.asarray(expected) + 10
+    )
+    del scanner
+    assert replacement_ref() is None
 
 
 @pytest.mark.parametrize("device_init", [False, True], ids=["host-init", "device-init"])

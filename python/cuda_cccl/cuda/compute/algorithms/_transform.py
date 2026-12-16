@@ -91,13 +91,13 @@ class _UnaryTransform(Serializable):
             self.build_results, self._bound_build_result
         )
 
+        stream_handle = protocols.validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
         if op is not UNCHANGED:
             rebind_op_state(self.op_cccl, op)
             self._args_with_unset_state = ()
-
-        stream_handle = protocols.validate_and_get_stream(stream)
         loaded_build_result.compute(
             self.d_in_cccl,
             self.d_out_cccl,
@@ -190,6 +190,8 @@ class _BinaryTransform(Serializable):
             self.build_results, self._bound_build_result
         )
 
+        stream_handle = protocols.validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in1_cccl, d_in1)
         set_cccl_iterator_state(self.d_in2_cccl, d_in2)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
@@ -197,8 +199,6 @@ class _BinaryTransform(Serializable):
         if op is not UNCHANGED:
             rebind_op_state(self.op_cccl, op)
             self._args_with_unset_state = ()
-
-        stream_handle = protocols.validate_and_get_stream(stream)
         loaded_build_result.compute(
             self.d_in1_cccl,
             self.d_in2_cccl,

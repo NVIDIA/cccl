@@ -123,6 +123,8 @@ class _UniqueByKey(Serializable):
             self.build_results, self._bound_build_result
         )
 
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_keys_cccl, d_in_keys)
         set_cccl_iterator_state(self.d_in_items_cccl, d_in_items)
         set_cccl_iterator_state(self.d_out_keys_cccl, d_out_keys)
@@ -133,7 +135,6 @@ class _UniqueByKey(Serializable):
             rebind_op_state(self.op_cccl, op)
             self._args_with_unset_state = ()
 
-        stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
             temp_storage_bytes = 0
             d_temp_storage = 0

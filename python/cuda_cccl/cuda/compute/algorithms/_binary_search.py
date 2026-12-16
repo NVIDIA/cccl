@@ -141,6 +141,8 @@ class _BinarySearch:
             self.build_results, self._bound_build_result
         )
 
+        stream_handle = protocols.validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_data_cccl, d_data)
         set_cccl_iterator_state(self.d_values_cccl, d_values)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
@@ -148,8 +150,6 @@ class _BinarySearch:
         if comp is not UNCHANGED:
             rebind_op_state(self.op_cccl, OpKind.LESS if comp is None else comp)
             self._args_with_unset_state = ()
-
-        stream_handle = protocols.validate_and_get_stream(stream)
         loaded_build_result.compute(
             self.d_data_cccl,
             num_items,
