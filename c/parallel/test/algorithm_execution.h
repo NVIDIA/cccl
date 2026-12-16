@@ -48,7 +48,7 @@ public:
   static const auto& init()
   {
     cudaDeviceProp deviceProp{};
-    cudaGetDeviceProperties(&deviceProp, device_id);
+    REQUIRE(cudaSuccess == cudaGetDeviceProperties(&deviceProp, device_id));
 
     static const BuildInformation singleton{
       deviceProp.major, deviceProp.minor, TEST_CUB_PATH, TEST_THRUST_PATH, TEST_LIBCUDACXX_PATH, TEST_CTK_PATH};
