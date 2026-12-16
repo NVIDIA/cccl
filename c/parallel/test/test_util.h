@@ -81,12 +81,14 @@ inline std::string inspect_sass(const void* cubin, size_t cubin_size)
   return sass;
 }
 
-inline std::string compile(const std::string& source)
+inline std::string compile(std::string_view source)
 {
   // Compile source to LTO-IR via NVRTC. v2 tests use the same path as v1;
   // the v2 backend then routes the LTO-IR through nvJitLink at link time.
+  // NVRTC needs a null-terminated string
+  const std::string src{source};
   nvrtcProgram prog;
-  REQUIRE(NVRTC_SUCCESS == nvrtcCreateProgram(&prog, source.c_str(), "op.cu", 0, nullptr, nullptr));
+  REQUIRE(NVRTC_SUCCESS == nvrtcCreateProgram(&prog, src.c_str(), "op.cu", 0, nullptr, nullptr));
 
   // TEST_CTK_PATH needed to include cuda_fp16.h
   const char* const options[] = {
@@ -237,7 +239,7 @@ cccl_type_info get_type_info()
   return info;
 }
 
-inline std::string type_enum_to_name(cccl_type_enum type)
+inline std::string_view type_enum_to_name(cccl_type_enum type)
 {
   switch (type)
   {
@@ -279,7 +281,7 @@ inline std::string type_enum_to_name(cccl_type_enum type)
 
 // TOOD: using more than than one `op` in the same TU will fail because
 // of the lack of name mangling. Ditto for all `get_*_op` functions.
-inline std::string get_reduce_op(cccl_type_enum t)
+inline std::string_view get_reduce_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -354,7 +356,7 @@ inline std::string get_reduce_op(cccl_type_enum t)
   return "";
 }
 
-inline std::string get_for_op(cccl_type_enum t)
+inline std::string_view get_for_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -389,7 +391,7 @@ inline std::string get_for_op(cccl_type_enum t)
   return "";
 }
 
-inline std::string get_merge_sort_op(cccl_type_enum t)
+inline std::string_view get_merge_sort_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -477,7 +479,7 @@ inline std::string get_merge_sort_op(cccl_type_enum t)
   return "";
 }
 
-inline std::string get_unique_by_key_op(cccl_type_enum t)
+inline std::string_view get_unique_by_key_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -565,7 +567,7 @@ inline std::string get_unique_by_key_op(cccl_type_enum t)
   return "";
 }
 
-inline std::string get_unary_op(cccl_type_enum t)
+inline std::string_view get_unary_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -624,7 +626,7 @@ inline std::string get_unary_op(cccl_type_enum t)
   return "";
 }
 
-inline std::string get_radix_sort_decomposer_op(cccl_type_enum t)
+inline std::string_view get_radix_sort_decomposer_op(cccl_type_enum t)
 {
   switch (t)
   {
@@ -854,18 +856,18 @@ struct stateful_operation_t
   }
 };
 
-inline operation_t make_operation(std::string_view name, const std::string& code)
+inline operation_t make_operation(std::string_view name, std::string_view code)
 {
   return operation_t{name, compile(code), CCCL_OP_LTOIR};
 }
 
-inline operation_t make_cpp_operation(std::string_view name, const std::string& cpp_code)
+inline operation_t make_cpp_operation(std::string_view name, std::string_view cpp_code)
 {
   return operation_t{name, cpp_code, CCCL_OP_CPP_SOURCE};
 }
 
 template <class OpT>
-stateful_operation_t<OpT> make_operation(std::string_view name, const std::string& code, OpT op)
+stateful_operation_t<OpT> make_operation(std::string_view name, std::string_view code, OpT op)
 {
   return {op, name, compile(code)};
 }

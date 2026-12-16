@@ -201,6 +201,7 @@ struct status_traits<cudaOccError> : cuda_status_traits_base<cudaOccError>
   //! @brief The status's enumerator name.
   //! @param[in] status the status
   //! @return a string such as "CUDA_OCC_ERROR_INVALID_INPUT"
+  // NOLINTNEXTLINE(modernize-use-string-view) all status_traits return std::string
   _CCCL_HOST_API static ::std::string name(const cudaOccError status)
   {
     switch (status)
