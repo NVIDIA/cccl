@@ -589,14 +589,17 @@ struct segmented_scan_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> cub::SegmentedScanPolicy
   {
-    return cub::SegmentedScanPolicy{cub::SegmentedScanBlockPolicy{
-      static_cast<int>(BlockThreads),
-      1,
-      cub::BLOCK_LOAD_DIRECT,
-      cub::LOAD_DEFAULT,
-      cub::BLOCK_STORE_DIRECT,
-      cub::BLOCK_SCAN_WARP_SCANS,
-      512}};
+    return cub::SegmentedScanPolicy{
+      cub::SegmentedScanBlockPolicy{
+        static_cast<int>(BlockThreads),
+        1,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::BLOCK_STORE_DIRECT,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        512,
+      },
+    };
   }
 };
 

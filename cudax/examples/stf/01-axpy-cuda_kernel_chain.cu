@@ -71,7 +71,7 @@ int main()
         return std::vector<cuda_kernel_desc> {
             { axpy, 16, 128, 0, alpha, dX, dY },
             { axpy, 16, 128, 0, beta, dX, dY },
-            { axpy, 16, 128, 0, gamma, dX, dY }
+            { axpy, 16, 128, 0, gamma, dX, dY },
         };
     // clang-format on
   };

@@ -182,7 +182,10 @@ void test_reset_survives_with_fresh_registry()
 void test_device_from_capturing_stream(int ndevs)
 {
   const cudaStreamCaptureMode modes[] = {
-    cudaStreamCaptureModeGlobal, cudaStreamCaptureModeThreadLocal, cudaStreamCaptureModeRelaxed};
+    cudaStreamCaptureModeGlobal,
+    cudaStreamCaptureModeThreadLocal,
+    cudaStreamCaptureModeRelaxed,
+  };
 
   for (int d = 0; d < ndevs && d < 2; d++)
   {

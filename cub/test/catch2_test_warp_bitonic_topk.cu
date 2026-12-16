@@ -627,7 +627,15 @@ CUB_TEST("Warp top-k on key-value pairs with different valid counts per logical 
   // Set different valid_items for different logical warps
   static_assert(max_items >= (2 * max_k) + 1);
   const c2h::host_vector<int> valid_items_per_warp{
-    logical_warp_threads + 1, max_k - 1, max_k, max_k + 1, (2 * max_k) - 1, 2 * max_k, (2 * max_k) + 1, max_items};
+    logical_warp_threads + 1,
+    max_k - 1,
+    max_k,
+    max_k + 1,
+    (2 * max_k) - 1,
+    2 * max_k,
+    (2 * max_k) + 1,
+    max_items,
+  };
   REQUIRE(valid_items_per_warp.size() == total_warps);
   c2h::device_vector<int> d_valid_items_per_warp = valid_items_per_warp;
 

@@ -187,7 +187,11 @@ MULTI_GPU_TEST("nccl_communicator_ref broadcast from root 0", )
   {
     auto pool                  = cuda::mr::legacy_pinned_memory_resource{};
     const auto expected_values = {
-      cuda::std::int32_t{10}, cuda::std::int32_t{20}, cuda::std::int32_t{30}, cuda::std::int32_t{40}};
+      cuda::std::int32_t{10},
+      cuda::std::int32_t{20},
+      cuda::std::int32_t{30},
+      cuda::std::int32_t{40},
+    };
     const auto expected = cuda::make_buffer(buf.stream(), pool, expected_values);
     const auto actual   = cuda::make_buffer(buf.stream(), pool, buf);
 

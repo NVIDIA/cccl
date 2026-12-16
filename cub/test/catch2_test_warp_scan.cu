@@ -97,7 +97,7 @@ void warp_scan(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT ac
 enum class scan_mode
 {
   exclusive,
-  inclusive
+  inclusive,
 };
 
 template <scan_mode Mode>
@@ -626,7 +626,10 @@ CUB_TEST("Warp custom op scan with initial value returns valid warp aggregate",
     d_in,
     d_out,
     min_init_value_aggregate_op_t<type, params::mode>{
-      target_thread_id, initial_value, thrust::raw_pointer_cast(d_warp_aggregates.data())});
+      target_thread_id,
+      initial_value,
+      thrust::raw_pointer_cast(d_warp_aggregates.data()),
+    });
 
   c2h::host_vector<type> h_out = d_in;
 

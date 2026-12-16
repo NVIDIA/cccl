@@ -95,7 +95,7 @@ typedef enum cccl_op_kind_t // NOLINT(cppcoreguidelines-use-enum-class)
 typedef enum cccl_op_code_type // NOLINT(cppcoreguidelines-use-enum-class)
 {
   CCCL_OP_LTOIR      = 0, // Pre-compiled LTO-IR (default for backward compatibility)
-  CCCL_OP_CPP_SOURCE = 1 // C++ source code
+  CCCL_OP_CPP_SOURCE = 1, // C++ source code
 } cccl_op_code_type;
 
 typedef struct cccl_op_t

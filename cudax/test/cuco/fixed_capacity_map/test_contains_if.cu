@@ -127,11 +127,13 @@ C2H_TEST("fixed_capacity_map contains_if", "[container]", key_types, cg_sizes, b
   auto mr           = ::cuda::device_default_memory_pool(stream.device());
   const auto policy = ::cuda::execution::gpu.with(::cuda::get_stream, stream).with(::cuda::mr::get_memory_resource, mr);
 
-  map_type map{stream,
-               mr,
-               ::cuda::std::size_t{num_present} * 2,
-               cudax::cuco::empty_key{empty_key_sentinel},
-               cudax::cuco::empty_value{empty_key_sentinel}};
+  map_type map{
+    stream,
+    mr,
+    ::cuda::std::size_t{num_present} * 2,
+    cudax::cuco::empty_key{empty_key_sentinel},
+    cudax::cuco::empty_value{empty_key_sentinel},
+  };
 
   const auto pairs = ::cuda::transform_iterator{::cuda::counting_iterator<key_type>{0}, iota_pair<value_type>{}};
   map.insert(stream, pairs, pairs + num_present);

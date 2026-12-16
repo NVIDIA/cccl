@@ -284,9 +284,11 @@ CUB_TEST_CASE("Device reduce-by-key does not invoke reduction op on uninitialize
       thrust::raw_pointer_cast(vals_in.data()),
       thrust::raw_pointer_cast(aggs_out.data()),
       thrust::raw_pointer_cast(num_unique_keys.data()),
-      checked_argmin_op{thrust::raw_pointer_cast(data.data()),
-                        static_cast<std::int64_t>(num_items),
-                        thrust::raw_pointer_cast(oob_calls.data())},
+      checked_argmin_op{
+        thrust::raw_pointer_cast(data.data()),
+        static_cast<std::int64_t>(num_items),
+        thrust::raw_pointer_cast(oob_calls.data()),
+      },
       num_items);
 
     REQUIRE(oob_calls[0] == 0u);

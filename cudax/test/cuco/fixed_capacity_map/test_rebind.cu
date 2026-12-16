@@ -198,7 +198,8 @@ C2H_TEST("fixed_capacity_map_ref rebind APIs", "[ref][rebind]", key_types, cg_si
     cudax::cuco::empty_value{empty_value},
     cudax::cuco::erased_key{erased_key},
     {},
-    probing_scheme};
+    probing_scheme,
+  };
 
   const auto pairs =
     ::cuda::transform_iterator(::cuda::counting_iterator<int>{0}, iota_pair<typename map_type::value_type>{});

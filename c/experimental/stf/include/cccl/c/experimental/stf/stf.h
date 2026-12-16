@@ -90,7 +90,7 @@ typedef enum stf_access_mode // NOLINT(cppcoreguidelines-use-enum-class)
   STF_NONE  = 0, //!< No access (invalid)
   STF_READ  = 1 << 0, //!< Read-only access - allows concurrent readers
   STF_WRITE = 1 << 1, //!< Write-only access - requires exclusive access
-  STF_RW    = STF_READ | STF_WRITE //!< Read-write access - requires exclusive access
+  STF_RW    = STF_READ | STF_WRITE, //!< Read-write access - requires exclusive access
 } stf_access_mode;
 
 //! \}
@@ -122,7 +122,7 @@ typedef enum stf_error_t // NOLINT(cppcoreguidelines-use-enum-class)
                   //!< consumed
   STF_ERROR_OUT_OF_MEMORY, //!< Host allocation failed (\c std::bad_alloc)
   STF_ERROR_RUNTIME, //!< Any other \c std::exception
-  STF_ERROR_UNKNOWN //!< An exception not derived from \c std::exception
+  STF_ERROR_UNKNOWN, //!< An exception not derived from \c std::exception
 } stf_error_t;
 
 //! \brief Category of the last failure recorded on the calling thread, or \c STF_SUCCESS.
@@ -545,7 +545,7 @@ typedef enum stf_dim_policy // NOLINT(cppcoreguidelines-use-enum-class)
   STF_DIM_WHOLE        = 0, //!< dimension is not distributed
   STF_DIM_BLOCKED      = 1, //!< contiguous chunks of ceil(extent / places)
   STF_DIM_CYCLIC       = 2, //!< round-robin elements
-  STF_DIM_BLOCK_CYCLIC = 3 //!< round-robin blocks of a given size
+  STF_DIM_BLOCK_CYCLIC = 3, //!< round-robin blocks of a given size
 } stf_dim_policy;
 
 //! \brief Per-dimension entry of a JAX-like partition specification.

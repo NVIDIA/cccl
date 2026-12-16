@@ -171,8 +171,10 @@ struct TestKernel
       // Test custom smem and gmem scratch.
       my_coop_alg(group,
                   kind,
-                  cuda::std::execution::env{cudax::coop::shared_memory_scratch(my_empty_smem_scratch),
-                                            cudax::coop::global_memory_scratch(my_empty_gmem_scratch)});
+                  cuda::std::execution::env{
+                    cudax::coop::shared_memory_scratch(my_empty_smem_scratch),
+                    cudax::coop::global_memory_scratch(my_empty_gmem_scratch),
+                  });
     }
 
     // Test smem scratch requirements.
@@ -204,8 +206,10 @@ struct TestKernel
       // Test custom smem and gmem scratch.
       my_coop_alg(group,
                   kind,
-                  cuda::std::execution::env{cudax::coop::shared_memory_scratch(my_smem_scratch),
-                                            cudax::coop::global_memory_scratch(my_empty_gmem_scratch)});
+                  cuda::std::execution::env{
+                    cudax::coop::shared_memory_scratch(my_smem_scratch),
+                    cudax::coop::global_memory_scratch(my_empty_gmem_scratch),
+                  });
     }
 
     // Test gmem scratch requirements.
@@ -231,8 +235,10 @@ struct TestKernel
       // Test custom smem and gmem scratch.
       my_coop_alg(group,
                   kind,
-                  cuda::std::execution::env{cudax::coop::shared_memory_scratch(my_empty_smem_scratch),
-                                            cudax::coop::global_memory_scratch(my_gmem_scratch)});
+                  cuda::std::execution::env{
+                    cudax::coop::shared_memory_scratch(my_empty_smem_scratch),
+                    cudax::coop::global_memory_scratch(my_gmem_scratch),
+                  });
     }
 
     // Test smem and gmem scratch requirements.
@@ -258,8 +264,10 @@ struct TestKernel
       // Test custom smem and gmem scratch.
       my_coop_alg(group,
                   kind,
-                  cuda::std::execution::env{cudax::coop::shared_memory_scratch(my_smem_scratch),
-                                            cudax::coop::global_memory_scratch(my_gmem_scratch)});
+                  cuda::std::execution::env{
+                    cudax::coop::shared_memory_scratch(my_smem_scratch),
+                    cudax::coop::global_memory_scratch(my_gmem_scratch),
+                  });
     }
   }
 };

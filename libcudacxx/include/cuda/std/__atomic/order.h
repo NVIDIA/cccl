@@ -74,7 +74,7 @@ enum class memory_order : __memory_order_underlying_t
   acquire = __mo_acquire,
   release = __mo_release,
   acq_rel = __mo_acq_rel,
-  seq_cst = __mo_seq_cst
+  seq_cst = __mo_seq_cst,
 };
 
 inline constexpr auto memory_order_relaxed = memory_order::relaxed;

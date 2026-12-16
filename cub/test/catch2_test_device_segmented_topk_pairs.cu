@@ -113,7 +113,8 @@ _CCCL_HOST_API static cudaError_t dispatch_batched_topk_pairs(
     cuda::stream_ref{stream},
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<Determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<TieBreak>{},
-                             cuda::execution::output_ordering::__output_ordering_holder_t<OutputOrdering>{})};
+                             cuda::execution::output_ordering::__output_ordering_holder_t<OutputOrdering>{}),
+  };
   if constexpr (SelectDirection == cub::detail::topk::select::max)
   {
     return cub::DeviceBatchedTopK::MaxPairs(
@@ -659,7 +660,8 @@ _CCCL_HOST_API static cudaError_t dispatch_cluster_topk_pairs(
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<Determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<TieBreak>{},
                              cuda::execution::output_ordering::unsorted),
-    cuda::execution::tune(Selector{})};
+    cuda::execution::tune(Selector{}),
+  };
   if constexpr (SelectDirection == cub::detail::topk::select::max)
   {
     return cub::DeviceBatchedTopK::MaxPairs(
@@ -1294,7 +1296,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs run a tiny multi-CTA segment through
     cuda::execution::require(cuda::execution::determinism::__determinism_holder_t<determinism>{},
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
-    cuda::execution::tune(cluster_tuning_selector<2, /*slots=*/0, /*single_block=*/0, cluster_test_chunk_bytes>{})};
+    cuda::execution::tune(cluster_tuning_selector<2, /*slots=*/0, /*single_block=*/0, cluster_test_chunk_bytes>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -1729,7 +1732,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs stream a tiny oversize segment acros
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
     cuda::execution::tune(
-      cluster_tuning_selector<cluster_cap, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, stages>{})};
+      cluster_tuning_selector<cluster_cap, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, stages>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -1803,7 +1807,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs stream a tiny oversize segment with 
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
     cuda::execution::tune(
-      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/2>{})};
+      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/2>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -1878,7 +1883,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs stream a tiny oversize segment with 
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
     cuda::execution::tune(
-      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/4>{})};
+      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/4>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -1953,7 +1959,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs stream a tiny oversize segment with 
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
     cuda::execution::tune(
-      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/4>{})};
+      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/4>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -2025,7 +2032,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs stream a tiny oversize segment with 
                              cuda::execution::tie_break::__tie_break_holder_t<tie_break>{},
                              cuda::execution::output_ordering::unsorted),
     cuda::execution::tune(
-      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/2>{})};
+      cluster_tuning_selector<1, /*slots=*/4, /*single_block=*/0, cluster_test_chunk_bytes, /*stages=*/2>{}),
+  };
 
   auto seg_sizes =
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()};
@@ -2078,7 +2086,8 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs work with mixed effective-width vari
     full_segment_size,
     full_segment_size + med_segment_a,
     full_segment_size + med_segment_a + med_segment_b,
-    full_segment_size + med_segment_a + med_segment_b + 257};
+    full_segment_size + med_segment_a + med_segment_b + 257,
+  };
   c2h::device_vector<segment_size_t> segment_offsets = h_segment_offsets;
   const segment_index_t num_segments                 = static_cast<segment_index_t>(h_segment_offsets.size() - 1);
   const segment_size_t num_items                     = h_segment_offsets.back();
@@ -2355,7 +2364,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs work with fixed-size segments and pe
     d_values_out,
     cuda::args::immediate{segment_size, cuda::args::bounds<segment_size_t{1}, max_segment_size>()},
     cuda::args::deferred_sequence{
-      thrust::raw_pointer_cast(segment_k.data()), cuda::args::bounds<segment_size_t{1}, static_max_k>()},
+      thrust::raw_pointer_cast(segment_k.data()),
+      cuda::args::bounds<segment_size_t{1}, static_max_k>(),
+    },
     cuda::args::immediate{num_segments});
 
   // Verification:
@@ -2475,7 +2486,9 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Pairs work with variable-size segments and
     d_values_out,
     cuda::args::deferred_sequence{segment_size_it, cuda::args::bounds<segment_size_t{1}, static_max_segment_size>()},
     cuda::args::deferred_sequence{
-      thrust::raw_pointer_cast(segment_k.data()), cuda::args::bounds<segment_size_t{1}, static_max_k>()},
+      thrust::raw_pointer_cast(segment_k.data()),
+      cuda::args::bounds<segment_size_t{1}, static_max_k>(),
+    },
     cuda::args::immediate{num_segments});
 
   // Verification:

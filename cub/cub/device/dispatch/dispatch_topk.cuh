@@ -351,7 +351,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
       size_counter,
       size_histogram,
       candidate_buffer_length * sizeof(key_in_t),
-      candidate_buffer_length * sizeof(key_in_t)};
+      candidate_buffer_length * sizeof(key_in_t),
+    };
     if constexpr (!keys_only)
     {
       allocation_sizes[4] = candidate_buffer_length * sizeof(OffsetT);

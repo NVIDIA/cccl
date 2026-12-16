@@ -54,7 +54,8 @@ constexpr cuda::std::array<unsigned int, 8> reference_pattern(cuda::std::uint32_
     0xB24BCDFFU,
     0xB6843D6DU,
     0x6DB04543U,
-    0x3A12EFDDU};
+    0x3A12EFDDU,
+  };
   cuda::std::array<unsigned int, 8> result{};
   int salt = 0;
   for (int word = 0; word < 8; ++word)

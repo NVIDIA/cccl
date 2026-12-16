@@ -24,7 +24,7 @@ enum class BenchMode
   // launch a single warp
   Latency,
   // launch grid_threads_for_throughput_mode threads and report Elem/s.
-  Throughput
+  Throughput,
 };
 
 NVBENCH_DECLARE_ENUM_TYPE_STRINGS(
@@ -62,9 +62,11 @@ template <BenchMode Mode>
   }
   else
   {
-    return {grid_threads_for_throughput_mode / block_dim_for_throughput_mode,
-            block_dim_for_throughput_mode,
-            num_iterations_for_throughput_mode};
+    return {
+      grid_threads_for_throughput_mode / block_dim_for_throughput_mode,
+      block_dim_for_throughput_mode,
+      num_iterations_for_throughput_mode,
+    };
   }
 }
 

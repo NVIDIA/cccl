@@ -37,7 +37,7 @@ enum class stack_op_type : ::cuda::std::int32_t
   READ,
   PUSH,
   POP,
-  RESET
+  RESET,
 };
 
 // types as instantiated in cuDF

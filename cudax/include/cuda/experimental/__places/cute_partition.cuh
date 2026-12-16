@@ -110,7 +110,7 @@ enum class dim_policy
   whole, //!< dimension is not distributed
   blocked, //!< contiguous chunks of ceil(extent / places)
   cyclic, //!< round-robin elements
-  block_cyclic //!< round-robin blocks of a given size
+  block_cyclic, //!< round-robin blocks of a given size
 };
 
 /**
@@ -361,8 +361,10 @@ public:
     // recovers every leaf coordinate.
     for (size_t k = 0; k < num_place_leaves_; k++)
     {
-      decode_[num_decode_++] = {place_leaves_[k], /* place leaf index */
-                                static_cast<::cuda::std::ptrdiff_t>(k)};
+      decode_[num_decode_++] = {
+        place_leaves_[k], /* place leaf index */
+        static_cast<::cuda::std::ptrdiff_t>(k),
+      };
     }
     for (size_t k = 0; k < num_local_leaves_; k++)
     {

@@ -564,12 +564,14 @@ struct unique_by_key_tuning
 {
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::UniqueByKeyPolicy
   {
-    return {static_cast<int>(BlockThreads),
-            10,
-            cub::BLOCK_LOAD_DIRECT,
-            cub::LOAD_DEFAULT,
-            cub::BLOCK_SCAN_WARP_SCANS,
-            cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450}};
+    return {
+      static_cast<int>(BlockThreads),
+      10,
+      cub::BLOCK_LOAD_DIRECT,
+      cub::LOAD_DEFAULT,
+      cub::BLOCK_SCAN_WARP_SCANS,
+      cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 350, 450},
+    };
   }
 };
 

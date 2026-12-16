@@ -132,7 +132,8 @@ __launch_bounds__(device_policy_getter<PolicySelector, _CUB::detail::current_tun
     compare_op,
     set_op,
     partitions,
-    d_num_selected_out};
+    d_num_selected_out,
+  };
   agent();
 
   // TODO(bgruber): discarding the virtual shared memory here is correct, but was not present in the original Thrust

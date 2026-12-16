@@ -65,7 +65,7 @@ c2h::device_vector<uint32_t> get_arrow_filter_reference_bitset()
       2078961096, 1863964920, 1408130860, 4190644775, 532451008,  1563872186, 2529714129, 465761275,
       3161649891, 4204002248, 3931628891, 3251515903, 1421507581, 3849056446, 1748476671, 4223388125,
       1627644727, 2717076288, 2992639576, 3864567831, 190096788,  1885360347, 724608293,  2768994330,
-    } // type = float, blocks = 8, num_keys = 200
+    }, // type = float, blocks = 8, num_keys = 200
   };
 
   if constexpr (cuda::std::is_same_v<Key, int32_t>)
@@ -92,7 +92,7 @@ cuda::std::pair<size_t, size_t> get_arrow_filter_test_settings()
   static std::vector<cuda::std::pair<size_t, size_t>> const test_settings = {
     {2, 100}, // type = int32, blocks = 2, num_keys = 100
     {4, 50}, // type = int64, blocks = 4, num_keys = 50
-    {8, 200} // type = float, blocks = 8, num_keys = 200
+    {8, 200}, // type = float, blocks = 8, num_keys = 200
   };
 
   if constexpr (cuda::std::is_same_v<Key, int32_t>)

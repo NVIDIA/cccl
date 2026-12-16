@@ -1441,7 +1441,8 @@ public:
                   0,
                   h,
                   cond_func,
-                  kernel_tuple_t{::cuda::experimental::stf::mv(args)...}};
+                  kernel_tuple_t{::cuda::experimental::stf::mv(args)...},
+                };
               };
     }
 

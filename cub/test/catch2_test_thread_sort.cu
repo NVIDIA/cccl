@@ -25,7 +25,7 @@
 enum class sort_algorithm
 {
   stable,
-  unstable
+  unstable,
 };
 
 // use popcount to test sort stability

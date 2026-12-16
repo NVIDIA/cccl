@@ -55,7 +55,8 @@ CUB_TEST("cub::DeviceTopK::MaxKeys env-alloc accepts stream_ref", "[topk][env]",
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   const auto error = cub::DeviceTopK::MaxKeys(d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, env);
   if (error != cudaSuccess)
@@ -85,7 +86,8 @@ CUB_TEST("cub::DeviceTopK::MinKeys env-alloc accepts stream_ref", "[topk][env]",
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MinKeys(d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, env);
   if (error != cudaSuccess)
@@ -116,7 +118,8 @@ CUB_TEST("cub::DeviceTopK::MaxPairs env-alloc accepts stream_ref", "[topk][env]"
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MaxPairs(
     d_keys_in.begin(),
@@ -154,7 +157,8 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc accepts stream_ref", "[topk][env]"
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MinPairs(
     d_keys_in.begin(),
@@ -182,7 +186,17 @@ CUB_TEST("cub::DeviceTopK::MaxKeys env-alloc with decomposer accepts stream_ref"
 {
   // example-begin topk-max-keys-decomposer-env
   const thrust::host_vector<topk_custom_t> h_in{
-    {8, 0}, {6, 1}, {7, 2}, {5, 3}, {3, 4}, {0, 5}, {9, 6}, {1, 7}, {4, 8}, {2, 9}};
+    {8, 0},
+    {6, 1},
+    {7, 2},
+    {5, 3},
+    {3, 4},
+    {0, 5},
+    {9, 6},
+    {1, 7},
+    {4, 8},
+    {2, 9},
+  };
   thrust::device_vector<topk_custom_t> d_in = h_in;
   thrust::device_vector<topk_custom_t> d_out(3);
   const int k = 3;
@@ -192,7 +206,8 @@ CUB_TEST("cub::DeviceTopK::MaxKeys env-alloc with decomposer accepts stream_ref"
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MaxKeys(
     d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, topk_custom_decomposer_t{}, env);
@@ -218,7 +233,17 @@ CUB_TEST("cub::DeviceTopK::MinKeys env-alloc with decomposer accepts stream_ref"
 {
   // example-begin topk-min-keys-decomposer-env
   const thrust::host_vector<topk_custom_t> h_in{
-    {8, 0}, {6, 1}, {7, 2}, {5, 3}, {3, 4}, {0, 5}, {9, 6}, {1, 7}, {4, 8}, {2, 9}};
+    {8, 0},
+    {6, 1},
+    {7, 2},
+    {5, 3},
+    {3, 4},
+    {0, 5},
+    {9, 6},
+    {1, 7},
+    {4, 8},
+    {2, 9},
+  };
   thrust::device_vector<topk_custom_t> d_in = h_in;
   thrust::device_vector<topk_custom_t> d_out(3);
   const int k = 3;
@@ -228,7 +253,8 @@ CUB_TEST("cub::DeviceTopK::MinKeys env-alloc with decomposer accepts stream_ref"
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MinKeys(
     d_in.begin(), d_out.begin(), static_cast<int>(d_in.size()), k, topk_custom_decomposer_t{}, env);
@@ -254,7 +280,17 @@ CUB_TEST("cub::DeviceTopK::MaxPairs env-alloc with decomposer accepts stream_ref
 {
   // example-begin topk-max-pairs-decomposer-env
   const thrust::host_vector<topk_custom_t> h_keys_in{
-    {8, 0}, {6, 1}, {7, 2}, {5, 3}, {3, 4}, {0, 5}, {9, 6}, {1, 7}, {4, 8}, {2, 9}};
+    {8, 0},
+    {6, 1},
+    {7, 2},
+    {5, 3},
+    {3, 4},
+    {0, 5},
+    {9, 6},
+    {1, 7},
+    {4, 8},
+    {2, 9},
+  };
   thrust::device_vector<topk_custom_t> d_keys_in = h_keys_in;
   thrust::device_vector<int> d_values_in{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
   thrust::device_vector<topk_custom_t> d_keys_out(3);
@@ -266,7 +302,8 @@ CUB_TEST("cub::DeviceTopK::MaxPairs env-alloc with decomposer accepts stream_ref
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MaxPairs(
     d_keys_in.begin(),
@@ -299,7 +336,17 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc with decomposer accepts stream_ref
 {
   // example-begin topk-min-pairs-decomposer-env
   const thrust::host_vector<topk_custom_t> h_keys_in{
-    {8, 0}, {6, 1}, {7, 2}, {5, 3}, {3, 4}, {0, 5}, {9, 6}, {1, 7}, {4, 8}, {2, 9}};
+    {8, 0},
+    {6, 1},
+    {7, 2},
+    {5, 3},
+    {3, 4},
+    {0, 5},
+    {9, 6},
+    {1, 7},
+    {4, 8},
+    {2, 9},
+  };
   thrust::device_vector<topk_custom_t> d_keys_in = h_keys_in;
   thrust::device_vector<int> d_values_in{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
   thrust::device_vector<topk_custom_t> d_keys_out(3);
@@ -311,7 +358,8 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc with decomposer accepts stream_ref
   auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
-    stream_ref};
+    stream_ref,
+  };
 
   auto error = cub::DeviceTopK::MinPairs(
     d_keys_in.begin(),

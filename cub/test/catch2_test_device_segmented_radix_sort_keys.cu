@@ -575,9 +575,24 @@ struct multiple_bins_per_thread_tuning
   {
     return cub::SegmentedRadixSortPolicy{
       cub::RadixSortDownsweepPolicy{
-        64, 4, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::RADIX_RANK_MEMOIZE, cub::BLOCK_SCAN_WARP_SCANS, 7},
+        64,
+        4,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::RADIX_RANK_MEMOIZE,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        7,
+      },
       cub::RadixSortDownsweepPolicy{
-        64, 4, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, cub::RADIX_RANK_MEMOIZE, cub::BLOCK_SCAN_WARP_SCANS, 6}};
+        64,
+        4,
+        cub::BLOCK_LOAD_DIRECT,
+        cub::LOAD_DEFAULT,
+        cub::RADIX_RANK_MEMOIZE,
+        cub::BLOCK_SCAN_WARP_SCANS,
+        6,
+      },
+    };
   }
 };
 

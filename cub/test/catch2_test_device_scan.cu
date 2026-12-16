@@ -78,7 +78,7 @@ enum class gen_data_t : int
   /// Uniform random data generation
   GEN_TYPE_RANDOM,
   /// Constant value as input data
-  GEN_TYPE_CONST
+  GEN_TYPE_CONST,
 };
 
 CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_SMALL, full_type_list)

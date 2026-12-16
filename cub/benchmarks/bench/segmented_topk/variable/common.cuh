@@ -30,7 +30,7 @@ enum class pattern_kind : int
   quantized_random,
   relu_quantized,
   tie_heavy,
-  pivot_tie
+  pivot_tie,
 };
 
 [[nodiscard]] _CCCL_HOST_API inline pattern_kind string_to_pattern(const std::string& pattern)
@@ -152,7 +152,12 @@ gen_data(int num_segments, pattern_kind pattern, const segment_size_t* d_seg_siz
 }
 
 const std::vector<std::string> valid_patterns = {
-  "random", "quantized_random", "relu_quantized", "tie_heavy", "pivot_tie"};
+  "random",
+  "quantized_random",
+  "relu_quantized",
+  "tie_heavy",
+  "pivot_tie",
+};
 
 using key_type_list = nvbench::type_list<float>;
 

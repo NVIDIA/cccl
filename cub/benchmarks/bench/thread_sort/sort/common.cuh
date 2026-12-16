@@ -19,7 +19,7 @@
 enum class sort_algorithm
 {
   stable,
-  unstable
+  unstable,
 };
 
 NVBENCH_DECLARE_ENUM_TYPE_STRINGS(

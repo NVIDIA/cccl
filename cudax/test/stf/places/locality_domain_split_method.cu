@@ -63,7 +63,10 @@ int main()
   EXPECT(ndomains >= 1);
 
   const locality_domain_sm_split methods[] = {
-    locality_domain_sm_split::backfill, locality_domain_sm_split::aligned, locality_domain_sm_split::fine};
+    locality_domain_sm_split::backfill,
+    locality_domain_sm_split::aligned,
+    locality_domain_sm_split::fine,
+  };
 
   // ==== Construction, affine data place and identity, for every method ====
 

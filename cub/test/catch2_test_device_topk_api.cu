@@ -338,7 +338,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     thrust::device_vector<custom_t> out(k);
@@ -377,7 +377,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const thrust::device_vector<custom_t> expected = {
       {+3.7f, 5}, //
       {+2.5f, 4}, //
-      {+1.1f, 3} //
+      {+1.1f, 3}, //
     };
     // example-end topk-max-keys-custom-type
     REQUIRE(query_error == cudaSuccess);
@@ -398,7 +398,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     thrust::device_vector<custom_t> out(k);
@@ -434,7 +434,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const thrust::device_vector<custom_t> expected = {
       {-2.5f, 0}, //
       {+0.0f, 1}, //
-      {-0.0f, 2} //
+      {-0.0f, 2}, //
     };
     // example-end topk-min-keys-custom-type
     REQUIRE(query_error == cudaSuccess);
@@ -455,7 +455,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     thrust::device_vector<custom_t> keys_out(k);
@@ -516,7 +516,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const thrust::device_vector<custom_t> expected_keys = {
       {+3.7f, 5}, //
       {+2.5f, 4}, //
-      {+1.1f, 3} //
+      {+1.1f, 3}, //
     };
 
     const thrust::device_vector<int> expected_vals = {5, 0, 2};
@@ -540,7 +540,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
       {+1.1f, 3}, //
       {+0.0f, 1}, //
       {-0.0f, 2}, //
-      {+3.7f, 5} //
+      {+3.7f, 5}, //
     };
 
     thrust::device_vector<custom_t> keys_out(k);
@@ -601,7 +601,7 @@ CUB_TEST("DeviceTopK works with custom types and decomposer", "[device][topk]", 
     const thrust::device_vector<custom_t> expected_keys = {
       {-2.5f, 0}, //
       {+0.0f, 1}, //
-      {-0.0f, 2} //
+      {-0.0f, 2}, //
     };
 
     const thrust::device_vector<int> expected_vals = {1, 3, 4};

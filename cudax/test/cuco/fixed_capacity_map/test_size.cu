@@ -90,7 +90,8 @@ C2H_TEST("fixed_capacity_map size", "[container]", key_types, mapped_types, cg_s
     static_cast<::cuda::std::size_t>(num_inputs * 2),
     cudax::cuco::empty_key{empty_key},
     cudax::cuco::empty_value{empty_value},
-    cudax::cuco::erased_key{erased_key}};
+    cudax::cuco::erased_key{erased_key},
+  };
 
   REQUIRE(map.size(stream) == 0);
 
