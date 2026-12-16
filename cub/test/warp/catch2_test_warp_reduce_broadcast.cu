@@ -146,6 +146,31 @@ struct custom_operator_cases
   }
 };
 
+using affine_t = cuda::std::array<unsigned, 2>;
+
+struct compose_affine
+{
+  // Compose x -> a*x + b in input order. Unsigned arithmetic wraps modulo 2^32.
+  __device__ affine_t operator()(affine_t lhs, affine_t rhs) const
+  {
+    return {lhs[0] * rhs[0], (lhs[1] * rhs[0]) + rhs[1]};
+  }
+};
+
+struct non_commutative_cases
+{
+  using results_t = cuda::std::array<affine_t, 2>;
+
+  template <typename BroadcastReduce>
+  __device__ results_t operator()(BroadcastReduce reduce, int tid, int) const
+  {
+    const auto index       = static_cast<unsigned>(tid);
+    const affine_t value   = {3u, index};
+    const affine_t items[] = {value, {5u, index + 1}, {7u, index + 2}};
+    return {reduce.Reduce(value, compose_affine{}), reduce.Reduce(items, compose_affine{})};
+  }
+};
+
 /***********************************************************************************************************************
  * Logical Warp Sizes and Types
  **********************************************************************************************************************/
@@ -217,4 +242,11 @@ CUB_TEST(
 {
   constexpr int width = c2h::get<0, TestType>::value;
   check_results<custom_t, width>(custom_operator_cases{});
+}
+
+CUB_TEST(
+  "WarpReduceBroadcast with a non-commutative operator", "[warp][reduce][broadcast]", CUB_SMALL, logical_warp_sizes)
+{
+  constexpr int width = c2h::get<0, TestType>::value;
+  check_results<affine_t, width>(non_commutative_cases{});
 }

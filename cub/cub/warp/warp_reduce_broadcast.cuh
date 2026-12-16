@@ -41,8 +41,8 @@ CUB_NAMESPACE_BEGIN
 //!
 //! - Each hardware warp is partitioned into groups of ``LogicalWarpThreads`` consecutive lanes.
 //!   The group size must be a power of two from 1 through 32. All lanes in a group must call the collective.
-//! - The reduction can regroup and reorder operands. The operator must be commutative. For a custom commutative
-//!   operator, specialize this trait as described in :ref:`libcudacxx-extended-api-functional-operator-properties`.
+//! - The reduction operator must be associative. For non-commutative operators, the reduction preserves lane
+//!   order and the order of items within each lane.
 //!
 //! Example
 //! +++++++
@@ -65,7 +65,9 @@ CUB_NAMESPACE_BEGIN
 //!
 //! - **Commutative Operator**: The XOR shuffle path exchanges partial results between pairs of lanes. After
 //!   `log2(LogicalWarpThreads)`` steps, every lane has the result. It can be slightly slower than `WarpReduce`.
-//! - **Non-Commutative Operator**: The reduction is computed in the same way `WarpReduce` and needs one additional
+//!   To enable this path for a custom commutative operator, specialize the trait as described in
+//!   :ref:`libcudacxx-extended-api-functional-operator-properties`.
+//! - **Non-Commutative Operator**: The reduction is computed in the same way of `WarpReduce` and needs one additional
 //!   broadcast from that lane.
 //!
 //! @endrst
@@ -201,7 +203,6 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
   {
-    static_assert(::cuda::is_commutative_v<ReductionOp, T>, "ReductionOp must be commutative for WarpReduceBroadcast");
     NullType temp_storage;
     return backend{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, reduction_op);
   }
