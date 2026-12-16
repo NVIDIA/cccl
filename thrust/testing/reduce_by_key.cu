@@ -301,8 +301,8 @@ TEST_CASE("TestReduceByKeyWithNonCommutativeOp", "[reduce_by_key]")
 
   const thrust::device_vector<int> d_keys          = h_keys;
   const thrust::device_vector<affine_map_t> d_vals = h_vals;
-  thrust::device_vector<int> d_keys_output(h_keys.size());
-  thrust::device_vector<affine_map_t> d_vals_output(h_vals.size());
+  thrust::device_vector<int> d_keys_output(h_keys.size(), thrust::no_init);
+  thrust::device_vector<affine_map_t> d_vals_output(h_vals.size(), thrust::no_init);
 
   const auto d_last = thrust::reduce_by_key(
     d_keys.begin(),
