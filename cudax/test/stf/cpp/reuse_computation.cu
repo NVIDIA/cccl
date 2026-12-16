@@ -44,7 +44,7 @@ int main()
 
   for (size_t k = 0; k < niter; k++)
   {
-    auto ltmp = run_once()->*[&]() {
+    auto ltmp = run_once()->*[&] {
       // Ensure this is only done once !
       static bool done = false;
       EXPECT(!done);

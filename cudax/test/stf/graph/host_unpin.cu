@@ -241,7 +241,7 @@ void test_scope_resource_released_after_graph()
   auto tok = sctx.token();
   sctx.push();
   {
-    sctx.host_launch(tok.rw())->*[&work_done]() {
+    sctx.host_launch(tok.rw())->*[&work_done] {
       ::std::this_thread::sleep_for(::std::chrono::milliseconds(300));
       work_done.store(true);
     };

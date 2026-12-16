@@ -320,7 +320,7 @@ void stf_dowhile_2_cuda_kernel()
     auto t = ctx.token();
 
     // A
-    ctx.cuda_kernel(t.rw())->*[]() {
+    ctx.cuda_kernel(t.rw())->*[] {
       return cuda_kernel_desc{doWhileEmptyKernel, 1, 1, 0};
     };
 
@@ -329,13 +329,13 @@ void stf_dowhile_2_cuda_kernel()
       auto repeat_guard = ctx.repeat_graph_scope(10);
 
       // C
-      ctx.cuda_kernel(t.rw())->*[]() {
+      ctx.cuda_kernel(t.rw())->*[] {
         return cuda_kernel_desc{doWhileEmptyKernel, 1, 1, 0};
       };
     }
 
     // D
-    ctx.cuda_kernel(t.rw())->*[]() {
+    ctx.cuda_kernel(t.rw())->*[] {
       return cuda_kernel_desc{doWhileEmptyKernel, 1, 1, 0};
     };
   }

@@ -108,7 +108,7 @@ void test_context_resources()
   CtxType ctx;
 
   // Add a simple host launch to ensure context has some work
-  ctx.host_launch()->*[]() {
+  ctx.host_launch()->*[] {
     // Trivial workload - just increment a counter
     static std::atomic<int> work_counter{0};
     work_counter.fetch_add(1);
@@ -156,7 +156,7 @@ void test_graph_ctx_manual_resource_release()
 
   // Add a simple host launch with work counter
   std::atomic<int> work_counter{0};
-  ctx.host_launch()->*[&work_counter]() {
+  ctx.host_launch()->*[&work_counter] {
     work_counter.fetch_add(1);
   };
 

@@ -95,7 +95,7 @@ int main()
   };
 
   // We want to repeat this a fixed number of times
-  sub_ctx.cuda_kernel()->*[handle]() {
+  sub_ctx.cuda_kernel()->*[handle] {
     return cuda_kernel_desc{setHandle, 1, 1, 0, handle};
   };
 

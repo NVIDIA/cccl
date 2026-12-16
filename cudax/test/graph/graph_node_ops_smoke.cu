@@ -199,7 +199,7 @@ C2H_TEST("graph host_launch executes a lambda callback", "[graph][host_launch]")
 
   // Capture the pointer by value so the callback remains valid after graph build.
   int* ptr = counter.get();
-  cudax::host_launch(pb, [ptr]() {
+  cudax::host_launch(pb, [ptr] {
     *ptr = 42;
   });
 
@@ -252,7 +252,7 @@ C2H_TEST("graph host_launch can be chained with kernel nodes", "[graph][host_lau
   cudax::launch(pb, test::one_thread_dims, test::assign_42{}, ptr);
 
   // Host callback increments it.
-  cudax::host_launch(pb, [ptr]() {
+  cudax::host_launch(pb, [ptr] {
     *ptr += 1;
   });
 
@@ -276,7 +276,7 @@ C2H_TEST("graph host_launch can be launched multiple times", "[graph][host_launc
   cudax::path_builder pb = cudax::start_path(g);
 
   // Host callback increments the value each time.
-  cudax::host_launch(pb, [ptr]() {
+  cudax::host_launch(pb, [ptr] {
     *ptr += 1;
   });
 
@@ -302,7 +302,7 @@ C2H_TEST("graph host_launch data is cleaned up when graph is destroyed", "[graph
     cudax::path_builder pb = cudax::start_path(g);
 
     // The lambda captures a copy of the shared_ptr, which gets stored in the graph's user object.
-    cudax::host_launch(pb, [witness]() {
+    cudax::host_launch(pb, [witness] {
       (void) witness;
     });
 

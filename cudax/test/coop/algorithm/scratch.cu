@@ -112,7 +112,7 @@ struct MyCoopAlg
     auto& smem_scratch =
       cuda::__lazy_call_or(
         cudax::coop::__get_smem_scratch,
-        [&]() {
+        [&] {
           return cudax::coop::__make_smem_scratch<ExpSmemScratch>(group, kind, env);
         },
         env)

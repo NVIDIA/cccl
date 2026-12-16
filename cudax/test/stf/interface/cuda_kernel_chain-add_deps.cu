@@ -69,7 +69,7 @@ int main()
   auto t = ctx.cuda_kernel_chain();
   t.add_deps(lX.read());
   t.add_deps(lY.rw());
-  t->*[&]() {
+  t->*[&] {
     auto dX = t.template get<slice<double>>(0);
     auto dY = t.template get<slice<double>>(1);
     // clang-format off

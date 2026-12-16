@@ -29,7 +29,7 @@ int main()
   std::atomic<int> callback_count{0};
 
   // Add work that creates resources (host_launch creates host callback resources)
-  ctx.host_launch()->*[&callback_count]() {
+  ctx.host_launch()->*[&callback_count] {
     callback_count.fetch_add(1);
   };
 

@@ -190,7 +190,7 @@ void test_multithreaded_scopes(int ndevs)
   threads.reserve(num_threads);
   for (int i = 0; i < num_threads; ++i)
   {
-    threads.emplace_back([&results, i, ndevs]() {
+    threads.emplace_back([&results, i, ndevs] {
       // Each thread starts on device 0
       cuda_try(cudaSetDevice(0));
 

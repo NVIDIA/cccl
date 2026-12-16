@@ -22,7 +22,7 @@ CUB_TEST(
 
   cub::GridEvenShare<offset_t> grid_share;
 
-  const offset_t num_items = []() {
+  const offset_t num_items = [] {
     if constexpr (cuda::std::is_signed_v<offset_t>)
     {
       return GENERATE_COPY(values({-1, 0, 1}));
