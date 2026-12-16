@@ -182,7 +182,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
   if constexpr (can_batch_adjacent_v<unwrapped_input_iterator_t, PredicateT>)
   {
     constexpr int min_comparisons = 1 << 18;
-    if (cc == ::cuda::compute_capability{10, 0} && num_items >= min_comparisons)
+    if ((cc == ::cuda::compute_capability{9, 0} || cc == ::cuda::compute_capability{10, 0})
+        && num_items >= min_comparisons)
     {
       const auto inputs = d_in.get_iterator_tuple();
       if (::cuda::std::get<0>(inputs) == ::cuda::std::get<1>(inputs) + 1)
