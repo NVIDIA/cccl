@@ -167,7 +167,7 @@ def run_length_decode(
         block with two or three dimensions.
     run_values : ThreadData, CuTe register tensor or TensorSSA
         The values of this thread's runs, in a payload. The element type is
-        one of the ten listed under :ref:`ThreadData <coop-thread-data>`.
+        one of the twelve listed under :ref:`ThreadData <coop-thread-data>`.
         A register tensor or ``TensorSSA`` is read as a payload. For one
         run per thread, pass a payload of one item. A scalar is rejected
         when the kernel is compiled, and so is a tensor in global or shared

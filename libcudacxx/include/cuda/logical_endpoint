@@ -21,8 +21,10 @@
 #  pragma system_header
 #endif // no system header
 
+// IWYU pragma: begin_exports
 #include <cuda/__logical_endpoint/common.h>
 #include <cuda/__logical_endpoint/multicast.h>
 #include <cuda/__logical_endpoint/unicast.h>
+// IWYU pragma: end_exports
 
 #endif // _CUDA_LOGICAL_ENDPOINT

@@ -32,9 +32,9 @@ from cuda.coop.cutlass._planning.group.histogram import (
 )
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Int64, Uint8, Uint32, Uint64
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _storage, _types
+from .._compiler._types import provider_ffi
 from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 from .._validation import _is_dtype_selector
@@ -475,7 +475,7 @@ def _emit_histogram_call(request, sample_type, values, temp_storage, counters):
         Int32,
         counter_parameter,
     ]
-    ffi(
+    provider_ffi(
         name=request.symbol_name, params_types=parameter_types, return_type=None
     )(
         *values,
