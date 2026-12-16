@@ -409,14 +409,20 @@ StoreDirectWarpStriped(int linear_tid, OutputIteratorT block_itr, T (&items)[Ite
 
   OutputIteratorT thread_itr = block_itr + warp_offset + tid;
 
+  // The items of this thread are warp_threads apart, so the valid ones form a prefix. Leaving the loop at the first
+  // invalid item needs fewer registers than a bounds check per item, which would cost occupancy on some architectures.
+  const int remaining       = valid_items - warp_offset - tid;
+  const int num_valid_items = remaining <= 0 ? 0 : (remaining + detail::warp_threads - 1) >> detail::log2_warp_threads;
+
   // Store directly in warp-striped order
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int ITEM = 0; ITEM < ItemsPerThread; ITEM++)
   {
-    if (warp_offset + tid + (ITEM * detail::warp_threads) < valid_items)
+    if (ITEM >= num_valid_items)
     {
-      thread_itr[(ITEM * detail::warp_threads)] = items[ITEM]; // NOLINT(bugprone-misplaced-widening-cast)
+      return;
     }
+    thread_itr[(ITEM * detail::warp_threads)] = items[ITEM]; // NOLINT(bugprone-misplaced-widening-cast)
   }
 }
 
