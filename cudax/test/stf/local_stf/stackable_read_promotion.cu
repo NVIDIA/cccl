@@ -28,11 +28,13 @@ void nested_promotion()
 {
   stackable_ctx ctx;
   const int root = ctx.get_head_offset();
-  int value = 7, seen = 0, previous = 0;
-  auto x     = ctx.logical_data(make_slice(&value, 1));
-  auto y     = ctx.logical_data(make_slice(&seen, 1));
-  auto z     = ctx.logical_data(make_slice(&previous, 1));
-  auto token = ctx.token();
+  int value      = 7;
+  int seen       = 0;
+  int previous   = 0;
+  auto x         = ctx.logical_data(make_slice(&value, 1));
+  auto y         = ctx.logical_data(make_slice(&seen, 1));
+  auto z         = ctx.logical_data(make_slice(&previous, 1));
+  auto token     = ctx.token();
 
   // The read import can overlap this reader. Promotion must wait for it.
   ctx.parallel_for(x.shape(), x.read(), z.write(), token.read())->*[] __device__(size_t i, auto in, auto out) {
@@ -90,9 +92,10 @@ void descendant_write()
 {
   stackable_ctx ctx;
   const int root = ctx.get_head_offset();
-  int value = 3, seen = 0;
-  auto x = ctx.logical_data(make_slice(&value, 1));
-  auto y = ctx.logical_data(make_slice(&seen, 1));
+  int value      = 3;
+  int seen       = 0;
+  auto x         = ctx.logical_data(make_slice(&value, 1));
+  auto y         = ctx.logical_data(make_slice(&seen, 1));
   {
     auto outer = ctx.graph_scope();
     ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t i, auto in, auto out) {
