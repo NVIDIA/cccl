@@ -14,6 +14,7 @@
 
 from libc.string cimport memset, memcpy
 from libc.stdint cimport uint8_t, uint32_t, uint64_t, int64_t, uintptr_t
+from cpython.bytearray cimport PyByteArray_FromStringAndSize
 from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AsStringAndSize
 from cpython.mem cimport PyMem_Malloc, PyMem_Free
 
@@ -808,9 +809,17 @@ cdef cccl_host_op_fn_ptr_t unbox_host_advance_fn(object host_fn_obj) except *:
 
 
 cdef object _clone_iterator_state(bint is_ptr_kind, size_t size, object state):
+    cdef Py_buffer view
+    cdef bytearray copied_state
     if is_ptr_kind or (state is None) or (size == 0):
         return None
-    return IteratorState(bytearray(state))
+    # Copy the contiguous buffer in memory order, including for objects with __index__.
+    PyObject_GetBuffer(state, &view, PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS)
+    try:
+        copied_state = PyByteArray_FromStringAndSize(<char *>view.buf, view.len)
+    finally:
+        PyBuffer_Release(&view)
+    return IteratorState(copied_state)
 
 
 cdef class Iterator:

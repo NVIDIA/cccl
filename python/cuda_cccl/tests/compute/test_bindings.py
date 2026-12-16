@@ -1,5 +1,6 @@
 import ctypes
 
+import numpy as np
 import pytest
 
 import cuda.compute._bindings as bindings
@@ -281,6 +282,34 @@ def test_Iterator_clone_custom_state():
 
     cloned.advance_op.state = b"z"
     assert iterator.advance_op.state == b"a"
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        pytest.param(np.array(5, dtype=np.int64), id="scalar-int64"),
+        pytest.param(
+            np.array([[1, 2], [3, 4]], dtype=np.uint8, order="F"),
+            id="fortran-contiguous",
+        ),
+    ],
+)
+def test_Iterator_clone_array_state(state):
+    expected = state.tobytes(order="A")
+    iterator = bindings.Iterator(
+        8,
+        bindings.IteratorKind.ITERATOR,
+        bindings.Op(),
+        bindings.Op(),
+        bindings.TypeInfo(4, 4, bindings.TypeEnum.INT32),
+        bindings.IteratorState(state),
+    )
+
+    cloned = iterator._clone()
+
+    assert bytes(cloned.state) == expected
+    state[...] = 0
+    assert bytes(cloned.state) == expected
 
 
 def test_Iterator_clone_pointer_starts_unbound():
