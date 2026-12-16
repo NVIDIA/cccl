@@ -286,7 +286,15 @@ _CCCL_HOST_DEVICE_API constexpr auto memcpy_async_dyn_smem_for_tile_size(
   int tile_size,
   int copy_alignment = ldgsts_size_and_align) -> int
 {
-  int smem_size = 0;
+  // the kernel aligns the start of the shared memory, which is only aligned to copy_alignment, for the largest value
+  // type
+  int max_alignment = copy_alignment;
+  for (const auto& input : inputs)
+  {
+    max_alignment = (::cuda::std::max) (max_alignment, input.value_type_alignment);
+  }
+
+  int smem_size = max_alignment - copy_alignment;
   for (const auto& input : inputs)
   {
     smem_size =

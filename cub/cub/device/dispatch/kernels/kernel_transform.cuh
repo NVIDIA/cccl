@@ -695,14 +695,28 @@ _CCCL_DEVICE_API void transform_kernel_ldgsts(
   aligned_unwrapped_ptr<Its>... aligned_ptrs)
 {
   // SMEM is 16-byte aligned by default
-  extern __shared__ char smem[];
+  extern __shared__ char smem_base[];
   static_assert(ldgsts_size_and_align <= 16);
+  char* smem = smem_base;
+
+  // The offset of each staged tile is aligned relative to the start of the shared memory, so that start must be aligned
+  // for the largest value type. The dynamic shared memory starts at the beginning of the shared memory window, which
+  // usually has a high alignment, but CUDA does not guarantee this. So we align manually when a value type needs more
+  // than the default alignment, like the bulk copy kernel does.
+  constexpr int max_alignment =
+    (::cuda::std::max) ({int{ldgsts_size_and_align}, int{alignof(typename aligned_unwrapped_ptr<Its>::value_type)}...});
+  if constexpr (max_alignment > ldgsts_size_and_align)
+  {
+    uint32_t smem32 = ::__cvta_generic_to_shared(smem);
+    smem32          = ::cuda::round_up(smem32, max_alignment);
+    smem            = static_cast<char*>(::__cvta_shared_to_generic(smem32));
+  }
   // the code assumes tile_size (in elements) is a multiple of ldgsts_size_and_align, so tile offsets stay aligned for
   // any input type
   static_assert(ThreadsPerBlock % ldgsts_size_and_align == 0,
                 "TransformPolicy: async_copy.threads_per_block must be a multiple of 16 when algorithm is "
                 "TransformAlgorithm::ldgsts");
-  _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<ldgsts_size_and_align>(smem), "");
+  _CCCL_ASSERT(::cuda::std::is_sufficiently_aligned<max_alignment>(smem), "");
 
   // constexpr int ThreadsPerBlock = Policy.async_copy.ThreadsPerBlock;
   const int tile_size   = ThreadsPerBlock * num_elem_per_thread;
