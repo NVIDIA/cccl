@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
@@ -40,22 +41,27 @@ template <typename ExecutionPolicy, typename InputIterator1, typename InputItera
 {
   hpx_wrapped_function<BinaryPredicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>)
   {
     auto [res1, res2] = ::hpx::mismatch(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
       wrapped_pred);
     return ::cuda::std::make_pair(
       detail::rewrap_contiguous_iterator(res1, first1), detail::rewrap_contiguous_iterator(res2, first2));
   }
   else
   {
-    auto [res1, res2] = ::hpx::mismatch(first1, last1, first2, wrapped_pred);
-    return ::cuda::std::make_pair(res1, res2);
+    while (first1 != last1
+           && pred(THRUST_NS_QUALIFIER::raw_reference_cast(*first1), THRUST_NS_QUALIFIER::raw_reference_cast(*first2)))
+    {
+      ++first1;
+      ++first2;
+    }
+    return ::cuda::std::make_pair(first1, first2);
   }
 }
 
@@ -65,6 +71,54 @@ mismatch(execution_policy<ExecutionPolicy>& exec, InputIterator1 first1, InputIt
 {
   using value_type = thrust::detail::it_value_t<InputIterator1>;
   return mismatch(exec, first1, last1, first2, ::cuda::std::equal_to<value_type>());
+}
+
+template <typename ExecutionPolicy, typename InputIterator1, typename InputIterator2, typename BinaryPredicate>
+::cuda::std::pair<InputIterator1, InputIterator2> mismatch(
+  execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
+  InputIterator1 first1,
+  InputIterator1 last1,
+  InputIterator2 first2,
+  InputIterator2 last2,
+  BinaryPredicate pred)
+{
+  hpx_wrapped_function<BinaryPredicate> wrapped_pred{pred};
+
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>)
+  {
+    auto [res1, res2] = ::hpx::mismatch(
+      hpx::detail::to_hpx_execution_policy(exec),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+      wrapped_pred);
+    return ::cuda::std::make_pair(
+      detail::rewrap_contiguous_iterator(res1, first1), detail::rewrap_contiguous_iterator(res2, first2));
+  }
+  else
+  {
+    while (first1 != last1 && first2 != last2
+           && pred(THRUST_NS_QUALIFIER::raw_reference_cast(*first1), THRUST_NS_QUALIFIER::raw_reference_cast(*first2)))
+    {
+      ++first1;
+      ++first2;
+    }
+    return ::cuda::std::make_pair(first1, first2);
+  }
+}
+
+template <typename ExecutionPolicy, typename InputIterator1, typename InputIterator2>
+::cuda::std::pair<InputIterator1, InputIterator2> mismatch(
+  execution_policy<ExecutionPolicy>& exec,
+  InputIterator1 first1,
+  InputIterator1 last1,
+  InputIterator2 first2,
+  InputIterator2 last2)
+{
+  using value_type = thrust::detail::it_value_t<InputIterator1>;
+  return mismatch(exec, first1, last1, first2, last2, ::cuda::std::equal_to<value_type>());
 }
 } // end namespace system::hpx::detail
 THRUST_NAMESPACE_END
