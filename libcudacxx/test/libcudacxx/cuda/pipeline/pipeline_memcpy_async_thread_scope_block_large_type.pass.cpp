@@ -20,6 +20,7 @@
 int main(int argc, char** argv)
 {
   test_select_source<cuda::thread_scope_block, large_type>();
+  test_select_source<cuda::thread_scope_block, aligned_large_type>();
 
   return 0;
 }
