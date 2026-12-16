@@ -200,6 +200,48 @@ def test_Iterator_ctor2():
     assert isinstance(cccl_it, bindings.Iterator)
 
 
+def test_make_pointer_iterator():
+    type_info = bindings.TypeInfo(4, 4, bindings.TypeEnum.INT32)
+    iterator = bindings.make_pointer_iterator(8, type_info, 0x1000)
+
+    assert iterator.type == bindings.IteratorKind.POINTER
+    assert iterator.alignment == 8
+    assert iterator.value_type.size == type_info.size
+    assert iterator.value_type.alignment == type_info.alignment
+    assert iterator.value_type.typenum == type_info.typenum
+    assert iterator.state == 0x1000
+    assert iterator.host_advance_fn is None
+    assert isinstance(iterator.advance_op, bindings.Op)
+    assert isinstance(iterator.dereference_or_assign_op, bindings.Op)
+
+    iterator.bind_pointer_state(0x2000)
+    assert iterator.state == 0x2000
+
+
+def test_make_pointer_iterator_rejects_invalid_alignment():
+    type_info = bindings.TypeInfo(4, 4, bindings.TypeEnum.INT32)
+    with pytest.raises(ValueError, match="[Aa]lignment"):
+        bindings.make_pointer_iterator(3, type_info, 0x1000)
+
+
+def test_make_null_pointer_iterator():
+    iterator = bindings.make_null_pointer_iterator()
+
+    assert iterator.type == bindings.IteratorKind.POINTER
+    assert iterator.alignment == 1
+    assert iterator.value_type.size == 1
+    assert iterator.value_type.alignment == 1
+    assert iterator.value_type.typenum == bindings.TypeEnum.UINT8
+    assert iterator.state == 0
+    assert iterator.host_advance_fn is None
+    assert isinstance(iterator.advance_op, bindings.Op)
+    assert isinstance(iterator.dereference_or_assign_op, bindings.Op)
+
+    iterator.bind_pointer_state(0x1000)
+    assert iterator.state == 0x1000
+    assert bindings.make_null_pointer_iterator().state == 0
+
+
 def test_Iterator_clone_custom_state():
     type_info = bindings.TypeInfo(4, 2, bindings.TypeEnum.STORAGE)
     advance = bindings.Op(

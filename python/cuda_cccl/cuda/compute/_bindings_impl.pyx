@@ -242,11 +242,34 @@ cdef class Op:
     cdef cccl_op_code_type* extra_code_types_arr
     cdef cccl_op_t op_data
 
+    def __cinit__(self):
+        self.extra_ltoirs_ptrs = NULL
+        self.extra_ltoir_sizes_arr = NULL
+        self.extra_code_types_arr = NULL
+        memset(&self.op_data, 0, sizeof(cccl_op_t))
+        self.op_data.type = OpKind.STATELESS
+        self.op_data.code_type = cccl_op_code_type.CCCL_OP_LTOIR
+        self.op_data.alignment = 1
+
+    def __dealloc__(self):
+        if self.extra_ltoirs_ptrs != NULL:
+            PyMem_Free(self.extra_ltoirs_ptrs)
+            self.extra_ltoirs_ptrs = NULL
+        if self.extra_ltoir_sizes_arr != NULL:
+            PyMem_Free(self.extra_ltoir_sizes_arr)
+            self.extra_ltoir_sizes_arr = NULL
+        if self.extra_code_types_arr != NULL:
+            PyMem_Free(self.extra_code_types_arr)
+            self.extra_code_types_arr = NULL
+
     cdef void _set_members(self, cccl_op_kind_t op_type, str name, bytes code_bytes, str code_kind, bytes state, int state_alignment, list extra_bytes, list extra_kinds):
         cdef size_t num_extra = 0
         cdef size_t i = 0
         cdef char* bytes_ptr = NULL
         cdef Py_ssize_t bytes_size = 0
+        if self.op_encoded_name is not None:
+            # prevent double initialization
+            return
         # zero-initialize op_t struct storage
         memset(&self.op_data, 0, sizeof(cccl_op_t))
         # Reference Python objects in the class to ensure lifetime.
@@ -296,8 +319,7 @@ cdef class Op:
             self.op_data.extra_code_types = NULL
             self.op_data.num_extra_ltoirs = 0
 
-
-    def __cinit__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
+    def __init__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
         cdef bytes code_bytes
         cdef str code_kind
         # ltoir accepts either raw `bytes` (legacy — treated as LTO-IR) or a
@@ -372,17 +394,6 @@ cdef class Op:
             <list> extra_kinds,
         )
 
-    def __dealloc__(self):
-        if self.extra_ltoirs_ptrs != NULL:
-            PyMem_Free(self.extra_ltoirs_ptrs)
-            self.extra_ltoirs_ptrs = NULL
-        if self.extra_ltoir_sizes_arr != NULL:
-            PyMem_Free(self.extra_ltoir_sizes_arr)
-            self.extra_ltoir_sizes_arr = NULL
-        if self.extra_code_types_arr != NULL:
-            PyMem_Free(self.extra_code_types_arr)
-            self.extra_code_types_arr = NULL
-
     cdef void set_state(self, bytes state):
         cdef Py_ssize_t state_nbytes = 0
         cdef char* state_ptr = NULL
@@ -391,7 +402,6 @@ cdef class Op:
         self.state_bytes = state
         self.op_data.state = <void *>(state_ptr)
         self.op_data.size = <size_t>(state_nbytes)
-
 
     @property
     def state(self):
@@ -446,16 +456,7 @@ cdef class Op:
 
     cdef str _code_kind(self):
         cdef cccl_op_code_type t = self.op_data.code_type
-        if t == CCCL_OP_LTOIR:
-            return "ltoir"
-        if t == CCCL_OP_CPP_SOURCE:
-            return "cpp_source"
-        # CCCL_OP_LLVM_IR is only defined on the v2 build; _parse_code_type
-        # maps "llvm_ir" to CCCL_OP_LTOIR on v1, so we must test CCCL_OP_LTOIR
-        # first (above) before reaching here.
-        if t == _parse_code_type("llvm_ir"):
-            return "llvm_ir"
-        return "ltoir"
+        return _repr_code_type(t)
 
     def _clone(self):
         "Create a copy with disjoint storage for state, while sharing code data"
@@ -505,6 +506,23 @@ cdef class Op:
             op_clone.op_data.extra_ltoir_sizes = op_clone.extra_ltoir_sizes_arr
             op_clone.op_data.extra_code_types = op_clone.extra_code_types_arr
         return op_clone
+
+
+cdef Op _make_default_op():
+    "Create default-argument Op()"
+    cdef Op res = Op.__new__(Op)
+    cdef bytes empty = b""
+    # set Python members
+    res.op_encoded_name = empty
+    res.code_bytes = empty
+    res.state_bytes = empty
+    res.extra_ltoirs_list = []
+    res.extra_code_types_list = []
+    # set native pointers accordingly
+    res.op_data.name = <const char *>res.op_encoded_name
+    res.op_data.code = <const char *>res.code_bytes
+    res.op_data.state = <void *><const char *>res.state_bytes
+    return res
 
 
 cdef class TypeInfo:
@@ -1041,6 +1059,37 @@ cdef class Iterator:
             return self._clone_ptr()
         else:
             return self._clone_iter()
+
+
+def make_pointer_iterator(int alignment, TypeInfo info not None, uintptr_t state):
+    cdef Iterator res
+    _validate_alignment(alignment)
+    res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = alignment
+    res.iter_data.state = <void *>(state)
+    res.iter_data.value_type = info.type_info
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
+
+
+def make_null_pointer_iterator():
+    cdef Iterator res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = 1
+    res.iter_data.value_type.size = 1
+    res.iter_data.value_type.alignment = 1
+    res.iter_data.value_type.type = cccl_type_enum.UINT8
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
 
 
 cdef class CommonData:

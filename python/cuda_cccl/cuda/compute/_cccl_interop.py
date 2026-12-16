@@ -35,12 +35,12 @@ from . import types
 from ._bindings import (
     CommonData,
     Iterator,
-    IteratorKind,
-    Op,
     OpKind,
     TypeEnum,
     TypeInfo,
     Value,
+    make_null_pointer_iterator,
+    make_pointer_iterator,
 )
 from ._caching import _PerCCBuildResults
 from ._utils.protocols import get_data_pointer, get_dtype, is_contiguous
@@ -110,6 +110,8 @@ def _device_array_to_cccl_iter(array: DeviceArrayLike) -> Iterator:
         if isinstance(array, ProxyArray)
         else get_data_pointer(array)
     )
+    return make_pointer_iterator(state_info.alignment, info, state)
+    """
     return Iterator(
         state_info.alignment,
         IteratorKind.POINTER,
@@ -121,12 +123,17 @@ def _device_array_to_cccl_iter(array: DeviceArrayLike) -> Iterator:
         # TODO: switch to use gpumemoryview once it's ready
         state=state,
     )
+    """
 
 
 def _none_to_cccl_iter() -> Iterator:
+    # makes NULL iterator of uint8
+    return make_null_pointer_iterator()
+    """
     # Any type could be used here, we just need to pass NULL.
     info = _type_info_from_dtype(np.uint8)
     return Iterator(info.alignment, IteratorKind.POINTER, Op(), Op(), info, state=None)
+    """
 
 
 class _IteratorIO(enum.Enum):

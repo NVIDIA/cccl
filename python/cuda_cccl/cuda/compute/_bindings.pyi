@@ -174,6 +174,9 @@ class Iterator:
     @host_advance_fn.setter
     def host_advance_fn(self, value) -> None: ...
 
+def make_pointer_iterator(alignment: int, info: TypeInfo, state: int) -> Iterator: ...
+def make_null_pointer_iterator() -> Iterator: ...
+
 class CommonData:
     def __init__(
         self,
