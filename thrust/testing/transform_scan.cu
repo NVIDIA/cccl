@@ -12,9 +12,7 @@
 #include <cuda/functional>
 #include <cuda/std/functional>
 
-#include <algorithm>
 #include <cstddef>
-#include <numeric>
 #include <ostream>
 
 #include <unittest/unittest.h>

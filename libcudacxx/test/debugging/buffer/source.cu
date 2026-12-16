@@ -63,6 +63,9 @@ template <class Buffer>
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   constexpr cuda::device_ref device{0};
   cuda::stream stream{device};
 

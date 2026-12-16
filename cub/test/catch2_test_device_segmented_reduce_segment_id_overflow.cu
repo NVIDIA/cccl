@@ -3,17 +3,26 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
 
+#include <cuda/devices>
 #include <cuda/iterator>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 
+#include <cstddef>
+
 #include "catch2_large_problem_helper.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // A policy with 96 threads per block, so that the number of segments per block (96 for small, 3 for medium segments) is
 // not a power of two. With INT32_MAX segments in a single kernel invocation, the last thread block would then compute

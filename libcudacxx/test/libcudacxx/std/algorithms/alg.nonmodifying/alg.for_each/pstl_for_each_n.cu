@@ -11,12 +11,13 @@
 // template<class ExecutionPolicy, class ForwardIterator, class SizeType, class Function>
 //   void for_each_n(ExecutionPolicy&& exec, ForwardIterator first, SizeType count, Function f);
 
+#include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
