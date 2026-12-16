@@ -203,11 +203,6 @@ if (CCCL_FP_ENABLE_TESTING)
         cccl.fp.test.fpmp.${kind}
         PROPERTIES CUDA_SEPARABLE_COMPILATION ON
       )
-      # The program exits with 77 where there is no device.
-      set_tests_properties(
-        cccl.fp.test.fpmp.${kind}
-        PROPERTIES SKIP_RETURN_CODE 77
-      )
     endforeach()
     # The device link generates the code of the LTO archive.
     set_target_properties(

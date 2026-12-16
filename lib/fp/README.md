@@ -109,10 +109,10 @@ need Python 3.10. `ctest --test-dir build` runs them:
 | `cccl.fp.test.fpmp.custom` | the same program with the objects of `cccl_fp_add_custom_objects()` in place of the host library |
 | `cccl.fp.test.fpmp.static`, `cccl.fp.test.fpmp.lto` | the same for a kernel and host code linked with one device archive; the LTO one is linked with `-dlto` |
 
-The device tests need a GPU that runs code of `CMAKE_CUDA_ARCHITECTURES`. CTest
-reports them as skipped on a machine without a GPU. The unit tests of
-`<cuda/fpmp>` in the libcu++ test suite cover the arithmetic; these tests cover
-the libraries as a user links them.
+The device tests need a GPU that runs code of `CMAKE_CUDA_ARCHITECTURES` and
+fail on a machine without one. The unit tests of `<cuda/fpmp>` in the libcu++
+test suite cover the arithmetic; these tests cover the libraries as a user
+links them.
 
 `libcudacxx.test.cmake.fp_lib`, a CTest of the libcu++ test suite, configures
 and builds this project as above with the compilers of that build, with the

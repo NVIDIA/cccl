@@ -11,9 +11,8 @@
 //  extended precision, in the kernel and in host code; the unit tests of
 //  <cuda/fpmp> cover the arithmetic itself.
 //
-//  Exit code 77 tells CTest that the test was skipped: there is no device. A
-//  device that cannot run code of the architectures of this build fails the
-//  test.
+//  The test needs a device that runs code of the architectures of this build:
+//  it fails without one.
 //
 //===----------------------------------------------------------------------===//
 
@@ -25,8 +24,6 @@
 #if CCCL_FPMP_LIB != 1
 #  error "This test is compiled with CCCL_FPMP_LIB=1."
 #endif
-
-static constexpr int skipped = 77;
 
 // x^2 + x - 6 for x = 2 + 2^-70 is 2^-68 + 2^-70 + 2^-140: a double sees zero,
 // fp64mp2 keeps the first two terms.
@@ -62,8 +59,8 @@ int main()
   int devices = 0;
   if (cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0)
   {
-    std::printf("skipped: no CUDA device\n");
-    return skipped;
+    std::printf("FAILED: no CUDA device\n");
+    return 1;
   }
 
   cuda::fp64mp2* x   = nullptr;
