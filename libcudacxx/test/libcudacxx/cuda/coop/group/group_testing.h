@@ -100,18 +100,18 @@ __device__ void check_arrive_wait(const Group&)
   using Token   = typename Group::arrival_token;
   static_assert(cuda::std::is_same_v<decltype(Group::provides_arrive_wait()), bool>);
   static_assert(Group::provides_arrive_wait() == Expected);
-  static_assert(cuda::std::is_void_v<Token> == !Expected);
+  static_assert(cuda::std::is_same_v<Token, coop::disabled_arrival_token> == !Expected);
   static_assert(can_arrive<Group> == Expected);
   static_assert(can_arrive<Group, Aligned> == Expected);
   static_assert(can_wait<Group, Token> == Expected);
   static_assert(can_wait<Group, Aligned, Token> == Expected);
   static_assert(!can_wait<Group, Token, Aligned>);
+  static_assert(!can_wait<Group, Token&>);
+  static_assert(!can_wait<Group, Aligned, Token&>);
   static_assert(!can_wait<Group, Group>);
   static_assert(!can_wait<Group, Aligned, Group>);
   if constexpr (Expected)
   {
-    static_assert(!can_wait<Group, Token&>);
-    static_assert(!can_wait<Group, Aligned, Token&>);
     static_assert(cuda::std::is_move_constructible_v<Token>);
     static_assert(cuda::std::is_move_assignable_v<Token>);
     static_assert(cuda::std::is_destructible_v<Token>);
