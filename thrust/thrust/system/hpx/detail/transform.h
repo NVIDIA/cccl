@@ -16,6 +16,7 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -39,20 +40,14 @@ OutputIterator transform(
   // wrap op
   hpx_wrapped_function<UnaryFunction> wrapped_op{op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<InputIterator>::iterator_category>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<OutputIterator>::iterator_category>
-                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
-                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::transform(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_op);
     return detail::rewrap_contiguous_iterator(res, result);
   }
@@ -60,7 +55,7 @@ OutputIterator transform(
   {
     for (; first != last; ++first, (void) ++result)
     {
-      *result = op(*first);
+      *result = op(THRUST_NS_QUALIFIER::raw_reference_cast(*first));
     }
     return result;
   }
@@ -82,22 +77,16 @@ OutputIterator transform(
   // wrap op
   hpx_wrapped_function<BinaryFunction> wrapped_op{op};
 
-  if constexpr (
-    ::hpx::traits::is_forward_iterator_v<InputIterator1> && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-    && ::hpx::traits::is_forward_iterator_v<OutputIterator>
-    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<InputIterator1>::iterator_category>
-    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<InputIterator2>::iterator_category>
-    && std::is_base_of_v<std::forward_iterator_tag, typename std::iterator_traits<OutputIterator>::iterator_category>
-    && std::is_reference_v<typename std::iterator_traits<InputIterator1>::reference>
-    && std::is_reference_v<typename std::iterator_traits<InputIterator2>::reference>
-    && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::transform(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_op);
     return detail::rewrap_contiguous_iterator(res, result);
   }
@@ -105,7 +94,7 @@ OutputIterator transform(
   {
     for (; first1 != last1; ++first1, (void) ++first2, (void) ++result)
     {
-      *result = op(*first1, *first2);
+      *result = op(THRUST_NS_QUALIFIER::raw_reference_cast(*first1), THRUST_NS_QUALIFIER::raw_reference_cast(*first2));
     }
     return result;
   }

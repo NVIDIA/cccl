@@ -19,6 +19,7 @@
 
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/system/detail/generic/set_operations.h>
+#include <thrust/system/detail/sequential/set_operations.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -51,23 +52,23 @@ OutputIterator set_union(
 {
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::set_union(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
-      ::thrust::try_unwrap_contiguous_iterator(last2),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_comp);
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
-    return ::hpx::set_union(first1, last1, first2, last2, result, wrapped_comp);
+    return thrust::system::detail::sequential::set_union(exec, first1, last1, first2, last2, result, comp);
   }
 }
 
@@ -101,23 +102,23 @@ OutputIterator set_intersection(
 {
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::set_intersection(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
-      ::thrust::try_unwrap_contiguous_iterator(last2),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_comp);
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
-    return ::hpx::set_intersection(first1, last1, first2, last2, result, wrapped_comp);
+    return thrust::system::detail::sequential::set_intersection(exec, first1, last1, first2, last2, result, comp);
   }
 }
 
@@ -151,23 +152,26 @@ OutputIterator set_difference(
 {
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
+    _CCCL_DIAG_PUSH
+    _CCCL_DIAG_SUPPRESS_GCC("-Wmaybe-uninitialized")
     auto res = ::hpx::set_difference(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
-      ::thrust::try_unwrap_contiguous_iterator(last2),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_comp);
+    _CCCL_DIAG_POP
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
-    return ::hpx::set_difference(first1, last1, first2, last2, result, wrapped_comp);
+    return thrust::system::detail::sequential::set_difference(exec, first1, last1, first2, last2, result, comp);
   }
 }
 
@@ -201,23 +205,24 @@ OutputIterator set_symmetric_difference(
 {
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::set_symmetric_difference(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first1),
-      ::thrust::try_unwrap_contiguous_iterator(last1),
-      ::thrust::try_unwrap_contiguous_iterator(first2),
-      ::thrust::try_unwrap_contiguous_iterator(last2),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_comp);
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
-    return ::hpx::set_symmetric_difference(first1, last1, first2, last2, result, wrapped_comp);
+    return thrust::system::detail::sequential::set_symmetric_difference(
+      exec, first1, last1, first2, last2, result, comp);
   }
 }
 

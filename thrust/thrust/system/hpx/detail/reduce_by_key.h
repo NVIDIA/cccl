@@ -48,24 +48,24 @@ template <typename ExecutionPolicy,
   BinaryPredicate binary_pred,
   BinaryFunction binary_op)
 {
-  auto unwrapped_keys_first   = ::thrust::try_unwrap_contiguous_iterator(keys_first);
-  auto unwrapped_keys_last    = ::thrust::try_unwrap_contiguous_iterator(keys_last);
-  auto unwrapped_values_first = ::thrust::try_unwrap_contiguous_iterator(values_first);
-  auto unwrapped_keys_out     = ::thrust::try_unwrap_contiguous_iterator(keys_output);
-  auto unwrapped_values_out   = ::thrust::try_unwrap_contiguous_iterator(values_output);
+  auto unwrapped_keys_first   = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(keys_first);
+  auto unwrapped_keys_last    = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(keys_last);
+  auto unwrapped_values_first = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(values_first);
+  auto unwrapped_keys_out     = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(keys_output);
+  auto unwrapped_values_out   = THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(values_output);
 
-  using unwrapped_key_it_t  = decltype(unwrapped_keys_first);
-  using unwrapped_val_it_t  = decltype(unwrapped_values_first);
-  using unwrapped_kout_it_t = decltype(unwrapped_keys_out);
-  using unwrapped_vout_it_t = decltype(unwrapped_values_out);
+  using unwrapped_key_it_t = decltype(unwrapped_keys_first);
+  using unwrapped_val_it_t = decltype(unwrapped_values_first);
 
   hpx_wrapped_function<BinaryPredicate> wrapped_pred{binary_pred};
   hpx_wrapped_function<BinaryFunction> wrapped_op{binary_op};
 
-  if constexpr (::hpx::traits::is_random_access_iterator_v<unwrapped_key_it_t>
-                && ::hpx::traits::is_random_access_iterator_v<unwrapped_val_it_t>
-                && ::hpx::traits::is_forward_iterator_v<unwrapped_kout_it_t>
-                && ::hpx::traits::is_forward_iterator_v<unwrapped_vout_it_t>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator1>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator2>
+                && ::hpx::traits::is_random_access_iterator_v<unwrapped_key_it_t>
+                && ::hpx::traits::is_random_access_iterator_v<unwrapped_val_it_t>)
   {
     auto res = ::hpx::experimental::reduce_by_key(
       hpx::detail::to_hpx_execution_policy(exec),

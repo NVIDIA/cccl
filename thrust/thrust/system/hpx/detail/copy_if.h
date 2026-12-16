@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/system/detail/generic/copy_if.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
@@ -39,20 +40,28 @@ copy_if(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
 {
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::copy_if(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
-    return ::hpx::copy_if(first, last, result, wrapped_pred);
+    for (; first != last; ++first)
+    {
+      if (pred(THRUST_NS_QUALIFIER::raw_reference_cast(*first)))
+      {
+        *result = *first;
+        ++result;
+      }
+    }
+    return result;
   }
 }
 

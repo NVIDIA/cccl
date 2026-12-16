@@ -17,6 +17,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -48,31 +49,30 @@ OutputIterator inclusive_scan(
 
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<InputIterator>::iterator_category>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<OutputIterator>::iterator_category>
-                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
-                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>
+                && std::is_same_v<thrust::detail::it_value_t<InputIterator>, thrust::detail::it_value_t<OutputIterator>>
+                && std::is_same_v<std::invoke_result_t<BinaryFunction&,
+                                                       thrust::detail::it_value_t<InputIterator>,
+                                                       thrust::detail::it_value_t<InputIterator>>,
+                                  thrust::detail::it_value_t<OutputIterator>>)
   {
     auto res = ::hpx::inclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_binary_op);
     return detail::rewrap_contiguous_iterator(res, result);
   }
   else
   {
     using ValueType = thrust::detail::it_value_t<InputIterator>;
-    ValueType sum   = *first;
+    ValueType sum   = THRUST_NS_QUALIFIER::raw_reference_cast(*first);
     *result         = sum;
     for (++first, (void) ++result; first != last; ++first, (void) ++result)
     {
-      sum     = binary_op(sum, ValueType(*first));
+      sum     = binary_op(sum, ValueType(THRUST_NS_QUALIFIER::raw_reference_cast(*first)));
       *result = sum;
     }
     return result;
@@ -99,20 +99,19 @@ OutputIterator inclusive_scan(
 
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<InputIterator>::iterator_category>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<OutputIterator>::iterator_category>
-                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
-                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>
+                && std::is_same_v<thrust::detail::it_value_t<InputIterator>, thrust::detail::it_value_t<OutputIterator>>
+                && std::is_same_v<InitialValueType, thrust::detail::it_value_t<OutputIterator>>
+                && std::is_same_v<
+                  std::invoke_result_t<BinaryFunction&, InitialValueType, thrust::detail::it_value_t<InputIterator>>,
+                  thrust::detail::it_value_t<OutputIterator>>)
   {
     auto res = ::hpx::inclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       wrapped_binary_op,
       init);
     return detail::rewrap_contiguous_iterator(res, result);
@@ -124,7 +123,7 @@ OutputIterator inclusive_scan(
     ValueType sum(init);
     for (; first != last; ++first, (void) ++result)
     {
-      sum     = binary_op(sum, thrust::detail::it_value_t<InputIterator>(*first));
+      sum = binary_op(sum, thrust::detail::it_value_t<InputIterator>(THRUST_NS_QUALIFIER::raw_reference_cast(*first)));
       *result = sum;
     }
     return result;
@@ -151,20 +150,19 @@ OutputIterator exclusive_scan(
 
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<InputIterator>::iterator_category>
-                && std::is_base_of_v<std::forward_iterator_tag,
-                                     typename std::iterator_traits<OutputIterator>::iterator_category>
-                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
-                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>
+                && std::is_same_v<thrust::detail::it_value_t<InputIterator>, thrust::detail::it_value_t<OutputIterator>>
+                && std::is_same_v<InitialValueType, thrust::detail::it_value_t<OutputIterator>>
+                && std::is_same_v<
+                  std::invoke_result_t<BinaryFunction&, InitialValueType, thrust::detail::it_value_t<InputIterator>>,
+                  thrust::detail::it_value_t<OutputIterator>>)
   {
     auto res = ::hpx::exclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
       init,
       wrapped_binary_op);
     return detail::rewrap_contiguous_iterator(res, result);
@@ -174,9 +172,10 @@ OutputIterator exclusive_scan(
     InitialValueType sum(init);
     for (; first != last; ++first, (void) ++result)
     {
-      InitialValueType next = binary_op(sum, thrust::detail::it_value_t<InputIterator>(*first));
-      *result               = sum;
-      sum                   = next;
+      InitialValueType next =
+        binary_op(sum, thrust::detail::it_value_t<InputIterator>(THRUST_NS_QUALIFIER::raw_reference_cast(*first)));
+      *result = sum;
+      sum     = next;
     }
     return result;
   }

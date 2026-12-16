@@ -31,19 +31,15 @@ OutputIterator copy(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
                     InputIterator last,
                     OutputIterator result)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(result));
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result));
     return detail::rewrap_contiguous_iterator(res, result);
-  }
-  else if constexpr (::hpx::traits::is_iterator_v<InputIterator> && ::hpx::traits::is_iterator_v<OutputIterator>)
-  {
-    return ::hpx::copy(first, last, result);
   }
   else
   {
@@ -55,19 +51,15 @@ template <typename DerivedPolicy, typename InputIterator, typename Size, typenam
 OutputIterator
 copy_n(execution_policy<DerivedPolicy>& exec [[maybe_unused]], InputIterator first, Size n, OutputIterator result)
 {
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     auto res = ::hpx::copy_n(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
       n,
-      ::thrust::try_unwrap_contiguous_iterator(result));
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result));
     return detail::rewrap_contiguous_iterator(res, result);
-  }
-  else if constexpr (::hpx::traits::is_iterator_v<InputIterator> && ::hpx::traits::is_iterator_v<OutputIterator>)
-  {
-    return ::hpx::copy_n(first, n, result);
   }
   else
   {

@@ -17,7 +17,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/system/detail/generic/partition.h>
+#include <thrust/system/detail/sequential/partition.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -36,18 +38,18 @@ ForwardIterator partition(
 {
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<ForwardIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<ForwardIterator>)
   {
     auto res = ::hpx::partition(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }
   else
   {
-    return ::hpx::partition(first, last, wrapped_pred);
+    return thrust::system::detail::sequential::partition(exec, first, last, pred);
   }
 }
 
@@ -76,18 +78,18 @@ ForwardIterator stable_partition(
 {
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<ForwardIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<ForwardIterator>)
   {
     auto res = ::hpx::stable_partition(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_pred);
     return detail::rewrap_contiguous_iterator(res, first);
   }
   else
   {
-    return ::hpx::stable_partition(first, last, wrapped_pred);
+    return thrust::system::detail::sequential::stable_partition(exec, first, last, pred);
   }
 }
 
@@ -125,24 +127,36 @@ template <typename ExecutionPolicy,
 {
   hpx_wrapped_function<Predicate> wrapped_pred{pred};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator2>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator1>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator2>)
   {
     auto [res_true, res_false] = ::hpx::partition_copy(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
-      ::thrust::try_unwrap_contiguous_iterator(out_true),
-      ::thrust::try_unwrap_contiguous_iterator(out_false),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(out_true),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(out_false),
       wrapped_pred);
     return ::cuda::std::make_pair(
       detail::rewrap_contiguous_iterator(res_true, out_true), detail::rewrap_contiguous_iterator(res_false, out_false));
   }
   else
   {
-    auto [res_true, res_false] = ::hpx::partition_copy(first, last, out_true, out_false, wrapped_pred);
-    return ::cuda::std::make_pair(res_true, res_false);
+    for (; first != last; ++first)
+    {
+      if (pred(THRUST_NS_QUALIFIER::raw_reference_cast(*first)))
+      {
+        *out_true = *first;
+        ++out_true;
+      }
+      else
+      {
+        *out_false = *first;
+        ++out_false;
+      }
+    }
+    return ::cuda::std::make_pair(out_true, out_false);
   }
 }
 
@@ -203,7 +217,7 @@ template <typename ExecutionPolicy,
   OutputIterator2 out_false,
   Predicate pred)
 {
-  return partition_copy(exec, first, last, stencil, out_true, out_false, pred);
+  return thrust::system::detail::generic::stable_partition_copy(exec, first, last, stencil, out_true, out_false, pred);
 }
 
 template <typename ExecutionPolicy, typename ForwardIterator, typename Predicate>

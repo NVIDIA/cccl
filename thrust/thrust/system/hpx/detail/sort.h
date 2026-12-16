@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <thrust/system/detail/sequential/sort.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -31,17 +32,19 @@ void stable_sort(execution_policy<DerivedPolicy>& exec [[maybe_unused]],
   // wrap comp
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_random_access_iterator_v<RandomAccessIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<RandomAccessIterator>
+                && ::hpx::traits::is_random_access_iterator_v<
+                  std::decay_t<decltype(THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first))>>)
   {
     return ::hpx::stable_sort(
       hpx::detail::to_hpx_execution_policy(exec),
-      ::thrust::try_unwrap_contiguous_iterator(first),
-      ::thrust::try_unwrap_contiguous_iterator(last),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first),
+      THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last),
       wrapped_comp);
   }
   else
   {
-    return ::hpx::stable_sort(first, last, comp);
+    return thrust::system::detail::sequential::stable_sort(exec, first, last, comp);
   }
 }
 } // end namespace system::hpx::detail

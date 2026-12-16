@@ -18,6 +18,7 @@
 #  pragma system_header
 #endif // no system header
 #include <thrust/system/detail/generic/merge.h>
+#include <thrust/system/detail/sequential/merge.h>
 #include <thrust/system/hpx/detail/contiguous_iterator.h>
 #include <thrust/system/hpx/detail/execution_policy.h>
 #include <thrust/system/hpx/detail/function.h>
@@ -145,9 +146,9 @@ merge(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
   // wrap comp
   hpx_wrapped_function<StrictWeakOrdering> wrapped_comp{comp};
 
-  if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator1>
-                && ::hpx::traits::is_forward_iterator_v<InputIterator2>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+  if constexpr (detail::is_hpx_compatible_iterator_v<InputIterator1>
+                && detail::is_hpx_compatible_iterator_v<InputIterator2>
+                && detail::is_hpx_compatible_iterator_v<OutputIterator>)
   {
     log_space_step lss(
       static_cast<std::size_t>(std::distance(first1, last1)) + static_cast<std::size_t>(std::distance(first2, last2)));
@@ -170,11 +171,11 @@ merge(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
     {
       auto res = ::hpx::merge(
         ::hpx::execution::seq,
-        ::thrust::try_unwrap_contiguous_iterator(first1),
-        ::thrust::try_unwrap_contiguous_iterator(last1),
-        ::thrust::try_unwrap_contiguous_iterator(first2),
-        ::thrust::try_unwrap_contiguous_iterator(last2),
-        ::thrust::try_unwrap_contiguous_iterator(result),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
         wrapped_comp);
       return detail::rewrap_contiguous_iterator(res, result);
     }
@@ -182,18 +183,18 @@ merge(execution_policy<ExecutionPolicy>& exec [[maybe_unused]],
     {
       auto res = ::hpx::merge(
         stackless_policy.with(lss),
-        ::thrust::try_unwrap_contiguous_iterator(first1),
-        ::thrust::try_unwrap_contiguous_iterator(last1),
-        ::thrust::try_unwrap_contiguous_iterator(first2),
-        ::thrust::try_unwrap_contiguous_iterator(last2),
-        ::thrust::try_unwrap_contiguous_iterator(result),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first1),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last1),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(first2),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(last2),
+        THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(result),
         wrapped_comp);
       return detail::rewrap_contiguous_iterator(res, result);
     }
   }
   else
   {
-    return ::hpx::merge(first1, last1, first2, last2, result, wrapped_comp);
+    return thrust::system::detail::sequential::merge(exec, first1, last1, first2, last2, result, comp);
   }
 }
 
