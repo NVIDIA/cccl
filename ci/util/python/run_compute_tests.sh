@@ -39,7 +39,7 @@ if [[ "${CCCL_PYTHON_USE_V2:-}" =~ ^(1|true|TRUE|on|ON)$ ]] && ! is_free_threade
     compute/test_free_threading_stress.py::test_v2_concurrent_cold_llvm_initialization
 fi
 python -m pytest "${pytest_extra[@]}" -n 6 -v compute/ -m "not large and not free_threading"
-python -m pytest "${pytest_extra[@]}" -n 0 -v compute/ -m "large and not free_threading"
+python -m pytest "${pytest_extra[@]}" -n 3 --dist loadgroup -v compute/ -m "large and not free_threading"
 
 # The free-threading suites carry the free_threading marker, so the sweeps above
 # exclude them -- on a GIL interpreter they would only skip themselves. Run them

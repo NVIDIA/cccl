@@ -2,9 +2,6 @@
 #include <thrust/extrema.h>
 #include <thrust/random.h>
 #include <thrust/reduce.h>
-#include <thrust/transform_reduce.h>
-
-#include <cuda/std/utility>
 
 #include <cstddef>
 #include <iostream>

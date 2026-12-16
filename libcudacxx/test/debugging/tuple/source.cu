@@ -104,6 +104,9 @@ template typename std::vector<cuda::std::tuple<int, int>>::const_reference
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::tuple<int, double, char> basic_values{42, 3.14, 'x'};
   inspect_basic(basic_values);
 

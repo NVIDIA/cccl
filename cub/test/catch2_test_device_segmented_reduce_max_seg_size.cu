@@ -3,7 +3,6 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
 #include <cub/util_device.cuh>
 

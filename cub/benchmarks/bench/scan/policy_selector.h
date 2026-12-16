@@ -40,14 +40,18 @@ struct policy_selector
   [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const -> cub::ScanPolicy
   {
 #  if USES_LOOKAHEAD()
-    return {cub::ScanAlgorithm::lookahead,
-            cub::ScanLookbackPolicy{},
-            cub::ScanLookaheadPolicy{
-              TUNE_NUM_REDUCE_SCAN_WARPS,
-              // the input items live in shared memory
-              cub::detail::scan::bank_conflict_optimal_items(int{sizeof(AccumT)}, TUNE_ITEMS_K),
-              TUNE_NUM_LOOKBACK_ITEMS,
-              TUNE_LOOKBACK_STAGES}};
+    cub::ScanLookaheadPolicy lookahead{
+      TUNE_NUM_REDUCE_SCAN_WARPS,
+      // the input items live in shared memory
+      cub::detail::scan::bank_conflict_optimal_items(int{sizeof(AccumT)}, TUNE_ITEMS_K),
+      TUNE_NUM_LOOKBACK_ITEMS,
+      TUNE_LOOKBACK_STAGES};
+    // the default policy loads small items as words for a sum
+    if (sizeof(AccumT) <= 2)
+    {
+      lookahead.__smem_load = cub::__smem_access::words;
+    }
+    return {cub::ScanAlgorithm::lookahead, cub::ScanLookbackPolicy{}, lookahead};
 #  else
     return cub::detail::scan::make_mem_scaled_lookback_scan_policy(
       TUNE_THREADS,

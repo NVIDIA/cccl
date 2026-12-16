@@ -43,6 +43,9 @@ using array_alias = cuda::std::array<int, 4>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::array<int, 3> normal                      = {-7, 0, 42};
   const cuda::std::array<int, 0> empty                       = {};
   const cuda::std::array<cuda::std::array<int, 2>, 2> nested = {{{13, -5}, {0, 88}}};

@@ -15,7 +15,6 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_reduce.cuh>
-#include <cub/block/block_store.cuh>
 #include <cub/util_debug.cuh>
 
 #include <cstdio>

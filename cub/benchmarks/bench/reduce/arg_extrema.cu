@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include <cub/device/device_reduce.cuh>
-#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh> // IWYU pragma: keep
 #include <cub/thread/thread_operators.cuh>
 
 #include <thrust/device_vector.h>

@@ -7,12 +7,12 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 
-#include <thrust/copy.h>
-#include <thrust/device_vector.h>
+#include <thrust/copy.h> // IWYU pragma: keep
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/iterator>
-#include <cuda/std/span>
+#include <cuda/std/span> // IWYU pragma: keep
 #include <cuda/std/type_traits>
 
 #include <cstdint>
