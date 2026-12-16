@@ -81,7 +81,7 @@ and so the right stub function will always be selected.
 
 Now imagine that both libraries are going to defer launching of their kernels to a function ``foo`` common to both
 ``lib_a`` and ``lib_b``, which has weak external linkage. This might happen in ``CUB``, because it launches
-kernels through the ``thrust::triple_chevron`` helper.
+kernels through the ``cub::detail::triple_chevron`` helper.
 
 Similar to :ref:`Problem 1 <cccl-development-visibility-host-stub-visibility>` the linker will pick one of the two
 weak symbols and subsequently ``lib_a`` will try to pass its own kernel ``d_kernel<int>_a`` to ``lib_b::foo``.

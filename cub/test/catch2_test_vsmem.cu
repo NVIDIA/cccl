@@ -6,13 +6,13 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_device.cuh>
 #include <cub/util_type.cuh>
 #include <cub/util_vsmem.cuh>
 
 #include <thrust/memory.h>
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 
 #include <cuda/cmath>
 
@@ -310,7 +310,7 @@ struct dispatch_dummy_algorithm_t
     launch_config_info->config_assumes_threads_per_block = static_cast<std::size_t>(threads_per_block);
     launch_config_info->config_vsmem_per_block           = vsmem_helper_t::vsmem_per_block;
 
-    THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(num_tiles, threads_per_block, 0, stream)
+    _CUB::detail::triple_chevron(num_tiles, threads_per_block, 0, stream)
       .doit(dummy_algorithm_kernel<typename PolicyHub::max_policy_t, InputIteratorT, OutputIteratorT, OffsetT>,
             d_in,
             d_out,
