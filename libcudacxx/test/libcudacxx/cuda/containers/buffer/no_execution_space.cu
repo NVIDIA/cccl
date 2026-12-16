@@ -45,6 +45,18 @@ static_assert(!has_at<unknown_buffer>);
 static_assert(!is_dereferenceable<unknown_buffer::iterator>);
 static_assert(!is_dereferenceable<unknown_buffer::const_iterator>);
 
+template <class Buf, class = void>
+inline constexpr bool is_launch_transformable = false;
+template <class Buf>
+inline constexpr bool is_launch_transformable<Buf,
+                                              cuda::std::void_t<decltype(transform_launch_argument(
+                                                cuda::std::declval<cuda::stream_ref>(), cuda::std::declval<Buf&>()))>> =
+  true;
+
+static_assert(!is_launch_transformable<unknown_buffer>);
+static_assert(!is_launch_transformable<const unknown_buffer>);
+static_assert(is_launch_transformable<cuda::device_buffer<int>>);
+
 C2H_CCCLRT_TEST("cuda::buffer without execution space", "[container][buffer]")
 {
   const cuda::stream stream{cuda::device_ref{0}};

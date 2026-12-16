@@ -205,8 +205,9 @@ protected:
   friend class heterogeneous_iterator;
 };
 
-//! Accessibility is only known at runtime: the iterator supports pointer arithmetic and comparison, but cannot be
-//! dereferenced.
+//! Accessibility is only known at runtime, so this iterator is only a position marker: it supports pointer arithmetic
+//! and comparison, but it cannot be dereferenced and does not model any standard iterator concept. The iterator tags
+//! and typedefs are kept the same as for the other accessibilities so that the types stay uniform.
 template <class _Tp, __is_heterogeneous_const_iter _IsConst>
 class __heterogeneous_iterator_access<_Tp, _IsConst, ::cuda::mr::__memory_accessibility ::__unknown>
 {

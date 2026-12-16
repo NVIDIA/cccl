@@ -14,6 +14,7 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <any> // IWYU pragma: keep
 #include <stdexcept>
 #include <typeinfo>
 

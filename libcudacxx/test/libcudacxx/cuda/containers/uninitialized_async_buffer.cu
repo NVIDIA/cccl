@@ -350,6 +350,19 @@ C2H_TEST("__uninitialized_async_buffer's memory resource does not dangle", "[con
   CHECK(test_async_device_memory_pool_ref::count == 1);
 }
 
+template <class Buf, class = void>
+inline constexpr bool is_launch_transformable = false;
+template <class Buf>
+inline constexpr bool is_launch_transformable<Buf,
+                                              cuda::std::void_t<decltype(transform_launch_argument(
+                                                cuda::std::declval<cuda::stream_ref>(), cuda::std::declval<Buf&>()))>> =
+  true;
+
+// Only buffers that are known to be device accessible can be launch arguments
+static_assert(is_launch_transformable<cuda::__uninitialized_async_buffer<int, cuda::mr::device_accessible>>);
+static_assert(!is_launch_transformable<cuda::__uninitialized_async_buffer<int, cuda::mr::host_accessible>>);
+static_assert(!is_launch_transformable<cuda::__uninitialized_async_buffer<int>>);
+
 C2H_TEST("__uninitialized_async_buffer without properties", "[container]")
 {
   cuda::device_memory_pool_ref resource = cuda::device_default_memory_pool(cuda::device_ref{0});
@@ -358,4 +371,19 @@ C2H_TEST("__uninitialized_async_buffer without properties", "[container]")
   cuda::__uninitialized_async_buffer<int> buf{resource, stream, 42};
   CHECK(buf.data() != nullptr);
   CHECK(buf.size() == 42);
+
+  SECTION("move conversion from a buffer with properties")
+  {
+    cuda::__uninitialized_async_buffer<int, cuda::mr::device_accessible> typed{resource, stream, 42};
+    const int* ptr = typed.data();
+
+    cuda::__uninitialized_async_buffer<int> erased{cuda::std::move(typed)};
+    CHECK(erased.data() == ptr);
+    CHECK(erased.size() == 42);
+    CHECK(erased.stream() == stream);
+
+    // The source is reset
+    CHECK(typed.data() == nullptr);
+    CHECK(typed.size() == 0);
+  }
 }

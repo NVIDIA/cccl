@@ -353,7 +353,7 @@ Example:
      // Forget the accessibility, e.g. to store buffers of different kinds in one container
      cuda::buffer<std::byte> erased{cuda::std::move(pinned)};
 
-     // Recover either view of the same allocation
+     // Recover either view of the same allocation, e.g. device-accessible buffer
      auto on_device = cuda::dynamic_buffer_cast<cuda::mr::device_accessible>(cuda::std::move(erased));
      assert(on_device.data() == ptr);
    }

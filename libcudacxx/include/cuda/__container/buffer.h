@@ -1029,7 +1029,8 @@ using host_buffer = buffer<_Tp, ::cuda::mr::host_accessible>;
 template <class... _DstProperties, class _Tp, class... _SrcProperties>
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _DstProperties...> dynamic_buffer_cast(buffer<_Tp, _SrcProperties...>&& __src)
 {
-  // Cast a copy of the resource first: if the cast throws, the source has not been touched.
+  // Cast a copy of the resource first: if the cast throws, the source has not been touched. Copying is fine because
+  // any_resource requires its resource to be copyable and equality comparable, so the copy can free the allocation.
   auto __dst_mr = ::cuda::mr::dynamic_resource_cast<_DstProperties...>(
     ::cuda::mr::any_resource<_SrcProperties...>{__src.memory_resource()});
 
