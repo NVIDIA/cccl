@@ -92,3 +92,12 @@ coop.scan(  # expected-error: [call-overload]
     initial_value=np.int32(0),
     aggregate_output=coop.ThreadData(items_per_thread=1, dtype=np.int32),
 )
+
+
+def reject_widened_aggregate(
+    aggregate: coop.ThreadData[np.int32 | Int32],
+) -> None:
+    """An aggregate cannot widen the result to both scalar types."""
+    coop.exclusive_scan(  # expected-error: [misc]
+        block, scalar, initial_value=np.int32(0), aggregate_output=aggregate
+    )

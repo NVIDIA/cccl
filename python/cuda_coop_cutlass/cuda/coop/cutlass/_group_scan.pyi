@@ -6,10 +6,11 @@
 
 Block payloads return writable ThreadData. Warp calls return scalars.
 NumPy and CUTLASS spellings of the same dtype share a seeded overload.
-The generic keyword TypedDicts used with ``Unpack`` keep aggregate outputs
-at the input dtype. Register-tensor overloads leave the element type to
-compiler validation. Callable annotations admit built-in operator aliases.
-Compiled device operators have an explicit descriptor type.
+``_ExactScalar`` makes the scalar input invariant, just like ``ThreadData``.
+This keeps ``aggregate_output`` from widening the inferred result type.
+Register-tensor overloads leave the element type to compiler validation.
+Callable annotations admit built-in operator aliases. Compiled device
+operators have an explicit descriptor type.
 """
 
 from collections.abc import Callable
@@ -54,7 +55,7 @@ from cuda.coop.cutlass._typing import (
 from ._device_operator import DeviceOperator
 from ._temp_storage import TempStorage
 from ._thread_data import ThreadData
-from ._typing import BlockGroup, WarpGroup, _RegisterPayload
+from ._typing import BlockGroup, WarpGroup, _ExactScalar, _RegisterPayload
 
 _ItemT = TypeVar("_ItemT", bound=NumericScalar)
 _ScalarT = TypeVar("_ScalarT", bound=NumericScalar)
@@ -168,7 +169,21 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Int8T,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    mode: Literal["exclusive"] = "exclusive",
+    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
+    initial_value: ContextualInitialValue[_ItemT] | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
+) -> ThreadData[_ItemT]: ...
+@overload
+def scan(
+    group: BlockGroup,
+    value: _ExactScalar[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -177,7 +192,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Uint8T,
+    value: _ExactScalar[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -186,7 +201,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Int16T,
+    value: _ExactScalar[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -195,7 +210,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Uint16T,
+    value: _ExactScalar[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -204,7 +219,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Int32T,
+    value: _ExactScalar[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -213,7 +228,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Uint32T,
+    value: _ExactScalar[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -222,7 +237,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Int64T,
+    value: _ExactScalar[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -231,7 +246,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Uint64T,
+    value: _ExactScalar[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -240,7 +255,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Float16T,
+    value: _ExactScalar[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
@@ -249,7 +264,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Float32T,
+    value: _ExactScalar[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -258,7 +273,7 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _Float64T,
+    value: _ExactScalar[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
@@ -292,20 +307,6 @@ def scan(
     valid_items: None = None,
     aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_ItemT],
-    /,
-    *,
-    mode: Literal["exclusive"] = "exclusive",
-    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
-    initial_value: ContextualInitialValue[_ItemT] | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorage | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadData[_ItemT] | None = None,
-) -> ThreadData[_ItemT]: ...
 @overload
 def scan(
     group: BlockGroup,
@@ -450,7 +451,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Int8T,
+    value: _ExactScalar[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -459,7 +460,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Uint8T,
+    value: _ExactScalar[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -468,7 +469,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Int16T,
+    value: _ExactScalar[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -477,7 +478,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Uint16T,
+    value: _ExactScalar[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -486,7 +487,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Int32T,
+    value: _ExactScalar[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -495,7 +496,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Uint32T,
+    value: _ExactScalar[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -504,7 +505,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Int64T,
+    value: _ExactScalar[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -513,7 +514,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Uint64T,
+    value: _ExactScalar[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -522,7 +523,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Float16T,
+    value: _ExactScalar[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
@@ -531,7 +532,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Float32T,
+    value: _ExactScalar[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -540,7 +541,7 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _Float64T,
+    value: _ExactScalar[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
@@ -704,7 +705,20 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Int8T,
+    value: ThreadData[_ItemT],
+    /,
+    *,
+    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
+    initial_value: ContextualInitialValue[_ItemT] | None = None,
+    algorithm: ScanAlgorithm | None = None,
+    temp_storage: TempStorage | None = None,
+    valid_items: None = None,
+    aggregate_output: ThreadData[_ItemT] | None = None,
+) -> ThreadData[_ItemT]: ...
+@overload
+def exclusive_scan(
+    group: BlockGroup,
+    value: _ExactScalar[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -713,7 +727,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Uint8T,
+    value: _ExactScalar[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -722,7 +736,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Int16T,
+    value: _ExactScalar[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -731,7 +745,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Uint16T,
+    value: _ExactScalar[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -740,7 +754,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Int32T,
+    value: _ExactScalar[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -749,7 +763,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Uint32T,
+    value: _ExactScalar[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -758,7 +772,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Int64T,
+    value: _ExactScalar[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -767,7 +781,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Uint64T,
+    value: _ExactScalar[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -776,7 +790,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Float16T,
+    value: _ExactScalar[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
@@ -785,7 +799,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Float32T,
+    value: _ExactScalar[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -794,7 +808,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _Float64T,
+    value: _ExactScalar[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
@@ -813,19 +827,6 @@ def exclusive_scan(
     valid_items: None = None,
     aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_ItemT],
-    /,
-    *,
-    scan_op: SumScanOperator | _NumpySumScanUfunc | None = None,
-    initial_value: ContextualInitialValue[_ItemT] | None = None,
-    algorithm: ScanAlgorithm | None = None,
-    temp_storage: TempStorage | None = None,
-    valid_items: None = None,
-    aggregate_output: ThreadData[_ItemT] | None = None,
-) -> ThreadData[_ItemT]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
@@ -954,7 +955,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Int8T,
+    value: _ExactScalar[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
@@ -963,7 +964,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Uint8T,
+    value: _ExactScalar[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
@@ -972,7 +973,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Int16T,
+    value: _ExactScalar[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
@@ -981,7 +982,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Uint16T,
+    value: _ExactScalar[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
@@ -990,7 +991,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Int32T,
+    value: _ExactScalar[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
@@ -999,7 +1000,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Uint32T,
+    value: _ExactScalar[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
@@ -1008,7 +1009,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Int64T,
+    value: _ExactScalar[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
@@ -1017,7 +1018,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Uint64T,
+    value: _ExactScalar[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
@@ -1026,7 +1027,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Float16T,
+    value: _ExactScalar[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
@@ -1035,7 +1036,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Float32T,
+    value: _ExactScalar[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
@@ -1044,7 +1045,7 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _Float64T,
+    value: _ExactScalar[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
