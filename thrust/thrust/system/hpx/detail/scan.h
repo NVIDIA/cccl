@@ -22,6 +22,10 @@
 #include <thrust/system/hpx/detail/function.h>
 
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/numeric>
+
+#include <iterator>
+#include <type_traits>
 
 #include <hpx/parallel/algorithms/exclusive_scan.hpp>
 #include <hpx/parallel/algorithms/inclusive_scan.hpp>
@@ -45,7 +49,13 @@ OutputIterator inclusive_scan(
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<OutputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
+                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
   {
     auto res = ::hpx::inclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -57,8 +67,15 @@ OutputIterator inclusive_scan(
   }
   else
   {
-    auto res = ::hpx::inclusive_scan(first, last, result, wrapped_binary_op);
-    return detail::rewrap_contiguous_iterator(res, result);
+    using ValueType = thrust::detail::it_value_t<InputIterator>;
+    ValueType sum   = *first;
+    *result         = sum;
+    for (++first, (void) ++result; first != last; ++first, (void) ++result)
+    {
+      sum     = binary_op(sum, ValueType(*first));
+      *result = sum;
+    }
+    return result;
   }
 }
 
@@ -83,7 +100,13 @@ OutputIterator inclusive_scan(
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<OutputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
+                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
   {
     auto res = ::hpx::inclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -96,8 +119,15 @@ OutputIterator inclusive_scan(
   }
   else
   {
-    auto res = ::hpx::inclusive_scan(first, last, result, wrapped_binary_op, init);
-    return detail::rewrap_contiguous_iterator(res, result);
+    using ValueType =
+      ::cuda::std::__accumulator_t<BinaryFunction, thrust::detail::it_value_t<InputIterator>, InitialValueType>;
+    ValueType sum(init);
+    for (; first != last; ++first, (void) ++result)
+    {
+      sum     = binary_op(sum, thrust::detail::it_value_t<InputIterator>(*first));
+      *result = sum;
+    }
+    return result;
   }
 }
 
@@ -122,7 +152,13 @@ OutputIterator exclusive_scan(
   hpx_wrapped_function<BinaryFunction> wrapped_binary_op{binary_op};
 
   if constexpr (::hpx::traits::is_forward_iterator_v<InputIterator>
-                && ::hpx::traits::is_forward_iterator_v<OutputIterator>)
+                && ::hpx::traits::is_forward_iterator_v<OutputIterator>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<InputIterator>::iterator_category>
+                && std::is_base_of_v<std::forward_iterator_tag,
+                                     typename std::iterator_traits<OutputIterator>::iterator_category>
+                && std::is_reference_v<typename std::iterator_traits<InputIterator>::reference>
+                && std::is_reference_v<typename std::iterator_traits<OutputIterator>::reference>)
   {
     auto res = ::hpx::exclusive_scan(
       hpx::detail::to_hpx_execution_policy(exec),
@@ -135,8 +171,14 @@ OutputIterator exclusive_scan(
   }
   else
   {
-    auto res = ::hpx::exclusive_scan(first, last, result, init, wrapped_binary_op);
-    return detail::rewrap_contiguous_iterator(res, result);
+    InitialValueType sum(init);
+    for (; first != last; ++first, (void) ++result)
+    {
+      InitialValueType next = binary_op(sum, thrust::detail::it_value_t<InputIterator>(*first));
+      *result               = sum;
+      sum                   = next;
+    }
+    return result;
   }
 }
 } // end namespace system::hpx::detail
