@@ -26,6 +26,7 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/__host_stdlib/math.h>
+#include <cuda/std/__type_traits/is_constant_evaluated.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstdint>
@@ -87,12 +88,12 @@ template <class _Tp>
   {
     if constexpr (numeric_limits<_Tp>::has_quiet_NaN || numeric_limits<_Tp>::has_signaling_NaN)
     {
-      _CCCL_IF_CONSTEVAL_DEFAULT
-      { // older compilers do not accept an ordered comparison with a NaN in a constant expression
-        if (::cuda::std::isnan(__x))
-        {
-          return FP_NAN;
-        }
+      // An ordered comparison with a NaN is not a constant expression for older compilers. At run time it raises
+      // FE_INVALID on the host, where only __float128 is classified here.
+      if ((__is_ext_compiler_fp_v<_Tp> || ::cuda::std::__cccl_default_is_constant_evaluated())
+          && ::cuda::std::isnan(__x))
+      {
+        return FP_NAN;
       }
     }
     // select instead of returning early: every class is cheap to test and a branch splits the warp
