@@ -9,6 +9,7 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/devices>
 #include <cuda/std/cstdint>
