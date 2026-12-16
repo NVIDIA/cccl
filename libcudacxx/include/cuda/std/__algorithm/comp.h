@@ -20,10 +20,6 @@
 #  pragma system_header
 #endif // no system header
 
-#ifdef _LIBCUDACXX_HAS_STRING
-#  include <cuda/std/__type_traits/predicate_traits.h>
-#endif // _LIBCUDACXX_HAS_STRING
-
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
