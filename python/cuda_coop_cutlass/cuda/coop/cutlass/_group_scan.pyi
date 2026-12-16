@@ -4,12 +4,12 @@
 
 """Describe CUTLASS Scan result shapes and compatible initial-value types.
 
-Block payloads return writable ThreadData; warp calls return scalars. Paired
-NumPy/CUTLASS overloads keep typed initial values at the input dtype. The
-generic keyword TypedDicts used with ``Unpack`` also keep aggregate outputs
-at that dtype. Register-tensor overloads leave the element type to compiler
-validation. Callable annotations admit built-in operator aliases; compiled
-device operators have an explicit descriptor type.
+Block payloads return writable ThreadData. Warp calls return scalars.
+NumPy and CUTLASS spellings of the same dtype share a seeded overload.
+The generic keyword TypedDicts used with ``Unpack`` keep aggregate outputs
+at the input dtype. Register-tensor overloads leave the element type to
+compiler validation. Callable annotations admit built-in operator aliases.
+Compiled device operators have an explicit descriptor type.
 """
 
 from collections.abc import Callable
@@ -18,39 +18,13 @@ from typing import Any, Generic, Literal, Protocol, TypeAlias, overload
 from typing_extensions import TypedDict, TypeVar, Unpack
 
 from cuda.coop.cutlass._scan_typing import (
-    _CompilerFloat16T,
-    _CompilerFloat32T,
-    _CompilerFloat64T,
-    _CompilerInt8T,
-    _CompilerInt16T,
-    _CompilerInt32T,
-    _CompilerInt64T,
-    _CompilerUint8T,
-    _CompilerUint16T,
-    _CompilerUint32T,
-    _CompilerUint64T,
-    _CutlassFloat16,
-    _CutlassFloat32,
-    _CutlassFloat64,
-    _CutlassInt8,
-    _CutlassInt16,
-    _CutlassInt32,
-    _CutlassInt64,
-    _CutlassUint8,
-    _CutlassUint16,
-    _CutlassUint32,
-    _CutlassUint64,
-    _NumpyFloat16T,
-    _NumpyFloat32T,
-    _NumpyFloat64T,
-    _NumpyInt8T,
-    _NumpyInt16T,
-    _NumpyInt32T,
-    _NumpyInt64T,
-    _NumpyUint8T,
-    _NumpyUint16T,
-    _NumpyUint32T,
-    _NumpyUint64T,
+    _Float16T,
+    _Float32T,
+    _Float64T,
+    _Int8T,
+    _Int16T,
+    _Int32T,
+    _Int64T,
     _SeedFloat16,
     _SeedFloat32,
     _SeedFloat64,
@@ -62,6 +36,10 @@ from cuda.coop.cutlass._scan_typing import (
     _SeedUint16,
     _SeedUint32,
     _SeedUint64,
+    _Uint8T,
+    _Uint16T,
+    _Uint32T,
+    _Uint64T,
 )
 from cuda.coop.cutlass._typing import (
     ContextualInitialValue,
@@ -190,201 +168,102 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyInt8T,
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt8T]],
-) -> _NumpyInt8T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerInt8T,
+    value: _Int8T,
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt8T]],
-) -> _CompilerInt8T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int8T]],
+) -> _Int8T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyUint8T,
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint8T]],
-) -> _NumpyUint8T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerUint8T,
+    value: _Uint8T,
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint8T]],
-) -> _CompilerUint8T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint8T]],
+) -> _Uint8T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyInt16T,
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt16T]],
-) -> _NumpyInt16T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerInt16T,
+    value: _Int16T,
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt16T]],
-) -> _CompilerInt16T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int16T]],
+) -> _Int16T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyUint16T,
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint16T]],
-) -> _NumpyUint16T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerUint16T,
+    value: _Uint16T,
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint16T]],
-) -> _CompilerUint16T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint16T]],
+) -> _Uint16T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyInt32T,
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt32T]],
-) -> _NumpyInt32T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerInt32T,
+    value: _Int32T,
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt32T]],
-) -> _CompilerInt32T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int32T]],
+) -> _Int32T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyUint32T,
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint32T]],
-) -> _NumpyUint32T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerUint32T,
+    value: _Uint32T,
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint32T]],
-) -> _CompilerUint32T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint32T]],
+) -> _Uint32T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyInt64T,
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt64T]],
-) -> _NumpyInt64T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerInt64T,
+    value: _Int64T,
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt64T]],
-) -> _CompilerInt64T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int64T]],
+) -> _Int64T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyUint64T,
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint64T]],
-) -> _NumpyUint64T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerUint64T,
+    value: _Uint64T,
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint64T]],
-) -> _CompilerUint64T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint64T]],
+) -> _Uint64T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyFloat16T,
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat16T]],
-) -> _NumpyFloat16T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _NumpyFloat32T,
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat32T]],
-) -> _NumpyFloat32T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerFloat16T,
+    value: _Float16T,
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat16T]],
-) -> _CompilerFloat16T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float16T]],
+) -> _Float16T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _CompilerFloat32T,
+    value: _Float32T,
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat32T]],
-) -> _CompilerFloat32T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float32T]],
+) -> _Float32T: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: _NumpyFloat64T,
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat64T]],
-) -> _NumpyFloat64T: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: _CompilerFloat64T,
+    value: _Float64T,
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat64T]],
-) -> _CompilerFloat64T: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float64T]],
+) -> _Float64T: ...
 @overload
 def scan(
     group: BlockGroup,
@@ -430,201 +309,102 @@ def scan(
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt8T],
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt8T]],
-) -> ThreadData[_NumpyInt8T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt8T],
+    value: ThreadData[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt8T]],
-) -> ThreadData[_CompilerInt8T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int8T]],
+) -> ThreadData[_Int8T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint8T],
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint8T]],
-) -> ThreadData[_NumpyUint8T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint8T],
+    value: ThreadData[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint8T]],
-) -> ThreadData[_CompilerUint8T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint8T]],
+) -> ThreadData[_Uint8T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt16T],
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt16T]],
-) -> ThreadData[_NumpyInt16T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt16T],
+    value: ThreadData[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt16T]],
-) -> ThreadData[_CompilerInt16T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int16T]],
+) -> ThreadData[_Int16T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint16T],
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint16T]],
-) -> ThreadData[_NumpyUint16T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint16T],
+    value: ThreadData[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint16T]],
-) -> ThreadData[_CompilerUint16T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint16T]],
+) -> ThreadData[_Uint16T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt32T],
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt32T]],
-) -> ThreadData[_NumpyInt32T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt32T],
+    value: ThreadData[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt32T]],
-) -> ThreadData[_CompilerInt32T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int32T]],
+) -> ThreadData[_Int32T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint32T],
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint32T]],
-) -> ThreadData[_NumpyUint32T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint32T],
+    value: ThreadData[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint32T]],
-) -> ThreadData[_CompilerUint32T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint32T]],
+) -> ThreadData[_Uint32T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt64T],
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyInt64T]],
-) -> ThreadData[_NumpyInt64T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt64T],
+    value: ThreadData[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerInt64T]],
-) -> ThreadData[_CompilerInt64T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Int64T]],
+) -> ThreadData[_Int64T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint64T],
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyUint64T]],
-) -> ThreadData[_NumpyUint64T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint64T],
+    value: ThreadData[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerUint64T]],
-) -> ThreadData[_CompilerUint64T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Uint64T]],
+) -> ThreadData[_Uint64T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyFloat16T],
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat16T]],
-) -> ThreadData[_NumpyFloat16T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_NumpyFloat32T],
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat32T]],
-) -> ThreadData[_NumpyFloat32T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerFloat16T],
+    value: ThreadData[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat16T]],
-) -> ThreadData[_CompilerFloat16T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float16T]],
+) -> ThreadData[_Float16T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_CompilerFloat32T],
+    value: ThreadData[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat32T]],
-) -> ThreadData[_CompilerFloat32T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float32T]],
+) -> ThreadData[_Float32T]: ...
 @overload
 def scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyFloat64T],
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_NumpyFloat64T]],
-) -> ThreadData[_NumpyFloat64T]: ...
-@overload
-def scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerFloat64T],
+    value: ThreadData[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_BlockSeededScanModeOptions[_CompilerFloat64T]],
-) -> ThreadData[_CompilerFloat64T]: ...
+    **kwargs: Unpack[_BlockSeededScanModeOptions[_Float64T]],
+) -> ThreadData[_Float64T]: ...
 @overload
 def scan(
     group: BlockGroup,
@@ -670,201 +450,102 @@ def scan(
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyInt8T,
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyInt8T]],
-) -> _NumpyInt8T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerInt8T,
+    value: _Int8T,
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerInt8T]],
-) -> _CompilerInt8T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Int8T]],
+) -> _Int8T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyUint8T,
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyUint8T]],
-) -> _NumpyUint8T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerUint8T,
+    value: _Uint8T,
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerUint8T]],
-) -> _CompilerUint8T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Uint8T]],
+) -> _Uint8T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyInt16T,
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyInt16T]],
-) -> _NumpyInt16T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerInt16T,
+    value: _Int16T,
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerInt16T]],
-) -> _CompilerInt16T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Int16T]],
+) -> _Int16T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyUint16T,
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyUint16T]],
-) -> _NumpyUint16T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerUint16T,
+    value: _Uint16T,
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerUint16T]],
-) -> _CompilerUint16T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Uint16T]],
+) -> _Uint16T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyInt32T,
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyInt32T]],
-) -> _NumpyInt32T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerInt32T,
+    value: _Int32T,
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerInt32T]],
-) -> _CompilerInt32T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Int32T]],
+) -> _Int32T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyUint32T,
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyUint32T]],
-) -> _NumpyUint32T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerUint32T,
+    value: _Uint32T,
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerUint32T]],
-) -> _CompilerUint32T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Uint32T]],
+) -> _Uint32T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyInt64T,
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyInt64T]],
-) -> _NumpyInt64T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerInt64T,
+    value: _Int64T,
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerInt64T]],
-) -> _CompilerInt64T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Int64T]],
+) -> _Int64T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyUint64T,
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyUint64T]],
-) -> _NumpyUint64T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerUint64T,
+    value: _Uint64T,
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerUint64T]],
-) -> _CompilerUint64T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Uint64T]],
+) -> _Uint64T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyFloat16T,
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyFloat16T]],
-) -> _NumpyFloat16T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _NumpyFloat32T,
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyFloat32T]],
-) -> _NumpyFloat32T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerFloat16T,
+    value: _Float16T,
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerFloat16T]],
-) -> _CompilerFloat16T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Float16T]],
+) -> _Float16T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _CompilerFloat32T,
+    value: _Float32T,
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerFloat32T]],
-) -> _CompilerFloat32T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Float32T]],
+) -> _Float32T: ...
 @overload
 def scan(
     group: WarpGroup,
-    value: _NumpyFloat64T,
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_NumpyFloat64T]],
-) -> _NumpyFloat64T: ...
-@overload
-def scan(
-    group: WarpGroup,
-    value: _CompilerFloat64T,
+    value: _Float64T,
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_WarpSeededScanModeOptions[_CompilerFloat64T]],
-) -> _CompilerFloat64T: ...
+    **kwargs: Unpack[_WarpSeededScanModeOptions[_Float64T]],
+) -> _Float64T: ...
 @overload
 def scan(
     group: WarpGroup,
@@ -1023,201 +704,102 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyInt8T,
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt8T]],
-) -> _NumpyInt8T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerInt8T,
+    value: _Int8T,
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt8T]],
-) -> _CompilerInt8T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int8T]],
+) -> _Int8T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyUint8T,
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint8T]],
-) -> _NumpyUint8T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerUint8T,
+    value: _Uint8T,
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint8T]],
-) -> _CompilerUint8T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint8T]],
+) -> _Uint8T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyInt16T,
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt16T]],
-) -> _NumpyInt16T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerInt16T,
+    value: _Int16T,
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt16T]],
-) -> _CompilerInt16T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int16T]],
+) -> _Int16T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyUint16T,
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint16T]],
-) -> _NumpyUint16T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerUint16T,
+    value: _Uint16T,
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint16T]],
-) -> _CompilerUint16T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint16T]],
+) -> _Uint16T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyInt32T,
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt32T]],
-) -> _NumpyInt32T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerInt32T,
+    value: _Int32T,
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt32T]],
-) -> _CompilerInt32T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int32T]],
+) -> _Int32T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyUint32T,
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint32T]],
-) -> _NumpyUint32T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerUint32T,
+    value: _Uint32T,
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint32T]],
-) -> _CompilerUint32T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint32T]],
+) -> _Uint32T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyInt64T,
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt64T]],
-) -> _NumpyInt64T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerInt64T,
+    value: _Int64T,
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt64T]],
-) -> _CompilerInt64T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int64T]],
+) -> _Int64T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyUint64T,
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint64T]],
-) -> _NumpyUint64T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerUint64T,
+    value: _Uint64T,
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint64T]],
-) -> _CompilerUint64T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint64T]],
+) -> _Uint64T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyFloat16T,
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat16T]],
-) -> _NumpyFloat16T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _NumpyFloat32T,
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat32T]],
-) -> _NumpyFloat32T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerFloat16T,
+    value: _Float16T,
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat16T]],
-) -> _CompilerFloat16T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float16T]],
+) -> _Float16T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _CompilerFloat32T,
+    value: _Float32T,
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat32T]],
-) -> _CompilerFloat32T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float32T]],
+) -> _Float32T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: _NumpyFloat64T,
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat64T]],
-) -> _NumpyFloat64T: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: _CompilerFloat64T,
+    value: _Float64T,
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat64T]],
-) -> _CompilerFloat64T: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float64T]],
+) -> _Float64T: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
@@ -1247,201 +829,102 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt8T],
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt8T]],
-) -> ThreadData[_NumpyInt8T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt8T],
+    value: ThreadData[_Int8T],
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt8T]],
-) -> ThreadData[_CompilerInt8T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int8T]],
+) -> ThreadData[_Int8T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint8T],
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint8T]],
-) -> ThreadData[_NumpyUint8T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint8T],
+    value: ThreadData[_Uint8T],
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint8T]],
-) -> ThreadData[_CompilerUint8T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint8T]],
+) -> ThreadData[_Uint8T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt16T],
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt16T]],
-) -> ThreadData[_NumpyInt16T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt16T],
+    value: ThreadData[_Int16T],
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt16T]],
-) -> ThreadData[_CompilerInt16T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int16T]],
+) -> ThreadData[_Int16T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint16T],
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint16T]],
-) -> ThreadData[_NumpyUint16T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint16T],
+    value: ThreadData[_Uint16T],
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint16T]],
-) -> ThreadData[_CompilerUint16T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint16T]],
+) -> ThreadData[_Uint16T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt32T],
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt32T]],
-) -> ThreadData[_NumpyInt32T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt32T],
+    value: ThreadData[_Int32T],
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt32T]],
-) -> ThreadData[_CompilerInt32T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int32T]],
+) -> ThreadData[_Int32T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint32T],
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint32T]],
-) -> ThreadData[_NumpyUint32T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint32T],
+    value: ThreadData[_Uint32T],
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint32T]],
-) -> ThreadData[_CompilerUint32T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint32T]],
+) -> ThreadData[_Uint32T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyInt64T],
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyInt64T]],
-) -> ThreadData[_NumpyInt64T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerInt64T],
+    value: ThreadData[_Int64T],
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerInt64T]],
-) -> ThreadData[_CompilerInt64T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Int64T]],
+) -> ThreadData[_Int64T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyUint64T],
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyUint64T]],
-) -> ThreadData[_NumpyUint64T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerUint64T],
+    value: ThreadData[_Uint64T],
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerUint64T]],
-) -> ThreadData[_CompilerUint64T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Uint64T]],
+) -> ThreadData[_Uint64T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyFloat16T],
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat16T]],
-) -> ThreadData[_NumpyFloat16T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_NumpyFloat32T],
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat32T]],
-) -> ThreadData[_NumpyFloat32T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerFloat16T],
+    value: ThreadData[_Float16T],
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat16T]],
-) -> ThreadData[_CompilerFloat16T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float16T]],
+) -> ThreadData[_Float16T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_CompilerFloat32T],
+    value: ThreadData[_Float32T],
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat32T]],
-) -> ThreadData[_CompilerFloat32T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float32T]],
+) -> ThreadData[_Float32T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
-    value: ThreadData[_NumpyFloat64T],
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_NumpyFloat64T]],
-) -> ThreadData[_NumpyFloat64T]: ...
-@overload
-def exclusive_scan(
-    group: BlockGroup,
-    value: ThreadData[_CompilerFloat64T],
+    value: ThreadData[_Float64T],
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_BlockSeededScanOptions[_CompilerFloat64T]],
-) -> ThreadData[_CompilerFloat64T]: ...
+    **kwargs: Unpack[_BlockSeededScanOptions[_Float64T]],
+) -> ThreadData[_Float64T]: ...
 @overload
 def exclusive_scan(
     group: BlockGroup,
@@ -1471,201 +954,102 @@ def exclusive_scan(
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyInt8T,
-    /,
-    *,
-    initial_value: _CutlassInt8,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyInt8T]],
-) -> _NumpyInt8T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerInt8T,
+    value: _Int8T,
     /,
     *,
     initial_value: _SeedInt8,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerInt8T]],
-) -> _CompilerInt8T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Int8T]],
+) -> _Int8T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyUint8T,
-    /,
-    *,
-    initial_value: _CutlassUint8,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyUint8T]],
-) -> _NumpyUint8T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerUint8T,
+    value: _Uint8T,
     /,
     *,
     initial_value: _SeedUint8,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerUint8T]],
-) -> _CompilerUint8T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Uint8T]],
+) -> _Uint8T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyInt16T,
-    /,
-    *,
-    initial_value: _CutlassInt16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyInt16T]],
-) -> _NumpyInt16T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerInt16T,
+    value: _Int16T,
     /,
     *,
     initial_value: _SeedInt16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerInt16T]],
-) -> _CompilerInt16T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Int16T]],
+) -> _Int16T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyUint16T,
-    /,
-    *,
-    initial_value: _CutlassUint16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyUint16T]],
-) -> _NumpyUint16T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerUint16T,
+    value: _Uint16T,
     /,
     *,
     initial_value: _SeedUint16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerUint16T]],
-) -> _CompilerUint16T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Uint16T]],
+) -> _Uint16T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyInt32T,
-    /,
-    *,
-    initial_value: _CutlassInt32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyInt32T]],
-) -> _NumpyInt32T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerInt32T,
+    value: _Int32T,
     /,
     *,
     initial_value: _SeedInt32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerInt32T]],
-) -> _CompilerInt32T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Int32T]],
+) -> _Int32T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyUint32T,
-    /,
-    *,
-    initial_value: _CutlassUint32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyUint32T]],
-) -> _NumpyUint32T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerUint32T,
+    value: _Uint32T,
     /,
     *,
     initial_value: _SeedUint32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerUint32T]],
-) -> _CompilerUint32T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Uint32T]],
+) -> _Uint32T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyInt64T,
-    /,
-    *,
-    initial_value: _CutlassInt64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyInt64T]],
-) -> _NumpyInt64T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerInt64T,
+    value: _Int64T,
     /,
     *,
     initial_value: _SeedInt64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerInt64T]],
-) -> _CompilerInt64T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Int64T]],
+) -> _Int64T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyUint64T,
-    /,
-    *,
-    initial_value: _CutlassUint64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyUint64T]],
-) -> _NumpyUint64T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerUint64T,
+    value: _Uint64T,
     /,
     *,
     initial_value: _SeedUint64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerUint64T]],
-) -> _CompilerUint64T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Uint64T]],
+) -> _Uint64T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyFloat16T,
-    /,
-    *,
-    initial_value: _CutlassFloat16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyFloat16T]],
-) -> _NumpyFloat16T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _NumpyFloat32T,
-    /,
-    *,
-    initial_value: _CutlassFloat32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyFloat32T]],
-) -> _NumpyFloat32T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerFloat16T,
+    value: _Float16T,
     /,
     *,
     initial_value: _SeedFloat16,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerFloat16T]],
-) -> _CompilerFloat16T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Float16T]],
+) -> _Float16T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _CompilerFloat32T,
+    value: _Float32T,
     /,
     *,
     initial_value: _SeedFloat32,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerFloat32T]],
-) -> _CompilerFloat32T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Float32T]],
+) -> _Float32T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,
-    value: _NumpyFloat64T,
-    /,
-    *,
-    initial_value: _CutlassFloat64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_NumpyFloat64T]],
-) -> _NumpyFloat64T: ...
-@overload
-def exclusive_scan(
-    group: WarpGroup,
-    value: _CompilerFloat64T,
+    value: _Float64T,
     /,
     *,
     initial_value: _SeedFloat64,
-    **kwargs: Unpack[_WarpSeededScanOptions[_CompilerFloat64T]],
-) -> _CompilerFloat64T: ...
+    **kwargs: Unpack[_WarpSeededScanOptions[_Float64T]],
+) -> _Float64T: ...
 @overload
 def exclusive_scan(
     group: WarpGroup,

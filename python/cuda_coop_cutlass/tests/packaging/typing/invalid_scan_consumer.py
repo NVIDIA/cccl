@@ -81,3 +81,14 @@ coop.exclusive_scan(  # expected-error: [misc]
 coop.scan(  # expected-error: [call-overload]
     warp, Float32(1), mode="exclusive", initial_value=np.float64(0)
 )
+coop.scan(  # expected-error: [call-overload]
+    block, values, mode="exclusive", initial_value=Int64(0)
+)
+# The aggregate follows the input type even when the seed uses NumPy.
+coop.scan(  # expected-error: [call-overload]
+    warp,
+    scalar,
+    mode="exclusive",
+    initial_value=np.int32(0),
+    aggregate_output=coop.ThreadData(items_per_thread=1, dtype=np.int32),
+)
