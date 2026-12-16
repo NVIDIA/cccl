@@ -295,6 +295,8 @@ def test_Iterator_clone_custom_state():
     ],
 )
 def test_Iterator_clone_array_state(state):
+    # Parallel test invocations share the parametrized arrays.
+    state = state.copy(order="K")
     expected = state.tobytes(order="A")
     iterator = bindings.Iterator(
         8,
