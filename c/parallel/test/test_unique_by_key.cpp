@@ -724,7 +724,7 @@ extern "C" __device__ bool op(large_key_pair lhs, large_key_pair rhs) {
   pointer_t<int> output_num_selected_it(1);
 
   cudaDeviceProp deviceProp{};
-  cudaGetDeviceProperties(&deviceProp, 0);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&deviceProp, 0));
 
   const int cc_major = deviceProp.major;
   const int cc_minor = deviceProp.minor;

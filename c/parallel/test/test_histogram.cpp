@@ -43,7 +43,7 @@ void build_histogram(
   bool is_evenly_segmented)
 {
   cudaDeviceProp deviceProp{};
-  cudaGetDeviceProperties(&deviceProp, 0);
+  REQUIRE(cudaSuccess == cudaGetDeviceProperties(&deviceProp, 0));
 
   const int cc_major = deviceProp.major;
   const int cc_minor = deviceProp.minor;
