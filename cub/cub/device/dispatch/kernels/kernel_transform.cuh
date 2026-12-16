@@ -341,9 +341,6 @@ struct vectorized_tile
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      // Unwrappable inputs are read through their iterator, rebound onto the loaded elements. A rebound iterator may
-      // still produce Thrust's proxy references, which we unwrap like the prefetch kernel does. Expanding the inputs
-      // directly here, instead of going through a tuple, keeps the SASS for contiguous iterators.
       output[i] =
         f(THRUST_NS_QUALIFIER::raw_reference_cast(_CUB::detail::transform::rebind_to_ptr(ins, inputs.data())[i])...);
     }
