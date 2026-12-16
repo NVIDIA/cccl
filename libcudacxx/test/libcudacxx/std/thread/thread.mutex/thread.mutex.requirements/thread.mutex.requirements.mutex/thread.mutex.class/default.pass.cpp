@@ -23,6 +23,7 @@
 #include <cuda/std/mutex>
 #include <cuda/std/type_traits>
 
+#include "cuda_space_selector.h"
 #include "test_macros.h"
 
 static_assert(noexcept(cuda::std::mutex{}), "");
@@ -43,13 +44,24 @@ TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr_mutex()
 }
 static_assert(test_constexpr_mutex(), "");
 
-int main(int, char**)
+template <template <typename, typename> class Selector>
+TEST_HOST_DEVICE_FUNC void test()
 {
-  cuda::std::mutex mutex;
+  Selector<cuda::std::mutex, default_initializer> sel;
+  cuda::std::mutex& mutex = *sel.construct();
   assert(mutex.try_lock());
   assert(!mutex.try_lock());
   mutex.unlock();
   assert(mutex.try_lock());
   mutex.unlock();
+}
+
+int main(int, char**)
+{
+  NV_IF_TARGET(NV_IS_HOST, (test<local_memory_selector>();))
+
+  // The atomics of the mutex do not work on the local memory of a device thread.
+  NV_IF_TARGET(NV_IS_DEVICE, (test<shared_memory_selector>(); test<global_memory_selector>();))
+
   return 0;
 }

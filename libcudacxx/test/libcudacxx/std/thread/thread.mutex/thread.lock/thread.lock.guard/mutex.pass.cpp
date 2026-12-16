@@ -25,6 +25,7 @@
 #include <cuda/std/mutex>
 #include <cuda/std/type_traits>
 
+#include "cuda_space_selector.h"
 #include "test_macros.h"
 
 static_assert(cuda::std::is_same_v<cuda::std::lock_guard<cuda::std::mutex>::mutex_type, cuda::std::mutex>, "");
@@ -32,9 +33,11 @@ static_assert(!cuda::std::is_copy_constructible_v<cuda::std::lock_guard<cuda::st
 static_assert(!cuda::std::is_copy_assignable_v<cuda::std::lock_guard<cuda::std::mutex>>, "");
 static_assert(!cuda::std::is_convertible_v<cuda::std::mutex&, cuda::std::lock_guard<cuda::std::mutex>>, "");
 
-int main(int, char**)
+template <template <typename, typename> class Selector>
+TEST_HOST_DEVICE_FUNC void test()
 {
-  cuda::std::mutex mutex;
+  Selector<cuda::std::mutex, default_initializer> sel;
+  cuda::std::mutex& mutex = *sel.construct();
   {
     cuda::std::lock_guard<cuda::std::mutex> guard(mutex);
     assert(!mutex.try_lock());
@@ -49,5 +52,14 @@ int main(int, char**)
   }
   assert(mutex.try_lock());
   mutex.unlock();
+}
+
+int main(int, char**)
+{
+  NV_IF_TARGET(NV_IS_HOST, (test<local_memory_selector>();))
+
+  // The atomics of the mutex do not work on the local memory of a device thread.
+  NV_IF_TARGET(NV_IS_DEVICE, (test<shared_memory_selector>(); test<global_memory_selector>();))
+
   return 0;
 }
