@@ -553,7 +553,7 @@ public:
 
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(*g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(*g, nullptr, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(*g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(*g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
@@ -615,7 +615,7 @@ public:
 
     size_t numEdges;
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &numEdges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &numEdges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &numEdges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
@@ -771,7 +771,7 @@ private:
 
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetNodes(g, nullptr, &nnodes));
 #if _CCCL_CTK_AT_LEAST(13, 0)
-    cuda_try(cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &nedges));
+    ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, nullptr, &nedges));
 #else // _CCCL_CTK_AT_LEAST(13, 0)
     ::cuda::experimental::stf::cuda_try(::cudaGraphGetEdges(g, nullptr, nullptr, &nedges));
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
