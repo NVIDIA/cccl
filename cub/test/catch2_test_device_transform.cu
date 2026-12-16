@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <ostream>
@@ -295,6 +296,42 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
   c2h::host_vector<type> b_h   = b;
   c2h::host_vector<type> reference_h(num_items);
   std::transform(a_h.begin(), a_h.end(), b_h.begin() + offset_b, reference_h.begin(), uncommon_plus{});
+  REQUIRE(c2h::host_vector<type>(result) == reference_h);
+}
+
+struct copy_op
+{
+  template <typename T>
+  __host__ __device__ auto operator()(const T& value) const -> T
+  {
+    return value;
+  }
+};
+
+// On Ampere, the tiles are staged in shared memory together with the bytes before and after them that pad the copy to
+// 16 bytes. This padding is largest when the input starts at the smallest offset that its alignment permits. With
+// assertions enabled, the kernel checks that the staged tiles fit into the requested shared memory.
+CUB_TEST("DeviceTransform::Transform input with largest padding in shared memory",
+         "[device][transform]",
+         CUB_SMALL,
+         c2h::type_list<char3, short3, int3, longlong3>)
+{
+  using type = c2h::get<0, TestType>;
+
+  const int num_items = GENERATE(1, 100, 1'000, 100'000); // try to hit the small and full tile code paths
+  CAPTURE(num_items, c2h::type_name<type>());
+
+  c2h::device_vector<char> bytes((num_items + 1) * sizeof(type), thrust::no_init);
+  c2h::gen(C2H_SEED(1), bytes);
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+  const auto* input = reinterpret_cast<const type*>(thrust::raw_pointer_cast(bytes.data()) + alignof(type));
+
+  c2h::device_vector<type> result(num_items, thrust::default_init);
+  transform_many(input, result.begin(), num_items, copy_op{});
+
+  c2h::host_vector<char> bytes_h = bytes;
+  c2h::host_vector<type> reference_h(num_items);
+  std::memcpy(reference_h.data(), bytes_h.data() + alignof(type), num_items * sizeof(type));
   REQUIRE(c2h::host_vector<type>(result) == reference_h);
 }
 
