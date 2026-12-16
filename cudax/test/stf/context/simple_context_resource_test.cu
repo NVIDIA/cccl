@@ -68,7 +68,7 @@ int main()
     EXPECT(simple_test_resource::get_alive_count() == 0);
 
     // Add a simple host launch with some work
-    ctx.host_launch()->*[]() {
+    ctx.host_launch()->*[] {
       // Trivial workload
     };
 
@@ -95,7 +95,7 @@ int main()
 
     EXPECT(simple_test_resource::get_alive_count() == 0);
 
-    ctx.host_launch()->*[]() {
+    ctx.host_launch()->*[] {
       // Trivial workload
     };
 

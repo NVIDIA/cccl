@@ -1402,7 +1402,7 @@ _CCCL_HOST_API inline void unit_test_context_launch()
   }
 
   /* Statically decide the type of the spec (to avoid duplicating code) */
-  auto spec = []() {
+  auto spec = [] {
     if constexpr (use_con)
     {
       return ::cuda::experimental::stf::con();

@@ -51,7 +51,7 @@ int main()
       x(i) += cst_slice(i);
     };
 
-    auto cst2 = run_once()->*[&]() {
+    auto cst2 = run_once()->*[&] {
       auto ld = ctx.logical_data(shape_of<slice<int>>(N));
       ctx.parallel_for(ld.shape(), ld.write())->*[] __device__(size_t i, slice<int> res) {
         res(i) = static_cast<int>((4 * i) - 2);

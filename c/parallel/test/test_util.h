@@ -143,7 +143,7 @@ std::vector<T> generate(std::size_t num_items)
   std::mt19937 mersenne_engine{rnd_device()}; // Generates random integers
   std::uniform_int_distribution<dist_type> dist{dist_type{1}, dist_type{42}};
   std::vector<T> vec(num_items);
-  std::generate(vec.begin(), vec.end(), [&]() {
+  std::generate(vec.begin(), vec.end(), [&] {
     return static_cast<T>(dist(mersenne_engine));
   });
   return vec;

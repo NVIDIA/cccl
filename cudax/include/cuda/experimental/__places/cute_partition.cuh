@@ -578,7 +578,7 @@ public:
     ::std::vector<::std::pair<pos4, size_t>> hist; // bytes per owner, current block
     size_t cur_block = 0;
 
-    auto close_block = [&]() {
+    auto close_block = [&] {
       pos4 best;
       size_t best_bytes = 0;
       size_t sum        = 0;
