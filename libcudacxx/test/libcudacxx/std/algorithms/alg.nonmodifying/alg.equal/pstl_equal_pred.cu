@@ -25,7 +25,9 @@
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
+#include <cuda/std/cstddef>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>

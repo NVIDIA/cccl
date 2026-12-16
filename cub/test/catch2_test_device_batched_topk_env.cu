@@ -27,8 +27,8 @@ struct stream_registry_factory_t;
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
-#include <sstream>
-#include <string>
+#include <sstream> // IWYU pragma: keep
+#include <string> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"

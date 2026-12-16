@@ -1,5 +1,5 @@
 #include <thrust/device_vector.h>
-#include <thrust/distance.h>
+#include <thrust/distance.h> // IWYU pragma: keep
 #include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/iterator_traits.h>

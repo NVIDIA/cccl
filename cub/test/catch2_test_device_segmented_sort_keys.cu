@@ -3,40 +3,43 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_radix_rank.cuh>
-#include <cub/block/block_scan.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_radix_rank.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/detail/launcher/cuda_runtime.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_sort.cuh>
-#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
-#include <cub/thread/thread_load.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 #include <cub/util_type.cuh>
-#include <cub/warp/warp_load.cuh>
-#include <cub/warp/warp_store.cuh>
+#include <cub/warp/warp_load.cuh> // IWYU pragma: keep
+#include <cub/warp/warp_store.cuh> // IWYU pragma: keep
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/cmath>
-#include <cuda/devices>
-#include <cuda/execution.tune.h>
-#include <cuda/iterator>
-#include <cuda/std/limits>
-#include <cuda/std/type_traits>
+#include <cuda/cmath> // IWYU pragma: keep
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
+#include <cuda/iterator> // IWYU pragma: keep
+#include <cuda/std/limits> // IWYU pragma: keep
+#include <cuda/std/type_traits> // IWYU pragma: keep
 
-#include <algorithm>
-#include <cstddef>
+#include <algorithm> // IWYU pragma: keep
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
-#include <functional>
+#include <functional> // IWYU pragma: keep
 
-#include "catch2_radix_sort_helper.cuh"
+#include "catch2_radix_sort_helper.cuh" // IWYU pragma: keep
 #include "catch2_segmented_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/bfloat16.cuh>
-#include <c2h/catch2_allocation_failure.h>
+#include <c2h/bfloat16.cuh> // IWYU pragma: keep
+#include <c2h/catch2_allocation_failure.h> // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/half.cuh>
-#include <c2h/vector_generators.h>
+#include <c2h/half.cuh> // IWYU pragma: keep
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 // FIXME: Graph launch disabled, algorithm syncs internally. WAR exists for device-launch, figure out how to enable for
 // graph launch.

@@ -19,9 +19,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/type_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_batched_wspro.cuh>
 

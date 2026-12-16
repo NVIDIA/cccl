@@ -21,10 +21,10 @@ from cuda.coop.cutlass._planning import (
     resolve_thread_group,
     validate_thread_group_query_dtype,
 )
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
 from .._compiler._launch import current_kernel_launch_facts
+from .._compiler._types import provider_ffi
 from .._thread_group import ThreadGroup
 from .._validation import _is_dtype_selector
 
@@ -315,7 +315,7 @@ def _emit(request, result_type):
     snapshot = _state.snapshot_active_session_state()
     try:
         _state.register_request(request)
-        value = ffi(
+        value = provider_ffi(
             name=request.symbol_name, params_types=[], return_type=result_type
         )()
         return None if result_type is None else result_type(value)
