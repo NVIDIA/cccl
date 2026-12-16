@@ -32,6 +32,9 @@ class lock_guard
 public:
   using mutex_type = _Mutex;
 
+  _CCCL_DIAG_PUSH
+  _CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // GCC before 10 warns about [[nodiscard]] on a constructor
+
   // Owns the lock for the lifetime of the guard. Discarding the temporary would unlock immediately.
   [[nodiscard]] _CCCL_HOST_DEVICE_API explicit lock_guard(mutex_type& __mut)
       : __mut(__mut)
@@ -43,6 +46,8 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API lock_guard(mutex_type& __mut, adopt_lock_t)
       : __mut(__mut)
   {}
+
+  _CCCL_DIAG_POP
 
   _CCCL_HOST_DEVICE_API ~lock_guard()
   {
