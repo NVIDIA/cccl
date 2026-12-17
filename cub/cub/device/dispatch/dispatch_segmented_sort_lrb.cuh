@@ -398,11 +398,53 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
   return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
+// Sort each segment with one block of the same fallback kernel as DeviceSegmentedSort. The kernel reads the segment
+// length and selects the sub-warp merge sort, the radix sort in shared memory, or the radix sort in global memory.
+// Nothing is partitioned and nothing is read back, so the host does not wait for the device.
+template <SortOrder Order, typename Key, typename BeginIterator, typename EndIterator, typename KernelLauncherFactory>
+_CCCL_HOST_API cudaError_t launch_fallback(
+  BeginIterator begins,
+  EndIterator ends,
+  unsigned num_segments,
+  const Key* in,
+  Key* out,
+  device_double_buffer<Key> radix_buffers,
+  int threads_per_block,
+  cudaStream_t stream,
+  KernelLauncherFactory launcher_factory)
+{
+  using selector_t _CCCL_NODEBUG = segmented_sort::policy_selector_from_types<Key, NullType>;
+  using offset_t _CCCL_NODEBUG   = choose_signed_offset_t<common_iterator_value_t<BeginIterator, EndIterator>>;
+  constexpr auto kernel          = segmented_sort::
+    DeviceSegmentedSortFallbackKernel<Order, selector_t, Key, NullType, BeginIterator, EndIterator, offset_t>;
+  if (const auto error = CubDebug(
+        launcher_factory(num_segments, threads_per_block, 0, stream)
+          .doit(kernel,
+                in,
+                out,
+                radix_buffers,
+                static_cast<const NullType*>(nullptr),
+                static_cast<NullType*>(nullptr),
+                device_double_buffer<NullType>(nullptr, nullptr),
+                begins,
+                ends)))
+  {
+    return error;
+  }
+  if (const auto error = CubDebug(::cudaPeekAtLastError()))
+  {
+    return error;
+  }
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
+}
+
 // Host-launched keys-only backend. GroupMerge handles bounded bins and radix handles overflow. Radix also handles the
 // bins of the last sorting kernel whose shared scratch the device cannot provide.
 // num_items is the size of both key buffers and must cover every exclusive end offset because radix passes use the same
 // offsets in scratch. Dispatch reads the overflow range back to the host and synchronizes the stream, which prevents
 // graph capture.
+// A sort of at most lrb_policy::partitioning_threshold segments does none of this, like DeviceSegmentedSort at or below
+// its threshold: it reserves no partition storage, launches only the fallback kernel, and does not synchronize.
 template <SortOrder Order,
           typename Key,
           typename BeginIterator,
@@ -455,12 +497,17 @@ _CCCL_HOST_API cudaError_t dispatch(
           launcher_factory,
           policy_getter().partition);
       };
+    // Partitioning does not pay off for a few segments.
+    const bool partition_segments = num_segments > policy_getter().partitioning_threshold;
     // An empty input never fills the ID queue, so its query must not reserve a full window of IDs.
     const unsigned query_num_segments = num_items != 0 ? window_size(num_segments) : 0u;
     size_t partition_bytes            = 0;
-    if (const auto error = partition(nullptr, partition_bytes, begins, ends, query_num_segments))
+    if (partition_segments)
     {
-      return error;
+      if (const auto error = partition(nullptr, partition_bytes, begins, ends, query_num_segments))
+      {
+        return error;
+      }
     }
     // Like the existing segmented sort, reserve the alternate key buffer whenever the caller's buffers must survive.
     const size_t sizes[] = {partition_bytes, is_overwrite_okay ? 0 : static_cast<size_t>(num_items) * sizeof(Key)};
@@ -486,6 +533,28 @@ _CCCL_HOST_API cudaError_t dispatch(
     Key* out                 = keys.d_buffers[final_selector];
     Key* other = is_overwrite_okay ? keys.d_buffers[1 - final_selector] : static_cast<Key*>(allocations[1]);
     const device_double_buffer<Key> radix_buffers(passes % 2 ? out : other, passes % 2 ? other : out);
+
+    if (!partition_segments)
+    {
+      // Nothing is partitioned, so there are no views into the workspace. The threshold is an int, so the segment count
+      // fits one launch.
+      result = {};
+      if (const auto error = _CUB::detail::segmented_sort_lrb::launch_fallback<Order>(
+            begins,
+            ends,
+            static_cast<unsigned>(num_segments),
+            keys.Current(),
+            out,
+            radix_buffers,
+            policy.threads_per_block,
+            stream,
+            launcher_factory))
+      {
+        return error;
+      }
+      keys.selector = final_selector;
+      return cudaSuccess;
+    }
 
     // The device decides which bins the last kernel sorts: a bin whose scratch does not fit goes to radix with every
     // later bin.

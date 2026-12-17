@@ -4,12 +4,17 @@
 // Focused checks for capacity mapping, ID partitioning, and the internal segmented sorting path.
 
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/choose_offset.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
 #include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh>
+#include <cub/device/dispatch/kernels/kernel_segmented_sort.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_sort_lrb.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 
 #include <thrust/memory.h>
@@ -51,6 +56,18 @@ struct test_policy_selector
     policy.partition.threads_per_block            = cc >= cuda::compute_capability{10, 0} ? 128 : 256;
     policy.group_merge.warp.min_items_per_thread  = cc >= cuda::compute_capability{10, 0} ? 10 : 9;
     policy.group_merge.large.grid_size_multiplier = 1;
+    return policy;
+  }
+};
+
+// Keep a sort of a few segments on the partitioned path. The default tuning leaves it to the fallback kernel.
+template <typename Key>
+struct partition_always_selector
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const
+  {
+    auto policy                   = capacity::policy_selector<Key>{}(cc);
+    policy.partitioning_threshold = 0;
     return policy;
   }
 };
@@ -590,6 +607,7 @@ using smem_budget_key_types = c2h::type_list<std::uint32_t, std::int64_t>;
 #endif // !TEST_INT128()
 
 // A device may not provide the scratch for every bin. Radix must then sort the first such bin and every later bin.
+// The input has fewer segments than the partitioning threshold, so the test selects the partitioned path.
 CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
          "[segmented][sort][device]",
          CUB_SMALL,
@@ -599,8 +617,9 @@ CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
   using key_type        = c2h::get<0, TestType>;
   using order_t         = c2h::get<1, TestType>;
   using compare_op      = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
-  using kernels_t       = capacity::group_merge_sort_kernels_t<key_type>;
-  using policy_getter_t = cub::detail::policy_getter<capacity::policy_selector<key_type>, sm90_cc>;
+  using policies        = partition_always_selector<key_type>;
+  using kernels_t       = capacity::group_merge_sort_kernels_t<key_type, policies>;
+  using policy_getter_t = cub::detail::policy_getter<policies, sm90_cc>;
   using capacities      = typename kernels_t::template capacities_t<policy_getter_t>;
   using warp_kernel_t   = typename kernels_t::template kernel_t<0>;
   constexpr auto warp_policy     = cub::detail::policy_getter<typename warp_kernel_t::policy_selector, sm90_cc>{}();
@@ -694,7 +713,7 @@ CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
   size_t bytes            = 0;
   const auto stream_owner = c2h::make_current_device_stream();
   const auto run          = [&](void* storage) {
-    return capacity::dispatch<order_t::value>(
+    return capacity::dispatch<order_t::value, key_type, long long*, long long*, capped_smem_factory, policies>(
       storage,
       bytes,
       thrust::raw_pointer_cast(d_begins.data()),
@@ -761,6 +780,200 @@ CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
   REQUIRE(offsets[static_cast<size_t>(first_radix_bin)] == num_nonempty - num_radix);
 }
 
+// At or below the partitioning threshold, one block of the DeviceSegmentedSort fallback kernel sorts each segment.
+// Nothing is partitioned: the query reserves no partition storage, the only launch is the fallback kernel, and the call
+// leaves no views into the workspace. One segment more takes the partitioned path.
+CUB_TEST("LRB sorts at most partitioning_threshold segments without partitioning",
+         "[segmented][sort][device]",
+         CUB_SMALL,
+         c2h::type_list<std::uint16_t, std::uint32_t, double>,
+         sort_orders)
+{
+  using key_type   = c2h::get<0, TestType>;
+  using order_t    = c2h::get<1, TestType>;
+  using compare_op = std::conditional_t<order_t::value == cub::SortOrder::Ascending, std::less<>, std::greater<>>;
+  using fallback_selector_t      = cub::detail::segmented_sort::policy_selector_from_types<key_type, cub::NullType>;
+  constexpr auto fallback_kernel = cub::detail::segmented_sort::DeviceSegmentedSortFallbackKernel<
+    order_t::value,
+    fallback_selector_t,
+    key_type,
+    cub::NullType,
+    int*,
+    int*,
+    cub::detail::choose_signed_offset_t<int>>;
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  const auto fallback_policy = fallback_selector_t{}(cc);
+  const int threshold        = capacity::policy_selector<key_type>{}(cc).partitioning_threshold;
+  // The threshold is the one of DeviceSegmentedSort.
+  REQUIRE(threshold == fallback_policy.partitioning_threshold);
+
+  // Empty, singleton, the last merge-sorted length, the first and last single-pass radix lengths, and multi-pass radix.
+  const int merge_items = fallback_policy.medium_segment.items_per_tile();
+  const int block_items =
+    fallback_policy.large_segment.threads_per_block * fallback_policy.large_segment.items_per_thread;
+  std::vector<int> lengths{0, 1, 2, merge_items, merge_items + 1, block_items - 1, block_items, (3 * block_items) + 1};
+  const bool partitioned  = GENERATE(false, true);
+  const auto num_segments = static_cast<size_t>(threshold) + (partitioned ? 1 : 0);
+  while (lengths.size() < num_segments)
+  {
+    lengths.push_back(static_cast<int>(lengths.size() % 41));
+  }
+  c2h::host_vector<int> begins;
+  c2h::host_vector<int> ends;
+  c2h::host_vector<key_type> input;
+  for (const int length : lengths)
+  {
+    input.push_back(key_type{17}); // Gap between segments.
+    begins.push_back(static_cast<int>(input.size()));
+    for (int i = 0; i < length; ++i)
+    {
+      // Full-width keys make every radix pass change the order, so a wrong final buffer is visible.
+      input.push_back(static_cast<key_type>(static_cast<std::uint32_t>(i) * 2654435761u));
+    }
+    ends.push_back(static_cast<int>(input.size()));
+  }
+  // An end offset below the begin offset is an empty segment.
+  ends[0]       = begins[0] - 1;
+  auto expected = input;
+  for (size_t segment = 0; segment < lengths.size(); ++segment)
+  {
+    std::sort(
+      expected.begin() + begins[segment], expected.begin() + (std::max) (begins[segment], ends[segment]), compare_op{});
+  }
+
+  const bool overwrite                 = GENERATE(false, true);
+  const int initial_selector           = GENERATE(0, 1);
+  c2h::device_vector<int> d_begins     = begins;
+  c2h::device_vector<int> d_ends       = ends;
+  c2h::device_vector<key_type> d_input = input;
+  c2h::device_vector<key_type> d_alternate(input.size(), key_type{17});
+  auto* in        = thrust::raw_pointer_cast(d_input.data());
+  auto* alternate = thrust::raw_pointer_cast(d_alternate.data());
+  cub::DoubleBuffer<key_type> keys(initial_selector ? alternate : in, initial_selector ? in : alternate);
+  keys.selector           = initial_selector;
+  size_t bytes            = 0;
+  const auto stream_owner = c2h::make_current_device_stream();
+  std::vector<smem_request> requests;
+  capped_smem_factory factory;
+  factory.requests = &requests;
+  // A stale view shows that the call resets the views.
+  unsigned stale_view = 0;
+  capacity::partition_result result{&stale_view, &stale_view};
+  const auto run = [&](void* storage, std::int64_t segments) {
+    return capacity::dispatch<order_t::value>(
+      storage,
+      bytes,
+      thrust::raw_pointer_cast(d_begins.data()),
+      thrust::raw_pointer_cast(d_ends.data()),
+      segments,
+      static_cast<std::int64_t>(input.size()),
+      keys,
+      overwrite,
+      result,
+      stream_owner.get(),
+      factory);
+  };
+  // Only the query for one segment more includes the partition storage.
+  REQUIRE(run(nullptr, threshold + 1) == cudaSuccess);
+  const size_t partitioned_bytes = bytes;
+  REQUIRE(run(nullptr, threshold) == cudaSuccess);
+  const size_t unpartitioned_bytes = bytes;
+  REQUIRE(unpartitioned_bytes < partitioned_bytes);
+  REQUIRE(unpartitioned_bytes >= (overwrite ? 0 : input.size() * sizeof(key_type)));
+
+  REQUIRE(run(nullptr, static_cast<std::int64_t>(num_segments)) == cudaSuccess);
+  REQUIRE(bytes == (partitioned ? partitioned_bytes : unpartitioned_bytes));
+  REQUIRE(keys.selector == initial_selector);
+  REQUIRE(requests.empty());
+  c2h::device_vector<unsigned char> storage(bytes);
+  REQUIRE(run(thrust::raw_pointer_cast(storage.data()), static_cast<std::int64_t>(num_segments)) == cudaSuccess);
+  REQUIRE(cudaStreamSynchronize(stream_owner.get()) == cudaSuccess);
+  const auto& output = keys.Current() == in ? d_input : d_alternate;
+  REQUIRE((c2h::host_vector<key_type>(output) == expected));
+  if (!overwrite)
+  {
+    REQUIRE(keys.Current() == alternate);
+    REQUIRE((c2h::host_vector<key_type>(d_input) == input));
+  }
+  // Without partitioning, the fallback kernel is the only launch. With partitioning, it does not launch.
+  REQUIRE(requests_of(requests, fallback_kernel).size() == (partitioned ? 0u : 1u));
+  REQUIRE((requests.size() == 1) == !partitioned);
+  REQUIRE((result.bin_offsets == nullptr) == !partitioned);
+  REQUIRE((result.segment_ids == nullptr) == !partitioned);
+}
+
+// A sort without partitioning reads nothing back, so the host does not wait for the device. A stream capture
+// therefore accepts the sort, like it accepts DeviceSegmentedSort at or below its threshold.
+CUB_TEST("LRB sorts at most partitioning_threshold segments in a stream capture", "[segmented][sort][device]", CUB_SMALL)
+{
+  using key_type = std::uint32_t;
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  const int num_segments = capacity::policy_selector<key_type>{}(cc).partitioning_threshold;
+  REQUIRE(num_segments > 0);
+
+  // Segment lengths cycle through 0 to 40 keys; one long segment needs the radix sort in global memory.
+  c2h::host_vector<int> offsets{0};
+  c2h::host_vector<key_type> input;
+  for (int segment = 0; segment < num_segments; ++segment)
+  {
+    const int length = segment == 0 ? 20000 : segment % 41;
+    for (int i = 0; i < length; ++i)
+    {
+      input.push_back(static_cast<key_type>(input.size()) * 2654435761u);
+    }
+    offsets.push_back(static_cast<int>(input.size()));
+  }
+  auto expected = input;
+  for (int segment = 0; segment < num_segments; ++segment)
+  {
+    std::sort(expected.begin() + offsets[static_cast<size_t>(segment)],
+              expected.begin() + offsets[static_cast<size_t>(segment) + 1]);
+  }
+
+  c2h::device_vector<int> d_offsets = offsets;
+  c2h::device_vector<key_type> d_in = input;
+  c2h::device_vector<key_type> d_out(input.size(), key_type{17});
+  const auto stream_owner   = c2h::make_current_device_stream();
+  const cudaStream_t stream = stream_owner.get();
+  capacity::partition_result result;
+  size_t bytes   = 0;
+  const auto run = [&](void* storage) {
+    const auto* begins = thrust::raw_pointer_cast(d_offsets.data());
+    return capacity::dispatch<cub::SortOrder::Ascending>(
+      storage,
+      bytes,
+      begins,
+      begins + 1,
+      num_segments,
+      static_cast<std::int64_t>(input.size()),
+      thrust::raw_pointer_cast(d_in.data()),
+      thrust::raw_pointer_cast(d_out.data()),
+      result,
+      stream);
+  };
+  REQUIRE(run(nullptr) == cudaSuccess);
+  c2h::device_vector<unsigned char> storage(bytes);
+
+  cudaGraph_t graph{};
+  REQUIRE(cudaStreamBeginCapture(stream, cudaStreamCaptureModeGlobal) == cudaSuccess);
+  const cudaError_t status = run(thrust::raw_pointer_cast(storage.data()));
+  REQUIRE(cudaStreamEndCapture(stream, &graph) == cudaSuccess);
+  REQUIRE(status == cudaSuccess);
+  // The capture only records the sort.
+  REQUIRE((c2h::host_vector<key_type>(d_out) == c2h::host_vector<key_type>(input.size(), key_type{17})));
+
+  cudaGraphExec_t exec{};
+  REQUIRE(cudaGraphInstantiate(&exec, graph, nullptr, nullptr, 0) == cudaSuccess);
+  REQUIRE(cudaGraphLaunch(exec, stream) == cudaSuccess);
+  REQUIRE(cudaStreamSynchronize(stream) == cudaSuccess);
+  REQUIRE(cudaGraphExecDestroy(exec) == cudaSuccess);
+  REQUIRE(cudaGraphDestroy(graph) == cudaSuccess);
+  REQUIRE((c2h::host_vector<key_type>(d_out) == expected));
+  REQUIRE((c2h::host_vector<key_type>(d_in) == input));
+}
+
 // Check supported floating-point comparisons without imposing radix-sort signed-zero ordering.
 CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent",
          "[segmented][sort][device]",
@@ -785,7 +998,13 @@ CUB_TEST("Capacity sort orders infinities and treats signed zeros as equivalent"
   size_t bytes   = 0;
   const auto run = [&](void* storage) {
     const auto* offsets = thrust::raw_pointer_cast(d_offsets.data());
-    return capacity::dispatch<order_t::value>(
+    // One segment is below the partitioning threshold, and the test is about GroupMerge.
+    return capacity::dispatch<order_t::value,
+                              key_type,
+                              const int*,
+                              const int*,
+                              cub::detail::TripleChevronFactory,
+                              partition_always_selector<key_type>>(
       storage,
       bytes,
       offsets,

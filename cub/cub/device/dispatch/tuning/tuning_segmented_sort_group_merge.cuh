@@ -15,6 +15,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/null_type.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
@@ -63,20 +65,23 @@ struct lrb_policy
 {
   partition_policy partition;
   group_merge_policies group_merge{};
+  // A sort of at most this many segments is not partitioned: one block of the DeviceSegmentedSort fallback kernel
+  // sorts each segment. Same meaning as SegmentedSortPolicy::partitioning_threshold.
+  int partitioning_threshold{};
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator==(const lrb_policy& lhs, const lrb_policy& rhs) noexcept
   {
     return lhs.partition.threads_per_block == rhs.partition.threads_per_block
         && lhs.group_merge.warp == rhs.group_merge.warp && lhs.group_merge.small_block == rhs.group_merge.small_block
-        && lhs.group_merge.large == rhs.group_merge.large;
+        && lhs.group_merge.large == rhs.group_merge.large && lhs.partitioning_threshold == rhs.partitioning_threshold;
   }
 };
 
 template <typename Key>
 struct policy_selector
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr lrb_policy operator()(::cuda::compute_capability) const noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr lrb_policy operator()(::cuda::compute_capability cc) const noexcept
   {
     constexpr int large_threads_per_block = sizeof(Key) <= 4 ? 1024 : 512;
     lrb_policy policy{};
@@ -100,6 +105,10 @@ struct policy_selector
     large.min_threads_per_segment = 512;
     large.max_threads_per_segment = large_threads_per_block;
     large.grid_size_multiplier    = 2;
+
+    // Leave a few segments unpartitioned exactly when DeviceSegmentedSort does.
+    policy.partitioning_threshold =
+      segmented_sort::policy_selector_from_types<Key, NullType>{}(cc).partitioning_threshold;
     return policy;
   }
 };
