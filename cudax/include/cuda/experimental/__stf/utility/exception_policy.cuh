@@ -1224,7 +1224,7 @@ struct backoff_t : basic_sink<backoff_t>
     // maybe_unused: referenced only inside _CCCL_CATCH_ALL, which the device pass
     // expands to a discarded branch; CTK <= 12.9's cudafe then reports #177.
     [[maybe_unused]] const auto __cap = __base * 64;
-    const auto __sleep                = __base;
+    auto __sleep                      = __base; // NOLINT(misc-const-correctness) written by __jitter in the catch arm
     auto __state = static_cast<unsigned long long>(::std::chrono::steady_clock::now().time_since_epoch().count());
     if (__state == 0)
     {

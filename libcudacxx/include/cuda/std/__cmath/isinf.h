@@ -99,7 +99,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool __isinf_storage(double __x) noexcept
 {
-  const auto __storage = ::cuda::std::__fp_get_storage(__x);
+  auto __storage = ::cuda::std::__fp_get_storage(__x); // NOLINT(misc-const-correctness) asm output operand
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_CUDA_TARGET_IF(SIMT) // asm statement is unsupported in tile code
