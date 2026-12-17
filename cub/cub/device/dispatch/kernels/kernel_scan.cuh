@@ -285,16 +285,11 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
 #  endif
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
-        auto scan_params = scanKernelParams<copied_input_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
-          ::cuda::__unwrap_iterator_adaptor(d_in),
-          d_out,
-          tile_state.lookahead.tile_states,
-          tile_state.lookahead.atomic_counter,
-          num_items,
-          num_stages};
+        auto scan_params = scanKernelParams<InputIteratorT, it_value_t<OutputIteratorT>, AccumT>{
+          d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
         _CUB::detail::scan::
           device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder, IsDeferred>(
-            scan_params, scan_op, init_value, _CUB::detail::scan::make_input_rebind(d_in));
+            scan_params, scan_op, init_value);
       }));
 #else
     static_assert(sizeof(d_in) == 0,

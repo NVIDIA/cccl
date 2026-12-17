@@ -91,10 +91,10 @@ _CCCL_HOST_DEVICE_API constexpr int num_total_threads(const ScanLookaheadPolicy&
   return num_total_warps * warp_threads;
 }
 
-template <typename InputT, typename OutputT, typename AccumT>
+template <typename InputIt, typename OutputT, typename AccumT>
 struct scanKernelParams
 {
-  const InputT* ptrIn;
+  InputIt in; // a pointer, or an iterator adaptor that unwraps to a pointer
   OutputT* ptrOut;
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
   ::cuda::std::uint32_t* atomicCounter;
@@ -102,10 +102,10 @@ struct scanKernelParams
   int numStages;
 };
 
-template <typename InputT, typename OutputT, typename AccumT, int NumBuffers>
+template <typename InputIt, typename OutputT, typename AccumT, int NumBuffers>
 struct scan_batch_kernel_params
 {
-  const InputT* ptrIn;
+  InputIt in; // a pointer, or an iterator adaptor that unwraps to a pointer
   OutputT* ptrOut;
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
   warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batchState;
@@ -114,47 +114,6 @@ struct scan_batch_kernel_params
 };
 
 // holds all scan kernel resources
-// Passed instead of the input iterator when the input is a pointer, so the loaded elements are used as they are
-struct no_input_rebind
-{};
-
-// The input iterator when it is an adaptor that the kernel unwraps, otherwise \c no_input_rebind
-template <typename InputIteratorT>
-using input_rebind_t =
-  ::cuda::std::conditional_t<::cuda::__iter_can_unwrap<InputIteratorT>, InputIteratorT, no_input_rebind>;
-
-// Base class of the closure holding the input iterator to rebind. Empty for \c no_input_rebind, so the closure keeps
-// its layout when the input is a pointer.
-template <typename InputRebindT>
-struct input_rebind_holder
-{
-  InputRebindT input_rebind;
-
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit input_rebind_holder(const InputRebindT& it)
-      : input_rebind(it)
-  {}
-};
-
-template <>
-struct input_rebind_holder<no_input_rebind>
-{
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit input_rebind_holder(no_input_rebind) {}
-};
-
-template <typename InputIteratorT>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE auto make_input_rebind([[maybe_unused]] const InputIteratorT& d_in)
-  -> input_rebind_t<InputIteratorT>
-{
-  if constexpr (::cuda::__iter_can_unwrap<InputIteratorT>)
-  {
-    return d_in;
-  }
-  else
-  {
-    return {};
-  }
-}
-
 template <typename PolicySelector, typename InputT, typename OutputT, typename AccumT>
 struct ScanResources
 {
@@ -369,9 +328,8 @@ template <typename PolicySelector,
           bool IsDeferred,
           typename ParamsT,
           bool StableReductionOrder = false,
-          bool CheckTileBounds      = false,
-          typename InputRebindT     = no_input_rebind>
-struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
+          bool CheckTileBounds      = false>
+struct lookahead_scan_closure
 {
   static constexpr ScanLookaheadPolicy policy               = _CUB::detail::current_policy<PolicySelector>().lookahead;
   static constexpr warpspeed::SquadDesc squadReduce         = _CUB::detail::scan::squad_reduce(policy);
@@ -416,9 +374,9 @@ struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
   // Loads the items of a thread from the tile in shared memory. If the input iterator is an adaptor, shared memory
   // holds the elements it adapts, which are read through the adaptor.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  load_thread_items(const warpspeed::Squad& squad, AccumT (&regItems)[elemPerThread], const InputT* smem_tile) const
+  load_tile_from_smem(const warpspeed::Squad& squad, AccumT (&regItems)[elemPerThread], const InputT* smem_tile) const
   {
-    if constexpr (::cuda::std::is_same_v<InputRebindT, no_input_rebind>)
+    if constexpr (!::cuda::__iter_can_unwrap<decltype(params.in)>)
     {
       _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(squad, regItems, smem_tile);
     }
@@ -426,7 +384,7 @@ struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
     {
       InputT regLoaded[elemPerThread];
       _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(squad, regLoaded, smem_tile);
-      auto it = this->input_rebind;
+      auto it = params.in;
       ::cuda::__rebind_iterator_adaptor(it, +regLoaded);
       for (int i = 0; i < elemPerThread; ++i)
       {
@@ -670,7 +628,7 @@ struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
       const auto* smem_data_start =
         reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_);
       // in the last tile, we load some invalid elements, but don't process them later
-      load_thread_items(squad, regInput, smem_data_start);
+      load_tile_from_smem(squad, regInput, smem_data_start);
 
       // Reduce across thread and warp
       _CCCL_IKET_RANGE_PUSH(ReduceThreadWarp);
@@ -1020,7 +978,7 @@ struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
     warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
 
     // We are always loading a full tile even for the last tile, so we are loading invalid data
-    load_thread_items(
+    load_tile_from_smem(
       squad, regAggrInclusive, reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_));
 
     _CCCL_IKET_RANGE_PUSH(ThreadScan);
@@ -1232,7 +1190,8 @@ struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
       const int valid_items =
         static_cast<int>((::cuda::std::min) (params.numElem - idxTileBase, ::cuda::std::size_t(tile_size)));
       const bool is_last_tile = valid_items < tile_size;
-      const auto loadInfo     = ::cuda::device::__make_aligned_ptr(params.ptrIn + idxTileBase, 16);
+      const auto loadInfo     = ::cuda::device::__make_aligned_ptr(
+        static_cast<const InputT*>(::cuda::__unwrap_iterator_adaptor(params.in)) + idxTileBase, 16);
 
       // Async loading and async tile index stealing are very lightweight, so one squad is enough to do both
       // slice is intentional, see SquadDesc::operator==()
@@ -1412,19 +1371,16 @@ template <typename PolicySelector,
           typename RealInitValueT,
           bool StableReductionOrder,
           bool CheckTileBounds,
-          typename InputT,
+          typename InputIt,
           typename OutputT,
           typename AccumT,
           typename ScanOpT,
-          typename InitValueT,
-          typename InputRebindT>
+          typename InitValueT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
-  const scanKernelParams<InputT, OutputT, AccumT>& params,
-  const ScanOpT& scan_op,
-  const InitValueT& init_value,
-  const InputRebindT& input_rebind)
+  const scanKernelParams<InputIt, OutputT, AccumT>& params, const ScanOpT& scan_op, const InitValueT& init_value)
 {
 #if __cccl_ptx_isa >= 860
+  using InputT = copied_input_value_t<InputIt>;
   _CCCL_IKET_RANGE_PUSH(Prologue);
 
   // Cache special registers at the start of kernel, since getting them takes a few cycles
@@ -1452,20 +1408,13 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
     RealInitValueT,
     ForceInclusive,
     false,
-    scanKernelParams<InputT, OutputT, AccumT>,
+    scanKernelParams<InputIt, OutputT, AccumT>,
     StableReductionOrder,
-    CheckTileBounds,
-    InputRebindT>;
+    CheckTileBounds>;
   _CUB::detail::warpspeed::squadDispatch(
     specialRegisters, closure_t::scanSquads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
       // we load the initial value after the squad dispatch, so only the squads needing it emit an LDG
-      closure_t{input_rebind_holder<InputRebindT>{input_rebind},
-                specialRegisters,
-                params,
-                scan_op,
-                static_cast<RealInitValueT>(init_value),
-                res}
-        .dispatch_squad(squad);
+      closure_t{specialRegisters, params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(squad);
     });
 #endif // __cccl_ptx_isa >= 860
 }
@@ -1474,20 +1423,19 @@ template <typename PolicySelector,
           bool ForceInclusive,
           typename RealInitValueT,
           bool StableReductionOrder,
-          typename InputT,
+          typename InputIt,
           typename OutputT,
           typename AccumT,
           int NumBuffers,
           typename ScanOpT,
-          typename InitValueT,
-          typename InputRebindT>
+          typename InitValueT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
-  const scan_batch_kernel_params<InputT, OutputT, AccumT, NumBuffers>& params,
+  const scan_batch_kernel_params<InputIt, OutputT, AccumT, NumBuffers>& params,
   const ScanOpT& scan_op,
-  const InitValueT& init_value,
-  const InputRebindT& input_rebind)
+  const InitValueT& init_value)
 {
 #if __cccl_ptx_isa >= 860
+  using InputT = copied_input_value_t<InputIt>;
   _CCCL_IKET_RANGE_PUSH(Prologue);
 
   warpspeed::SpecialRegisters specialRegisters = _CUB::detail::warpspeed::getSpecialRegisters();
@@ -1511,20 +1459,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
     RealInitValueT,
     ForceInclusive,
     true,
-    scan_batch_kernel_params<InputT, OutputT, AccumT, NumBuffers>,
-    StableReductionOrder,
-    false,
-    InputRebindT>;
+    scan_batch_kernel_params<InputIt, OutputT, AccumT, NumBuffers>,
+    StableReductionOrder>;
 
   _CUB::detail::warpspeed::squadDispatch(
     specialRegisters, closure_t::scanSquads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
-      closure_t{input_rebind_holder<InputRebindT>{input_rebind},
-                specialRegisters,
-                params,
-                scan_op,
-                static_cast<RealInitValueT>(init_value),
-                res}
-        .dispatch_squad(squad);
+      closure_t{specialRegisters, params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(squad);
     });
 #endif // __cccl_ptx_isa >= 860
 }
@@ -1705,19 +1645,14 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
           static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
             batch_storage);
         auto scan_params =
-          scan_batch_kernel_params<copied_input_value_t<InputIteratorT>,
+          scan_batch_kernel_params<InputIteratorT,
                                    it_value_t<OutputIteratorT>,
                                    AccumT,
                                    active_policy.lookahead.num_buffers>{
-            ::cuda::__unwrap_iterator_adaptor(d_in),
-            d_out,
-            tile_states,
-            batch_state,
-            static_cast<::cuda::std::size_t>(num_items),
-            num_stages};
+            d_in, d_out, tile_states, batch_state, static_cast<::cuda::std::size_t>(num_items), num_stages};
         _CUB::detail::scan::
           device_scan_batch_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
-            scan_params, scan_op, init_value, _CUB::detail::scan::make_input_rebind(d_in));
+            scan_params, scan_op, init_value);
       }));
   }
   else
