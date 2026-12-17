@@ -113,8 +113,8 @@ CUB_NAMESPACE_BEGIN
 //! Warp Vote Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //!
-//! For ``bool`` inputs, ``WarpReduce`` uses a single warp vote instruction on
-//! all architectures, including partially-full warp reductions:
+//! For ``bool`` inputs and logical warps of 16 or 32 threads, ``WarpReduce`` uses warp vote instructions for both full
+//! and partial reductions:
 //!
 //! - ``cuda::std::logical_or``: ``__any_sync``
 //! - ``cuda::std::logical_and``: ``__all_sync``
