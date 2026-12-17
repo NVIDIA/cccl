@@ -44,6 +44,7 @@ __device__ void test_level_synchronizer(const Level&, Config config)
 
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
+    static_assert(!SynchronizerInstance::provides_specialization());
 
     static_assert(
       SynchronizerInstance::provides_arrive_wait()
