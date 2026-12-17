@@ -16,6 +16,7 @@
 #endif // no system header
 
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
 #include <cub/util_namespace.cuh>
 
@@ -25,10 +26,11 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::segmented_sort_lrb
 {
-// Count and scatter use the same block size, with one input segment per thread.
+// The deferred-ID scatter strides over its queue with one ID per thread per pass.
 struct partition_policy
 {
-  int threads_per_block = 256;
+  int threads_per_block    = 256;
+  int grid_size_multiplier = 4; // Launch at most SM count * grid_size_multiplier blocks.
 };
 
 // Settings for one GroupMerge sorting launch.
@@ -39,7 +41,8 @@ struct group_merge_policy
   int max_threads_per_segment;
   int min_items_per_thread;
   int max_items_per_thread;
-  int grid_size_multiplier; // Launch SM count * grid_size_multiplier blocks.
+  // Launch at most SM count * grid_size_multiplier blocks; dispatch launches one wave of resident blocks.
+  int grid_size_multiplier;
   int min_resident_blocks_per_sm; // Compiler launch-bounds target, not the grid size.
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -73,6 +76,7 @@ struct lrb_policy
   operator==(const lrb_policy& lhs, const lrb_policy& rhs) noexcept
   {
     return lhs.partition.threads_per_block == rhs.partition.threads_per_block
+        && lhs.partition.grid_size_multiplier == rhs.partition.grid_size_multiplier
         && lhs.group_merge.warp == rhs.group_merge.warp && lhs.group_merge.small_block == rhs.group_merge.small_block
         && lhs.group_merge.large == rhs.group_merge.large && lhs.partitioning_threshold == rhs.partitioning_threshold;
   }
@@ -85,9 +89,10 @@ struct policy_selector
   {
     constexpr int large_threads_per_block = sizeof(Key) <= 4 ? 1024 : 512;
     lrb_policy policy{};
-    auto& warp                      = policy.group_merge.warp;
-    warp.threads_per_block          = 256;
-    warp.min_threads_per_segment    = 1;
+    auto& warp             = policy.group_merge.warp;
+    warp.threads_per_block = 256;
+    // The warp launch starts at the walk's logical warp width, whose minimum capacity is the walk's cutoff.
+    warp.min_threads_per_segment    = tiny_walk_constants::max_threads_per_segment;
     warp.max_threads_per_segment    = 32;
     warp.min_items_per_thread       = 9;
     warp.max_items_per_thread       = 15;
