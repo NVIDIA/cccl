@@ -56,7 +56,7 @@ using __dispatch_mapping_t _CCCL_NODEBUG =
                    _Rank>;
 
 template <::cuda::std::size_t _FirstRank, bool _IsUnique = true, class _Group>
-[[nodiscard]] _CCCL_DEVICE_API auto __specialize_synchronizer(const _Group& __group)
+_CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __specialize_synchronizer(const _Group& __group)
 {
   using _Owner           = __viewed_group_t<_Group>;
   using _Instance        = typename _Group::__synchronizer_instance_type;
