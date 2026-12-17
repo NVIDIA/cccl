@@ -229,9 +229,10 @@ struct ParentViewQueryKernel
     check_parent_view_queries(single, parent);
     check_parent_view_queries(coop::group_view{single}, parent);
 
-    // Construction from a view retains the underlying parent type.
-    const coop::virtual_group from_view{cuda::warp, parent_view, coop::group_by{cuda::std::cw<2>}};
+    // The parent remains alive after the temporary view is destroyed.
+    const coop::virtual_group from_view{cuda::warp, coop::group_view{parent}, coop::group_by{cuda::std::cw<2>}};
     static_assert(cuda::std::is_same_v<decltype(group), decltype(from_view)>);
+    from_view.sync();
     check_parent_view_queries(from_view, parent);
     check_parent_view_queries(coop::group_view{from_view}, parent);
 
