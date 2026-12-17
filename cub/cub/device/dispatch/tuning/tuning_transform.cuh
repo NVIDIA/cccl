@@ -472,10 +472,14 @@ struct policy_selector
     {
       all_inputs_contiguous &= input.is_contiguous;
       all_input_values_trivially_reloc &= input.value_type_is_trivially_relocatable;
-      // the vectorized kernel supports mixing contiguous and non-contiguous iterators
-      can_memcpy_contiguous_inputs &= !input.is_contiguous || input.value_type_is_trivially_relocatable;
+      // the vectorized kernel supports mixing contiguous and non-contiguous iterators. It loads the elements in memory
+      // of contiguous and unwrappable iterators in vectors.
+      can_memcpy_contiguous_inputs &=
+        input.is_contiguous
+          ? input.value_type_is_trivially_relocatable
+          : (!input.can_unwrap_to_contiguous || input.unwrapped_value_is_trivially_relocatable);
       _CCCL_ASSERT(input.value_type_size > 0, "Iterators to inputs must not have a value_type of zero size");
-      all_value_types_have_power_of_two_size &= ::cuda::is_power_of_two(input.value_type_size);
+      all_value_types_have_power_of_two_size &= ::cuda::is_power_of_two(input.unwrapped_value_type_size());
     }
     const bool can_memcpy_all_inputs = all_inputs_contiguous && all_input_values_trivially_reloc;
 
