@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/devices>
 #include <cuda/std/span>
 

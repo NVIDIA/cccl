@@ -279,6 +279,12 @@ So ``fp64mp2 acc = 0;`` and ``fp32mp2 t = some_float;`` compile as expected, whi
 ``fp32mp2 t = some_double;`` does not. The cast is ``constexpr``, so full-precision coefficient
 tables can be built at compile time.
 
+Assignment follows initialization: ``t = some_float;`` compiles, and ``t = some_double;`` and
+``t = some_int64;`` need the cast, as in ``t = fp32mp2(some_double);``. That holds for a literal
+too, since the rule looks at the type and not at the value: ``t = 1.0;`` needs ``t = 1.0f;`` or
+the cast. ``CCCL_FPMP_IMPLICIT_CONSTANTS``, described below, accepts a ``double`` constant in both
+places. An ``fp64mp2`` can be assigned to an ``fp32mp2`` of the same accuracy level.
+
 The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implicitly, because a
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
@@ -322,8 +328,8 @@ These corner results are those of the run-time conversions. In a constant expres
 constructor from ``double`` uses the FP64 casts at every level: hi is the ``float`` nearest to the
 argument and lo the ``float`` nearest to what is left. For a ``double`` that rounds to a finite
 ``float`` that is the value the exact level gives, with a ``+0`` tail where the tail is a zero.
-From the float overflow threshold on and for NaN the tail is not finite, and an infinity gives a
-NaN tail or is rejected as a constant expression. A host compiler that cannot detect constant
+From the float overflow threshold on, for the infinities and for NaN, the head is the infinity or
+the NaN and the tail is ``+0``. A host compiler that cannot detect constant
 evaluation (GCC before 9) uses the casts at run time as well.
 
 Taken together that is the C++23 rule for extended floating-point types (P1467R9) — implicit
@@ -365,18 +371,78 @@ on x86. This second spelling requires GCC 13, the first release to accept the to
 offers no distinct type — it either rejects the token or aliases it to ``long double`` — so there
 the ``__fpmp_fp128`` conversions are the only ones.
 
-The same rule reaches the compound forms: ``+=``, ``-=``, ``*=`` and ``/=`` have overloads taking
-a scalar that one limb holds exactly, and they are constrained the same way. ``acc += 1.5f`` on an
-``fp32mp2`` takes the single-limb path, and so does ``acc += 2``: an integer the pair converts
-from implicitly is accepted, and this constant fits one limb. ``acc += 1.5`` is rejected, because
-a ``double`` generally needs both limbs; under ``CCCL_FPMP_EXPLICIT_CASTS=0`` it compiles and
-takes the single-limb path, since a ``float`` holds the value of the constant ``1.5`` exactly.
+The compound forms follow the binary operators: ``acc += c``, ``-=``, ``*=`` and ``/=`` compile
+wherever ``acc + c`` and the others do, and give the same value. ``acc += 1.5f`` on an ``fp32mp2``
+takes the single-limb path, and so do ``acc += 2`` and ``acc += 1.5`` where the compiler sees the
+constant, since a ``float`` holds both exactly. A ``double`` known only at run time, as in
+``acc += d``, is converted to the pair with both limbs first, as in ``acc + d``.
 
 Setting ``CCCL_FPMP_EXPLICIT_CASTS=0`` restores the fully implicit model, which is worth
 considering when ``fpmp2`` is being dropped into a large existing ``double`` codebase and the edit
 churn matters more than the diagnostics. The conversion still takes the accurate two-limb path
 when it is allowed through — the macro decides whether the conversion is written out, not how
 precisely it is done.
+
+``CCCL_FPMP_IMPLICIT_CONSTANTS=1`` is the narrower choice for the same migration. It keeps the
+strict model and adds one implicit conversion, from a ``double`` the compiler knows the value of
+to ``fp32mp2``, so that the literals and ``constexpr`` constants of the original code stay as
+they are:
+
+.. code-block:: cpp
+
+   constexpr double pi = 3.14159265358979323846;
+
+   fp32mp2 a = 0.1;                 // accepted: a literal
+   fp32mp2 t[2] = {pi, 1.0 / 3.0};  // accepted: constant expressions
+   fp32mp2 f(fp32mp2 x);
+   fp32mp2 b = f(0.5);              // accepted: an argument is copy-initialized too
+   a = 0.1;                         // accepted: assignment follows initialization
+
+   fp32mp2 c = d;                   // rejected for a run-time double d
+   a = d;                           // rejected as well
+   fp32mp2 e = fp32mp2(d);          // write the cast, as without the macro
+   a = fp32mp2(d);
+
+The conversions from ``fp64mp2``, from 64-bit integers and from the 128-bit types stay explicit,
+and so does the conversion of a run-time ``double``; the cast and mixed arithmetic (``x * d``)
+take one as before. Assignment accepts what initialization accepts, a constant and not a run-time
+``double``. The value is the one the cast gives. How strictly a run-time ``double`` is rejected
+depends on the dialect:
+
+- In C++20 the converting constructor is ``consteval`` where the compiler implements that
+  (``__cpp_consteval``), so the conversion is a compile error wherever it is written, in host and
+  in device code. A ``const double`` that is not ``constexpr`` is not a constant expression and is
+  rejected as well. The conversion is always evaluated by the compiler, so its value is that of the
+  cast in a constant expression, described above. nvcc before CUDA 13.5 and NVRTC before CUDA
+  13.3 do not get the ``consteval`` constructor: nvcc 12.9 to 13.4 evaluate it inside an
+  unevaluated operand, so ``cuda::std::is_convertible_v<double, fp32mp2>`` would not compile
+  under a host GCC before 14, nor would a ``decltype`` of a call that converts a ``double``.
+  MSVC does not get it either: under nvcc 13.5, MSVC 14.44 rejects ``fp32mp2 x = 0.1;`` as not a
+  constant expression.
+- C++17, a C++20 compiler without ``consteval``, nvcc before CUDA 13.5, NVRTC before CUDA 13.3,
+  and MSVC cannot tell a constant from a run-time value in a conversion. GCC and Clang report a
+  run-time ``double`` in optimized host code, which under
+  nvcc includes ``__host__ __device__`` functions when the host pass is optimized (``-O1`` and
+  up). An unoptimized build, a function compiled for the device only, and any other compiler
+  accept the conversion silently. The check asks whether the optimizer knows the value, which is
+  narrower than a constant expression: it also reports a call to a ``constexpr`` function that
+  the optimizer does not fold, and any inexact constant arithmetic such as ``1.0 / 3.0`` under
+  ``-frounding-math``. Naming the value fixes both: ``constexpr double third = 1.0 / 3.0;``. A
+  project that ships as C++17 gets the language's check from one additional C++20 build.
+
+The macro is off by default because it changes overload resolution. ``double`` becomes implicitly
+convertible to ``fp32mp2``, so a call that resolved to another overload taking a type a ``double``
+also converts to can become ambiguous. ``cond ? x : 0.1`` is ambiguous with it, since each
+operand converts to the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks
+whether a ``double`` converts and then converts one at run time, as
+``std::function<fp32mp2(double)>`` does with a callable returning ``double``, is told yes and then
+fails to compile in C++20. Under ``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
+
+One form of initialization stays rejected: a braced list for the pair itself, as in
+``fp32mp2 a = {0.1};`` or ``return {0.1};``. List-initialization considers the explicit
+constructor as well and prefers it, which is ill-formed in a copy context. Drop the braces or
+write the cast. Lists that initialize something else from constants, an array, an aggregate or a
+``std::vector<fp32mp2>``, are accepted.
 
 .. _libcudacxx-extended-api-fp-fpmp-level-change:
 

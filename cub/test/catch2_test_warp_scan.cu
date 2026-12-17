@@ -3,7 +3,7 @@
 
 #include <cub/thread/thread_operators.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_macro.cuh>
+#include <cub/util_macro.cuh> // IWYU pragma: keep
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 #include <cub/warp/warp_scan.cuh>

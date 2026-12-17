@@ -9,12 +9,10 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
-#include <thrust/merge.h>
 #include <thrust/sort.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 
 #include <cstddef>
 
