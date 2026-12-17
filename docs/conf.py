@@ -276,8 +276,6 @@ extlinks = {
 # See also _BREATHE_SKIP_SYMBOLS in _ext/auto_api_generator.py for symbols that
 # are excluded from page generation entirely due to unparsable declarations.
 suppress_warnings = [
-    # Do not add "docutils": it also hides a literalinclude that finds no file
-    # or marker.
     # Breathe walks each Doxygen XML file independently.  When a symbol appears
     # in both a namespace XML and a class/group XML (which is normal for Doxygen),
     # breathe emits the C++ declaration twice, triggering a duplicate-declaration
