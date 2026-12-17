@@ -215,8 +215,6 @@ public:
   }
 
 #ifndef _CCCL_DOXYGEN_INVOKED
-  //! @brief Rebuilds the stored iterator in place over the storage at @p __ptr.
-  //! @param[in] __ptr The address of the storage that replaces the storage this iterator writes to.
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__iter_can_rebind<_Iter, _Tp>)
