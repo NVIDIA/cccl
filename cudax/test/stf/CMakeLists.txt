@@ -113,6 +113,7 @@ set(
   reductions/redux_test.cu
   reductions/redux_test2.cu
   reductions/relaxed_double_count.cu
+  reductions/relaxed_pending_reader.cu
   reductions/relaxed_single_task_host_read.cu
   reductions/relaxed_stale_target.cu
   reductions/relaxed_two_host_reads.cu
