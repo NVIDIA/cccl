@@ -17,7 +17,7 @@
 #include <tuple>
 
 #include "catch2_test_device_reduce.cuh" // for reference_extended_fp
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>

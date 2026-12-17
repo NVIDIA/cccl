@@ -43,11 +43,11 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-// Used to either pass-through the hierarchy argument or unpack it from launch configuration
+// Preserve the return type of hierarchy() for launch configurations and groups.
 _CCCL_EXEC_CHECK_DISABLE
 _CCCL_TEMPLATE(class _Type)
 _CCCL_REQUIRES(__is_or_has_hierarchy_member_v<_Type>)
-[[nodiscard]] _CCCL_API constexpr auto& __unpack_hierarchy_if_needed(const _Type& __instance) noexcept
+[[nodiscard]] _CCCL_API constexpr decltype(auto) __unpack_hierarchy_if_needed(const _Type& __instance) noexcept
 {
   if constexpr (__is_hierarchy_v<_Type>)
   {

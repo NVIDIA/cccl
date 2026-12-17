@@ -25,7 +25,7 @@
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/synchronizer/arrival_token.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__hierarchy/hierarchy_levels.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/cstdint>
@@ -68,7 +68,7 @@ _CCCL_DEVICE_API void __block_sync()
 template <class _Level>
 struct level_synchronizer::__synchronizer_instance
 {
-  using arrival_token _CCCL_NODEBUG = void;
+  using arrival_token _CCCL_NODEBUG = disabled_arrival_token;
 
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {

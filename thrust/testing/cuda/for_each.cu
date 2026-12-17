@@ -4,7 +4,7 @@
 #include <thrust/memory.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <algorithm>
+#include <algorithm> // IWYU pragma: keep
 #include <cstddef>
 
 #include "thrust/device_vector.h"
