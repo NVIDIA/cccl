@@ -198,15 +198,14 @@ class WarpReduce
   using tail_segmented_t _CCCL_NODEBUG      = ::cuda::std::false_type;
 
 public:
-  /// Storage type accepted by the constructor. The implementation does not access this storage. Consecutive WarpReduce
-  /// calls can reuse it without a barrier.
+  /// Storage type accepted by the constructor
   using TempStorage = Uninitialized<NullType>;
 
   //! @name Collective constructors
   //! @{
 
   //! @rst
-  //! Constructs the warp reduction object. The constructor accepts temporary storage for compatibility.
+  //! Constructor using the memory allocation as temporary storage
   //! @endrst
   _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpReduce(TempStorage& /*temp_storage*/) {}
 
@@ -296,7 +295,8 @@ public:
   //! Snippet
   //! +++++++
   //!
-  //! The 32 threads in the block reduce the first ``valid_items`` inputs.
+  //! In this example, the block has one 32-thread logical warp. All lanes of the logical warp call ``Sum``, but only
+  //! the first ``valid_items`` threads contribute to the sum.
   //!
   //! .. code-block:: c++
   //!
@@ -533,7 +533,8 @@ public:
   //! Snippet
   //! +++++++
   //!
-  //! The 32 threads in the block find the maximum of the first ``valid_items`` inputs.
+  //! In this example, the block has one 32-thread logical warp. All lanes of the logical warp call ``Reduce``, but only
+  //! the first ``valid_items`` threads contribute to the maximum.
   //!
   //! .. code-block:: c++
   //!

@@ -209,7 +209,7 @@ struct BlockReduceWarpReductions
         const int num_warps =
           FullTile ? warps : (::cuda::std::min) (::cuda::ceil_div(num_valid, logical_warp_size), +warps);
 
-        T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
+        const T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
 
         constexpr int logical_lanes = ::cuda::next_power_of_two(warps);
         WarpReduceShfl<T, logical_lanes> warp_reduce{};
