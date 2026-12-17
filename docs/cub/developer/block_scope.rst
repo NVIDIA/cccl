@@ -17,7 +17,7 @@ Block-scope algorithms are provided by structures as well:
               int BLOCK_DIM_Z = 1>
     class BlockReduce {
     public:
-      struct TempStorage : Uninitialized<_TempStorage> {};
+      using TempStorage = Uninitialized<_TempStorage>;
 
       // (1) new constructor
       __device__ __forceinline__ BlockReduce()
@@ -50,6 +50,11 @@ then the algorithm will not allocate superfluous shared memory.
     }
 
 The ``__shared__`` memory has static semantic, so it's safe to return a reference here.
+
+``TempStorage`` is an alias of ``Uninitialized<_TempStorage>``, not a distinct class type.
+Specializations whose ``_TempStorage`` is the same type therefore share one ``TempStorage`` type.
+For example, ``BlockShuffle<int, 128>::TempStorage`` and ``BlockShuffle<int, 64, 2>::TempStorage``
+are both ``Uninitialized<int[128]>``.
 
 Specialization
 ====================================

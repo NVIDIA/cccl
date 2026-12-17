@@ -901,8 +901,8 @@ public:
   //! @rst
   //! Convenience overload of `StripedToBlocked(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -982,8 +982,8 @@ public:
   //! @rst
   //! Convenience overload of `BlockedToStriped(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1071,8 +1071,8 @@ public:
   //! @rst
   //! Convenience overload of `WarpStripedToBlocked(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1155,8 +1155,8 @@ public:
   //! @rst
   //! Convenience overload of `BlockedToWarpStriped(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1205,8 +1205,8 @@ public:
   //! @rst
   //! Convenience overload of `ScatterToBlocked(input_items, output_items, ranks)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1256,8 +1256,8 @@ public:
   //! @rst
   //! Convenience overload of `ScatterToStriped(input_items, output_items, ranks)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1333,8 +1333,8 @@ public:
   //! Convenience overload of `ScatterToStripedGuarded(input_items, output_items, ranks)` that performs the exchange
   //! in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1420,8 +1420,8 @@ public:
   //! Convenience overload of `ScatterToStripedFlagged(input_items, output_items, ranks, is_valid)` that performs the
   //! exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst

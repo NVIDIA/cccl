@@ -25,7 +25,7 @@ For example, :cpp:struct:`cub::WarpReduce` is a class template:
     public:
 
       // (2)   wrap `_TempStorage` in uninitialized memory
-      struct TempStorage : Uninitialized<_TempStorage> {};
+      using TempStorage = Uninitialized<_TempStorage>;
 
       __device__ __forceinline__ WarpReduce(TempStorage &temp_storage)
       // (3)   reinterpret cast
