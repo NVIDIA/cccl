@@ -11,6 +11,7 @@
 // UNSUPPORTED: pre-sm-70
 
 #include <cuda/pipeline>
+#include <cuda/ptx>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 
@@ -51,6 +52,11 @@ TEST_HOST_DEVICE_FUNC __noinline__ void test_fully_specialized()
 
   assert(*source == 12);
   assert(*dest == 0);
+
+  // cp.async.bulk reads the source through the async proxy, so make the writes to the source above visible to it
+#if __cccl_ptx_isa >= 800
+  NV_IF_TARGET(NV_PROVIDES_SM_90, (cuda::ptx::fence_proxy_async();))
+#endif // __cccl_ptx_isa >= 800
 
   pipe.producer_acquire();
   cuda::memcpy_async(dest, source, sizeof(T), pipe);
