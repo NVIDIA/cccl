@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cuda/buffer>
-#include <cuda/devices>
+#include <cuda/devices> // IWYU pragma: keep
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/__exception/cuda_error.h>
@@ -12,17 +12,17 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/limits>
+#include <cuda/std/limits> // IWYU pragma: keep
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
+#include <cuda/experimental/__cuco/detail/utility/cuda.cuh> // IWYU pragma: keep
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 #include <cuda/experimental/__cuco/types.cuh>
 
-#include <stdexcept>
+#include <stdexcept> // IWYU pragma: keep
 
 #include <testing.cuh>
 

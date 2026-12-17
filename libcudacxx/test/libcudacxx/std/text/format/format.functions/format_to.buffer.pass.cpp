@@ -17,6 +17,7 @@
 // template<class Out, class... Args>
 //   Out format_to(Out out, wformat-string<Args...> fmt, const Args&... args);
 
+#define TEST_FORMAT_LARGE_BUFFER
 #include "checkers/format_to.h"
 
 #include "tests/buffer.h"
