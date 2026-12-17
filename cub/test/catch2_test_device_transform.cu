@@ -828,6 +828,49 @@ CUB_TEST("DeviceTransform::Transform not trivially relocatable", "[device][trans
   REQUIRE((reference == result));
 }
 
+template <typename Result>
+struct sum_as_op
+{
+  __host__ __device__ auto operator()(int a, int b) const -> Result
+  {
+    return Result{a + b};
+  }
+};
+
+struct plus_1000_op
+{
+  __host__ __device__ auto operator()(int value) const -> non_trivial
+  {
+    return non_trivial{value + 1000};
+  }
+
+  __host__ __device__ auto operator()(const non_trivial& nt) const -> non_trivial
+  {
+    return non_trivial{nt.data + 1000};
+  }
+};
+
+// The elements in memory of an unwrappable output iterator cannot be stored in vectors when they are not trivially
+// copyable, so the results have to be written through the output iterator exactly once.
+CUB_TEST_LIST("DeviceTransform::Transform fancy output iterator over not trivially copyable type",
+              "[device][transform]",
+              CUB_SMALL,
+              int,
+              non_trivial)
+{
+  using result_t      = TestType;
+  const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
+  c2h::device_vector<int> a(num_items, 13);
+  c2h::device_vector<int> b(num_items, 35);
+  c2h::device_vector<non_trivial> result(num_items, thrust::no_init);
+
+  auto out = cuda::make_transform_output_iterator(thrust::raw_pointer_cast(result.data()), plus_1000_op{});
+  transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, sum_as_op<result_t>{});
+
+  const auto reference = c2h::device_vector<non_trivial>(num_items, non_trivial{13 + 35 + 1000});
+  REQUIRE((reference == result));
+}
+
 // The vectorized kernel loads the elements in memory of an unwrappable input, so it must not be selected when those
 // cannot be copied or loaded in vectors, regardless of the value type of the iterator.
 struct record3

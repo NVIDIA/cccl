@@ -295,11 +295,12 @@ template <typename It, typename T>
   }
 }
 
-// Like rebind_to_ptr, but for an output iterator, so the elements at \p ptr are written
-template <typename It, typename T>
+// Like rebind_to_ptr, but for an output iterator, so the elements at \p ptr are written. Only rebinds if \p Rebind is
+// true, which requires \p T to be the type of the elements in memory that \p it unwraps to.
+template <bool Rebind = true, typename It, typename T>
 [[nodiscard]] _CCCL_DEVICE_API auto rebind_output_to_ptr([[maybe_unused]] It it, T* ptr)
 {
-  if constexpr (::cuda::__iter_can_unwrap<It>)
+  if constexpr (Rebind && ::cuda::__iter_can_unwrap<It>)
   {
     ::cuda::__rebind_iterator_adaptor(it, ptr);
     return it;
@@ -428,8 +429,9 @@ _CCCL_DEVICE_API void transform_kernel_vectorized(
   constexpr auto output_array_alignment = can_vectorize_store ? sizeof(output_t) * VecSize : alignof(result_t);
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
   ::cuda::__uninitialized<output_array_t[ItemsPerThread], output_array_alignment> output;
-  // an output iterator that unwraps to a pointer writes the results through itself into the output registers
-  auto output_regs = _CUB::detail::transform::rebind_output_to_ptr(out, output.data());
+  // an output iterator that unwraps to a pointer writes the results through itself into the output registers, if those
+  // are stored in vectors. Otherwise, the serial store below writes through the output iterator.
+  auto output_regs = _CUB::detail::transform::rebind_output_to_ptr<can_vectorize_store>(out, output.data());
 
   _CUB::detail::transform::vectorized_tile<ThreadsPerBlock, ItemsPerThread, VecSize, RandomAccessIteratorsIn...>::
     load_and_transform(

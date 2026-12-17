@@ -217,6 +217,38 @@ TEST_CASE("contiguous iterator adaptor transform_output_iterator", "[iterators]"
   REQUIRE(cuda::__unwrap_iterator_adaptor(nested) == output);
 }
 
+TEST_CASE("contiguous iterator adaptor libcu++ transform_output_iterator", "[iterators]")
+{
+  int output[] = {1, 2, 3, 4};
+  int staged[] = {10, 20, 30, 40};
+
+  auto iter = cuda::make_transform_output_iterator(output, plus_one{});
+  STATIC_REQUIRE(cuda::__iter_can_unwrap<decltype(iter)>);
+  STATIC_REQUIRE(cuda::std::is_same_v<cuda::__unwrapped_iterator_t<decltype(iter)>, int*>);
+  STATIC_REQUIRE(cuda::__iter_can_rebind<decltype(iter), int>);
+  REQUIRE(cuda::__unwrap_iterator_adaptor(iter + 2) == output + 2);
+
+  // The rebuilt iterator writes to the staged buffer instead of the original storage
+  iter.__rebind(staged);
+  REQUIRE(iter.base() == staged);
+  iter[1] = 5;
+  REQUIRE(staged[1] == 6);
+  REQUIRE(output[1] == 2);
+
+  auto nested =
+    cuda::make_transform_output_iterator(cuda::make_transform_output_iterator(output, plus_one{}), plus_one{});
+  STATIC_REQUIRE(cuda::__iter_can_unwrap<decltype(nested)>);
+  REQUIRE(cuda::__unwrap_iterator_adaptor(nested) == output);
+  cuda::__rebind_iterator_adaptor(nested, staged);
+  REQUIRE(cuda::__unwrap_iterator_adaptor(nested) == staged);
+  *nested = 7;
+  REQUIRE(staged[0] == 9);
+  REQUIRE(output[0] == 1);
+
+  // An output adaptor over a non-contiguous iterator cannot be rebuilt
+  STATIC_REQUIRE(!cuda::__iter_can_unwrap<cuda::transform_output_iterator<plus_one, thrust::counting_iterator<int>>>);
+}
+
 TEST_CASE("contiguous iterator adaptor transform_input_output_iterator", "[iterators]")
 {
   check_output_adaptor<transform_input_output_t<int*>>();
