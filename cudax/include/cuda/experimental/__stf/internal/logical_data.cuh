@@ -1452,6 +1452,25 @@ public:
     const size_t max_nodes = cuda_try<cudaGetDeviceCount>() + 2;
     ::std::vector<::std::vector<instance_id_t>> per_node(max_nodes);
 
+    // to_index maps a green data place and its device to the same
+    // ordinal. Keep the usual buckets for managed, host and device
+    // memory, and group other places by data_place equality.
+    ::std::vector<data_place> extra_places;
+    auto node_for = [&](const data_place& place) -> size_t {
+      if (place.is_device() || place.is_host() || place.is_managed())
+      {
+        return to_index(place);
+      }
+      auto it = ::std::find(extra_places.begin(), extra_places.end(), place);
+      if (it != extra_places.end())
+      {
+        return max_nodes + size_t(it - extra_places.begin());
+      }
+      extra_places.push_back(place);
+      per_node.emplace_back();
+      return per_node.size() - 1;
+    };
+
     // Valid copies, we will select only one
     ::std::vector<instance_id_t> ref_copies;
 
@@ -1459,9 +1478,9 @@ public:
     // temporary storage (ie. to receive copies)
     ::std::vector<instance_id_t> available_instances;
 
-    auto& target_instance            = get_data_instance(instance_id);
-    auto& target_dplace              = target_instance.get_dplace();
-    auto target_memory_node          = target_dplace;
+    const auto target_dplace         = get_data_instance(instance_id).get_dplace();
+    const auto& target_memory_node   = target_dplace;
+    const auto target_node           = node_for(target_memory_node);
     instance_id_t target_instance_id = instance_id;
 
     //        fprintf(stderr, "Start to plan reduction of %p on instance %d (memory_node %d)\n", d, instance_id,
@@ -1499,7 +1518,8 @@ public:
       if (i != instance_id && instance_i.get_msir() == reserved::msir_state_id::reduction)
       {
         const data_place& dplace = instance_i.get_dplace();
-        per_node[to_index(dplace)].push_back(i);
+        const auto node          = node_for(dplace);
+        per_node[node].push_back(i);
         // fprintf(stderr, "instance %d : get_msir() == reserved::msir_state_id::reduction memory_node = %d\n", i,
         //        memory_node);
         continue;
@@ -1546,7 +1566,8 @@ public:
       if (ref_instance_id != target_instance_id)
       {
         // fprintf(stderr, "...adding %d to per_node[%d]\n", ref_instance_id, ref_memory_node);
-        per_node[to_index(ref_memory_node)].push_back(ref_instance_id);
+        const auto node = node_for(ref_memory_node);
+        per_node[node].push_back(ref_instance_id);
       }
 
       // Consider whether remaining copies can be used as temporary storage
@@ -1580,7 +1601,7 @@ public:
 
     // Naive plan : reduce all local instances (except on target node), copy to target node, reduce local instances
     // on target node
-    for (auto n : each(max_nodes))
+    for (auto n : each(per_node.size()))
     {
 #ifdef REDUCTION_DEBUG
       fprintf(stderr, "make_reduction_plan :: node %d per_node size %d\n", n, per_node[n].size());
@@ -1592,12 +1613,13 @@ public:
         continue;
       }
 
-      const auto memory_node = from_index(n);
-      // Skip the target memory node in this step
-      if (memory_node == target_memory_node)
+      // The target bucket is reduced after all incoming copies.
+      if (n == target_node)
       {
         continue;
       }
+
+      const auto memory_node = n < max_nodes ? from_index(n) : extra_places[n - max_nodes];
 
       // fprintf(stderr, "SET EXEC CTX associated to MEMORY NODE %d \n", n);
 
@@ -1685,22 +1707,22 @@ public:
       if (copy_instance_id != target_instance_id)
       {
         //    fprintf(stderr, "ADD instance %d to per_node[%d]\n", copy_instance_id, target_memory_node);
-        per_node[to_index(target_memory_node)].push_back(copy_instance_id);
+        per_node[target_node].push_back(copy_instance_id);
       }
 
       // Execution place automatically restored when 'active' goes out of scope
     }
 
-    if (per_node[to_index(target_memory_node)].size() > 1)
+    if (per_node[target_node].size() > 1)
     {
       // Reduce all instances on the target node, including temporary ones
-      apply_redux_on_node(target_memory_node, e_place, per_node[to_index(target_memory_node)], prereqs);
+      apply_redux_on_node(target_memory_node, e_place, per_node[target_node], prereqs);
     }
 
     // Reduce to the target id, unless it was obtained from a copy
-    if (per_node[to_index(target_memory_node)].size() > 0)
+    if (per_node[target_node].size() > 0)
     {
-      instance_id_t in_id    = per_node[to_index(target_memory_node)].back();
+      instance_id_t in_id    = per_node[target_node].back();
       instance_id_t inout_id = target_instance_id;
 
       // fprintf(stderr, "REDUCE TO TARGET ID=%d....\n", target_instance_id);

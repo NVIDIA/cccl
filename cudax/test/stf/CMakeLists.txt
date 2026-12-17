@@ -177,6 +177,7 @@ set(
   green_context/axpy_gc.cu
   green_context/cuda_graph.cu
   green_context/gc_grid.cu
+  green_context/relaxed_reduction.cu
   hash/ctx_hash.cu
   hash/logical_data.cu
   hashtable/fusion.cu
