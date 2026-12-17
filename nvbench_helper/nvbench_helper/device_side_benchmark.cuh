@@ -129,6 +129,11 @@ _CCCL_DEVICE_API __forceinline__ void sink(const T& value)
   }
 }
 
+// NVCC copies the visibility attribute to the static host wrapper, which triggers -Wattributes.
+// Affects CUDA 12.0, 12.1, 12.2, 12.3, and 12.5.
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes")
+
 template <int ThreadsPerBlock, int UnrollFactor, typename ActionT, typename T, bool Unroll = true>
 __launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void benchmark_kernel(const ActionT action)
 {
@@ -192,3 +197,5 @@ _CCCL_KERNEL_ATTRIBUTES void benchmark_kernel(int num_iterations, const ActionT 
     }
   }
 }
+
+_CCCL_DIAG_POP
