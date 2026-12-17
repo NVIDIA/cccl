@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_scan_load_balanced.cuh>
 
 #include <cuda/std/cstdint>
 
 #include <algorithm>
+#include <cstddef>
 #include <tuple>
 #include <vector>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // One warp per range.
 template <typename OffsetT, typename WorkT>

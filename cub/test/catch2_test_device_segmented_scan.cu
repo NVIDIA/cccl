@@ -7,7 +7,10 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/input_value.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 
 #include <thrust/fill.h>
 
@@ -15,10 +18,13 @@ struct stream_registry_factory_t;
 #include <cuda/functional>
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
+#include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/limits>
 
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 

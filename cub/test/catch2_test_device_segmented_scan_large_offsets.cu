@@ -7,10 +7,16 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/input_value.cuh>
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/device/dispatch/dispatch_segmented_scan.cuh>
+#include <cub/device/dispatch/kernels/kernel_segmented_scan_load_balanced.cuh>
 
 #include <thrust/equal.h>
 #include <thrust/fill.h>
+#include <thrust/memory.h>
 
 #include <cuda/atomic>
 #include <cuda/iterator>
@@ -21,10 +27,14 @@ struct stream_registry_factory_t;
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <cstddef>
+#include <new>
+
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_device_segmented_scan_schedules.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::InclusiveSegmentedSum, device_segmented_inclusive_sum);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::ExclusiveSegmentedSum, device_segmented_exclusive_sum);

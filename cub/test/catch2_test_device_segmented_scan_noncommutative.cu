@@ -5,6 +5,7 @@
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/dispatch_segmented_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
 #include <cub/thread/thread_load.cuh>
 
@@ -18,6 +19,7 @@
 #include <cuda/functional>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 

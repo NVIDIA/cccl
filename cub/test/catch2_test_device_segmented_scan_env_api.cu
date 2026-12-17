@@ -11,6 +11,7 @@
 #include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <iostream>

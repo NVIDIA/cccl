@@ -7,9 +7,18 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/block/block_store.cuh> // IWYU pragma: keep
+#include <cub/detail/input_value.cuh>
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/device/dispatch/dispatch_segmented_scan.cuh>
+#include <cub/device/dispatch/kernels/kernel_segmented_scan_load_balanced.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
-#include <cuda/__execution/tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/algorithm>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
@@ -18,11 +27,13 @@ struct stream_registry_factory_t;
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <cstddef>
 #include <vector>
 
 #include "catch2_test_device_segmented_scan_schedules.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::InclusiveSegmentedScan, device_segmented_inclusive_scan);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::ExclusiveSegmentedScan, device_segmented_exclusive_scan);

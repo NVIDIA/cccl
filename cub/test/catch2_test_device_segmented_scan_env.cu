@@ -10,8 +10,11 @@ struct stream_registry_factory_t;
 #include <cub/block/block_load.cuh> // IWYU pragma: keep
 #include <cub/block/block_scan.cuh> // IWYU pragma: keep
 #include <cub/block/block_store.cuh> // IWYU pragma: keep
+#include <cub/detail/input_value.cuh>
 #include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_scan.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/device/dispatch/dispatch_segmented_scan.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh> // IWYU pragma: keep
 #include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
@@ -42,6 +45,7 @@ struct stream_registry_factory_t;
 #include "catch2_test_launch_helper.h"
 #include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::ExclusiveSegmentedSum, device_segmented_exclusive_sum);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedScan::ExclusiveSegmentedScan, device_segmented_exclusive_scan);
