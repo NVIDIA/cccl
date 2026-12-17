@@ -107,6 +107,7 @@ set(
   places/execution_policy_kernel_launch_test.cu
   reclaiming/graph.cu
   reclaiming/graph_2.cu
+  reclaiming/write_back_order.cu
   reclaiming/graph_real_oom.cu
   reclaiming/stream.cu
   reductions/many_inc.cu
