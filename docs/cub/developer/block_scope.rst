@@ -51,11 +51,6 @@ then the algorithm will not allocate superfluous shared memory.
 
 The ``__shared__`` memory has static semantic, so it's safe to return a reference here.
 
-``TempStorage`` is an alias of ``Uninitialized<_TempStorage>``, not a distinct class type.
-Specializations whose ``_TempStorage`` is the same type therefore share one ``TempStorage`` type.
-For example, ``BlockShuffle<int, 128>::TempStorage`` and ``BlockShuffle<int, 64, 2>::TempStorage``
-are both ``Uninitialized<int[128]>``.
-
 Specialization
 ====================================
 
