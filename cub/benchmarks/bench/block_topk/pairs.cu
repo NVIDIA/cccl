@@ -16,7 +16,8 @@
 #include <vector>
 
 #include <device_side_benchmark.cuh>
-#include <nvbench_helper.cuh>
+
+#include <nvbench/nvbench.cuh>
 
 using algorithm  = cub::detail::block_topk_algorithm;
 using algorithms = nvbench::enum_type_list<algorithm::air, algorithm::warp_select>;

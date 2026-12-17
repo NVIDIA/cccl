@@ -7,6 +7,7 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_topk.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/numeric_traits.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 
 #include <thrust/count.h>
@@ -388,7 +389,7 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs",
   }
   SECTION("radix ordering and ties across warp and tile boundaries")
   {
-    const auto shape = GENERATE_COPY(table<int, int>(
+    std::tie(k, num_valid) = GENERATE_COPY(table<int, int>(
       {{0, 2},
        {1, 2},
        {17, 52},
@@ -399,8 +400,6 @@ CUB_TEST("block_topk policies select and preserve FP32 pairs",
        {tile_size - 1, tile_size},
        {7, 7},
        {8, 7}}));
-    k                = std::get<0>(shape);
-    num_valid        = std::get<1>(shape);
     // NaN sign and payload, infinities, and both zero encodings participate in the raw radix order.
     constexpr cuda::std::uint32_t pattern[]{
       0xffffffffu,
