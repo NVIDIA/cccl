@@ -12,6 +12,7 @@
 // template<size_t I, class T, T... Values>
 //   constexpr T get(integer_sequence<T, Values...>) noexcept;
 
+#include <cuda/std/cassert>
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/utility>

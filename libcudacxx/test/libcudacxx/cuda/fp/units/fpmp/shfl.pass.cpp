@@ -22,6 +22,8 @@
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 // Host-side launch machinery, which NVRTC's device-only translation unit has no use for and
 // cannot parse; the launch below is preprocessed out there along with the rest of the host
 // branch.

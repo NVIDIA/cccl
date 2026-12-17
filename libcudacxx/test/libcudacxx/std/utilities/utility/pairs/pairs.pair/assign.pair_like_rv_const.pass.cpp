@@ -14,8 +14,6 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
-#include <cuda/std/ranges>
 // #include <cuda/std/string>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>

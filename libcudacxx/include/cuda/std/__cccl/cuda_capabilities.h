@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__cccl/cuda_toolkit.h>
+#include <cuda/std/__cccl/ptx_isa.h> // the targets that the built-in <nv/target> of older NVRTC versions lacks
 
 #include <nv/target>
 
@@ -37,33 +38,48 @@
 #  define _CCCL_PTX_ARCH() __CUDA_ARCH__
 #endif
 
-// nvvm-latest is currently enabled to SM100 and later
-#define _CCCL_DISPATCH_NVVM_LATEST_TARGET(...) NV_DISPATCH_TARGET(NV_PROVIDES_SM_100, (__VA_ARGS__))
+// NVVM-latest is currently enabled for SM100 and later
+#define _CCCL_IF_ELSE_NVVM_LATEST_TARGET(_Then, _Else) NV_IF_ELSE_TARGET(NV_PROVIDES_SM_100, _Then, _Else)
+#define _CCCL_IF_NVVM_LATEST_TARGET(...)               _CCCL_IF_ELSE_NVVM_LATEST_TARGET((__VA_ARGS__), ())
 
 // Dispatch to SM versions with slow FP64 (32:1 or 64:1 FP32/FP64 ratio)
 // This generally matches desktop GPUs. SM_103a is an exception because it represents datacenter GPUs with slow FP64.
 // The listed SM versions are conservative because, for example, sm_80 SASS runs on both sm_80 and sm_86 GPUs, and there
 // is not way to disambiguate them.
-#define _CCCL_DISPATCH_SLOW_FP64_TARGET(...) \
-  NV_DISPATCH_TARGET(                        \
-    NV_IS_EXACTLY_SM_75,                     \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_86,                     \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_87,                     \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_88,                     \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_89,                     \
-    (__VA_ARGS__),                           \
-    NV_HAS_FEATURE_SM_103a,                  \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_110,                    \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_120,                    \
-    (__VA_ARGS__),                           \
-    NV_IS_EXACTLY_SM_121,                    \
-    (__VA_ARGS__))
+#if _CCCL_CUDA_COMPILER(NVHPC)
+#  define _CCCL_DISPATCH_SLOW_FP64_TARGET(...) \
+    NV_DISPATCH_TARGET(                        \
+      NV_IS_EXACTLY_SM_75,                     \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_86,                     \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_87,                     \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_88,                     \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_89,                     \
+      (__VA_ARGS__),                           \
+      NV_HAS_FEATURE_SM_103a,                  \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_110,                    \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_120,                    \
+      (__VA_ARGS__),                           \
+      NV_IS_EXACTLY_SM_121,                    \
+      (__VA_ARGS__))
+// Every other compiler knows the target when it preprocesses. Select the branch here: NV_DISPATCH_TARGET would expand
+// all nine conditions and their branches at every use.
+#elif _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_75 || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_86   \
+  || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_87 || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_88    \
+  || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_89 || _NV_TARGET_BOOL___NV_HAS_FEATURE_SM_103a \
+  || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_110 || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_120  \
+  || _NV_TARGET_BOOL___NV_IS_EXACTLY_SM_121
+#  define _CCCL_DISPATCH_SLOW_FP64_TARGET(...) {__VA_ARGS__}
+#else // ^^^ slow FP64 ^^^ / vvv fast FP64 vvv
+#  define _CCCL_DISPATCH_SLOW_FP64_TARGET(...) \
+    {                                          \
+    }
+#endif // ^^^ fast FP64 ^^^
 
 #ifdef _CCCL_DOXYGEN_INVOKED // Only parse this during doxygen passes:
 //! When this macro is defined, Programmatic Dependent Launch (PDL) is disabled across CCCL

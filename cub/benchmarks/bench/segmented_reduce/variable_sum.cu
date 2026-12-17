@@ -15,4 +15,4 @@
 
 using op_t = ::cuda::std::plus<>;
 
-#include "variable_base.cuh"
+#include "variable_base.cuh" // IWYU pragma: keep

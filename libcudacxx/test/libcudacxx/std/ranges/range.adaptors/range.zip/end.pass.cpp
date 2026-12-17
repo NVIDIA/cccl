@@ -10,8 +10,10 @@
 // constexpr auto end() requires(!(simple-view<Views> && ...))
 // constexpr auto end() const requires(range<const Views>&&...)
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "test_iterators.h"
 #include "test_macros.h"

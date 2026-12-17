@@ -26,6 +26,8 @@
 #  include <complex>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+#include <nv/target>
+
 #include "../simd_test_utils.h"
 #include "test_macros.h"
 

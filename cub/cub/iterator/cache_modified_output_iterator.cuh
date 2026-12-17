@@ -32,8 +32,12 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access output wrapper for storing array values using a PTX cache-modifier.
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - CacheModifiedOutputIterator is a random-access output iterator that wraps a native
@@ -228,5 +232,13 @@ public:
   }
 #endif // _CCCL_HOSTED()
 };
+} // namespace detail
+
+//! Deprecated [Since 3.7]
+template <CacheStoreModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
+using CacheModifiedOutputIterator
+  CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
+                          "stores with the desired PTX instruction, e.g., using cuda::ptx::st from <cuda/ptxs/st.h>") =
+    detail::CacheModifiedOutputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

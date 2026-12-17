@@ -12,10 +12,7 @@
 
 // cuda::get_property
 
-#include <cuda/memory_resource>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

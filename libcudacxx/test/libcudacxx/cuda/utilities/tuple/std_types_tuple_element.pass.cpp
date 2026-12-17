@@ -12,6 +12,7 @@
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/tuple>
 #include <cuda/std/utility>
 

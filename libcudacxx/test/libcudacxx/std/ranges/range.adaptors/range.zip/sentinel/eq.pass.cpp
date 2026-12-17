@@ -15,11 +15,16 @@
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #  include <cuda/std/compare>
 #endif // !_LIBCUDACXX_HAS_NO_SPACESHIP_OPERATOR
+
+#include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
+#include "test_range.h"
 
 using Iterator      = random_access_iterator<int*>;
 using ConstIterator = random_access_iterator<const int*>;

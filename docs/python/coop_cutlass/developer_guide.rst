@@ -264,9 +264,17 @@ Calls before compiled provider code exists
 
 A provider request determines a symbol name and an argument/result contract
 before NVRTC runs. The renderer uses that name for the C++ definition.
-The lowering uses the same name and contract to emit ``cute.ffi`` calls.
-This step needs a symbol name. The provider's device code is linked and
-loaded later.
+The lowering passes the same name and contract to ``provider_ffi``, which
+emits a ``cute.ffi`` call. The provider's device code is linked and loaded
+later.
+
+CuTe passes ``Float16`` and ``BFloat16`` as scalars. C++ passes ``__half``
+and ``__nv_bfloat16`` by value as two-byte aggregates. To match the calling
+conventions, ``provider_ffi`` bitcasts these arguments and results to and
+from ``Uint16``. The renderer emits a wrapper that exchanges ``unsigned short``
+bits and calls a ``<symbol>_value`` helper with the original floating-point
+types. Pointers keep their types. Compiled device operators use the same
+convention for calls from C++ to CuTe.
 
 At finalization, ``_trace_finalize_hook()`` marks each provider call
 convergent and records the bundle as a device link input. To mark the calls,
@@ -905,7 +913,7 @@ registered the finalization hook. No C++ has been compiled yet.
 Emit the device calls
 ^^^^^^^^^^^^^^^^^^^^^
 
-Still in ``provider_load()``, stop on ``ffi(...)`` after
+Still in ``provider_load()``, stop on ``provider_ffi(...)`` after
 ``scratch_types, scratch_args = _scratch_arguments(...)``. Both are empty
 tuples. The FFI signature has two pointers: the source address
 and a per-thread result buffer containing two integers.
@@ -918,7 +926,7 @@ loads each thread's integers while the kernel runs.
 Continue. The launch-dimensions breakpoint stops first, with
 ``operation`` equal to ``"store"``. Continue again to the plan breakpoint
 for Store. It selects ``::cub::BLOCK_STORE_DIRECT``. In
-``provider_store()``, break on its ``ffi(...)`` call and inspect ``values``
+``provider_store()``, break on ``provider_ffi(...)`` and inspect ``values``
 and ``request.symbol_name``. Store passes the destination pointer and the
 two item values. Unlike Load, it needs no result buffer. Disable the plan
 and emission breakpoints after inspecting both operations.

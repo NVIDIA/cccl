@@ -741,15 +741,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * recovers the first one as the sum minus the second, which for (max, -17.5 ulp(max)) is
  * max + ulp(max)/2: it rounds to an infinity, and the low limb comes out NaN.
  *
- * The argument of cosh takes the same step for another reason. cosh takes the size and the sign
- * of its argument from x_hi + x_lo, but its reduction subtracts the multiple of ln2/128 from the
- * high limb first, which is exact only where that limb is close to the value: (2^54, 2 - 2^54) is
- * 2, and its cosh is off by 2^-9 without the step.
- *
- * exp, exp2 and exp10 take no such step: they take the size of the argument and the multiple of
- * their reduction from x_hi + x_lo and add the limbs without assuming an order between them. The
- * limbs still have to be in order of magnitude or to overlap: exp2((2^-30, 1)) drops the high
- * limb.
+ * The argument of exp, exp2, exp10 and cosh takes the same step for another reason. They take the
+ * size of the argument (cosh also its sign) and the multiple of their reduction from x_hi + x_lo,
+ * but the reduction subtracts that multiple from the high limb first, which is exact only where
+ * that limb is close to the value: (2^54, 2 - 2^54) is 2, and its exponential and its cosh are
+ * each off by 2^-9 without the step.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -931,8 +927,9 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1283,16 +1280,18 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> tan(const fpmp2
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp2(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp2(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp2(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp10(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp10(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp10(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

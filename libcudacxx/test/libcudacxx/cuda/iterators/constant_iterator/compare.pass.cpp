@@ -15,6 +15,8 @@
 #  include <cuda/std/compare>
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 
+#include <cuda/std/cassert>
+
 #include "test_macros.h"
 
 TEST_FUNC constexpr bool test()

@@ -149,18 +149,20 @@ struct TransformKernelSource<PolicySelector,
   }
 
   template <typename It>
-  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, int align)
+  CUB_RUNTIME_FUNCTION static constexpr kernel_arg<It> MakeAlignedBasePtrKernelArg(It it, unsigned align)
   {
     return _CUB::detail::transform::make_aligned_base_ptr_kernel_arg(it, align);
   }
 
 private:
   template <typename T>
-  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static auto is_pointer_aligned(T it, [[maybe_unused]] int alignment)
+  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static auto
+  is_pointer_aligned([[maybe_unused]] T it, [[maybe_unused]] int alignment)
   {
-    if constexpr (THRUST_NS_QUALIFIER::is_contiguous_iterator_v<decltype(it)>)
+    if constexpr (is_contiguous_or_can_unwrap<T>)
     {
-      return ::cuda::is_aligned(THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(it), alignment);
+      // the vectorized kernel loads the memory of the underlying pointer in vectors
+      return ::cuda::is_aligned(::cuda::__unwrap_iterator_adaptor(it), alignment);
     }
     else
     {
@@ -173,7 +175,7 @@ public:
   CanVectorize(int vec_size, const RandomAccessIteratorOut& out, const RandomAccessIteratorsIn&... in)
   {
     return is_pointer_aligned(out, size_of<it_value_t<RandomAccessIteratorOut>> * vec_size)
-        && (is_pointer_aligned(in, sizeof(it_value_t<RandomAccessIteratorsIn>) * vec_size) && ...);
+        && (is_pointer_aligned(in, sizeof(contiguous_or_unwrapped_value_t<RandomAccessIteratorsIn>) * vec_size) && ...);
   }
 };
 

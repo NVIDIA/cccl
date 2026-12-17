@@ -16,7 +16,11 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "copy_common.h"
+#include "test_iterators.h"
+#include "test_macros.h"
 
 _CCCL_EXEC_CHECK_DISABLE
 TEST_CONSTEXPR_CXX20 TEST_FUNC bool test()

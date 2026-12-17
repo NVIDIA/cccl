@@ -13,9 +13,12 @@
 //   T& optional<T>::emplace(initializer_list<U> il, Args&&... args);
 
 #include <cuda/std/cassert>
+#include <cuda/std/initializer_list>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

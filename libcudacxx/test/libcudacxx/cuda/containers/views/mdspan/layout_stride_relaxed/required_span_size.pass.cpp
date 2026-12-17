@@ -23,7 +23,9 @@
 //     when the stride is negative (those dimensions iterate backwards from the offset)
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include "test_macros.h"

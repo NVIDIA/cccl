@@ -45,10 +45,13 @@ from cuda.coop.cutlass._planning._bindings import cxx_scalar_literal
 from cutlass import cute
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int32, Int64, Uint32
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
-from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
+from .._compiler._types import (
+    ALL_PROVIDER_TYPES,
+    TYPE_SPECIFICATIONS,
+    provider_ffi,
+)
 from .._thread_data import ThreadData, _make_rmem_tensor
 from .._thread_group import ThreadGroup
 from .._validation import _is_dtype_selector
@@ -541,7 +544,7 @@ def provider_load(
     try:
         _state.register_request(request)
         scratch_types, scratch_args = _scratch_arguments(request, temp_storage)
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=[
                 llvm.PointerType.get(0),
@@ -686,7 +689,7 @@ def provider_store(
     try:
         _state.register_request(request)
         scratch_types, scratch_args = _scratch_arguments(request, temp_storage)
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=[
                 llvm.PointerType.get(0),
