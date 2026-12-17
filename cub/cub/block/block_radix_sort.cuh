@@ -696,8 +696,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys
-  //!     :end-before: example-end keys
+  //!     :start-after: example-begin keys-basic
+  //!     :end-before: example-end keys-basic
   //!
   //! @endrst
   //!
@@ -906,8 +906,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs
-  //!     :end-before: example-end pairs
+  //!     :start-after: example-begin pairs-basic
+  //!     :end-before: example-end pairs-basic
   //!
   //! @endrst
   //!
@@ -1099,8 +1099,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending
-  //!     :end-before: example-end keys-descending
+  //!     :start-after: example-begin keys-descending-basic
+  //!     :end-before: example-end keys-descending-basic
   //!
   //! @endrst
   //!
@@ -1317,8 +1317,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending
-  //!     :end-before: example-end pairs-descending
+  //!     :start-after: example-begin pairs-descending-basic
+  //!     :end-before: example-end pairs-descending-basic
   //!
   //! @endrst
   //!
@@ -1524,8 +1524,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped
-  //!     :end-before: example-end keys-striped
+  //!     :start-after: example-begin keys-striped-basic
+  //!     :end-before: example-end keys-striped-basic
   //!
   //! @endrst
   //!
@@ -1735,8 +1735,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped
-  //!     :end-before: example-end pairs-striped
+  //!     :start-after: example-begin pairs-striped-basic
+  //!     :end-before: example-end pairs-striped-basic
   //!
   //! @endrst
   //!
@@ -1937,8 +1937,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped-descending
-  //!     :end-before: example-end keys-striped-descending
+  //!     :start-after: example-begin keys-striped-descending-basic
+  //!     :end-before: example-end keys-striped-descending-basic
   //!
   //! @endrst
   //!
@@ -2147,8 +2147,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped-descending
-  //!     :end-before: example-end pairs-striped-descending
+  //!     :start-after: example-begin pairs-striped-descending-basic
+  //!     :end-before: example-end pairs-striped-descending-basic
   //!
   //! @endrst
   //!

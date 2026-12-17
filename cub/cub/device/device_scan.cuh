@@ -1517,8 +1517,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-scan-future-env
-  //!     :end-before: example-end exclusive-scan-future-env
+  //!     :start-after: example-begin exclusive-scan-future-env-determinism
+  //!     :end-before: example-end exclusive-scan-future-env-determinism
   //!
   //! @endrst
   //!
@@ -2051,8 +2051,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin device-inclusive-scan
-  //!     :end-before: example-end device-inclusive-scan
+  //!     :start-after: example-begin device-inclusive-scan-basic
+  //!     :end-before: example-end device-inclusive-scan-basic
   //!
   //! @endrst
   //!
@@ -2327,8 +2327,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-env
-  //!     :end-before: example-end inclusive-scan-env
+  //!     :start-after: example-begin inclusive-scan-env-basic
+  //!     :end-before: example-end inclusive-scan-env-basic
   //!
   //! @endrst
   //!
@@ -2404,8 +2404,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-init-env
-  //!     :end-before: example-end inclusive-scan-init-env
+  //!     :start-after: example-begin inclusive-scan-init-env-basic
+  //!     :end-before: example-end inclusive-scan-init-env-basic
   //!
   //! @endrst
   //!
