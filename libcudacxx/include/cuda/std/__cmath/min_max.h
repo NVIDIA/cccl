@@ -102,6 +102,8 @@ __fmax_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
   }
 
   float __result;
+  // The PTX instructions differ by the .ftz modifier.
+  // NOLINTNEXTLINE(bugprone-branch-clone)
   if (__ftz)
   {
     asm("max.ftz.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
@@ -261,6 +263,8 @@ __fmin_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
   }
 
   float __result;
+  // The PTX instructions differ by the .ftz modifier.
+  // NOLINTNEXTLINE(bugprone-branch-clone)
   if (__ftz)
   {
     asm("min.ftz.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
