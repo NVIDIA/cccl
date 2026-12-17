@@ -22,9 +22,13 @@
 #endif // no system header
 
 #include <cuda/__type_traits/is_floating_point.h>
+#include <cuda/std/__cmath/flush_subnormal_to_zero.h>
+#include <cuda/std/__cmath/is_ftz_enabled.h>
 #include <cuda/std/__cmath/isnan.h>
+#include <cuda/std/__cmath/signbit.h>
 #include <cuda/std/__cmath/traits.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/comparable_int.h>
 #include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -41,120 +45,107 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-// maps the bits of a double to an int64_t in IEEE totalOrder: -0 < +0, NaNs are placed beyond +-inf
-[[nodiscard]] _CCCL_API constexpr int64_t __fp64_to_total_order_int(double __x) noexcept
-{
-  const auto __x_as_int = static_cast<int64_t>(::cuda::std::__fp_get_storage(__x));
-  return __x_as_int < 0 ? __x_as_int ^ (::cuda::std::numeric_limits<int64_t>::max)() : __x_as_int;
-}
-
-// fmax (_IsMax) / fmin for fp64 with integer instructions only
+// Compute fmax or fmin with integer comparisons.
 // -0 < +0 is preserved
 // single NaN is ignored; two NaNs return a fixed quiet NaN
-template <bool _IsMax>
-[[nodiscard]] _CCCL_API constexpr double __fp64_fmax_fmin_int(double __x, double __y) noexcept
+template <bool _IsMax, class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __fmax_fmin_int(const _Tp __x, const _Tp __y) noexcept
 {
+  // A floating-point NaN check can prevent constant folding with -ftz=true.
   const auto __x_bits     = ::cuda::std::__fp_get_storage(__x);
   const auto __y_bits     = ::cuda::std::__fp_get_storage(__y);
-  const bool __x_nan      = ::cuda::std::isnan(__x);
-  const bool __y_nan      = ::cuda::std::isnan(__y);
-  const bool __x_lt_y     = ::cuda::std::__fp64_to_total_order_int(__x) < ::cuda::std::__fp64_to_total_order_int(__y);
+  const bool __x_nan      = ::cuda::std::__isnan_storage(__x);
+  const bool __y_nan      = ::cuda::std::__isnan_storage(__y);
+  const bool __x_lt_y     = ::cuda::std::__fp_to_comparable_int(__x) < ::cuda::std::__fp_to_comparable_int(__y);
   const bool __pick_y     = __x_nan ? !__y_nan : (!__y_nan && __x_lt_y == _IsMax);
   const auto __result     = __pick_y ? __y_bits : __x_bits;
-  const auto __quiet_bits = ::cuda::std::__fp_get_storage(::cuda::std::numeric_limits<double>::quiet_NaN());
-  return ::cuda::std::__fp_from_storage<double>((__x_nan && __y_nan) ? __quiet_bits : __result);
+  const auto __quiet_bits = ::cuda::std::__fp_get_storage(::cuda::std::numeric_limits<_Tp>::quiet_NaN());
+  return ::cuda::std::__fp_from_storage<_Tp>((__x_nan && __y_nan) ? __quiet_bits : __result);
 }
 
 // The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, so that they are found by ADL on
 // instantiation and this header does not need to include them.
 
-#if _CCCL_HAS_NVBF16() && _CCCL_CUDA_COMPILATION()
-// Before SM80, __hmax and __hmin for __nv_bfloat16 are emulated with many instructions. max.f32 and min.f32 return one
-// of the inputs or the canonical NaN, so the upper 16 bits of their result are the exact __nv_bfloat16 result. The PTX
-// is written inline so that -ftz=true does not flush subnormals.
-template <class _Tp>
-[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmax_bf16_pre_sm80(_Tp __x, _Tp __y) noexcept
-{
-  float __result;
-  asm("max.f32 %0, %1, %2;"
-      : "=f"(__result)
-      : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y))); // NOLINT(cccl-avoid-adl)
-  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
-}
-
-template <class _Tp>
-[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmin_bf16_pre_sm80(_Tp __x, _Tp __y) noexcept
-{
-  float __result;
-  asm("min.f32 %0, %1, %2;"
-      : "=f"(__result)
-      : "f"(__bfloat162float(__x)), "f"(__bfloat162float(__y))); // NOLINT(cccl-avoid-adl)
-  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
-}
-#endif // _CCCL_HAS_NVBF16() && _CCCL_CUDA_COMPILATION()
-
-#if _CCCL_HAS_NVFP16() && !_CCCL_CTK_AT_LEAST(12, 2)
-// Before CTK 12.2, __hmax and __hmin are only available on device. On host, we compare as float and select one of the
-// inputs, because the conversion back from float has no extended floating point argument and is not found by ADL.
-template <class _Tp>
-[[nodiscard]] _CCCL_API _Tp __fmax_select_by_float(_Tp __x, float __xf, _Tp __y, float __yf) noexcept
-{
-  return (::cuda::std::isnan(__xf) || __xf < __yf) ? __y : __x;
-}
-
-template <class _Tp>
-[[nodiscard]] _CCCL_API _Tp __fmin_select_by_float(_Tp __x, float __xf, _Tp __y, float __yf) noexcept
-{
-  return (::cuda::std::isnan(__xf) || __yf < __xf) ? __y : __x;
-}
-#endif // _CCCL_HAS_NVFP16() && !_CCCL_CTK_AT_LEAST(12, 2)
+// Before CTK 12.2, the host compares half and bfloat16 as float for both fmax and fmin.
+// Select the original input because ADL cannot find the conversion back from float.
 
 /***********************************************************************************************************************
  * fmax
  **********************************************************************************************************************/
 
-// We do explicitly also enable GCC here, because that makes the condition below simpler
-#if _CCCL_CHECK_BUILTIN(builtin_fmax) || _CCCL_COMPILER(GCC)
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(is_floating_point_v<_Tp>)
-[[nodiscard]] _CCCL_API _Tp __with_builtin_fmax(_Tp __x, _Tp __y) noexcept
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr bool __fmax_select_y(const _Tp __x, const _Tp __y) noexcept
 {
-#  if _CCCL_COMPILER(CLANG) && _CCCL_HOST_ARCH(ARM64) && _CCCL_HOST_COMPILATION()
-  // Clang lowers fmax to AArch64 fmaxnm, which returns quiet NaN for signaling NaNs,
-  // See https://github.com/llvm/llvm-project/issues/176624
   if (::cuda::std::isnan(__x))
   {
-    return __y;
+    return true;
   }
   if (::cuda::std::isnan(__y))
   {
-    return __x;
+    return false;
   }
-#  endif // _CCCL_COMPILER(CLANG) && _CCCL_HOST_ARCH(ARM64) && _CCCL_HOST_COMPILATION()
-  if constexpr (is_same_v<_Tp, float>)
+  // Ensure that -0 < +0 (even though they compare equal)
+  const bool __x_negative = ::cuda::std::signbit(__x);
+  if (__x_negative != ::cuda::std::signbit(__y))
   {
-    return __builtin_fmaxf(__x, __y);
+    return __x_negative;
   }
-  else if constexpr (is_same_v<_Tp, double>)
-  {
-    return __builtin_fmax(__x, __y);
-  }
-#  if _CCCL_HAS_LONG_DOUBLE()
-  else if constexpr (is_same_v<_Tp, long double>)
-  {
-    return __builtin_fmaxl(__x, __y);
-  }
-#  endif // _CCCL_HAS_LONG_DOUBLE()
+  return ::cuda::std::isless(__x, __y);
 }
 
-#  define _CCCL_USE_BUILTIN_FMAX() 1
-#else //
-#  define _CCCL_USE_BUILTIN_FMAX() 0
-#endif // _CCCL_BUILTIN_FABSF
+#if _CCCL_CUDA_COMPILATION()
+// nvcc can fold fmax to the first operand for opposite signed zeros.
+// Use integer comparisons for known inputs because inline PTX prevents constant folding.
+[[nodiscard]] _CCCL_CONST _CCCL_TRIVIAL_DEVICE_API float
+__fmax_device(const float __x, const float __y, const bool __ftz = ::cuda::std::__is_ftz_enabled()) noexcept
+{
+  if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
+  {
+    const float __result = ::cuda::std::__fmax_fmin_int<true>(__x, __y);
+    return __ftz ? ::cuda::std::__flush_subnormal_to_zero(__result) : __result;
+  }
+
+  float __result;
+  if (__ftz)
+  {
+    asm("max.ftz.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
+  }
+  else
+  {
+    asm("max.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
+  }
+  return __result;
+}
+
+[[nodiscard]] _CCCL_CONST _CCCL_TRIVIAL_DEVICE_API double __fmax_device(const double __x, const double __y) noexcept
+{
+  if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
+  {
+    return ::cuda::std::__fmax_fmin_int<true>(__x, __y);
+  }
+
+  double __result;
+  asm("max.f64 %0, %1, %2;" : "=d"(__result) : "d"(__x), "d"(__y));
+  return __result;
+}
+
+#  if _CCCL_HAS_NVBF16()
+// Before SM80, __hmax requires many instructions. Disable FTZ to preserve bfloat16 subnormals.
+// max.f32 returns an input or the canonical NaN, so the upper 16 bits contain the exact bfloat16 result.
+template <class _Tp>
+[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmax_bf16_pre_sm80(const _Tp __x, const _Tp __y) noexcept
+{
+  const float __result =
+    ::cuda::std::__fmax_device(__bfloat162float(__x), __bfloat162float(__y), false); // NOLINT(cccl-avoid-adl)
+  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
+}
+#  endif // _CCCL_HAS_NVBF16()
+#endif // _CCCL_CUDA_COMPILATION()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp> fmax(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp>
+fmax(const _Tp __x, const _Tp __y) noexcept
 {
   // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
   //
@@ -169,7 +160,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
     NV_IF_ELSE_TARGET(NV_IS_DEVICE,
                       (return __hmax(__x, __y);),
-                      (return ::cuda::std::__fmax_select_by_float(__x, __half2float(__x), __y, __half2float(__y));))
+                      (return ::cuda::std::__fmax_select_y(__half2float(__x), __half2float(__y)) ? __y : __x;))
 #  endif // !_CCCL_CTK_AT_LEAST(12, 2)
   }
   // NOLINTEND(bugprone-branch-clone)
@@ -193,7 +184,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
       NV_IS_DEVICE,
       (return ::cuda::std::__fmax_bf16_pre_sm80(__x, __y);),
       NV_IS_HOST,
-      (return ::cuda::std::__fmax_select_by_float(__x, __bfloat162float(__x), __y, __bfloat162float(__y));))
+      (return ::cuda::std::__fmax_select_y(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
 #  endif // !_CCCL_CTK_AT_LEAST(12, 2)
   }
   else
@@ -209,48 +200,35 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_HAS_FLOAT128()
         if constexpr (is_same_v<_Tp, __float128>)
         {
-          NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_fmax(__x, __y);))
+          _CCCL_IF_NVVM_LATEST_TARGET(return ::__nv_fp128_fmax(__x, __y);)
         }
 #endif // _CCCL_HAS_FLOAT128()
         if constexpr (is_same_v<_Tp, double>)
         {
-          _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fp64_fmax_fmin_int<true>(__x, __y);)
+          _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fmax_fmin_int<true>(__x, __y);)
         }
-#if _CCCL_USE_BUILTIN_FMAX()
-        if constexpr (is_floating_point_v<_Tp>)
+#if _CCCL_CUDA_COMPILATION()
+        if constexpr (is_same_v<_Tp, float> || is_same_v<_Tp, double>)
         {
-          _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: Cannot invoke non-tile function '__builtin_fmaxf' from tile code
+          _CCCL_CUDA_TARGET_IF(SIMT) // Inline PTX is unavailable in tile code.
           {
-            // GCC builtins do not treat NaN properly
-#  if _CCCL_COMPILER(GCC)
-            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmax(__x, __y);))
-#  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-            return ::cuda::std::__with_builtin_fmax(__x, __y);
-#  endif // !_CCCL_COMPILER(GCC)
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__fmax_device(__x, __y);))
           }
         }
-#endif // _CCCL_USE_BUILTIN_FMAX
+#endif // _CCCL_CUDA_COMPILATION()
       }
-      if (::cuda::std::isnan(__x))
-      {
-        return __y;
-      }
-      if (::cuda::std::isnan(__y))
-      {
-        return __x;
-      }
-      return ::cuda::std::isless(__x, __y) ? __y : __x;
+      return ::cuda::std::__fmax_select_y(__x, __y) ? __y : __x;
     }
   // NOLINTEND(cccl-avoid-adl)
 }
 
-[[nodiscard]] _CCCL_API constexpr float fmaxf(float __x, float __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float fmaxf(const float __x, const float __y) noexcept
 {
   return ::cuda::std::fmax(__x, __y);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_API constexpr long double fmaxl(long double __x, long double __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double fmaxl(const long double __x, const long double __y) noexcept
 {
   return ::cuda::std::fmax(__x, __y);
 }
@@ -258,9 +236,9 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp, class _Up)
 _CCCL_REQUIRES(::cuda::is_floating_point_v<_Tp> _CCCL_AND ::cuda::is_floating_point_v<_Up>)
-[[nodiscard]] _CCCL_API constexpr auto fmax(_Tp __x, _Up __y) noexcept
+[[nodiscard]] _CCCL_API constexpr auto fmax(const _Tp __x, const _Up __y) noexcept
 {
-  using __result_type = __promote_t<_Tp, _Up>;
+  using __result_type _CCCL_NODEBUG = __promote_t<_Tp, _Up>;
   static_assert(!(is_same_v<_Tp, __result_type> && is_same_v<_Up, __result_type>) );
   return ::cuda::std::fmax(static_cast<__result_type>(__x), static_cast<__result_type>(__y));
 }
@@ -269,48 +247,79 @@ _CCCL_REQUIRES(::cuda::is_floating_point_v<_Tp> _CCCL_AND ::cuda::is_floating_po
  * fmin
  **********************************************************************************************************************/
 
-// We do explicitly also enable GCC here, because that makes the condition below simpler
-#if _CCCL_CHECK_BUILTIN(builtin_fmin) || _CCCL_COMPILER(GCC)
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(is_floating_point_v<_Tp>)
-[[nodiscard]] _CCCL_API _Tp __with_builtin_fmin(_Tp __x, _Tp __y) noexcept
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr bool __fmin_select_y(const _Tp __x, const _Tp __y) noexcept
 {
-#  if _CCCL_COMPILER(CLANG) && _CCCL_HOST_ARCH(ARM64) && _CCCL_HOST_COMPILATION()
-  // Clang lowers fmin to AArch64 fminnm, which returns quiet NaN for signaling NaNs,
-  // See https://github.com/llvm/llvm-project/issues/176624
   if (::cuda::std::isnan(__x))
   {
-    return __y;
+    return true;
   }
   if (::cuda::std::isnan(__y))
   {
-    return __x;
+    return false;
   }
-#  endif // _CCCL_COMPILER(CLANG) && _CCCL_HOST_ARCH(ARM64) && _CCCL_HOST_COMPILATION()
-  if constexpr (is_same_v<_Tp, float>)
+  // Order -0 below +0 even though they compare equal.
+  const bool __x_negative = ::cuda::std::signbit(__x);
+  if (__x_negative != ::cuda::std::signbit(__y))
   {
-    return __builtin_fminf(__x, __y);
+    return !__x_negative;
   }
-  else if constexpr (is_same_v<_Tp, double>)
-  {
-    return __builtin_fmin(__x, __y);
-  }
-#  if _CCCL_HAS_LONG_DOUBLE()
-  else if constexpr (is_same_v<_Tp, long double>)
-  {
-    return __builtin_fminl(__x, __y);
-  }
-#  endif // _CCCL_HAS_LONG_DOUBLE()
+  return ::cuda::std::isgreater(__x, __y);
 }
 
-#  define _CCCL_USE_BUILTIN_FMIN() 1
-#else //
-#  define _CCCL_USE_BUILTIN_FMIN() 0
-#endif // _CCCL_BUILTIN_FABSF
+#if _CCCL_CUDA_COMPILATION()
+// nvcc can fold fmin to the first operand for opposite signed zeros.
+// Use integer comparisons for known inputs because inline PTX prevents constant folding.
+[[nodiscard]] _CCCL_CONST _CCCL_TRIVIAL_DEVICE_API float
+__fmin_device(const float __x, const float __y, const bool __ftz = ::cuda::std::__is_ftz_enabled()) noexcept
+{
+  if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
+  {
+    const float __result = ::cuda::std::__fmax_fmin_int<false>(__x, __y);
+    return __ftz ? ::cuda::std::__flush_subnormal_to_zero(__result) : __result;
+  }
+
+  float __result;
+  if (__ftz)
+  {
+    asm("min.ftz.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
+  }
+  else
+  {
+    asm("min.f32 %0, %1, %2;" : "=f"(__result) : "f"(__x), "f"(__y));
+  }
+  return __result;
+}
+
+[[nodiscard]] _CCCL_CONST _CCCL_TRIVIAL_DEVICE_API double __fmin_device(const double __x, const double __y) noexcept
+{
+  if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
+  {
+    return ::cuda::std::__fmax_fmin_int<false>(__x, __y);
+  }
+
+  double __result;
+  asm("min.f64 %0, %1, %2;" : "=d"(__result) : "d"(__x), "d"(__y));
+  return __result;
+}
+
+#  if _CCCL_HAS_NVBF16()
+// Before SM80, __hmin requires many instructions. Disable FTZ to preserve bfloat16 subnormals.
+// min.f32 returns an input or the canonical NaN, so the upper 16 bits contain the exact bfloat16 result.
+template <class _Tp>
+[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmin_bf16_pre_sm80(const _Tp __x, const _Tp __y) noexcept
+{
+  const float __result =
+    ::cuda::std::__fmin_device(__bfloat162float(__x), __bfloat162float(__y), false); // NOLINT(cccl-avoid-adl)
+  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<uint16_t>(::__float_as_uint(__result) >> 16));
+}
+#  endif // _CCCL_HAS_NVBF16()
+#endif // _CCCL_CUDA_COMPILATION()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp> fmin(_Tp __x, _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp>
+fmin(const _Tp __x, const _Tp __y) noexcept
 {
   // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
   //
@@ -325,7 +334,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
     NV_IF_ELSE_TARGET(NV_IS_DEVICE,
                       (return __hmin(__x, __y);),
-                      (return ::cuda::std::__fmin_select_by_float(__x, __half2float(__x), __y, __half2float(__y));))
+                      (return ::cuda::std::__fmin_select_y(__half2float(__x), __half2float(__y)) ? __y : __x;))
 #  endif // !_CCCL_CTK_AT_LEAST(12, 2)
   }
   // NOLINTEND(bugprone-branch-clone)
@@ -349,7 +358,7 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
       NV_IS_DEVICE,
       (return ::cuda::std::__fmin_bf16_pre_sm80(__x, __y);),
       NV_IS_HOST,
-      (return ::cuda::std::__fmin_select_by_float(__x, __bfloat162float(__x), __y, __bfloat162float(__y));))
+      (return ::cuda::std::__fmin_select_y(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
 #  endif // !_CCCL_CTK_AT_LEAST(12, 2)
   }
   else
@@ -365,48 +374,35 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_HAS_FLOAT128()
         if constexpr (is_same_v<_Tp, __float128>)
         {
-          NV_IF_TARGET(NV_PROVIDES_SM_100, (return ::__nv_fp128_fmin(__x, __y);))
+          _CCCL_IF_NVVM_LATEST_TARGET(return ::__nv_fp128_fmin(__x, __y);)
         }
 #endif // _CCCL_HAS_FLOAT128()
         if constexpr (is_same_v<_Tp, double>)
         {
-          _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fp64_fmax_fmin_int<false>(__x, __y);)
+          _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fmax_fmin_int<false>(__x, __y);)
         }
-#if _CCCL_USE_BUILTIN_FMIN()
-        if constexpr (is_floating_point_v<_Tp>)
+#if _CCCL_CUDA_COMPILATION()
+        if constexpr (is_same_v<_Tp, float> || is_same_v<_Tp, double>)
         {
-          _CCCL_CUDA_TARGET_IF(SIMT) // See fmax
+          _CCCL_CUDA_TARGET_IF(SIMT) // Inline PTX is unavailable in tile code.
           {
-            // GCC builtins do not treat NaN properly
-#  if _CCCL_COMPILER(GCC)
-            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmin(__x, __y);))
-#  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-            return ::cuda::std::__with_builtin_fmin(__x, __y);
-#  endif // !_CCCL_COMPILER(GCC)
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__fmin_device(__x, __y);))
           }
         }
-#endif // _CCCL_USE_BUILTIN_FMIN
+#endif // _CCCL_CUDA_COMPILATION()
       }
-      if (::cuda::std::isnan(__x))
-      {
-        return __y;
-      }
-      if (::cuda::std::isnan(__y))
-      {
-        return __x;
-      }
-      return ::cuda::std::isgreater(__x, __y) ? __y : __x;
+      return ::cuda::std::__fmin_select_y(__x, __y) ? __y : __x;
     }
   // NOLINTEND(cccl-avoid-adl)
 }
 
-[[nodiscard]] _CCCL_API constexpr float fminf(float __x, float __y) noexcept
+[[nodiscard]] _CCCL_API constexpr float fminf(const float __x, const float __y) noexcept
 {
   return ::cuda::std::fmin(__x, __y);
 }
 
 #if _CCCL_HAS_LONG_DOUBLE()
-[[nodiscard]] _CCCL_API constexpr long double fminl(long double __x, long double __y) noexcept
+[[nodiscard]] _CCCL_API constexpr long double fminl(const long double __x, const long double __y) noexcept
 {
   return ::cuda::std::fmin(__x, __y);
 }
@@ -414,9 +410,9 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 
 _CCCL_TEMPLATE(class _Tp, class _Up)
 _CCCL_REQUIRES(::cuda::is_floating_point_v<_Tp> _CCCL_AND ::cuda::is_floating_point_v<_Up>)
-[[nodiscard]] _CCCL_API constexpr auto fmin(_Tp __x, _Up __y) noexcept
+[[nodiscard]] _CCCL_API constexpr auto fmin(const _Tp __x, const _Up __y) noexcept
 {
-  using __result_type = __promote_t<_Tp, _Up>;
+  using __result_type _CCCL_NODEBUG = __promote_t<_Tp, _Up>;
   static_assert(!(is_same_v<_Tp, __result_type> && is_same_v<_Up, __result_type>) );
   return ::cuda::std::fmin(static_cast<__result_type>(__x), static_cast<__result_type>(__y));
 }
