@@ -1689,6 +1689,10 @@ public:
       prereqs.merge(get_data_instance(src_instance_id).get_read_prereq());
       data_copy(target_memory_node, copy_instance_id, memory_node, src_instance_id, prereqs);
 
+      // Another reconstruction may reuse the source while this copy
+      // is still reading it. Preserve any other concurrent readers.
+      get_data_instance(src_instance_id).add_write_prereq(bctx, prereqs);
+
       // The copy now covers all prior accesses to the destination, even
       // when it goes directly into the target and no reduction follows.
       copy_inst.set_read_prereq(prereqs);

@@ -10,6 +10,17 @@
 
 using namespace cuda::experimental::stf;
 
+void expect_includes(const event_list& events, const event_list& expected)
+{
+  EXPECT(!expected.empty());
+  for (const auto& required : expected)
+  {
+    EXPECT(::std::any_of(events.begin(), events.end(), [&](const auto& e) {
+      return *e == *required;
+    }));
+  }
+}
+
 // Inspect the copy's inputs before the stream backend optimizes them. This
 // checks the dependency even if the earlier reader has already finished.
 struct checked_slice : slice_stream_interface<int>
@@ -17,7 +28,8 @@ struct checked_slice : slice_stream_interface<int>
   using slice_stream_interface<int>::slice_stream_interface;
 
   event_list expected;
-  bool checked = false;
+  event_list copy_done;
+  instance_id_t copy_source = instance_id_t::invalid;
 
   void data_copy(backend_ctx_untyped& ctx,
                  const data_place& dst,
@@ -26,17 +38,17 @@ struct checked_slice : slice_stream_interface<int>
                  instance_id_t src_id,
                  event_list& prereqs) override
   {
-    if (dst == data_place::device(0) && !expected.empty())
+    const bool rebuilding = dst == data_place::device(0) && !expected.empty();
+    if (rebuilding)
     {
-      for (const auto& required : expected)
-      {
-        EXPECT(::std::any_of(prereqs.begin(), prereqs.end(), [&](const auto& e) {
-          return *e == *required;
-        }));
-      }
-      checked = true;
+      expect_includes(prereqs, expected);
     }
     slice_stream_interface<int>::data_copy(ctx, dst, dst_id, src, src_id, prereqs);
+    if (rebuilding)
+    {
+      copy_source = src_id;
+      copy_done   = prereqs;
+    }
   }
 };
 
@@ -62,7 +74,12 @@ int main()
     x(0) += 42;
   };
   ctx.task(gpu, handle.read())->*[](cudaStream_t, auto) {};
-  EXPECT(data->checked);
+
+  // A later reconstruction can reuse the old source while this copy is
+  // pending. Its next writer must wait for the copy to finish reading.
+  EXPECT(data->copy_source != instance_id_t::invalid);
+  expect_includes(handle.get_data_instance(data->copy_source).get_write_prereq(), data->copy_done);
+  expect_includes(handle.get_data_instance(id).get_read_prereq(), data->copy_done);
   ctx.finalize();
   EXPECT(value == 17 + 42);
 }
