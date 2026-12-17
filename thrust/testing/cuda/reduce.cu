@@ -5,9 +5,9 @@
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <cuda/iterator>
+#include <cuda/iterator> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #if _CCCL_HAS_NVFP16()
 #  include <cuda_fp16.h>

@@ -9,9 +9,9 @@
 // `add_coop(group, first, idx, is_valid)` iterator-formation UB fix where one path
 // silently diverged from the other.
 
+#include <thrust/device_ptr.h>
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
-#include <thrust/logical.h>
 #include <thrust/sequence.h>
 
 #include <cuda/functional>

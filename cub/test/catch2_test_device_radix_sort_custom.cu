@@ -17,8 +17,8 @@
 #include <bitset>
 #include <climits>
 #include <cstddef>
-#include <cstdint>
-#include <ostream>
+#include <cstdint> // IWYU pragma: keep
+#include <ostream> // IWYU pragma: keep
 #include <utility>
 
 #include "catch2_radix_sort_helper.cuh"

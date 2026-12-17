@@ -23,6 +23,8 @@
 #include <iostream>
 #include <string>
 
+#include <math.h> // NOLINT(modernize-deprecated-headers)
+
 #include "dot.cuh"
 #include "newton_solver.cuh"
 #include <sys/types.h>

@@ -7,7 +7,7 @@
 #include <cub/util_ptx.cuh>
 #include <cub/util_type.cuh>
 
-#include <thrust/copy.h>
+#include <thrust/copy.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/cmath>

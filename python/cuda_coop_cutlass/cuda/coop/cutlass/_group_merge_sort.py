@@ -187,7 +187,7 @@ def merge_sort_keys(
         lanes can skip the call while the others make it.
     keys : ThreadData, CuTe register tensor or TensorSSA
         This thread's keys, with the same item count in every thread. A key
-        has one of the ten element types listed under
+        has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
@@ -226,7 +226,7 @@ def merge_sort_keys(
         value.
 
         A Python integer or float must be within the range of the key
-        type. A Python float needs a ``Float32`` or ``Float64`` key type,
+        type. A Python float needs a floating-point key type,
         and it can also be an infinity. A NumPy or CuTe scalar must have
         the key type, and a CuTe scalar can be computed while the kernel
         runs. NaN is rejected when it is a Python or NumPy value. A CuTe
@@ -262,7 +262,7 @@ def merge_sort_keys(
     -----
     Keys are compared with the element type's own less-than or
     greater-than. Keys that compare equal come out in an unspecified order.
-    With ``Float32`` or ``Float64`` keys, a NaN among the keys that take
+    With floating-point keys, a NaN among the keys that take
     part leaves the whole result unspecified, the other keys included.
 
     CUB's comparison functor and ``StableSort`` have no counterpart here.
@@ -338,7 +338,7 @@ def merge_sort_pairs(
     values : ThreadData, CuTe register tensor or TensorSSA
         This thread's values, one for each key: item ``i`` of ``values``
         belongs to item ``i`` of ``keys``, and the two have the same item
-        count. A value has one of the ten element types listed under
+        count. A value has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`, and its type can differ from
         the key type. ``values`` takes every form that ``keys`` takes, and
         the two can have different forms, such as a ``ThreadData`` and a

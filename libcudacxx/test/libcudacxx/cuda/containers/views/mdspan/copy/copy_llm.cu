@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 /***********************************************************************************************************************
  * LLM Prefill GPU Tensors (large batch)

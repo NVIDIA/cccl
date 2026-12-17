@@ -104,8 +104,7 @@ using __type_to_vector_t _CCCL_NODEBUG = typename __type_to_vector<_Tp>::__type;
 // libcu++ only forward declares __half, __half2, __nv_bfloat16 and __nv_bfloat162. Everything that needs one of those
 // types to be complete must therefore depend on a template parameter, so that it is only instantiated once the user
 // has included <cuda_fp16.h> or <cuda_bf16.h>. See <cuda/std/__floating_point/nvfp16.h>.
-// Tile compilation does not use the vector types.
-#if _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
+#if _LIBCUDACXX_HAS_NVFP16()
 template <>
 struct __type_to_vector<__half>
 {
@@ -119,7 +118,7 @@ struct __type_to_vector<__nv_bfloat16>
   using __type _CCCL_NODEBUG = __nv_bfloat162;
 };
 #  endif // _LIBCUDACXX_HAS_NVBF16()
-#endif // _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
+#endif // _LIBCUDACXX_HAS_NVFP16()
 
 template <class _Tp, class = void>
 inline constexpr bool __has_vector_type_v = false;

@@ -55,6 +55,15 @@ The implementation exploits CUDA SIMD instructions for the following element typ
      - Bitwise AND, OR, XOR, and complement
      - ``and.b32``
      - Two or more elements packed into 32-bit words
+   * - Integer conversions to 8 or 16 bits
+     - Narrow 16-bit lanes to 8 bits, or lanes of 32 bits or more to 16 bits
+     - ``prmt.b32`` packs the low byte or halfword from each lane
+     - The destination vector contains at least 32 bits of lane data.
+   * - Integer conversions from 8 or 16 bits
+     - Widen signed lanes to a wider integer, or unsigned lanes to 16 or 32 bits
+     - ``prmt.b32`` sign-extends or zero-extends the selected lanes
+     - The source vector contains at least 32 bits of lane data.
+       Widening a signed source beyond 32 bits also fills the high bits from the sign bit.
    * - 16-bit integers
      - Addition, subtraction, negation, increment, decrement, minimum, maximum
      - ``add.u16x2``
