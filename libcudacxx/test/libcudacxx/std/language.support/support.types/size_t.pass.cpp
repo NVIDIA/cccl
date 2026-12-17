@@ -9,8 +9,6 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 // size_t should:
 
 //  1. be in namespace std.

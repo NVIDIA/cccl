@@ -43,10 +43,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #  define _CCCL_BUILTIN_ISINF(...) __builtin_isinf(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isinf)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISINF
-#endif // _CCCL_TILE_COMPILATION()
-
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isinf_impl(_Tp __x) noexcept
 {
@@ -54,12 +50,13 @@ template <class _Tp>
                 "Only floating-point types are supported");
   if constexpr (is_floating_point_v<_Tp>)
   {
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      return ::isinf(__x);
+      _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+      {
+        return ::isinf(__x);
+      }
     }
-#endif // !_CCCL_TILE_COMPILATION()
   }
   if (::cuda::std::isnan(__x))
   {
@@ -70,6 +67,13 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr bool isinf(float __x) noexcept
 {
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isinf' from tile code
+    {
+      return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<float>) == __fp_exp_mask_of_v<float>;
+    }
+  }
 #if defined(_CCCL_BUILTIN_ISINF) && !_CCCL_CUDA_COMPILER(NVCC) && !_CCCL_CUDA_COMPILER(NVRTC)
   return _CCCL_BUILTIN_ISINF(__x);
 #elif defined(_CCCL_BUILTIN_ISINF)
@@ -80,12 +84,13 @@ template <class _Tp>
   }
   return _CCCL_BUILTIN_ISINF(__x) && !_CCCL_BUILTIN_ISNAN(__x);
 #elif _CCCL_HAS_CONSTEXPR_BIT_CAST()
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isinf(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isinf(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<float>) == __fp_exp_mask_of_v<float>;
 #else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
   return ::cuda::std::__isinf_impl(__x);
@@ -95,17 +100,18 @@ template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isinf_storage(double __x) noexcept
 {
   auto __storage = ::cuda::std::__fp_get_storage(__x);
-#if !_CCCL_TILE_COMPILATION() // asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    // On SM100+ (new NVVM), integer checks on the storage are turned back into double comparisons, e.g. a check for
-    // the infinity pattern becomes fabs(x) == inf, so hide the storage from the optimizer. asm is not allowed in a
-    // constexpr function before C++20, so wrap it in a lambda.
-    NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
-                   asm("mov.b64 %0, %0;" : "+l"(__storage));
-                 }();))
+    _CCCL_CUDA_TARGET_IF(SIMT) // asm statement is unsupported in tile code
+    {
+      // On SM100+ (new NVVM), integer checks on the storage are turned back into double comparisons, e.g. a check for
+      // the infinity pattern becomes fabs(x) == inf, so hide the storage from the optimizer. asm is not allowed in a
+      // constexpr function before C++20, so wrap it in a lambda.
+      NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
+                     asm("mov.b64 %0, %0;" : "+l"(__storage));
+                   }();))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return (__storage & __fp_exp_mant_mask_of_v<double>) == __fp_exp_mask_of_v<double>;
 }
 
@@ -115,6 +121,10 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isinf_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isinf(float)
+    {
+      return ::cuda::std::__isinf_storage(__x);
+    }
   }
 #if defined(_CCCL_BUILTIN_ISINF) && !_CCCL_CUDA_COMPILER(NVCC) && !_CCCL_CUDA_COMPILER(NVRTC)
   return _CCCL_BUILTIN_ISINF(__x);
@@ -126,12 +136,13 @@ template <class _Tp>
   }
   return _CCCL_BUILTIN_ISINF(__x) && !_CCCL_BUILTIN_ISNAN(__x);
 #elif _CCCL_HAS_CONSTEXPR_BIT_CAST()
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isinf(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isinf(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<double>) == __fp_exp_mask_of_v<double>;
 #else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
   return ::cuda::std::__isinf_impl(__x);
@@ -163,7 +174,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __half>)
     // this is a workaround for nvbug 4362808
     return !__hisnan(__x) && __hisnan(__x - __x);
 #    else // ^^^ C++20 and nvcc below 12.3 ^^^ / vvv C++17 or nvcc 12.3+ vvv
-    return __hisinf(__x) != 0;
+    return __hisinf(__x) != 0; // NOLINT(cccl-avoid-adl)
 #    endif // ^^^ C++17 or nvcc 12.3+ ^^^
   }
 #  endif // _LIBCUDACXX_HAS_NVFP16()
@@ -183,7 +194,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
     // this is a workaround for nvbug 4362808
     return !__hisnan(__x) && __hisnan(__x - __x);
 #    else // ^^^ C++20 and nvcc below 12.3 ^^^ / vvv C++17 or nvcc 12.3+ vvv
-    return __hisinf(__x) != 0;
+    return __hisinf(__x) != 0; // NOLINT(cccl-avoid-adl)
 #    endif // ^^^ C++17 or nvcc 12.3+ ^^^
   }
 #  endif // _LIBCUDACXX_HAS_NVBF16()

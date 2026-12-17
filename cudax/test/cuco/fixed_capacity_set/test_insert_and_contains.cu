@@ -23,7 +23,10 @@
 
 #include "test_common.cuh"
 
-using key_types     = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+// %PARAM% TEST_KEY_TYPE key 0:1:2:3
+
+using all_key_types = c2h::type_list<cuda::std::uint8_t, cuda::std::uint16_t, cuda::std::int32_t, cuda::std::int64_t>;
+using key_types     = c2h::type_list<c2h::get<TEST_KEY_TYPE, all_key_types>>;
 using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
 using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
 using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>;
@@ -108,6 +111,7 @@ C2H_TEST("fixed_capacity_set insert and contains", "[container]", key_types, cg_
   REQUIRE(context.matches(found.data(), capacity + 1, capacity));
 }
 
+#if TEST_KEY_TYPE == 0
 C2H_TEST(
   "fixed_capacity_set heterogeneous keys and custom equivalence", "[container][heterogeneous]", cg_sizes, probing_kinds)
 {
@@ -135,6 +139,7 @@ C2H_TEST(
   set.contains_async(context.stream, queries, queries + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
+#endif // TEST_KEY_TYPE == 0
 
 C2H_TEST("fixed_capacity_set operations on another stream", "[container][stream]", key_types)
 {
@@ -158,36 +163,7 @@ C2H_TEST("fixed_capacity_set operations on another stream", "[container][stream]
   REQUIRE(context.all_equal(found.data(), num_keys, 1));
 }
 
-struct hashed_key
-{
-  cuda::std::uint32_t hash;
-  cuda::std::int32_t value;
-};
-
-struct stored_hash
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(hashed_key key) const noexcept
-  {
-    return key.hash;
-  }
-};
-
-struct distinct_keys
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API bool operator()(hashed_key, hashed_key) const noexcept
-  {
-    return false;
-  }
-};
-
-struct make_hashed_key
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API hashed_key operator()(cuda::std::int32_t value) const noexcept
-  {
-    return {static_cast<cuda::std::uint32_t>(cuda::hash<cuda::std::int32_t>{}(value)), value};
-  }
-};
-
+#if TEST_KEY_TYPE == 0
 C2H_TEST("fixed_capacity_set custom key atomic storage regression", "[container][atomic]")
 {
   // cuCollections regression for spark-rapids#12586 / cudf#18587: a key storing its
@@ -236,3 +212,4 @@ C2H_TEST("fixed_capacity_set large input regression", "[container][.large]", cg_
   REQUIRE(cuda::std::all_of(
     context.policy(), retrieved.data(), retrieved_end, is_below<key_type>{static_cast<int>(num_keys)}));
 }
+#endif // TEST_KEY_TYPE == 0

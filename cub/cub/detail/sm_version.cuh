@@ -42,13 +42,13 @@ CUB_RUNTIME_FUNCTION inline cudaError_t SmVersionUncached(int& sm_version, int d
   {
     int major = 0;
     int minor = 0;
-    error     = CubDebug(cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
+    error     = CubDebug(::cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
     if (cudaSuccess != error)
     {
       break;
     }
 
-    error = CubDebug(cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
+    error = CubDebug(::cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
     if (cudaSuccess != error)
     {
       break;

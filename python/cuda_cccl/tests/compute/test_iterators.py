@@ -9,8 +9,15 @@ from _utils.device_array import DeviceArray
 
 import cuda.compute
 from cuda.compute import OpKind
+from cuda.compute._bindings import DeviceUnaryTransform, Op
+from cuda.compute._cccl_interop import (
+    call_build,
+    to_cccl_input_iter,
+    to_cccl_output_iter,
+)
 from cuda.compute._utils.protocols import (
     compute_c_contiguous_strides_in_bytes,
+    validate_and_get_stream,
 )
 from cuda.compute.iterators import (
     CacheModifiedInputIterator,
@@ -41,6 +48,29 @@ def test_counting_iterator_equality():
 
     assert it1.kind == it2.kind == it3.kind
     assert it1.kind != it4.kind
+
+
+def test_counting_iterator_clone_uses_independent_state(cuda_stream):
+    original_start = 10
+    cloned_start = -3
+    num_items = 8
+    original = CountingIterator(np.int32(original_start)).to_cccl_iter()
+    cloned = original._clone()
+    np.frombuffer(cloned.state, dtype=np.int32)[0] = cloned_start
+
+    d_out = DeviceArray.empty(num_items, np.int32, stream=cuda_stream)
+    output = to_cccl_output_iter(d_out)
+    op = Op(operator_type=OpKind.IDENTITY)
+    # Build with the clone directly so its device code is used.
+    transform = call_build(DeviceUnaryTransform, cloned, output, op)
+    stream_handle = validate_and_get_stream(cuda_stream)
+
+    for iterator, start in ((cloned, cloned_start), (original, original_start)):
+        transform.compute(iterator, output, num_items, op, stream_handle)
+        np.testing.assert_array_equal(
+            d_out.copy_to_host(stream=cuda_stream),
+            np.arange(start, start + num_items, dtype=np.int32),
+        )
 
 
 def test_cache_modified_input_iterator_equality():
@@ -132,6 +162,33 @@ def test_reverse_output_iterator_equality():
 
     assert it1.kind == it2.kind == it3.kind
     assert it1.kind != it4.kind
+
+
+def test_reverse_output_iterator_clone_can_rebind(cuda_stream):
+    h_in = np.arange(8, dtype=np.int32)
+    initial = np.full_like(h_in, -1)
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_original = DeviceArray.from_numpy(initial, stream=cuda_stream)
+    d_cloned = DeviceArray.from_numpy(initial, stream=cuda_stream)
+
+    original = ReverseIterator(d_original).to_cccl_iter(is_output=True)
+    cloned = original._clone()
+    cloned.state = ReverseIterator(d_cloned).state
+
+    input_iter = to_cccl_input_iter(d_in)
+    op = Op(operator_type=OpKind.IDENTITY)
+    # Use the cloned advance and output assignment code for the native build.
+    transform = call_build(DeviceUnaryTransform, input_iter, cloned, op)
+    stream_handle = validate_and_get_stream(cuda_stream)
+
+    transform.compute(input_iter, cloned, h_in.size, op, stream_handle)
+    np.testing.assert_array_equal(d_cloned.copy_to_host(stream=cuda_stream), h_in[::-1])
+    np.testing.assert_array_equal(d_original.copy_to_host(stream=cuda_stream), initial)
+
+    transform.compute(input_iter, original, h_in.size, op, stream_handle)
+    np.testing.assert_array_equal(
+        d_original.copy_to_host(stream=cuda_stream), h_in[::-1]
+    )
 
 
 @pytest.mark.parametrize(

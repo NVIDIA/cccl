@@ -12,6 +12,9 @@
 // the assert does not trigger
 
 #include <cuda/mdspan>
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

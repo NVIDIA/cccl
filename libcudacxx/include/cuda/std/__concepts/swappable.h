@@ -56,8 +56,9 @@ void swap(_Tp&, _Tp&) = delete;
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp, class _Up>
 concept __unqualified_swappable_with =
-  (__class_or_enum<remove_cvref_t<_Tp>> || __class_or_enum<remove_cvref_t<_Up>>)
-  && requires(_Tp&& __t, _Up&& __u) { swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); };
+  (__class_or_enum<remove_cvref_t<_Tp>> || __class_or_enum<remove_cvref_t<_Up>>) && requires(_Tp&& __t, _Up&& __u) {
+    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); // NOLINT(cccl-avoid-adl)
+  };
 
 template <class _Tp>
 concept __exchangeable =
@@ -68,6 +69,7 @@ concept __exchangeable =
 template <class _Tp, class _Up>
 _CCCL_CONCEPT_FRAGMENT(
   __unqualified_swappable_with_,
+  // NOLINTNEXTLINE(cccl-avoid-adl)
   requires(_Tp&& __t, _Up&& __u)((swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)))));
 
 template <class _Tp, class _Up>
@@ -108,9 +110,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp, class _Up)
   _CCCL_REQUIRES(__unqualified_swappable_with<_Tp, _Up>)
   _CCCL_API constexpr void _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t, _Up&& __u) noexcept(
-    noexcept(swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u))))
+    noexcept(swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)))) // NOLINT(cccl-avoid-adl)
   {
-    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u));
+    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); // NOLINT(cccl-avoid-adl)
   }
 
   // 2.2   Otherwise, if `E1` and `E2` are lvalues of array types with equal extent and...

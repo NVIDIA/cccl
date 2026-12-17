@@ -11,12 +11,12 @@
 // constexpr void value() &&;
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/expected>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "MoveOnly.h"
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_FUNC constexpr bool test()

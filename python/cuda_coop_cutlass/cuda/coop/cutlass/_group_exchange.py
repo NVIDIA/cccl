@@ -200,7 +200,7 @@ def exchange(
         when the kernel is compiled: pass a payload of one item. A tensor
         in global or shared memory is rejected when the kernel is compiled,
         so read it with :func:`~cuda.coop.cutlass.load` first. An item has
-        one of the ten element types listed under
+        one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`.
     mode : str, optional
         A Python string. The default is ``"striped_to_blocked"``. A block

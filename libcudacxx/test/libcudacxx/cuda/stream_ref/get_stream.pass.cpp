@@ -13,6 +13,7 @@
 // UNSUPPORTED: nvrtc
 
 #include <cuda/__functional/call_or.h>
+#include <cuda/std/cassert>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
 #include <cuda/stream>

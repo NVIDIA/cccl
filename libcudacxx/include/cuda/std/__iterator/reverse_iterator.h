@@ -64,7 +64,7 @@ inline constexpr bool __noexcept_rev_iter_iter_swap = false;
 template <class _Iter, class _Iter2>
 inline constexpr bool __noexcept_rev_iter_iter_swap<_Iter, _Iter2, enable_if_t<indirectly_swappable<_Iter, _Iter2>>> =
   is_nothrow_copy_constructible_v<_Iter> && is_nothrow_copy_constructible_v<_Iter2>
-  && noexcept(::cuda::std::ranges::iter_swap(--declval<_Iter&>(), --declval<_Iter2&>()));
+  && noexcept(::cuda::std::ranges::iter_swap(--::cuda::std::declval<_Iter&>(), --::cuda::std::declval<_Iter2&>()));
 
 // MSVC has issues with `is_nothrow_convertible_v` sometimes, so do the noexcept expression
 template <class _Iter, class _Iter2, class = void>
@@ -95,12 +95,15 @@ public:
   using iterator_type = _Iter;
 
   using iterator_category =
-    _If<__has_random_access_traversal<_Iter>, random_access_iterator_tag, __iterator_traits_category_or_concept_t<_Iter>>;
-  using pointer          = typename iterator_traits<_Iter>::pointer;
-  using iterator_concept = _If<random_access_iterator<_Iter>, random_access_iterator_tag, bidirectional_iterator_tag>;
-  using value_type       = iter_value_t<_Iter>;
-  using difference_type  = iter_difference_t<_Iter>;
-  using reference        = iter_reference_t<_Iter>;
+    conditional_t<__has_random_access_traversal<_Iter>,
+                  random_access_iterator_tag,
+                  __iterator_traits_category_or_concept_t<_Iter>>;
+  using pointer = typename iterator_traits<_Iter>::pointer;
+  using iterator_concept =
+    conditional_t<random_access_iterator<_Iter>, random_access_iterator_tag, bidirectional_iterator_tag>;
+  using value_type      = iter_value_t<_Iter>;
+  using difference_type = iter_difference_t<_Iter>;
+  using reference       = iter_reference_t<_Iter>;
 
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _It2 = _Iter)

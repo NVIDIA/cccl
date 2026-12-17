@@ -16,7 +16,6 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 

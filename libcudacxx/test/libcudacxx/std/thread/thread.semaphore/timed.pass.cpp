@@ -14,8 +14,11 @@
 
 // <cuda/std/semaphore>
 
+#include <cuda/std/cassert>
 #include <cuda/std/chrono>
 #include <cuda/std/semaphore>
+
+#include <nv/target>
 
 #include "concurrent_agents.h"
 #include "cuda_space_selector.h"

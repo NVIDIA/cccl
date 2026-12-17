@@ -10,8 +10,12 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/atomic>
 #include <cuda/barrier>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include <cooperative_groups.h>
 

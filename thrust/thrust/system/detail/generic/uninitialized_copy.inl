@@ -56,7 +56,7 @@ struct uninitialized_copy_functor
   {
     const InputType& in = ::cuda::std::get<0>(t);
     OutputType& out     = ::cuda::std::get<1>(t);
-    ::new (static_cast<void*>(&out)) OutputType(in);
+    ::new (static_cast<void*>(::cuda::std::addressof(out))) OutputType(in);
   } // end operator()()
 }; // end uninitialized_copy_functor
 
