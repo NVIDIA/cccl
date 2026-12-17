@@ -112,10 +112,10 @@
     - round(x)  : Round to nearest integer - dedicated fp32mp2 optimization
     - rint(x)   : Round to nearest, ties to even - exact on the limb pair
     - nearbyint(x): Round to nearest, ties to even (no FE exception) - exact on the limb pair
-    - lrint(x)  : Round to long int - dedicated fp32mp2 (exact, over rint)
-    - lround(x) : Round to long int (away from zero) - dedicated fp32mp2 (exact, over round)
-    - llrint(x) : Round to long long int - dedicated fp32mp2 (exact, over rint)
-    - llround(x): Round to long long int (away from zero) - dedicated fp32mp2 (exact, over round)
+    - lrint(x)  : Round to long int - exact on the limb pair (over rint)
+    - lround(x) : Round to long int (away from zero) - exact on the limb pair (over round)
+    - llrint(x) : Round to long long int - exact on the limb pair (over rint)
+    - llround(x): Round to long long int (away from zero) - exact on the limb pair (over round)
 
     Floating-Point Manipulation:
     - fabs(x)   : Absolute value - dedicated fp32mp2 optimization (operates on (hi, lo) directly)
@@ -578,8 +578,9 @@
     - Delegate to standard double-precision system functions
     - Intended as API stubs; they do not provide full multi-precision accuracy yet
 
-    fdim, remquo, lrint, lround, llrint, llround for fp32mp2:
-      Exact on the limb pair, no FP64.  fdim compares the pairs
+    fdim, remquo for fp32mp2,
+    lrint, lround, llrint, llround for fp32mp2 and fp64mp2:
+      Exact on the limb pair, no FP64 for fp32mp2.  fdim compares the pairs
       lexicographically and takes the accurate difference (+0 when
       x <= y, NaN propagated, +inf when the difference overflows).
       remquo's remainder is remainder's, bit for bit at every level
@@ -590,13 +591,15 @@
       agree on each platform.  The four integer roundings convert the
       exact rint / round of the pair limb by limb; NaN, infinities and
       |x| >= 2^63 go to the platform's conversion of the high limb, as
-      the scalar functions do.  The classification predicates,
-      copysign, frexp, modf, ilogb and logb test the float limbs
-      directly instead of widening them to double, and the predicates
-      classify both limbs and combine the answers by logic alone (no
-      arithmetic): a loose pair out of a low-accuracy operation can
-      carry an infinity or a NaN in lo alone, or be (+inf, -inf), which
-      is a NaN.  isnan: a NaN limb or two infinities of opposite sign;
+      the scalar functions do.  Where long is narrower than long long
+      (Windows), lrint and lround of a value outside long go to the
+      platform's lrint and lround of the pair rounded to a double.  The
+      classification predicates, copysign, frexp, modf, ilogb and logb
+      test the float limbs directly instead of widening them to double,
+      and the predicates classify both limbs and combine the answers by
+      logic alone (no arithmetic): a loose pair out of a low-accuracy
+      operation can carry an infinity or a NaN in lo alone, or be
+      (+inf, -inf), which is a NaN.  isnan: a NaN limb or two infinities of opposite sign;
       isinf: no NaN limb and one infinite limb or two of the same sign;
       isfinite: both limbs finite; signbit: hi's sign when the limbs
       agree or lo is zero (-0 is kept), else the sign of the larger
@@ -658,8 +661,6 @@
  * leak into headers/translation units that include this file. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
 #  undef _CCCL_FPMP_MATH_FALLBACK_2A
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 #  undef _CCCL_FPMP_MATH_ONLY_FP32_FP64
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A
@@ -667,8 +668,6 @@
 #  undef _CCCL_FPMP_MATH_DISPATCH_3A
 #  undef _CCCL_FPMP_MATH_DISPATCH_4A
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETINT
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETLL
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETL
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_2OUT
 #  undef _CCCL_FPMP_MATH_DISPATCH_INT_FP
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A_QUO

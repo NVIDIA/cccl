@@ -710,8 +710,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
  * of the include block in fpmp_math.h. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
 #  undef _CCCL_FPMP_MATH_FALLBACK_2A
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 
 // Uses explicit fpmp2 construction/conversion to avoid NVCC name resolution issues.
 #  define _CCCL_FPMP_MATH_FALLBACK_1A(name)                                              \
@@ -741,20 +739,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
       *__res_lo = __result.lo();                                                                                       \
     }
 
-#  define _CCCL_FPMP_MATH_FALLBACK_1A_RETLL(name)                                                              \
-    _CCCL_FPMP_CORE_API long long int __internal_fpmp2_##name(const float __x_hi, const float __x_lo) noexcept \
-    {                                                                                                          \
-      using __mp2_t = fpmp2<float>;                                                                            \
-      return ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)));                                             \
-    }
-
-#  define _CCCL_FPMP_MATH_FALLBACK_1A_RETL(name)                                                          \
-    _CCCL_FPMP_CORE_API long int __internal_fpmp2_##name(const float __x_hi, const float __x_lo) noexcept \
-    {                                                                                                     \
-      using __mp2_t = fpmp2<float>;                                                                       \
-      return ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)));                                        \
-    }
-
 /*
  * ============================================================================
  * Per-type dispatch for the math implementations
@@ -782,8 +766,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
 #  undef _CCCL_FPMP_MATH_DISPATCH_3A
 #  undef _CCCL_FPMP_MATH_DISPATCH_4A
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETINT
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETLL
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETL
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_2OUT
 #  undef _CCCL_FPMP_MATH_DISPATCH_INT_FP
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A_QUO
@@ -899,36 +881,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
 #  define _CCCL_FPMP_MATH_DISPATCH_1A_RETINT(name)                                                   \
     template <typename _FpType>                                                                      \
     _CCCL_FPMP_CORE_API int __fpmp2_##name(const _FpType __x_hi, const _FpType __x_lo) noexcept      \
-    {                                                                                                \
-      if constexpr (__fpmp2_is_supported_fp_v<_FpType>)                                              \
-      {                                                                                              \
-        return ::cuda::__internal_fpmp2_##name(__x_hi, __x_lo);                                      \
-      }                                                                                              \
-      else                                                                                           \
-      {                                                                                              \
-        static_assert(::cuda::std::__always_false_v<_FpType>, _CCCL_FPMP_MATH_ONLY_FP32_FP64(name)); \
-        return 0;                                                                                    \
-      }                                                                                              \
-    }
-
-#  define _CCCL_FPMP_MATH_DISPATCH_1A_RETLL(name)                                                         \
-    template <typename _FpType>                                                                           \
-    _CCCL_FPMP_CORE_API long long int __fpmp2_##name(const _FpType __x_hi, const _FpType __x_lo) noexcept \
-    {                                                                                                     \
-      if constexpr (__fpmp2_is_supported_fp_v<_FpType>)                                                   \
-      {                                                                                                   \
-        return ::cuda::__internal_fpmp2_##name(__x_hi, __x_lo);                                           \
-      }                                                                                                   \
-      else                                                                                                \
-      {                                                                                                   \
-        static_assert(::cuda::std::__always_false_v<_FpType>, _CCCL_FPMP_MATH_ONLY_FP32_FP64(name));      \
-        return 0;                                                                                         \
-      }                                                                                                   \
-    }
-
-#  define _CCCL_FPMP_MATH_DISPATCH_1A_RETL(name)                                                     \
-    template <typename _FpType>                                                                      \
-    _CCCL_FPMP_CORE_API long int __fpmp2_##name(const _FpType __x_hi, const _FpType __x_lo) noexcept \
     {                                                                                                \
       if constexpr (__fpmp2_is_supported_fp_v<_FpType>)                                              \
       {                                                                                              \

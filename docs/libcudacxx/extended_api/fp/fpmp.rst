@@ -657,8 +657,8 @@ hardware where FP64 is rationed:
   which starts at the lowest set bit of either one: in ``fmod(2^100 + 2^-120, 2^100)`` the
   dividend's tail puts that bit at ``2^-120``, where the divisor spans 221 bits and the call is
   past the limit; the other levels compute on the pair rounded to 53 significant bits, as a
-  ``double`` would. The ``fp64mp2`` ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``
-  are ``double`` fallbacks on the pair rounded to ``double``, not exact on the pair)
+  ``double`` would. The ``fp64mp2`` ``remquo`` is a ``double`` fallback on the pair rounded to
+  ``double``, not exact on the pair)
 - **Probability** — ``normcdf``, ``normcdfinv``, and ``icdf`` for ``fp32mp2`` only, which turns a 32- or 64-bit
   uniform integer into a Gaussian variate. Taking an integer rather than a pair, it is the one
   function here that ADL cannot find, so it has to be written ``cuda::icdf(bits)``, and its
@@ -669,12 +669,20 @@ hardware where FP64 is rationed:
 
 In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
 ``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
-classification predicates — are written directly on the two float limbs, with no FP64 anywhere:
+classification predicates — are written directly on the two float limbs, with no FP64 arithmetic:
 an exact operation is exact however it is written, and the limb pair is the cheapest place to
-write it. The remaining names are present with the same signatures, but implemented generically
-rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
-``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
-for the transcendentals among them that means evaluation through the backend covered in the next
+write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an infinity and a value
+outside the integer type to the ``double`` function of the platform, so that the argument keeps
+the value the platform reports for it; where ``long`` has 32 bits, ``lrint`` and ``lround`` round
+the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``, ``lrint`` and ``llrint``
+round to the nearest integer with ties to even, and do not follow a rounding direction that a host
+program sets with ``fesetround``. Like the rest of the pair arithmetic, they are exact only where
+the limb arithmetic rounds to nearest, which device code always does; see
+:ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>`.
+The remaining names are present with the same signatures, but implemented generically rather than
+through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``, ``j1``,
+``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``; for
+the transcendentals among them that means evaluation through the backend covered in the next
 section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
@@ -749,10 +757,16 @@ operation rounded once, and ``lo()`` is the rounding error of that operation.
      - 3
      - ``fl(x * y + s) - s`` exact: the sum within a factor of two of ``s``
 
-``fl`` is the rounding of the limb format, and *exact* means that ``hi() + lo()`` is the
-mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` assume nothing of their
-operands. The other three save operations by assuming something of theirs, and return a wrong
-``lo()`` where the assumption does not hold.
+``fl`` is the rounding of the limb format to nearest, ties to even, and *exact* means that
+``hi() + lo()`` is the mathematical result, with nothing lost. ``two_sum`` and ``two_prod``
+assume nothing of their operands. The other three save operations by assuming something of
+theirs, and return a wrong ``lo()`` where the assumption does not hold.
+
+The sums are exact only when the limb arithmetic rounds to nearest. Device code always does, and
+so does the host unless the program sets another rounding direction with ``fesetround``. Under
+such a direction ``two_sum``, ``fast_two_sum`` and ``two_sum_scaled`` return a wrong ``lo()`` for
+some operands, and the pair arithmetic built on them can return wrong results. ``two_prod`` stays
+exact.
 
 ``fast_two_sum`` takes half the operations of ``two_sum`` when the operand with the larger
 exponent is known and comes first. ``|a| >= |b|`` is enough but more than is needed: equal
@@ -849,8 +863,7 @@ cube roots and trigonometric functions listed in the table: the kernels of ``fp3
 ``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube exactly),
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
-backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
-pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
+backend, except ``remquo``, which rounds the pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
 default, whether one is active is decided per compilation pass:
 
 .. list-table::
@@ -864,8 +877,8 @@ default, whether one is active is decided per compilation pass:
 
    * - Exact operations and predicates
      - exact
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
+     - exact; ``binary64`` for ``remquo``
+     - exact; ``binary64`` for ``remquo``
 
    * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
      - float-float; ``double`` for the four norms in ``fp32mp2_high``
