@@ -4,9 +4,9 @@
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <cuda/iterator>
+#include <cuda/iterator> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

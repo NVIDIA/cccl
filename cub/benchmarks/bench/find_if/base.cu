@@ -4,7 +4,6 @@
 #include <cub/device/device_find.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/find.h>
 
 #include <cuda/__functional/equal_to_value.h>
 #include <cuda/__runtime/api_wrapper.h>

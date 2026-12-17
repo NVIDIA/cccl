@@ -15,9 +15,9 @@
 #include <cuda/std/mdspan>
 
 #include <cstddef>
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <catch2_test_launch_helper.h>

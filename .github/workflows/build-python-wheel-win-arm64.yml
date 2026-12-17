@@ -1,0 +1,99 @@
+name: Build and Test Windows ARM64 Python Wheels
+
+on:
+  workflow_call:
+    inputs:
+      gpu-runner:
+        description: Label of a Windows ARM64 runner with an NVIDIA GPU and CUDA driver
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CUDA_VERSION: '13.5.0'
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build-wheel:
+    name: Build and smoke-test (Python ${{ matrix.python-version }})
+    runs-on: windows-11-arm
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: &python-matrix
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up native Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          architecture: arm64
+
+      - name: Set up CUDA Toolkit ${{ env.CUDA_VERSION }}
+        run: ./ci/windows/install_cuda_win_arm64.ps1 -CudaVersion $env:CUDA_VERSION
+
+      - name: Build and repair the wheel
+        run: ./ci/windows/build_cuda_cccl_wheel_win_arm64.ps1
+
+      - name: Smoke-test the installed wheel
+        run: ./ci/windows/test_cuda_cccl_wheel_win_arm64.ps1
+
+      - name: Upload the smoke-tested wheel
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: cuda-cccl-windows-arm64-py${{ matrix.python-version }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  test-wheel:
+    # Callers opt into GPU tests for default-branch nightly CI or a vetted PR.
+    if: >-
+      ${{
+        inputs.gpu-runner != '' &&
+        !github.event.repository.fork &&
+        contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) &&
+        github.ref_type == 'branch' &&
+        (
+          (github.event_name == 'push' && startsWith(github.ref_name, 'pull-request/')) ||
+          ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+            github.ref_name == github.event.repository.default_branch)
+        )
+      }}
+    name: Test on GPU (Python ${{ matrix.python-version }})
+    needs: build-wheel
+    runs-on: ${{ inputs.gpu-runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: *python-matrix
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up CUDA Toolkit ${{ env.CUDA_VERSION }}
+        run: ./ci/windows/install_cuda_win_arm64.ps1 -CudaVersion $env:CUDA_VERSION
+
+      - name: Download the matching wheel
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: cuda-cccl-windows-arm64-py${{ matrix.python-version }}
+          path: wheelhouse
+
+      - name: Test the installed wheel on GPU
+        env:
+          PY_VERSION: ${{ matrix.python-version }}
+        run: ./ci/windows/test_cuda_cccl_wheel_win_arm64.ps1 -Gpu -PyVersion $env:PY_VERSION

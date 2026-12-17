@@ -43,11 +43,7 @@ __device__ void test_common_properties(const Hierarchy&, Group& group)
     group);
   using ArrivalToken = typename Group::arrival_token;
 
-  // Test that the group can be queried for it's hierarchy.
-  {
-    decltype(auto) hierarchy = cuda::std::as_const(group).hierarchy();
-    static_assert(cuda::std::is_same_v<decltype(hierarchy), const Hierarchy&>);
-  }
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::as_const(group).hierarchy()), Hierarchy>);
 
   // Test that the group exposes properties.
   static_assert(Group::is_always_contiguous());
