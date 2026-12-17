@@ -15,7 +15,12 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/cstring>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/utility>
+
+#if _CCCL_CUDACC_BELOW(13, 4)
+#  include <nv/target>
+#endif // _CCCL_CUDACC_BELOW(13, 4)
 
 #include "test_macros.h"
 
@@ -1132,9 +1137,10 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<36>()
   }};
 }
 
-template <class T, int Base>
-TEST_FUNC constexpr void test_to_chars(const TestItem& item)
+template <class T>
+TEST_FUNC constexpr void test_to_chars(const TestItem& item, int base)
 {
+  using errc                            = decltype(cuda::std::to_chars_result::ec);
   constexpr cuda::std::size_t buff_size = 150;
 
   static_assert(cuda::std::is_same_v<
@@ -1146,7 +1152,7 @@ TEST_FUNC constexpr void test_to_chars(const TestItem& item)
   char* buff_start = buff + 1;
 
   const auto value    = static_cast<T>(item.val);
-  const char* ref_str = (cuda::std::is_signed_v<T>) ? item.str_signed : item.str_unsigned;
+  const char* ref_str = cuda::std::is_signed_v<T> ? item.str_signed : item.str_unsigned;
   const auto ref_len  = cuda::std::strlen(ref_str);
 
   // ptxas below 13.4 + int16_t gives invalid result for -32768. See nvbug 5537408.
@@ -1167,8 +1173,8 @@ TEST_FUNC constexpr void test_to_chars(const TestItem& item)
 
   // Check valid buffer size
   {
-    const auto result = cuda::std::to_chars(buff_start, buff_start + buff_size, value, Base);
-    assert(result.ec == cuda::std::errc{});
+    const auto result = cuda::std::to_chars(buff_start, buff_start + buff_size, value, base);
+    assert(result.ec == errc{});
     assert(result.ptr == buff_start + ref_len);
 
     // Compare with reference string
@@ -1180,28 +1186,34 @@ TEST_FUNC constexpr void test_to_chars(const TestItem& item)
 
   // Check too small buffer
   {
-    const auto result = cuda::std::to_chars(buff_start, buff_start + ref_len - 1, value, Base);
-    assert(result.ec == cuda::std::errc::value_too_large);
+    const auto result = cuda::std::to_chars(buff_start, buff_start + ref_len - 1, value, base);
+    assert(result.ec == errc::value_too_large);
     assert(result.ptr == buff_start + ref_len - 1);
   }
 
   // Check zero buffer
   {
-    const auto result = cuda::std::to_chars(buff_start, buff_start, value, Base);
-    assert(result.ec == cuda::std::errc::value_too_large);
+    const auto result = cuda::std::to_chars(buff_start, buff_start, value, base);
+    assert(result.ec == errc::value_too_large);
     assert(result.ptr == buff_start);
   }
 }
 
-template <int Base>
-TEST_FUNC constexpr bool test_base()
+template <int... Is>
+TEST_FUNC constexpr auto get_all_test_items(cuda::std::integer_sequence<int, Is...>)
 {
-  constexpr auto items = get_test_items<Base>();
+  return cuda::std::array{get_test_items<first_base + Is>()...};
+}
 
-  for (const auto& item : items)
+TEST_GLOBAL_VARIABLE constexpr auto test_items =
+  get_all_test_items(cuda::std::make_integer_sequence<int, last_base - first_base + 1>{});
+
+TEST_FUNC constexpr bool test_base(int base)
+{
+  for (const auto& item : test_items[base - first_base])
   {
-    test_to_chars<cuda::std::int16_t, Base>(item);
-    test_to_chars<cuda::std::uint16_t, Base>(item);
+    test_to_chars<cuda::std::int16_t>(item, base);
+    test_to_chars<cuda::std::uint16_t>(item, base);
   }
 
   return true;
@@ -1212,13 +1224,19 @@ struct TestBaseInvoker
   template <int Base>
   TEST_FUNC constexpr void operator()(cuda::std::integral_constant<int, Base>) const
   {
-    test_base<Base>();
-    static_assert(test_base<Base>());
+    static_assert(test_base(Base));
   }
 };
 
 TEST_FUNC constexpr void test()
 {
+  // Use one runtime loop to avoid generating a separate device code path per base.
+  for (int base = first_base; base <= last_base; ++base)
+  {
+    test_base(base);
+  }
+
+  // Evaluate each base separately to stay within the compiler's constexpr step limit.
   cuda::static_for<int, first_base, last_base + 1>(TestBaseInvoker{});
 }
 
