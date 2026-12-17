@@ -262,16 +262,41 @@ _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL auto load_store_type()
   }
 }
 
+// Iterators that are contiguous or can be unwrapped to a pointer are loaded from their underlying memory in vectors.
+// The loaded elements are then read through the original iterator, rebound onto the loaded registers. Unwrapping and
+// rebinding are no-ops for pointers.
+template <typename It>
+inline constexpr bool is_contiguous_or_can_unwrap =
+  THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It> || ::cuda::__iter_can_unwrap<It>;
+
+template <typename It>
+using contiguous_or_unwrapped_value_t = ::cuda::std::
+  conditional_t<is_contiguous_or_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
+
+template <typename It, typename T>
+[[nodiscard]] _CCCL_DEVICE_API auto rebind_to_ptr([[maybe_unused]] It it, T* ptr)
+{
+  if constexpr (::cuda::__iter_can_unwrap<It>)
+  {
+    ::cuda::__rebind_iterator_adaptor(it, ptr);
+    return it;
+  }
+  else
+  {
+    return static_cast<const T*>(ptr);
+  }
+}
+
 template <int ThreadsPerBlock, int VecSize, int LoadStoreCount, typename It, typename Input>
 _CCCL_DEVICE_API void vectorized_load_tile(It in, Input& input)
 {
-  using value_t = it_value_t<It>;
-  if constexpr (THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>)
+  using value_t = contiguous_or_unwrapped_value_t<It>;
+  if constexpr (is_contiguous_or_can_unwrap<It>)
   {
     // TODO(bgruber): we could add a max_load_store_size to the policy to avoid huge load types and huge alignment
     // requirements
     using load_t   = decltype(_CUB::detail::transform::load_store_type<sizeof(value_t) * VecSize>());
-    auto in_vec    = reinterpret_cast<const load_t*>(in) + threadIdx.x;
+    auto in_vec    = reinterpret_cast<const load_t*>(::cuda::__unwrap_iterator_adaptor(in)) + threadIdx.x;
     auto input_vec = reinterpret_cast<load_t*>(input.data());
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < LoadStoreCount; ++i)
@@ -316,7 +341,8 @@ struct vectorized_tile
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      output[i] = f(inputs[i]...);
+      output[i] =
+        f(THRUST_NS_QUALIFIER::raw_reference_cast(_CUB::detail::transform::rebind_to_ptr(ins, inputs.data())[i])...);
     }
   }
 };
@@ -385,8 +411,8 @@ _CCCL_DEVICE_API void transform_kernel_vectorized(
       f,
       output,
       ins...,
-      ::cuda::__uninitialized<it_value_t<RandomAccessIteratorsIn>[ItemsPerThread],
-                              sizeof(it_value_t<RandomAccessIteratorsIn>) * VecSize>{}...);
+      ::cuda::__uninitialized<contiguous_or_unwrapped_value_t<RandomAccessIteratorsIn>[ItemsPerThread],
+                              sizeof(contiguous_or_unwrapped_value_t<RandomAccessIteratorsIn>) * VecSize>{}...);
 
   // write output
   if constexpr (can_vectorize_store)
@@ -595,8 +621,9 @@ _CCCL_DEVICE_API auto copy_and_return_smem_dst_fallback(
   const unsigned bytes_to_copy = unsigned{sizeof(T)} * valid_items;
   _CUB::detail::transform::memcpy_async_maybe_unaligned<ThreadsPerBlock>(dst, src, bytes_to_copy, head_padding);
 
-  // add ldgsts_size_and_align to account for this tile's head padding
-  smem_offset += ldgsts_size_and_align + (int{sizeof(T)} * tile_size);
+  // add ldgsts_size_and_align to account for this tile's head padding, which only exists for types with a smaller
+  // alignment
+  smem_offset += (alignof(T) < ldgsts_size_and_align ? ldgsts_size_and_align : 0) + (int{sizeof(T)} * tile_size);
 
   return reinterpret_cast<T*>(dst);
 }
@@ -719,6 +746,12 @@ _CCCL_DEVICE_API void transform_kernel_ldgsts(
                       aligned_ptrs, smem_offset, offset, smem, valid_items)
                   : _CUB::detail::transform::copy_and_return_smem_dst_fallback<ThreadsPerBlock>(
                       aligned_ptrs, smem_offset, offset, smem, valid_items, tile_size))...};
+
+  // the staged tiles must fit into the dynamic shared memory that the dispatch requested
+  _CCCL_ASSERT(
+    static_cast<int>(smem_offset) <= _CUB::detail::transform::memcpy_async_dyn_smem_for_tile_size<sizeof...(Its)>(
+      ::cuda::std::array<iterator_info, sizeof...(Its)>{_CUB::detail::make_iterator_info<Its>()...}, tile_size),
+    "The staged tiles exceed the requested dynamic shared memory");
 
   asm volatile("cp.async.wait_group %0;" : : "n"(0)); // same as: __pipeline_wait_prior(0);
   __syncthreads();
@@ -961,16 +994,15 @@ struct ublkcp_rebind_to_smem_op
   }
 };
 
-// Returns what to read the elements at ptr through: the original iterator rebuilt in place over them (e.g. a
-// transform_iterator), or ptr itself for contiguous iterators. Taking the aligned pointer by value gives us the copy of
-// the iterator to rebuild, and keeps the SASS for contiguous iterators on Hopper.
-template <typename AlignedPtr, typename T>
-[[nodiscard]] _CCCL_DEVICE_API auto rebind_to_ptr([[maybe_unused]] AlignedPtr aligned_ptr, T* ptr)
+// Like rebind_to_ptr for an iterator, but rebuilds the original iterator stored in an aligned pointer. Taking the
+// aligned pointer by value keeps the SASS for contiguous iterators on Hopper.
+template <typename It, bool Unwrappable, typename T>
+[[nodiscard]] _CCCL_DEVICE_API auto
+rebind_to_ptr([[maybe_unused]] aligned_unwrapped_ptr<It, Unwrappable> aligned_ptr, T* ptr)
 {
-  if constexpr (AlignedPtr::unwrappable)
+  if constexpr (Unwrappable)
   {
-    ::cuda::__rebind_iterator_adaptor(aligned_ptr.original, ptr);
-    return aligned_ptr.original;
+    return _CUB::detail::transform::rebind_to_ptr(aligned_ptr.original, ptr);
   }
   else
   {
@@ -997,7 +1029,8 @@ struct vector_element_transform_op
   template <typename... InVecs>
   _CCCL_DEVICE_API auto operator()(InVecs&... in_vec) const
   {
-    return f(in_vec[k]...);
+    // a rebound iterator may still produce Thrust's proxy references, which we unwrap like the prefetch kernel does
+    return f(THRUST_NS_QUALIFIER::raw_reference_cast(in_vec[k])...);
   }
 };
 

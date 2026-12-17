@@ -33,4 +33,4 @@ using value_types = nvbench::type_list<
 
 using op_t = ::cuda::minimum<>;
 #define PARTIAL_REDUCE() 1
-#include "base.cuh"
+#include "base.cuh" // IWYU pragma: keep
