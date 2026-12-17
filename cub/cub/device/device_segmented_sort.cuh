@@ -31,14 +31,34 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_segmented_sort.cuh>
+#include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 CUB_NAMESPACE_BEGIN
+
+namespace detail::segmented_sort
+{
+// DeviceSegmentedSort has two backends. A sort of pairs uses the legacy backend (dispatch_segmented_sort.cuh), because
+// the LRB backend (dispatch_segmented_sort_lrb.cuh) has no values. This is true when a keys-only sort uses the LRB
+// backend:
+// - The key is wider than one byte. With 1-byte keys, LRB is slower than the legacy backend for several segment
+//   lengths, so these keys stay on the legacy backend until LRB is tuned for them.
+// - The tuning environment has no SegmentedSortPolicy. Only the legacy backend can honor such a policy.
+template <typename KeyT, typename TuningEnvT>
+inline constexpr bool uses_lrb_backend =
+  sizeof(KeyT) > 1
+  && ::cuda::std::is_same_v<
+    policy_selector_from_tuning_env_t<TuningEnvT, SegmentedSortPolicy, policy_selector_from_types<KeyT, NullType>>,
+    policy_selector_from_types<KeyT, NullType>>;
+} // namespace detail::segmented_sort
 
 //! @rst
 //! DeviceSegmentedSort provides device-wide, parallel operations for
@@ -120,7 +140,9 @@ CUB_NAMESPACE_BEGIN
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
 //! All algorithms in DeviceSegmentedSort can be tuned by passing a custom :ref:`policy selector <cub-policy-selectors>`
-//! that returns a :cpp:struct:`cub::SegmentedSortPolicy`, as shown in the example below:
+//! that returns a :cpp:struct:`cub::SegmentedSortPolicy`, as shown in the example below. Without a custom policy, a
+//! keys-only sort can use an implementation that this policy does not describe. With a custom policy, each sort uses
+//! the implementation that the policy tunes.
 //!
 //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_sort_keys_env_api.cu
 //!    :language: c++
@@ -185,12 +207,8 @@ private:
       policy_selector_t{});
   }
 
-  template <SortOrder Order,
-            typename KeyT,
-            typename BeginOffsetIteratorT,
-            typename EndOffsetIteratorT,
-            typename TuningEnvT = ::cuda::std::execution::env<>>
-  CUB_RUNTIME_FUNCTION static cudaError_t sort_keys(
+  template <SortOrder Order, typename KeyT, typename BeginOffsetIteratorT, typename EndOffsetIteratorT, typename TuningEnvT>
+  CUB_RUNTIME_FUNCTION static cudaError_t sort_keys_legacy(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     DoubleBuffer<KeyT>& d_keys,
@@ -199,8 +217,8 @@ private:
     BeginOffsetIteratorT d_begin_offsets,
     EndOffsetIteratorT d_end_offsets,
     cudaStream_t stream,
-    bool is_overwrite_okay = true,
-    TuningEnvT tuning_env  = {})
+    bool is_overwrite_okay,
+    TuningEnvT tuning_env)
   {
     DoubleBuffer<NullType> d_values;
     return select_tuning_and_dispatch<Order>(
@@ -215,6 +233,87 @@ private:
       is_overwrite_okay,
       stream,
       tuning_env);
+  }
+
+  // The types of the call select the backend, so a call instantiates the kernels of one backend only. The exception is
+  // a build with CUDA dynamic parallelism: the LRB dispatch runs only on the host, so a call from the device uses the
+  // legacy backend, and such a build has the kernels of both backends.
+  template <SortOrder Order,
+            typename KeyT,
+            typename BeginOffsetIteratorT,
+            typename EndOffsetIteratorT,
+            typename TuningEnvT = ::cuda::std::execution::env<>>
+  CUB_RUNTIME_FUNCTION static cudaError_t sort_keys(
+    void* d_temp_storage,
+    size_t& temp_storage_bytes,
+    DoubleBuffer<KeyT>& d_keys,
+    ::cuda::std::int64_t num_items,
+    ::cuda::std::int64_t num_segments,
+    BeginOffsetIteratorT d_begin_offsets,
+    EndOffsetIteratorT d_end_offsets,
+    cudaStream_t stream,
+    bool is_overwrite_okay                 = true,
+    [[maybe_unused]] TuningEnvT tuning_env = {})
+  {
+    if constexpr (detail::segmented_sort::uses_lrb_backend<KeyT, TuningEnvT>)
+    {
+#ifdef CUB_RDC_ENABLED
+      NV_IF_ELSE_TARGET(
+        NV_IS_HOST,
+        (detail::segmented_sort_lrb::partition_result lrb_views;
+         return _CUB::detail::segmented_sort_lrb::dispatch<Order>(
+           d_temp_storage,
+           temp_storage_bytes,
+           d_begin_offsets,
+           d_end_offsets,
+           num_segments,
+           num_items,
+           d_keys,
+           is_overwrite_okay,
+           lrb_views,
+           stream);),
+        (_CUB::detail::segmented_sort_lrb::reference_kernels<Order, KeyT, BeginOffsetIteratorT, EndOffsetIteratorT>();
+         return sort_keys_legacy<Order>(
+           d_temp_storage,
+           temp_storage_bytes,
+           d_keys,
+           num_items,
+           num_segments,
+           d_begin_offsets,
+           d_end_offsets,
+           stream,
+           is_overwrite_okay,
+           tuning_env);))
+#else // ^^^ CUB_RDC_ENABLED ^^^ / vvv !CUB_RDC_ENABLED vvv
+      // This function has no device version, so it calls the host-only dispatch directly.
+      detail::segmented_sort_lrb::partition_result lrb_views;
+      return _CUB::detail::segmented_sort_lrb::dispatch<Order>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_begin_offsets,
+        d_end_offsets,
+        num_segments,
+        num_items,
+        d_keys,
+        is_overwrite_okay,
+        lrb_views,
+        stream);
+#endif // !CUB_RDC_ENABLED
+    }
+    else
+    {
+      return sort_keys_legacy<Order>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys,
+        num_items,
+        num_segments,
+        d_begin_offsets,
+        d_end_offsets,
+        stream,
+        is_overwrite_okay,
+        tuning_env);
+    }
   }
 
   template <SortOrder Order,

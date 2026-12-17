@@ -3,14 +3,13 @@
 #pragma once
 
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/choose_offset.cuh>
 #include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/detail/segmented_sort_lrb.cuh>
 #include <cub/device/device_segmented_sort.cuh>
-#include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh>
+#include <cub/device/dispatch/dispatch_segmented_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
-#include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 #include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
 
@@ -48,11 +47,13 @@
 #include <c2h/utility.h>
 #include <c2h/vector_generators.h>
 
-// Tests select a backend; public dispatch remains unchanged.
+// Tests select what sorts. `existing` is the public API: it sorts keys wider than one byte with the LRB backend on the
+// host, and it sorts 1-byte keys, pairs and each device launch with the legacy backend. `legacy` calls the legacy
+// backend directly for a keys-only host launch, so that this backend keeps its coverage for each key type.
 enum class test_algorithm
 {
   existing,
-  lrb
+  legacy
 };
 inline constexpr bool test_host_launch = TEST_LAUNCH == 0;
 
@@ -1181,9 +1182,9 @@ public:
   }
 };
 
-// Run the internal backend through the shared temporary-storage test launcher.
+// Run the legacy backend directly through the shared temporary-storage test launcher.
 template <cub::SortOrder Order>
-struct lrb_sort_launcher_t
+struct legacy_sort_launcher_t
 {
   int* selector{};
 
@@ -1199,14 +1200,16 @@ struct lrb_sort_launcher_t
     EndIterator ends) const
   {
     using key_type = unwrap_value_t<KeyT>;
-    cub::detail::segmented_sort_lrb::partition_result result;
+    using offset_t =
+      cub::detail::choose_signed_offset_t<cub::detail::common_iterator_value_t<BeginIterator, EndIterator>>;
     cub::DoubleBuffer<key_type> keys(reinterpret_cast<key_type*>(input), reinterpret_cast<key_type*>(output));
+    cub::DoubleBuffer<cub::NullType> values;
     if (selector)
     {
       keys.selector = *selector;
     }
-    const auto error = cub::detail::segmented_sort_lrb::dispatch<Order>(
-      storage, bytes, begins, ends, segments, num_items, keys, selector != nullptr, result);
+    const auto error = cub::detail::segmented_sort::dispatch<Order, offset_t>(
+      storage, bytes, keys, values, num_items, segments, begins, ends, selector != nullptr, cudaStream_t{});
     if (selector && error == cudaSuccess)
     {
       *selector = keys.selector;
@@ -1236,23 +1239,23 @@ void call_cub_segmented_sort_api(
   [[maybe_unused]] int* keys_selector   = nullptr,
   [[maybe_unused]] int* values_selector = nullptr)
 {
-  constexpr bool test_lrb = Algorithm == test_algorithm::lrb;
+  constexpr bool test_legacy = Algorithm == test_algorithm::legacy;
   C2H_TIME_SCOPE("cub::DeviceSegmentedSort");
   CAPTURE(descending, double_buffer, stable_sort, num_items, num_segments);
 
-  if constexpr (test_lrb)
+  if constexpr (test_legacy)
   {
     if constexpr (!test_host_launch)
     {
-      SKIP("The internal LRB backend currently supports only host launches.");
+      SKIP("A device launch of the public API already sorts with the legacy backend.");
     }
     else if constexpr (!cuda::std::is_same_v<ValueT, cub::NullType>)
     {
-      SKIP("The internal LRB backend sorts keys without associated values.");
+      SKIP("The public API already sorts pairs with the legacy backend.");
     }
     else
     {
-      INFO("Backend: internal LRB segmented sort; existing input generation and validation.");
+      INFO("Backend: legacy segmented sort, called directly; existing input generation and validation.");
       const auto run = [&](auto launcher) {
         launch(launcher,
                input_keys,
@@ -1264,11 +1267,11 @@ void call_cub_segmented_sort_api(
       };
       if (descending)
       {
-        run(lrb_sort_launcher_t<cub::SortOrder::Descending>{double_buffer ? keys_selector : nullptr});
+        run(legacy_sort_launcher_t<cub::SortOrder::Descending>{double_buffer ? keys_selector : nullptr});
       }
       else
       {
-        run(lrb_sort_launcher_t<cub::SortOrder::Ascending>{double_buffer ? keys_selector : nullptr});
+        run(legacy_sort_launcher_t<cub::SortOrder::Ascending>{double_buffer ? keys_selector : nullptr});
       }
     }
   }
@@ -1330,7 +1333,7 @@ inline constexpr bool stable   = true;
 template <typename KeyT, typename ValueT = cub::NullType, test_algorithm Algorithm = test_algorithm::existing>
 void test_segments_derived(const c2h::device_vector<int>& d_offsets_vec)
 {
-  constexpr bool test_lrb = Algorithm == test_algorithm::lrb;
+  constexpr bool test_legacy = Algorithm == test_algorithm::legacy;
   C2H_TIME_SECTION_INIT();
   constexpr bool sort_pairs = !::cuda::std::is_same_v<ValueT, cub::NullType>;
 
@@ -1401,8 +1404,9 @@ void test_segments_derived(const c2h::device_vector<int>& d_offsets_vec)
     &keys_selector,
     &values_selector);
 
-  // Unsupported LRB configurations skip in the API helper; omit their unreachable validation.
-  if constexpr (!test_lrb || (test_host_launch && cuda::std::is_same_v<ValueT, cub::NullType>) )
+  // The direct legacy cases that the public API already covers skip in the API helper; omit their unreachable
+  // validation.
+  if constexpr (!test_legacy || (test_host_launch && cuda::std::is_same_v<ValueT, cub::NullType>) )
   {
     auto& keys   = (keys_selector || !sort_buffers) ? keys_output : keys_input;
     auto& values = (values_selector || !sort_buffers) ? values_output : values_input;

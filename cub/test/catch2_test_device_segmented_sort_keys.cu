@@ -6,9 +6,14 @@
 #include <cub/block/block_load.cuh> // IWYU pragma: keep
 #include <cub/block/block_radix_rank.cuh> // IWYU pragma: keep
 #include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
+#include <cub/detail/double_buffer.cuh> // IWYU pragma: keep
 #include <cub/detail/launcher/cuda_runtime.cuh> // IWYU pragma: keep
+#include <cub/detail/null_type.cuh> // IWYU pragma: keep
+#include <cub/detail/segmented_sort_lrb.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_sort.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/dispatch_segmented_sort.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/dispatch_segmented_sort_lrb.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh> // IWYU pragma: keep
 #include <cub/thread/thread_load.cuh> // IWYU pragma: keep
@@ -23,6 +28,7 @@
 #include <cuda/devices> // IWYU pragma: keep
 #include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator> // IWYU pragma: keep
+#include <cuda/std/execution> // IWYU pragma: keep
 #include <cuda/std/limits> // IWYU pragma: keep
 #include <cuda/std/type_traits> // IWYU pragma: keep
 
@@ -48,8 +54,9 @@
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedSort::StableSortKeys, stable_sort_keys);
 
-// Register both backends in each executable so an unsupported LRB case can skip independently.
-using test_algorithms = c2h::enum_type_list<test_algorithm, test_algorithm::existing, test_algorithm::lrb>;
+// Register the public API and the legacy backend in each executable, so a legacy case that the public API already
+// covers can skip independently.
+using test_algorithms = c2h::enum_type_list<test_algorithm, test_algorithm::existing, test_algorithm::legacy>;
 
 #if TEST_TYPES == 0
 using key_types = c2h::type_list<bool, std::uint8_t>;
@@ -74,7 +81,7 @@ using key_types =
 CUB_TEST("DeviceSegmentedSortKeys: No segments", "[keys][segmented][sort][device]", CUB_SMALL, test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<0, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   // Type doesn't affect the escape logic, so it should be fine
   // to test only one set of types here.
@@ -111,7 +118,7 @@ CUB_TEST("DeviceSegmentedSortKeys: No segments", "[keys][segmented][sort][device
 CUB_TEST("DeviceSegmentedSortKeys: Empty segments", "[keys][segmented][sort][device]", CUB_SMALL, test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<0, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   // Type doesn't affect the escape logic, so it should be fine
   // to test only one set of types here.
@@ -158,7 +165,7 @@ CUB_TEST("DeviceSegmentedSortKeys: Same size segments, derived keys",
          test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   using KeyT = c2h::get<0, TestType>;
 
@@ -182,7 +189,7 @@ CUB_TEST("DeviceSegmentedSortKeys: Randomly sized segments, derived keys",
          test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   using KeyT = c2h::get<0, TestType>;
 
@@ -207,7 +214,7 @@ CUB_TEST("DeviceSegmentedSortKeys: Randomly sized segments, random keys",
          test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   using KeyT = c2h::get<0, TestType>;
 
@@ -228,7 +235,7 @@ CUB_TEST("DeviceSegmentedSortKeys: Edge case segments, random keys",
          test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   using KeyT = c2h::get<0, TestType>;
   test_edge_case_segments_random<KeyT, cub::NullType, selected_algorithm>(C2H_SEED(4));
@@ -241,7 +248,7 @@ CUB_TEST("DeviceSegmentedSortKeys: Unspecified segments, random keys",
          test_algorithms)
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
   using KeyT = c2h::get<0, TestType>;
   test_unspecified_segments_random<KeyT, cub::NullType, selected_algorithm>(C2H_SEED(4));
@@ -257,11 +264,11 @@ CUB_TEST("DeviceSegmentedSortKeys: very large number of segments",
 try
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
-  if constexpr (selected_algorithm == test_algorithm::lrb && !test_host_launch)
+  if constexpr (selected_algorithm == test_algorithm::legacy && !test_host_launch)
   {
-    SKIP("The internal LRB backend currently supports only host launches.");
+    SKIP("A device launch of the public API already sorts with the legacy backend.");
   }
   else
   {
@@ -289,9 +296,9 @@ try
       cuda::counting_iterator(std::size_t{0}),
       segment_iterator_t{num_empty_segments, num_segments, segment_size, num_items});
 
-    if constexpr (selected_algorithm == test_algorithm::lrb)
+    if constexpr (selected_algorithm == test_algorithm::legacy)
     {
-      launch(lrb_sort_launcher_t<cub::SortOrder::Ascending>{},
+      launch(legacy_sort_launcher_t<cub::SortOrder::Ascending>{},
              thrust::raw_pointer_cast(in_keys.data()),
              thrust::raw_pointer_cast(out_keys.data()),
              static_cast<cuda::std::int64_t>(num_items),
@@ -327,11 +334,11 @@ CUB_TEST("DeviceSegmentedSort::SortKeys: very large segments",
 try
 {
   constexpr auto selected_algorithm = c2h::get<1, TestType>::value;
-  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "existing CUB" : "internal LRB"));
+  INFO("Algorithm: " << (selected_algorithm == test_algorithm::existing ? "public API" : "legacy backend"));
 
-  if constexpr (selected_algorithm == test_algorithm::lrb && !test_host_launch)
+  if constexpr (selected_algorithm == test_algorithm::legacy && !test_host_launch)
   {
-    SKIP("The internal LRB backend currently supports only host launches.");
+    SKIP("A device launch of the public API already sorts with the legacy backend.");
   }
   else
   {
@@ -357,9 +364,9 @@ try
     short_key_verification_helper<key_t> verification_helper{};
     verification_helper.prepare_verification_data(in_keys);
 
-    if constexpr (selected_algorithm == test_algorithm::lrb)
+    if constexpr (selected_algorithm == test_algorithm::legacy)
     {
-      launch(lrb_sort_launcher_t<cub::SortOrder::Ascending>{},
+      launch(legacy_sort_launcher_t<cub::SortOrder::Ascending>{},
              thrust::raw_pointer_cast(in_keys.data()),
              thrust::raw_pointer_cast(out_keys.data()),
              static_cast<cuda::std::int64_t>(num_items),
@@ -385,6 +392,137 @@ try
 catch (...)
 {
   c2h::skip_if_allocation_failure();
+}
+
+// Restates the default policy with another selector type. DeviceSegmentedSort treats it as a custom policy.
+template <typename KeyT>
+struct restated_default_tuning
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability cc) const -> cub::SegmentedSortPolicy
+  {
+    return cub::detail::segmented_sort::policy_selector_from_types<KeyT, cub::NullType>{}(cc);
+  }
+};
+
+// The types of a keys-only call select the backend: LRB for keys wider than one byte without a custom policy, the
+// legacy backend for 1-byte keys and with a custom policy. Above the partitioning threshold the two backends reserve
+// different partition storage, so the temporary storage query of a host call shows which backend the call selected.
+CUB_TEST("DeviceSegmentedSort selects the backend from the types of the call",
+         "[keys][segmented][sort][device]",
+         CUB_SMALL)
+{
+  using key_t = std::uint32_t;
+  STATIC_REQUIRE(cub::detail::segmented_sort::uses_lrb_backend<key_t, cuda::std::execution::env<>>);
+  // 1-byte keys stay on the legacy backend.
+  STATIC_REQUIRE_FALSE(cub::detail::segmented_sort::uses_lrb_backend<std::uint8_t, cuda::std::execution::env<>>);
+  STATIC_REQUIRE_FALSE(cub::detail::segmented_sort::uses_lrb_backend<bool, cuda::std::execution::env<>>);
+
+  constexpr std::int64_t num_items    = 1 << 20;
+  constexpr std::int64_t num_segments = 1 << 12;
+  // A query does not read the keys or the offsets.
+  key_t* const keys  = nullptr;
+  int* const offsets = nullptr;
+
+  std::size_t legacy_bytes = 0;
+  cub::DoubleBuffer<key_t> key_buffers(keys, keys);
+  cub::DoubleBuffer<cub::NullType> value_buffers;
+  REQUIRE(
+    cudaSuccess
+    == cub::detail::segmented_sort::dispatch<cub::SortOrder::Ascending, cub::detail::choose_signed_offset_t<int>>(
+      nullptr,
+      legacy_bytes,
+      key_buffers,
+      value_buffers,
+      num_items,
+      num_segments,
+      offsets,
+      offsets,
+      false,
+      cudaStream_t{}));
+
+  std::size_t default_bytes = 0;
+  REQUIRE(cudaSuccess
+          == cub::DeviceSegmentedSort::SortKeys(
+            nullptr, default_bytes, keys, keys, num_items, num_segments, offsets, offsets));
+  REQUIRE(default_bytes != legacy_bytes);
+#  if TEST_LAUNCH == 0
+  // Only a build without CUDA dynamic parallelism can call the host-only LRB dispatch outside the public API.
+  std::size_t lrb_bytes = 0;
+  cub::detail::segmented_sort_lrb::partition_result lrb_views;
+  REQUIRE(cudaSuccess
+          == cub::detail::segmented_sort_lrb::dispatch<cub::SortOrder::Ascending>(
+            nullptr, lrb_bytes, offsets, offsets, num_segments, num_items, keys, keys, lrb_views));
+  REQUIRE(default_bytes == lrb_bytes);
+#  endif // TEST_LAUNCH == 0
+
+  std::size_t tuned_bytes = 0;
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceSegmentedSort::SortKeys(
+      nullptr,
+      tuned_bytes,
+      keys,
+      keys,
+      num_items,
+      num_segments,
+      offsets,
+      offsets,
+      cuda::execution::tune(restated_default_tuning<key_t>{})));
+  REQUIRE(tuned_bytes == legacy_bytes);
+}
+
+// A host call of the public API sorts keys with the LRB backend in each launch variant of this file. The variant with
+// the device launcher builds with CUDA dynamic parallelism. There the LRB dispatch is only in the host branch of the
+// API, and the device pass must still instantiate each LRB kernel. The input reaches each of them: 100 segments are
+// not partitioned, and 2000 segments have lengths for each GroupMerge kernel and for the radix overflow.
+CUB_TEST("DeviceSegmentedSort sorts keys in a host call",
+         "[keys][segmented][sort][device]",
+         CUB_SMALL,
+         c2h::enum_type_list<cub::SortOrder, cub::SortOrder::Ascending, cub::SortOrder::Descending>)
+{
+  using key_t                 = std::uint32_t;
+  constexpr bool is_ascending = c2h::get<0, TestType>::value == cub::SortOrder::Ascending;
+  const int num_segments      = GENERATE(100, 2000);
+
+  c2h::host_vector<int> offsets{0};
+  for (int segment = 0; segment < num_segments; ++segment)
+  {
+    const int length = segment % 97 == 0 ? 40000 : segment % 31 == 0 ? 9000 : segment % 7 == 0 ? 700 : segment % 41;
+    offsets.push_back(offsets.back() + length);
+  }
+  const int num_items = offsets.back();
+  c2h::device_vector<key_t> keys_in(num_items, thrust::no_init);
+  c2h::gen(C2H_SEED(1), keys_in);
+  c2h::device_vector<key_t> keys_out(num_items, thrust::no_init);
+  const c2h::device_vector<int> d_offsets = offsets;
+  const int* const begins                 = thrust::raw_pointer_cast(d_offsets.data());
+
+  const cudaError_t status =
+    is_ascending
+      ? cub::DeviceSegmentedSort::SortKeys(
+          thrust::raw_pointer_cast(keys_in.data()),
+          thrust::raw_pointer_cast(keys_out.data()),
+          num_items,
+          num_segments,
+          begins,
+          begins + 1)
+      : cub::DeviceSegmentedSort::SortKeysDescending(
+          thrust::raw_pointer_cast(keys_in.data()),
+          thrust::raw_pointer_cast(keys_out.data()),
+          num_items,
+          num_segments,
+          begins,
+          begins + 1);
+  REQUIRE(status == cudaSuccess);
+
+  c2h::host_vector<key_t> expected(keys_in);
+  for (int segment = 0; segment < num_segments; ++segment)
+  {
+    std::sort(expected.begin() + offsets[segment], expected.begin() + offsets[segment + 1], [](key_t lhs, key_t rhs) {
+      return is_ascending ? lhs < rhs : lhs > rhs;
+    });
+  }
+  REQUIRE((c2h::host_vector<key_t>(keys_out) == expected));
 }
 
 #endif // TEST_TYPES == 0

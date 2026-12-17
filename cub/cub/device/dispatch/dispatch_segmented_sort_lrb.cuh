@@ -19,6 +19,7 @@
 #include <cub/agent/agent_segmented_sort_group_merge.cuh>
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_double_buffer.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -722,6 +723,71 @@ _CCCL_HOST_API cudaError_t dispatch(
       result,
       stream,
       launcher_factory);
+}
+
+// dispatch runs only on the host. A caller that the compiler also builds for the device (DeviceSegmentedSort in a build
+// with CUDA dynamic parallelism) can call dispatch only from its host branch. The device pass does not compile that
+// branch, and a kernel that only the host branch names gets no device code: its launch then fails at run time.
+// The device branch of such a caller calls reference_kernels, which takes the address of each kernel that dispatch can
+// launch. Keep this list in step with the launches of dispatch.
+template <SortOrder Order, typename Key, typename BeginIterator, typename EndIterator, typename PolicySelector>
+struct kernel_references
+{
+  template <typename PolicyGetter>
+  CUB_RUNTIME_FUNCTION cudaError_t operator()(PolicyGetter) const
+  {
+    using kernels_t _CCCL_NODEBUG            = group_merge_sort_kernels_t<Key, PolicySelector>;
+    using capacities_t _CCCL_NODEBUG         = typename kernels_t::template capacities_t<PolicyGetter>;
+    using partition_selector_t _CCCL_NODEBUG = partition_subpolicy_selector<PolicySelector>;
+    using radix_selector_t _CCCL_NODEBUG     = segmented_sort::policy_selector_from_types<Key, NullType>;
+    using radix_offset_t _CCCL_NODEBUG = choose_signed_offset_t<common_iterator_value_t<BeginIterator, EndIterator>>;
+    static_assert(kernels_t::size == 3, "kernel_references must list each sorting kernel");
+    const void* const kernels[] = {
+      reinterpret_cast<const void*>(tiny_walk_kernel<capacities_t, Order, BeginIterator, EndIterator, Key>),
+      reinterpret_cast<const void*>(segment_prefix_kernel<capacities_t>),
+      reinterpret_cast<const void*>(
+        compact_scatter_kernel<capacities_t, BeginIterator, EndIterator, partition_selector_t>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<0>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<1>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        sort_kernel<typename kernels_t::template kernel_t<2>, Order, Key, BeginIterator, EndIterator>),
+      reinterpret_cast<const void*>(
+        segmented_sort::DeviceSegmentedSortKernelLarge<
+          Order,
+          radix_selector_t,
+          Key,
+          NullType,
+          BeginIterator,
+          EndIterator,
+          radix_offset_t>),
+      reinterpret_cast<const void*>(
+        segmented_sort::DeviceSegmentedSortFallbackKernel<
+          Order,
+          radix_selector_t,
+          Key,
+          NullType,
+          BeginIterator,
+          EndIterator,
+          radix_offset_t>)};
+    (void) kernels;
+    return cudaSuccess;
+  }
+};
+
+template <SortOrder Order,
+          typename Key,
+          typename BeginIterator,
+          typename EndIterator,
+          typename PolicySelector = policy_selector<Key>>
+CUB_RUNTIME_FUNCTION void reference_kernels()
+{
+  // The compute capability only selects which instantiation runs. The compiler instantiates all of them.
+  (void) _CUB::detail::dispatch_compute_cap(
+    PolicySelector{},
+    ::cuda::__target_compute_capabilities()[0],
+    kernel_references<Order, Key, BeginIterator, EndIterator, PolicySelector>{});
 }
 } // namespace detail::segmented_sort_lrb
 
