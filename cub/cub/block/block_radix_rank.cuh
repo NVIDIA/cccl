@@ -179,6 +179,7 @@ struct warp_in_block_matcher_t<Bits, 0, PartialWarpId>
 //! .. code-block:: c++
 //!
 //!    #include <cub/block/block_radix_rank.cuh>
+//!    #include <cub/block/radix_rank_sort_operations.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
