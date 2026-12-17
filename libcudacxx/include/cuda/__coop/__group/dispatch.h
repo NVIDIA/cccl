@@ -56,13 +56,13 @@ _CCCL_DEVICE_NODISCARD _CCCL_DEVICE_API auto __make_dispatch_view(const _Group& 
   const auto& __mapping = __group.__mapping_result();
   return __dispatch_view_t<_Group, _SpecializedMappingResult>{
     __private_tag{},
-    __group,
     _SpecializedMappingResult{
       __mapping.group_count(),
       __mapping.group_rank(),
       __mapping.unit_count(),
       __mapping.unit_rank(),
-      __mapping.lane_mask()}};
+      __mapping.lane_mask()},
+    __group.__synchronizer_instance()};
 }
 
 // Number distinct unit counts in order of first appearance so equal-sized groups dispatch to the same callback.
