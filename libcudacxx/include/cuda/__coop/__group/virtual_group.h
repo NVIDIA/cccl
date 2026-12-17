@@ -151,8 +151,7 @@ public:
   _CCCL_TEMPLATE(class _Parent, class _Mapping)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_ParentGroup, __viewed_group_t<_Parent>>
                    _CCCL_AND ::cuda::std::is_same_v<_MappingResult, __group_mapping_result_t<_Unit, _Parent, _Mapping>>)
-  _CCCL_DEVICE_API explicit virtual_group(
-    const _Unit& __unit, const _Parent& __parent _CCCL_LIFETIMEBOUND, _Mapping&& __mapping)
+  _CCCL_DEVICE_API explicit virtual_group(const _Unit& __unit, const _Parent& __parent, _Mapping&& __mapping)
       : __mapping_result_{
           ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
       , __synchronizer_instance_{__parent.__synchronizer_instance()}

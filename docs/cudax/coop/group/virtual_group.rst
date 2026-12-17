@@ -18,9 +18,7 @@
     template <group Parent, typename Mapping>
       requires cuda::std::same_as</*viewed-group*/<Parent>, ParentGroup>
         && cuda::std::same_as</*mapping-result-of*/<Unit, Parent, Mapping>, MappingResult>
-    __device__ explicit virtual_group(const Unit& unit,
-                                      const Parent& parent_group [[lifetimebound]],
-                                      Mapping&& mapping);
+    __device__ explicit virtual_group(const Unit& unit, const Parent& parent_group, Mapping&& mapping);
 
     virtual_group(const virtual_group&) = delete;
 
