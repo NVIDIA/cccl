@@ -18,10 +18,6 @@
 #include <cuda/std/utility>
 #include <cuda/utility>
 
-#if _CCCL_CUDACC_BELOW(13, 4)
-#  include <nv/target>
-#endif // _CCCL_CUDACC_BELOW(13, 4)
-
 #include "test_macros.h"
 
 constexpr int first_base = 2;
