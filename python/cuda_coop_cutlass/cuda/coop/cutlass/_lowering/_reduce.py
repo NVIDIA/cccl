@@ -37,10 +37,14 @@ from cuda.coop.cutlass._planning import (
 from cuda.coop.cutlass._planning.block import BlockReduceAlgorithm
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cutlass.base_dsl.typing import Int32, Uint32
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
-from .._compiler._types import ALL_PROVIDER_TYPES, TYPE_SPECIFICATIONS
+from .._compiler._types import (
+    ALL_PROVIDER_TYPES,
+    FLOAT_VALUE_TYPES,
+    TYPE_SPECIFICATIONS,
+    provider_ffi,
+)
 from .._device_operator import DeviceOperator
 from .._group_reduce import _classify_valid_items
 from .._operators import (
@@ -395,7 +399,7 @@ def _render_cub_reduce(request: _CubReduceRequest) -> list[str]:
     if request.operation.operation is ReduceOperation.REDUCE:
         expression = operator_expression(request.op)
         if (
-            type_specification.token in {"f32", "f64"}
+            request.value_type in FLOAT_VALUE_TYPES
             and request.op in ("min", "max")
             and request.operation.valid_items.kind is not BindingKind.OMITTED
         ):
@@ -640,7 +644,7 @@ def provider_reduce(
             scratch_types, scratch_args = _scratch_arguments(
                 request, temp_storage
             )
-            result = ffi(
+            result = provider_ffi(
                 name=request.symbol_name,
                 params_types=[
                     *([value_type] * len(values)),

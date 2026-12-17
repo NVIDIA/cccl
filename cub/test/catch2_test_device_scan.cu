@@ -15,7 +15,7 @@
 #include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
-#include "catch2_test_device_scan.cuh"
+#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -38,7 +38,12 @@ using custom_t =
                      c2h::lexicographical_greater_comparable_t>;
 
 #if TEST_TYPES == 0
-using full_type_list = c2h::type_list<type_pair<std::uint8_t, std::int32_t>, type_pair<std::int8_t>>;
+// outputs wider than the 2 byte inputs check that the lookahead scan sign or zero extends the items it loads as words
+using full_type_list =
+  c2h::type_list<type_pair<std::uint8_t, std::int32_t>,
+                 type_pair<std::int16_t, std::int32_t>,
+                 type_pair<std::uint16_t, std::uint32_t>,
+                 type_pair<std::int8_t>>;
 #elif TEST_TYPES == 1
 using full_type_list = c2h::type_list<type_pair<std::int32_t>, type_pair<std::uint64_t>>;
 #elif TEST_TYPES == 2

@@ -28,30 +28,30 @@ struct constant_range
   int values[N]{};
 
   constant_range() = delete;
-  TEST_FUNC constexpr explicit constant_range(int first)
+  TEST_HOST_DEVICE_FUNC constexpr explicit constant_range(int first)
   {
     for (int i = 0; i < N; ++i)
     {
       values[i] = first + i;
     }
   }
-  TEST_FUNC constexpr int* begin()
+  TEST_HOST_DEVICE_FUNC constexpr int* begin()
   {
     return values;
   }
-  TEST_FUNC constexpr const int* begin() const
+  TEST_HOST_DEVICE_FUNC constexpr const int* begin() const
   {
     return values;
   }
-  TEST_FUNC constexpr int* end()
+  TEST_HOST_DEVICE_FUNC constexpr int* end()
   {
     return values + N;
   }
-  TEST_FUNC constexpr const int* end() const
+  TEST_HOST_DEVICE_FUNC constexpr const int* end() const
   {
     return values + N;
   }
-  TEST_FUNC constexpr cuda::std::size_t size() const
+  TEST_HOST_DEVICE_FUNC constexpr cuda::std::size_t size() const
   {
     return N;
   }
@@ -62,7 +62,7 @@ struct misleading_tuple : constant_range<3>
 
 struct static_member_range : constant_range<4>
 {
-  TEST_FUNC static constexpr cuda::std::size_t size()
+  TEST_HOST_DEVICE_FUNC static constexpr cuda::std::size_t size()
   {
     return 4;
   }
@@ -72,13 +72,13 @@ struct vector_wrapper
 {
   simd::vec<int, 4> value;
 
-  TEST_FUNC constexpr explicit operator simd::vec<int, 4>() const
+  TEST_HOST_DEVICE_FUNC constexpr explicit operator simd::vec<int, 4>() const
   {
     return value;
   }
 };
 
-TEST_FUNC constexpr void test_participation()
+TEST_HOST_DEVICE_FUNC constexpr void test_participation()
 {
   using Vec = simd::vec<int, 4>;
 
@@ -101,14 +101,14 @@ template <int N>
 struct last_lane
 {
   template <class Index>
-  TEST_FUNC constexpr bool operator()(Index index) const
+  TEST_HOST_DEVICE_FUNC constexpr bool operator()(Index index) const
   {
     return index == N - 1;
   }
 };
 
 template <int N>
-TEST_FUNC constexpr void test_values()
+TEST_HOST_DEVICE_FUNC constexpr void test_values()
 {
   using Vec = simd::vec<int, N>;
   int values[N]{};
@@ -138,7 +138,7 @@ TEST_FUNC constexpr void test_values()
   }
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_participation();
   test_values<1>();

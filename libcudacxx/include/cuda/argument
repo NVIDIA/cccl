@@ -23,6 +23,7 @@
 
 // IWYU pragma: begin_exports
 #include <cuda/__argument/argument.h>
+#include <cuda/__argument/argument_bounds.h>
 // IWYU pragma: end_exports
 
 #endif // _CUDA_ARGUMENT_

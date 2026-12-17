@@ -3,13 +3,13 @@
 
 #include <thrust/detail/config.h>
 
-#include <thrust/complex.h>
-#include <thrust/detail/type_traits.h>
+#include <thrust/complex.h> // IWYU pragma: keep
+#include <thrust/detail/type_traits.h> // IWYU pragma: keep
 #include <thrust/device_ptr.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/counting_iterator.h>
-#include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traits.h> // IWYU pragma: keep
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/type_traits/is_contiguous_iterator.h>
