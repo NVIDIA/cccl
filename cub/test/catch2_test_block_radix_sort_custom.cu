@@ -40,7 +40,7 @@ struct decomposer_t
 
 __global__ void sort_keys()
 {
-  // example-begin keys
+  // example-begin keys-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3>;
 
@@ -78,7 +78,7 @@ __global__ void sort_keys()
        {+2.5, 4}, //
        {+3.7, 5} //
      }};
-  // example-end keys
+  // example-end keys-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);
@@ -137,7 +137,7 @@ __global__ void sort_keys_bits()
 
 __global__ void sort_keys_descending()
 {
-  // example-begin keys-descending
+  // example-begin keys-descending-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3>;
 
@@ -175,7 +175,7 @@ __global__ void sort_keys_descending()
        {+0.0, 3}, //
        {-2.5, 5} //
      }};
-  // example-end keys-descending
+  // example-end keys-descending-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);
@@ -234,7 +234,7 @@ __global__ void sort_keys_descending_bits()
 
 __global__ void sort_pairs()
 {
-  // example-begin pairs
+  // example-begin pairs-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys and values each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3, int>;
 
@@ -280,7 +280,7 @@ __global__ void sort_pairs()
   const int expected_values[2][3] = //
     {{0, 1, 2}, // thread 0 expected values
      {3, 4, 5}}; // thread 1 expected values
-  // example-end pairs
+  // example-end pairs-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_keys[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_keys[threadIdx.x][1]);
@@ -353,7 +353,7 @@ __global__ void sort_pairs_bits()
 
 __global__ void sort_pairs_descending()
 {
-  // example-begin pairs-descending
+  // example-begin pairs-descending-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys and values each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3, int>;
 
@@ -399,7 +399,7 @@ __global__ void sort_pairs_descending()
   const int expected_values[2][3] = //
     {{0, 1, 2}, // thread 0 expected values
      {4, 3, 5}}; // thread 1 expected values
-  // example-end pairs-descending
+  // example-end pairs-descending-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_keys[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_keys[threadIdx.x][1]);
@@ -472,7 +472,7 @@ __global__ void sort_pairs_descending_bits()
 
 __global__ void sort_keys_blocked_to_striped()
 {
-  // example-begin keys-striped
+  // example-begin keys-striped-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3>;
 
@@ -510,7 +510,7 @@ __global__ void sort_keys_blocked_to_striped()
        {+1.1, 3}, //
        {+3.7, 5} //
      }};
-  // example-end keys-striped
+  // example-end keys-striped-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);
@@ -574,7 +574,7 @@ __global__ void sort_keys_blocked_to_striped_bits()
 
 __global__ void sort_pairs_blocked_to_striped()
 {
-  // example-begin pairs-striped
+  // example-begin pairs-striped-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys and values each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3, int>;
 
@@ -621,7 +621,7 @@ __global__ void sort_pairs_blocked_to_striped()
   const int expected_values[2][3] = //
     {{0, 2, 4}, // thread 0 values
      {1, 3, 5}}; // thread 1 values
-  // example-end pairs-striped
+  // example-end pairs-striped-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);
@@ -701,7 +701,7 @@ __global__ void sort_pairs_blocked_to_striped_bits()
 
 __global__ void sort_keys_descending_blocked_to_striped()
 {
-  // example-begin keys-striped-descending
+  // example-begin keys-striped-descending-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3>;
 
@@ -739,7 +739,7 @@ __global__ void sort_keys_descending_blocked_to_striped()
        {-0.0, 4}, //
        {-2.5, 5} //
      }};
-  // example-end keys-striped-descending
+  // example-end keys-striped-descending-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);
@@ -808,7 +808,7 @@ __global__ void sort_keys_descending_blocked_to_striped_bits()
 
 __global__ void sort_pairs_descending_blocked_to_striped()
 {
-  // example-begin pairs-striped-descending
+  // example-begin pairs-striped-descending-basic
   // Specialize `cub::BlockRadixSort` for a 1D block of 2 threads owning 3 keys and values each
   using block_radix_sort_t = cub::BlockRadixSort<custom_t, 2, 3, int>;
 
@@ -855,7 +855,7 @@ __global__ void sort_pairs_descending_blocked_to_striped()
   const int expected_values[2][3] = //
     {{0, 2, 3}, // thread 0 values
      {1, 4, 5}}; // thread 1 values
-  // example-end pairs-striped-descending
+  // example-end pairs-striped-descending-basic
 
   REQUIRE_DEVICE(thread_keys[threadIdx.x][0] == expected_output[threadIdx.x][0]);
   REQUIRE_DEVICE(thread_keys[threadIdx.x][1] == expected_output[threadIdx.x][1]);

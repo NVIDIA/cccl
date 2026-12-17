@@ -35,7 +35,6 @@
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
-#include <cuda/std/__bit/has_single_bit.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__fwd/execution_policy.h>
 #include <cuda/std/cstdint>
@@ -43,11 +42,6 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_EXECUTION
-
-[[nodiscard]] _CCCL_API constexpr bool __has_unique_backend(const __execution_backend __backends) noexcept
-{
-  return ::cuda::std::has_single_bit(static_cast<uint32_t>(__backends));
-}
 
 //! @brief Base class for our execution policies.
 //! It takes an untagged uint32_t because we want to be able to store 3 different enumerations in it.

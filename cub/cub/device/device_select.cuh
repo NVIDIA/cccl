@@ -86,7 +86,7 @@ CUB_NAMESPACE_BEGIN
 //!      :start-after: example-begin select-if-tuning
 //!      :end-before: example-end select-if-tuning
 //!
-//! All *ByKey algorithms in DeviceSelect can be tuned by passing a custom :ref:`policy selector
+//! All \*ByKey algorithms in DeviceSelect can be tuned by passing a custom :ref:`policy selector
 //! <cub-policy-selectors>` that returns a :cpp:struct:`cub::UniqueByKeyPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_select_unique_by_key_api.cu
@@ -1039,8 +1039,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin segmented-select-flaggedif
-  //!     :end-before: example-end segmented-select-flaggedif
+  //!     :start-after: example-begin segmented-select-flaggedif-basic
+  //!     :end-before: example-end segmented-select-flaggedif-basic
   //!
   //! @endrst
   //!
@@ -2323,8 +2323,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin select-unique-inplace
-  //!     :end-before: example-end select-unique-inplace
+  //!     :start-after: example-begin select-unique-inplace-basic
+  //!     :end-before: example-end select-unique-inplace-basic
   //!
   //! @endrst
   //!
@@ -2411,8 +2411,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin select-unique-inplace-eqop-myequalityop
-  //!     :end-before: example-end select-unique-inplace-eqop-myequalityop
+  //!     :start-after: example-begin select-unique-inplace-myequalityop
+  //!     :end-before: example-end select-unique-inplace-myequalityop
   //!
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++

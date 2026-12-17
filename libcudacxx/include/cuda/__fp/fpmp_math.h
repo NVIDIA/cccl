@@ -711,19 +711,29 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * and one with an infinity in the low limb alone, which a low-accuracy operation can leave too,
  * becomes that infinity with a zero low limb; in fp64mp2 a NaN low limb alone likewise becomes
  * a NaN argument.
- * A normalized pair, a zero of either sign and a non-finite high limb pass through unchanged;
- * the other levels keep their operands normalized.
+ * A normalized pair, a zero of either sign and a non-finite high limb pass through unchanged, and
+ * so does a pair of finite limbs that sum to an infinity, whose renormalized low limb would be
+ * NaN: (max, ulp(max)/2) is normalized and finite, and its limbs add up to the first power of two
+ * beyond the range. The other levels keep their operands normalized.
  *
  * fp32mp2 renormalizes a pair with |lo| > 2^-20 |hi|, which lets a few bits of overlap through.
  * fp64mp2 renormalizes every pair that is not normalized, and tests for it on the exponent
  * fields: in a normalized pair that of lo is 53 or more below that of hi, and it is exactly 53
  * below only for |lo| at half an ulp of hi. An FP64 comparison costs as much as an FP64
- * multiplication on a GPU with a reduced FP64 rate.
+ * multiplication on a GPU with a reduced FP64 rate, so fp64mp2 also orders the limbs by their
+ * bits with the sign shifted out.
  *
- * exp, exp2, exp10 and cosh need no such step: they take the size of the argument (cosh also its
- * sign) and the multiple of their reduction from x_hi + x_lo and add the limbs without assuming
- * an order between them. The limbs still have to be in order of magnitude or to overlap:
- * exp2((2^-30, 1)) drops the high limb.
+ * The renormalization adds the limbs with a fast two-sum, the larger limb first, whose
+ * intermediates are finite wherever the sum is. A two-sum that takes the limbs in either order
+ * recovers the first one as the sum minus the second, which for (max, -17.5 ulp(max)) is
+ * max + ulp(max)/2: it rounds to an infinity, and the low limb comes out NaN.
+ *
+ * The argument of exp, exp2 and exp10 takes the same step for another reason. They take the size
+ * of the argument and the multiple of their reduction from x_hi + x_lo, but the reduction
+ * subtracts that multiple from the high limb first, which is exact only where that limb is close
+ * to the value: (2^54, 2 - 2^54) is 2, and its exponential is off by 2^-9 without the step.
+ *
+ * cosh takes the size and the sign of its argument from x_hi + x_lo and takes no such step.
  */
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void
@@ -735,12 +745,21 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
   {
     if constexpr (__fpmp2_is_fp32_v<_FpType>)
     {
+      const _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x.hi());
       const _FpType __abs_lo = ::cuda::__fpmp_internal_fabs(__x.lo());
-      if (__abs_lo > _FpType(0x1p-20f) * ::cuda::__fpmp_internal_fabs(__x.hi()))
+      if (__abs_lo > _FpType(0x1p-20f) * __abs_hi)
       {
         if (__abs_lo <= (::cuda::std::numeric_limits<_FpType>::max)())
         {
-          *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+          const bool __lo_larger = __abs_lo > __abs_hi;
+          _FpType __s_lo;
+          const _FpType __s =
+            ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), &__s_lo);
+          if (::cuda::__fpmp_internal_fabs(__s) <= (::cuda::std::numeric_limits<_FpType>::max)())
+          {
+            *__x_hi = __s;
+            *__x_lo = __s_lo;
+          }
         }
         else
         {
@@ -758,7 +777,15 @@ __fpmp2_math_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
       const int __lo_exp       = static_cast<int>(__lo_bits >> 53);
       if (__lo_bits != 0 && __hi_exp - __lo_exp <= 53 && __hi_exp != 0x7FF && __lo_exp != 0x7FF)
       {
-        *__x_hi = ::cuda::__fpmp_two_sum(__x.hi(), __x.lo(), __x_lo);
+        const bool __lo_larger = __lo_bits > __hi_bits;
+        _FpType __s_lo;
+        const _FpType __s =
+          ::cuda::__fpmp_fast_two_sum(__lo_larger ? __x.lo() : __x.hi(), __lo_larger ? __x.hi() : __x.lo(), &__s_lo);
+        if (((::cuda::std::bit_cast<uint64_t>(__s) << 1) >> 53) != 0x7FF)
+        {
+          *__x_hi = __s;
+          *__x_lo = __s_lo;
+        }
       }
       else if (__lo_exp == 0x7FF && __hi_exp != 0x7FF)
       {
@@ -907,8 +934,9 @@ __fpmp2_cbrt_arg(const fpmp2<_FpType, _TypeAcc>& __x, _FpType* __x_hi, _FpType* 
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
@@ -1258,16 +1286,18 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> tan(const fpmp2
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp2(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp2(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp2(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 
 template <typename _FpType, fpmp2_accuracy _TypeAcc>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE fpmp2<_FpType, _TypeAcc> exp10(const fpmp2<_FpType, _TypeAcc>& __x) noexcept
 {
-  _FpType __res_hi, __res_lo;
-  ::cuda::__fpmp2_exp10(__x.hi(), __x.lo(), &__res_hi, &__res_lo);
+  _FpType __x_hi, __x_lo, __res_hi, __res_lo;
+  ::cuda::__fpmp2_math_arg(__x, &__x_hi, &__x_lo);
+  ::cuda::__fpmp2_exp10(__x_hi, __x_lo, &__res_hi, &__res_lo);
   return fpmp2<_FpType, _TypeAcc>(__res_hi, __res_lo);
 }
 

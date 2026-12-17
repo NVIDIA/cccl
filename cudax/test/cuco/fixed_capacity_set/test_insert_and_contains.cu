@@ -164,36 +164,6 @@ C2H_TEST("fixed_capacity_set operations on another stream", "[container][stream]
 }
 
 #if TEST_KEY_TYPE == 0
-struct hashed_key
-{
-  cuda::std::uint32_t hash;
-  cuda::std::int32_t value;
-};
-
-struct stored_hash
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(hashed_key key) const noexcept
-  {
-    return key.hash;
-  }
-};
-
-struct distinct_keys
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API bool operator()(hashed_key, hashed_key) const noexcept
-  {
-    return false;
-  }
-};
-
-struct make_hashed_key
-{
-  [[nodiscard]] _CCCL_HOST_DEVICE_API hashed_key operator()(cuda::std::int32_t value) const noexcept
-  {
-    return {static_cast<cuda::std::uint32_t>(cuda::hash<cuda::std::int32_t>{}(value)), value};
-  }
-};
-
 C2H_TEST("fixed_capacity_set custom key atomic storage regression", "[container][atomic]")
 {
   // cuCollections regression for spark-rapids#12586 / cudf#18587: a key storing its

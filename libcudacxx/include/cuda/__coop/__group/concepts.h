@@ -133,7 +133,10 @@ _CCCL_CONCEPT __group_mapping_result = _CCCL_REQUIRES_EXPR((_Tp), const _Tp& __v
   _Same_as(bool) _Tp::has_uniform_static_unit_count(),
   (::cuda::std::bool_constant<_Tp::has_uniform_static_unit_count()>::value),
   _Same_as(::cuda::std::size_t) _Tp::static_unit_count(::cuda::std::size_t{}),
-  (::cuda::std::integral_constant<::cuda::std::size_t, _Tp::static_unit_count(::cuda::std::size_t{0})>::value),
+  // Dispatch can instantiate a nested mapping with no groups in an unreachable zero-size case.
+  (::cuda::std::integral_constant<
+    ::cuda::std::size_t,
+    _Tp::static_group_count() == 0 ? 0 : _Tp::static_unit_count(::cuda::std::size_t{0})>::value),
   _Same_as(::cuda::std::uint32_t) __v.unit_count(),
   _Same_as(::cuda::std::uint32_t) __v.unit_rank(),
   _Same_as(::cuda::device::lane_mask) __v.lane_mask(),

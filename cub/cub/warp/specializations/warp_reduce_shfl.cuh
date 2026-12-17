@@ -37,6 +37,7 @@
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__bit/countr.h>
 #include <cuda/std/__cccl/cuda_capabilities.h>
+#include <cuda/std/__floating_point/comparable_int.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -224,7 +225,7 @@ struct WarpReduceShfl
           const auto op    = _CUB::detail::generalize_operator(reduction_op);
           const auto value = _CUB::detail::floating_point_min_max_conversion(input, op);
           const auto peer  = _CUB::ShuffleDown<shuffle_threads>(value, offset, last_lane, member_mask);
-          return _CUB::detail::comparable_int_to_floating_point<Tp>(op(peer, value));)
+          return ::cuda::std::__fp_from_comparable_int<Tp>(op(peer, value));)
       }
       const auto peer = _CUB::ShuffleDown<shuffle_threads>(input, offset, last_lane, member_mask);
       return reduction_op(peer, input);
