@@ -181,8 +181,8 @@ template <typename T, int Width>
 void check_random_values_sums()
 {
   // Keep the sum of up to 64 items in range, including for uint8_t and __half
-  const T lower = static_cast<T>(cuda::std::numeric_limits<T>::is_signed ? -100 : 0);
-  const T upper = static_cast<T>(sizeof(T) == 1 ? 3 : 100);
+  const T lower = static_cast<T>(cuda::std::numeric_limits<T>::is_signed ? -100.0f : 0.0f);
+  const T upper = static_cast<T>(sizeof(T) == 1 ? 3.0f : 100.0f);
   c2h::device_vector<T> inputs(2 * block_threads);
   c2h::gen(C2H_SEED(10), inputs, lower, upper);
   check_results<T, Width>(random_values_sum_cases<T>{thrust::raw_pointer_cast(inputs.data())});

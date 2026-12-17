@@ -347,7 +347,7 @@ struct WarpReduceShfl
         }
       }
       // All logical lanes being valid does not fill the shuffle width for a non-power-of-two group.
-      constexpr bool full_shuffle = is_power_of_two && AllValidLanes;
+      constexpr bool full_shuffle = is_power_of_two && AllValidLanes && ::cuda::is_trivially_copyable_v<T>;
       constexpr bool use_xor      = full_shuffle && Broadcast && ::cuda::is_commutative_v<ReductionOp, T>;
       if constexpr (full_shuffle)
       {
