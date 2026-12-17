@@ -318,6 +318,7 @@ ignore_regexes:
   - 'ci/matx/'
   - 'ci/pytorch/'
   - 'ci/rapids/'
+  - 'ci/sglang/'
   - '^ci/util/pre-commit/'
   - 'ci/vllm/'
   - 'docs/(?!python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$)'

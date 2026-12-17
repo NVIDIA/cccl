@@ -132,10 +132,8 @@
 //     silently and convert through the same two-limb path as the cast.
 //
 // Default is 0, because the macro changes overload resolution: double becomes implicitly
-// convertible to fp32mp2, which can make a call ambiguous that resolved before, and
-// `x = d`, which compiles without the macro through fp64mp2, is rejected. It has no
-// effect under CCCL_FPMP_EXPLICIT_CASTS=0,
-// where every conversion is implicit already.
+// convertible to fp32mp2, which can make a call ambiguous that resolved before. It has
+// no effect under CCCL_FPMP_EXPLICIT_CASTS=0, where every conversion is implicit already.
 #ifndef CCCL_FPMP_IMPLICIT_CONSTANTS
 #  define CCCL_FPMP_IMPLICIT_CONSTANTS 0
 #endif

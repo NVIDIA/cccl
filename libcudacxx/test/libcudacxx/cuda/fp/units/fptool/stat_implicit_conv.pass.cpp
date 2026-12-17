@@ -99,6 +99,9 @@ static_assert(!::cuda::std::is_convertible_v<double, cuda::fp32mp2_stat>,
               "double -> fp32mp2_stat must be explicit: an implicit path would narrow it to float");
 static_assert(!::cuda::std::is_convertible_v<long long, cuda::fp32mp2_stat>);
 static_assert(!::cuda::std::is_convertible_v<unsigned long long, cuda::fp32mp2_stat>);
+// Assignment follows: no implicit path either.
+static_assert(!::cuda::std::is_assignable_v<cuda::fp32mp2_stat&, double>);
+static_assert(!::cuda::std::is_assignable_v<cuda::fp32mp2_stat&, long long>);
 #endif // CCCL_FPMP_EXPLICIT_CASTS == 1
 static_assert(::cuda::std::is_constructible_v<cuda::fp32mp2_stat, double>);
 static_assert(::cuda::std::is_constructible_v<cuda::fp32mp2_stat, long long>);
@@ -143,19 +146,20 @@ TEST_HOST_DEVICE_FUNC void test(double d, ::cuda::std::int32_t i32, long long i6
   assert(ffloat_stat(d).lo() != 0.0f);
   assert(same(static_cast<ffloat_stat>(i64), ffloat(i64)));
 
-  // Assignment goes through the wrapped type's assignment, so a double keeps both limbs.
+  // Assignment goes through the wrapped type's assignment and accepts what that accepts.
+  // A double or an int64 assigned to a float pair needs the cast, as in an initialization.
   ffloat_stat s(1.5f);
   ffloat b(1.5f);
-  s = d;
-  b = d;
+  s = ffloat_stat(d);
+  b = ffloat(d);
   assert(same(s, b));
   assert(s.lo() != 0.0f);
   s = i32;
   b = i32;
   assert(same(s, b));
   assert(s.lo() != 0.0f);
-  s = i64;
-  b = i64;
+  s = static_cast<ffloat_stat>(i64);
+  b = static_cast<ffloat>(i64);
   assert(same(s, b));
 
   // A source one limb holds exactly still takes the single-limb path.
