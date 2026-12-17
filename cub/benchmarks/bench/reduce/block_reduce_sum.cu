@@ -75,7 +75,7 @@ struct benchmark_op_t
 };
 
 template <int BlockSize, int Rounds, typename Action, typename T>
-__launch_bounds__(BlockSize) __global__ static void block_reduce_sum_kernel(const Action action)
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES void block_reduce_sum_kernel(const Action action)
 {
   const T seed = generate_per_thread_data<T>();
   T data       = seed;

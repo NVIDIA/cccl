@@ -11,7 +11,7 @@
 #include <nvbench/nvbench.cuh>
 
 template <int BlockSize, int Rounds>
-__launch_bounds__(BlockSize) __global__ static void warp_segmented_logical_kernel(int segment_size)
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES void warp_segmented_logical_kernel(int segment_size)
 {
   using warp_reduce_t = cub::WarpReduce<bool>;
   using storage_t     = warp_reduce_t::TempStorage;
