@@ -44,7 +44,7 @@ enum class stack_op_type : ::cuda::std::int32_t
 using stack_symbol_t  = char; // cudf::io::json::StackSymbolT
 using stack_segment_t = ::cuda::std::uint8_t; // logical_stack.cuh: StackSegmentT
 
-template <bool UseFancyIterators>
+template <bool UseFancyIterators, bool UseFancyOutput = UseFancyIterators>
 void reset_segment_scan(nvbench::state& state)
 try
 {
@@ -104,7 +104,13 @@ try
     });
   };
 
-  if constexpr (UseFancyIterators)
+  if constexpr (UseFancyIterators && !UseFancyOutput)
+  {
+    // the accumulator is uint32_t, and the conversion to stack_segment_t on output equals mod_to_target_type
+    scan(cuda::transform_iterator(thrust::raw_pointer_cast(stack_ops.data()), newline_to_reset_segment),
+         thrust::raw_pointer_cast(key_segments.data()));
+  }
+  else if constexpr (UseFancyIterators)
   {
     scan(cuda::transform_iterator(thrust::raw_pointer_cast(stack_ops.data()), newline_to_reset_segment),
          cuda::make_transform_output_iterator(thrust::raw_pointer_cast(key_segments.data()), mod_to_target_type));
@@ -151,5 +157,15 @@ static void reset_segment_scan_fancy_iterators(nvbench::state& state)
 
 NVBENCH_BENCH(reset_segment_scan_fancy_iterators)
   .set_name("reset_segment_scan_fancy_iterators")
+  .add_int64_power_of_two_axis("NumSymbols", {20, 24, 28, 31})
+  .add_int64_axis("ResetPeriod", {1024});
+
+static void reset_segment_scan_fancy_input(nvbench::state& state)
+{
+  reset_segment_scan<true, false>(state);
+}
+
+NVBENCH_BENCH(reset_segment_scan_fancy_input)
+  .set_name("reset_segment_scan_fancy_input")
   .add_int64_power_of_two_axis("NumSymbols", {20, 24, 28, 31})
   .add_int64_axis("ResetPeriod", {1024});

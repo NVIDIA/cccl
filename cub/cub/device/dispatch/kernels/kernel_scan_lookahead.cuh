@@ -40,6 +40,7 @@
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__functional/operator_properties.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__ptx/instructions/clusterlaunchcontrol.h> // IWYU pragma: keep
 #include <cuda/std/__algorithm/clamp.h>
@@ -113,6 +114,47 @@ struct scan_batch_kernel_params
 };
 
 // holds all scan kernel resources
+// Passed instead of the input iterator when the input is a pointer, so the loaded elements are used as they are
+struct no_input_rebind
+{};
+
+// The input iterator when it is an adaptor that the kernel unwraps, otherwise \c no_input_rebind
+template <typename InputIteratorT>
+using input_rebind_t =
+  ::cuda::std::conditional_t<::cuda::__iter_can_unwrap<InputIteratorT>, InputIteratorT, no_input_rebind>;
+
+// Base class of the closure holding the input iterator to rebind. Empty for \c no_input_rebind, so the closure keeps
+// its layout when the input is a pointer.
+template <typename InputRebindT>
+struct input_rebind_holder
+{
+  InputRebindT input_rebind;
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit input_rebind_holder(const InputRebindT& it)
+      : input_rebind(it)
+  {}
+};
+
+template <>
+struct input_rebind_holder<no_input_rebind>
+{
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit input_rebind_holder(no_input_rebind) {}
+};
+
+template <typename InputIteratorT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE auto make_input_rebind([[maybe_unused]] const InputIteratorT& d_in)
+  -> input_rebind_t<InputIteratorT>
+{
+  if constexpr (::cuda::__iter_can_unwrap<InputIteratorT>)
+  {
+    return d_in;
+  }
+  else
+  {
+    return {};
+  }
+}
+
 template <typename PolicySelector, typename InputT, typename OutputT, typename AccumT>
 struct ScanResources
 {
@@ -327,8 +369,9 @@ template <typename PolicySelector,
           bool IsDeferred,
           typename ParamsT,
           bool StableReductionOrder = false,
-          bool CheckTileBounds      = false>
-struct lookahead_scan_closure
+          bool CheckTileBounds      = false,
+          typename InputRebindT     = no_input_rebind>
+struct lookahead_scan_closure : input_rebind_holder<InputRebindT>
 {
   static constexpr ScanLookaheadPolicy policy               = _CUB::detail::current_policy<PolicySelector>().lookahead;
   static constexpr warpspeed::SquadDesc squadReduce         = _CUB::detail::scan::squad_reduce(policy);
@@ -369,6 +412,28 @@ struct lookahead_scan_closure
   mutable ScanOpT scan_op; // mutable, so we can support non-const operator()
   const RealInitValueT real_init_value;
   scan_resources_t res; // this is the only shared mutable state
+
+  // Loads the items of a thread from the tile in shared memory. If the input iterator is an adaptor, shared memory
+  // holds the elements it adapts, which are read through the adaptor.
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  load_thread_items(const warpspeed::Squad& squad, AccumT (&regItems)[elemPerThread], const InputT* smem_tile) const
+  {
+    if constexpr (::cuda::std::is_same_v<InputRebindT, no_input_rebind>)
+    {
+      _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(squad, regItems, smem_tile);
+    }
+    else
+    {
+      InputT regLoaded[elemPerThread];
+      _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(squad, regLoaded, smem_tile);
+      auto it = this->input_rebind;
+      ::cuda::__rebind_iterator_adaptor(it, +regLoaded);
+      for (int i = 0; i < elemPerThread; ++i)
+      {
+        regItems[i] = it[i];
+      }
+    }
+  }
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   wait_for_batch(const warpspeed::Squad& squad, ::cuda::std::uint64_t global_tile_idx) const
@@ -605,8 +670,7 @@ struct lookahead_scan_closure
       const auto* smem_data_start =
         reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_);
       // in the last tile, we load some invalid elements, but don't process them later
-      _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(
-        squad, regInput, smem_data_start);
+      load_thread_items(squad, regInput, smem_data_start);
 
       // Reduce across thread and warp
       _CCCL_IKET_RANGE_PUSH(ReduceThreadWarp);
@@ -956,7 +1020,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refInOutRW = phaseInOutRW.acquireRef();
 
     // We are always loading a full tile even for the last tile, so we are loading invalid data
-    _CUB::detail::warpspeed::squadLoadSmem<policy.__smem_load == __smem_access::words>(
+    load_thread_items(
       squad, regAggrInclusive, reinterpret_cast<const InputT*>(&refInOutRW.data().inout[0] + loadInfo.__head_padding_));
 
     _CCCL_IKET_RANGE_PUSH(ThreadScan);
@@ -1352,9 +1416,13 @@ template <typename PolicySelector,
           typename OutputT,
           typename AccumT,
           typename ScanOpT,
-          typename InitValueT>
+          typename InitValueT,
+          typename InputRebindT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
-  const scanKernelParams<InputT, OutputT, AccumT>& params, const ScanOpT& scan_op, const InitValueT& init_value)
+  const scanKernelParams<InputT, OutputT, AccumT>& params,
+  const ScanOpT& scan_op,
+  const InitValueT& init_value,
+  const InputRebindT& input_rebind)
 {
 #if __cccl_ptx_isa >= 860
   _CCCL_IKET_RANGE_PUSH(Prologue);
@@ -1386,11 +1454,18 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
     false,
     scanKernelParams<InputT, OutputT, AccumT>,
     StableReductionOrder,
-    CheckTileBounds>;
+    CheckTileBounds,
+    InputRebindT>;
   _CUB::detail::warpspeed::squadDispatch(
     specialRegisters, closure_t::scanSquads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
       // we load the initial value after the squad dispatch, so only the squads needing it emit an LDG
-      closure_t{specialRegisters, params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(squad);
+      closure_t{input_rebind_holder<InputRebindT>{input_rebind},
+                specialRegisters,
+                params,
+                scan_op,
+                static_cast<RealInitValueT>(init_value),
+                res}
+        .dispatch_squad(squad);
     });
 #endif // __cccl_ptx_isa >= 860
 }
@@ -1404,11 +1479,13 @@ template <typename PolicySelector,
           typename AccumT,
           int NumBuffers,
           typename ScanOpT,
-          typename InitValueT>
+          typename InitValueT,
+          typename InputRebindT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
   const scan_batch_kernel_params<InputT, OutputT, AccumT, NumBuffers>& params,
   const ScanOpT& scan_op,
-  const InitValueT& init_value)
+  const InitValueT& init_value,
+  const InputRebindT& input_rebind)
 {
 #if __cccl_ptx_isa >= 860
   _CCCL_IKET_RANGE_PUSH(Prologue);
@@ -1435,11 +1512,19 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
     ForceInclusive,
     true,
     scan_batch_kernel_params<InputT, OutputT, AccumT, NumBuffers>,
-    StableReductionOrder>;
+    StableReductionOrder,
+    false,
+    InputRebindT>;
 
   _CUB::detail::warpspeed::squadDispatch(
     specialRegisters, closure_t::scanSquads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {
-      closure_t{specialRegisters, params, scan_op, static_cast<RealInitValueT>(init_value), res}.dispatch_squad(squad);
+      closure_t{input_rebind_holder<InputRebindT>{input_rebind},
+                specialRegisters,
+                params,
+                scan_op,
+                static_cast<RealInitValueT>(init_value),
+                res}
+        .dispatch_squad(squad);
     });
 #endif // __cccl_ptx_isa >= 860
 }
@@ -1604,8 +1689,8 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
     _CCCL_PDL_GRID_DEPENDENCY_SYNC();
     const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
     // the lookahead implementation copies tiles from and to raw pointers (the dispatch unwraps contiguous iterators)
-    constexpr bool contiguous_iterators = THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>
-                                       && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>;
+    constexpr bool contiguous_iterators =
+      is_contiguous_or_can_unwrap<InputIteratorT> && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>;
     static_assert(contiguous_iterators,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead unless the input and output iterators "
                   "are contiguous");
@@ -1620,14 +1705,19 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
           static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
             batch_storage);
         auto scan_params =
-          scan_batch_kernel_params<it_value_t<InputIteratorT>,
+          scan_batch_kernel_params<copied_input_value_t<InputIteratorT>,
                                    it_value_t<OutputIteratorT>,
                                    AccumT,
                                    active_policy.lookahead.num_buffers>{
-            d_in, d_out, tile_states, batch_state, static_cast<::cuda::std::size_t>(num_items), num_stages};
+            ::cuda::__unwrap_iterator_adaptor(d_in),
+            d_out,
+            tile_states,
+            batch_state,
+            static_cast<::cuda::std::size_t>(num_items),
+            num_stages};
         _CUB::detail::scan::
           device_scan_batch_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
-            scan_params, scan_op, init_value);
+            scan_params, scan_op, init_value, _CUB::detail::scan::make_input_rebind(d_in));
       }));
   }
   else

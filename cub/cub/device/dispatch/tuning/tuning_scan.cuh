@@ -36,6 +36,7 @@
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/__device/compute_capability.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
@@ -1697,6 +1698,18 @@ struct policy_selector
 static_assert(scan_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
 
+// The lookahead scan copies the memory behind the input iterator into shared memory. An iterator adaptor that unwraps
+// to a pointer (e.g. a transform_iterator over a pointer) is copied as the elements it adapts, and the elements are
+// then read through the adaptor, rebound onto the copy.
+template <typename It>
+inline constexpr bool is_contiguous_or_can_unwrap =
+  THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It> || ::cuda::__iter_can_unwrap<It>;
+
+// The type of the elements copied into shared memory for an input iterator
+template <typename It>
+using copied_input_value_t = ::cuda::std::
+  conditional_t<::cuda::__iter_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
+
 // stateless version which can be passed to kernels
 template <typename InputIteratorT,
           typename OutputIteratorT,
@@ -1709,13 +1722,30 @@ struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
-    using InputValueT  = it_value_t<InputIteratorT>;
+    if constexpr (::cuda::__iter_can_unwrap<InputIteratorT>)
+    {
+      // An iterator adaptor over a pointer can take the lookahead scan, which copies the adapted elements. Any other
+      // algorithm reads through the adaptor and is tuned for the adaptor's value type.
+      const ScanPolicy unwrapped_policy = select<copied_input_value_t<InputIteratorT>>(cc, true);
+      if (unwrapped_policy.algorithm == ScanAlgorithm::lookahead)
+      {
+        return unwrapped_policy;
+      }
+    }
+    return select<it_value_t<InputIteratorT>>(cc, THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>);
+  }
+
+private:
+  template <typename InputValueT>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr auto select(::cuda::compute_capability cc, bool input_contiguous)
+    -> ScanPolicy
+  {
     using OutputValueT = non_void_value_t<OutputIteratorT, AccumT>;
 
     constexpr bool accum_is_primitive_or_trivially_copy_constructible =
       is_primitive<AccumT>::value || ::cuda::std::is_trivially_copy_constructible_v<AccumT>;
 
-    constexpr auto policies = policy_selector{
+    const auto policies = policy_selector{
       int{sizeof(InputValueT)},
       int{alignof(InputValueT)},
       int{sizeof(OutputValueT)},
@@ -1726,7 +1756,7 @@ struct policy_selector_from_types
       classify_type<InputValueT>,
       classify_type<AccumT>,
       classify_op<ScanOpT>,
-      THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>,
+      input_contiguous,
       THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>,
       ::cuda::is_trivially_copyable_v<InputValueT>,
       ::cuda::is_trivially_copyable_v<OutputValueT>,
