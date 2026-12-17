@@ -60,6 +60,7 @@ namespace detail
  * @par
  * @code
  * #include <cub/iterator/tex_obj_input_iterator.cuh>
+ * #include <cstdio>
  *
  * // Declare, allocate, and initialize a device array
  * int num_items;   // e.g., 7
