@@ -832,7 +832,7 @@ CUB_TEST("DeviceSegmentedSort::StableSortKeysDescending can be tuned",
 
   const block_size_extracting_constant_iterator end_offsets(7, thrust::raw_pointer_cast(d_block_size.data()));
 
-  auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
+  const auto env = cuda::execution::tune(segmented_sort_tuning<target_block_size>{});
 
   stable_sort_keys_descending(
     thrust::raw_pointer_cast(keys_in.data()),

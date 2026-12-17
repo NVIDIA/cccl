@@ -444,7 +444,7 @@ CUB_TEST_CASE("Device scan inclusive scan in-place works with default environmen
   const auto error = cub::DeviceScan::InclusiveScan(d_data.begin(), cuda::std::plus{}, static_cast<int>(d_data.size()));
   REQUIRE(error == cudaSuccess);
 
-  auto expected = c2h::device_vector<int>{1, 3, 6, 10};
+  const auto expected = c2h::device_vector<int>{1, 3, 6, 10};
   REQUIRE(d_data == expected);
 }
 
@@ -557,7 +557,7 @@ CUB_TEST("Device scan inclusive-sum uses environment", "[scan][device]", CUB_SMA
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveSum(nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), num_items));
 
-  auto env = stdexec::env{
+  const auto env = stdexec::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed), // determinism
     expected_allocation_size(expected_bytes_allocated),
   }; // temp storage size
@@ -608,7 +608,7 @@ CUB_TEST("Device scan inclusive-scan-init uses environment", "[scan][device]", C
           == cub::DeviceScan::InclusiveScanInit(
             nullptr, expected_bytes_allocated, d_in.begin(), d_out.begin(), cuda::std::plus{}, init, num_items));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)}; // temp storage size
 
   device_scan_inclusive_init(d_in.begin(), d_out.begin(), cuda::std::plus{}, init, num_items, env);
 
@@ -716,11 +716,11 @@ CUB_TEST("Device scan inclusive-scan in-place uses environment", "[scan][device]
       cuda::std::plus{},
       static_cast<int>(d_data.size())));
 
-  auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
+  const auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   device_scan_inclusive(d_data.begin(), cuda::std::plus{}, static_cast<int>(d_data.size()), env);
 
-  auto expected = c2h::device_vector<int>{1, 3, 6, 10};
+  const auto expected = c2h::device_vector<int>{1, 3, 6, 10};
   REQUIRE(d_data == expected);
 }
 
@@ -1038,7 +1038,7 @@ CUB_TEST("Device scan inclusive-scan-init two-phase can be tuned", "[scan][devic
   const block_size_check_t block_size_check{thrust::raw_pointer_cast(d_block_size.data())};
 
   const int num_items = 3;
-  auto d_in           = cuda::constant_iterator(1);
+  const auto d_in     = cuda::constant_iterator(1);
   auto d_out          = c2h::device_vector<int>(num_items, thrust::no_init);
   const int init{10};
 

@@ -113,7 +113,7 @@ void genTridiag(size_t* I, size_t* J, double* val, size_t N, size_t nz)
   I[N] = nz;
 }
 
-void cg_solver(context_t& ctx, csr_matrix& A, vector_t& X, const vector_t& B)
+void cg_solver(context_t& ctx, const csr_matrix& A, vector_t& X, const vector_t& B)
 {
   // Initial guess X = 1
   ctx.parallel_for(X.shape(), X.write())->*[] _CCCL_DEVICE(size_t i, auto dX) {

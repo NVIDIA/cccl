@@ -355,7 +355,7 @@ CUB_TEST("cub::DeviceTopK::MinPairs env-alloc with decomposer accepts stream_ref
 
   const cuda::stream stream{cuda::devices[0]};
   const cuda::stream_ref stream_ref{stream};
-  auto env = cuda::std::execution::env{
+  const auto env = cuda::std::execution::env{
     cuda::execution::require(cuda::execution::determinism::not_guaranteed, //
                              cuda::execution::output_ordering::unsorted),
     stream_ref,
