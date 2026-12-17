@@ -42,7 +42,7 @@ enum class arch_id : int
   _CCCL_PP_FOR_EACH(_CCCL_DEFINE_ARCH_ID, _CCCL_KNOWN_CUDA_ARCH_LIST)
     _CCCL_PP_FOR_EACH(_CCCL_DEFINE_ARCH_SPECIFIC_ID, _CCCL_KNOWN_CUDA_ARCH_SPECIFIC_LIST)
 #undef _CCCL_DEFINE_ARCH_ID
-#undef _CCCL_DEFINE_ARCH_SPECIFIC_ID
+#undef _CCCL_DEFINE_ARCH_SPECIFIC_ID // NOLINT(readability-trailing-comma) the expansion ends with a comma
 };
 
 // todo: = delete these in 4.0.
