@@ -186,19 +186,9 @@ public:
 
   // Internal constructor for dispatch views with a specialized mapping result.
   _CCCL_DEVICE_API explicit group_view(
-    const __private_tag&, const _Group& __group _CCCL_LIFETIMEBOUND, const _MappingResult& __mapping_result)
+    const __private_tag&, const _MappingResult& __mapping_result, const _SynchronizerInstance& __synchronizer_instance)
       : __mapping_result_{__mapping_result}
-      , __synchronizer_instance_{__group.__synchronizer_instance()}
-  {}
-
-  // Internal constructor for dispatch views with a specialized mapping result.
-  _CCCL_TEMPLATE(class _OtherUnit, class _OtherMappingResult)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<_Unit, _OtherUnit>)
-  _CCCL_DEVICE_API explicit group_view(const __private_tag&,
-                                       const group_view<_OtherUnit, _Group, _OtherMappingResult>& __group,
-                                       const _MappingResult& __mapping_result)
-      : __mapping_result_{__mapping_result}
-      , __synchronizer_instance_{__group.__synchronizer_instance()}
+      , __synchronizer_instance_{__synchronizer_instance}
   {}
 
   template <class _Fn>

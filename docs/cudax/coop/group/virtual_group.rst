@@ -15,10 +15,11 @@
     using boundary_level     = typename ParentGroup::boundary_level;
     using hierarchy_type  = typename ParentGroup::hierarchy_type;
 
-    template <typename Mapping>
-      requires cuda::std::same_as</*mapping-result-of*/<Unit, ParentGroup, Mapping>, MappingResult>
+    template <group Parent, typename Mapping>
+      requires cuda::std::same_as</*viewed-group*/<Parent>, ParentGroup>
+        && cuda::std::same_as</*mapping-result-of*/<Unit, Parent, Mapping>, MappingResult>
     __device__ explicit virtual_group(const Unit& unit,
-                                      const ParentGroup& parent_group [[lifetimebound]],
+                                      const Parent& parent_group [[lifetimebound]],
                                       Mapping&& mapping);
 
     virtual_group(const virtual_group&) = delete;
@@ -30,12 +31,12 @@
     virtual_group& operator=(virtual_group&&) = delete;
   };
 
-  template </*hierarchy-level-type*/ Unit, group ParentGroup, typename Mapping>
-    requires /*unit-same-as-or-below*/<Unit, typename ParentGroup::unit_level>
-  virtual_group(const Unit&, const ParentGroup&, Mapping&&)
+  template </*hierarchy-level-type*/ Unit, group Parent, typename Mapping>
+    requires /*unit-same-as-or-below*/<Unit, typename Parent::unit_level>
+  virtual_group(const Unit&, const Parent&, Mapping&&)
     -> virtual_group<Unit,
-                      ParentGroup,
-                      /*mapping-result-of*/<Unit, ParentGroup, Mapping>>;
+                     /*viewed-group*/<Parent>,
+                     /*mapping-result-of*/<Unit, Parent, Mapping>>;
 
   } // namespace cuda::experimental::coop
 
