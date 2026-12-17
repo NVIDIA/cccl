@@ -24,17 +24,10 @@
 #if _CCCL_CUDA_COMPILATION() && defined(_CCCL_ENABLE_GROUPS)
 
 #  include <cuda/__coop/__group/fwd.h>
-#  include <cuda/__hierarchy/hierarchy_level_base.h>
-#  include <cuda/std/__type_traits/remove_cvref.h>
-#  include <cuda/std/__utility/declval.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
-
-template <class _HierarchyLike>
-using __hierarchy_type_of _CCCL_NODEBUG =
-  ::cuda::std::remove_cvref_t<decltype(::cuda::__unpack_hierarchy_if_needed(::cuda::std::declval<_HierarchyLike>()))>;
 
 template <class _Group>
 struct __viewed_group

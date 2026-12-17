@@ -14,9 +14,9 @@
 
 #include <thrust/system/cuda/config.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cub/detail/check_streams_device_is_current.cuh>
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__cccl/assert.h>
