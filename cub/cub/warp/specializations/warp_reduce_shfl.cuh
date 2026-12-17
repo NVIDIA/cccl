@@ -312,11 +312,11 @@ struct WarpReduceShfl
     // Dispatch to more efficient intrinsics when applicable
     [[maybe_unused]] const int last_lane = AllValidLanes ? LogicalWarpThreads - 1 : valid_items - 1;
 
-    if constexpr (is_warp_vote_any_op<ReductionOp, T>)
+    if constexpr (is_warp_vote_any_op<ReductionOp, T> && LogicalWarpThreads >= 16)
     {
       return ::__any_sync(member_mask, input && (AllValidLanes || lane_id <= last_lane));
     }
-    else if constexpr (is_warp_vote_all_op<ReductionOp, T>)
+    else if constexpr (is_warp_vote_all_op<ReductionOp, T> && LogicalWarpThreads >= 16)
     {
       return ::__all_sync(member_mask, input || (!AllValidLanes && lane_id > last_lane));
     }
