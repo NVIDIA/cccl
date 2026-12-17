@@ -13,6 +13,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+if __name__ == "__main__":
+    # Isolated Python omits the script directory from the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import numpy as np
 from _cases import all_cases, assert_result, make_arrays
 

@@ -248,11 +248,9 @@ def test_compiler_route_parameter_binding(tmp_path, route):
 
     artifacts = tmp_path / "artifacts"
     environment = dict(os.environ, CUTE_DSL_USE_EXTENSION_COMPILER=route)
-    environment["PYTHONPATH"] = (
-        str(PACKAGE_ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
-    )
     command = [
         sys.executable,
+        "-I",
         str(PACKAGE_ROOT / "benchmarks" / "run.py"),
         "-d",
         "0",
@@ -393,6 +391,11 @@ def test_mirror_exit_status(flags, expected_code, expected_output):
 
     probe = """
 import runpy
+import sys
+from pathlib import Path
+
+# The parent sets cwd to the benchmark directory.
+sys.path.insert(0, str(Path.cwd()))
 import _device_side
 
 def callback(state, *args, **kwargs):
@@ -405,7 +408,7 @@ _device_side.run_device_side_benchmark = callback
 runpy.run_path("reduce/warp_reduce_sum.py", run_name="__main__")
 """
     result = subprocess.run(
-        [sys.executable, "-c", probe, "-d", "0", *flags],
+        [sys.executable, "-I", "-c", probe, "-d", "0", *flags],
         cwd=PACKAGE_ROOT / "benchmarks",
         capture_output=True,
         text=True,
