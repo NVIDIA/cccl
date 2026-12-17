@@ -97,7 +97,7 @@ class block_topk_warp_select
   template <topk::select Direction>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static rank_t rank_of(KeyT key)
   {
-    const auto rank = topk::twiddle_in_bits<KeyT, true>(::cuda::std::bit_cast<rank_t>(key));
+    const auto rank = _CUB::detail::topk::twiddle_in_bits<KeyT, true>(::cuda::std::bit_cast<rank_t>(key));
     if constexpr (Direction == topk::select::max)
     {
       return static_cast<rank_t>(~rank);
@@ -242,8 +242,8 @@ class block_topk_warp_select
           col < ItemsPerThread ? ranks[col]
           : valid ? rank_of<Direction>(::cuda::std::bit_cast<KeyT>(storage.one_column.other.keys[pos - run_items]))
                   : last;
-        better[col] = __ballot_sync(mask, valid && rank < cutoff);
-        equal[col]  = __ballot_sync(mask, valid && rank == cutoff);
+        better[col] = ::__ballot_sync(mask, valid && rank < cutoff);
+        equal[col]  = ::__ballot_sync(mask, valid && rank == cutoff);
         num_better += ::cuda::std::popcount(better[col]);
       }
       int better_base         = 0;
@@ -273,7 +273,7 @@ class block_topk_warp_select
         better_base += ::cuda::std::popcount(better[col]);
         equal_base += ::cuda::std::popcount(equal[col]);
       }
-      __syncwarp(mask);
+      ::__syncwarp(mask);
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < ItemsPerThread; ++i)
       {
