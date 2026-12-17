@@ -13,7 +13,7 @@ static void basic(nvbench::state& state, nvbench::type_list<T>)
 {
   const auto elements = static_cast<std::size_t>(state.get_int64("Elements"));
 
-  const auto generator         = generate(elements);
+  auto generator               = generate(elements); // NOLINT(misc-const-correctness) non-const conversion operator
   thrust::device_vector<T> lhs = generator;
   thrust::device_vector<T> rhs = generator;
 
