@@ -82,8 +82,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
-//!    // or equivalently <cub/device/device_segmented_sort.cuh>
+//!    #include <cub/device/device_segmented_sort.cuh>
 //!
 //!    // Declare, allocate, and initialize device-accessible pointers
 //!    // for sorting data
@@ -285,7 +284,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible
   //!    // pointers for sorting data
@@ -532,8 +531,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -785,8 +783,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible
   //!    // pointers for sorting data
@@ -1048,8 +1045,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -1304,8 +1300,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1553,7 +1548,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1813,8 +1808,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2080,7 +2074,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2416,8 +2410,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2715,8 +2708,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -3025,8 +3017,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -3334,7 +3325,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -3632,8 +3623,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -3932,7 +3922,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -4242,8 +4232,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -4552,7 +4541,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data

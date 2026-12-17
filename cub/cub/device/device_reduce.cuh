@@ -519,8 +519,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin
@@ -823,7 +822,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -935,8 +934,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1229,7 +1227,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1476,7 +1474,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1602,7 +1600,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1791,7 +1789,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1942,8 +1940,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2638,8 +2635,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    thrust::device_vector<int> in = { 1, 2, 3, 4 };
   //!    thrust::device_vector<int> out(1);
@@ -3011,8 +3007,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin

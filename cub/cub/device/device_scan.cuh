@@ -402,7 +402,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -587,7 +587,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -735,7 +735,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -971,7 +971,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1166,7 +1166,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1307,7 +1307,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1615,7 +1615,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1714,7 +1714,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1927,7 +1927,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2149,7 +2149,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2718,7 +2718,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -2858,7 +2858,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -3028,7 +3028,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -3164,7 +3164,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor

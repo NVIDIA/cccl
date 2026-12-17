@@ -129,7 +129,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_reduce.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -152,7 +152,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_reduce.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -243,7 +243,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -325,7 +325,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items)
   //!    {
@@ -391,7 +391,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -449,7 +449,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -514,7 +514,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -585,7 +585,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items)
   //!    {
@@ -651,7 +651,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -717,7 +717,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
