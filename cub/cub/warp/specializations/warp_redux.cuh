@@ -323,7 +323,7 @@ _CCCL_FORCEINLINE T warp_redux_min_max_f32(const T input, const ::cuda::std::uin
 //----------------------------------------------------------------------------------------------------------------------
 // Redux Dispatch
 
-template <typename T, typename ReductionOp>
+template <bool AllowFpMinMaxEmulation = true, typename T, typename ReductionOp>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr ::cuda::std::optional<T>
 warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reduction_op)
 {
@@ -362,11 +362,14 @@ warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reductio
     }
 #endif // __cccl_ptx_isa >= 860
 
-    using op_t _CCCL_NODEBUG = _CUB::detail::generalize_operator_t<ReductionOp>;
-    const auto value         = _CUB::detail::floating_point_min_max_conversion(input, op_t{});
-    if (const auto output = _CUB::detail::warp_redux(value, mask, op_t{}))
+    if constexpr (AllowFpMinMaxEmulation)
     {
-      return ::cuda::std::__fp_from_comparable_int<T>(*output);
+      using op_t _CCCL_NODEBUG = _CUB::detail::generalize_operator_t<ReductionOp>;
+      const auto value         = _CUB::detail::floating_point_min_max_conversion(input, op_t{});
+      if (const auto output = _CUB::detail::warp_redux(value, mask, op_t{}))
+      {
+        return ::cuda::std::__fp_from_comparable_int<T>(*output);
+      }
     }
   }
   return ::cuda::std::nullopt;
