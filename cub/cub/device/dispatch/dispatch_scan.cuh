@@ -137,22 +137,22 @@ struct DeviceScanKernelSource
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t InputSize()
   {
-    return sizeof(copied_input_value_t<UnwrappedInputIteratorT>);
+    return sizeof(copied_value_t<UnwrappedInputIteratorT>);
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t InputAlign()
   {
-    return alignof(copied_input_value_t<UnwrappedInputIteratorT>);
+    return alignof(copied_value_t<UnwrappedInputIteratorT>);
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t OutputSize()
   {
-    return sizeof(it_value_t<UnwrappedOutputIteratorT>);
+    return sizeof(copied_value_t<UnwrappedOutputIteratorT>);
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t OutputAlign()
   {
-    return alignof(it_value_t<UnwrappedOutputIteratorT>);
+    return alignof(copied_value_t<UnwrappedOutputIteratorT>);
   }
 
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t AccumSize()

@@ -91,22 +91,22 @@ _CCCL_HOST_DEVICE_API constexpr int num_total_threads(const ScanLookaheadPolicy&
   return num_total_warps * warp_threads;
 }
 
-template <typename InputIt, typename OutputT, typename AccumT>
+template <typename InputIt, typename OutputIt, typename AccumT>
 struct scanKernelParams
 {
   InputIt in; // a pointer, or an iterator adaptor that unwraps to a pointer
-  OutputT* ptrOut;
+  OutputIt out; // a pointer, or an iterator adaptor that unwraps to a pointer
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
   ::cuda::std::uint32_t* atomicCounter;
   ::cuda::std::size_t numElem;
   int numStages;
 };
 
-template <typename InputIt, typename OutputT, typename AccumT, int NumBuffers>
+template <typename InputIt, typename OutputIt, typename AccumT, int NumBuffers>
 struct scan_batch_kernel_params
 {
   InputIt in; // a pointer, or an iterator adaptor that unwraps to a pointer
-  OutputT* ptrOut;
+  OutputIt out; // a pointer, or an iterator adaptor that unwraps to a pointer
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
   warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batchState;
   ::cuda::std::size_t numElem;
@@ -206,6 +206,19 @@ _CCCL_DEVICE_API inline void squadGetNextBlockIdxBatch(
     const auto next_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(next_tile_idx, ::cuda::std::uint64_t{1});
     refDestSmem.data().x = static_cast<::cuda::std::uint32_t>(next_tile);
     refDestSmem.data().y = static_cast<::cuda::std::uint32_t>(next_tile >> 32);
+  }
+}
+
+template <bool Second, typename First, typename SecondT>
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE auto& select_second_if(First& first, SecondT& second)
+{
+  if constexpr (Second)
+  {
+    return second;
+  }
+  else
+  {
+    return first;
   }
 }
 
@@ -370,6 +383,12 @@ struct lookahead_scan_closure
   mutable ScanOpT scan_op; // mutable, so we can support non-const operator()
   const RealInitValueT real_init_value;
   scan_resources_t res; // this is the only shared mutable state
+
+  // The memory behind the output iterator
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE auto ptr_out() const -> OutputT*
+  {
+    return ::cuda::__unwrap_iterator_adaptor(params.out);
+  }
 
   // Loads the items of a thread from the tile in shared memory. If the input iterator is an adaptor, shared memory
   // holds the elements it adapts, which are read through the adaptor.
@@ -992,15 +1011,31 @@ struct lookahead_scan_closure
     squad.syncThreads();
     _CCCL_IKET_RANGE_POP();
 
+    // If the output iterator is an adaptor, shared memory holds the elements it adapts, which are written through the
+    // adaptor into registers first.
+    static constexpr bool unwrap_output = ::cuda::__iter_can_unwrap<decltype(params.out)>;
+    ::cuda::std::conditional_t<unwrap_output, OutputT[elemPerThread], NullType> regOutput;
+    if constexpr (unwrap_output)
+    {
+      auto it = params.out;
+      ::cuda::__rebind_iterator_adaptor(it, +regOutput);
+      for (int i = 0; i < elemPerThread; ++i)
+      {
+        it[i] = regAggrInclusive[i];
+      }
+    }
+    const auto& regStore =
+      _CUB::detail::scan::__scan_detail::select_second_if<unwrap_output>(regAggrInclusive, regOutput);
+
     // Store result to shared memory
 
     ::cuda::std::byte* smem_output_tile = refInOutRW.data().inout;
     if constexpr (sizeof(OutputT) <= sizeof(InputT))
     {
-      const auto storeInfo = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase, 16);
+      const auto storeInfo = ::cuda::device::__make_aligned_ptr(ptr_out() + idxTileBase, 16);
 
       _CUB::detail::warpspeed::squadStoreSmem(
-        squad, reinterpret_cast<OutputT*>(smem_output_tile + storeInfo.__head_padding_), regAggrInclusive);
+        squad, reinterpret_cast<OutputT*>(smem_output_tile + storeInfo.__head_padding_), regStore);
     }
     else
     {
@@ -1010,7 +1045,7 @@ struct lookahead_scan_closure
       for (int chunk_offset = 0; chunk_offset < valid_items; chunk_offset += elem_per_chunk)
       {
         const int chunk_size  = (::cuda::std::min) (valid_items - chunk_offset, elem_per_chunk);
-        const auto storeInfo  = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase + chunk_offset, 16);
+        const auto storeInfo  = ::cuda::device::__make_aligned_ptr(ptr_out() + idxTileBase + chunk_offset, 16);
         const auto storeBytes = static_cast<::cuda::std::uint32_t>(chunk_size * sizeof(OutputT));
 
         // only stage elements of the current chunk to SMEM
@@ -1020,7 +1055,7 @@ struct lookahead_scan_closure
           squad,
           reinterpret_cast<OutputT*>(smem_output_tile + storeInfo.__head_padding_), // different in each
                                                                                     // iteration
-          regAggrInclusive,
+          regStore,
           chunk_offset,
           chunk_offset + chunk_size);
 
@@ -1051,7 +1086,7 @@ struct lookahead_scan_closure
     warpspeed::SmemRef refInOutS = phaseInOutS.acquireRef();
     if constexpr (!scanSquadStores)
     {
-      const auto storeInfo = ::cuda::device::__make_aligned_ptr(params.ptrOut + idxTileBase, 16);
+      const auto storeInfo = ::cuda::device::__make_aligned_ptr(ptr_out() + idxTileBase, 16);
       // Blocks until the bulk store finished reading from shared memory, then refInOutS is released for the next load
       _CUB::detail::warpspeed::squadStoreBulkSync(
         squad,
@@ -1372,15 +1407,16 @@ template <typename PolicySelector,
           bool StableReductionOrder,
           bool CheckTileBounds,
           typename InputIt,
-          typename OutputT,
+          typename OutputIt,
           typename AccumT,
           typename ScanOpT,
           typename InitValueT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
-  const scanKernelParams<InputIt, OutputT, AccumT>& params, const ScanOpT& scan_op, const InitValueT& init_value)
+  const scanKernelParams<InputIt, OutputIt, AccumT>& params, const ScanOpT& scan_op, const InitValueT& init_value)
 {
 #if __cccl_ptx_isa >= 860
-  using InputT = copied_input_value_t<InputIt>;
+  using InputT  = copied_value_t<InputIt>;
+  using OutputT = copied_value_t<OutputIt>;
   _CCCL_IKET_RANGE_PUSH(Prologue);
 
   // Cache special registers at the start of kernel, since getting them takes a few cycles
@@ -1408,7 +1444,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_lookahead_body(
     RealInitValueT,
     ForceInclusive,
     false,
-    scanKernelParams<InputIt, OutputT, AccumT>,
+    scanKernelParams<InputIt, OutputIt, AccumT>,
     StableReductionOrder,
     CheckTileBounds>;
   _CUB::detail::warpspeed::squadDispatch(
@@ -1424,18 +1460,19 @@ template <typename PolicySelector,
           typename RealInitValueT,
           bool StableReductionOrder,
           typename InputIt,
-          typename OutputT,
+          typename OutputIt,
           typename AccumT,
           int NumBuffers,
           typename ScanOpT,
           typename InitValueT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
-  const scan_batch_kernel_params<InputIt, OutputT, AccumT, NumBuffers>& params,
+  const scan_batch_kernel_params<InputIt, OutputIt, AccumT, NumBuffers>& params,
   const ScanOpT& scan_op,
   const InitValueT& init_value)
 {
 #if __cccl_ptx_isa >= 860
-  using InputT = copied_input_value_t<InputIt>;
+  using InputT  = copied_value_t<InputIt>;
+  using OutputT = copied_value_t<OutputIt>;
   _CCCL_IKET_RANGE_PUSH(Prologue);
 
   warpspeed::SpecialRegisters specialRegisters = _CUB::detail::warpspeed::getSpecialRegisters();
@@ -1459,7 +1496,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_batch_lookahead_body(
     RealInitValueT,
     ForceInclusive,
     true,
-    scan_batch_kernel_params<InputIt, OutputT, AccumT, NumBuffers>,
+    scan_batch_kernel_params<InputIt, OutputIt, AccumT, NumBuffers>,
     StableReductionOrder>;
 
   _CUB::detail::warpspeed::squadDispatch(
@@ -1630,7 +1667,7 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
     const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
     // the lookahead implementation copies tiles from and to raw pointers (the dispatch unwraps contiguous iterators)
     constexpr bool contiguous_iterators =
-      is_contiguous_or_can_unwrap<InputIteratorT> && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>;
+      is_contiguous_or_can_unwrap<InputIteratorT> && is_contiguous_or_can_unwrap<OutputIteratorT>;
     static_assert(contiguous_iterators,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead unless the input and output iterators "
                   "are contiguous");
@@ -1645,10 +1682,7 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
           static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
             batch_storage);
         auto scan_params =
-          scan_batch_kernel_params<InputIteratorT,
-                                   it_value_t<OutputIteratorT>,
-                                   AccumT,
-                                   active_policy.lookahead.num_buffers>{
+          scan_batch_kernel_params<InputIteratorT, OutputIteratorT, AccumT, active_policy.lookahead.num_buffers>{
             d_in, d_out, tile_states, batch_state, static_cast<::cuda::std::size_t>(num_items), num_stages};
         _CUB::detail::scan::
           device_scan_batch_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(

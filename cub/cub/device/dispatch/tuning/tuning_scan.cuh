@@ -1698,16 +1698,16 @@ struct policy_selector
 static_assert(scan_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-// The lookahead scan copies the memory behind the input iterator into shared memory. An iterator adaptor that unwraps
-// to a pointer (e.g. a transform_iterator over a pointer) is copied as the elements it adapts, and the elements are
-// then read through the adaptor, rebound onto the copy.
+// The lookahead scan copies the memory behind the input and output iterators through shared memory. An iterator adaptor
+// that unwraps to a pointer (e.g. a transform_iterator or transform_output_iterator over a pointer) is copied as the
+// elements it adapts, and the elements are read or written through the adaptor, rebound onto registers.
 template <typename It>
 inline constexpr bool is_contiguous_or_can_unwrap =
   THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It> || ::cuda::__iter_can_unwrap<It>;
 
-// The type of the elements copied into shared memory for an input iterator
+// The type of the elements copied through shared memory for an input or output iterator
 template <typename It>
-using copied_input_value_t = ::cuda::std::
+using copied_value_t = ::cuda::std::
   conditional_t<::cuda::__iter_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
 
 // stateless version which can be passed to kernels
@@ -1722,26 +1722,33 @@ struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
-    if constexpr (::cuda::__iter_can_unwrap<InputIteratorT>)
+    if constexpr (::cuda::__iter_can_unwrap<InputIteratorT> || ::cuda::__iter_can_unwrap<OutputIteratorT>)
     {
-      // An iterator adaptor over a pointer can take the lookahead scan, which copies the adapted elements. Any other
-      // algorithm reads through the adaptor and is tuned for the adaptor's value type.
-      const ScanPolicy unwrapped_policy = select<copied_input_value_t<InputIteratorT>>(cc, true);
+      // Iterator adaptors over a pointer can take the lookahead scan, which copies the adapted elements. Any other
+      // algorithm reads and writes through the adaptors and is tuned for their value types.
+      using unwrapped_output_t =
+        ::cuda::std::conditional_t<::cuda::__iter_can_unwrap<OutputIteratorT>,
+                                   ::cuda::__unwrapped_iterator_t<OutputIteratorT>,
+                                   OutputIteratorT>;
+      const ScanPolicy unwrapped_policy =
+        select<copied_value_t<InputIteratorT>, non_void_value_t<unwrapped_output_t, AccumT>>(
+          cc, is_contiguous_or_can_unwrap<InputIteratorT>, is_contiguous_or_can_unwrap<OutputIteratorT>);
       if (unwrapped_policy.algorithm == ScanAlgorithm::lookahead)
       {
         return unwrapped_policy;
       }
     }
-    return select<it_value_t<InputIteratorT>>(cc, THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>);
+    return select<it_value_t<InputIteratorT>, non_void_value_t<OutputIteratorT, AccumT>>(
+      cc,
+      THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>,
+      THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>);
   }
 
 private:
-  template <typename InputValueT>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr auto select(::cuda::compute_capability cc, bool input_contiguous)
-    -> ScanPolicy
+  template <typename InputValueT, typename OutputValueT>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr auto
+  select(::cuda::compute_capability cc, bool input_contiguous, bool output_contiguous) -> ScanPolicy
   {
-    using OutputValueT = non_void_value_t<OutputIteratorT, AccumT>;
-
     constexpr bool accum_is_primitive_or_trivially_copy_constructible =
       is_primitive<AccumT>::value || ::cuda::std::is_trivially_copy_constructible_v<AccumT>;
 
@@ -1757,7 +1764,7 @@ private:
       classify_type<AccumT>,
       classify_op<ScanOpT>,
       input_contiguous,
-      THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>,
+      output_contiguous,
       ::cuda::is_trivially_copyable_v<InputValueT>,
       ::cuda::is_trivially_copyable_v<OutputValueT>,
       ::cuda::std::is_default_constructible_v<OutputValueT>,

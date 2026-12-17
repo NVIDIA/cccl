@@ -273,7 +273,7 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
     const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
     // the lookahead implementation copies tiles from and to raw pointers (the dispatch unwraps contiguous iterators)
     constexpr bool contiguous_iterators =
-      is_contiguous_or_can_unwrap<InputIteratorT> && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<OutputIteratorT>;
+      is_contiguous_or_can_unwrap<InputIteratorT> && is_contiguous_or_can_unwrap<OutputIteratorT>;
     static_assert(contiguous_iterators,
                   "ScanPolicy: algorithm must not be ScanAlgorithm::lookahead unless the input and output iterators "
                   "are contiguous");
@@ -285,7 +285,7 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
 #  endif
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
-        auto scan_params = scanKernelParams<InputIteratorT, it_value_t<OutputIteratorT>, AccumT>{
+        auto scan_params = scanKernelParams<InputIteratorT, OutputIteratorT, AccumT>{
           d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
         _CUB::detail::scan::
           device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder, IsDeferred>(
