@@ -687,6 +687,19 @@ CUB_TEST("DeviceTransform::Transform fancy output iterator type", "[device][tran
   REQUIRE(result == c2h::device_vector<type>(num_items, (13 + 35) + 4));
 }
 
+CUB_TEST("DeviceTransform::Transform Thrust fancy output iterator type", "[device][transform]", CUB_SMALL)
+{
+  using type          = int;
+  const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
+  c2h::device_vector<type> a(num_items, 13);
+  c2h::device_vector<type> b(num_items, 35);
+  c2h::device_vector<type> result(num_items, thrust::no_init);
+
+  auto out = thrust::make_transform_output_iterator(result.begin(), cuda::std::negate<type>{});
+  transform_many(cuda::std::make_tuple(a.begin(), b.begin()), out, num_items, cuda::std::plus<type>{});
+  REQUIRE(result == c2h::device_vector<type>(num_items, -(13 + 35)));
+}
+
 CUB_TEST("DeviceTransform::Transform fancy output iterator type with void value type", "[device][transform]", CUB_SMALL)
 {
   using type          = int;
