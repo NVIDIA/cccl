@@ -108,6 +108,7 @@ set(
   reclaiming/graph.cu
   reclaiming/graph_2.cu
   reclaiming/graph_real_oom.cu
+  reclaiming/relaxed_target.cu
   reclaiming/stream.cu
   reductions/many_inc.cu
   reductions/redux_test.cu
