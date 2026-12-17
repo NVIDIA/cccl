@@ -8,9 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/__cmath/is_ftz_enabled.h>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
-#include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
