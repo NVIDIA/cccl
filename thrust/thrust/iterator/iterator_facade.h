@@ -32,6 +32,7 @@
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_const.h>
 #include <cuda/std/cstddef>
 
@@ -241,7 +242,15 @@ class iterator_core_access
   _CCCL_HOST_DEVICE_API static typename Facade1::difference_type
   distance_from(Facade1 const& f1, Facade2 const& f2, ::cuda::std::true_type)
   {
-    return -f1.distance_to(f2);
+    // measure from f2 to f1, since an iterator without random access can only be advanced from f2 to reach f1
+    if constexpr (::cuda::std::is_same_v<Facade1, Facade2>)
+    {
+      return f2.distance_to(f1);
+    }
+    else
+    {
+      return -f1.distance_to(f2);
+    }
   }
 
   // Facade2 is not convertible to Facade1,

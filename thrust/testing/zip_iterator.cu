@@ -18,6 +18,7 @@
 #include <cuda/std/type_traits>
 
 #include <cstddef>
+#include <list>
 
 #include <unittest/unittest.h>
 
@@ -586,4 +587,18 @@ TEST_CASE("TestZipIteratorComparison", "[zip_iterator]")
     auto pos  = thrust::find(iter, iter + 6, cuda::std::tuple{4, 2});
     REQUIRE((pos == iter + 1));
   }
+}
+
+// the end of a std::list cannot be advanced to its begin, so the distance has to be measured from begin to end
+TEST_CASE("TestZipIteratorDistanceBidirectional", "[zip_iterator]")
+{
+  const std::list<int> keys{1, 2, 3};
+  const thrust::host_vector<int> values{4, 5, 6};
+
+  const auto first = thrust::make_zip_iterator(keys.begin(), values.begin());
+  const auto last  = thrust::make_zip_iterator(keys.end(), values.end());
+
+  REQUIRE(cuda::std::distance(first, last) == 3);
+  REQUIRE(last - first == 3);
+  REQUIRE(cuda::std::distance(first, first) == 0);
 }
