@@ -64,6 +64,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -284,7 +285,11 @@ protected:
     // We need logical_data_untyped_impl to be defined to print this
     void print_logical_data_summary() const;
 
-    ::std::unordered_map<int, reserved::logical_data_untyped_impl&> logical_data_ids;
+    // The registry must neither extend a datum's lifetime nor expose a
+    // partially constructed or destructing object to another submitter.
+    using data_impl = reserved::logical_data_untyped_impl;
+    ::std::vector<::std::shared_ptr<data_impl>> logical_data_snapshot() const;
+    ::std::unordered_map<int, ::std::weak_ptr<data_impl>> logical_data_ids;
     mutable ::std::mutex logical_data_ids_mutex;
 
     /**
