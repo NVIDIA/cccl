@@ -109,6 +109,7 @@ set(
   reclaiming/graph_2.cu
   reclaiming/graph_real_oom.cu
   reclaiming/stream.cu
+  reclaiming/victims.cu
   reductions/many_inc.cu
   reductions/redux_test.cu
   reductions/redux_test2.cu

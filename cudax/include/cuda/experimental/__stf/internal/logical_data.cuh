@@ -666,6 +666,40 @@ public:
     return h;
   }
 
+  bool can_reclaim(instance_id_t id, const data_place& place) const
+  {
+    const auto& inst = get_data_instance(id);
+    if (!inst.get_used() || !inst.is_allocated() || !inst.reclaimable || inst.get_dplace() != place)
+    {
+      return false;
+    }
+
+    // Invalid scratch can be discarded even during a reduction. Evicting a
+    // shared copy would also update the states of the pending contributions.
+    using status    = reserved::msir_state_id;
+    const auto mode = inst.get_msir();
+    if (mode == status::invalid)
+    {
+      return true;
+    }
+    if (state.current_mode == access_mode::relaxed || mode == status::reduction)
+    {
+      return false;
+    }
+    if (mode == status::shared)
+    {
+      return true;
+    }
+
+    // A shape-only datum can have no reference to receive the write-back.
+    if (mode != status::modified || reference_instance_id == instance_id_t::invalid || reference_instance_id == id)
+    {
+      return false;
+    }
+    const auto& ref = get_data_instance(reference_instance_id);
+    return ref.get_used() && ref.is_allocated() && !ref.reclaimable;
+  }
+
   void reclaim_update_state(const data_place& memory_node, instance_id_t instance_id, event_list& prereqs)
   {
     auto& current_instance = get_data_instance(instance_id);
@@ -684,9 +718,8 @@ public:
         break;
 
       case reserved::msir_state_id::modified: {
-        // Host becomes the only valid copy
-        // XXX @@@@TODO@@@ ! reclaims assumes that 0 == host we need a reference copy
-        auto& ref_instance = get_data_instance(instance_id_t(0));
+        // The reference becomes the only valid copy.
+        auto& ref_instance = get_data_instance(reference_instance_id);
         ref_instance.set_msir(reserved::msir_state_id::modified);
         current_instance.set_msir(reserved::msir_state_id::invalid);
 
@@ -2594,8 +2627,6 @@ using token = logical_data<void_interface>;
 inline void reclaim_memory(
   backend_ctx_untyped& ctx, const data_place& place, size_t requested_s, size_t& reclaimed_s, event_list& prereqs)
 {
-  const auto memory_node = to_index(place);
-
   auto& ctx_state = ctx.get_state();
 
   reclaimed_s = 0;
@@ -2627,7 +2658,7 @@ inline void reclaim_memory(
   // Go through all entries
   // Pass 0 : only locally invalid instances
   // Pass 1 : only shared instances
-  // Pass 2 : all instances
+  // Pass 2 : only modified instances (all eligible instances in naive mode)
   // We stop as soon as we have reclaimed enough memory
   size_t eligible_data_size = 0;
   for (int pass = first_pass; (reclaimed_s < requested_s) && (eligible_data_size < requested_s) && (pass <= 2); pass++)
@@ -2661,72 +2692,32 @@ inline void reclaim_memory(
       {
         auto& inst = d.get_data_instance(i);
 
-        // Some data instances are not eligible for reclaiming (e.g. memory allocated by users)
-        if (!inst.reclaimable)
+        if (!d.can_reclaim(i, place))
         {
           continue;
         }
 
-        // Only reclaim allocated memory
-        if (!inst.is_allocated())
+        // The queue spans passes. Admit each slot in exactly one pass.
+        using status          = reserved::msir_state_id;
+        const auto mode       = inst.get_msir();
+        const int victim_pass = mode == status::invalid ? 0 : (mode == status::shared ? 1 : 2);
+        if (first_pass == 0 && pass != victim_pass)
         {
           continue;
         }
-
-        // Only reclaim on the requested data place
-        if (to_index(inst.get_dplace()) != memory_node)
+        if (pass != 0)
         {
+          eligible_data.emplace_back(&inst, &d, i, inst.max_prereq_id());
+          eligible_data_size += inst.allocated_size;
           continue;
         }
 
-        assert(inst.get_used());
-
-        bool eligible      = true;
-        auto current_state = inst.get_msir();
-
-        switch (pass)
+        const auto bytes = inst.allocated_size;
+        prereqs.merge(d.do_reclaim(place, i));
+        reclaimed_s += bytes;
+        if (reclaimed_s >= requested_s)
         {
-          case 0:
-            // Only process locally invalid instances
-            if (current_state != reserved::msir_state_id::invalid)
-            {
-              eligible = false;
-            }
-            break;
-          case 1:
-            // Only process instances which will not require a write back (ie. exclude
-            // reserved::msir_state_id::modified)
-            if (current_state == reserved::msir_state_id::modified)
-            {
-              eligible = false;
-            }
-            break;
-          default:
-            // no-op
-            break;
-        }
-
-        // If this data instance meets all criteria, do reclaim it
-        if (eligible)
-        {
-          if (pass == 2 || pass == 1)
-          {
-            // In this case, we do not try to reclaim it
-            // immediately, but we put it in a vector which will be
-            // sorted after in order to implement a LRU policy
-            eligible_data.emplace_back(&inst, &d, instance_id_t(i), inst.max_prereq_id());
-            eligible_data_size += inst.allocated_size;
-            continue;
-          }
-          // This does not consumes prereqs, but produces new ones
-          prereqs.merge(d.do_reclaim(place, i));
-
-          reclaimed_s += inst.allocated_size;
-          // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
-          if (reclaimed_s >= requested_s)
-          {
-            return;
-          }
+          return;
         }
       } // end loop over of data instances
     } // end loop over logical data ids
@@ -2743,8 +2734,14 @@ inline void reclaim_memory(
 
   for (auto& [inst, d, i, _] : eligible_data)
   {
+    // A previous eviction may have promoted this shared copy to modified.
+    if (!d->can_reclaim(i, place))
+    {
+      continue;
+    }
+    const auto bytes = inst->allocated_size;
     prereqs.merge(d->do_reclaim(place, i));
-    reclaimed_s += inst->allocated_size;
+    reclaimed_s += bytes;
     // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
 
     // Stop when we have reclaimed enough memory
