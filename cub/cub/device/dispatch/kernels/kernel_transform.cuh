@@ -57,6 +57,8 @@
 #include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivial.h>
+#include <cuda/std/__type_traits/is_volatile.h>
+#include <cuda/std/__type_traits/remove_pointer.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
@@ -86,6 +88,17 @@ _CCCL_IKET_CREATE_PUSH_POP_RANGE(ExpectTx);
 _CCCL_IKET_CREATE_PUSH_POP_RANGE(SyncAndBarrierWait);
 _CCCL_IKET_CREATE_PUSH_POP_RANGE(ProcessAndStore);
 
+// Iterators that are contiguous or can be unwrapped to a pointer are prefetched or loaded in vectors from their
+// underlying memory. Loaded elements are then read through the original iterator, rebound onto the loaded registers.
+// Unwrapping and rebinding are no-ops for pointers.
+template <typename It>
+inline constexpr bool is_contiguous_or_can_unwrap =
+  THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It> || ::cuda::__iter_can_unwrap<It>;
+
+template <typename It>
+using contiguous_or_unwrapped_value_t = ::cuda::std::
+  conditional_t<is_contiguous_or_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
+
 // Prefetches (at least on Hopper) a 128 byte cache line. Prefetching out-of-bounds addresses has no side effects
 // TODO(bgruber): there is also the cp.async.bulk.prefetch instruction available on Hopper. May improve perf a tiny bit
 // as we need to create less instructions to prefetch the same amount of data.
@@ -99,17 +112,22 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch(const T* addr)
 }
 
 template <int BlockDim, int PrefetchStride, typename It>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch_tile(It begin, int items)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch_tile([[maybe_unused]] It begin, [[maybe_unused]] int items)
 {
-  if constexpr (THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>)
+  if constexpr (is_contiguous_or_can_unwrap<It>)
   {
-    const int items_bytes = items * sizeof(it_value_t<It>);
-
-    // prefetch does not stall and unrolling just generates a lot of unnecessary computations and predicate handling
-    _CCCL_PRAGMA_NOUNROLL()
-    for (int offset = threadIdx.x * PrefetchStride; offset < items_bytes; offset += BlockDim * PrefetchStride)
+    // we cannot prefetch volatile memory, since prefetch takes a pointer to non-volatile
+    if constexpr (!::cuda::std::is_volatile_v<::cuda::std::remove_pointer_t<::cuda::__unwrapped_iterator_t<It>>>)
     {
-      _CUB::detail::transform::prefetch(reinterpret_cast<const char*>(::cuda::std::to_address(begin)) + offset);
+      const int items_bytes = items * sizeof(contiguous_or_unwrapped_value_t<It>);
+
+      // prefetch does not stall and unrolling just generates a lot of unnecessary computations and predicate handling
+      _CCCL_PRAGMA_NOUNROLL()
+      for (int offset = threadIdx.x * PrefetchStride; offset < items_bytes; offset += BlockDim * PrefetchStride)
+      {
+        _CUB::detail::transform::prefetch(
+          reinterpret_cast<const char*>(::cuda::__unwrap_iterator_adaptor(begin)) + offset);
+      }
     }
   }
 }
@@ -262,17 +280,6 @@ _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL auto load_store_type()
     return ::cuda::std::array<int, Bytes / sizeof(int)>{};
   }
 }
-
-// Iterators that are contiguous or can be unwrapped to a pointer are loaded from their underlying memory in vectors.
-// The loaded elements are then read through the original iterator, rebound onto the loaded registers. Unwrapping and
-// rebinding are no-ops for pointers.
-template <typename It>
-inline constexpr bool is_contiguous_or_can_unwrap =
-  THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It> || ::cuda::__iter_can_unwrap<It>;
-
-template <typename It>
-using contiguous_or_unwrapped_value_t = ::cuda::std::
-  conditional_t<is_contiguous_or_can_unwrap<It>, it_value_t<::cuda::__unwrapped_iterator_t<It>>, it_value_t<It>>;
 
 template <typename It, typename T>
 [[nodiscard]] _CCCL_DEVICE_API auto rebind_to_ptr([[maybe_unused]] It it, T* ptr)
