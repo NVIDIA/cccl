@@ -13,6 +13,7 @@
 #include <cub/device/dispatch/tuning/tuning_segmented_sort_group_merge.cuh>
 
 #include <thrust/memory.h>
+#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 
 #include <cuda/__cccl_config>
 #include <cuda/iterator>
@@ -498,13 +499,34 @@ catch (...)
   c2h::skip_if_allocation_failure();
 }
 
+// The dynamic shared memory that one launch requests, together with the kernel that it launches.
+struct smem_request
+{
+  const void* kernel;
+  std::size_t bytes;
+};
+
 // Report at most max_bytes of dynamic shared memory for each kernel, like a device with a lower limit. Check that no
-// launch requests more, and record the largest request.
+// launch requests more, and record the request of each launch.
 struct capped_smem_factory : cub::detail::TripleChevronFactory
 {
+  // The factory call has the request, but only doit has the kernel, so the launcher records both there.
+  struct launcher
+  {
+    thrust::cuda_cub::detail::triple_chevron chevron;
+    std::vector<smem_request>* requests = nullptr;
+
+    template <typename Kernel, typename... Args>
+    cudaError_t doit(Kernel kernel, const Args&... args) const
+    {
+      requests->push_back({reinterpret_cast<const void*>(kernel), chevron.shared_mem});
+      return chevron.doit(kernel, args...);
+    }
+  };
+
   int max_bytes = (std::numeric_limits<int>::max)();
   // Dispatch copies the factory, so the record lives outside it.
-  std::size_t* largest_request = nullptr;
+  std::vector<smem_request>* requests = nullptr;
 
   template <typename Kernel>
   cudaError_t max_dynamic_smem_size_for(int& max_dynamic_smem_size, Kernel kernel)
@@ -514,13 +536,27 @@ struct capped_smem_factory : cub::detail::TripleChevronFactory
     return error;
   }
 
-  auto operator()(dim3 grid, dim3 block, std::size_t shared_mem, cudaStream_t stream) const
+  [[nodiscard]] launcher operator()(dim3 grid, dim3 block, std::size_t shared_mem, cudaStream_t stream) const
   {
     REQUIRE(shared_mem <= static_cast<std::size_t>(max_bytes));
-    *largest_request = (std::max) (*largest_request, shared_mem);
-    return cub::detail::TripleChevronFactory::operator()(grid, block, shared_mem, stream);
+    return {cub::detail::TripleChevronFactory::operator()(grid, block, shared_mem, stream), requests};
   }
 };
+
+// The requests of every launch of one kernel, in launch order.
+template <typename Kernel>
+[[nodiscard]] std::vector<std::size_t> requests_of(const std::vector<smem_request>& requests, Kernel kernel)
+{
+  std::vector<std::size_t> bytes;
+  for (const auto& request : requests)
+  {
+    if (request.kernel == reinterpret_cast<const void*>(kernel))
+    {
+      bytes.push_back(request.bytes);
+    }
+  }
+  return bytes;
+}
 
 // Shared memory that a block-wide GroupMerge kernel needs for bins of up to items_per_thread items per thread.
 template <typename Key>
@@ -529,16 +565,17 @@ constexpr int block_scratch_bytes(int threads_per_block, int items_per_thread)
   return int{sizeof(Key)} * ((threads_per_block * items_per_thread) + 1);
 }
 
-// Budgets: the device's own, and the exact large-kernel requests for 12 and 14 items per thread. Every device provides
-// 48 KB per block, so only wider keys can keep just the first large bin or lose the large kernel.
+// Budgets: the device's own, and the exact large-kernel requests for 12 and 14 items per thread. Two more keep just the
+// first large bin and lose the large kernel. The cap applies to every launch, and dispatch does not limit the other
+// kernels, so these two need a cap that still covers unlimited_request, the largest request of the other kernels.
 template <typename Key>
-std::vector<int> smem_budgets(int large_threads, int min_ipt)
+std::vector<int> smem_budgets(int large_threads, int min_ipt, int unlimited_request)
 {
   std::vector<int> budgets{(std::numeric_limits<int>::max)(),
                            block_scratch_bytes<Key>(large_threads, 12),
                            block_scratch_bytes<Key>(large_threads, 14)};
   const int first_bin_request = block_scratch_bytes<Key>(large_threads, min_ipt);
-  if (first_bin_request >= 48 * 1024)
+  if (first_bin_request - 1 >= unlimited_request)
   {
     budgets.insert(budgets.end(), {first_bin_request, first_bin_request - 1});
   }
@@ -579,21 +616,31 @@ CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
   constexpr int warp_request =
     int{sizeof(key_type)}
     * ((warp_policy.threads_per_block * warp_policy.max_items_per_thread) + (warp_policy.threads_per_block / 32));
+  // The small_block kernel always requests its full scratch too. Its groups span the block, so it has one prefetch
+  // slot.
+  using small_block_kernel_t = typename kernels_t::template kernel_t<1>;
+  constexpr auto small_block_policy =
+    cub::detail::policy_getter<typename small_block_kernel_t::policy_selector, sm90_cc>{}();
+  constexpr int small_block_request =
+    block_scratch_bytes<key_type>(small_block_policy.threads_per_block, small_block_policy.max_items_per_thread);
+  // The kernels that dispatch launches for this input. The offset iterators of the input are long long pointers.
+  constexpr auto warp_kernel = capacity::sort_kernel<warp_kernel_t, order_t::value, key_type, long long*, long long*>;
+  constexpr auto small_block_kernel =
+    capacity::sort_kernel<small_block_kernel_t, order_t::value, key_type, long long*, long long*>;
+  constexpr auto large_kernel = capacity::sort_kernel<large_kernel_t, order_t::value, key_type, long long*, long long*>;
 
-  const auto budgets          = smem_budgets<key_type>(large_threads, min_ipt);
-  const int max_bytes         = GENERATE_COPY(from_range(budgets));
-  const bool overwrite        = GENERATE(false, true);
-  std::size_t largest_request = 0;
+  const auto budgets   = smem_budgets<key_type>(large_threads, min_ipt, (std::max) (warp_request, small_block_request));
+  const int max_bytes  = GENERATE_COPY(from_range(budgets));
+  const bool overwrite = GENERATE(false, true);
+  std::vector<smem_request> requests;
   capped_smem_factory factory;
-  factory.max_bytes       = max_bytes;
-  factory.largest_request = &largest_request;
+  factory.max_bytes = max_bytes;
+  factory.requests  = &requests;
 
   // Only the large kernel is limited. The first bin that does not fit follows from the budget that dispatch sees for
   // it.
   int large_budget = 0;
-  REQUIRE(factory.max_dynamic_smem_size_for(
-            large_budget, capacity::sort_kernel<large_kernel_t, order_t::value, key_type, long long*, long long*>)
-          == cudaSuccess);
+  REQUIRE(factory.max_dynamic_smem_size_for(large_budget, large_kernel) == cudaSuccess);
   const int fitting_ipt = (std::min) (max_ipt, ((large_budget / int{sizeof(key_type)}) - 1) / large_threads);
   const int first_radix_bin =
     fitting_ipt == max_ipt ? int{capacities::size}
@@ -678,11 +725,22 @@ CUB_TEST("LRB leaves bins above the shared-memory budget to radix",
     REQUIRE((c2h::host_vector<key_type>(d_input) == input));
   }
 
-  // The largest launch is the large kernel with exactly the scratch for the bins that it still sorts. Without the large
-  // kernel, it is the warp kernel with its full scratch.
-  const int largest_expected =
-    fitting_ipt >= min_ipt ? block_scratch_bytes<key_type>(large_threads, fitting_ipt) : warp_request;
-  REQUIRE(largest_request == static_cast<size_t>(largest_expected));
+  // Each kernel launches once for the one window of this input. The warp and the small_block kernel request their full
+  // scratch. The large kernel requests exactly the scratch for the bins that it still sorts, and it does not launch
+  // when radix sorts all of its bins.
+  using request_list = std::vector<std::size_t>;
+  REQUIRE(requests_of(requests, warp_kernel) == request_list{std::size_t{warp_request}});
+  REQUIRE(requests_of(requests, small_block_kernel) == request_list{std::size_t{small_block_request}});
+  const request_list large_expected =
+    fitting_ipt >= min_ipt
+      ? request_list{static_cast<std::size_t>(block_scratch_bytes<key_type>(large_threads, fitting_ipt))}
+      : request_list{};
+  REQUIRE(requests_of(requests, large_kernel) == large_expected);
+  // No other launch requests dynamic shared memory: the partition, prefix and radix kernels do not use it.
+  const auto num_nonzero_requests = std::count_if(requests.begin(), requests.end(), [](const smem_request& request) {
+    return request.bytes != 0;
+  });
+  REQUIRE(static_cast<std::size_t>(num_nonzero_requests) == 2 + large_expected.size());
 
   // GroupMerge sees every bin from the first one that does not fit as
   // empty. Radix receives their segments together with the overflow segments, and the earlier bins keep theirs.
