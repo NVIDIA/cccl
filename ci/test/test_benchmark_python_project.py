@@ -45,7 +45,8 @@ def _run(
         "import json, os, sys\n"
         "from pathlib import Path\n"
         "with open(os.environ['RUN_LOG'], 'a') as f:\n"
-        "    f.write(json.dumps(sys.argv) + '\\n')\n"
+        "    root = os.getenv('CUDA_COOP_CUTLASS_CCCL_ROOT')\n"
+        "    f.write(json.dumps([sys.argv, root]) + '\\n')\n"
         "for flag in ('--jsonbin', '--md'):\n"
         "    Path(sys.argv[sys.argv.index(flag) + 1]).write_text('{}')\n"
     )
@@ -79,6 +80,7 @@ def _run(
         os.environ,
         # CI's noninteractive bash profile can put the real tools ahead of the stubs.
         BASH_ENV=os.devnull,
+        CUDA_COOP_CUTLASS_CCCL_ROOT="override",
         PATH=str(tools) + os.pathsep + os.environ["PATH"],
         FAKE_PIP=str(tools / "pip"),
         PIP_LOG=str(tmp_path / "pip.log"),
@@ -122,7 +124,8 @@ def test_selected_project_installs_and_runs_in_both_environments(
         json.loads(line) for line in (tmp_path / "runs.jsonl").read_text().splitlines()
     ]
     assert len(runs) == 2
-    for args in runs:
+    for args, root in runs:
+        assert root == ("" if project == "cuda_coop_cutlass" else "override")
         assert args[0] == str(target)
         assert "--profile" in args
         assert "--jsonbin" in args and "--md" in args
@@ -150,6 +153,14 @@ def test_cutlass_rejects_replay_bundle_in_source_comparison(tmp_path):
     )
     assert result.returncode != 0
     assert "--compiled-kernels replays one prebuilt bundle" in result.stderr
+    assert not (tmp_path / "pip.log").exists()
+
+
+@pytest.mark.parametrize("option", ["--artifacts out", "--artifacts=out"])
+def test_cutlass_rejects_shared_artifact_directory(tmp_path, option):
+    result, _ = _run(tmp_path, "cuda_coop_cutlass", nvbench_args=option)
+    assert result.returncode != 0
+    assert "--artifacts needs a fresh directory" in result.stderr
     assert not (tmp_path / "pip.log").exists()
 
 

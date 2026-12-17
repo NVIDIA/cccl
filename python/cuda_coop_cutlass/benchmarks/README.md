@@ -225,8 +225,10 @@ Both trees must contain this suite and satisfy the unchanged compiler dependency
 The runner creates separate environments, installs each source tree's benchmark
 extra, retains JSON/binary samples and emits NVBench comparison reports. The
 workflow accepts the same arguments through its existing `raw_args` input.
-It compares the selected provider across revisions; use separate direct runs
-above when comparing CuTe with CUB at one revision.
+Each run uses the headers from its own checkout and ignores an inherited
+`CUDA_COOP_CUTLASS_CCCL_ROOT`. To retain compiled artifacts, run each tree's
+`run.py` directly with a distinct `--artifacts` directory. Use separate direct
+runs to compare CuTe with CUB at one revision.
 
 ## Baseline contracts
 

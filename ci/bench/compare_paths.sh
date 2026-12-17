@@ -474,6 +474,10 @@ run_python_target_for_side() {
     return 127
   fi
 
+  if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
+    # Each benchmark must resolve the headers from its own checkout.
+    local -x CUDA_COOP_CUTLASS_CCCL_ROOT=""
+  fi
   bench_cmd=(
     "${venv_path}/bin/python"
     "${script_path}"
@@ -1254,6 +1258,9 @@ validate_filter_array FILTERS "CUB"
 validate_filter_array PYTHON_FILTERS "Python"
 if [[ "${PYTHON_PROJECT}" == cuda_coop_cutlass ]]; then
   for arg in "${NVBENCH_RUN_ARGS[@]}"; do
+    if [[ "${arg}" == "--artifacts" || "${arg}" == --artifacts=* ]]; then
+      die "--artifacts needs a fresh directory per run. Run each tree's run.py directly with a separate directory."
+    fi
     if [[ "${arg}" == "--compiled-kernels" || "${arg}" == --compiled-kernels=* ]]; then
       die "--compiled-kernels replays one prebuilt bundle on both trees; omit it when comparing source trees."
     fi
