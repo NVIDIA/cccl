@@ -171,6 +171,21 @@ struct TripleChevronFactory
   }
 };
 
+struct carveout_launcher_factory : TripleChevronFactory
+{
+  int carveout;
+
+  CUB_RUNTIME_FUNCTION explicit carveout_launcher_factory(int value)
+      : carveout(value)
+  {}
+
+  CUB_RUNTIME_FUNCTION auto
+  operator()(dim3 grid, dim3 block, size_t shared_mem, cudaStream_t stream, bool dependent_launch = false) const
+  {
+    return TripleChevronFactory{}(grid, block, shared_mem, stream, dependent_launch, dim3{0, 0, 0}, carveout);
+  }
+};
+
 /**
  * Kernel dispatch configuration
  */

@@ -26,9 +26,11 @@
 #include <cub/device/dispatch/dispatch_merge.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__execution/shared_memory_carveout.h>
 #include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__utility/forward.h>
 #include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
@@ -61,6 +63,24 @@ CUB_NAMESPACE_BEGIN
 //! @endrst
 struct DeviceMerge
 {
+private:
+  template <typename EnvT, typename... Args>
+  CUB_RUNTIME_FUNCTION static cudaError_t dispatch_with_carveout(const EnvT& env, Args&&... args)
+  {
+    using query_t = ::cuda::execution::__get_shared_memory_carveout_t;
+
+    if constexpr (::cuda::std::execution::__queryable_with<EnvT, query_t>)
+    {
+      return _CUB::detail::merge::dispatch(
+        ::cuda::std::forward<Args>(args)..., detail::carveout_launcher_factory{query_t{}(env)});
+    }
+    else
+    {
+      return _CUB::detail::merge::dispatch(::cuda::std::forward<Args>(args)...);
+    }
+  }
+
+public:
   //! @rst
   //! Overview
   //! +++++++++++++++++++++++++++++++++++++++++++++
@@ -91,7 +111,10 @@ struct DeviceMerge
   //! @tparam CompareOp **[deduced]** Binary predicate to compare the input iterator's value types. Must have a
   //! signature equivalent to `bool operator()(Key lhs, Key rhs)` and establish a [strict weak ordering].
   //! @tparam EnvT **[deduced]** Execution environment type. Default is `cuda::std::execution::env<>`. Supports
-  //! customization of the stream via `cuda::get_stream` and of the tuning via `cuda::execution::tune`.
+  //! customization of the stream via `cuda::get_stream`, of the tuning via `cuda::execution::tune`,
+  //! and of the preferred shared memory carveout via `cuda::execution::shared_memory_carveout`.
+  //! Values from 0 to 100 are preferences, not guarantees. A value of -1 preserves the default launch behavior.
+  //! Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
@@ -126,7 +149,8 @@ struct DeviceMerge
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceMerge::MergeKeys");
     return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return _CUB::detail::merge::dispatch(
+        return dispatch_with_carveout(
+          env,
           storage,
           bytes,
           keys_in1,
@@ -157,6 +181,11 @@ struct DeviceMerge
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! Snippet
   //!
@@ -233,7 +262,8 @@ struct DeviceMerge
 
     return _CUB::detail::dispatch_with_env(
       env, [&](auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
-        return _CUB::detail::merge::dispatch(
+        return dispatch_with_carveout(
+          env,
           d_temp_storage,
           temp_storage_bytes,
           keys_in1,
@@ -285,7 +315,10 @@ struct DeviceMerge
   //! @tparam CompareOp **[deduced]** Binary predicate to compare the key input iterator's value types. Must have a
   //! signature equivalent to `bool operator()(Key lhs, Key rhs)` and establish a [strict weak ordering].
   //! @tparam EnvT **[deduced]** Execution environment type. Default is `cuda::std::execution::env<>`. Supports
-  //! customization of the stream via `cuda::get_stream` and of the tuning via `cuda::execution::tune`.
+  //! customization of the stream via `cuda::get_stream`, of the tuning via `cuda::execution::tune`,
+  //! and of the preferred shared memory carveout via `cuda::execution::shared_memory_carveout`.
+  //! Values from 0 to 100 are preferences, not guarantees. A value of -1 preserves the default launch behavior.
+  //! Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
@@ -329,7 +362,8 @@ struct DeviceMerge
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceMerge::MergePairs");
     return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return _CUB::detail::merge::dispatch(
+        return dispatch_with_carveout(
+          env,
           storage,
           bytes,
           keys_in1,
@@ -360,6 +394,11 @@ struct DeviceMerge
   //!
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
+  //! - Shared memory carveout: Set via ``cuda::execution::shared_memory_carveout``.
+  //!   Values from 0 to 100 specify the preferred percentage of the shared memory/L1 cache capacity
+  //!   allocated to shared memory. This is a hint, not a guarantee.
+  //!   A value of -1 preserves the default launch behavior.
+  //!   Non-default preferences require CUDA Toolkit 12.5 or newer for kernel launches.
   //!
   //! Snippet
   //! +++++++++++++++++++++++++++++++++++++++++++++
@@ -463,7 +502,8 @@ struct DeviceMerge
 
     return _CUB::detail::dispatch_with_env(
       env, [&](auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
-        return _CUB::detail::merge::dispatch(
+        return dispatch_with_carveout(
+          env,
           d_temp_storage,
           temp_storage_bytes,
           keys_in1,

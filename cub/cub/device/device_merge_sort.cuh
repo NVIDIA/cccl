@@ -131,21 +131,6 @@ private:
     return "cub::DeviceMergeSort";
   }
 
-  struct carveout_launcher_factory : detail::TripleChevronFactory
-  {
-    int carveout;
-
-    CUB_RUNTIME_FUNCTION explicit carveout_launcher_factory(int value)
-        : carveout(value)
-    {}
-
-    CUB_RUNTIME_FUNCTION auto
-    operator()(dim3 grid, dim3 block, size_t shared_mem, cudaStream_t stream, bool dependent_launch = false) const
-    {
-      return detail::TripleChevronFactory{}(grid, block, shared_mem, stream, dependent_launch, dim3{0, 0, 0}, carveout);
-    }
-  };
-
   // TODO(bgruber): I would ideally like to have the logic of extracting the policy selector from the tuning environment
   // inside the dispatch function, but this will not work with CCCL.C, which needs to pass a stateful policy selector.
   // Refactor this once we have a host code JIT compiler.
@@ -200,7 +185,7 @@ private:
         stream,
         policy_selector_t{},
         kernel_source_t{},
-        carveout_launcher_factory{carveout});
+        detail::carveout_launcher_factory{carveout});
     }
     else
     {
