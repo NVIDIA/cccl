@@ -7,6 +7,7 @@
 #include <cuda/std/type_traits>
 
 #include <device_side_benchmark.cuh>
+#include <nvbench_helper.cuh>
 
 #include "warp_reduce_broadcast_types.cuh"
 
@@ -23,4 +24,4 @@ inline constexpr bool cuda::is_commutative_v<complex_plus, cuda::std::complex<do
 using value_types = push_back_t<scalar_types, ::cuda::std::complex<float>, ::cuda::std::complex<double>>;
 template <typename T>
 using op_t = ::cuda::std::conditional_t<detail::is_complex_v<T>, complex_plus, ::cuda::std::plus<>>;
-#include "warp_reduce_broadcast_base.cuh"
+#include "warp_reduce_broadcast_base.cuh" // IWYU pragma: keep

@@ -337,6 +337,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE T ShuffleIndex(T input, int src_lane, unsigne
 
   constexpr int WORDS = (sizeof(T) + sizeof(ShuffleWord) - 1) / sizeof(ShuffleWord);
 
+  // The shuffle instructions fill every output word.
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
   T output;
   ShuffleWord* output_alias      = reinterpret_cast<ShuffleWord*>(&output);
   const ShuffleWord* input_alias = reinterpret_cast<ShuffleWord*>(&input);
