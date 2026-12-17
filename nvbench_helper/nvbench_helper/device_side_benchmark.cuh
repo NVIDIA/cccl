@@ -129,15 +129,8 @@ _CCCL_DEVICE_API __forceinline__ void sink(const T& value)
   }
 }
 
-_CCCL_DIAG_PUSH
-_CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored on static kernel
-_CCCL_DIAG_SUPPRESS_CLANG("-Wattributes")
-#if !_CCCL_CUDA_COMPILER(NVHPC)
-_CCCL_DIAG_SUPPRESS_NVHPC(attribute_requires_external_linkage)
-#endif // !_CCCL_CUDA_COMPILER(NVHPC)
-
 template <int ThreadsPerBlock, int UnrollFactor, typename ActionT, typename T, bool Unroll = true>
-__launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES static void benchmark_kernel(const ActionT action)
+__launch_bounds__(ThreadsPerBlock) __global__ static void benchmark_kernel(const ActionT action)
 {
   auto data = generate_random_data<T>();
   if constexpr (Unroll)
@@ -160,7 +153,7 @@ __launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES static void benchmark
 // benchmark results.
 // For keys-only benchmarks, set ValueT to void.
 template <int ItemsPerThread, typename KeyT, typename ValueT, typename ActionT, typename... Args>
-_CCCL_KERNEL_ATTRIBUTES static void benchmark_kernel(int num_iterations, const ActionT action, Args... args)
+__global__ static void benchmark_kernel(int num_iterations, const ActionT action, Args... args)
 {
   constexpr int warp_threads = 32;
   constexpr bool has_values  = !cuda::std::is_void_v<ValueT>;
@@ -199,5 +192,3 @@ _CCCL_KERNEL_ATTRIBUTES static void benchmark_kernel(int num_iterations, const A
     }
   }
 }
-
-_CCCL_DIAG_POP

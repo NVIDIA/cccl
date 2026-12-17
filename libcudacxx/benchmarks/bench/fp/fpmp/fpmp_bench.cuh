@@ -324,7 +324,7 @@ template <class Op, class T>
 // The inputs of the timing chain are the suite's: a = start + tid * stride, b = 1.5 + tid * 7e-4,
 // c = 0.5, with the operation's own start and stride where the default would leave its domain.
 template <class Op, class T>
-_CCCL_KERNEL_ATTRIBUTES void chain_kernel(float start, float stride, int reps, unsigned char* sink, uint32_t never)
+__global__ static void chain_kernel(float start, float stride, int reps, unsigned char* sink, uint32_t never)
 {
   using L       = limb_t<T>;
   const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
@@ -364,7 +364,7 @@ template <class Op, class T>
   return eval<Op, T>(a, b, c);
 }
 template <class Op, class T>
-_CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
+__global__ static void bare_kernel(const T* in, T* out)
 {
   out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[(3 * threadIdx.x) + 1], in[(3 * threadIdx.x) + 2]);
 }
@@ -374,7 +374,7 @@ _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
 // not finite where the reference is. A second pass with `worst` set records the arguments of a
 // sample that reached the maximum.
 template <class Op, class T>
-_CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, double* worst)
+__global__ static void accuracy_kernel(unsigned long long* acc, int n, double* worst)
 {
   const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i >= n)

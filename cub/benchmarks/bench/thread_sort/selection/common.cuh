@@ -37,7 +37,7 @@ struct benchmark_op_t
 };
 
 template <int BlockSize, result_kind Result, int ItemsPerThread, typename KeyT, typename ActionT>
-_CCCL_KERNEL_ATTRIBUTES void selection_benchmark_kernel(int num_iterations, ActionT action)
+__global__ static void selection_benchmark_kernel(int num_iterations, ActionT action)
 {
   constexpr int warp_threads = 32;
   __shared__ volatile KeyT output[BlockSize];
