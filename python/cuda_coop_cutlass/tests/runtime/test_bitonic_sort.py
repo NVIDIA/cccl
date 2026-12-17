@@ -8,12 +8,13 @@ import subprocess
 import sys
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
-from tests.runtime_support import cutlass_dtype, device_array
+from tests.runtime_support import cutlass_dtype, device_array, is_float_dtype
 from tests.support.paths import TESTS_ROOT
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
@@ -24,6 +25,13 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
     groups = 64 // width
     tile = 3 * width
     key_type = cutlass_dtype(dtype)
+    # Both half formats represent all 192 IDs exactly. Cross the formats to
+    # exercise the independent key and value conversions on the same call.
+    value_dtype = {
+        np.float16: ml_dtypes.bfloat16,
+        ml_dtypes.bfloat16: np.float16,
+    }.get(dtype, np.int32)
+    value_type = cutlass_dtype(value_dtype)
     static_count = None if runtime else counts
     if runtime:
         valid_counts = np.array(counts, dtype=np.int64)
@@ -53,9 +61,9 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
             algorithm="striped",
             dtype=key_type,
         )
-        ids = coop.ThreadData(3, dtype=cutlass.Int32)
+        ids = coop.ThreadData(3, dtype=value_type)
         for item in cutlass.range_constexpr(3):
-            ids[item] = base + item * width + lane
+            ids[item] = value_type(base + item * width + lane)
         if cutlass.const_expr(runtime):
             limits = cute.make_tensor(count_ptr, cute.make_layout(groups))
             count = limits[thread // width]
@@ -99,7 +107,7 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
         ).launch(grid=1, block=64)
 
     ids = np.arange(groups * tile, dtype=np.int32)
-    if np.issubdtype(dtype, np.floating):
+    if is_float_dtype(dtype):
         # The signed-zero pair and repeated keys exercise unstable ties.
         pattern = [np.inf, -0.0, 1.25, 0.0, -np.inf, -1.25, 0.0]
     else:
@@ -109,8 +117,8 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
     keys = np.array(pattern, dtype=dtype)[ids % len(pattern)]
     ordered = np.zeros_like(keys)
     saved_keys = np.zeros_like(keys)
-    positions = np.full_like(ids, -1)
-    saved_ids = np.full_like(ids, -1)
+    positions = np.full_like(ids, -1, dtype=value_dtype)
+    saved_ids = np.full_like(positions, -1)
     with (
         device_array(keys) as src,
         device_array(valid_counts) as limits,
@@ -135,7 +143,7 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
                 np.sort(positions[prefix]), ids[prefix]
             )
             np.testing.assert_array_equal(
-                keys[positions[prefix]].view(np.uint8),
+                keys[positions[prefix].astype(np.int32)].view(np.uint8),
                 ordered[prefix].view(np.uint8),
             )
 
@@ -144,6 +152,8 @@ def _check_sort(width, pairs, descending, counts, runtime, dtype):
     "width,pairs,descending,counts,runtime,dtype",
     [
         (32, True, False, None, False, np.float32),
+        (32, True, False, None, False, np.float16),
+        (16, True, True, [0, 17, 47, 48], True, ml_dtypes.bfloat16),
         (32, False, True, [96, 65], True, np.uint64),
         (8, True, True, [0, 1, 8, 9, 23, 24, 17, 2], True, np.float32),
         (16, False, False, 19, False, np.uint64),
@@ -164,6 +174,8 @@ def test_striped_sort(width, pairs, descending, counts, runtime, dtype):
         np.int32,
         np.uint32,
         np.int64,
+        np.float16,
+        ml_dtypes.bfloat16,
         np.float64,
     ],
 )
