@@ -57,24 +57,16 @@ template <bool _IsMax, class _Tp>
   const bool __x_nan      = ::cuda::std::__isnan_storage(__x);
   const bool __y_nan      = ::cuda::std::__isnan_storage(__y);
   const bool __x_lt_y     = ::cuda::std::__fp_to_comparable_int(__x) < ::cuda::std::__fp_to_comparable_int(__y);
-  const bool __pick_y     = __x_nan ? !__y_nan : (!__y_nan && __x_lt_y == _IsMax);
+  const bool __pick_y     = !__y_nan && (__x_nan || (__x_lt_y == _IsMax));
   const auto __result     = __pick_y ? __y_bits : __x_bits;
   const auto __quiet_bits = ::cuda::std::__fp_get_storage(::cuda::std::numeric_limits<_Tp>::quiet_NaN());
   return ::cuda::std::__fp_from_storage<_Tp>((__x_nan && __y_nan) ? __quiet_bits : __result);
 }
 
-// The functions of <cuda_fp16.h> and <cuda_bf16.h> are called unqualified, so that they are found by ADL on
-// instantiation and this header does not need to include them.
-
-// Before CTK 12.2, the host compares half and bfloat16 as float for both fmax and fmin.
-// Select the original input because ADL cannot find the conversion back from float.
-
-/***********************************************************************************************************************
- * fmax
- **********************************************************************************************************************/
-
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool __fmax_select_y(const _Tp __x, const _Tp __y) noexcept
+// Before CTK 12.2, the host compares half and bfloat16 as float. Select the original input
+// because argument-dependent lookup cannot find the conversion back from float.
+template <bool _IsMax, class _Tp>
+[[nodiscard]] _CCCL_API constexpr bool __fmax_fmin_select_y(const _Tp __x, const _Tp __y) noexcept
 {
   if (::cuda::std::isnan(__x))
   {
@@ -84,14 +76,18 @@ template <class _Tp>
   {
     return false;
   }
-  // Ensure that -0 < +0 (even though they compare equal)
+  // Order -0 below +0 even though they compare equal.
   const bool __x_negative = ::cuda::std::signbit(__x);
   if (__x_negative != ::cuda::std::signbit(__y))
   {
-    return __x_negative;
+    return __x_negative == _IsMax;
   }
-  return ::cuda::std::isless(__x, __y);
+  return _IsMax ? ::cuda::std::isless(__x, __y) : ::cuda::std::isgreater(__x, __y);
 }
+
+/***********************************************************************************************************************
+ * fmax
+ **********************************************************************************************************************/
 
 #if _CCCL_CUDA_COMPILATION()
 // nvcc can fold fmax to the first operand for opposite signed zeros.
@@ -142,50 +138,56 @@ template <class _Tp>
 #  endif // _CCCL_HAS_NVBF16()
 #endif // _CCCL_CUDA_COMPILATION()
 
+#if _CCCL_HAS_NVBF16()
+template <class _Tp>
+[[nodiscard]] _CCCL_API _Tp __fmax_bf16(const _Tp __x, const _Tp __y) noexcept
+{
+  NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_80, (return __hmax(__x, __y);), NV_IS_DEVICE, (return ::cuda::std::__fmax_bf16_pre_sm80(__x, __y);))
+
+#  if _CCCL_CTK_AT_LEAST(12, 2)
+  NV_IF_TARGET(NV_IS_HOST, (return __hmax(__x, __y);))
+#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
+  NV_IF_TARGET(
+    NV_IS_HOST,
+    (return ::cuda::std::__fmax_fmin_select_y<true>(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
+#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+}
+#endif // _CCCL_HAS_NVBF16()
+
+// Use ADL for the CUDA intrinsics so this header does not need to include cuda_fp16.h or cuda_bf16.h.
+// NOLINTBEGIN(cccl-avoid-adl)
+#if _CCCL_HAS_NVFP16()
+template <class _Tp>
+[[nodiscard]] _CCCL_API _Tp __fmax_half(const _Tp __x, const _Tp __y) noexcept
+{
+#  if _CCCL_CTK_AT_LEAST(12, 2)
+  return __hmax(__x, __y);
+#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE,
+                    (return __hmax(__x, __y);),
+                    (return ::cuda::std::__fmax_fmin_select_y<true>(__half2float(__x), __half2float(__y)) ? __y : __x;))
+#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+}
+#endif // _CCCL_HAS_NVFP16()
+// NOLINTEND(cccl-avoid-adl)
+
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp>
 fmax(const _Tp __x, const _Tp __y) noexcept
 {
-  // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
-  //
-  // NOLINTBEGIN(cccl-avoid-adl)
 #if _CCCL_HAS_NVFP16()
-  // The half and bfloat16 branches can become identical under some CUDA Toolkit versions.
-  // NOLINTBEGIN(bugprone-branch-clone)
   if constexpr (is_same_v<_Tp, ::__half>)
   {
-#  if _CCCL_CTK_AT_LEAST(12, 2)
-    return __hmax(__x, __y);
-#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
-    NV_IF_ELSE_TARGET(NV_IS_DEVICE,
-                      (return __hmax(__x, __y);),
-                      (return ::cuda::std::__fmax_select_y(__half2float(__x), __half2float(__y)) ? __y : __x;))
-#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+    return ::cuda::std::__fmax_half(__x, __y);
   }
-  // NOLINTEND(bugprone-branch-clone)
   else
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
     if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
   {
-#  if _CCCL_CTK_AT_LEAST(12, 2)
-    NV_DISPATCH_TARGET(
-      NV_PROVIDES_SM_80,
-      (return __hmax(__x, __y);),
-      NV_IS_DEVICE,
-      (return ::cuda::std::__fmax_bf16_pre_sm80(__x, __y);),
-      NV_IS_HOST,
-      (return __hmax(__x, __y);))
-#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
-    NV_DISPATCH_TARGET(
-      NV_PROVIDES_SM_80,
-      (return __hmax(__x, __y);),
-      NV_IS_DEVICE,
-      (return ::cuda::std::__fmax_bf16_pre_sm80(__x, __y);),
-      NV_IS_HOST,
-      (return ::cuda::std::__fmax_select_y(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
-#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+    return ::cuda::std::__fmax_bf16(__x, __y);
   }
   else
 #endif // _CCCL_HAS_NVBF16()
@@ -217,9 +219,8 @@ fmax(const _Tp __x, const _Tp __y) noexcept
         }
 #endif // _CCCL_CUDA_COMPILATION()
       }
-      return ::cuda::std::__fmax_select_y(__x, __y) ? __y : __x;
+      return ::cuda::std::__fmax_fmin_select_y<true>(__x, __y) ? __y : __x;
     }
-  // NOLINTEND(cccl-avoid-adl)
 }
 
 [[nodiscard]] _CCCL_API constexpr float fmaxf(const float __x, const float __y) noexcept
@@ -246,26 +247,6 @@ _CCCL_REQUIRES(::cuda::is_floating_point_v<_Tp> _CCCL_AND ::cuda::is_floating_po
 /***********************************************************************************************************************
  * fmin
  **********************************************************************************************************************/
-
-template <class _Tp>
-[[nodiscard]] _CCCL_API constexpr bool __fmin_select_y(const _Tp __x, const _Tp __y) noexcept
-{
-  if (::cuda::std::isnan(__x))
-  {
-    return true;
-  }
-  if (::cuda::std::isnan(__y))
-  {
-    return false;
-  }
-  // Order -0 below +0 even though they compare equal.
-  const bool __x_negative = ::cuda::std::signbit(__x);
-  if (__x_negative != ::cuda::std::signbit(__y))
-  {
-    return !__x_negative;
-  }
-  return ::cuda::std::isgreater(__x, __y);
-}
 
 #if _CCCL_CUDA_COMPILATION()
 // nvcc can fold fmin to the first operand for opposite signed zeros.
@@ -316,50 +297,57 @@ template <class _Tp>
 #  endif // _CCCL_HAS_NVBF16()
 #endif // _CCCL_CUDA_COMPILATION()
 
+#if _CCCL_HAS_NVBF16()
+template <class _Tp>
+[[nodiscard]] _CCCL_API _Tp __fmin_bf16(const _Tp __x, const _Tp __y) noexcept
+{
+  NV_DISPATCH_TARGET(
+    NV_PROVIDES_SM_80, (return __hmin(__x, __y);), NV_IS_DEVICE, (return ::cuda::std::__fmin_bf16_pre_sm80(__x, __y);))
+
+#  if _CCCL_CTK_AT_LEAST(12, 2)
+  NV_IF_TARGET(NV_IS_HOST, (return __hmin(__x, __y);))
+#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
+  NV_IF_TARGET(
+    NV_IS_HOST,
+    (return ::cuda::std::__fmax_fmin_select_y<false>(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
+#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+}
+#endif // _CCCL_HAS_NVBF16()
+
+// Use ADL for the CUDA intrinsics so this header does not need to include cuda_fp16.h or cuda_bf16.h.
+// NOLINTBEGIN(cccl-avoid-adl)
+#if _CCCL_HAS_NVFP16()
+template <class _Tp>
+[[nodiscard]] _CCCL_API _Tp __fmin_half(const _Tp __x, const _Tp __y) noexcept
+{
+#  if _CCCL_CTK_AT_LEAST(12, 2)
+  return __hmin(__x, __y);
+#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    (return __hmin(__x, __y);),
+    (return ::cuda::std::__fmax_fmin_select_y<false>(__half2float(__x), __half2float(__y)) ? __y : __x;))
+#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+}
+#endif // _CCCL_HAS_NVFP16()
+// NOLINTEND(cccl-avoid-adl)
+
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr conditional_t<is_integral_v<_Tp>, double, _Tp>
 fmin(const _Tp __x, const _Tp __y) noexcept
 {
-  // There are intentional ADL shenanigans happening here, so we must not qualify these calls.
-  //
-  // NOLINTBEGIN(cccl-avoid-adl)
 #if _CCCL_HAS_NVFP16()
-  // The half and bfloat16 branches can become identical under some CUDA Toolkit versions.
-  // NOLINTBEGIN(bugprone-branch-clone)
   if constexpr (is_same_v<_Tp, ::__half>)
   {
-#  if _CCCL_CTK_AT_LEAST(12, 2)
-    return __hmin(__x, __y);
-#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
-    NV_IF_ELSE_TARGET(NV_IS_DEVICE,
-                      (return __hmin(__x, __y);),
-                      (return ::cuda::std::__fmin_select_y(__half2float(__x), __half2float(__y)) ? __y : __x;))
-#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+    return ::cuda::std::__fmin_half(__x, __y);
   }
-  // NOLINTEND(bugprone-branch-clone)
   else
 #endif // _CCCL_HAS_NVFP16()
 #if _CCCL_HAS_NVBF16()
     if constexpr (is_same_v<_Tp, ::__nv_bfloat16>)
   {
-#  if _CCCL_CTK_AT_LEAST(12, 2)
-    NV_DISPATCH_TARGET(
-      NV_PROVIDES_SM_80,
-      (return __hmin(__x, __y);),
-      NV_IS_DEVICE,
-      (return ::cuda::std::__fmin_bf16_pre_sm80(__x, __y);),
-      NV_IS_HOST,
-      (return __hmin(__x, __y);))
-#  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
-    NV_DISPATCH_TARGET(
-      NV_PROVIDES_SM_80,
-      (return __hmin(__x, __y);),
-      NV_IS_DEVICE,
-      (return ::cuda::std::__fmin_bf16_pre_sm80(__x, __y);),
-      NV_IS_HOST,
-      (return ::cuda::std::__fmin_select_y(__bfloat162float(__x), __bfloat162float(__y)) ? __y : __x;))
-#  endif // !_CCCL_CTK_AT_LEAST(12, 2)
+    return ::cuda::std::__fmin_bf16(__x, __y);
   }
   else
 #endif // _CCCL_HAS_NVBF16()
@@ -391,9 +379,8 @@ fmin(const _Tp __x, const _Tp __y) noexcept
         }
 #endif // _CCCL_CUDA_COMPILATION()
       }
-      return ::cuda::std::__fmin_select_y(__x, __y) ? __y : __x;
+      return ::cuda::std::__fmax_fmin_select_y<false>(__x, __y) ? __y : __x;
     }
-  // NOLINTEND(cccl-avoid-adl)
 }
 
 [[nodiscard]] _CCCL_API constexpr float fminf(const float __x, const float __y) noexcept
