@@ -25,6 +25,7 @@
 
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__floating_point/cast.h>
+#include <cuda/std/__floating_point/comparable_int.h>
 #include <cuda/std/__optional/nullopt.h>
 #include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -71,7 +72,7 @@ inline constexpr bool is_warp_redux_plus_128bit_supported =
 
 template <typename Op, typename T, typename ReduceOp = ::cuda::std::remove_cvref_t<Op>>
 inline constexpr bool is_warp_redux_min_max_floating_point_supported =
-  is_floating_point_comparable_v<T> && is_cuda_minimum_maximum_v<ReduceOp, T>;
+  ::cuda::std::__is_fp_comparable_v<T> && is_cuda_minimum_maximum_v<ReduceOp, T>;
 
 // redux.sync.{min,max}.f32
 
@@ -365,7 +366,7 @@ warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reductio
     const auto value         = _CUB::detail::floating_point_min_max_conversion(input, op_t{});
     if (const auto output = _CUB::detail::warp_redux(value, mask, op_t{}))
     {
-      return _CUB::detail::comparable_int_to_floating_point<T>(*output);
+      return ::cuda::std::__fp_from_comparable_int<T>(*output);
     }
   }
   return ::cuda::std::nullopt;
