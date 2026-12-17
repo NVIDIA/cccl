@@ -583,11 +583,11 @@ struct policy_selector
           inputs, threads_per_block * async.min_items_per_thread, ldgsts_size_and_align)
         > int{max_smem_per_block};
 
-      // on Ampere, the vectorized kernel performs better for 1 and 2 byte values
-      bool use_vector_kernel_on_ampere = output.value_type_size < 4 && inputs.size() > 1;
+      // on Ampere, the vectorized kernel performs better for 1, 2 and 4 byte values
+      bool use_vector_kernel_on_ampere = output.value_type_size <= 4 && inputs.size() > 1;
       for (const auto& input : inputs)
       {
-        use_vector_kernel_on_ampere &= input.value_type_size < 4;
+        use_vector_kernel_on_ampere &= input.value_type_size <= 4;
       }
       const bool fallback_to_vectorized =
         exhaust_smem || no_input_streams || !can_memcpy_all_unwrapped_inputs || use_vector_kernel_on_ampere;
