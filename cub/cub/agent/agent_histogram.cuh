@@ -409,10 +409,10 @@ struct AgentHistogram
                     && (AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED
                         || AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_DIRECT))
       {
-        constexpr bool striped = AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED;
+        constexpr bool striped     = AgentHistogramPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_STRIPED;
         constexpr int load_threads = striped ? threads_per_block : 1;
 
-        using AliasedSamples = SampleT[samples_per_thread];
+        using AliasedSamples     = SampleT[samples_per_thread];
         const auto thread_offset = striped ? 0 : threadIdx.x * samples_per_thread;
 
         _CUB::detail::load_direct_striped_vectorized_aligned<load_threads, vec_size, load_modifier>(
