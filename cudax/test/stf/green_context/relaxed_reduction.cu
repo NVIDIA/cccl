@@ -31,7 +31,10 @@ _CCCL_KERNEL_ATTRIBUTES void add_value(int* ptr, int value)
   *ptr += value;
 }
 
-void check_sum(const exec_place& gpu, const data_place& source, const data_place& target)
+void check_sum(const exec_place& gpu,
+               const data_place& source,
+               const data_place& target,
+               std::optional<data_place> extra = std::nullopt)
 {
   stream_ctx ctx;
   auto x         = ctx.logical_data(shape_of<slice<int>>(1));
@@ -45,17 +48,28 @@ void check_sum(const exec_place& gpu, const data_place& source, const data_place
     store_value<<<1, 1, 0, stream>>>(s.data_handle(), 10);
   };
 
-  // The contribution always lives at the ordinary device place.
+  // Always include one contribution on the ordinary device.
   ctx.task(gpu, x.relaxed(sum))->*[](cudaStream_t stream, auto s) {
     add_value<<<1, 1, 0, stream>>>(s.data_handle(), 3);
   };
+
+  // Repeated contributions at the same green place must share a group.
+  if (extra)
+  {
+    for (int i = 0; i < 2; ++i)
+    {
+      ctx.task(gpu, x.relaxed(*extra, sum))->*[](cudaStream_t stream, auto s) {
+        add_value<<<1, 1, 0, stream>>>(s.data_handle(), 5);
+      };
+    }
+  }
 
   int result = -1;
   ctx.task(gpu, x.read(target))->*[&](cudaStream_t stream, auto s) {
     cuda_safe_call(cudaMemcpyAsync(&result, s.data_handle(), sizeof(result), cudaMemcpyDeviceToHost, stream));
   };
   ctx.finalize();
-  EXPECT(result == 10 + 3);
+  EXPECT(result == 10 + 3 + (extra ? 10 : 0));
 }
 #endif // _CCCL_CTK_AT_LEAST(12, 4)
 
@@ -101,5 +115,18 @@ int main()
   check_sum(gpu, green, ordinary);
   // Reduce on the ordinary device before copying the sum to the green target.
   check_sum(gpu, ordinary, green);
+
+  if (helper->get_count() >= 2)
+  {
+    const auto other = exec_place::green_ctx(helper->get_view(1), true).affine_data_place();
+    EXPECT(other != green);
+
+    // Exercise both map orders for the reference and the remote contributions.
+    check_sum(gpu, green, ordinary, other);
+    check_sum(gpu, other, ordinary, green);
+    // The green target, the reference place and the ordinary device are all distinct.
+    check_sum(gpu, green, other, green);
+    check_sum(gpu, other, green, other);
+  }
 #endif // _CCCL_CTK_BELOW(12, 4)
 }

@@ -1448,28 +1448,6 @@ public:
   void reconstruct_after_redux(
     backend_ctx_untyped& bctx, instance_id_t instance_id, const exec_place& e_place, event_list& prereqs)
   {
-    // @@@@TODO@@@@ get from somewhere else (machine ?)
-    const size_t max_nodes = cuda_try<cudaGetDeviceCount>() + 2;
-    ::std::vector<::std::vector<instance_id_t>> per_node(max_nodes);
-
-    // Only canonical places round trip through to_index and from_index.
-    // Keep the full identity of other places when grouping contributions.
-    ::std::vector<data_place> extra_places;
-    auto node_for = [&](const data_place& place) -> size_t {
-      if (place.is_canonical())
-      {
-        return to_index(place);
-      }
-      auto it = ::std::find(extra_places.begin(), extra_places.end(), place);
-      if (it != extra_places.end())
-      {
-        return max_nodes + size_t(it - extra_places.begin());
-      }
-      extra_places.push_back(place);
-      per_node.emplace_back();
-      return per_node.size() - 1;
-    };
-
     // Valid copies, we will select only one
     ::std::vector<instance_id_t> ref_copies;
 
@@ -1477,50 +1455,43 @@ public:
     // temporary storage (ie. to receive copies)
     ::std::vector<instance_id_t> available_instances;
 
-    const auto target_dplace         = get_data_instance(instance_id).get_dplace();
-    const auto& target_memory_node   = target_dplace;
-    const auto target_node           = node_for(target_memory_node);
-    instance_id_t target_instance_id = instance_id;
+    // Reserving a copy can grow the instance table. Keep the target place by value.
+    const auto target_dplace       = get_data_instance(instance_id).get_dplace();
+    const auto& target_memory_node = target_dplace;
+    const auto target_instance_id  = instance_id;
 
-    //        fprintf(stderr, "Start to plan reduction of %p on instance %d (memory_node %d)\n", d, instance_id,
-    //                e_place->memory_node);
+    // Inputs at the target need no map lookup. Other places can share a
+    // device ordinal, so keep the full place for reduction and transfer.
+    ::std::vector<instance_id_t> local;
+    ::std::map<data_place, ::std::vector<instance_id_t>> remote;
+    auto inputs_for = [&](const data_place& place) -> ::std::vector<instance_id_t>& {
+      return place == target_memory_node ? local : remote[place];
+    };
 
     // ALL is serialized for now ...
     const auto nnodes = instance_id_t(get_data_instance_count());
 
 #ifdef REDUCTION_DEBUG
-    fprintf(stderr, "make_reduction_plan :: target instance %d\n", target_instance_id);
-    for (size_t i = 0; i < nnodes; i++)
-    {
-      auto& instance_i = get_data_instance(i);
-      fprintf(stderr,
-              "make_reduction_plan :: instance %d : ops %p dplace %d\n",
-              i,
-              instance_i.get_redux_op().get(),
-              int(instance_i.get_dplace()));
-    }
+    fprintf(stderr, "make_reduction_plan :: target instance %zu\n", static_cast<size_t>(target_instance_id));
 #endif
 
-    // We go through all data instances
     for (auto i : each(nnodes))
     {
       auto& instance_i = get_data_instance(i);
 
 #ifdef REDUCTION_DEBUG
       fprintf(stderr,
-              "make_reduction_plan :: instance %d status %s\n",
-              i,
+              "make_reduction_plan :: instance %zu : ops %p dplace %s status %s\n",
+              static_cast<size_t>(i),
+              static_cast<void*>(instance_i.get_redux_op().get()),
+              instance_i.get_dplace().to_string().c_str(),
               reserved::status_to_string(instance_i.get_msir()).c_str());
 #endif
 
       // We exclude the target instance id because we want to reduce to this id, not from this id
       if (i != instance_id && instance_i.get_msir() == reserved::msir_state_id::reduction)
       {
-        const data_place& dplace = instance_i.get_dplace();
-        const auto node          = node_for(dplace);
-        per_node[node].push_back(i);
-        // fprintf(stderr, "instance %d : get_msir() == reserved::msir_state_id::reduction memory_node = %d\n", i,
-        //        memory_node);
+        inputs_for(instance_i.get_dplace()).push_back(i);
         continue;
       }
 
@@ -1544,7 +1515,7 @@ public:
 #ifdef REDUCTION_DEBUG
     for (auto r : ref_copies)
     {
-      fprintf(stderr, "make_reduction_plan :: ref copy %d\n", r);
+      fprintf(stderr, "make_reduction_plan :: ref copy %zu\n", static_cast<size_t>(r));
     }
 #endif
 
@@ -1558,15 +1529,13 @@ public:
       const auto ref_memory_node = ref_instance.get_dplace();
 
 #ifdef REDUCTION_DEBUG
-      fprintf(stderr, "Using %d as the reference\n", ref_instance_id);
+      fprintf(stderr, "Using %zu as the reference\n", static_cast<size_t>(ref_instance_id));
 #endif
 
       // The target instance id is implicitly the one where to reduce last, so we don't add it
       if (ref_instance_id != target_instance_id)
       {
-        // fprintf(stderr, "...adding %d to per_node[%d]\n", ref_instance_id, ref_memory_node);
-        const auto node = node_for(ref_memory_node);
-        per_node[node].push_back(ref_instance_id);
+        inputs_for(ref_memory_node).push_back(ref_instance_id);
       }
 
       // Consider whether remaining copies can be used as temporary storage
@@ -1588,7 +1557,7 @@ public:
 #ifdef REDUCTION_DEBUG
     for (auto a : available_instances)
     {
-      fprintf(stderr, "make_reduction_plan :: available instance %d (can be overwritten)\n", a);
+      fprintf(stderr, "make_reduction_plan :: available instance %zu (can be overwritten)\n", static_cast<size_t>(a));
     }
 #endif
 
@@ -1598,49 +1567,16 @@ public:
       get_data_instance(i).set_msir(reserved::msir_state_id::invalid);
     }
 
-    // Naive plan : reduce all local instances (except on target node), copy to target node, reduce local instances
-    // on target node
-    for (auto n : each(per_node.size()))
+    // Reduce each remote group and copy its result to the target place.
+    for (auto& [memory_node, ids] : remote)
     {
-#ifdef REDUCTION_DEBUG
-      fprintf(stderr, "make_reduction_plan :: node %d per_node size %d\n", n, per_node[n].size());
-#endif
-      // Skip if there is nothing to do on that memory node
-      size_t per_node_size = per_node[n].size();
-      if (per_node_size == 0)
-      {
-        continue;
-      }
-
-      // The target bucket is reduced after all incoming copies.
-      if (n == target_node)
-      {
-        continue;
-      }
-
-      const auto memory_node = n < max_nodes ? from_index(n) : extra_places[n - max_nodes];
-
-      // fprintf(stderr, "SET EXEC CTX associated to MEMORY NODE %d \n", n);
-
-      // We now ensure that the current execution place is appropriate to
-      // manipulate data on that memory node (data place). This will
-      // typically change the current device if needed, or select an
-      // appropriate affinity mask.
-
       exec_place e_place_n = memory_node.affine_exec_place();
+      auto active          = e_place_n.activate();
 
-      // Activate the execution place - automatically restores when active goes out of scope
-      auto active = e_place_n.activate();
-
-      // Reduce instances if there are more than one
-      if (per_node[n].size() > 1)
-      {
-        // Apply reduction operator over all instances on node n (there are at least two)
 #ifdef REDUCTION_DEBUG
-        fprintf(stderr, "apply_redux_on_node %d\n", int(memory_node));
+      fprintf(stderr, "apply_redux_on_node %s (%zu inputs)\n", memory_node.to_string().c_str(), ids.size());
 #endif
-        apply_redux_on_node(memory_node, e_place_n, per_node[n], prereqs);
-      }
+      apply_redux_on_node(memory_node, e_place_n, ids, prereqs);
 
       instance_id_t copy_instance_id;
 
@@ -1656,7 +1592,7 @@ public:
 
         // fprintf(stderr, "REUSE INSTANCE %d to copy\n", copy_instance_id);
 #ifdef REDUCTION_DEBUG
-        fprintf(stderr, "make_reduction_plan :: reuse instance %d for copy\n", copy_instance_id);
+        fprintf(stderr, "make_reduction_plan :: reuse instance %zu for copy\n", static_cast<size_t>(copy_instance_id));
 #endif
       }
       else
@@ -1666,26 +1602,21 @@ public:
         // fprintf(stderr, "RESERVE ID %d on node %d\n", copy_instance_id, n);
 
 #ifdef REDUCTION_DEBUG
-        fprintf(stderr, "make_reduction_plan :: find_unused_instance_id => %d\n", copy_instance_id);
+        fprintf(
+          stderr, "make_reduction_plan :: find_unused_instance_id => %zu\n", static_cast<size_t>(copy_instance_id));
 #endif
       }
 
       auto& copy_inst = get_data_instance(copy_instance_id);
       if (!copy_inst.is_allocated())
       {
-        // Allocate an instance on the memory node (data place)
-        // fprintf(stderr, "ALLOCATE ID %d on node %d\n", copy_instance_id, n);
-
         // mode is rather meaningless here (?)
-        // fprintf(stderr, "ALLOCATE ID %d on node %d\n", copy_instance_id, int(target_memory_node));
         reserved::dep_allocate(
           pimpl->ctx, *this, access_mode::read, target_memory_node, e_place_n, copy_instance_id, prereqs);
       }
 
       // Copy the last instance to the destination
-      instance_id_t src_instance_id = per_node[n].back();
-      // fprintf(stderr, "COPY id %d (node %d) => id %d (node %d)\n", src_instance_id, n, copy_instance_id,
-      //        target_memory_node);
+      instance_id_t src_instance_id = ids.back();
 
       assert(get_data_instance(src_instance_id).is_allocated());
       assert(get_data_instance(copy_instance_id).is_allocated());
@@ -1705,23 +1636,17 @@ public:
       // reduce !
       if (copy_instance_id != target_instance_id)
       {
-        //    fprintf(stderr, "ADD instance %d to per_node[%d]\n", copy_instance_id, target_memory_node);
-        per_node[target_node].push_back(copy_instance_id);
+        local.push_back(copy_instance_id);
       }
 
       // Execution place automatically restored when 'active' goes out of scope
     }
 
-    if (per_node[target_node].size() > 1)
+    // Reduce the local contributions and incoming copies into the target.
+    if (!local.empty())
     {
-      // Reduce all instances on the target node, including temporary ones
-      apply_redux_on_node(target_memory_node, e_place, per_node[target_node], prereqs);
-    }
-
-    // Reduce to the target id, unless it was obtained from a copy
-    if (per_node[target_node].size() > 0)
-    {
-      instance_id_t in_id    = per_node[target_node].back();
+      apply_redux_on_node(target_memory_node, e_place, local, prereqs);
+      instance_id_t in_id    = local.back();
       instance_id_t inout_id = target_instance_id;
 
       // fprintf(stderr, "REDUCE TO TARGET ID=%d....\n", target_instance_id);
