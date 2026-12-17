@@ -56,6 +56,8 @@
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivial.h>
+#include <cuda/std/__type_traits/is_volatile.h>
+#include <cuda/std/__type_traits/remove_pointer.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
@@ -109,18 +111,22 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch(const T* addr)
 }
 
 template <int BlockDim, int PrefetchStride, typename It>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch_tile(It begin, int items)
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void prefetch_tile([[maybe_unused]] It begin, [[maybe_unused]] int items)
 {
   if constexpr (is_contiguous_or_can_unwrap<It>)
   {
-    const int items_bytes = items * sizeof(contiguous_or_unwrapped_value_t<It>);
-
-    // prefetch does not stall and unrolling just generates a lot of unnecessary computations and predicate handling
-    _CCCL_PRAGMA_NOUNROLL()
-    for (int offset = threadIdx.x * PrefetchStride; offset < items_bytes; offset += BlockDim * PrefetchStride)
+    // we cannot prefetch volatile memory, since prefetch takes a pointer to non-volatile
+    if constexpr (!::cuda::std::is_volatile_v<::cuda::std::remove_pointer_t<::cuda::__unwrapped_iterator_t<It>>>)
     {
-      _CUB::detail::transform::prefetch(
-        reinterpret_cast<const char*>(::cuda::__unwrap_iterator_adaptor(begin)) + offset);
+      const int items_bytes = items * sizeof(contiguous_or_unwrapped_value_t<It>);
+
+      // prefetch does not stall and unrolling just generates a lot of unnecessary computations and predicate handling
+      _CCCL_PRAGMA_NOUNROLL()
+      for (int offset = threadIdx.x * PrefetchStride; offset < items_bytes; offset += BlockDim * PrefetchStride)
+      {
+        _CUB::detail::transform::prefetch(
+          reinterpret_cast<const char*>(::cuda::__unwrap_iterator_adaptor(begin)) + offset);
+      }
     }
   }
 }

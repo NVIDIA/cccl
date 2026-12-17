@@ -1258,6 +1258,48 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
 }
 #endif // TEST_LAUNCH == 0
 
+#if TEST_LAUNCH == 0
+struct force_prefetch_policy
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    policy.algorithm = cub::TransformAlgorithm::prefetch;
+    return policy;
+  }
+};
+
+struct plus_1000
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(int value) const -> int
+  {
+    return value + 1000;
+  }
+};
+
+// the prefetch kernel cannot prefetch volatile memory, but must still compile
+CUB_TEST("DeviceTransform::Transform prefetch kernel with transform_iterator over a pointer to volatile",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  const int num_items = 10'000;
+  c2h::device_vector<int> input(num_items, thrust::no_init);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+
+  volatile int* input_ptr = thrust::raw_pointer_cast(input.data());
+  auto env                = cuda::execution::tune(force_prefetch_policy{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceTransform::Transform(
+      cuda::make_transform_iterator(input_ptr, plus_1000{}), result.begin(), num_items, cuda::std::identity{}, env));
+
+  c2h::device_vector<int> expected(num_items, thrust::no_init);
+  thrust::sequence(expected.begin(), expected.end(), 1000);
+  REQUIRE(expected == result);
+}
+#endif // TEST_LAUNCH == 0
+
 CUB_TEST("DeviceTransform::Transform with transform_iterator inputs", "[device][transform]", CUB_SMALL)
 {
   using thrust::placeholders::_1;
