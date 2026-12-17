@@ -6,6 +6,8 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/iterator/iterator_adaptor.h>
+#include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traversal_tags.h>
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/memory.h>
 
@@ -24,6 +26,7 @@
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Sum, device_sum);

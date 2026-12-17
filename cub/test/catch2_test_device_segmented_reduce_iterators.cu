@@ -6,6 +6,7 @@
 #include <cub/device/device_segmented_reduce.cuh>
 
 #include <thrust/iterator/transform_iterator.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
 #include <cuda/std/functional>
