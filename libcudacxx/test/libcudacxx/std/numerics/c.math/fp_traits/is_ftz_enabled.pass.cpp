@@ -19,9 +19,8 @@
 int main(int, char**)
 {
   // Multiplication produces a subnormal unless the device flushes the result to zero.
-  NV_IF_TARGET(
-    NV_IS_DEVICE,
-    (volatile float min_normal = cuda::std::numeric_limits<float>::min();
-     assert(cuda::std::__is_ftz_enabled() == (cuda::std::bit_cast<uint32_t>(min_normal * 0.5f) == 0));))
+  NV_IF_TARGET(NV_IS_DEVICE,
+               (volatile float min_normal = cuda::std::numeric_limits<float>::min();
+                assert(cuda::std::__is_ftz_enabled() == (cuda::std::bit_cast<uint32_t>(min_normal * 0.5f) == 0));))
   return 0;
 }
