@@ -118,6 +118,9 @@ int main()
   EXPECT(dp.is_resolved());
   EXPECT(!dp.is_device());
   EXPECT(device_ordinal(dp) == 0);
+  EXPECT(!dp.is_canonical());
+  EXPECT(to_index(dp) == to_index(data_place::locality_domain(0, 0)));
+  EXPECT(from_index(to_index(dp)) == data_place::device(0));
 
   // Equality with an identical place, built from ints or from a view
   EXPECT(dp == data_place::locality_domain(0, 1));

@@ -1452,12 +1452,11 @@ public:
     const size_t max_nodes = cuda_try<cudaGetDeviceCount>() + 2;
     ::std::vector<::std::vector<instance_id_t>> per_node(max_nodes);
 
-    // to_index maps a green data place and its device to the same
-    // ordinal. Keep the usual buckets for managed, host and device
-    // memory, and group other places by data_place equality.
+    // Only canonical places round trip through to_index and from_index.
+    // Keep the full identity of other places when grouping contributions.
     ::std::vector<data_place> extra_places;
     auto node_for = [&](const data_place& place) -> size_t {
-      if (place.is_device() || place.is_host() || place.is_managed())
+      if (place.is_canonical())
       {
         return to_index(place);
       }
