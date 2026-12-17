@@ -50,6 +50,7 @@
 
 #include <cmath>
 
+#include "test_device_resource.h"
 #include "test_macros.h"
 
 using base_t     = cuda::fp32mp2;
@@ -479,7 +480,7 @@ inline constexpr auto one_thread = cuda::make_config(cuda::grid_dims<1>(), cuda:
 
 void test_event_counters(cuda::stream_ref stream)
 {
-  auto sink = cuda::make_device_buffer<float>(stream, cuda::device_ref{0}, 1, cuda::no_init);
+  auto sink = cuda::make_buffer<float>(stream, get_device_resource(), 1, cuda::no_init);
   cuda::fpmp2_stat_reset_device_data(stream);
 
   cuda::launch(stream, one_thread, event_kernel, sink.data());
@@ -505,7 +506,7 @@ void test_device_record(cuda::stream_ref stream)
   cuda::launch(stream, one_thread, parity_kernel);
   stream.sync();
 
-  auto sink = cuda::make_device_buffer<float>(stream, cuda::device_ref{0}, 1, cuda::no_init);
+  auto sink = cuda::make_buffer<float>(stream, get_device_resource(), 1, cuda::no_init);
 
   cuda::fpmp2_stat_reset_device_data(stream);
 
@@ -699,15 +700,10 @@ int main(int, char**)
   //
   // The record is per-device state that the reset and the read place through a stream, so
   // the test owns one and launches everything on it.
-  //
-  // The kernels write to a device buffer from the default device memory pool, which requires
-  // stream-ordered memory pools. Those are not supported on all devices, so the record is not
-  // checked without them.
-  NV_IF_TARGET(NV_IS_HOST, (if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0})) {
-                 const cuda::stream stream{cuda::device_ref{0}};
-                 test_device_record(stream);
-                 test_event_counters(stream);
-               }))
+  NV_IF_TARGET(NV_IS_HOST,
+               (const cuda::stream stream{cuda::device_ref{0}}; //
+                test_device_record(stream);
+                test_event_counters(stream);))
 #endif // _CCCL_CUDA_COMPILATION()
   return 0;
 }

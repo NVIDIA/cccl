@@ -14,7 +14,6 @@
 
 // UNSUPPORTED: nvrtc
 
-#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cassert>
@@ -24,6 +23,8 @@
 #include <cuda/stream>
 
 #include <nv/target>
+
+#include "test_device_resource.h"
 
 _CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 
@@ -71,12 +72,7 @@ void test()
   test(cuda::execution::gpu);
 
   // Ensure that all works even if we have a memory resource
-  // The default memory pool requires stream-ordered memory pools, which are not supported on all devices
-  if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0}))
-  {
-    cuda::device_memory_pool_ref resource = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
-    test(cuda::execution::gpu.with(cuda::mr::get_memory_resource, resource));
-  }
+  test(cuda::execution::gpu.with(cuda::mr::get_memory_resource, get_device_resource()));
 }
 
 int main(int, char**)
