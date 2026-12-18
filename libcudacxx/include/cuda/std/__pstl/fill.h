@@ -23,6 +23,7 @@
 
 #if _CCCL_HOSTED()
 
+#  include <cuda/__functional/return_constant.h>
 #  include <cuda/__nvtx/nvtx.h>
 #  include <cuda/std/__algorithm/fill.h>
 #  include <cuda/std/__concepts/concept_macros.h>
@@ -33,7 +34,6 @@
 #  include <cuda/std/__pstl/dispatch.h>
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__type_traits/is_execution_policy.h>
-#  include <cuda/std/__type_traits/is_nothrow_copy_constructible.h> // IWYU pragma: keep
 #  include <cuda/std/__utility/move.h>
 
 #  if _CCCL_HAS_BACKEND_CUDA()
@@ -43,21 +43,6 @@
 #  include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
-
-template <class _Tp>
-struct __fill_constant_value
-{
-  _Tp __val_;
-
-  _CCCL_API constexpr __fill_constant_value(const _Tp& __val) noexcept(is_nothrow_copy_constructible_v<_Tp>)
-      : __val_(__val)
-  {}
-
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr const _Tp& operator()() const noexcept
-  {
-    return __val_;
-  }
-};
 
 _CCCL_BEGIN_NAMESPACE_ARCH_DEPENDENT
 
@@ -82,7 +67,7 @@ fill([[maybe_unused]] const _Policy& __policy, _InputIterator __first, _InputIte
 
     // We do not want actually load anything, so pass a counting iterator instead
     const auto __count = ::cuda::std::distance(__first, __last);
-    (void) __dispatch(__policy, ::cuda::std::move(__first), __count, __fill_constant_value{__value});
+    (void) __dispatch(__policy, ::cuda::std::move(__first), __count, ::cuda::__return_constant{__value});
   }
   else
   {
