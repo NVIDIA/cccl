@@ -331,13 +331,17 @@ template <class _Tp>
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr _Tp __scalbn_impl(_Tp __x, int __exp) noexcept
 {
+  // Only clang does not accept arithmetic on a NaN in a constant expression. The device pass of nvcc evaluates
+  // constant expressions itself, also when clang is the host compiler.
+#if _CCCL_COMPILER(CLANG) && !(_CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION())
   _CCCL_IF_CONSTEVAL_DEFAULT
-  { // clang does not accept arithmetic on a NaN in a constant expression
+  {
     if (::cuda::std::isnan(__x))
     {
       return __x;
     }
   }
+#endif // _CCCL_COMPILER(CLANG) && !(_CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION())
 
   constexpr auto __fmt = __fp_format_of_v<_Tp>;
   constexpr int __min  = __fp_exp_min_v<__fmt>;
