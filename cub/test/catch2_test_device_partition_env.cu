@@ -7,29 +7,29 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_scan.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_partition.cuh>
-#include <cub/device/dispatch/tuning/common.cuh>
-#include <cub/device/dispatch/tuning/tuning_select_if.cuh>
-#include <cub/device/dispatch/tuning/tuning_three_way_partition.cuh>
-#include <cub/thread/thread_load.cuh>
+#include <cub/device/dispatch/tuning/common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_select_if.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_three_way_partition.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include <c2h/catch2_test_helper.h>

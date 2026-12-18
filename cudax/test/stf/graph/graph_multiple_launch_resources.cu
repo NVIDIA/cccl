@@ -12,6 +12,8 @@
 //! \brief Test resource management for graphs launched multiple times
 
 #include <cuda/experimental/__stf/internal/context.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
 #include <memory>

@@ -281,7 +281,12 @@ Three things follow from the table before any type-specific advice:
    mostly on additions and divisions. A scalar that one limb holds exactly - ``float`` for
    ``fp32mp2``, ``float`` or ``double`` for ``fp64mp2`` - is cheaper as it is than converted to
    a pair. A constant of a wider type whose value fits one limb, such as those in ``y * 2.0``
-   and ``y + 2``, takes the same path.
+   and ``y + 2``, takes the same path. A term that enters a sum with a weight of 0, ±1 or another
+   power of two, the usual case of a mask, costs an addition and nothing more through
+   :ref:`add_scaled <libcudacxx-extended-api-fp-fpmp-add-scaled>`, where ``x + y * m`` pays for
+   the product as well (11, 17 and 26) and a branch on the weight splits the warp. The weighted
+   term on its own is :ref:`scale_exact <libcudacxx-extended-api-fp-fpmp-scale-exact>`, two
+   instructions at every level against the 3, 6 and 6 of the product by a one-limb scalar.
 
 2. Division is the expensive basic operation, and the one ``high`` makes most expensive.
 
@@ -370,6 +375,15 @@ fp32mp2
   lossy conversions - ``int64_t`` and ``fp64mp2`` into ``fp32mp2`` - pass silently as well. Use it
   to get a large port compiling, then turn it back on and work through the errors; each one is a
   conversion site worth knowing about.
+
+- ``CCCL_FPMP_IMPLICIT_CONSTANTS=1`` **keeps the literals without giving up the diagnostics.** Most
+  of those errors in a port from ``double`` are constants: ``real a = 0.5;``, a coefficient table,
+  an argument like ``f(x, 1e-6)``. A constant is converted by the compiler and costs nothing at run
+  time, so the macro lets a ``double`` constant convert to ``fp32mp2`` implicitly and leaves every
+  other narrowing conversion, a run-time ``double`` included, a visible cast. C++20 enforces the
+  distinction; C++17 does so only in optimized host code with GCC and Clang, so check a C++17
+  project with a C++20 build. See :ref:`the conversions section
+  <libcudacxx-extended-api-fp-fpmp-conversions>` for what it changes.
 
 - **Avoid the atomics, even though they are provided.** ``atomicAdd`` and ``atomicSub`` on
   ``fp32mp2`` are a 64-bit ``atomicCAS`` loop: each attempt reads the pair, performs a ``high``

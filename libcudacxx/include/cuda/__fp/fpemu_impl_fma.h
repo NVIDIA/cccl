@@ -123,11 +123,6 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   int32_t __delta_a = __exponent_r - __exponent_ab_new;
   int32_t __delta_b = __exponent_r - __exponent_c;
 
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 __delta_a = (__delta_a > 127) ? 127 : __delta_a;
-                 __delta_b = (__delta_b > 127) ? 127 : __delta_b;
-               }))
-
   // Shift mantissas with jam only (SoftFloat shiftRightJam*); round at pack
   __mantissa_ab = ::cuda::__shr_128_jam(__mantissa_ab, __delta_a);
   __mantissa_c  = ::cuda::__shr_128_jam(__mantissa_c << 64, __delta_b);
@@ -162,10 +157,10 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
   }
 
   // Normalize mantissa_r
-  // use reinterpret_cast to avoid slowdown from bit_cast
-  uint64_t* __m = reinterpret_cast<uint64_t*>(&__mantissa_r);
-  int __nzeros  = (__m[1] == 0) ? (::cuda::std::countl_zero((uint64_t) (__m[0] + 64)))
-                                : (::cuda::std::countl_zero((uint64_t) (__m[1] << 1)));
+  const uint64_t __hi = ::cuda::__fpemu_hi64(__mantissa_r);
+  const uint64_t __lo = ::cuda::__fpemu_lo64(__mantissa_r);
+  int __nzeros        = (__hi == 0) ? (::cuda::std::countl_zero((uint64_t) (__lo + 64)))
+                                    : (::cuda::std::countl_zero((uint64_t) (__hi << 1)));
 
   // Shift mantissa_r
   __mantissa_r = (__nzeros == 0) ? (__mantissa_r >> 1) : (__mantissa_r << (__nzeros - 1));

@@ -7,7 +7,7 @@
 #include <string>
 
 #include "cub_test_macros.h"
-#include "test_util.h"
+#include "test_util.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 
 template <typename T>

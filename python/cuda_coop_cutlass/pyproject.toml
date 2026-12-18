@@ -51,7 +51,9 @@ cu13 = [
 ]
 test = [
   "cuda-pathfinder>=1.3.4",
-  "mypy",
+  "ml_dtypes",
+  # mypy 2.5 rejects the scan stubs with [performance-limit]. Remove the pin once #13367 is merged.
+  "mypy<2.5",
   "numpy",
   "packaging",
   "pytest",

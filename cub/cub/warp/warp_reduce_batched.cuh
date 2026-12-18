@@ -19,9 +19,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/type_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_batched_wspro.cuh>
 
@@ -58,17 +58,17 @@ CUB_NAMESPACE_BEGIN
 //! - Uses special instructions when applicable (e.g., warp ``SHFL`` instructions).
 //! - Uses synchronization-free communication between warp lanes when applicable.
 //! - Should generally give much better performance than sequential ``WarpReduce`` calls independent of blocked or
-//! striped output arrangements.
+//!   striped output arrangements.
 //! - Achieves peak efficiency when the number of batches is a multiple of the number of logical warp threads.
 //! - For smaller than physical warp size logical warps, using ``SyncPhysicalWarp = true`` should in general give better
-//! performance than ``SyncPhysicalWarp = false``.
+//!   performance than ``SyncPhysicalWarp = false``.
 //!   Note that it can cause a deadlock if not all non-exited logical warps from the same physical warp participate in
 //!   the reduction (due to branches).
 //! - Any uneven number of batches is less efficient than the next higher even number.
 //! - For more batches than logical warp threads, the striped output can be slightly more performant than blocked output
 //!   depending on the number of batches and the number of logical warp threads.
 //! - Blocked output should generally give much better performance than converting striped output to blocked using e.g.
-//! ``WarpExchange::StripedToBlocked()``.
+//!   ``WarpExchange::StripedToBlocked()``.
 //! - For types of less than 4 bytes future optimization might let blocked output outperform striped output.
 //!
 //! Simple Example
@@ -182,8 +182,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-reduce
-  //!     :end-before: example-end warp-reduce-batched-reduce
+  //!     :start-after: example-begin warp-reduce-batched-reduce-basic
+  //!     :end-before: example-end warp-reduce-batched-reduce-basic
   //!
   //! @endrst
   //!
@@ -348,8 +348,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-sum
-  //!     :end-before: example-end warp-reduce-batched-sum
+  //!     :start-after: example-begin warp-reduce-batched-sum-basic
+  //!     :end-before: example-end warp-reduce-batched-sum-basic
   //!
   //! @smemwarpreuse
   //!
