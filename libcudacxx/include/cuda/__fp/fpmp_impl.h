@@ -814,6 +814,17 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE uint64_t __fpmp_fp2ull_rz(float __x) noe
 {
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__float2ull_rz(__x);), (return static_cast<uint64_t>(__x);))
 }
+// Toward minus infinity: the floor of the limb as an integer.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int32_t __fpmp_fp2int_rd(float __x) noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::__float2int_rd(__x);), (return static_cast<int32_t>(::cuda::std::floor(__x));))
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int64_t __fpmp_fp2ll_rd(float __x) noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::__float2ll_rd(__x);), (return static_cast<int64_t>(::cuda::std::floor(__x));))
+}
 
 // The host cast is already the round-to-nearest conversion the name promises, so it needs
 // no rounding call on top of it.
@@ -824,92 +835,25 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_int2fp_rn(int32_t __x) no
     NV_IS_DEVICE, (return static_cast<_FpType>(::__int2float_rn(__x));), (return static_cast<_FpType>(__x);))
 }
 
-/*
-// Round-toward-zero (truncation) versions for the integer constructors.
-// The device has rz conversion intrinsics. The host rounds to nearest, then checks
-// whether that went away from zero -- comparing against double, which holds int32_t
-// exactly -- and if so steps one representable value back toward zero via nextafter.
-// The templates serve both float and double.
-*/
+// The other integer widths, for the integer constructors. These templates are the float
+// conversions; double has its own specializations below.
 template <typename _FpType>
-_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_int2fp_rz(int32_t __x) noexcept
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_uint2fp_rn(uint32_t __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return static_cast<_FpType>(::__int2float_rz(__x));), ({
-                      _FpType __f    = static_cast<_FpType>(__x);
-                      double __exact = static_cast<double>(__x);
-                      if ((__x > 0 && __f > __exact) || (__x < 0 && __f < __exact))
-                      {
-                        if constexpr (__fpmp2_is_fp32_v<_FpType>)
-                        {
-                          __f = ::nextafterf(__f, 0.0f);
-                        }
-                        else
-                        {
-                          __f = ::nextafter(__f, 0.0);
-                        }
-                      }
-                      return __f;
-                    }))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return static_cast<_FpType>(::__uint2float_rn(__x));), (return static_cast<_FpType>(__x);))
 }
 template <typename _FpType>
-_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_uint2fp_rz(uint32_t __x) noexcept
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_ll2fp_rn(int64_t __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return static_cast<_FpType>(::__uint2float_rz(__x));), ({
-                      _FpType __f    = static_cast<_FpType>(__x);
-                      double __exact = static_cast<double>(__x);
-                      if (__f > __exact)
-                      {
-                        if constexpr (__fpmp2_is_fp32_v<_FpType>)
-                        {
-                          __f = ::nextafterf(__f, 0.0f);
-                        }
-                        else
-                        {
-                          __f = ::nextafter(__f, 0.0);
-                        }
-                      }
-                      return __f;
-                    }))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return static_cast<_FpType>(::__ll2float_rn(__x));), (return static_cast<_FpType>(__x);))
 }
 template <typename _FpType>
-_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_ll2fp_rz(int64_t __x) noexcept
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_ull2fp_rn(uint64_t __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return static_cast<_FpType>(::__ll2float_rz(__x));), ({
-                      _FpType __f    = static_cast<_FpType>(__x);
-                      double __exact = static_cast<double>(__x);
-                      if ((__x > 0 && __f > __exact) || (__x < 0 && __f < __exact))
-                      {
-                        if constexpr (__fpmp2_is_fp32_v<_FpType>)
-                        {
-                          __f = ::nextafterf(__f, 0.0f);
-                        }
-                        else
-                        {
-                          __f = ::nextafter(__f, 0.0);
-                        }
-                      }
-                      return __f;
-                    }))
-}
-template <typename _FpType>
-_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_ull2fp_rz(uint64_t __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return static_cast<_FpType>(::__ull2float_rz(__x));), ({
-                      _FpType __f    = static_cast<_FpType>(__x);
-                      double __exact = static_cast<double>(__x);
-                      if (__f > __exact)
-                      {
-                        if constexpr (__fpmp2_is_fp32_v<_FpType>)
-                        {
-                          __f = ::nextafterf(__f, 0.0f);
-                        }
-                        else
-                        {
-                          __f = ::nextafter(__f, 0.0);
-                        }
-                      }
-                      return __f;
-                    }))
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return static_cast<_FpType>(::__ull2float_rn(__x));), (return static_cast<_FpType>(__x);))
 }
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_internal_fabs(double __x) noexcept
 {
@@ -1108,6 +1052,11 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE uint64_t __fpmp_fp2ull_rz(double __x) no
 {
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__double2ull_rz(__x);), (return static_cast<uint64_t>(__x);))
 }
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int64_t __fpmp_fp2ll_rd(double __x) noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE, (return ::__double2ll_rd(__x);), (return static_cast<int64_t>(::cuda::std::floor(__x));))
+}
 // int32_t and uint32_t always fit exactly in double (52-bit mantissa vs 32-bit values)
 template <>
 _CCCL_HOST_DEVICE_API inline double __fpmp_int2fp_rn<double>(int32_t __x) noexcept
@@ -1115,44 +1064,20 @@ _CCCL_HOST_DEVICE_API inline double __fpmp_int2fp_rn<double>(int32_t __x) noexce
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__int2double_rn(__x);), (return static_cast<double>(__x);))
 }
 template <>
-_CCCL_HOST_DEVICE_API inline double __fpmp_int2fp_rz<double>(int32_t __x) noexcept
+_CCCL_HOST_DEVICE_API inline double __fpmp_uint2fp_rn<double>(uint32_t __x) noexcept
 {
-  return static_cast<double>(__x);
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__uint2double_rn(__x);), (return static_cast<double>(__x);))
+}
+// int64_t and uint64_t may not fit exactly in double
+template <>
+_CCCL_HOST_DEVICE_API inline double __fpmp_ll2fp_rn<double>(int64_t __x) noexcept
+{
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ll2double_rn(__x);), (return static_cast<double>(__x);))
 }
 template <>
-_CCCL_HOST_DEVICE_API inline double __fpmp_uint2fp_rz<double>(uint32_t __x) noexcept
+_CCCL_HOST_DEVICE_API inline double __fpmp_ull2fp_rn<double>(uint64_t __x) noexcept
 {
-  return static_cast<double>(__x);
-}
-// int64_t and uint64_t may not fit exactly in double: the device has round-toward-zero
-// conversion intrinsics, while the host detects a round away from zero by comparing
-// against long double and steps one value back.
-template <>
-_CCCL_HOST_DEVICE_API inline double __fpmp_ll2fp_rz<double>(int64_t __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ll2double_rz(__x);), ({
-                      double __d          = static_cast<double>(__x);
-                      long double __exact = static_cast<long double>(__x);
-                      if ((__x > 0 && static_cast<long double>(__d) > __exact)
-                          || (__x < 0 && static_cast<long double>(__d) < __exact))
-                      {
-                        __d = ::nextafter(__d, 0.0);
-                      }
-                      return __d;
-                    }))
-}
-template <>
-_CCCL_HOST_DEVICE_API inline double __fpmp_ull2fp_rz<double>(uint64_t __x) noexcept
-{
-  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ull2double_rz(__x);), ({
-                      double __d          = static_cast<double>(__x);
-                      long double __exact = static_cast<long double>(__x);
-                      if (static_cast<long double>(__d) > __exact)
-                      {
-                        __d = ::nextafter(__d, 0.0);
-                      }
-                      return __d;
-                    }))
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ull2double_rn(__x);), (return static_cast<double>(__x);))
 }
 
 /*

@@ -398,46 +398,91 @@ _CCCL_FPMP_CORE_API void __fpmp2_high_from_double(const double __x, _FpType* __r
 #  endif // !_CCCL_FPMP_USE_OPT_FROM_DOUBLE == 1
 } // __fpmp2_high_from_double
 
-// int -> (hi, lo) conversions
+// integer -> (hi, lo) conversions
+//
+// The high limb is the integer rounded to nearest, and the low limb the rest of it, so the
+// pair is the one the arithmetic gives for the same value: hi = RN(hi + lo). That matters
+// because the comparisons are done limb by limb.
+//
+// The rest is taken in integer arithmetic. The high limb can round up to 2^N for an N-bit
+// integer, which the conversion back to that width does not hold. As an N-bit integer that
+// value is 0 modulo 2^N (the sign bit alone for a signed type), and the rest is small, so
+// the subtraction modulo 2^N gives it exactly. The 64-bit conversions find that limb by
+// its bits, which costs no FP64 comparison.
+//
+// A 32-bit integer is a double exactly. A 64-bit one is an fp64mp2 exactly, and an
+// fp32mp2 holds its leading 48 bits or more.
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_from_int(const int32_t __i, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  *__res_hi = ::cuda::__fpmp_int2fp_rz<_FpType>(__i);
-  *__res_lo = ::cuda::__fpmp_int2fp_rz<_FpType>(__i - ::cuda::__fpmp_fp2int_rz(*__res_hi));
+  const _FpType __hi = ::cuda::__fpmp_int2fp_rn<_FpType>(__i);
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    const uint32_t __hi_i = __hi >= 0x1.0p31f ? 0x80000000u : static_cast<uint32_t>(::cuda::__fpmp_fp2int_rz(__hi));
+    *__res_lo = ::cuda::__fpmp_int2fp_rn<_FpType>(static_cast<int32_t>(static_cast<uint32_t>(__i) - __hi_i));
+  }
+  else
+  {
+    *__res_lo = _FpType(0);
+  }
+  *__res_hi = __hi;
 }
 
-// uint -> (hi, lo) conversions
-// Note: Use signed arithmetic to compute residual, since __fpmp_fp2uint_rz(*res_hi)
-// might be larger than i when rounding direction differs
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_from_uint(const uint32_t __i, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  *__res_hi = ::cuda::__fpmp_uint2fp_rz<_FpType>(__i);
-  // Compute residual using signed arithmetic to handle case where hi rounds up
-  int32_t __residual = static_cast<int32_t>(__i) - static_cast<int32_t>(::cuda::__fpmp_fp2uint_rz(*__res_hi));
-  *__res_lo          = ::cuda::__fpmp_int2fp_rz<_FpType>(__residual);
+  const _FpType __hi = ::cuda::__fpmp_uint2fp_rn<_FpType>(__i);
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    const uint32_t __hi_i = __hi >= 0x1.0p32f ? 0u : ::cuda::__fpmp_fp2uint_rz(__hi);
+    *__res_lo             = ::cuda::__fpmp_int2fp_rn<_FpType>(static_cast<int32_t>(__i - __hi_i));
+  }
+  else
+  {
+    *__res_lo = _FpType(0);
+  }
+  *__res_hi = __hi;
 }
 
-// ll -> (hi, lo) conversions
-// With __fpmp_ll2fp_rz properly rounding toward zero, hi is always <= i for positive i
-// and >= i for negative i, so __fpmp_fp2ll_rz(hi) is always representable as int64_t.
+// The rest of a 64-bit integer has up to 40 bits next to a float high limb, so the low
+// limb is rounded as well. It can round up to half an ulp of the high limb, a tie that the
+// arithmetic may have rounded the other way: Fast2Sum settles it.
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_from_ll(const int64_t __i, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  *__res_hi = ::cuda::__fpmp_ll2fp_rz<_FpType>(__i);
-  *__res_lo = ::cuda::__fpmp_ll2fp_rz<_FpType>(__i - ::cuda::__fpmp_fp2ll_rz(*__res_hi));
+  using __bits_t        = __fpmp_limb_bits_t<_FpType>;
+  const _FpType __hi    = ::cuda::__fpmp_ll2fp_rn<_FpType>(__i);
+  const bool __is_2p63  = ::cuda::std::bit_cast<__bits_t>(__hi) == ::cuda::std::bit_cast<__bits_t>(_FpType(0x1.0p63f));
+  const uint64_t __hi_i = __is_2p63 ? uint64_t{1} << 63 : static_cast<uint64_t>(::cuda::__fpmp_fp2ll_rz(__hi));
+  const _FpType __lo    = ::cuda::__fpmp_ll2fp_rn<_FpType>(static_cast<int64_t>(static_cast<uint64_t>(__i) - __hi_i));
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    *__res_hi = ::cuda::__fpmp_fast_two_sum(__hi, __lo, __res_lo);
+  }
+  else
+  {
+    *__res_hi = __hi;
+    *__res_lo = __lo;
+  }
 }
 
-// ull -> (hi, lo) conversions
-// With ull2fp_rz properly rounding toward zero, hi <= i always,
-// so the residual i - hi is always non-negative.
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_from_ull(const uint64_t __i, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  *__res_hi = ::cuda::__fpmp_ull2fp_rz<_FpType>(__i);
-  // Residual is always non-negative and fits in int64_t (< 2^53 for double)
-  uint64_t __residual = __i - ::cuda::__fpmp_fp2ull_rz(*__res_hi);
-  *__res_lo           = ::cuda::__fpmp_ull2fp_rz<_FpType>(__residual);
+  using __bits_t        = __fpmp_limb_bits_t<_FpType>;
+  const _FpType __hi    = ::cuda::__fpmp_ull2fp_rn<_FpType>(__i);
+  const bool __is_2p64  = ::cuda::std::bit_cast<__bits_t>(__hi) == ::cuda::std::bit_cast<__bits_t>(_FpType(0x1.0p64f));
+  const uint64_t __hi_i = __is_2p64 ? uint64_t{0} : ::cuda::__fpmp_fp2ull_rz(__hi);
+  const _FpType __lo    = ::cuda::__fpmp_ll2fp_rn<_FpType>(static_cast<int64_t>(__i - __hi_i));
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    *__res_hi = ::cuda::__fpmp_fast_two_sum(__hi, __lo, __res_lo);
+  }
+  else
+  {
+    *__res_hi = __hi;
+    *__res_lo = __lo;
+  }
 }
 
 // (hi, lo) -> double conversions
@@ -748,94 +793,113 @@ _CCCL_FPMP_CORE_API _FpType __fpmp2_to_float(const _FpType __x_hi, const _FpType
   return __x_hi + __x_lo;
 }
 
-// (hi, lo) -> int conversions
+// (hi, lo) -> integer conversions: the value of the pair truncated toward zero, for every
+// pair whose truncated value the integer type holds.
+//
+// Below 2^p (p the limb's precision: 2^24 for float, 2^53 for double) the sum of the limbs
+// rounded toward zero has the integer part of the pair, since every integer below 2^p is a
+// limb. From 2^p on the high limb is an integer and has the sign of the pair, so the
+// integer part is the high limb plus the low limb rounded toward minus infinity for a
+// positive pair, and toward plus infinity for a negative one. The low limb of a pair that
+// the arithmetic produced often has the other sign: 2^24 - 0.75 is {2^24, -0.75}.
+//
+// The high limb can be 2^N for an N-bit integer type while the pair is below it
+// ({2^63, -1} is INT64_MAX), which a conversion of that limb alone does not hold. From
+// 2^p on the high limb is even, so the conversions take half of it, an integer, and
+// double that modulo 2^N. The int32_t one converts its magnitude, at most 2^31, to
+// uint32_t instead.
+//
+// The 64-bit conversions test the high limb, halve it and change the sign of the low limb
+// on the bits of the limbs: an fp64mp2 conversion then has two FP64 instructions on either
+// path, and none of them is a comparison.
+//
+// A 32-bit integer is below 2^53, so a double pair needs the first case only.
+
+// |x| >= 2^p, on the bits of the limb
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp2_limb_at_least_2p(const _FpType __x) noexcept
+{
+  using __bits_t        = __fpmp_limb_bits_t<_FpType>;
+  const __bits_t __sign = __bits_t{1} << (::cuda::std::__num_bits_v<__bits_t> - 1);
+  const _FpType __two_p = __fpmp2_is_fp32_v<_FpType> ? _FpType(0x1.0p24f) : _FpType(0x1.0p53);
+  return (::cuda::std::bit_cast<__bits_t>(__x) & ~__sign) >= ::cuda::std::bit_cast<__bits_t>(__two_p);
+}
+
+// x / 2 for a normal x: one off the exponent field
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp2_limb_half(const _FpType __x) noexcept
+{
+  using __bits_t        = __fpmp_limb_bits_t<_FpType>;
+  const int __mant_bits = __fpmp2_is_fp32_v<_FpType> ? 23 : 52;
+  return ::cuda::std::bit_cast<_FpType>(::cuda::std::bit_cast<__bits_t>(__x) - (__bits_t{1} << __mant_bits));
+}
+
+// The low limb as an integer, rounded the way that truncates the pair: toward minus
+// infinity under a positive high limb, toward plus infinity under a negative one. The
+// second is the first on -lo, negated.
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE uint64_t
+__fpmp2_lo_int_truncating_pair(const _FpType __x_hi, const _FpType __x_lo) noexcept
+{
+  using __bits_t = __fpmp_limb_bits_t<_FpType>;
+  const __bits_t __sign =
+    ::cuda::std::bit_cast<__bits_t>(__x_hi) & (__bits_t{1} << (::cuda::std::__num_bits_v<__bits_t> - 1));
+  const _FpType __lo  = ::cuda::std::bit_cast<_FpType>(::cuda::std::bit_cast<__bits_t>(__x_lo) ^ __sign);
+  const uint64_t __fl = static_cast<uint64_t>(::cuda::__fpmp_fp2ll_rd(__lo));
+  return __sign != 0 ? uint64_t{0} - __fl : __fl;
+}
+
 template <typename _FpType>
 _CCCL_FPMP_CORE_API int32_t __fpmp2_to_int(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
-  // Check threshold BEFORE computing sum - for large values, addition loses precision
-  // 2^24 for float, 2^53 for double
-  _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__abs_hi < __threshold)
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
   {
-    // Small value: use round-toward-zero addition
-    _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
-    return ::cuda::__fpmp_fp2int_rz(__res);
+    const _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
+    if (__abs_hi >= 0x1.0p24f)
+    {
+      // 32-bit instructions only: the magnitude of the high limb is at most 2^31
+      const bool __neg = __x_hi < 0.0f;
+      const uint32_t __mag =
+        ::cuda::__fpmp_fp2uint_rz(__abs_hi) + static_cast<uint32_t>(::cuda::__fpmp_fp2int_rd(__neg ? -__x_lo : __x_lo));
+      return static_cast<int32_t>(__neg ? 0u - __mag : __mag);
+    }
   }
-  else
-  {
-    // Large value: use integer addition to preserve exactness
-    int32_t __hi_int = ::cuda::__fpmp_fp2int_rz(__x_hi);
-    int32_t __lo_int = ::cuda::__fpmp_fp2int_rz(__x_lo);
-    return __hi_int + __lo_int;
-  }
+  return ::cuda::__fpmp_fp2int_rz(::cuda::__fpmp_add_rz(__x_hi, __x_lo));
 } // __fpmp2_to_int
 
-// (hi, lo) -> uint conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API uint32_t __fpmp2_to_uint(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  // Check threshold BEFORE computing sum
-  // 2^24 for float, 2^53 for double
-  _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__x_hi < __threshold)
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
   {
-    // Small value: use round-toward-zero addition
-    _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
-    return ::cuda::__fpmp_fp2uint_rz(__res);
+    if (__x_hi >= 0x1.0p24f)
+    {
+      return (::cuda::__fpmp_fp2uint_rz(__x_hi * 0.5f) << 1) + static_cast<uint32_t>(::cuda::__fpmp_fp2int_rd(__x_lo));
+    }
   }
-  else
-  {
-    // Large value: use integer addition to preserve exactness
-    uint32_t __hi_uint = ::cuda::__fpmp_fp2uint_rz(__x_hi);
-    int32_t __lo_int   = ::cuda::__fpmp_fp2int_rz(__x_lo);
-    return __hi_uint + __lo_int;
-  }
+  return ::cuda::__fpmp_fp2uint_rz(::cuda::__fpmp_add_rz(__x_hi, __x_lo));
 } // __fpmp2_to_uint
 
-// (hi, lo) -> ll conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API int64_t __fpmp2_to_ll(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  _FpType __abs_hi = ::cuda::__fpmp_internal_fabs(__x_hi);
-  // Check threshold BEFORE computing sum
-  // 2^24 for float, 2^53 for double
-  _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__abs_hi < __threshold)
+  if (!::cuda::__fpmp2_limb_at_least_2p(__x_hi))
   {
-    // Small value: use round-toward-zero addition
-    _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
-    return ::cuda::__fpmp_fp2ll_rz(__res);
+    return ::cuda::__fpmp_fp2ll_rz(::cuda::__fpmp_add_rz(__x_hi, __x_lo));
   }
-  else
-  {
-    // Large value: use integer addition to preserve exactness
-    int64_t __hi_ll = ::cuda::__fpmp_fp2ll_rz(__x_hi);
-    int64_t __lo_ll = ::cuda::__fpmp_fp2ll_rz(__x_lo);
-    return __hi_ll + __lo_ll;
-  }
+  const uint64_t __hi_i = static_cast<uint64_t>(::cuda::__fpmp_fp2ll_rz(::cuda::__fpmp2_limb_half(__x_hi))) << 1;
+  return static_cast<int64_t>(__hi_i + ::cuda::__fpmp2_lo_int_truncating_pair(__x_hi, __x_lo));
 } // __fpmp2_to_ll
 
-// (hi, lo) -> ull conversions
 template <typename _FpType>
 _CCCL_FPMP_CORE_API uint64_t __fpmp2_to_ull(const _FpType __x_hi, const _FpType __x_lo) noexcept
 {
-  // Check threshold BEFORE computing sum
-  // 2^24 for float, 2^53 for double
-  _FpType __threshold = __fpmp2_is_fp32_v<_FpType> ? 0x1.0p24f : 0x1.0p53;
-  if (__x_hi < __threshold)
+  if (!::cuda::__fpmp2_limb_at_least_2p(__x_hi))
   {
-    // Small value: use round-toward-zero addition
-    _FpType __res = ::cuda::__fpmp_add_rz(__x_hi, __x_lo);
-    return ::cuda::__fpmp_fp2ull_rz(__res);
+    return ::cuda::__fpmp_fp2ull_rz(::cuda::__fpmp_add_rz(__x_hi, __x_lo));
   }
-  else
-  {
-    // Large value: use integer addition to preserve exactness
-    uint64_t __hi_ull = ::cuda::__fpmp_fp2ull_rz(__x_hi);
-    int64_t __lo_ll   = ::cuda::__fpmp_fp2ll_rz(__x_lo);
-    return __hi_ull + __lo_ll;
-  }
+  const uint64_t __hi_i = ::cuda::__fpmp_fp2ull_rz(::cuda::__fpmp2_limb_half(__x_hi)) << 1;
+  return __hi_i + static_cast<uint64_t>(::cuda::__fpmp_fp2ll_rd(__x_lo));
 } // __fpmp2_to_ull
 
 // __fpmp_fp128 operations (only for FpType == double)

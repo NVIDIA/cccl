@@ -3,16 +3,27 @@
 
 //===----------------------------------------------------------------------===//
 //
-//  Unit test: integer conversions with fp32mp2 (float-float).
+//  Unit test: integer conversions of fp32mp2 (float-float) and fp64mp2
+//  (double-double), at every accuracy level.
 //
-//  Verifies integer-conversion correctness for fp32mp2:
-//    - int32_t / uint32_t <-> fp32mp2 round-trips are exact (incl. values around
-//      the 2^24 float-precision limit and INT32/UINT32 extremes), with sign
-//      consistency (lo has the sign of the input) / non-negativity for unsigned.
+//  integer -> pair:
+//    - The high limb is the integer rounded to nearest and the low limb the rest,
+//      so the pair is the one the arithmetic produces for that value (hi + lo
+//      rounds to hi) and compares equal to it: x == x * 1, and an int32_t gives
+//      the pair its double does.
+//    - Exact, round trip included, for the 32-bit types, for a 64-bit integer in
+//      fp64mp2 and for one below 2^48 in fp32mp2. Covers the limb's precision
+//      limit and the ends of each integer type, where the high limb rounds up to
+//      2^31, 2^32, 2^63 or 2^64.
 //    - All standard integer types (short/int/long/long long + unsigned) construct
 //      and convert back, and same-width types agree with the fixed-width path.
-//    - fp32mp2 -> int truncates toward zero, summing hi+lo first (so values like
-//      19.99999991... -> {20.0, -8.77e-8} truncate to 19, not 20).
+//
+//  pair -> integer:
+//    - Truncates the value of the pair toward zero, for either sign of the low
+//      limb: 19.99999991... is {20.0, -8.77e-8} and gives 19, and 2^24 - 0.75 is
+//      {2^24, -0.75} and gives 2^24 - 1.
+//    - Covers a high limb of 2^31, 2^32, 2^63 or 2^64 under a pair the integer
+//      type still holds: {2^63, -1} is INT64_MAX.
 //
 //===----------------------------------------------------------------------===//
 
@@ -22,6 +33,7 @@
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
@@ -69,44 +81,238 @@ static_assert(!::cuda::std::is_constructible_v<_Float128, ffloat>, "");
 static_assert(::cuda::std::is_constructible_v<cuda::__fpmp_fp128, double>, "");
 #endif // _CCCL_FPMP_FP128_ENABLE == 1
 
+// The pair of an integer: hi + lo rounds to hi, as for a pair the arithmetic produced, and
+// a multiplication by one returns the same limbs. Where the pair holds the integer exactly,
+// the high limb is the integer rounded to nearest and the conversion back returns it.
+template <class MP2, class L, class Int>
+TEST_HOST_DEVICE_FUNC void check_from_integer(Int v, bool exact)
+{
+  MP2 x(v);
+  assert(x.hi() + x.lo() == x.hi());
+  assert(x * L(1) == x);
+  if (exact)
+  {
+    assert(x.hi() == static_cast<L>(v));
+    assert(static_cast<Int>(x) == v);
+  }
+  if constexpr (sizeof(Int) == 4)
+  {
+    // an int32_t or uint32_t is a double exactly
+    assert(x == MP2(static_cast<double>(v)));
+  }
+}
+
+template <class MP2, class L>
+TEST_HOST_DEVICE_FUNC void test_from_integer()
+{
+  using ::cuda::std::int32_t;
+  using ::cuda::std::int64_t;
+  using ::cuda::std::uint32_t;
+  using ::cuda::std::uint64_t;
+  constexpr bool fp32 = sizeof(L) == 4;
+
+  // INT32_MIN is spelled -2147483647 - 1 because -2147483648 is unary minus on a literal too
+  // large for int, which MSVC types as unsigned long and then rejects as a narrowing conversion.
+  {
+    int32_t vals[] = {
+      0,           1,
+      -1,          42,
+      -42,         16777215,
+      16777216,    16777217,
+      16777219, // a tie under an odd float: {2^24 + 4, -1}
+      -16777215,   -16777216,
+      -16777217,   -16777219,
+      33554435, // {2^25 + 4, -1}
+      -33554435,
+      2147483615, // 2^31 - 33: the float below 2^31
+      2147483616, // 2^31 - 32: a tie, the float is 2^31
+      2147483647, // {2^31, -1}
+      -2147483647, -2147483647 - 1};
+    for (int32_t v : vals)
+    {
+      check_from_integer<MP2, L>(v, true);
+    }
+    assert(MP2(int32_t{2147483647}).lo() == (fp32 ? L(-1) : L(0)));
+    assert(MP2(int32_t{33554435}).lo() == (fp32 ? L(-1) : L(0)));
+  }
+  {
+    uint32_t vals[] = {
+      0u,
+      1u,
+      42u,
+      16777215u,
+      16777216u,
+      16777217u,
+      16777219u,
+      33554435u,
+      2147483647u,
+      2147483648u,
+      4294967167u, // 2^32 - 129: the float below 2^32
+      4294967168u, // 2^32 - 128: a tie, the float is 2^32
+      4294967295u}; // {2^32, -1}
+    for (uint32_t v : vals)
+    {
+      check_from_integer<MP2, L>(v, true);
+    }
+    assert(MP2(uint32_t{4294967295u}).lo() == (fp32 ? L(-1) : L(0)));
+  }
+  {
+    int64_t max    = ::cuda::std::numeric_limits<int64_t>::max();
+    int64_t min    = ::cuda::std::numeric_limits<int64_t>::min();
+    int64_t one    = 1;
+    int64_t vals[] = {
+      0,
+      -1,
+      (one << 24) + 3,
+      (one << 25) + 3,
+      -(one << 25) - 3,
+      (one << 47) + (one << 23) + 1,
+      (one << 48) - 1,
+      (one << 53) + 1,
+      (one << 53) + 3, // {2^53 + 4, -1} in fp64mp2
+      (one << 54) + 3,
+      -(one << 54) - 3,
+      (one << 60) + (one << 36) - 1, // fp32mp2: the low limb rounds up to half an ulp of an even float
+      (one << 60) + (one << 37) + (one << 36) - 1, // fp32mp2: ... of an odd float
+      (one << 62) + (one << 9) + 1,
+      max - 512, // 2^63 - 513: the double below 2^63
+      max - 511, // 2^63 - 512: a tie, the double is 2^63
+      max, // {2^63, -1}
+      min + 1,
+      min};
+    for (int64_t v : vals)
+    {
+      check_from_integer<MP2, L>(v, !fp32 || (v < (one << 48) && v > -(one << 48)));
+    }
+    assert(MP2(max).hi() == L(0x1p63f) && MP2(max).lo() == L(-1));
+    assert(MP2(min + 1).hi() == L(-0x1p63f) && MP2(min + 1).lo() == L(1));
+    assert(MP2(min).hi() == L(-0x1p63f) && MP2(min).lo() == L(0));
+    if constexpr (fp32)
+    {
+      MP2 even((one << 60) + (one << 36) - 1);
+      MP2 odd((one << 60) + (one << 37) + (one << 36) - 1);
+      assert(even.hi() == L(0x1p60f) && even.lo() == L(0x1p36f));
+      assert(odd.hi() == L(0x1.000004p60f) && odd.lo() == L(-0x1p36f));
+    }
+  }
+  {
+    uint64_t max    = ::cuda::std::numeric_limits<uint64_t>::max();
+    uint64_t one    = 1;
+    uint64_t vals[] = {
+      0u,
+      (one << 25) + 3,
+      (one << 48) - 1,
+      (one << 53) + 3,
+      (one << 54) + 3,
+      (one << 63) - 1,
+      one << 63,
+      (one << 63) + 1,
+      (one << 63) + (one << 10) + 1,
+      max - 1024, // 2^64 - 1025: the double below 2^64
+      max - 1023, // 2^64 - 1024: a tie, the double is 2^64
+      max - 1, // {2^64, -2}
+      max}; // {2^64, -1}
+    for (uint64_t v : vals)
+    {
+      check_from_integer<MP2, L>(v, !fp32 || v < (one << 48));
+    }
+    assert(MP2(max).hi() == L(0x1p64f) && MP2(max).lo() == L(-1));
+    assert(MP2(max - 1).hi() == L(0x1p64f) && MP2(max - 1).lo() == L(-2));
+    assert(MP2((one << 63) - 1).hi() == L(0x1p63f) && MP2((one << 63) - 1).lo() == L(-1));
+  }
+}
+
+template <class MP2, class L, class Int>
+TEST_HOST_DEVICE_FUNC void check_to_integer(L hi, L lo, Int expect)
+{
+  assert(static_cast<Int>(MP2(hi, lo)) == expect);
+}
+
+// Pairs given by their limbs: p is the limb's precision, so that 2^p is the first high limb
+// whose low limb can have a fraction of the other sign.
+template <class MP2, class L>
+TEST_HOST_DEVICE_FUNC void test_to_integer()
+{
+  using ::cuda::std::int32_t;
+  using ::cuda::std::int64_t;
+  using ::cuda::std::uint32_t;
+  using ::cuda::std::uint64_t;
+  constexpr bool fp32 = sizeof(L) == 4;
+  int64_t one         = 1;
+  int64_t max64       = ::cuda::std::numeric_limits<int64_t>::max();
+  int64_t min64       = ::cuda::std::numeric_limits<int64_t>::min();
+  uint64_t umax64     = ::cuda::std::numeric_limits<uint64_t>::max();
+  L two_p             = fp32 ? L(0x1p24f) : L(0x1p53);
+  int64_t two_p_i     = one << (fp32 ? 24 : 53);
+
+  // around 2^p, each sign of each limb
+  check_to_integer<MP2, L, int64_t>(two_p, L(-0.75), two_p_i - 1);
+  check_to_integer<MP2, L, int64_t>(two_p, L(0.75), two_p_i);
+  check_to_integer<MP2, L, int64_t>(-two_p, L(0.75), -two_p_i + 1);
+  check_to_integer<MP2, L, int64_t>(-two_p, L(-0.75), -two_p_i);
+  check_to_integer<MP2, L, int64_t>(two_p, L(-0x1p-20f), two_p_i - 1);
+  check_to_integer<MP2, L, int64_t>(two_p, L(-1), two_p_i - 1);
+  check_to_integer<MP2, L, int64_t>(L(4) * two_p, L(-1.5), 4 * two_p_i - 2);
+  check_to_integer<MP2, L, int64_t>(L(-4) * two_p, L(1.5), -4 * two_p_i + 2);
+  check_to_integer<MP2, L, uint64_t>(two_p, L(-0.75), static_cast<uint64_t>(two_p_i - 1));
+  check_to_integer<MP2, L, uint64_t>(two_p, L(0.75), static_cast<uint64_t>(two_p_i));
+  check_to_integer<MP2, L, uint64_t>(L(4) * two_p, L(-1.5), static_cast<uint64_t>(4 * two_p_i - 2));
+  if constexpr (fp32)
+  {
+    check_to_integer<MP2, L, int32_t>(two_p, L(-0.75), 16777215);
+    check_to_integer<MP2, L, int32_t>(-two_p, L(0.75), -16777215);
+    check_to_integer<MP2, L, int32_t>(-two_p, L(-0.75), -16777216);
+    check_to_integer<MP2, L, int32_t>(L(2e7f), L(-0.75), 19999999);
+    check_to_integer<MP2, L, uint32_t>(two_p, L(-0.75), 16777215u);
+    check_to_integer<MP2, L, uint32_t>(L(2e7f), L(-0.75), 19999999u);
+  }
+
+  // the ends of int32_t and uint32_t
+  check_to_integer<MP2, L, int32_t>(L(0x1p31f), L(-0.5), 2147483647);
+  check_to_integer<MP2, L, int32_t>(L(0x1p31f), L(-1), 2147483647);
+  check_to_integer<MP2, L, int32_t>(L(0x1p31f), L(-64), 2147483584);
+  check_to_integer<MP2, L, int32_t>(L(-0x1p31f), L(0.5), -2147483647);
+  check_to_integer<MP2, L, int32_t>(L(-0x1p31f), L(0), -2147483647 - 1);
+  check_to_integer<MP2, L, int32_t>(L(-0x1p31f), L(-0.5), -2147483647 - 1);
+  check_to_integer<MP2, L, uint32_t>(L(0x1p31f), L(-0.5), 2147483647u);
+  check_to_integer<MP2, L, uint32_t>(L(0x1p31f), L(0.5), 2147483648u);
+  check_to_integer<MP2, L, uint32_t>(L(0x1p32f), L(-0.5), 4294967295u);
+  check_to_integer<MP2, L, uint32_t>(L(0x1p32f), L(-1), 4294967295u);
+  check_to_integer<MP2, L, uint32_t>(L(0x1p32f), L(-128), 4294967168u);
+
+  // the ends of int64_t and uint64_t
+  check_to_integer<MP2, L, int64_t>(L(0x1p63f), L(-0.5), max64);
+  check_to_integer<MP2, L, int64_t>(L(0x1p63f), L(-1), max64);
+  check_to_integer<MP2, L, int64_t>(L(0x1p63f), L(-1024), max64 - 1023);
+  check_to_integer<MP2, L, int64_t>(L(-0x1p63f), L(0.5), min64 + 1);
+  check_to_integer<MP2, L, int64_t>(L(-0x1p63f), L(1024), min64 + 1024);
+  check_to_integer<MP2, L, int64_t>(L(-0x1p63f), L(0), min64);
+  check_to_integer<MP2, L, int64_t>(L(-0x1p63f), L(-0.5), min64);
+  check_to_integer<MP2, L, uint64_t>(L(0x1p63f), L(-0.5), static_cast<uint64_t>(max64));
+  check_to_integer<MP2, L, uint64_t>(L(0x1p63f), L(0.5), static_cast<uint64_t>(max64) + 1);
+  check_to_integer<MP2, L, uint64_t>(L(0x1p63f), L(1024), static_cast<uint64_t>(max64) + 1025);
+  check_to_integer<MP2, L, uint64_t>(L(0x1.8p63f), L(-0.5), (static_cast<uint64_t>(3) << 62) - 1);
+  check_to_integer<MP2, L, uint64_t>(L(0x1p64f), L(-0.5), umax64);
+  check_to_integer<MP2, L, uint64_t>(L(0x1p64f), L(-1), umax64);
+  check_to_integer<MP2, L, uint64_t>(L(0x1p64f), L(-1024), umax64 - 1023);
+
+  // the same through the arithmetic and the constructor from double
+  assert(static_cast<int64_t>(MP2(two_p) - MP2(L(0.75))) == two_p_i - 1);
+  assert(static_cast<int64_t>(MP2(L(0.75)) - MP2(two_p)) == -two_p_i + 1);
+  assert(static_cast<int32_t>(MP2(19999999.25)) == 19999999);
+  assert(static_cast<int64_t>(MP2(-19999999.25)) == -19999999);
+  assert(static_cast<uint32_t>(MP2(19999999.25)) == 19999999u);
+  assert(static_cast<int64_t>(MP2(max64) - MP2(L(0.5))) == max64 - 1);
+  assert(static_cast<uint64_t>(MP2(umax64) - MP2(L(0.5))) == umax64 - 1);
+  assert(static_cast<int64_t>(MP2(L(0x1p62f)) * L(2) - L(1)) == max64);
+  assert(static_cast<uint64_t>(MP2(L(0x1p63f)) * L(2) - L(1)) == umax64);
+}
+
 TEST_HOST_DEVICE_FUNC void run_test()
 {
   using ::cuda::std::int32_t;
   using ::cuda::std::int64_t;
   using ::cuda::std::uint32_t;
-
-  // int32_t round-trip: exact, and lo carries the sign of the input. INT32_MIN is spelled
-  // -2147483647 - 1 because -2147483648 is unary minus on a literal too large for int,
-  // which MSVC types as unsigned long and then rejects as a narrowing conversion.
-  {
-    const int32_t vals[] = {
-      0, 1, -1, 42, -42, 16777215, 16777216, 16777217, -16777215, -16777216, -16777217, 2147483647, -2147483647 - 1};
-    for (int32_t v : vals)
-    {
-      ffloat x(v);
-      const int32_t back = static_cast<int32_t>(x);
-      assert(back == v);
-      if (v > 0)
-      {
-        assert(x.lo() >= 0);
-      }
-      else if (v < 0)
-      {
-        assert(x.lo() <= 0);
-      }
-    }
-  }
-
-  // uint32_t round-trip: exact, both components non-negative.
-  {
-    const uint32_t vals[] = {0u, 1u, 42u, 16777215u, 16777216u, 16777217u, 4294967295u};
-    for (uint32_t v : vals)
-    {
-      ffloat x(v);
-      const uint32_t back = static_cast<uint32_t>(x);
-      assert((back == v) && (x.hi() >= 0) && (x.lo() >= 0));
-    }
-  }
 
   // All standard integer types construct and convert back; long / long long
   // must agree with the fixed-width int64_t path.
@@ -171,6 +377,18 @@ TEST_HOST_DEVICE_FUNC void run_test()
 TEST_HOST_DEVICE_FUNC void test()
 {
   run_test();
+  test_from_integer<cuda::fp32mp2_low, float>();
+  test_from_integer<cuda::fp32mp2, float>();
+  test_from_integer<cuda::fp32mp2_high, float>();
+  test_from_integer<cuda::fp64mp2_low, double>();
+  test_from_integer<cuda::fp64mp2, double>();
+  test_from_integer<cuda::fp64mp2_high, double>();
+  test_to_integer<cuda::fp32mp2_low, float>();
+  test_to_integer<cuda::fp32mp2, float>();
+  test_to_integer<cuda::fp32mp2_high, float>();
+  test_to_integer<cuda::fp64mp2_low, double>();
+  test_to_integer<cuda::fp64mp2, double>();
+  test_to_integer<cuda::fp64mp2_high, double>();
 }
 
 #if _CCCL_FPMP_FP128_ENABLE == 1 && _CCCL_FPMP_HAS_IEC_FLOAT128 == 1

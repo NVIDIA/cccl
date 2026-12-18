@@ -289,6 +289,15 @@ The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implic
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
 
+The integer conversions are the same at every accuracy level. A pair built from an integer is
+the pair that arithmetic produces for the same value, so the two compare equal: the high limb is
+the integer rounded to nearest and the low limb is the rest. The pair holds the integer exactly
+for the 32-bit types, for a 64-bit integer in ``fp64mp2``, and for a 64-bit integer below
+2\ :sup:`48` in ``fp32mp2``, which keeps the leading 48 bits or more of a wider one. The cast
+to an integer type truncates the value of the pair toward zero, as the cast of a ``double``
+does, for every pair whose truncated value the type holds: ``fp64mp2(INT64_MAX)`` is
+``{2^63, -1}`` and converts back to ``INT64_MAX``.
+
 The ``fp32mp2`` conversions to and from ``double`` run on integer and FP32 instructions by default
 (``CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP`` and ``CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE``, on unless
 defined as 0), which keeps FP64 arithmetic off the path a kernel normally takes. Their corner
