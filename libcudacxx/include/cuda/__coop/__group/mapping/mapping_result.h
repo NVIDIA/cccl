@@ -132,7 +132,11 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
 
   [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i)
   {
-    if constexpr (_StaticGroupCount != ::cuda::std::dynamic_extent)
+    if constexpr (_StaticGroupCount == 0)
+    {
+      _CCCL_ASSERT(false, "an empty mapping has no valid group index");
+    }
+    else if constexpr (_StaticGroupCount != ::cuda::std::dynamic_extent)
     {
       _CCCL_ASSERT(__i < _StaticGroupCount, "__i out of range");
     }
