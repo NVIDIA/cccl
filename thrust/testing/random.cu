@@ -800,6 +800,31 @@ TEST_CASE("TestNormalDistributionSaveRestore", "[random]")
   test_distribution_save_restore<double_dist>();
 }
 
+template <typename Distribution>
+void test_distribution_save_restore_exact()
+{
+  using real_type = typename Distribution::result_type;
+
+  // parameters that need more than the stream's default six digits
+  const Distribution d0(real_type(1) / real_type(3), real_type(2) / real_type(3));
+
+  std::stringstream ss;
+  ss << d0;
+
+  Distribution d1;
+  ss >> d1;
+
+  REQUIRE(d0 == d1);
+}
+
+TEST_CASE("TestRealDistributionSaveRestoreExact", "[random]")
+{
+  test_distribution_save_restore_exact<thrust::random::uniform_real_distribution<float>>();
+  test_distribution_save_restore_exact<thrust::random::uniform_real_distribution<double>>();
+  test_distribution_save_restore_exact<thrust::random::normal_distribution<float>>();
+  test_distribution_save_restore_exact<thrust::random::normal_distribution<double>>();
+}
+
 template <typename Distribution, typename Engine>
 void validate_distribution_with_engine()
 {

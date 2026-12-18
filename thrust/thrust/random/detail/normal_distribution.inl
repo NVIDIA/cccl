@@ -110,19 +110,23 @@ normal_distribution<RealType>::stream_out(std::basic_ostream<CharT, Traits>& os)
   using ostream_type = std::basic_ostream<CharT, Traits>;
   using ios_base     = typename ostream_type::ios_base;
 
-  // save old flags and fill character
+  // save old flags, fill character and precision
   const typename ios_base::fmtflags flags = os.flags();
   const CharT fill                        = os.fill();
+  const auto precision                    = os.precision();
 
+  // write enough digits that reading the parameters back gives exactly the same values
   const CharT space = os.widen(' ');
-  os.flags(ios_base::dec | ios_base::fixed | ios_base::left);
+  os.flags(ios_base::dec | ios_base::scientific | ios_base::left);
   os.fill(space);
+  os.precision(::cuda::std::numeric_limits<RealType>::max_digits10);
 
   os << mean() << space << stddev();
 
-  // restore old flags and fill character
+  // restore old flags, fill character and precision
   os.flags(flags);
   os.fill(fill);
+  os.precision(precision);
   return os;
 }
 
