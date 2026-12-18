@@ -337,6 +337,8 @@ nvrtcResult result = nvrtcCompileProgram(program, sizeof(options) / sizeof(optio
 nvrtcDestroyProgram(&program);
 ```
 
+To use the CCCL headers installed with the CUDA Toolkit, pass `--include-path=/<path-to-cuda>/include` to NVRTC.
+With CUDA Toolkit 13.0 or later, also pass `--include-path=/<path-to-cuda>/include/cccl`.
 
 Starting with CUDA Toolkit 13.3, NVRTC can also extract and use its bundled CUDA and CCCL headers by passing `--use-bundled-headers=/<path-to-extract-headers>` to `nvrtcCompileProgram`.
 This option installs the headers into the specified directory if needed and automatically adds the appropriate include paths.
