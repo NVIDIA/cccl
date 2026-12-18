@@ -202,14 +202,6 @@ class WarpExchangeShfl
     }
   }
 
-  template <size_t... Is>
-  _CCCL_DEVICE_API void copy_into(
-    InputT (&vals)[ItemsPerThread], const InputT (&input_items)[ItemsPerThread], ::cuda::std::index_sequence<Is...>)
-  {
-    // A #pragma unroll'ed for-loop is not sufficient, it produces worse SASS
-    ((vals[Is] = input_items[Is]), ...);
-  }
-
   template <typename OutputT, size_t... Is>
   _CCCL_DEVICE_API void copy_out(
     OutputT (&output_items)[ItemsPerThread], const InputT (&vals)[ItemsPerThread], ::cuda::std::index_sequence<Is...>)
@@ -220,6 +212,20 @@ class WarpExchangeShfl
 
   const unsigned int lane_id     = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
   const unsigned int member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
+
+  template <typename OutputT, size_t... Is>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void blocked_to_striped(
+    const InputT (&input_items)[ItemsPerThread],
+    OutputT (&output_items)[ItemsPerThread],
+    ::cuda::std::index_sequence<Is...> seq)
+  {
+    // copy-initialize the items, since InputT may not be default constructible
+    InputT vals[ItemsPerThread] = {input_items[Is]...};
+
+    transpose<ItemsPerThread / 2>(vals, lane_id, member_mask);
+
+    copy_out(output_items, vals, seq);
+  }
 
 public:
   using TempStorage = NullType;
@@ -232,12 +238,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   BlockedToStriped(const InputT (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
-    InputT vals[ItemsPerThread];
-    copy_into(vals, input_items, ::cuda::std::make_index_sequence<ItemsPerThread>{});
-
-    transpose<ItemsPerThread / 2>(vals, lane_id, member_mask);
-
-    copy_out(output_items, vals, ::cuda::std::make_index_sequence<ItemsPerThread>{});
+    blocked_to_striped(input_items, output_items, ::cuda::std::make_index_sequence<ItemsPerThread>{});
   }
 
   template <typename OutputT>

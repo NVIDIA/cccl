@@ -70,3 +70,57 @@ CUB_TEST("Striped to blocked works", "[exchange][warp][shfl]", CUB_SMALL, inout_
 
   REQUIRE(d_expected_output == d_out);
 }
+
+namespace
+{
+struct no_default_ctor_t
+{
+  int value;
+
+  __host__ __device__ no_default_ctor_t(int v)
+      : value(v)
+  {}
+
+  __host__ __device__ operator int() const
+  {
+    return value;
+  }
+};
+
+constexpr int no_default_ctor_items = 4;
+
+__global__ void no_default_ctor_kernel(int* errors)
+{
+  using warp_exchange_t =
+    cub::WarpExchange<no_default_ctor_t, no_default_ctor_items, no_default_ctor_items, cub::WARP_EXCHANGE_SHUFFLE>;
+  typename warp_exchange_t::TempStorage temp_storage;
+
+  const int lane = static_cast<int>(threadIdx.x) % no_default_ctor_items;
+  const int base =
+    (static_cast<int>(threadIdx.x) / no_default_ctor_items) * no_default_ctor_items * no_default_ctor_items;
+  no_default_ctor_t items[no_default_ctor_items] = {
+    base + lane * no_default_ctor_items + 0,
+    base + lane * no_default_ctor_items + 1,
+    base + lane * no_default_ctor_items + 2,
+    base + lane * no_default_ctor_items + 3};
+  warp_exchange_t{temp_storage}.BlockedToStriped(items, items);
+  for (int i = 0; i < no_default_ctor_items; i++)
+  {
+    if (items[i].value != base + i * no_default_ctor_items + lane)
+    {
+      atomicAdd(errors, 1);
+    }
+  }
+}
+} // namespace
+
+CUB_TEST_CASE("Blocked to striped works with types that are not default constructible",
+              "[exchange][warp][shfl]",
+              CUB_SMALL)
+{
+  c2h::device_vector<int> d_errors(1, 0);
+  no_default_ctor_kernel<<<1, 32>>>(thrust::raw_pointer_cast(d_errors.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(d_errors[0] == 0);
+}
