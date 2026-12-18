@@ -111,15 +111,18 @@ public:
 private:
   template <class _Up, class _OtherErr, class _UfQual, class _OtherErrQual>
   static constexpr bool __can_convert =
-    is_constructible_v<_Tp, _UfQual> && is_constructible_v<_Err, _OtherErrQual>
-    && !is_constructible_v<_Tp, expected<_Up, _OtherErr>&> //
-    && !is_constructible_v<_Tp, expected<_Up, _OtherErr>> //
-    && !is_constructible_v<_Tp, const expected<_Up, _OtherErr>&>
-    && !is_constructible_v<_Tp, const expected<_Up, _OtherErr>> //
-    && !is_convertible_v<expected<_Up, _OtherErr>&, _Tp> //
-    && !is_convertible_v<expected<_Up, _OtherErr>&&, _Tp> //
-    && !is_convertible_v<const expected<_Up, _OtherErr>&, _Tp>
-    && !is_convertible_v<const expected<_Up, _OtherErr>&&, _Tp>
+    is_constructible_v<_Tp, _UfQual>
+    && is_constructible_v<_Err, _OtherErrQual>
+    // LWG 3836: bool is constructible from any expected, which must not disable the converting constructors.
+    && (is_same_v<remove_cv_t<_Tp>, bool>
+        || (!is_constructible_v<_Tp, expected<_Up, _OtherErr>&> //
+            && !is_constructible_v<_Tp, expected<_Up, _OtherErr>> //
+            && !is_constructible_v<_Tp, const expected<_Up, _OtherErr>&>
+            && !is_constructible_v<_Tp, const expected<_Up, _OtherErr>> //
+            && !is_convertible_v<expected<_Up, _OtherErr>&, _Tp> //
+            && !is_convertible_v<expected<_Up, _OtherErr>&&, _Tp> //
+            && !is_convertible_v<const expected<_Up, _OtherErr>&, _Tp>
+            && !is_convertible_v<const expected<_Up, _OtherErr>&&, _Tp>) )
     && !is_constructible_v<unexpected<_Err>, expected<_Up, _OtherErr>&>
     && !is_constructible_v<unexpected<_Err>, expected<_Up, _OtherErr>>
     && !is_constructible_v<unexpected<_Err>, const expected<_Up, _OtherErr>&>
@@ -129,80 +132,41 @@ public:
   _CCCL_TEMPLATE(class _Up, class _OtherErr)
   _CCCL_REQUIRES(__can_convert<_Up, _OtherErr, const _Up&, const _OtherErr&> _CCCL_AND
                    is_convertible_v<const _Up&, _Tp> _CCCL_AND is_convertible_v<const _OtherErr&, _Err>)
-  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 expected(const expected<_Up, _OtherErr>& __other) noexcept(
+  _CCCL_API constexpr expected(const expected<_Up, _OtherErr>& __other) noexcept(
     is_nothrow_constructible_v<_Tp, const _Up&> && is_nothrow_constructible_v<_Err, const _OtherErr&>) // strengthened
-      : __base(__other.__has_val_)
-  {
-    if (__other.__has_val_)
-    {
-      ::cuda::std::__construct_at(::cuda::std::addressof(this->__union_.__val_), __other.__union_.__val_);
-    }
-    else
-    {
-      ::cuda::std::__construct_at(::cuda::std::addressof(this->__union_.__unex_), __other.__union_.__unex_);
-    }
-  }
+      : __base(__expected_construct_from_expected_tag{}, __other)
+  {}
 
   _CCCL_TEMPLATE(class _Up, class _OtherErr)
   _CCCL_REQUIRES(__can_convert<_Up, _OtherErr, const _Up&, const _OtherErr&> _CCCL_AND(
     !is_convertible_v<const _Up&, _Tp> || !is_convertible_v<const _OtherErr&, _Err>))
-  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 explicit expected(const expected<_Up, _OtherErr>& __other) noexcept(
+  _CCCL_API constexpr explicit expected(const expected<_Up, _OtherErr>& __other) noexcept(
     is_nothrow_constructible_v<_Tp, const _Up&> && is_nothrow_constructible_v<_Err, const _OtherErr&>) // strengthened
-      : __base(__other.__has_val_)
-  {
-    if (__other.__has_val_)
-    {
-      ::cuda::std::__construct_at(::cuda::std::addressof(this->__union_.__val_), __other.__union_.__val_);
-    }
-    else
-    {
-      ::cuda::std::__construct_at(::cuda::std::addressof(this->__union_.__unex_), __other.__union_.__unex_);
-    }
-  }
+      : __base(__expected_construct_from_expected_tag{}, __other)
+  {}
 
   _CCCL_TEMPLATE(class _Up, class _OtherErr)
   _CCCL_REQUIRES(__can_convert<_Up, _OtherErr, _Up, _OtherErr> _CCCL_AND is_convertible_v<_Up, _Tp> _CCCL_AND
                    is_convertible_v<_OtherErr, _Err>)
-  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 expected(expected<_Up, _OtherErr>&& __other) noexcept(
+  _CCCL_API constexpr expected(expected<_Up, _OtherErr>&& __other) noexcept(
     is_nothrow_constructible_v<_Tp, _Up> && is_nothrow_constructible_v<_Err, _OtherErr>) // strengthened
-      : __base(__other.__has_val_)
-  {
-    if (__other.__has_val_)
-    {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(this->__union_.__val_), ::cuda::std::move(__other.__union_.__val_));
-    }
-    else
-    {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(this->__union_.__unex_), ::cuda::std::move(__other.__union_.__unex_));
-    }
-  }
+      : __base(__expected_construct_from_expected_tag{}, ::cuda::std::move(__other))
+  {}
 
   _CCCL_TEMPLATE(class _Up, class _OtherErr)
   _CCCL_REQUIRES(__can_convert<_Up, _OtherErr, _Up, _OtherErr> _CCCL_AND(
     !is_convertible_v<_Up, _Tp> || !is_convertible_v<_OtherErr, _Err>))
-  _CCCL_API inline _CCCL_CONSTEXPR_CXX20 explicit expected(expected<_Up, _OtherErr>&& __other) noexcept(
+  _CCCL_API constexpr explicit expected(expected<_Up, _OtherErr>&& __other) noexcept(
     is_nothrow_constructible_v<_Tp, _Up> && is_nothrow_constructible_v<_Err, _OtherErr>) // strengthened
-      : __base(__other.__has_val_)
-  {
-    if (__other.__has_val_)
-    {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(this->__union_.__val_), ::cuda::std::move(__other.__union_.__val_));
-    }
-    else
-    {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(this->__union_.__unex_), ::cuda::std::move(__other.__union_.__unex_));
-    }
-  }
+      : __base(__expected_construct_from_expected_tag{}, ::cuda::std::move(__other))
+  {}
 
   // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   _CCCL_TEMPLATE(class _Up = _Tp)
   _CCCL_REQUIRES((!is_same_v<remove_cvref_t<_Up>, in_place_t>) _CCCL_AND(!is_same_v<expected, remove_cvref_t<_Up>>)
                    _CCCL_AND(!__is_cuda_std_unexpected<remove_cvref_t<_Up>>)
-                     _CCCL_AND is_constructible_v<_Tp, _Up> _CCCL_AND is_convertible_v<_Up, _Tp>)
+                     _CCCL_AND(!is_same_v<remove_cv_t<_Tp>, bool> || !__is_cuda_std_expected_v<remove_cvref_t<_Up>>)
+                       _CCCL_AND is_constructible_v<_Tp, _Up> _CCCL_AND is_convertible_v<_Up, _Tp>)
   _CCCL_API constexpr expected(_Up&& __u) noexcept(is_nothrow_constructible_v<_Tp, _Up>) // strengthened
       : __base(in_place_t{}, ::cuda::std::forward<_Up>(__u))
   {}
@@ -212,7 +176,8 @@ public:
   _CCCL_TEMPLATE(class _Up = _Tp)
   _CCCL_REQUIRES((!is_same_v<remove_cvref_t<_Up>, in_place_t>) _CCCL_AND(!is_same_v<expected, remove_cvref_t<_Up>>)
                    _CCCL_AND(!__is_cuda_std_unexpected<remove_cvref_t<_Up>>)
-                     _CCCL_AND is_constructible_v<_Tp, _Up> _CCCL_AND(!is_convertible_v<_Up, _Tp>))
+                     _CCCL_AND(!is_same_v<remove_cv_t<_Tp>, bool> || !__is_cuda_std_expected_v<remove_cvref_t<_Up>>)
+                       _CCCL_AND is_constructible_v<_Tp, _Up> _CCCL_AND(!is_convertible_v<_Up, _Tp>))
   _CCCL_API constexpr explicit expected(_Up&& __u) noexcept(is_nothrow_constructible_v<_Tp, _Up>) // strengthened
       : __base(in_place_t{}, ::cuda::std::forward<_Up>(__u))
   {}
