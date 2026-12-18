@@ -57,8 +57,8 @@ namespace ptx = ::cuda::ptx;
 
 _CCCL_HOST_DEVICE_API constexpr int num_total_threads(const RleLookaheadPolicy& policy)
 {
-  const int num_total_warps =
-    1 /*load*/ + policy.compute_warps + 1 /*poll*/ + policy.compute_warps /*store*/ + 1 /*bookkeeper*/;
+  // Load, poll and bookkeeping use one warp each. Each compute warp has a corresponding store warp.
+  const int num_total_warps = 3 + (2 * policy.compute_warps);
   return num_total_warps * detail::warp_threads;
 }
 
@@ -778,12 +778,13 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   ptx::fence_proxy_async(ptx::space_shared);
   __syncthreads();
 
-  constexpr warpspeed::SquadDesc squadLoad{0, 1};
-  constexpr warpspeed::SquadDesc squadCompute{1, compute_warps};
-  constexpr warpspeed::SquadDesc squadPoll{2, 1};
-  constexpr warpspeed::SquadDesc squadStore{3, store_warps};
-  constexpr warpspeed::SquadDesc squadBookkeeper{4, 1};
-  constexpr warpspeed::SquadDesc squads[] = {squadLoad, squadCompute, squadPoll, squadStore, squadBookkeeper};
+  // Start the store squad at warp zero so its warp rank is the block warp index.
+  constexpr warpspeed::SquadDesc squadStore{0, store_warps};
+  constexpr warpspeed::SquadDesc squadLoad{1, 1};
+  constexpr warpspeed::SquadDesc squadBookkeeper{2, 1};
+  constexpr warpspeed::SquadDesc squadCompute{3, compute_warps};
+  constexpr warpspeed::SquadDesc squadPoll{4, 1};
+  constexpr warpspeed::SquadDesc squads[] = {squadStore, squadLoad, squadBookkeeper, squadCompute, squadPoll};
 
   _CUB::detail::warpspeed::squadDispatch(
     _CUB::detail::warpspeed::getSpecialRegisters(), squads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {

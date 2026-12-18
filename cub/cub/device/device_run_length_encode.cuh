@@ -119,7 +119,7 @@ struct DeviceRunLengthEncode
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_run_length_encode.cuh>
+  //!    #include <cub/device/device_run_length_encode.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -398,7 +398,7 @@ struct DeviceRunLengthEncode
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_run_length_encode.cuh>
+  //!    #include <cub/device/device_run_length_encode.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output

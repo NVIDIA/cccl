@@ -130,7 +130,7 @@
       <path d="M 353.0 1128.6 H 352.5 Q 347.6 1128.6 347.6 1134.5 V 1214.5 Q 347.6 1220.4 352.5 1220.4 H 353.0 Z" fill="#4f8433"/>
       <text x="362.0" y="1148.0" font-size="11px" font-weight="bold" fill="#526577">Convergence &amp; link input</text>
       <text x="362.0" y="1165.5" font-family="monospace" font-size="12.6px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
-      <text x="362.0" y="1185.0" font-size="12.4px" font-weight="normal" fill="#33475b">Rewrite calls to convergent llvm.call.</text>
+      <text x="362.0" y="1185.0" font-size="12.4px" font-weight="normal" fill="#33475b">Mark group calls convergent.</text>
       <text x="362.0" y="1202.5" font-size="12.4px" font-weight="normal" fill="#33475b">_attach_link_inputs() records paths.</text>
     </g>
     <g data-node="CuTeDSL.generate_original_ir()">

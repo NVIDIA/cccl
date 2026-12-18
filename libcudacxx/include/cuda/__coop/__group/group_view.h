@@ -123,7 +123,7 @@ template <class _Unit, class _Group>
 using __group_view_mapping_result_t _CCCL_NODEBUG =
   decltype(::cuda::__coop::__do_group_view_mapping(_Unit{}, ::cuda::std::declval<_Group>()));
 
-template <class _Unit, class _Group, class _MappingResult>
+template <class _Unit, class _Group, class _MappingResult, class _SynchronizerInstance>
 class group_view
 {
   static_assert(__is_hierarchy_level_v<_Unit>);
@@ -133,7 +133,6 @@ class group_view
   static_assert(__unit_same_as_or_below_v<_Unit, typename _Group::unit_level>,
                 "unit_level must be same as or below the _Group's unit_level");
 
-  using _SynchronizerInstance _CCCL_NODEBUG = typename _Group::__synchronizer_instance_type;
   static_assert(__group_mapping_result<_MappingResult>);
 
   _MappingResult __mapping_result_;
@@ -175,16 +174,17 @@ public:
   {}
 
   _CCCL_TEMPLATE(class _OtherUnit, class _OtherMappingResult)
-  _CCCL_REQUIRES(__unit_same_as_or_below_v<_Unit, _OtherUnit> _CCCL_AND ::cuda::std::is_same_v<
-                 _MappingResult,
-                 __group_view_mapping_result_t<_Unit, group_view<_OtherUnit, _Group, _OtherMappingResult>>>)
-  _CCCL_DEVICE_API explicit group_view(const _Unit& __unit,
-                                       const group_view<_OtherUnit, _Group, _OtherMappingResult>& __other)
+  _CCCL_REQUIRES(
+    __unit_same_as_or_below_v<_Unit, _OtherUnit> _CCCL_AND ::cuda::std::is_same_v<
+      _MappingResult,
+      __group_view_mapping_result_t<_Unit, group_view<_OtherUnit, _Group, _OtherMappingResult, _SynchronizerInstance>>>)
+  _CCCL_DEVICE_API explicit group_view(
+    const _Unit& __unit, const group_view<_OtherUnit, _Group, _OtherMappingResult, _SynchronizerInstance>& __other)
       : __mapping_result_{::cuda::__coop::__do_group_view_mapping(__unit, __other)}
       , __synchronizer_instance_{__other.__synchronizer_instance()}
   {}
 
-  // Internal constructor for dispatch views with a specialized mapping result.
+  // Dispatch may specialize the mapping and the synchronizer instance independently.
   _CCCL_DEVICE_API explicit group_view(
     const __private_tag&, const _MappingResult& __mapping_result, const _SynchronizerInstance& __synchronizer_instance)
       : __mapping_result_{__mapping_result}
@@ -335,21 +335,31 @@ public:
 _CCCL_TEMPLATE(class _Group)
 _CCCL_REQUIRES(group<_Group>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_view(const _Group&)
-  -> group_view<typename _Group::unit_level, _Group, __group_view_mapping_result_t<typename _Group::unit_level, _Group>>;
+  -> group_view<typename _Group::unit_level,
+                _Group,
+                __group_view_mapping_result_t<typename _Group::unit_level, _Group>,
+                typename _Group::__synchronizer_instance_type>;
 
-template <class _Unit, class _Group, class _MappingResult>
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_view(const group_view<_Unit, _Group, _MappingResult>&)
-  -> group_view<_Unit, _Group, _MappingResult>;
+template <class _Unit, class _Group, class _MappingResult, class _SynchronizerInstance>
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_view(const group_view<_Unit, _Group, _MappingResult, _SynchronizerInstance>&)
+  -> group_view<_Unit, _Group, _MappingResult, _SynchronizerInstance>;
 
 _CCCL_TEMPLATE(class _Unit, class _Group)
 _CCCL_REQUIRES(__is_hierarchy_level_v<_Unit> _CCCL_AND group<_Group>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_view(const _Unit&, const _Group&)
-  -> group_view<_Unit, _Group, __group_view_mapping_result_t<_Unit, _Group>>;
+  -> group_view<_Unit,
+                _Group,
+                __group_view_mapping_result_t<_Unit, _Group>,
+                typename _Group::__synchronizer_instance_type>;
 
-_CCCL_TEMPLATE(class _Unit, class _OtherUnit, class _Group, class _MappingResult)
+_CCCL_TEMPLATE(class _Unit, class _OtherUnit, class _Group, class _MappingResult, class _SynchronizerInstance)
 _CCCL_REQUIRES(__is_hierarchy_level_v<_Unit> _CCCL_AND __unit_same_as_or_below_v<_Unit, _OtherUnit>)
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES group_view(const _Unit&, const group_view<_OtherUnit, _Group, _MappingResult>&)
-  -> group_view<_Unit, _Group, __group_view_mapping_result_t<_Unit, group_view<_OtherUnit, _Group, _MappingResult>>>;
+_CCCL_DEDUCTION_GUIDE_ATTRIBUTES
+group_view(const _Unit&, const group_view<_OtherUnit, _Group, _MappingResult, _SynchronizerInstance>&) -> group_view<
+  _Unit,
+  _Group,
+  __group_view_mapping_result_t<_Unit, group_view<_OtherUnit, _Group, _MappingResult, _SynchronizerInstance>>,
+  _SynchronizerInstance>;
 
 _CCCL_END_NAMESPACE_CUDA_COOP
 
