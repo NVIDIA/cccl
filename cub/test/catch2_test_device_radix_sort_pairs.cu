@@ -22,7 +22,6 @@
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
-#include <c2h/cpu_timer.h>
 #include <c2h/custom_type.h>
 #include <c2h/device_and_stream.h>
 

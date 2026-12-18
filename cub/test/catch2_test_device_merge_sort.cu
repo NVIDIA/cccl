@@ -8,12 +8,10 @@
 #include <thrust/copy.h>
 #include <thrust/equal.h>
 #include <thrust/iterator/zip_iterator.h>
-#include <thrust/memory.h>
 #include <thrust/random.h>
 #include <thrust/reverse.h>
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
-#include <thrust/system/cuda/execution_policy.h>
 #include <thrust/tabulate.h>
 #include <thrust/transform.h>
 

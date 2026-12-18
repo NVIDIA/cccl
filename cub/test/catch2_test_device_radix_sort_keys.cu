@@ -11,10 +11,14 @@
 
 #include <cuda/buffer>
 #include <cuda/iterator> // IWYU pragma: keep
-#include <cuda/std/bit>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+
+#if TEST_KEY_BITS == 32 || TEST_KEY_BITS == 64
+#  include <cuda/std/bit>
+#  define TEST_FLOAT_DOUBLE_KEY_CASES
+#endif // TEST_KEY_BITS == 32 || TEST_KEY_BITS == 64
 
 #include <climits>
 #include <cstddef>
@@ -30,7 +34,6 @@
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
-#include <c2h/cpu_timer.h>
 #include <c2h/device_and_stream.h>
 #include <c2h/device_policy.h>
 #include <c2h/extended_types.h> // IWYU pragma: keep
@@ -50,7 +53,6 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortKeysDescending, sort_keys_desce
 #if TEST_KEY_BITS == 8
 using key_types            = c2h::type_list<cuda::std::uint8_t, cuda::std::int8_t, bool, char>;
 using bit_window_key_types = c2h::type_list<cuda::std::uint8_t, cuda::std::int8_t, char>;
-#  define NO_FP_KEY_TYPES
 #elif TEST_KEY_BITS == 16
 // clang-format off
 using key_types = c2h::type_list<
@@ -65,7 +67,6 @@ using key_types = c2h::type_list<
   >;
 // clang-format on
 using bit_window_key_types = c2h::type_list<cuda::std::uint16_t, cuda::std::int16_t>;
-#  define NO_FP_KEY_TYPES
 #elif TEST_KEY_BITS == 32
 using key_types            = c2h::type_list<cuda::std::uint32_t, cuda::std::int32_t, float>;
 using bit_window_key_types = c2h::type_list<cuda::std::uint32_t, cuda::std::int32_t>;
@@ -154,7 +155,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: bit windows", "[keys][radix][sort][device]"
   REQUIRE_THAT_QUIET(out_keys, c2h::Equals(stream, ref_keys));
 }
 
-#ifndef NO_FP_KEY_TYPES
+#ifdef TEST_FLOAT_DOUBLE_KEY_CASES
 
 CUB_TEST("DeviceRadixSort::SortKeys: negative zero handling", "[keys][radix][sort][device]", CUB_SMALL, fp_key_types)
 {
@@ -268,7 +269,7 @@ CUB_TEST("DeviceRadixSort::SortKeys: NaN handling", "[keys][radix][sort][device]
   REQUIRE_THAT_QUIET(actual, detail::NaNEqualsRange(ref_keys));
 }
 
-#endif // !NO_FP_KEY_TYPES
+#endif // TEST_FLOAT_DOUBLE_KEY_CASES
 
 CUB_TEST("DeviceRadixSort::SortKeys: entropy reduction", "[keys][radix][sort][device]", CUB_SMALL, single_key_type)
 {
