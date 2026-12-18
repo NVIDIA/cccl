@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #if _CCCL_CTK_AT_LEAST(12, 2)
 
+#  include <cuda/__device/device_ref.h>
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__memory_resource/properties.h>
 #  include <cuda/__stream/stream_ref.h>
@@ -31,6 +32,8 @@
 #  include <cuda/experimental/__driver/driver_api.cuh>
 #  include <cuda/experimental/__graph/graph_node_ref.cuh>
 #  include <cuda/experimental/__graph/path_builder.cuh>
+
+#  include <cuda.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -94,7 +97,9 @@ struct graph_memory_resource
       return;
     }
 
-    auto __deps          = __pb.get_dependencies();
+    auto __deps = __pb.get_dependencies();
+
+    // todo: Use _CCCL_ASSERT_DRIVER_API here.
     auto [__node, __err] = ::cuda::experimental::__driver::__graphAddMemFreeNodeNoThrow(
       __pb.get_native_graph_handle(), __deps.data(), __deps.size(), reinterpret_cast<::CUdeviceptr>(__ptr));
     _CCCL_ASSERT(__err == ::cudaSuccess, "Failed to add a memory free node to graph");
@@ -121,7 +126,7 @@ struct graph_memory_resource
       return;
     }
 
-    _CCCL_ASSERT_CUDA_API(
+    _CCCL_ASSERT_DRIVER_API(
       ::cuda::__driver::__freeAsyncNoThrow,
       "graph_memory_resource::deallocate failed",
       reinterpret_cast<::CUdeviceptr>(__ptr),

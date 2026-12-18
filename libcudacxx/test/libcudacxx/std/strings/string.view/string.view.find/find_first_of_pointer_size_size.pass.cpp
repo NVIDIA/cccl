@@ -7,9 +7,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: indirect call is unsupported in tile code
-
 // <cuda/std/string_view>
 
 // constexpr size_type find_first_of(const charT* s, size_type pos, size_type n) const;
@@ -20,6 +17,7 @@
 #include <cuda/std/utility>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class SV>
 TEST_FUNC constexpr void test_find_first_of(

@@ -15,6 +15,16 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstdio>
+#include <cstdlib>
+#include <random>
+
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
+
+#if !_CCCL_COMPILER(MSVC)
+#  include <unistd.h> // access(), unlink()
+#endif // !_CCCL_COMPILER(MSVC)
+
 using namespace cuda::experimental::stf;
 
 int main()
@@ -22,10 +32,10 @@ int main()
 // TODO (miscco): Make it work for windows
 #if !_CCCL_COMPILER(MSVC)
   // Generate a random filename
-  int r = rand();
+  const auto r = ::std::random_device{}();
 
   char filename[64];
-  snprintf(filename, 64, "output_%d.dot", r);
+  snprintf(filename, 64, "output_%u.dot", r);
   // fprintf(stderr, "filename %s\n", filename);
   setenv("CUDASTF_DOT_FILE", filename, 1);
   setenv("CUDASTF_DOT_IGNORE_PREREQS", "0", 1);

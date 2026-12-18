@@ -3,34 +3,44 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_reduce.cuh>
-
-#include <thrust/device_vector.h>
-
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
-#include <cuda/stream>
 
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 #if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/device_reduce.cuh>
+#  include <cub/device/dispatch/tuning/common.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <thrust/device_vector.h>
+
+#  include <cuda/execution.tune.h>
+#  include <cuda/functional>
+
+#  include <iostream>
 
 // example-begin reduce-by-key-policy-selector
 struct ReduceByKeyPolicySelector
 {
   __host__ __device__ constexpr auto operator()(cuda::compute_capability cc) const -> cub::ReduceByKeyPolicy
   {
-    return {.threads_per_block = 128,
-            .items_per_thread  = cc > cuda::compute_capability{9, 0} ? 7 : 6,
-            .load_algorithm    = cub::BLOCK_LOAD_DIRECT,
-            .load_modifier     = cub::LOAD_DEFAULT,
-            .scan_algorithm    = cub::BLOCK_SCAN_WARP_SCANS,
-            .lookback_delay    = cub::LookbackDelayPolicy{cub::LookbackDelayAlgorithm::fixed_delay, 832, 1165}};
+    return {.algorithm = cub::ReduceByKeyAlgorithm::lookback,
+            .lookback  = {.threads_per_block = 128,
+                          .items_per_thread  = cc > cuda::compute_capability{9, 0} ? 7 : 6,
+                          .load_algorithm    = cub::BLOCK_LOAD_DIRECT,
+                          .load_modifier     = cub::LOAD_DEFAULT,
+                          .scan_algorithm    = cub::BLOCK_SCAN_WARP_SCANS,
+                          .lookback_delay    = cub::LookbackDelayPolicy{
+                            .kind = cub::LookbackDelayAlgorithm::fixed_delay, .delay = 832, .l2_write_latency = 1165}}};
   }
 };
 // example-end reduce-by-key-policy-selector
 
-C2H_TEST("cub::DeviceReduce::ReduceByKey env-based API with tuning", "[reduce][env]")
+CUB_TEST("cub::DeviceReduce::ReduceByKey accepts a custom policy selector", "[reduce][env]", CUB_SMALL)
 {
   // example-begin reduce-by-key-tuning
   auto d_keys_in        = thrust::device_vector<int>{0, 2, 2, 9, 5, 5, 5, 8};
@@ -63,6 +73,14 @@ C2H_TEST("cub::DeviceReduce::ReduceByKey env-based API with tuning", "[reduce][e
   d_aggregates_out.resize(5);
   CHECK(d_unique_out == expected_keys);
   CHECK(d_aggregates_out == expected_aggregates);
+}
+
+#else // _CCCL_STD_VER >= 2020
+
+// we need a dummy test for C++17, otherwise the return code of the test executable is 2 (not 0)
+CUB_TEST("cub::DeviceReduce::ReduceByKey dummy test", "[reduce][env]", CUB_SMALL)
+{
+  SUCCEED();
 }
 
 #endif // _CCCL_STD_VER >= 2020

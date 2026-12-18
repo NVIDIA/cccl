@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function in tile is not allowed
+
 // <cuda/std/format>
 
 // cuda::std::__fmt_determine_arg_t
@@ -14,6 +17,7 @@
 #include <cuda/std/__format_>
 #include <cuda/std/__string_>
 #include <cuda/std/cstddef>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

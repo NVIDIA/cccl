@@ -8,13 +8,19 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
+#include <cuda/annotated_ptr>
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
+#include "test_macros.h"
 #include "utils.h"
 
 template <typename T, typename P>
-TEST_FUNC __noinline__ void test_ctor(T* ptr)
+TEST_HOST_DEVICE_FUNC __noinline__ void test_ctor(T* ptr)
 {
   // default ctor, cpy and cpy assignment
   cuda::annotated_ptr<T, P> def;
@@ -54,7 +60,7 @@ TEST_FUNC __noinline__ void test_ctor(T* ptr)
 }
 
 template <typename T, typename P>
-TEST_FUNC __noinline__ void test_global_ctor()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_global_ctor()
 {
   T* rp = nullptr;
   rp++;
@@ -67,7 +73,7 @@ TEST_FUNC __noinline__ void test_global_ctor()
   cuda::annotated_ptr<const volatile T, cuda::access_property> d(rp, p);
 }
 
-TEST_FUNC __noinline__ void test_global_ctors()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_global_ctors()
 {
   test_global_ctor<int, cuda::access_property::normal>();
   test_global_ctor<int, cuda::access_property::streaming>();

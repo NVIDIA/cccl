@@ -13,13 +13,10 @@ function(libcudacxx_build_compiler_targets)
   set(cxx_compile_options)
   set(cxx_compile_definitions)
 
-  #  if (CCCL_USE_LIBCXX)
-  #    list(APPEND cxx_compile_options "-stdlib=libc++")
-  #    list(APPEND cxx_compile_definitions "_ALLOW_UNSUPPORTED_LIBCPP=1")
-  #  endif()
-
   # Set test specific flags
-  list(APPEND cxx_compile_definitions "CCCL_ENABLE_ASSERTIONS")
+  if (LIBCUDACXX_ENABLE_TEST_ASSERTIONS)
+    list(APPEND cxx_compile_definitions "CCCL_ENABLE_ASSERTIONS")
+  endif()
   list(APPEND cxx_compile_definitions "CCCL_IGNORE_DEPRECATED_CPP_DIALECT")
   list(
     APPEND cxx_compile_definitions
@@ -30,8 +27,8 @@ function(libcudacxx_build_compiler_targets)
     "CCCL_IGNORE_DEPRECATED_STREAM_REF_HEADER"
   )
 
-  if (CCCL_ENABLE_TILE)
-    list(APPEND cuda_compile_options "--enable-tile")
+  if (CCCL_FORCE_TILE_TESTS)
+    list(APPEND cxx_compile_definitions "CCCL_FORCE_TILE_TESTS")
   endif()
 
   cccl_build_compiler_interface(

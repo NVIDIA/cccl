@@ -8,7 +8,7 @@
 #  define TEST_CUDA_ARCH 9900
 
 // Replace __CUDA_ARCH__ only in device code.
-#  if defined(__CUDA_ARCH__)
+#  ifdef __CUDA_ARCH__
 #    undef __CUDA_ARCH__
 #    define __CUDA_ARCH__ TEST_CUDA_ARCH
 #  endif // __CUDA_ARCH__
@@ -25,6 +25,10 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <cuda/std/cstddef>
+
+#include "cub_non_catch2_test_memory.h"
+
+CUB_TEST_MEMORY_CLASS(CUB_SMALL);
 
 cudaError_t compile_only_fn(void* tmp_storage, cuda::std::size_t tmp_storage_size, int* in, int* out, int nitems)
 {

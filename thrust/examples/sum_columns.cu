@@ -1,8 +1,9 @@
 #include <thrust/execution_policy.h>
 #include <thrust/for_each.h>
-#include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/discard_iterator.h>
+#include <thrust/iterator/permutation_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/random.h>
 #include <thrust/reduce.h>
 #include <thrust/tabulate.h>
@@ -11,10 +12,9 @@
 #include <cuda/iterator>
 #include <cuda/std/mdspan>
 
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
-
-#include "include/host_device.h"
 
 int main()
 {
@@ -40,14 +40,14 @@ int main()
   auto col_idx_begin = thrust::make_transform_iterator(flat_idx, [=] __host__ __device__(int flat) {
     return flat / rows;
   });
-  auto col_idx_end   = col_idx_begin + M.size();
+  auto col_idx_end   = col_idx_begin + static_cast<std::ptrdiff_t>(M.size());
 
   // Create a transposed view of the multidimensional array.
   auto M_transposed = thrust::make_permutation_iterator(
     M.data_handle(), thrust::make_transform_iterator(cuda::counting_iterator(0), [=] __host__ __device__(int flat) {
-      int i = flat / cols;
-      int j = flat % cols;
-      return i + j * rows;
+      const int i = flat / cols;
+      const int j = flat % cols;
+      return i + (j * rows);
     }));
 
   // Sum each column, storing the result in a new vector.

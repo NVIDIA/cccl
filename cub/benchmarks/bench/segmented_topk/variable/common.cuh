@@ -19,18 +19,21 @@
 
 #include <nvbench_helper.cuh>
 
-namespace
-{
+// Segment sizes are stored as signed 32-bit integers: the library caps supported segment sizes at 2^21 (about 2
+// million), so a wider type buys nothing here. The benchmarks always pass an explicit `cuda::args::bounds` (a bare
+// int32 would be rejected, as its type maximum exceeds the cap).
+using segment_size_t = cuda::std::int32_t;
+
 enum class pattern_kind : int
 {
-  random = 0,
+  random,
   quantized_random,
   relu_quantized,
   tie_heavy,
   pivot_tie
 };
 
-[[nodiscard]] pattern_kind string_to_pattern(const std::string& pattern)
+[[nodiscard]] _CCCL_HOST_API inline pattern_kind string_to_pattern(const std::string& pattern)
 {
   if (pattern == "random")
   {
@@ -56,8 +59,8 @@ enum class pattern_kind : int
 }
 
 template <int MaxSegmentSize, int K>
-[[nodiscard]] thrust::device_vector<float>
-gen_data(int num_segments, pattern_kind pattern, const cuda::std::int64_t* d_seg_sizes)
+[[nodiscard]] _CCCL_HOST_API thrust::device_vector<float>
+gen_data(int num_segments, pattern_kind pattern, const segment_size_t* d_seg_sizes)
 {
   const auto num_keys = static_cast<std::size_t>(num_segments) * static_cast<std::size_t>(MaxSegmentSize);
   auto d_keys         = thrust::device_vector<float>{num_keys, thrust::no_init};
@@ -147,7 +150,6 @@ gen_data(int num_segments, pattern_kind pattern, const cuda::std::int64_t* d_seg
 
   return d_keys;
 }
-} // namespace
 
 const std::vector<std::string> valid_patterns = {
   "random", "quantized_random", "relu_quantized", "tie_heavy", "pivot_tie"};
@@ -160,7 +162,8 @@ using max_segment_size_list = nvbench::enum_type_list< //
   2048,
   4096,
   8192
-#if 0 // need these, waiting for implementation to catch up
+// need these, waiting for implementation to catch up
+#if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
   ,
   16384,
   32768,

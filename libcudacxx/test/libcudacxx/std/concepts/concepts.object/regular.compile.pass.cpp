@@ -14,7 +14,8 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
-#include "type_classification/moveconstructible.h"
+#include "type_classification/copyable.h"
+#include "type_classification/movable.h"
 #include "type_classification/semiregular.h"
 
 using cuda::std::regular;
@@ -40,25 +41,25 @@ static_assert(regular<int (S::*)() noexcept>);
 static_assert(regular<int (S::*)() &>);
 static_assert(regular<int (S::*)() & noexcept>);
 static_assert(regular<int (S::*)() &&>);
-static_assert(regular < int (S::*)() && noexcept >);
+static_assert(regular<int (S::*)() && noexcept>);
 static_assert(regular<int (S::*)() const>);
 static_assert(regular<int (S::*)() const noexcept>);
 static_assert(regular<int (S::*)() const&>);
 static_assert(regular<int (S::*)() const & noexcept>);
 static_assert(regular<int (S::*)() const&&>);
-static_assert(regular < int (S::*)() const&& noexcept >);
+static_assert(regular<int (S::*)() const && noexcept>);
 static_assert(regular<int (S::*)() volatile>);
 static_assert(regular<int (S::*)() volatile noexcept>);
 static_assert(regular<int (S::*)() volatile&>);
 static_assert(regular<int (S::*)() volatile & noexcept>);
 static_assert(regular<int (S::*)() volatile&&>);
-static_assert(regular < int (S::*)() volatile && noexcept >);
+static_assert(regular<int (S::*)() volatile && noexcept>);
 static_assert(regular<int (S::*)() const volatile>);
 static_assert(regular<int (S::*)() const volatile noexcept>);
 static_assert(regular<int (S::*)() const volatile&>);
 static_assert(regular<int (S::*)() const volatile & noexcept>);
 static_assert(regular<int (S::*)() const volatile&&>);
-static_assert(regular < int (S::*)() const volatile&& noexcept >);
+static_assert(regular<int (S::*)() const volatile && noexcept>);
 
 union U
 {};
@@ -69,25 +70,25 @@ static_assert(regular<int (U::*)() noexcept>);
 static_assert(regular<int (U::*)() &>);
 static_assert(regular<int (U::*)() & noexcept>);
 static_assert(regular<int (U::*)() &&>);
-static_assert(regular < int (U::*)() && noexcept >);
+static_assert(regular<int (U::*)() && noexcept>);
 static_assert(regular<int (U::*)() const>);
 static_assert(regular<int (U::*)() const noexcept>);
 static_assert(regular<int (U::*)() const&>);
 static_assert(regular<int (U::*)() const & noexcept>);
 static_assert(regular<int (U::*)() const&&>);
-static_assert(regular < int (U::*)() const&& noexcept >);
+static_assert(regular<int (U::*)() const && noexcept>);
 static_assert(regular<int (U::*)() volatile>);
 static_assert(regular<int (U::*)() volatile noexcept>);
 static_assert(regular<int (U::*)() volatile&>);
 static_assert(regular<int (U::*)() volatile & noexcept>);
 static_assert(regular<int (U::*)() volatile&&>);
-static_assert(regular < int (U::*)() volatile && noexcept >);
+static_assert(regular<int (U::*)() volatile && noexcept>);
 static_assert(regular<int (U::*)() const volatile>);
 static_assert(regular<int (U::*)() const volatile noexcept>);
 static_assert(regular<int (U::*)() const volatile&>);
 static_assert(regular<int (U::*)() const volatile & noexcept>);
 static_assert(regular<int (U::*)() const volatile&&>);
-static_assert(regular < int (U::*)() const volatile&& noexcept >);
+static_assert(regular<int (U::*)() const volatile && noexcept>);
 
 static_assert(!regular<has_volatile_member>);
 static_assert(!regular<has_array_member>);

@@ -6,9 +6,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: a return statement inside a loop is not currently supported in a tile function
-
 // <algorithm>
 
 // template<ForwardIterator Iter1, ForwardIterator Iter2>
@@ -18,6 +15,8 @@
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "test_iterators.h"
 #include "test_macros.h"
@@ -42,6 +41,7 @@ struct count_equal
   int& count;
 };
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class Iter1, class Iter2>
 TEST_FUNC constexpr void test()
 {
@@ -128,6 +128,7 @@ TEST_FUNC constexpr void test()
   assert(count_equal_count <= sh * 3);
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 TEST_FUNC constexpr bool test()
 {
   test<forward_iterator<const int*>, forward_iterator<const int*>>();
@@ -140,12 +141,12 @@ TEST_FUNC constexpr bool test()
   test<random_access_iterator<const int*>, bidirectional_iterator<const int*>>();
   test<random_access_iterator<const int*>, random_access_iterator<const int*>>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<const int*>, host_only_iterator<const int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
-#if TEST_CUDA_COMPILATION()
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<const int*>, device_only_iterator<const int*>>();))
-#endif // TEST_CUDA_COMPILATION()
+#endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS
 
   return true;
 }

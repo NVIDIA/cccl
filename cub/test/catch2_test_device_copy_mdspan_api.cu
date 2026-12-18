@@ -3,11 +3,14 @@
 
 #include <cub/device/device_copy.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/mdspan>
 
+#include <cstddef>
+
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 void check_status(cudaError_t status)
@@ -15,7 +18,7 @@ void check_status(cudaError_t status)
   REQUIRE(status == cudaSuccess);
 }
 
-C2H_TEST("DeviceCopy::Copy Mdspan API example", "[copy][mdspan]")
+CUB_TEST("DeviceCopy::Copy Mdspan API example", "[copy][mdspan]", CUB_SMALL)
 {
   // clang-format off
 // example-begin copy-mdspan-example-op
@@ -31,8 +34,8 @@ C2H_TEST("DeviceCopy::Copy Mdspan API example", "[copy][mdspan]")
   using mdspan_in_t  = cuda::std::mdspan<float, extents_t, cuda::std::layout_right>; // row-major
   using mdspan_out_t = cuda::std::mdspan<float, extents_t, cuda::std::layout_left>; // column-major
   // Create mdspans with different layouts
-  mdspan_in_t mdspan_in(thrust::raw_pointer_cast(d_input.data()), extents_t{});
-  mdspan_out_t mdspan_out(thrust::raw_pointer_cast(d_output.data()), extents_t{});
+  const mdspan_in_t mdspan_in(thrust::raw_pointer_cast(d_input.data()), extents_t{});
+  const mdspan_out_t mdspan_out(thrust::raw_pointer_cast(d_output.data()), extents_t{});
 
   // Determine temporary device storage requirements
   void*  d_temp_storage     = nullptr;

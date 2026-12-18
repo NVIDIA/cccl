@@ -8,21 +8,27 @@
 //
 //===----------------------------------------------------------------------===//
 
-// <cuda/std/__simd_>
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
+// <cuda/std/simd>
 
 // [simd.bit], rotr
 
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "../simd_test_utils.h"
+#include "test_macros.h"
 
 template <typename T, int N>
 struct test_rotr_vec
 {
-  TEST_FUNC constexpr void operator()() const
+  TEST_HOST_DEVICE_FUNC constexpr void operator()() const
   {
     using Vec      = simd::basic_vec<T, simd::fixed_size<N>>;
     using ShiftVec = simd::rebind_t<cuda::std::make_signed_t<T>, Vec>;
@@ -44,7 +50,7 @@ struct test_rotr_vec
 template <typename T, int N>
 struct test_rotr_scalar
 {
-  TEST_FUNC constexpr void operator()() const
+  TEST_HOST_DEVICE_FUNC constexpr void operator()() const
   {
     using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
     Vec vec(bit_values<T>{});
@@ -80,7 +86,7 @@ struct has_simd_rotr_scalar<V, cuda::std::void_t<decltype(simd::rotr(cuda::std::
     : cuda::std::true_type
 {};
 
-TEST_FUNC constexpr void test_vec_constraints()
+TEST_HOST_DEVICE_FUNC constexpr void test_vec_constraints()
 {
   using IntVec     = simd::basic_vec<int, simd::fixed_size<4>>;
   using Uint16Vec  = simd::basic_vec<uint16_t, simd::fixed_size<4>>;
@@ -97,7 +103,7 @@ TEST_FUNC constexpr void test_vec_constraints()
   static_assert(!has_simd_rotr_vec<FloatVec2, Int32Vec2>::value);
 }
 
-TEST_FUNC constexpr void test_scalar_constraints()
+TEST_HOST_DEVICE_FUNC constexpr void test_scalar_constraints()
 {
   using IntVec    = simd::basic_vec<int, simd::fixed_size<4>>;
   using Uint32Vec = simd::basic_vec<unsigned, simd::fixed_size<4>>;
@@ -108,7 +114,7 @@ TEST_FUNC constexpr void test_scalar_constraints()
   static_assert(!has_simd_rotr_scalar<FloatVec2>::value);
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   _SIMD_BIT_TEST_UNSIGNED_TYPES(test_rotr_vec)
   _SIMD_BIT_TEST_UNSIGNED_TYPES(test_rotr_scalar)

@@ -14,7 +14,21 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
+
+// Converts to a complex like a proxy reference does
+template <class T>
+struct converts_to_complex
+{
+  T re;
+  T im;
+
+  TEST_FUNC constexpr operator cuda::std::complex<T>() const
+  {
+    return {re, im};
+  }
+};
 
 template <class T>
 TEST_FUNC constexpr bool test()
@@ -44,6 +58,18 @@ TEST_FUNC constexpr bool test()
   assert(c3.real() == T(-4));
   assert(c3.imag() == T(-6));
 
+  // A braced list converts to a complex of the same type
+  c3 = c;
+  c3 -= {T(1), T(1)};
+  assert(c3.real() == T(-4));
+  assert(c3.imag() == T(-6));
+
+  // So does a type with a conversion operator
+  c3 = c;
+  c3 -= converts_to_complex<T>{T(1), T(1)};
+  assert(c3.real() == T(-4));
+  assert(c3.imag() == T(-6));
+
   return true;
 }
 
@@ -54,12 +80,12 @@ int main(int, char**)
 #if _CCCL_HAS_LONG_DOUBLE()
   test<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
-#if _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
+#if _LIBCUDACXX_HAS_NVFP16()
   test<__half>();
-#endif // _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
-#if _LIBCUDACXX_HAS_NVBF16() && !_CCCL_TILE_COMPILATION()
+#endif // _LIBCUDACXX_HAS_NVFP16()
+#if _LIBCUDACXX_HAS_NVBF16()
   test<__nv_bfloat16>();
-#endif // _LIBCUDACXX_HAS_NVBF16() && !_CCCL_TILE_COMPILATION()
+#endif // _LIBCUDACXX_HAS_NVBF16()
 
   static_assert(test<float>());
   static_assert(test<double>());

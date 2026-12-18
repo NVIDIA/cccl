@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
+// UNSUPPORTED: force-tile
 // error: bit field read/write is unsupported in tile code
 
 // <cuda/std/format>
@@ -16,6 +16,8 @@
 
 #include <cuda/std/__format_>
 #include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "test_macros.h"
 
@@ -32,7 +34,7 @@ struct TestSpecFieldsValues
   bool consume_all;
 };
 
-TEST_FUNC TestSpecFieldsValues make_test_spec_fields_values() noexcept
+TEST_HOST_DEVICE_FUNC TestSpecFieldsValues make_test_spec_fields_values() noexcept
 {
   TestSpecFieldsValues value{};
   value.sign                 = true;
@@ -47,7 +49,7 @@ TEST_FUNC TestSpecFieldsValues make_test_spec_fields_values() noexcept
   return value;
 }
 
-TEST_FUNC void verify_spec_fields(const cuda::std::__fmt_spec_fields& value) noexcept
+TEST_HOST_DEVICE_FUNC void verify_spec_fields(const cuda::std::__fmt_spec_fields& value) noexcept
 {
   const auto ref = make_test_spec_fields_values();
   assert(value.__sign_ == ref.sign);
@@ -61,7 +63,7 @@ TEST_FUNC void verify_spec_fields(const cuda::std::__fmt_spec_fields& value) noe
   assert(value.__consume_all_ == ref.consume_all);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   static_assert(sizeof(cuda::std::__fmt_spec_fields) == 2);
 
@@ -81,7 +83,7 @@ TEST_FUNC void test()
   verify_spec_fields(value);
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 __global__ void test_host_device_abi_compatiblity_kernel(cuda::std::__fmt_spec_fields value)
 {
   verify_spec_fields(value);
@@ -105,7 +107,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity_kernel<<<1, 1>>>(value);
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

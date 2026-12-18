@@ -11,17 +11,23 @@
 #define CUB_STDERR
 
 #include <cub/device/device_topk.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/util_debug.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 
+#include <cuda/execution>
+#include <cuda/std/execution>
 #include <cuda/std/tuple>
 #include <cuda/stream>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
 
 #include "../../test/test_util.h"
@@ -71,7 +77,7 @@ void initialize(float* h_keys, int* h_values, float* h_reference_keys, int* h_re
 sort_unordered_results(thrust::host_vector<float> h_res_keys, thrust::host_vector<int> h_res_values)
 {
   auto h_pairs = thrust::make_zip_iterator(h_res_keys.begin(), h_res_values.begin());
-  thrust::sort(h_pairs, h_pairs + h_res_keys.size());
+  thrust::sort(h_pairs, h_pairs + static_cast<std::ptrdiff_t>(h_res_keys.size()));
   return ::cuda::std::make_tuple(h_res_keys, h_res_values);
 }
 
@@ -105,10 +111,10 @@ int main(int argc, char** argv)
   // Allocate host arrays
   thrust::host_vector<float> h_keys_vector(num_items);
   thrust::host_vector<float> h_reference_keys_vector(k);
-  thrust::host_vector<float> h_res_keys_vector(k);
+  const thrust::host_vector<float> h_res_keys_vector(k);
   thrust::host_vector<int> h_values_vector(num_items);
   thrust::host_vector<int> h_reference_values_vector(k);
-  thrust::host_vector<int> h_res_values_vector(k);
+  const thrust::host_vector<int> h_res_values_vector(k);
 
   // Initialize problem and solution on host
   initialize(h_keys_vector.data(),
@@ -134,7 +140,7 @@ int main(int argc, char** argv)
   // Prepare CUDA stream
   cudaStream_t stream = nullptr;
   CubDebugExit(cudaStreamCreate(&stream));
-  cuda::stream_ref stream_ref{stream};
+  const cuda::stream_ref stream_ref{stream};
 
   // Create the environment with the stream and requirements
   auto env = cuda::std::execution::env{stream_ref, requirements};

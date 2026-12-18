@@ -6,6 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function in tile is not allowed
+
 // <algorithm>
 
 // template<class RandomAccessIterator, class UniformRandomNumberGenerator>
@@ -16,8 +19,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/random>
 #include <cuda/std/utility>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

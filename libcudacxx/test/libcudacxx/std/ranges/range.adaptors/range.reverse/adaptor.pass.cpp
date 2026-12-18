@@ -8,9 +8,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile && c++17
-// error: a non-__tile__ variable cannot be used in tile code
-
 // cuda::std::views::reverse
 
 #include <cuda/std/cassert>
@@ -19,6 +16,8 @@
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 
+#include "test_iterators.h"
+#include "test_macros.h"
 #include "types.h"
 
 #if TEST_STD_VER >= 2020
@@ -156,6 +155,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
 
   // Test that cuda::std::views::reverse is a range adaptor
   {
+#if !_CCCL_TILE_COMPILATION() // error: a non-__tile__ variable cannot be used in tile code
     // Test `v | views::reverse`
     {
       BidirRange view(buf, buf + 3);
@@ -164,6 +164,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
       assert(base(result.begin().base()) == buf + 3);
       assert(base(result.end().base()) == buf);
     }
+#endif // !_CCCL_TILE_COMPILATION()
 
     // Test `adaptor | views::reverse`
     {

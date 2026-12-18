@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,14 +16,14 @@
 #include <cub/agent/agent_radix_sort_downsweep.cuh>
 #include <cub/agent/agent_radix_sort_upsweep.cuh>
 #include <cub/block/block_scan.cuh>
+#include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_radix_sort.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
-#include <cuda/__device/compute_capability.h>
-#include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/limits>
+#include <cuda/std/__limits/numeric_limits.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -33,8 +33,8 @@ _CCCL_EXEC_CHECK_DISABLE
 template <typename PolicySelector, bool AltDigitBits>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL int segmented_radix_sort_kernel_launch_bounds() noexcept
 {
-  constexpr segmented_radix_sort_policy policy = current_policy<PolicySelector>();
-  return AltDigitBits ? policy.alt_segmented.threads_per_block : policy.segmented.threads_per_block;
+  constexpr SegmentedRadixSortPolicy policy = _CUB::detail::current_policy<PolicySelector>();
+  return AltDigitBits ? policy.alternate_pass.threads_per_block : policy.regular_pass.threads_per_block;
 }
 
 /**
@@ -109,42 +109,43 @@ template <typename PolicySelector,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_radix_sort_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltDigitBits>())
+__launch_bounds__(
+  _CUB::detail::segmented_radix_sort::segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltDigitBits>())
   _CCCL_KERNEL_ATTRIBUTES void DeviceSegmentedRadixSortKernel(
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_out,
-    _CCCL_GRID_CONSTANT const ValueT* const d_values_in,
-    _CCCL_GRID_CONSTANT ValueT* const d_values_out,
-    _CCCL_GRID_CONSTANT const BeginOffsetIteratorT d_begin_offsets,
-    _CCCL_GRID_CONSTANT const EndOffsetIteratorT d_end_offsets,
-    _CCCL_GRID_CONSTANT const int current_bit,
-    _CCCL_GRID_CONSTANT const int pass_bits,
-    _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+    const KeyT* const d_keys_in,
+    KeyT* const d_keys_out,
+    const ValueT* const d_values_in,
+    ValueT* const d_values_out,
+    const BeginOffsetIteratorT d_begin_offsets,
+    const EndOffsetIteratorT d_end_offsets,
+    const int current_bit,
+    const int pass_bits,
+    const DecomposerT decomposer = {})
 {
   //
   // Constants
   //
 
-  static constexpr segmented_radix_sort_policy policy        = current_policy<PolicySelector>();
-  static constexpr radix_sort_downsweep_policy active_policy = AltDigitBits ? policy.alt_segmented : policy.segmented;
+  static constexpr SegmentedRadixSortPolicy policy        = _CUB::detail::current_policy<PolicySelector>();
+  static constexpr RadixSortDownsweepPolicy active_policy = AltDigitBits ? policy.alternate_pass : policy.regular_pass;
 
   static constexpr int threads_per_block = active_policy.threads_per_block;
   static constexpr int radix_bits        = active_policy.radix_bits;
   static constexpr int radix_digits      = 1 << radix_bits;
 
-  using ActiveUpsweepPolicyT =
-    AgentRadixSortUpsweepPolicy<active_policy.threads_per_block,
-                                active_policy.items_per_thread,
-                                void,
-                                active_policy.load_modifier,
-                                active_policy.radix_bits,
-                                NoScaling<active_policy.threads_per_block, active_policy.items_per_thread>>;
+  using ActiveUpsweepPolicyT = detail::agent_radix_sort_upsweep_policy<
+    active_policy.threads_per_block,
+    active_policy.items_per_thread,
+    void,
+    active_policy.load_modifier,
+    active_policy.radix_bits,
+    NoScaling<active_policy.threads_per_block, active_policy.items_per_thread>>;
 
   using BlockUpsweepT = radix_sort::AgentRadixSortUpsweep<ActiveUpsweepPolicyT, KeyT, SegmentSizeT, DecomposerT>;
 
   using DigitScanT = BlockScan<SegmentSizeT, threads_per_block>;
 
-  using ActiveDownsweepPolicyT = AgentRadixSortDownsweepPolicy<
+  using ActiveDownsweepPolicyT = detail::agent_radix_sort_downsweep_policy<
     active_policy.threads_per_block,
     active_policy.items_per_thread,
     void,
@@ -188,7 +189,7 @@ __launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltD
 
   // Ensure the size of the current segment does not overflow SegmentSizeT
   _CCCL_ASSERT(static_cast<decltype(d_end_offsets[segment_id] - d_begin_offsets[segment_id])>(
-                 ::cuda::std::numeric_limits<SegmentSizeT>::max())
+                 (::cuda::std::numeric_limits<SegmentSizeT>::max)())
                  > (d_end_offsets[segment_id] - d_begin_offsets[segment_id]),
                "A single segment size is limited to the maximum value representable by SegmentSizeT");
   const auto num_items = static_cast<SegmentSizeT>(d_end_offsets[segment_id] - d_begin_offsets[segment_id]);
@@ -218,7 +219,7 @@ __launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltD
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int track = 0; track < bins_tracked_per_thread; ++track)
     {
-      int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
+      const int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
 
       if ((threads_per_block == radix_digits) || (bin_idx < radix_digits))
       {
@@ -231,7 +232,7 @@ __launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltD
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int track = 0; track < bins_tracked_per_thread; ++track)
     {
-      int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
+      const int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
 
       if ((threads_per_block == radix_digits) || (bin_idx < radix_digits))
       {
@@ -251,11 +252,11 @@ __launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltD
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int track = 0; track < bins_tracked_per_thread; ++track)
     {
-      int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
+      const int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
 
       if ((threads_per_block == radix_digits) || (bin_idx < radix_digits))
       {
-        temp_storage.reverse_counts_out[threadIdx.x] = bin_offset[track];
+        temp_storage.reverse_counts_out[bin_idx] = bin_offset[track];
       }
     }
 
@@ -264,7 +265,7 @@ __launch_bounds__(segmented_radix_sort_kernel_launch_bounds<PolicySelector, AltD
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int track = 0; track < bins_tracked_per_thread; ++track)
     {
-      int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
+      const int bin_idx = (threadIdx.x * bins_tracked_per_thread) + track;
 
       if ((threads_per_block == radix_digits) || (bin_idx < radix_digits))
       {

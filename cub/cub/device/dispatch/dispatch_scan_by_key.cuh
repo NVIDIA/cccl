@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,22 +21,29 @@
 #endif // no system header
 
 #include <cub/agent/agent_scan_by_key.cuh>
-#include <cub/device/dispatch/dispatch_scan.cuh>
+#include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/launcher/cuda_runtime.cuh>
+#include <cub/detail/logging.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh>
-#include <cub/thread/thread_operators.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
-#include <cub/util_math.cuh>
-
-#include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
+#include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
+#include <cuda/__device/compute_capability.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__host_stdlib/sstream>
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_unsigned.h>
 
@@ -123,29 +130,35 @@ template <typename PolicySelector,
           typename OffsetT,
           typename AccumT,
           typename KeyT = cub::detail::it_value_t<KeysInputIteratorT>>
-__launch_bounds__(int(current_policy<PolicySelector>().threads_per_block))
+__launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().lookback.threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void DeviceScanByKeyKernel(
-    _CCCL_GRID_CONSTANT const KeysInputIteratorT d_keys_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_prev_in,
-    _CCCL_GRID_CONSTANT const ValuesInputIteratorT d_values_in,
-    _CCCL_GRID_CONSTANT const ValuesOutputIteratorT d_values_out,
+    const KeysInputIteratorT d_keys_in,
+    KeyT* const d_keys_prev_in,
+    const ValuesInputIteratorT d_values_in,
+    const ValuesOutputIteratorT d_values_out,
     ScanByKeyTileStateT tile_state,
-    _CCCL_GRID_CONSTANT const int start_tile,
+    const int start_tile,
     EqualityOp equality_op,
-    _CCCL_GRID_CONSTANT const ScanOpT scan_op,
-    _CCCL_GRID_CONSTANT const InitValueT init_value,
-    _CCCL_GRID_CONSTANT const OffsetT num_items)
+    const ScanOpT scan_op,
+    const InitValueT init_value,
+    const OffsetT num_items)
 {
-  static constexpr ScanByKeyPolicy policy = current_policy<PolicySelector>();
+  static constexpr ScanByKeyPolicy policy = _CUB::detail::current_policy<PolicySelector>();
+  static_assert(
+    policy.lookback.load_modifier != CacheLoadModifier::LOAD_LDG,
+    "ScanByKeyLookbackPolicy: load_modifier must not be LOAD_LDG, since the memory consistency model does not apply "
+    "to texture accesses");
 
-  using scan_by_key_policy_t = AgentScanByKeyPolicy<
-    policy.threads_per_block,
-    policy.items_per_thread,
-    policy.load_algorithm,
-    policy.load_modifier,
-    policy.scan_algorithm,
-    policy.store_algorithm,
-    delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>>;
+  using scan_by_key_policy_t = agent_scan_by_key_policy<
+    policy.lookback.threads_per_block,
+    policy.lookback.items_per_thread,
+    policy.lookback.load_algorithm,
+    policy.lookback.load_modifier,
+    policy.lookback.scan_algorithm,
+    policy.lookback.store_algorithm,
+    delay_constructor_t<policy.lookback.lookback_delay.kind,
+                        policy.lookback.lookback_delay.delay,
+                        policy.lookback.lookback_delay.l2_write_latency>>;
 
   // Thread block type for scanning input tiles
   using AgentScanByKeyT = detail::scan_by_key::AgentScanByKey<
@@ -170,15 +183,15 @@ __launch_bounds__(int(current_policy<PolicySelector>().threads_per_block))
 template <typename ScanTileStateT, typename KeysInputIteratorT, typename OffsetT>
 _CCCL_KERNEL_ATTRIBUTES void DeviceScanByKeyInitKernel(
   ScanTileStateT tile_state,
-  _CCCL_GRID_CONSTANT const KeysInputIteratorT d_keys_in,
+  const KeysInputIteratorT d_keys_in,
   cub::detail::it_value_t<KeysInputIteratorT>* d_keys_prev_in,
-  _CCCL_GRID_CONSTANT const OffsetT items_per_tile,
-  _CCCL_GRID_CONSTANT const int num_tiles)
+  const OffsetT items_per_tile,
+  const int num_tiles)
 {
   // Initialize tile status
   tile_state.InitializeStatus(num_tiles);
 
-  const int tid           = blockDim.x * blockIdx.x + threadIdx.x;
+  const int tid           = static_cast<int>((blockDim.x * blockIdx.x) + threadIdx.x);
   const OffsetT tile_base = static_cast<OffsetT>(tid) * items_per_tile;
   if (tid > 0 && tid < num_tiles)
   {
@@ -219,39 +232,7 @@ struct DeviceScanByKeyKernelSource
     return {};
   }
 };
-} // namespace detail::scan_by_key
 
-/******************************************************************************
- * Dispatch
- ******************************************************************************/
-
-/**
- * @brief Utility class for dispatching the appropriately-tuned kernels
- *        for DeviceScan
- *
- * @tparam KeysInputIteratorT
- *   Random-access input iterator type
- *
- * @tparam ValuesInputIteratorT
- *   Random-access input iterator type
- *
- * @tparam ValuesOutputIteratorT
- *   Random-access output iterator type
- *
- * @tparam EqualityOp
- *   Equality functor type
- *
- * @tparam ScanOpT
- *   Scan functor type
- *
- * @tparam InitValueT
- *   The init_value element for ScanOpT type (cub::NullType for inclusive scan)
- *
- * @tparam OffsetT
- *   Unsigned integer type for global offsets
- *
- */
-// TODO(griwes): deprecate when we make the tuning API public and remove in CCCL 4.0
 template <
   typename KeysInputIteratorT,
   typename ValuesInputIteratorT,
@@ -260,29 +241,29 @@ template <
   typename ScanOpT,
   typename InitValueT,
   typename OffsetT,
-  typename AccumT = ::cuda::std::__accumulator_t<
+  typename AccumT =
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>,
+  typename PolicyHub = policy_hub<KeysInputIteratorT, AccumT, cub::detail::it_value_t<ValuesInputIteratorT>, ScanOpT>,
+  typename PolicySelector = policy_selector_from_hub<PolicyHub>,
+  typename KernelSource   = DeviceScanByKeyKernelSource<
+    PolicySelector,
+    KeysInputIteratorT,
+    ValuesInputIteratorT,
+    ValuesOutputIteratorT,
+    EqualityOp,
     ScanOpT,
-    cub::detail::it_value_t<ValuesInputIteratorT>,
-    ::cuda::std::
-      _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>,
-  typename PolicyHub =
-    detail::scan_by_key::policy_hub<KeysInputIteratorT, AccumT, cub::detail::it_value_t<ValuesInputIteratorT>, ScanOpT>,
-  typename PolicySelector = detail::scan_by_key::policy_selector_from_hub<PolicyHub>,
-  typename KernelSource   = detail::scan_by_key::DeviceScanByKeyKernelSource<
-      PolicySelector,
-      KeysInputIteratorT,
-      ValuesInputIteratorT,
-      ValuesOutputIteratorT,
-      EqualityOp,
-      ScanOpT,
-      InitValueT,
-      OffsetT,
-      AccumT>,
+    InitValueT,
+    OffsetT,
+    AccumT>,
   typename KernelLauncherFactory = CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY>
-struct DispatchScanByKey
+struct dispatch_scan_by_key
 {
   static_assert(::cuda::std::is_unsigned_v<OffsetT> && sizeof(OffsetT) >= 4,
-                "DispatchScanByKey only supports unsigned offset types of at least 4-bytes");
+                "dispatch_scan_by_key only supports unsigned offset types of at least 4-bytes");
 
   //---------------------------------------------------------------------
   // Constants and Types
@@ -376,8 +357,7 @@ struct DispatchScanByKey
    * @param[in] max_policy
    *   Struct encoding chain of algorithm tuning policies
    */
-  // TODO(griwes): deprecate when we make the tuning API public and remove in CCCL 4.0
-  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE DispatchScanByKey(
+  CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE dispatch_scan_by_key(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     KeysInputIteratorT d_keys_in,
@@ -410,13 +390,13 @@ struct DispatchScanByKey
   {
     // Get device ordinal
     int device_ordinal;
-    if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
     {
       return error;
     }
 
     // Number of input tiles
-    const int tile_size = active_policy.threads_per_block * active_policy.items_per_thread;
+    const int tile_size = active_policy.lookback.threads_per_block * active_policy.lookback.items_per_thread;
     const int num_tiles = static_cast<int>(::cuda::ceil_div(num_items, tile_size));
 
     auto tile_state = kernel_source.TileState();
@@ -434,7 +414,7 @@ struct DispatchScanByKey
     // the necessary size of the blob)
     void* allocations[2] = {};
     if (const auto error =
-          CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+          CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
     {
       return error;
     }
@@ -445,7 +425,7 @@ struct DispatchScanByKey
       return cudaSuccess;
     }
 
-    KeyT* d_keys_prev_in = static_cast<KeyT*>(allocations[1]);
+    KeyT* d_keys_prev_in = static_cast<KeyT*>(allocations[1]); // NOLINT(misc-const-correctness)
 
     // Construct the tile status interface
     if (const auto error = CubDebug(tile_state.Init(num_tiles, allocations[0], allocation_sizes[0])))
@@ -455,9 +435,7 @@ struct DispatchScanByKey
 
     // Log init_kernel configuration
     const int init_grid_size = ::cuda::ceil_div(num_tiles, INIT_KERNEL_THREADS);
-#ifdef CUB_DEBUG_LOG
-    _CubLog("Invoking init_kernel<<<%d, %d, 0, %lld>>>()\n", init_grid_size, INIT_KERNEL_THREADS, (long long) stream);
-#endif // CUB_DEBUG_LOG
+    _CUB_LOG_KERNEL_LAUNCH("init_kernel", init_grid_size, 1, 1, INIT_KERNEL_THREADS, 0, stream, "");
 
     // Invoke init_kernel to initialize tile descriptors
     if (const auto error = CubDebug(
@@ -472,42 +450,38 @@ struct DispatchScanByKey
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
 
     // Get max x-dimension of grid
     int max_dim_x;
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
+    if (const auto error = CubDebug(::cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
     {
       return error;
     }
 
     // Run grids in epochs (in case number of tiles exceeds max x-dimension
-    const int scan_grid_size = ::cuda::std::min(num_tiles, max_dim_x);
+    const int scan_grid_size = (::cuda::std::min) (num_tiles, max_dim_x);
     for (int start_tile = 0; start_tile < num_tiles; start_tile += scan_grid_size)
     {
       // Log scan_kernel configuration
-#ifdef CUB_DEBUG_LOG
-      _CubLog("Invoking %d scan_kernel<<<%d, %d, 0, %lld>>>(), %d items "
-              "per thread\n",
-              start_tile,
-              scan_grid_size,
-              active_policy.threads_per_block,
-              (long long) stream,
-              active_policy.items_per_thread);
-#endif // CUB_DEBUG_LOG
+      _CUB_LOG_KERNEL_LAUNCH(
+        "scan_kernel",
+        scan_grid_size,
+        1,
+        1,
+        active_policy.lookback.threads_per_block,
+        0,
+        stream,
+        ", epoch: %d",
+        start_tile);
 
       // Invoke scan_kernel
       if (const auto error = CubDebug(
-            launcher_factory(scan_grid_size, active_policy.threads_per_block, 0, stream)
+            launcher_factory(scan_grid_size, active_policy.lookback.threads_per_block, 0, stream)
               .doit(kernel_source.ScanKernel(),
                     d_keys_in,
                     d_keys_prev_in,
@@ -523,13 +497,8 @@ struct DispatchScanByKey
         return error;
       }
 
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -541,7 +510,7 @@ struct DispatchScanByKey
   template <typename ActivePolicyT>
   CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t Invoke(ActivePolicyT = {})
   {
-    return __invoke(detail::scan_by_key::convert_policy<ActivePolicyT>());
+    return __invoke(_CUB::detail::scan_by_key::convert_policy<ActivePolicyT>());
   }
 
   /**
@@ -579,7 +548,6 @@ struct DispatchScanByKey
    * @param[in] stream
    *   CUDA stream to launch kernels within.
    */
-  // TODO(griwes): deprecate when we make the tuning API public and remove in CCCL 4.0
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t Dispatch(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -600,7 +568,7 @@ struct DispatchScanByKey
       return error;
     }
 
-    DispatchScanByKey dispatch(
+    dispatch_scan_by_key dispatch(
       d_temp_storage,
       temp_storage_bytes,
       d_keys_in,
@@ -640,31 +608,23 @@ struct DispatchScanByKey
       return error;
     }
 
-#if _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-    NV_IF_TARGET(NV_IS_HOST, ({
-                   ::std::stringstream ss;
-                   ss << policy_selector(cc);
-                   _CubLog("Dispatching DeviceScanByKey to compute capability %d.%d with tuning: %s\n",
-                           cc.major_cap(),
-                           cc.minor_cap(),
-                           ss.str().c_str());
-                 }))
-#endif // _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-
     const ScanByKeyPolicy active_policy = policy_selector(cc);
 
-    return DispatchScanByKey<KeysInputIteratorT,
-                             ValuesInputIteratorT,
-                             ValuesOutputIteratorT,
-                             EqualityOp,
-                             ScanOpT,
-                             InitValueT,
-                             OffsetT,
-                             AccumT,
-                             PolicyHub,
-                             PolicySelectorT,
-                             KernelSourceT,
-                             KernelLauncherFactory>(
+    _CUB::detail::log_dispatch("DeviceScanByKey", cc, active_policy);
+
+    return dispatch_scan_by_key<
+             KeysInputIteratorT,
+             ValuesInputIteratorT,
+             ValuesOutputIteratorT,
+             EqualityOp,
+             ScanOpT,
+             InitValueT,
+             OffsetT,
+             AccumT,
+             PolicyHub,
+             PolicySelectorT,
+             KernelSourceT,
+             KernelLauncherFactory>(
              d_temp_storage,
              temp_storage_bytes,
              d_keys_in,
@@ -682,8 +642,6 @@ struct DispatchScanByKey
   }
 };
 
-namespace detail::scan_by_key
-{
 template <
   typename OverrideAccumT = use_default,
   typename KeysInputIteratorT,
@@ -696,25 +654,25 @@ template <
   typename AccumT = ::cuda::std::conditional_t<
     !::cuda::std::is_same_v<OverrideAccumT, use_default>,
     OverrideAccumT,
-    ::cuda::std::__accumulator_t<
-      ScanOpT,
-      cub::detail::it_value_t<ValuesInputIteratorT>,
-      ::cuda::std::
-        _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>>,
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>>,
   typename PolicySelector = policy_selector_from_types<cub::detail::it_value_t<KeysInputIteratorT>,
                                                        AccumT,
                                                        cub::detail::it_value_t<ValuesInputIteratorT>,
                                                        ScanOpT>,
   typename KernelSource   = DeviceScanByKeyKernelSource<
-      PolicySelector,
-      KeysInputIteratorT,
-      ValuesInputIteratorT,
-      ValuesOutputIteratorT,
-      EqualityOp,
-      ScanOpT,
-      InitValueT,
-      OffsetT,
-      AccumT>,
+    PolicySelector,
+    KeysInputIteratorT,
+    ValuesInputIteratorT,
+    ValuesOutputIteratorT,
+    EqualityOp,
+    ScanOpT,
+    InitValueT,
+    OffsetT,
+    AccumT>,
   typename KernelLauncherFactory = CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY>
 #if _CCCL_HAS_CONCEPTS()
   requires scan_by_key_policy_selector<PolicySelector>
@@ -737,58 +695,183 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   static_assert(::cuda::std::is_unsigned_v<OffsetT> && sizeof(OffsetT) >= 4,
                 "scan_by_key::dispatch only supports unsigned offset types of at least 4-bytes");
 
+  using KeyT = cub::detail::it_value_t<KeysInputIteratorT>;
+
+  static constexpr int INIT_KERNEL_THREADS = 128;
+
   ::cuda::compute_capability cc{};
   if (const auto error = CubDebug(launcher_factory.PtxComputeCap(cc)))
   {
     return error;
   }
 
-#if _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 ::std::stringstream ss;
-                 ss << policy_selector(cc);
-                 _CubLog("Dispatching DeviceScanByKey to compute capability %d.%d with tuning: %s\n",
-                         cc.major_cap(),
-                         cc.minor_cap(),
-                         ss.str().c_str());
-               }))
-#endif // _CCCL_HOSTED() && defined(CUB_DEBUG_LOG)
-
-  struct fake_policy
-  {
-    using MaxPolicy = void;
-  };
-
   const ScanByKeyPolicy active_policy = policy_selector(cc);
 
-  return DispatchScanByKey<KeysInputIteratorT,
-                           ValuesInputIteratorT,
-                           ValuesOutputIteratorT,
-                           EqualityOp,
-                           ScanOpT,
-                           InitValueT,
-                           OffsetT,
-                           AccumT,
-                           fake_policy,
-                           PolicySelector,
-                           KernelSource,
-                           KernelLauncherFactory>{
-    d_temp_storage,
-    temp_storage_bytes,
-    d_keys_in,
-    d_values_in,
-    d_values_out,
-    equality_op,
-    scan_op,
-    init_value,
-    num_items,
-    stream,
-    -1,
-    kernel_source,
-    launcher_factory}
-    .__invoke(active_policy);
+  _CUB::detail::log_dispatch("DeviceScanByKey", cc, active_policy);
+
+  // Get device ordinal
+  int device_ordinal;
+  if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
+  {
+    return error;
+  }
+
+  // Number of input tiles
+  const int tile_size = active_policy.lookback.threads_per_block * active_policy.lookback.items_per_thread;
+  const int num_tiles = static_cast<int>(::cuda::ceil_div(num_items, tile_size));
+
+  auto tile_state = kernel_source.TileState();
+
+  // Specify temporary storage allocation requirements
+  size_t allocation_sizes[2];
+  if (const auto error = CubDebug(tile_state.AllocationSize(num_tiles, allocation_sizes[0])))
+  {
+    return error; // bytes needed for tile status descriptors
+  }
+
+  allocation_sizes[1] = sizeof(KeyT) * (num_tiles + 1);
+
+  // Compute allocation pointers into the single storage blob (or compute
+  // the necessary size of the blob)
+  void* allocations[2] = {};
+  if (const auto error =
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+  {
+    return error;
+  }
+
+  // Return if the caller is simply requesting the size of the storage allocation, or the problem is empty
+  if (d_temp_storage == nullptr || num_items == 0)
+  {
+    return cudaSuccess;
+  }
+
+  KeyT* d_keys_prev_in = static_cast<KeyT*>(allocations[1]); // NOLINT(misc-const-correctness)
+
+  // Construct the tile status interface
+  if (const auto error = CubDebug(tile_state.Init(num_tiles, allocations[0], allocation_sizes[0])))
+  {
+    return error;
+  }
+
+  // Log init_kernel configuration
+  const int init_grid_size = ::cuda::ceil_div(num_tiles, INIT_KERNEL_THREADS);
+  _CUB_LOG_KERNEL_LAUNCH("init_kernel", init_grid_size, 1, 1, INIT_KERNEL_THREADS, 0, stream, "");
+
+  // Invoke init_kernel to initialize tile descriptors
+  if (const auto error = CubDebug(
+        launcher_factory(init_grid_size, INIT_KERNEL_THREADS, 0, stream)
+          .doit(kernel_source.InitKernel(),
+                tile_state,
+                d_keys_in,
+                d_keys_prev_in,
+                static_cast<OffsetT>(tile_size),
+                num_tiles)))
+  {
+    return error;
+  }
+
+  // Sync the stream if specified to flush runtime errors
+  if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
+  {
+    return error;
+  }
+
+  // Get max x-dimension of grid
+  int max_dim_x;
+  if (const auto error = CubDebug(::cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
+  {
+    return error;
+  }
+
+  // Run grids in epochs (in case number of tiles exceeds max x-dimension
+  const int scan_grid_size = (::cuda::std::min) (num_tiles, max_dim_x);
+  for (int start_tile = 0; start_tile < num_tiles; start_tile += scan_grid_size)
+  {
+    // Log scan_kernel configuration
+    _CUB_LOG_KERNEL_LAUNCH(
+      "scan_kernel",
+      scan_grid_size,
+      1,
+      1,
+      active_policy.lookback.threads_per_block,
+      0,
+      stream,
+      ", epoch: %d",
+      start_tile);
+
+    // Invoke scan_kernel
+    if (const auto error = CubDebug(
+          launcher_factory(scan_grid_size, active_policy.lookback.threads_per_block, 0, stream)
+            .doit(kernel_source.ScanKernel(),
+                  d_keys_in,
+                  d_keys_prev_in,
+                  d_values_in,
+                  d_values_out,
+                  tile_state,
+                  start_tile,
+                  equality_op,
+                  scan_op,
+                  init_value,
+                  num_items)))
+    {
+      return error;
+    }
+
+    // Sync the stream if specified to flush runtime errors
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
+    {
+      return error;
+    }
+  }
+
+  return cudaSuccess;
 }
 } // namespace detail::scan_by_key
+
+// TODO(griwes): remove in CCCL 4.0
+template <
+  typename KeysInputIteratorT,
+  typename ValuesInputIteratorT,
+  typename ValuesOutputIteratorT,
+  typename EqualityOp,
+  typename ScanOpT,
+  typename InitValueT,
+  typename OffsetT,
+  typename AccumT =
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>,
+  typename PolicyHub =
+    detail::scan_by_key::policy_hub<KeysInputIteratorT, AccumT, cub::detail::it_value_t<ValuesInputIteratorT>, ScanOpT>,
+  typename PolicySelector = detail::scan_by_key::policy_selector_from_hub<PolicyHub>,
+  typename KernelSource   = detail::scan_by_key::DeviceScanByKeyKernelSource<
+    PolicySelector,
+    KeysInputIteratorT,
+    ValuesInputIteratorT,
+    ValuesOutputIteratorT,
+    EqualityOp,
+    ScanOpT,
+    InitValueT,
+    OffsetT,
+    AccumT>,
+  typename KernelLauncherFactory = CUB_DETAIL_DEFAULT_KERNEL_LAUNCHER_FACTORY>
+using DispatchScanByKey
+  CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") = detail::scan_by_key::dispatch_scan_by_key<
+    KeysInputIteratorT,
+    ValuesInputIteratorT,
+    ValuesOutputIteratorT,
+    EqualityOp,
+    ScanOpT,
+    InitValueT,
+    OffsetT,
+    AccumT,
+    PolicyHub,
+    PolicySelector,
+    KernelSource,
+    KernelLauncherFactory>;
 
 CUB_NAMESPACE_END
 

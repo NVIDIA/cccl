@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,27 +23,32 @@
 
 #include <cuda/std/__concepts/assignable.h>
 #include <cuda/std/__concepts/common_with.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/same_as.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/default_sentinel.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
 #include <cuda/std/__iterator/iter_move.h>
 #include <cuda/std/__iterator/iter_swap.h>
+#include <cuda/std/__iterator/iterator_tag.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/add_pointer.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_nothrow_assignable.h>
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
-#include <cuda/std/__type_traits/is_nothrow_default_constructible.h>
+#include <cuda/std/__type_traits/is_nothrow_default_constructible.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/ctad_support.h>
-#include <cuda/std/__utility/exception_guard.h>
 #include <cuda/std/__utility/move.h>
+
+#include <nv/target>
 
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #  include <cuda/std/detail/libcxx/include/compare>
@@ -407,20 +412,20 @@ public:
 
   template <class _I2>
   _CCCL_API friend constexpr auto iter_swap(const counted_iterator& __x, const counted_iterator<_I2>& __y) noexcept(
-    noexcept(::cuda::std::ranges::__iter_swap_cpo{}(__x.__current_, __y.__current_)))
+    noexcept(::cuda::std::ranges::iter_swap(__x.__current_, __y.__current_)))
     _CCCL_TRAILING_REQUIRES(void)(indirectly_swappable<_I2, _Iter>)
   {
     _CCCL_ASSERT(__x.__count_ > 0 && __y.__count_ > 0, "Iterators must not be past end of range.");
-    return ::cuda::std::ranges::__iter_swap_cpo{}(__x.__current_, __y.__current_);
+    return ::cuda::std::ranges::iter_swap(__x.__current_, __y.__current_);
   }
 
   _CCCL_TEMPLATE(class _I2 = _Iter)
   _CCCL_REQUIRES(input_iterator<_I2>)
   [[nodiscard]] _CCCL_API friend constexpr decltype(auto)
-  iter_move(const counted_iterator& __i) noexcept(noexcept(::cuda::std::ranges::__iter_move_cpo{}(__i.base())))
+  iter_move(const counted_iterator& __i) noexcept(noexcept(::cuda::std::ranges::iter_move(__i.base())))
   {
     _CCCL_ASSERT(__i.count() > 0, "Iterator must not be past end of range.");
-    return ::cuda::std::ranges::__iter_move_cpo{}(__i.base());
+    return ::cuda::std::ranges::iter_move(__i.base());
   }
 };
 _CCCL_CTAD_SUPPORTED_FOR_TYPE(counted_iterator);
@@ -458,6 +463,18 @@ struct pointer_traits<counted_iterator<_Iter>, enable_if_t<contiguous_iterator<_
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if !_CCCL_HAS_CONCEPTS() && _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+// std::pointer_traits cannot be constrained, so noncontiguous iterators inherit the primary template
+template <class _Iter>
+struct pointer_traits<::cuda::std::counted_iterator<_Iter>>
+    : ::cuda::std::pointer_traits<::cuda::std::counted_iterator<_Iter>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // !_CCCL_HAS_CONCEPTS() && _CCCL_HAS_HOST_STD_LIB()
 
 #include <cuda/std/__cccl/epilogue.h>
 

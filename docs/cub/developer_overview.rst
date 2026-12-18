@@ -1,4 +1,4 @@
-CUB Developer Overview
+Developer Overview
 ##########################
 
 .. toctree::
@@ -9,7 +9,7 @@ CUB Developer Overview
    developer/warp_level
    developer/block_scope
    developer/device_scope
-   developer/nvtx
+   developer/test_overview
 
 This living document serves as a guide to the design of the internal structure of CUB.
 
@@ -34,7 +34,8 @@ For example, :cpp:struct:`cub::WarpReduce` uses :cpp:func:`cub::ThreadReduce`,
 :cpp:struct:`cub::WarpReduce` and :cpp:struct:`cub::BlockReduce`
 
    - A "cooperative" function where threads concurrently invoke the same function to execute parallel work
-   - The function's return value is well-defined only on the "first" thread (lowest thread index)
+   - The first thread of each group receives the result. For a segmented warp reduction,
+     the first lane of each segment receives its result.
 
 :cpp:struct:`cub::DeviceReduce`
 
@@ -64,7 +65,7 @@ The table below provides a summary of these functions:
       - :math:`+`
       - :math:`+`
       - :math:`32`
-      - main thread
+      - first lane of the logical warp or segment
     * - :cpp:struct:`cub::BlockReduce`
       - :math:`+`
       - :math:`+`
@@ -133,5 +134,3 @@ For more detailed descriptions of the respective algorithms levels see the indiv
   - :ref:`warp-level algorithms<cub-developer-guide-warp-level>`
   - :ref:`block-scope algorithms<cub-developer-guide-block-scope>`
   - :ref:`device-scope algorithms<cub-developer-guide-device-scope>`
-
-There is additional information for :ref:`nvtx ranges <cub-developer-guide-nvtx>`

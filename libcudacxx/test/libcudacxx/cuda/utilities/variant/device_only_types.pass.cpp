@@ -10,10 +10,12 @@
 #include <cuda/std/cassert>
 #include <cuda/std/variant>
 
+#include <nv/target>
+
 #include "host_device_types.h"
 #include "test_macros.h"
 
-#if _CCCL_DEVICE_COMPILATION()
+#if _CCCL_TILE_COMPILATION() || _CCCL_DEVICE_COMPILATION()
 TEST_DEVICE_FUNC void test()
 {
   using variant = cuda::std::variant<device_only_type>;
@@ -113,7 +115,7 @@ TEST_DEVICE_FUNC void test()
     assert(cuda::std::get<0>(rhs) == 1337);
   }
 }
-#endif // _CCCL_DEVICE_COMPILATION()
+#endif // _CCCL_TILE_COMPILATION() || _CCCL_DEVICE_COMPILATION()
 
 #if _CCCL_TILE_COMPILATION() //  cannot run main because its __tile_global__
 __global__ void test_kernel()

@@ -18,6 +18,8 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "archetypes.h"
 #include "test_macros.h"
 
@@ -185,8 +187,7 @@ struct NonSwappable
   NonSwappable(NonSwappable const&) = delete;
 };
 TEST_FUNC // what in the world, nvrtc?!
-  void
-  swap(NonSwappable&, NonSwappable&) = delete;
+  void swap(NonSwappable&, NonSwappable&) = delete;
 
 TEST_FUNC void test_swap_sfinae()
 {

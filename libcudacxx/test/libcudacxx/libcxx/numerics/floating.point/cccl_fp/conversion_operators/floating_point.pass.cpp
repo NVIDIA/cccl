@@ -13,7 +13,6 @@
 
 #include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
-#include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
@@ -55,6 +54,9 @@ TEST_FUNC constexpr void test_format()
   // #if _CCCL_HAS_NVFP8_E5M2()
   //   test_fp_conversion_operator<Fmt, __nv_fp8_e5m2>();
   // #endif // _CCCL_HAS_NVFP8_E5M2()
+  // #if _CCCL_HAS_NVFP8_UE5M3()
+  //   test_fp_conversion_operator<Fmt, __nv_fp8_ue5m3>();
+  // #endif // _CCCL_HAS_NVFP8_UE5M3()
   // #if _CCCL_HAS_NVFP8_E8M0()
   //   test_fp_conversion_operator<Fmt, __nv_fp8_e8m0>();
   // #endif // _CCCL_HAS_NVFP8_E8M0()

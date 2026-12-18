@@ -6,17 +6,18 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: asm statement is unsupported in tile code
-
 // UNSUPPORTED: libcpp-has-no-threads
 // UNSUPPORTED: pre-sm-70
+
+// UNSUPPORTED: force-tile
+// error: asm statement is unsupported in tile code
 
 // <cuda/std/atomic>
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "../atomics.types.operations.req/atomic_helpers.h"
 #include "concurrent_agents.h"
@@ -26,7 +27,7 @@
 template <class T, template <typename, typename> class Selector, cuda::thread_scope Scope>
 struct TestFn
 {
-  TEST_FUNC void operator()() const
+  TEST_HOST_DEVICE_FUNC void operator()() const
   {
     using A = cuda::std::atomic_ref<T>;
 

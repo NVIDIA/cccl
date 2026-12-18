@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,11 +22,21 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/block/block_discontinuity.cuh>
-#include <cub/block/block_exchange.cuh>
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
-#include <cub/block/block_store.cuh>
+#include <cub/detail/constant.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/key_value_pair.cuh>
+#include <cub/detail/non_void_value.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/thread/thread_operators.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
+#include <cub/warp/warp_exchange.cuh>
+#include <cub/warp/warp_scan.cuh>
 
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__functional/operations.h>
@@ -41,33 +51,8 @@ CUB_NAMESPACE_BEGIN
  * Tuning policy types
  ******************************************************************************/
 
-/**
- * Parameterizable tuning policy type for AgentRle
- *
- * @tparam ThreadsPerBlock
- *   Threads per thread block
- *
- * @tparam ItemsPerThread
- *   Items per thread (per tile of input)
- *
- * @tparam LoadAlgorithm
- *   The BlockLoad algorithm to use
- *
- * @tparam LoadModifier
- *   Cache load modifier for reading input elements
- *
- * @tparam StoreWarpTimeSlicing
- *   Whether or not only one warp's worth of shared memory should be allocated and time-sliced among
- *   block-warps during any store-related data transpositions
- *   (versus each warp having its own storage)
- *
- * @tparam ScanAlgorithm
- *   The BlockScan algorithm to use
- *
- * @tparam DelayConstructorT
- *   Implementation detail, do not specify directly, requirements on the
- *   content of this type are subject to breaking change.
- */
+namespace detail
+{
 template <int ThreadsPerBlock,
           int ItemsPerThread,
           BlockLoadAlgorithm LoadAlgorithm,
@@ -75,26 +60,13 @@ template <int ThreadsPerBlock,
           bool StoreWarpTimeSlicing,
           BlockScanAlgorithm ScanAlgorithm,
           typename DelayConstructorT = detail::fixed_delay_constructor_t<350, 450>>
-struct AgentRlePolicy
+struct agent_rle_policy
 {
-  /// Threads per thread block
-  static constexpr int BLOCK_THREADS = ThreadsPerBlock;
-
-  /// Items per thread (per tile of input)
-  static constexpr int ITEMS_PER_THREAD = ItemsPerThread;
-
-  /// Whether or not only one warp's worth of shared memory should be allocated and time-sliced
-  /// among block-warps during any store-related data transpositions (versus each warp having its
-  /// own storage)
-  static constexpr bool STORE_WARP_TIME_SLICING = StoreWarpTimeSlicing;
-
-  /// The BlockLoad algorithm to use
+  static constexpr int BLOCK_THREADS                 = ThreadsPerBlock;
+  static constexpr int ITEMS_PER_THREAD              = ItemsPerThread;
+  static constexpr bool STORE_WARP_TIME_SLICING      = StoreWarpTimeSlicing;
   static constexpr BlockLoadAlgorithm LOAD_ALGORITHM = LoadAlgorithm;
-
-  /// Cache load modifier for reading input elements
-  static constexpr CacheLoadModifier LOAD_MODIFIER = LoadModifier;
-
-  /// The BlockScan algorithm to use
+  static constexpr CacheLoadModifier LOAD_MODIFIER   = LoadModifier;
   static constexpr BlockScanAlgorithm SCAN_ALGORITHM = ScanAlgorithm;
 
   struct detail
@@ -102,6 +74,24 @@ struct AgentRlePolicy
     using delay_constructor_t = DelayConstructorT;
   };
 };
+} // namespace detail
+
+//! Deprecated [Since 3.5]
+template <int ThreadsPerBlock,
+          int ItemsPerThread,
+          BlockLoadAlgorithm LoadAlgorithm,
+          CacheLoadModifier LoadModifier,
+          bool StoreWarpTimeSlicing,
+          BlockScanAlgorithm ScanAlgorithm,
+          typename DelayConstructorT = detail::fixed_delay_constructor_t<350, 450>>
+using AgentRlePolicy CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceRunLengthEncode") =
+  detail::agent_rle_policy<ThreadsPerBlock,
+                           ItemsPerThread,
+                           LoadAlgorithm,
+                           LoadModifier,
+                           StoreWarpTimeSlicing,
+                           ScanAlgorithm,
+                           DelayConstructorT>;
 
 /******************************************************************************
  * Thread block abstractions
@@ -171,6 +161,13 @@ struct AgentRle
   static constexpr int TILE_ITEMS       = BLOCK_THREADS * ITEMS_PER_THREAD;
   static constexpr int WARPS            = (BLOCK_THREADS + WARP_THREADS - 1) / WARP_THREADS;
 
+  // The run detection and the warp-wide scans and exchanges require full warps and a blocked arrangement
+  static_assert(BLOCK_THREADS % WARP_THREADS == 0,
+                "RleNonTrivialRunsLookbackPolicy: threads_per_block must be a multiple of the warp size (32)");
+  static_assert(AgentRlePolicyT::LOAD_ALGORITHM != BLOCK_LOAD_STRIPED,
+                "RleNonTrivialRunsLookbackPolicy: load_algorithm must not be BLOCK_LOAD_STRIPED, since the run "
+                "detection requires a blocked arrangement");
+
   /// Whether or not to sync after loading data
   static constexpr bool SYNC_AFTER_LOAD = (AgentRlePolicyT::LOAD_ALGORITHM != BLOCK_LOAD_DIRECT);
 
@@ -178,35 +175,33 @@ struct AgentRle
   /// among block-warps during any store-related data transpositions (versus each warp having
   /// its own storage)
   static constexpr bool STORE_WARP_TIME_SLICING = AgentRlePolicyT::STORE_WARP_TIME_SLICING;
-  static constexpr int ACTIVE_EXCHANGE_WARPS    = (STORE_WARP_TIME_SLICING) ? 1 : WARPS;
+  static constexpr int ACTIVE_EXCHANGE_WARPS    = STORE_WARP_TIME_SLICING ? 1 : WARPS;
 
   /**
    * Special operator that signals all out-of-bounds items are not equal to everything else,
    * forcing both (1) the last item to be tail-flagged and (2) all oob items to be marked
    * trivial.
    */
-  template <bool LAST_TILE>
+  template <bool LastTile>
   struct OobInequalityOp
   {
     OffsetT num_remaining;
     EqualityOpT equality_op;
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE OobInequalityOp(OffsetT num_remaining, EqualityOpT equality_op)
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE OobInequalityOp(OffsetT num_remaining, EqualityOpT equality_op)
         : num_remaining(num_remaining)
         , equality_op(equality_op)
     {}
 
     template <typename Index>
-    _CCCL_HOST_DEVICE _CCCL_FORCEINLINE bool operator()(T first, T second, Index idx)
+    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator()(T first, T second, Index idx)
     {
-      if (!LAST_TILE || (idx < num_remaining))
+      if (!LastTile || (idx < num_remaining))
       {
         return !equality_op(first, second);
       }
-      else
-      {
-        return true;
-      }
+
+      return true;
     }
   };
 
@@ -214,9 +209,9 @@ struct AgentRle
   // Wrap the native input pointer with CacheModifiedVLengthnputIterator
   // Directly use the supplied input iterator type
   using WrappedInputIteratorT =
-    ::cuda::std::_If<::cuda::std::is_pointer_v<InputIteratorT>,
-                     CacheModifiedInputIterator<AgentRlePolicyT::LOAD_MODIFIER, T, OffsetT>,
-                     InputIteratorT>;
+    ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
+                               detail::CacheModifiedInputIterator<AgentRlePolicyT::LOAD_MODIFIER, T, OffsetT>,
+                               InputIteratorT>;
 
   // Parameterized BlockLoad type for data
   using BlockLoadT =
@@ -240,7 +235,7 @@ struct AgentRle
   using WarpExchangePairs = WarpExchange<LengthOffsetPair, ITEMS_PER_THREAD>;
 
   using WarpExchangePairsStorage =
-    ::cuda::std::_If<STORE_WARP_TIME_SLICING, typename WarpExchangePairs::TempStorage, NullType>;
+    ::cuda::std::conditional_t<STORE_WARP_TIME_SLICING, typename WarpExchangePairs::TempStorage, NullType>;
 
   using WarpExchangeOffsets = WarpExchange<OffsetT, ITEMS_PER_THREAD>;
   using WarpExchangeLengths = WarpExchange<LengthT, ITEMS_PER_THREAD>;
@@ -288,8 +283,7 @@ struct AgentRle
   };
 
   // Alias wrapper allowing storage to be unioned
-  struct TempStorage : Uninitialized<_TempStorage>
-  {};
+  using TempStorage = Uninitialized<_TempStorage>;
 
   //---------------------------------------------------------------------
   // Per-thread fields
@@ -333,7 +327,7 @@ struct AgentRle
    *   Streaming context providing context about this partition for streaming invocations
    */
   template <typename StreamingContext>
-  _CCCL_DEVICE _CCCL_FORCEINLINE AgentRle(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE AgentRle(
     TempStorage& temp_storage,
     InputIteratorT d_in,
     OffsetsOutputIteratorT d_offsets_out,
@@ -355,8 +349,8 @@ struct AgentRle
   // Utility methods for initializing the selections
   //---------------------------------------------------------------------
 
-  template <bool FIRST_TILE, bool LAST_TILE>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InitializeSelections(
+  template <bool FirstTile, bool LastTile>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InitializeSelections(
     OffsetT tile_offset,
     OffsetT num_remaining,
     T (&items)[ITEMS_PER_THREAD],
@@ -365,16 +359,16 @@ struct AgentRle
     bool head_flags[ITEMS_PER_THREAD];
     bool tail_flags[ITEMS_PER_THREAD];
 
-    OobInequalityOp<LAST_TILE> inequality_op(num_remaining, equality_op);
+    const OobInequalityOp<LastTile> inequality_op(num_remaining, equality_op);
 
-    if (FIRST_TILE && LAST_TILE)
+    if (FirstTile && LastTile)
     {
       // First-and-last-tile always head-flags the first item and tail-flags the last item
 
       BlockDiscontinuityT(temp_storage.aliasable.scan_storage.discontinuity)
         .FlagHeadsAndTails(head_flags, tail_flags, items, inequality_op);
     }
-    else if (FIRST_TILE)
+    else if (FirstTile)
     {
       // First-tile always head-flags the first item
 
@@ -382,13 +376,13 @@ struct AgentRle
       T tile_successor_item;
       if (threadIdx.x == BLOCK_THREADS - 1)
       {
-        tile_successor_item = d_in[tile_offset + TILE_ITEMS];
+        tile_successor_item = d_in[tile_offset + TILE_ITEMS]; // NOLINT(bugprone-misplaced-widening-cast)
       }
 
       BlockDiscontinuityT(temp_storage.aliasable.scan_storage.discontinuity)
         .FlagHeadsAndTails(head_flags, tail_flags, tile_successor_item, items, inequality_op);
     }
-    else if (LAST_TILE)
+    else if (LastTile)
     {
       // Last-tile always flags the last item
 
@@ -408,7 +402,7 @@ struct AgentRle
       T tile_successor_item;
       if (threadIdx.x == BLOCK_THREADS - 1)
       {
-        tile_successor_item = d_in[tile_offset + TILE_ITEMS];
+        tile_successor_item = d_in[tile_offset + TILE_ITEMS]; // NOLINT(bugprone-misplaced-widening-cast)
       }
 
       // Get the last item from the previous tile
@@ -444,7 +438,7 @@ struct AgentRle
   /**
    * Scan of allocations
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void WarpScanAllocations(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void WarpScanAllocations(
     LengthOffsetPair& tile_aggregate,
     LengthOffsetPair& warp_aggregate,
     LengthOffsetPair& warp_exclusive_in_tile,
@@ -452,8 +446,8 @@ struct AgentRle
     LengthOffsetPair (&lengths_and_num_runs)[ITEMS_PER_THREAD])
   {
     // Perform warpscans
-    unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
-    int lane_id          = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
+    const int lane_id          = static_cast<int>(::cuda::ptx::get_sreg_laneid());
 
     LengthOffsetPair identity;
     identity.key   = 0;
@@ -470,7 +464,7 @@ struct AgentRle
     //      number of non-trivial runs starts in this thread
     // `thread_aggregate.val`:
     //      number of items in the last non-trivial run in this thread
-    LengthOffsetPair thread_aggregate = cub::ThreadReduce(lengths_and_num_runs, scan_op);
+    const LengthOffsetPair thread_aggregate = _CUB::ThreadReduce(lengths_and_num_runs, scan_op);
     WarpScanPairs(temp_storage.aliasable.scan_storage.warp_scan[warp_id])
       .Scan(thread_aggregate, thread_inclusive, thread_exclusive_in_warp, identity, scan_op);
 
@@ -529,7 +523,7 @@ struct AgentRle
   /**
    * Two-phase scatter, specialized for warp time-slicing
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterTwoPhase(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterTwoPhase(
     OffsetT tile_num_runs_exclusive_in_global,
     OffsetT warp_num_runs_aggregate,
     OffsetT warp_num_runs_exclusive_in_tile,
@@ -537,8 +531,8 @@ struct AgentRle
     LengthOffsetPair (&lengths_and_offsets)[ITEMS_PER_THREAD],
     ::cuda::std::true_type is_warp_time_slice)
   {
-    unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
-    int lane_id          = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
+    const int lane_id          = static_cast<int>(::cuda::ptx::get_sreg_laneid());
 
     // Locally compact items within the warp (first warp)
     if (warp_id == 0)
@@ -599,7 +593,7 @@ struct AgentRle
   /**
    * Two-phase scatter
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterTwoPhase(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterTwoPhase(
     OffsetT tile_num_runs_exclusive_in_global,
     OffsetT warp_num_runs_aggregate,
     OffsetT warp_num_runs_exclusive_in_tile,
@@ -607,8 +601,8 @@ struct AgentRle
     LengthOffsetPair (&lengths_and_offsets)[ITEMS_PER_THREAD],
     ::cuda::std::false_type is_warp_time_slice)
   {
-    unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
-    int lane_id          = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
+    const int lane_id          = static_cast<int>(::cuda::ptx::get_sreg_laneid());
 
     // Unzip
     OffsetT run_offsets[ITEMS_PER_THREAD];
@@ -624,7 +618,7 @@ struct AgentRle
     WarpExchangeOffsets(temp_storage.aliasable.scatter_aliasable.exchange_offsets[warp_id])
       .ScatterToStriped(run_offsets, thread_num_runs_exclusive_in_warp);
 
-    __syncwarp(0xffffffff);
+    ::__syncwarp(0xffffffff);
 
     WarpExchangeLengths(temp_storage.aliasable.scatter_aliasable.exchange_lengths[warp_id])
       .ScatterToStriped(run_lengths, thread_num_runs_exclusive_in_warp);
@@ -665,7 +659,7 @@ struct AgentRle
   /**
    * Direct scatter
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterDirect(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterDirect(
     OffsetT tile_num_runs_exclusive_in_global,
     OffsetT warp_num_runs_aggregate,
     OffsetT warp_num_runs_exclusive_in_tile,
@@ -710,7 +704,7 @@ struct AgentRle
   /**
    * Scatter
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Scatter(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Scatter(
     OffsetT tile_num_runs_aggregate,
     OffsetT tile_num_runs_exclusive_in_global,
     OffsetT warp_num_runs_aggregate,
@@ -765,8 +759,8 @@ struct AgentRle
    * @param &tile_status
    *   Global list of tile status
    */
-  template <bool LAST_TILE>
-  _CCCL_DEVICE _CCCL_FORCEINLINE LengthOffsetPair
+  template <bool LastTile>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE LengthOffsetPair
   ConsumeTile(OffsetT num_items, OffsetT num_remaining, int tile_idx, OffsetT tile_offset, ScanTileStateT& tile_status)
   {
     if (tile_idx == 0)
@@ -775,7 +769,7 @@ struct AgentRle
 
       // Load items
       T items[ITEMS_PER_THREAD];
-      if (LAST_TILE)
+      if (LastTile)
       {
         BlockLoadT(temp_storage.aliasable.load).Load(d_in + tile_offset, items, num_remaining, T());
       }
@@ -798,7 +792,7 @@ struct AgentRle
         {
           if (streaming_context.last_partition)
           {
-            InitializeSelections<true, LAST_TILE>(tile_offset, num_remaining, items, lengths_and_num_runs);
+            InitializeSelections<true, LastTile>(tile_offset, num_remaining, items, lengths_and_num_runs);
           }
           else
           {
@@ -809,7 +803,7 @@ struct AgentRle
         {
           if (streaming_context.last_partition)
           {
-            InitializeSelections<false, LAST_TILE>(tile_offset, num_remaining, items, lengths_and_num_runs);
+            InitializeSelections<false, LastTile>(tile_offset, num_remaining, items, lengths_and_num_runs);
           }
           else
           {
@@ -819,7 +813,7 @@ struct AgentRle
       }
       else
       {
-        InitializeSelections<true, LAST_TILE>(tile_offset, num_remaining, items, lengths_and_num_runs);
+        InitializeSelections<true, LastTile>(tile_offset, num_remaining, items, lengths_and_num_runs);
       }
 
       // Exclusive scan of lengths and runs
@@ -841,7 +835,7 @@ struct AgentRle
         tile_aggregate, warp_aggregate, warp_exclusive_in_tile, thread_exclusive_in_warp, lengths_and_num_runs);
 
       // Update tile status if this is not the last tile
-      if (!LAST_TILE && (threadIdx.x == 0))
+      if (!LastTile && (threadIdx.x == 0))
       {
         tile_status.SetInclusive(0, tile_aggregate);
       }
@@ -861,7 +855,7 @@ struct AgentRle
       LengthOffsetPair lengths_and_num_runs2[ITEMS_PER_THREAD];
 
       // Downsweep scan through lengths_and_num_runs
-      detail::ThreadScanExclusive(lengths_and_num_runs, lengths_and_num_runs2, scan_op, thread_exclusive_in_warp);
+      _CUB::detail::ThreadScanExclusive(lengths_and_num_runs, lengths_and_num_runs2, scan_op, thread_exclusive_in_warp);
 
       // Zip
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -890,13 +884,13 @@ struct AgentRle
       // Return running total (inclusive of this tile)
       return tile_aggregate;
     }
-    else
+
     {
       // Not first tile
 
       // Load items
       T items[ITEMS_PER_THREAD];
-      if (LAST_TILE)
+      if (LastTile)
       {
         BlockLoadT(temp_storage.aliasable.load).Load(d_in + tile_offset, items, num_remaining, T());
       }
@@ -917,7 +911,7 @@ struct AgentRle
       {
         if (streaming_context.last_partition)
         {
-          InitializeSelections<false, LAST_TILE>(tile_offset, num_remaining, items, lengths_and_num_runs);
+          InitializeSelections<false, LastTile>(tile_offset, num_remaining, items, lengths_and_num_runs);
         }
         else
         {
@@ -926,7 +920,7 @@ struct AgentRle
       }
       else
       {
-        InitializeSelections<false, LAST_TILE>(tile_offset, num_remaining, items, lengths_and_num_runs);
+        InitializeSelections<false, LastTile>(tile_offset, num_remaining, items, lengths_and_num_runs);
       }
 
       // Exclusive scan of lengths and runs
@@ -941,7 +935,7 @@ struct AgentRle
       // First warp computes tile prefix in lane 0
       TilePrefixCallbackOpT prefix_op(
         tile_status, temp_storage.aliasable.scan_storage.prefix, ::cuda::std::plus<>{}, tile_idx);
-      unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
+      const unsigned int warp_id = ((WARPS == 1) ? 0 : threadIdx.x / WARP_THREADS);
       if (warp_id == 0)
       {
         prefix_op(tile_aggregate);
@@ -953,10 +947,10 @@ struct AgentRle
 
       __syncthreads();
 
-      LengthOffsetPair tile_exclusive_in_global = temp_storage.tile_exclusive;
+      const LengthOffsetPair tile_exclusive_in_global = temp_storage.tile_exclusive;
 
       // Update thread_exclusive_in_warp to fold in warp and tile run-lengths
-      LengthOffsetPair thread_exclusive = scan_op(tile_exclusive_in_global, warp_exclusive_in_tile);
+      const LengthOffsetPair thread_exclusive = scan_op(tile_exclusive_in_global, warp_exclusive_in_tile);
       if (thread_exclusive_in_warp.key == 0)
       {
         // If there are no non-trivial runs starts in the previous warp threads, then
@@ -981,7 +975,7 @@ struct AgentRle
       LengthOffsetPair lengths_and_offsets[ITEMS_PER_THREAD];
       OffsetT thread_num_runs_exclusive_in_warp[ITEMS_PER_THREAD];
 
-      detail::ThreadScanExclusive(lengths_and_num_runs, lengths_and_num_runs2, scan_op, thread_exclusive_in_warp);
+      _CUB::detail::ThreadScanExclusive(lengths_and_num_runs, lengths_and_num_runs2, scan_op, thread_exclusive_in_warp);
 
       // Zip
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -1028,11 +1022,11 @@ struct AgentRle
    *   Output iterator type for recording number of items selected
    */
   template <typename NumRunsIteratorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ConsumeRange(int num_tiles, ScanTileStateT& tile_status, NumRunsIteratorT d_num_runs_out)
   {
     // Blocks are launched in increasing order, so just assign one tile per block
-    int tile_idx          = (blockIdx.x * gridDim.y) + blockIdx.y; // Current tile index
+    const int tile_idx    = static_cast<int>((blockIdx.x * gridDim.y) + blockIdx.y); // Current tile index
     OffsetT tile_offset   = static_cast<OffsetT>(tile_idx) * static_cast<OffsetT>(TILE_ITEMS);
     OffsetT num_remaining = num_items - tile_offset; // Remaining items (including this tile)
 
@@ -1044,7 +1038,8 @@ struct AgentRle
     else if (num_remaining > 0)
     {
       // The last tile (possibly partially-full)
-      LengthOffsetPair running_total = ConsumeTile<true>(num_items, num_remaining, tile_idx, tile_offset, tile_status);
+      const LengthOffsetPair running_total =
+        ConsumeTile<true>(num_items, num_remaining, tile_idx, tile_offset, tile_status);
 
       if (threadIdx.x == 0)
       {

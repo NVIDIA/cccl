@@ -12,13 +12,17 @@
 // UNSUPPORTED: pre-sm-90
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // <cuda/barrier>
 
 #include <cuda/barrier>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/utility> // cuda::std::move
+
+#include <nv/target>
 
 #include "test_macros.h" // TEST_NV_DIAG_SUPPRESS
 

@@ -11,8 +11,10 @@ set(
   cpp/test_pick_stream.cu
   cpp/test_pick_stream_green_context.cu
   cpp/user_streams.cu
+  cpp/wait_token.cu
   cuda-samples/3_CUDA_Features/graphConditionalNodes/graphConditionalNodes.cu
   dot/basic.cu
+  dot/escaped_symbols.cu
   dot/graph_print_to_dot.cu
   dot/sections.cu
   dot/sections_2.cu
@@ -21,8 +23,10 @@ set(
   dot/with_events.cu
   error_checks/ctx_mismatch.cu
   error_checks/data_interface_mismatch.cu
+  error_checks/dim4_get_index_bounds.cu
   error_checks/double_finalize.cu
   error_checks/erase_frozen.cu
+  error_checks/graph_task_overlapping_start.cu
   error_checks/misformed_tasks_dbl_end.cu
   error_checks/misformed_tasks_dbl_start.cu
   error_checks/non_managed_data.cu
@@ -49,6 +53,7 @@ set(
   graph/graph_child_move_ownership.cu
   graph/graph_ctx_low_level.cu
   graph/static_graph_ctx.cu
+  graph/throw_in_captured_body.cu
   hashtable/test.cu
   interface/cuda_kernel_chain-add_deps.cu
   interface/cuda_kernel_chain-add_deps_low_level.cu
@@ -71,13 +76,29 @@ set(
   local_stf/stream_ctx_lifetime_btb.cu
   local_stf/stackable_read_only.cu
   local_stf/stackable_threads.cu
+  local_stf/stackable_threads_task.cu
   local_stf/stackable_token.cu
+  local_stf/stackable_while_token.cu
   local_stf/stackable_write_back.cu
   local_stf/stackable_redundant_deps.cu
   local_stf/stackable_tmp.cu
   local_stf/task_dep_copy_move_semantics.cu
   local_stf/threads_multiple_graphs.cu
   places/affinity_gc.cu
+  places/replicated_data_place.cu
+  places/replicated_frozen_import.cu
+  places/cute_block_owners.cu
+  places/cute_parallel_for.cu
+  places/locality_domain_alloc.cu
+  places/locality_domain_enumeration.cu
+  places/locality_domain_exec.cu
+  places/locality_domain_fake.cu
+  places/locality_domain_fake_unfulfillable.cu
+  places/locality_domain_grid.cu
+  places/locality_domain_helper.cu
+  places/locality_domain_localized_disabled.cu
+  places/locality_domain_split_method.cu
+  places/locality_domain_task.cu
   places/managed.cu
   places/managed_from_user.cu
   places/non_current_device.cu
@@ -98,6 +119,7 @@ set(
   reductions/sum_array.cu
   reductions/sum_multiple_places_no_refvalue.cu
   slice/pinning.cu
+  stackable/composite_conditional.cu
   stackable/graph_scope_test.cu
   stencil/stencil-1D.cu
   stress/empty_tasks.cu
@@ -107,7 +129,9 @@ set(
   stress/many_read.cu
   stress/task_bench.cu
   threads/axpy-threads-2.cu
+  threads/threads-allocators.cu
   # threads/axpy-threads.cu
+  utility/exception_policy_c_headers.cu
   utility/timing_with_fences.cu
   utility/source_location_map.cu
 )
@@ -120,6 +144,7 @@ set(
   # algorithm/nested.cu
   allocators/adapter.cu
   allocators/cap_tmp_buffers.cu
+  allocators/ctx_allocate.cu
   cpp/read_const.cu
   cpp/reuse_computation.cu
   cpp/reuse_computation_2.cu
@@ -146,6 +171,7 @@ set(
   # graph/graph_composition.cu
   graph/graph_multiple_launch_resources.cu
   graph/graph_tmp_data.cu
+  graph/host_unpin.cu
   graph/many.cu
   graph/multiple_graph_ctx.cu
   green_context/axpy_gc.cu
@@ -182,6 +208,7 @@ set(
   parallel_for/tiled_loops.cu
   parallel_for/parallel_for_host.cu
   places/cuda_stream_place.cu
+  places/locality_domain_grid_pfor.cu
   places/managed_from_shape.cu
   reductions/reduce_sum.cu
   reductions/successive_reductions_pfor.cu
@@ -193,6 +220,8 @@ set(
   # threads/axpy-threads-pfor.cu   # Currently has a difficult-to-reproduce concurrency problem
   threads/axpy-threads-graph.cu
   threads/axpy-threads-graph-capture.cu
+  threads/threads-graph-launch.cu
+  threads/graph_shared_data_threads.cu
 )
 
 # Examples using CUBLAS, CUSOLVER...
@@ -229,7 +258,8 @@ set(
   cuda/experimental/__stf/utility/handle.cuh
   cuda/experimental/__stf/utility/hash.cuh
   cuda/experimental/__stf/utility/memory.cuh
-  cuda/experimental/__stf/utility/scope_guard.cuh
+  cuda/experimental/__stf/utility/exception_policy.cuh
+  cuda/experimental/__stf/utility/source_location.cuh
   cuda/experimental/__stf/stackable/stackable_ctx.cuh
   cuda/experimental/__stf/utility/unittest.cuh
 )

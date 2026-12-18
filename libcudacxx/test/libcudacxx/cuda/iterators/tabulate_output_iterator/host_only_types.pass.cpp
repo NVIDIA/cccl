@@ -7,14 +7,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-
 // UNSUPPORTED: nvrtc
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
+#include <nv/target>
 
 struct host_functor
 {

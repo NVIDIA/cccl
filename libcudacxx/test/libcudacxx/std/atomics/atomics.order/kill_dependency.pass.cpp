@@ -9,14 +9,15 @@
 // UNSUPPORTED: libcpp-has-no-threads, pre-sm-60
 // UNSUPPORTED: windows && pre-sm-70
 
+// UNSUPPORTED: force-tile
+// error: asm statement is unsupported in tile code
+
 // <cuda/std/atomic>
 
 // template <class T> T kill_dependency(T y);
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

@@ -11,7 +11,7 @@
 // UNSUPPORTED: libcpp-has-no-threads
 // UNSUPPORTED: pre-sm-90
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // UNSUPPORTED: no_execute
@@ -19,6 +19,9 @@
 // <cuda/barrier>
 
 #include <cuda/barrier>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

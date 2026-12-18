@@ -12,7 +12,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #endif // no system header
 
 // Define LIBCUDACXX_COMPILER_DEPRECATION macro:
-#if _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(NVRTC)
+#if _CCCL_COMPILER(MSVC) || _CCCL_CUDA_COMPILER(NVRTC)
 #  define LIBCUDACXX_COMP_DEPR_IMPL(msg) \
     _CCCL_PRAGMA(message(__FILE__ ":" _CCCL_TO_STRING(__LINE__) ": warning: " #msg))
 #else // ^^^ _CCCL_COMPILER(MSVC) ^^^ / vvv !_CCCL_COMPILER(MSVC) vvv

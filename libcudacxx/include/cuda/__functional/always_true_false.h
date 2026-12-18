@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,7 +29,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 struct always_true
 {
   template <typename... _Ts>
-  [[nodiscard]] _CCCL_API constexpr bool operator()(_Ts&&...) const noexcept
+  [[nodiscard]] _CCCL_API constexpr bool _CCCL_STATIC_CALL_OPERATOR(_Ts&&...) noexcept
   {
     return true;
   }
@@ -39,7 +39,7 @@ struct always_true
 struct always_false
 {
   template <typename... _Ts>
-  [[nodiscard]] _CCCL_API constexpr bool operator()(_Ts&&...) const noexcept
+  [[nodiscard]] _CCCL_API constexpr bool _CCCL_STATIC_CALL_OPERATOR(_Ts&&...) noexcept
   {
     return false;
   }

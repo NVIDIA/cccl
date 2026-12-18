@@ -2,10 +2,23 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_scan.cuh>
+#include <cub/util_ptx.cuh>
 
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/functional>
+#include <cuda/std/limits>
+
+#include <algorithm>
 #include <climits>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <cub::BlockScanAlgorithm Algorithm,
           int ItemsPerThread,
@@ -23,7 +36,7 @@ __global__ void block_scan_kernel(T* in, T* out, ActionT action)
 
   T thread_data[ItemsPerThread];
 
-  const int tid           = static_cast<int>(cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ));
+  const int tid           = cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
   const int thread_offset = tid * ItemsPerThread;
 
   for (int item = 0; item < ItemsPerThread; item++)
@@ -52,7 +65,7 @@ __global__ void block_scan_single_kernel(T* in, T* out, ActionT action)
 
   __shared__ storage_t storage;
 
-  const int tid = static_cast<int>(cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ));
+  const int tid = cub::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
 
   T thread_data = in[tid];
 
@@ -72,7 +85,7 @@ template <cub::BlockScanAlgorithm Algorithm,
           class ActionT>
 void block_scan(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT action)
 {
-  dim3 block_dims(BlockDimX, BlockDimY, BlockDimZ);
+  const dim3 block_dims(BlockDimX, BlockDimY, BlockDimZ);
 
   block_scan_kernel<Algorithm, ItemsPerThread, BlockDimX, BlockDimY, BlockDimZ, T, ActionT>
     <<<1, block_dims>>>(thrust::raw_pointer_cast(in.data()), thrust::raw_pointer_cast(out.data()), action);
@@ -84,7 +97,7 @@ void block_scan(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT a
 template <cub::BlockScanAlgorithm Algorithm, int BlockDimX, int BlockDimY, int BlockDimZ, class T, class ActionT>
 void block_scan_single(c2h::device_vector<T>& in, c2h::device_vector<T>& out, ActionT action)
 {
-  dim3 block_dims(BlockDimX, BlockDimY, BlockDimZ);
+  const dim3 block_dims(BlockDimX, BlockDimY, BlockDimZ);
 
   block_scan_single_kernel<Algorithm, BlockDimX, BlockDimY, BlockDimZ, T, ActionT>
     <<<1, block_dims>>>(thrust::raw_pointer_cast(in.data()), thrust::raw_pointer_cast(out.data()), action);
@@ -189,7 +202,8 @@ struct min_init_value_aggregate_op_t
       scan.InclusiveScan(thread_data, thread_data, initial_value, cuda::minimum<>{}, block_aggregate);
     }
 
-    const int tid = cub::RowMajorTid(blockDim.x, blockDim.y, blockDim.z);
+    const int tid =
+      cub::RowMajorTid(static_cast<int>(blockDim.x), static_cast<int>(blockDim.y), static_cast<int>(blockDim.z));
 
     if (tid == m_target_thread_id)
     {
@@ -218,7 +232,8 @@ struct sum_aggregate_op_t
       scan.InclusiveSum(thread_data, thread_data, block_aggregate);
     }
 
-    const int tid = static_cast<int>(cub::RowMajorTid(blockDim.x, blockDim.y, blockDim.z));
+    const int tid =
+      cub::RowMajorTid(static_cast<int>(blockDim.x), static_cast<int>(blockDim.y), static_cast<int>(blockDim.z));
 
     if (tid == m_target_thread_id)
     {
@@ -253,7 +268,8 @@ struct sum_prefix_op_t
   template <int ItemsPerThread, class BlockScanT>
   __device__ void operator()(BlockScanT& scan, T (&thread_data)[ItemsPerThread]) const
   {
-    const int tid = static_cast<int>(cub::RowMajorTid(blockDim.x, blockDim.y, blockDim.z));
+    const int tid =
+      cub::RowMajorTid(static_cast<int>(blockDim.x), static_cast<int>(blockDim.y), static_cast<int>(blockDim.z));
     block_prefix_op_t prefix_op{tid, m_prefix};
 
     if constexpr (Mode == scan_mode::exclusive)
@@ -294,7 +310,8 @@ struct min_prefix_op_t
   template <int ItemsPerThread, class BlockScanT>
   __device__ void operator()(BlockScanT& scan, T (&thread_data)[ItemsPerThread]) const
   {
-    const int tid = static_cast<int>(cub::RowMajorTid(blockDim.x, blockDim.y, blockDim.z));
+    const int tid =
+      cub::RowMajorTid(static_cast<int>(blockDim.x), static_cast<int>(blockDim.y), static_cast<int>(blockDim.z));
     block_prefix_op_t prefix_op{tid, m_prefix};
 
     if constexpr (Mode == scan_mode::exclusive)
@@ -390,8 +407,15 @@ struct params_t
   static constexpr scan_mode mode                    = c2h::get<5, TestType>::value;
 };
 
-C2H_TEST(
-  "Block scan works with sum", "[scan][block]", types, block_dim_x, block_dim_yz, items_per_thread, algorithm, modes)
+CUB_TEST("Block scan works with sum",
+         "[scan][block]",
+         CUB_SMALL,
+         types,
+         block_dim_x,
+         block_dim_yz,
+         items_per_thread,
+         algorithm,
+         modes)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -409,8 +433,9 @@ C2H_TEST(
   REQUIRE_APPROX_EQ(h_out, d_out);
 }
 
-C2H_TEST("Block scan works with sum single",
+CUB_TEST("Block scan works with sum single",
          "[scan][block]",
+         CUB_SMALL,
          types,
          block_dim_x,
          block_dim_yz,
@@ -434,7 +459,7 @@ C2H_TEST("Block scan works with sum single",
   REQUIRE_APPROX_EQ(h_out, d_out);
 }
 
-C2H_TEST("Block scan works with vec types", "[scan][block]", vec_types, algorithm, modes)
+CUB_TEST("Block scan works with vec types", "[scan][block]", CUB_SMALL, vec_types, algorithm, modes)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 256;
@@ -458,7 +483,7 @@ C2H_TEST("Block scan works with vec types", "[scan][block]", vec_types, algorith
   REQUIRE(h_out == d_out);
 }
 
-C2H_TEST("Block scan works with custom types", "[scan][block]", algorithm, modes)
+CUB_TEST("Block scan works with custom types", "[scan][block]", CUB_SMALL, algorithm, modes)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 256;
@@ -482,7 +507,7 @@ C2H_TEST("Block scan works with custom types", "[scan][block]", algorithm, modes
   REQUIRE(h_out == d_out);
 }
 
-C2H_TEST("Block scan returns valid block aggregate", "[scan][block]", algorithm, modes, block_dim_yz)
+CUB_TEST("Block scan returns valid block aggregate", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 64;
@@ -506,13 +531,13 @@ C2H_TEST("Block scan returns valid block aggregate", "[scan][block]", algorithm,
     d_in, d_out, sum_aggregate_op_t<type, mode>{target_thread_id, thrust::raw_pointer_cast(d_block_aggregate.data())});
 
   c2h::host_vector<type> h_out = d_in;
-  type block_aggregate         = host_scan(mode, h_out, std::plus<type>{});
+  const type block_aggregate   = host_scan(mode, h_out, std::plus<type>{});
 
   REQUIRE(h_out == d_out);
   REQUIRE(block_aggregate == d_block_aggregate[0]);
 }
 
-C2H_TEST("Block scan supports prefix op", "[scan][block]", algorithm, modes, block_dim_yz)
+CUB_TEST("Block scan supports prefix op", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 64;
@@ -540,7 +565,7 @@ C2H_TEST("Block scan supports prefix op", "[scan][block]", algorithm, modes, blo
   REQUIRE(h_out == d_out);
 }
 
-C2H_TEST("Block scan supports custom scan op", "[scan][block]", algorithm, modes, block_dim_yz)
+CUB_TEST("Block scan supports custom scan op", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 64;
@@ -578,7 +603,7 @@ C2H_TEST("Block scan supports custom scan op", "[scan][block]", algorithm, modes
   REQUIRE(h_out == d_out);
 }
 
-C2H_TEST("Block custom op scan works with initial value", "[scan][block]", algorithm, modes, block_dim_yz)
+CUB_TEST("Block custom op scan works with initial value", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 64;
@@ -612,8 +637,9 @@ C2H_TEST("Block custom op scan works with initial value", "[scan][block]", algor
   REQUIRE(h_out == d_out);
 }
 
-C2H_TEST("Block custom op scan with initial value returns valid block aggregate",
+CUB_TEST("Block custom op scan with initial value returns valid block aggregate",
          "[scan][block]",
+         CUB_SMALL,
          algorithm,
          modes,
          block_dim_yz)
@@ -646,7 +672,7 @@ C2H_TEST("Block custom op scan with initial value returns valid block aggregate"
       target_thread_id, initial_value, thrust::raw_pointer_cast(d_block_aggregate.data())});
 
   c2h::host_vector<type> h_out = d_in;
-  type h_block_aggregate       = host_scan(
+  const type h_block_aggregate = host_scan(
     mode,
     h_out,
     [](type l, type r) {
@@ -658,7 +684,7 @@ C2H_TEST("Block custom op scan with initial value returns valid block aggregate"
   REQUIRE(h_block_aggregate == d_block_aggregate[0]);
 }
 
-C2H_TEST("Block scan supports prefix op and custom scan op", "[scan][block]", algorithm, modes, block_dim_yz)
+CUB_TEST("Block scan supports prefix op and custom scan op", "[scan][block]", CUB_SMALL, algorithm, modes, block_dim_yz)
 {
   constexpr int items_per_thread              = 3;
   constexpr int block_dim_x                   = 64;

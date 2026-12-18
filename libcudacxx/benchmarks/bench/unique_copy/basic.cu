@@ -11,11 +11,11 @@
 #include <thrust/device_vector.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/transform.h>
-#include <thrust/unique.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream_ref>
+#include <cuda/std/functional>
+
+#include <cstddef>
 
 #include "nvbench_helper.cuh"
 
@@ -29,7 +29,8 @@ static void make_unique_input(thrust::device_vector<T>& in, std::size_t elements
     thrust::counting_iterator<std::size_t>(elements),
     in.begin(),
     [] __device__(std::size_t i) {
-      return static_cast<T>(i / 2);
+      const auto run = i / 2;
+      return static_cast<T>(run);
     });
 }
 

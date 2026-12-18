@@ -9,10 +9,11 @@ CUDA Experimental
 
    Overview <self>
    container
-   memory_resource
    graph
    places
+   random
    stf
+   coop/index
    API reference <api/index>
 
 ``CUDA Experimental`` (``cudax``) provides experimental new features that are still in development and subject to change.
@@ -22,12 +23,12 @@ Specifically, ``cudax`` provides:
    - :ref:`asynchronous host from/to device byte-wise mdspan copy <cudax-copy-bytes>`
    - :ref:`mdspan byte fill <cudax-fill-bytes>`
    - :ref:`uninitialized storage <libcudacxx-containers-uninitialized-async-buffer>`
-   - :ref:`an owning type erased memory resource <libcudacxx-memory-resource-any-async-resource>`
-   - :ref:`stream-ordered memory resources <libcudacxx-memory-resource-async>`
    - :ref:`graph functionality <cudax-graph>`
+   - :ref:`multiply-with-carry random number engines <cudax-random-mwc>`
    - dimensions description functionality
    - :ref:`places <cudax-places>` for managing execution and data affinity across devices
    - :ref:`an implementation of the STF (Sequential Task Flow) programming model <stf>`
+   - :ref:`CCCL Cooperative <cudax-coop>`
 
 Stability Guarantees
 ---------------------
@@ -39,4 +40,4 @@ Availability
 -------------
 
 Due to its experimental nature and the lack of stability guarantees, ``cudax`` is not shipped with the CUDA toolkit but
-is solely available through github.
+is solely available through GitHub.

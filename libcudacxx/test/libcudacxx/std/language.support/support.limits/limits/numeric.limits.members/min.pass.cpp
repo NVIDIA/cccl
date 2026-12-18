@@ -40,9 +40,9 @@ TEST_FUNC void test(T expected)
 
 int main(int, char**)
 {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<wchar_t>(WCHAR_MIN);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   test<bool>(false);
   test<char>(CHAR_MIN);
   test<signed char>(SCHAR_MIN);
@@ -78,6 +78,9 @@ int main(int, char**)
 #if _CCCL_HAS_NVFP8_E4M3()
   test<__nv_fp8_e4m3>(make_fp8_e4m3(0.015625));
 #endif // _CCCL_HAS_NVFP8_E4M3()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test<__nv_fp8_ue5m3>(make_fp8_ue5m3(0x1p-14));
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E5M2()
   test<__nv_fp8_e5m2>(make_fp8_e5m2(0.000061035));
 #endif // _CCCL_HAS_NVFP8_E5M2()

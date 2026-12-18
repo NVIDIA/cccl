@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -43,23 +43,21 @@ __is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last, _Co
     _RandomAccessIterator __cp = __first + __c;
     if (__comp(*__pp, *__cp))
     {
-      __last = __cp;
-      break;
+      return __cp;
     }
     ++__c;
     ++__cp;
     if (__c == __len)
     {
-      break;
+      return __last;
     }
     if (__comp(*__pp, *__cp))
     {
-      __last = __cp;
-      break;
+      return __cp;
     }
     ++__p;
     ++__pp;
-    __c = 2 * __p + 1;
+    __c = (2 * __p) + 1;
   }
   return __last;
 }

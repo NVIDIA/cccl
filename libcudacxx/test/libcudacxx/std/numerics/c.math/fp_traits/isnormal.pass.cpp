@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
+
 // <cmath>
 
 // clang-format off
@@ -20,6 +22,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 // numeric_limits::has_denorm has been deprecated since C++23
@@ -111,6 +114,9 @@ TEST_FUNC constexpr bool test()
 #if _CCCL_HAS_NVFP8_E5M2()
   test_type<__nv_fp8_e5m2>();
 #endif // _CCCL_HAS_NVFP8_E5M2
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_type<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3
 #if _CCCL_HAS_NVFP8_E8M0()
   test_type<__nv_fp8_e8m0>();
 #endif // _CCCL_HAS_NVFP8_E8M0
@@ -123,6 +129,9 @@ TEST_FUNC constexpr bool test()
 #if _CCCL_HAS_NVFP4_E2M1()
   test_type<__nv_fp4_e2m1>();
 #endif // _CCCL_HAS_NVFP4_E2M1
+#if _CCCL_HAS_FLOAT128()
+  test_type<__float128>();
+#endif // _CCCL_HAS_FLOAT128()
 
   test_type<signed char>();
   test_type<unsigned char>();

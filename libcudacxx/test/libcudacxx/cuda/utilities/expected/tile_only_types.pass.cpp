@@ -7,19 +7,25 @@
 //
 //===----------------------------------------------------------------------===//
 
-// REQUIRES: enable-tile
+// REQUIRES: enable-tile || force-tile
 
 // We cannot suppress execution checks in cuda::std::construct_at
-// UNSUPPORTED: clang-14
+// UNSUPPORTED: clang-14 && !c++17
+// UNSUPPORTED: enable-tile && !c++17
+// UNSUPPORTED: force-tile && !c++17
 
 #include <cuda/std/cassert>
 #include <cuda/std/expected>
 #include <cuda/std/initializer_list>
 
+#include <nv/target>
+
 #include "host_device_types.h"
 #include "test_macros.h"
 
-TEST_TILE_FUNC void test()
+#if _CCCL_TILE_COMPILATION()
+
+__tile__ void test()
 {
   using expected = cuda::std::expected<tile_only_type, tile_only_type>;
   { // default construction
@@ -200,8 +206,14 @@ __tile_global__ void test_kernel()
   test();
 }
 
+#endif // _CCCL_TILE_COMPILATION()
+
 int main(int arg, char** argv)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 1>>>();))
+#if _CCCL_TILE_COMPILATION()
+  NV_IF_TARGET(NV_IS_HOST,
+               (test_kernel<<<1, 1>>>(); assert(cudaGetLastError() == cudaSuccess);
+                assert(cudaDeviceSynchronize() == cudaSuccess);))
+#endif // _CCCL_TILE_COMPILATION()
   return 0;
 }

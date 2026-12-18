@@ -10,13 +10,19 @@
 
 #include <cuda/std/random>
 #if _CCCL_HOSTED()
+#  include <ios>
 #  include <sstream>
+#  include <string>
 #endif // _CCCL_HOSTED()
+
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "test_macros.h"
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_ctor()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_ctor()
 {
   Engine e1;
   Engine e2(Engine::default_seed);
@@ -33,7 +39,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_ctor()
 }
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_copy()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_copy()
 {
   Engine e1;
   Engine e2 = e1;
@@ -50,7 +56,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_copy()
 }
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_seed()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_seed()
 {
   Engine e1(23);
   Engine e2;
@@ -69,7 +75,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_seed()
 }
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_operator()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_operator()
 {
   Engine e1;
   static_assert(cuda::std::is_same_v<decltype(e1()), typename Engine::result_type>);
@@ -82,7 +88,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_operator()
 }
 
 template <typename Engine, typename Engine::result_type value_10000>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_discard()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_discard()
 {
   Engine e;
   for (int i = 0; i < 100; ++i)
@@ -104,7 +110,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_discard()
 }
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_equality()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_equality()
 {
   Engine e;
   assert(e == e);
@@ -124,7 +130,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_equality()
 }
 
 template <typename Engine>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_min_max()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_min_max()
 {
   const auto seeds = {0, 29332, 9000};
   for (auto seed : seeds)
@@ -151,23 +157,50 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_min_max()
 
 #if _CCCL_HOSTED()
 template <typename Engine>
+void test_failed_extraction(const std::string& state)
+{
+  const Engine original{89};
+  auto restored = original;
+  std::istringstream input{state};
+  input.flags(std::ios_base::hex);
+  const auto flags = input.flags();
+
+  input >> restored;
+  assert(input.fail());
+  assert(input.flags() == flags);
+  assert(restored == original);
+}
+
+template <typename Engine>
 void test_save_restore()
 {
-  Engine e0;
-  e0.discard(10000);
-  std::stringstream ss;
-  ss << e0;
+  Engine original{42};
+  original.discard(10001);
+  std::stringstream stream;
+  stream << original;
+  assert(!stream.fail());
 
-  e0.discard(10000);
-  Engine e1;
-  ss >> e1;
-  e1.discard(10000);
-  assert(e0() == e1());
+  Engine restored{89};
+  stream >> restored;
+  assert(!stream.fail());
+  assert(restored == original);
+  original.discard(10000);
+  restored.discard(10000);
+  assert(original() == restored());
+
+  // A missing or malformed final word exercises partial reads for multiword engines.
+  const auto state = stream.str();
+  const auto last  = state.find_last_not_of(' ');
+  assert(last != std::string::npos);
+  const auto separator = state.rfind(' ', last);
+  const auto prefix    = separator == std::string::npos ? std::string{} : state.substr(0, separator + 1);
+  test_failed_extraction<Engine>(prefix);
+  test_failed_extraction<Engine>(prefix + "x");
 }
 #endif // _CCCL_HOSTED()
 
 template <typename Engine, typename Engine::result_type value_10000>
-TEST_FUNC TEST_CONSTEXPR_CXX20 bool test_engine()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_engine()
 {
   test_ctor<Engine>();
   test_seed<Engine>();

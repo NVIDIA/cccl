@@ -13,10 +13,17 @@
 
 #include <cuda/std/detail/__config>
 
+#include <nv/target>
+
 // Use the CCCL compiler detection
 #define TEST_COMPILER(...)      _CCCL_COMPILER(__VA_ARGS__)
 #define TEST_CUDA_COMPILER(...) _CCCL_CUDA_COMPILER(__VA_ARGS__)
 #define TEST_CUDA_COMPILATION() _CCCL_CUDA_COMPILATION()
+
+// Lit defines this when the CUDA compiler uses --use_fast_math. Host checks still use ordinary math semantics.
+#ifndef TEST_HAS_CUDA_FAST_MATH
+#  define TEST_HAS_CUDA_FAST_MATH 0
+#endif
 
 // Use the CCCL diagnostic suppression
 #define TEST_DIAG_SUPPRESS_CLANG(...) _CCCL_DIAG_SUPPRESS_CLANG(__VA_ARGS__)
@@ -30,6 +37,7 @@
 #define TEST_DEVICE_FUNC      _CCCL_DEVICE
 #define TEST_TILE_FUNC        _CCCL_TILE
 #define TEST_TILE_DEVICE_FUNC _CCCL_TILE _CCCL_DEVICE
+#define TEST_HOST_DEVICE_FUNC _CCCL_HOST_DEVICE
 
 // Use the CCCL C++ dialect detection
 #define TEST_STD_VER _CCCL_STD_VER
@@ -53,7 +61,7 @@
 // Use the CCCL spaceship detection
 #define TEST_HAS_SPACESHIP() _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 #  define TEST_IS_CONSTANT_EVALUATED() _CCCL_BUILTIN_IS_CONSTANT_EVALUATED()
 #else
 #  define TEST_IS_CONSTANT_EVALUATED() false
@@ -68,7 +76,7 @@
 // Attempt to deduce the GLIBC version
 #if __has_include(<features.h>) || defined(__linux__)
 #  include <features.h>
-#  if defined(__GLIBC_PREREQ)
+#  ifdef __GLIBC_PREREQ
 #    define TEST_HAS_GLIBC
 #    define TEST_GLIBC_PREREQ(major, minor) __GLIBC_PREREQ(major, minor)
 #  endif
@@ -77,12 +85,12 @@
 // Sniff out to see if the underling C library has C11 features
 // Note that at this time (July 2018), MacOS X and iOS do NOT.
 // This is cribbed from __config; but lives here as well because we can't assume libc++
-#if defined(__linux__)
+#ifdef __linux__
 // This block preserves the old behavior used by include/__config:
 // _LIBCUDACXX_GLIBC_PREREQ would be defined to 0 if __GLIBC_PREREQ was not
 // available. The configuration here may be too vague though, as Bionic, uClibc,
 // newlib, etc may all support these features but need to be configured.
-#  if defined(TEST_GLIBC_PREREQ)
+#  ifdef TEST_GLIBC_PREREQ
 #    if TEST_GLIBC_PREREQ(2, 17)
 #      define TEST_HAS_TIMESPEC_GET
 #      define TEST_HAS_C11_FEATURES
@@ -100,37 +108,51 @@
 
 #define TEST_IGNORE_NODISCARD (void)
 
-#if TEST_COMPILER(NVRTC, >=, 13)
+#if TEST_CUDA_COMPILER(NVRTC, >=, 13)
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION TEST_FUNC
 #else
 #  define TEST_NVRTC_VIRTUAL_DEFAULT_DTOR_ANNOTATION
 #endif
 
+// Include <intrin.h> for _ReadWriteBarrier.
 #if TEST_COMPILER(MSVC)
 #  include <intrin.h>
-template <class Tp>
-inline void DoNotOptimize(Tp const& value)
-{
-  [[maybe_unused]] const volatile void* volatile unused = __builtin_addressof(value);
-  _ReadWriteBarrier();
-}
-#else // ^^^ TEST_COMPILER(MSVC) ^^^ / vvv !TEST_COMPILER(MSVC) vvv
-template <class Tp>
-TEST_FUNC inline void DoNotOptimize(Tp const& value)
-{
-  asm volatile("" : : "r,m"(value) : "memory");
-}
+#endif // TEST_COMPILER(MSVC)
 
 template <class Tp>
 TEST_FUNC inline void DoNotOptimize(Tp& value)
 {
-#  if TEST_COMPILER(CLANG)
-  asm volatile("" : "+r,m"(value) : : "memory");
-#  else
-  asm volatile("" : "+m,r"(value) : : "memory");
-#  endif
+  [[maybe_unused]] const volatile void* volatile ptr = &reinterpret_cast<const volatile char&>(value);
+
+#if !_CCCL_TILE_COMPILATION()
+  // Device path.
+  NV_IF_TARGET(NV_IS_DEVICE, ({ asm volatile("" ::"l"(ptr) : "memory"); }))
+#endif // !_CCCL_TILE_COMPILATION()
+
+  // Host path.
+#if TEST_COMPILER(CLANG)
+  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+r,m"(value) : : "memory"); }))
+#elif TEST_COMPILER(MSVC)
+  NV_IF_TARGET(NV_IS_HOST, ({ _ReadWriteBarrier(); }))
+#else
+  // With separate "+m,r" alternatives, GCC can drop the store that initializes value at -O2.
+  NV_IF_TARGET(NV_IS_HOST, ({ asm volatile("" : "+m"(value) : : "memory"); }))
+#endif
 }
-#endif // !TEST_COMPILER(MSVC)
+
+// NVCC 13.5 can diagnose an unreachable atomic path before folding the local-memory check.
+template <class T>
+TEST_HOST_DEVICE_FUNC T* opaque_local_address(T* ptr)
+{
+#if TEST_CUDA_COMPILER(NVCC, ==, 13, 5)
+  // Keep the object where it is and make the address-space check happen at runtime.
+  NV_IF_TARGET(NV_PROVIDES_SM_100, ({
+                 T* volatile slot = ptr;
+                 return slot;
+               }))
+#endif // TEST_CUDA_COMPILER(NVCC, ==, 13, 5)
+  return ptr;
+}
 
 // NVCC can't handle static member variables, so with a little care
 // a function returning a reference will result in the same thing

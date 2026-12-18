@@ -18,9 +18,12 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
+#include <nv/target>
+
+#include <ios>
 #include <sstream>
 
-#include "test_macros.h"
+#include "cuda_fp_types.h"
 
 template <class T>
 void test()
@@ -145,12 +148,12 @@ void test()
 {
   test<float>();
   test<double>();
-#if _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
+#if _LIBCUDACXX_HAS_NVFP16()
   test<__half>();
-#endif // _LIBCUDACXX_HAS_NVFP16() && !_CCCL_TILE_COMPILATION()
-#if _LIBCUDACXX_HAS_NVBF16() && !_CCCL_TILE_COMPILATION()
+#endif // _LIBCUDACXX_HAS_NVFP16()
+#if _LIBCUDACXX_HAS_NVBF16()
   test<__nv_bfloat16>();
-#endif // _LIBCUDACXX_HAS_NVBF16() && !_CCCL_TILE_COMPILATION()
+#endif // _LIBCUDACXX_HAS_NVBF16()
 }
 
 int main(int, char**)

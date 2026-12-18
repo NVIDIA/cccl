@@ -17,6 +17,8 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 #include "user_defined_integral.h"
@@ -29,6 +31,7 @@ struct gen_test
   }
 };
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class Iter, class Size>
 constexpr TEST_FUNC void test()
 {
@@ -46,6 +49,7 @@ constexpr TEST_FUNC void test()
   }
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class Iter>
 constexpr TEST_FUNC void test()
 {
@@ -61,7 +65,8 @@ constexpr TEST_FUNC void test()
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
-constexpr TEST_FUNC bool test()
+_CCCL_EXEC_CHECK_DISABLE
+TEST_FUNC constexpr bool test()
 {
   test<cpp17_input_iterator<int*>>();
   test<forward_iterator<int*>>();
@@ -69,12 +74,12 @@ constexpr TEST_FUNC bool test()
   test<random_access_iterator<int*>>();
   test<int*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
-#if TEST_CUDA_COMPILATION()
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<int*>>();))
-#endif // TEST_CUDA_COMPILATION()
+#endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS
 
   return true;
 }

@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,17 +22,18 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/radix_rank_sort_operations.cuh>
+#include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/thread/thread_reduce.cuh>
-#include <cub/util_device.cuh>
-#include <cub/util_type.cuh>
-#include <cub/warp/warp_reduce.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
+#include <cuda/__cmath/ilog.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__utility/static_for.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
 
@@ -40,6 +41,8 @@ CUB_NAMESPACE_BEGIN
  * Tuning policy types
  ******************************************************************************/
 
+namespace detail
+{
 /**
  * @brief Parameterizable tuning policy type for AgentRadixSortUpsweep
  *
@@ -64,7 +67,7 @@ template <int NominalThreadsPerBlock4B,
           CacheLoadModifier LoadModifier,
           int RadixBits,
           typename ScalingType = detail::RegBoundScaling<NominalThreadsPerBlock4B, NominalItemsPerThread4B, ComputeT>>
-struct AgentRadixSortUpsweepPolicy : ScalingType
+struct agent_radix_sort_upsweep_policy : ScalingType
 {
   /// The number of radix bits, i.e., log2(bins)
   static constexpr int RADIX_BITS = RadixBits;
@@ -72,6 +75,23 @@ struct AgentRadixSortUpsweepPolicy : ScalingType
   /// Cache load modifier for reading keys
   static constexpr CacheLoadModifier LOAD_MODIFIER = LoadModifier;
 };
+} // namespace detail
+
+//! Deprecated [Since 3.5]
+template <int NominalThreadsPerBlock4B,
+          int NominalItemsPerThread4B,
+          typename ComputeT,
+          CacheLoadModifier LoadModifier,
+          int RadixBits,
+          typename ScalingType = detail::RegBoundScaling<NominalThreadsPerBlock4B, NominalItemsPerThread4B, ComputeT>>
+using AgentRadixSortUpsweepPolicy
+  CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceRadixSort") = detail::agent_radix_sort_upsweep_policy<
+    NominalThreadsPerBlock4B,
+    NominalItemsPerThread4B,
+    ComputeT,
+    LoadModifier,
+    RadixBits,
+    ScalingType>;
 
 /******************************************************************************
  * Thread block abstractions
@@ -117,6 +137,11 @@ struct AgentRadixSortUpsweep
   static constexpr int BLOCK_THREADS   = AgentRadixSortUpsweepPolicy::BLOCK_THREADS;
   static constexpr int KEYS_PER_THREAD = AgentRadixSortUpsweepPolicy::ITEMS_PER_THREAD;
 
+  // A thread bins up to KEYS_PER_THREAD keys per tile into its 8-bit digit counters
+  static_assert(1 <= KEYS_PER_THREAD && KEYS_PER_THREAD <= 255,
+                "RadixSortUpsweepPolicy / SegmentedRadixSortPolicy / SegmentedSortRadixSortPolicy: items_per_thread "
+                "must be between 1 and 255, since digit counts are accumulated in 8-bit counters");
+
   static constexpr int RADIX_DIGITS = 1 << RADIX_BITS;
 
   static constexpr int LOG_WARP_THREADS = log2_warp_threads;
@@ -126,26 +151,37 @@ struct AgentRadixSortUpsweep
   static constexpr int TILE_ITEMS = BLOCK_THREADS * KEYS_PER_THREAD;
 
   static constexpr int BYTES_PER_COUNTER    = sizeof(DigitCounter);
-  static constexpr int OG_BYTES_PER_COUNTER = Log2<BYTES_PER_COUNTER>::VALUE;
+  static constexpr int OG_BYTES_PER_COUNTER = ::cuda::ilog2(BYTES_PER_COUNTER);
 
   static constexpr int PACKING_RATIO     = sizeof(PackedCounter) / sizeof(DigitCounter);
-  static constexpr int LOG_PACKING_RATIO = Log2<PACKING_RATIO>::VALUE;
+  static constexpr int LOG_PACKING_RATIO = ::cuda::ilog2(PACKING_RATIO);
 
-  static constexpr int LOG_COUNTER_LANES = ::cuda::std::max(0, int(RADIX_BITS) - int(LOG_PACKING_RATIO));
+  static constexpr int LOG_COUNTER_LANES = (::cuda::std::max) (0, int(RADIX_BITS) - int(LOG_PACKING_RATIO));
   static constexpr int COUNTER_LANES     = 1 << LOG_COUNTER_LANES;
+
+  // ExtractCounts() writes PACKING_RATIO digit counts per counter lane into block_counters[][RADIX_DIGITS]
+  static_assert(RADIX_BITS >= LOG_PACKING_RATIO,
+                "RadixSortUpsweepPolicy / SegmentedRadixSortPolicy / SegmentedSortRadixSortPolicy: radix_bits must "
+                "be at least 2");
+
+  // UnpackDigitCounts() and ExtractCounts() aggregate the per-thread counters in strides of full warps
+  static_assert(BLOCK_THREADS % WARP_THREADS == 0,
+                "RadixSortUpsweepPolicy / SegmentedRadixSortPolicy / SegmentedSortRadixSortPolicy: threads_per_block "
+                "must be a multiple of the warp size (32)");
 
   // To prevent counter overflow, we must periodically unpack and aggregate the
   // digit counters back into registers.  Each counter lane is assigned to a
   // warp for aggregation.
 
-  static constexpr int LANES_PER_WARP = ::cuda::std::max(1, (COUNTER_LANES + WARPS - 1) / WARPS);
+  static constexpr int LANES_PER_WARP = (::cuda::std::max) (1, (COUNTER_LANES + WARPS - 1) / WARPS);
 
   // Unroll tiles in batches without risk of counter overflow
-  static constexpr int UNROLL_COUNT      = ::cuda::std::min(64, 255 / KEYS_PER_THREAD);
+  static constexpr int UNROLL_COUNT = (::cuda::std::min) (64, 255 / KEYS_PER_THREAD);
+  static_assert(UNROLL_COUNT > 0);
   static constexpr int UNROLLED_ELEMENTS = UNROLL_COUNT * TILE_ITEMS;
 
   // Input iterator wrapper type (for applying cache modifier)s
-  using KeysItr = CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
+  using KeysItr = detail::CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
 
   // Digit extractor type
   using fundamental_digit_extractor_t = BFEDigitExtractor<KeyT>;
@@ -162,8 +198,7 @@ struct AgentRadixSortUpsweep
   };
 
   /// Alias wrapper allowing storage to be unioned
-  struct TempStorage : Uninitialized<_TempStorage>
-  {};
+  using TempStorage = Uninitialized<_TempStorage>;
 
   //---------------------------------------------------------------------
   // Thread fields (aggregate state bundle)
@@ -186,7 +221,7 @@ struct AgentRadixSortUpsweep
   //---------------------------------------------------------------------
   // Utility methods
   //---------------------------------------------------------------------
-  _CCCL_DEVICE _CCCL_FORCEINLINE digit_extractor_t digit_extractor()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE digit_extractor_t digit_extractor()
   {
     return traits::template digit_extractor<fundamental_digit_extractor_t>(current_bit, num_bits, decomposer);
   }
@@ -194,19 +229,21 @@ struct AgentRadixSortUpsweep
   /**
    * Decode a key and increment corresponding smem digit counter
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Bucket(bit_ordered_type key)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Bucket(bit_ordered_type key)
   {
     // Perform transform op
+    // `Digit()` takes a mutable reference for the decomposer overload.
+    // NOLINTNEXTLINE(misc-const-correctness)
     bit_ordered_type converted_key = bit_ordered_conversion::to_bit_ordered(decomposer, key);
 
     // Extract current digit bits
-    uint32_t digit = digit_extractor().Digit(converted_key);
+    const uint32_t digit = digit_extractor().Digit(converted_key);
 
     // Get sub-counter offset
-    uint32_t sub_counter = digit & (PACKING_RATIO - 1);
+    const uint32_t sub_counter = digit & (PACKING_RATIO - 1);
 
     // Get row offset
-    uint32_t row_offset = digit >> LOG_PACKING_RATIO;
+    const uint32_t row_offset = digit >> LOG_PACKING_RATIO;
     _CCCL_ASSERT(row_offset < COUNTER_LANES, "");
 
     // Increment counter
@@ -216,7 +253,7 @@ struct AgentRadixSortUpsweep
   /**
    * Reset composite counters
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ResetDigitCounters()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ResetDigitCounters()
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int LANE = 0; LANE < COUNTER_LANES; LANE++)
@@ -228,7 +265,7 @@ struct AgentRadixSortUpsweep
   /**
    * Reset the unpacked counters in each thread
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ResetUnpackedCounters()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ResetUnpackedCounters()
   {
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int LANE = 0; LANE < LANES_PER_WARP; LANE++)
@@ -245,10 +282,10 @@ struct AgentRadixSortUpsweep
    * Extracts and aggregates the digit counters for each counter lane
    * owned by this warp
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void UnpackDigitCounts()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void UnpackDigitCounts()
   {
-    unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
-    unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
+    const unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int LANE = 0; LANE < LANES_PER_WARP; LANE++)
@@ -273,18 +310,18 @@ struct AgentRadixSortUpsweep
   /**
    * Processes a single, full tile
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ProcessFullTile(OffsetT block_offset)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessFullTile(OffsetT block_offset)
   {
     // Tile of keys
     bit_ordered_type keys[KEYS_PER_THREAD];
 
-    LoadDirectStriped<BLOCK_THREADS>(threadIdx.x, d_keys_in + block_offset, keys);
+    _CUB::LoadDirectStriped<BLOCK_THREADS>(threadIdx.x, d_keys_in + block_offset, keys);
 
     // Prevent hoisting
     __syncthreads();
 
     // Bucket tile of keys
-    cuda::static_for<KEYS_PER_THREAD>([&](auto ic) {
+    ::cuda::static_for<KEYS_PER_THREAD>([&](int ic) {
       Bucket(keys[ic]);
     });
   }
@@ -292,13 +329,13 @@ struct AgentRadixSortUpsweep
   /**
    * Processes a single load (may have some threads masked off)
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ProcessPartialTile(OffsetT block_offset, const OffsetT& block_end)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessPartialTile(OffsetT block_offset, const OffsetT& block_end)
   {
     // Process partial tile if necessary using single loads
     for (OffsetT offset = threadIdx.x; offset < block_end - block_offset; offset += BLOCK_THREADS)
     {
       // Load and bucket key
-      bit_ordered_type key = d_keys_in[block_offset + offset];
+      const bit_ordered_type key = d_keys_in[block_offset + offset];
       Bucket(key);
     }
   }
@@ -310,7 +347,7 @@ struct AgentRadixSortUpsweep
   /**
    * Constructor
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE AgentRadixSortUpsweep(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE AgentRadixSortUpsweep(
     TempStorage& temp_storage, const KeyT* d_keys_in, int current_bit, int num_bits, DecomposerT decomposer = {})
       : temp_storage(temp_storage.Alias())
       , d_keys_in(reinterpret_cast<const bit_ordered_type*>(d_keys_in))
@@ -322,7 +359,7 @@ struct AgentRadixSortUpsweep
   /**
    * Compute radix digit histograms from a segment of input tiles.
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ProcessRegion(OffsetT block_offset, const OffsetT& block_end)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ProcessRegion(OffsetT block_offset, const OffsetT& block_end)
   {
     // Reset digit counters in smem and unpacked counters in registers
     ResetDigitCounters();
@@ -367,25 +404,25 @@ struct AgentRadixSortUpsweep
   /**
    * Extract counts (saving them to the external array)
    */
-  template <bool IS_DESCENDING>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExtractCounts(OffsetT* counters, int bin_stride = 1, int bin_offset = 0)
+  template <bool IsDescending>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExtractCounts(OffsetT* counters, int bin_stride = 1, int bin_offset = 0)
   {
-    unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
-    unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
+    const unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
 
     // Place unpacked digit counters in shared memory
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int LANE = 0; LANE < LANES_PER_WARP; LANE++)
     {
-      int counter_lane = (LANE * WARPS) + warp_id;
+      const int counter_lane = (LANE * WARPS) + warp_id;
       if (counter_lane < COUNTER_LANES)
       {
-        int digit_row = counter_lane << LOG_PACKING_RATIO;
+        const int digit_row = counter_lane << LOG_PACKING_RATIO;
 
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int UNPACKED_COUNTER = 0; UNPACKED_COUNTER < PACKING_RATIO; UNPACKED_COUNTER++)
         {
-          int bin_idx = digit_row + UNPACKED_COUNTER;
+          const int bin_idx = digit_row + UNPACKED_COUNTER;
 
           temp_storage.block_counters[warp_tid][bin_idx] = local_counts[LANE][UNPACKED_COUNTER];
         }
@@ -401,7 +438,7 @@ struct AgentRadixSortUpsweep
     for (int BIN_BASE = RADIX_DIGITS % BLOCK_THREADS; (BIN_BASE + BLOCK_THREADS) <= RADIX_DIGITS;
          BIN_BASE += BLOCK_THREADS)
     {
-      int bin_idx       = BIN_BASE + threadIdx.x;
+      int bin_idx       = static_cast<int>(BIN_BASE + threadIdx.x);
       OffsetT bin_count = 0;
 
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -410,7 +447,7 @@ struct AgentRadixSortUpsweep
         bin_count += temp_storage.block_counters[i][bin_idx];
       }
 
-      if (IS_DESCENDING)
+      if (IsDescending)
       {
         bin_idx = RADIX_DIGITS - bin_idx - 1;
       }
@@ -421,7 +458,7 @@ struct AgentRadixSortUpsweep
     // Remainder
     if ((RADIX_DIGITS % BLOCK_THREADS != 0) && (threadIdx.x < RADIX_DIGITS))
     {
-      int bin_idx       = threadIdx.x;
+      int bin_idx       = static_cast<int>(threadIdx.x);
       OffsetT bin_count = 0;
 
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -430,7 +467,7 @@ struct AgentRadixSortUpsweep
         bin_count += temp_storage.block_counters[i][bin_idx];
       }
 
-      if (IS_DESCENDING)
+      if (IsDescending)
       {
         bin_idx = RADIX_DIGITS - bin_idx - 1;
       }
@@ -444,28 +481,28 @@ struct AgentRadixSortUpsweep
    *
    * @param[out] bin_count
    *   The exclusive prefix sum for the digits
-   *   [(threadIdx.x * BINS_TRACKED_PER_THREAD) ... (threadIdx.x * BINS_TRACKED_PER_THREAD) + BINS_TRACKED_PER_THREAD -
+   *   [(threadIdx.x * BinsTrackedPerThread) ... (threadIdx.x * BinsTrackedPerThread) + BinsTrackedPerThread -
    * 1]
    */
-  template <int BINS_TRACKED_PER_THREAD>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExtractCounts(OffsetT (&bin_count)[BINS_TRACKED_PER_THREAD])
+  template <int BinsTrackedPerThread>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExtractCounts(OffsetT (&bin_count)[BinsTrackedPerThread])
   {
-    unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
-    unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
+    const unsigned int warp_id  = threadIdx.x >> LOG_WARP_THREADS;
+    const unsigned int warp_tid = ::cuda::ptx::get_sreg_laneid();
 
     // Place unpacked digit counters in shared memory
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int LANE = 0; LANE < LANES_PER_WARP; LANE++)
     {
-      int counter_lane = (LANE * WARPS) + warp_id;
+      const int counter_lane = (LANE * WARPS) + warp_id;
       if (counter_lane < COUNTER_LANES)
       {
-        int digit_row = counter_lane << LOG_PACKING_RATIO;
+        const int digit_row = counter_lane << LOG_PACKING_RATIO;
 
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int UNPACKED_COUNTER = 0; UNPACKED_COUNTER < PACKING_RATIO; UNPACKED_COUNTER++)
         {
-          int bin_idx = digit_row + UNPACKED_COUNTER;
+          const int bin_idx = digit_row + UNPACKED_COUNTER;
 
           temp_storage.block_counters[warp_tid][bin_idx] = local_counts[LANE][UNPACKED_COUNTER];
         }
@@ -476,9 +513,9 @@ struct AgentRadixSortUpsweep
 
     // Rake-reduce bin_count reductions
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int track = 0; track < BINS_TRACKED_PER_THREAD; ++track)
+    for (int track = 0; track < BinsTrackedPerThread; ++track)
     {
-      int bin_idx = (threadIdx.x * BINS_TRACKED_PER_THREAD) + track;
+      const int bin_idx = (threadIdx.x * BinsTrackedPerThread) + track;
 
       if ((BLOCK_THREADS == RADIX_DIGITS) || (bin_idx < RADIX_DIGITS))
       {

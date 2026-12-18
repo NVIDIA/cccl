@@ -8,10 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.alg], algorithms
 //
@@ -22,15 +22,15 @@
 // Covers the basic_mask overload with scalar arguments:
 // select(mask, scalar, scalar) -> vec.
 
-#include <cuda/std/__simd_>
 #include <cuda/std/cassert>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
 #include "test_macros.h"
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_type()
+TEST_HOST_DEVICE_FUNC constexpr void test_type()
 {
   using ResultVec = simd::basic_vec<T, simd::fixed_size<N>>;
   using Mask      = typename ResultVec::mask_type;

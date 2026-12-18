@@ -4,7 +4,6 @@ project(nvbench_helper LANGUAGES CXX CUDA)
 
 include(CMakeDependentOption)
 
-cccl_get_catch2()
 cccl_get_cub()
 cccl_get_cudatoolkit()
 cccl_get_libcudacxx()
@@ -36,6 +35,13 @@ if (CUDAToolkit_VERSION VERSION_LESS "12.5.0")
   target_compile_options(cccl.nvbench_helper PUBLIC -diag-suppress 20011)
 endif()
 
+if (CCCL_ENABLE_TILE)
+  target_compile_options(
+    cccl.nvbench_helper
+    PUBLIC "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--enable-tile>"
+  )
+endif()
+
 # Don't enable tests when pulled in as an internal dependency.
 # Require CCCL_ENABLE_NVBENCH_HELPER to be explicitly enabled.
 cmake_dependent_option(
@@ -48,13 +54,18 @@ cmake_dependent_option(
 mark_as_advanced(nvbench_helper_ENABLE_TESTING)
 
 if (nvbench_helper_ENABLE_TESTING)
-  cccl_get_boost()
+  cccl_get_catch2()
+  cccl_get_boost_math()
 
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cuda DEVICE CUDA)
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cpp DEVICE CPP)
 
   function(add_nvbench_helper_test device_system)
     set(nvbench_helper_test_target nvbench_helper.test.${device_system})
+    set(extra_sources)
+    if (device_system STREQUAL "cuda")
+      list(APPEND extra_sources test/device_side_benchmark.cu)
+    endif()
     cccl_add_executable(
       ${nvbench_helper_test_target}
       ADD_CTEST
@@ -65,6 +76,7 @@ if (nvbench_helper_ENABLE_TESTING)
         test/gen_entropy.cu
         test/gen_uniform_distribution.cu
         test/gen_power_law_distribution.cu
+        ${extra_sources}
     )
     target_link_libraries(
       ${nvbench_helper_test_target}

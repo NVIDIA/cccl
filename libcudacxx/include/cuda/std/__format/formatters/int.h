@@ -3,16 +3,16 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef _CUDA_STD__FORMAT_FORMATERS_INT_H
-#define _CUDA_STD__FORMAT_FORMATERS_INT_H
+#ifndef _CUDA_STD___FORMAT_FORMATERS_INT_H
+#define _CUDA_STD___FORMAT_FORMATERS_INT_H
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -73,13 +73,12 @@ struct __fmt_formatter_int
     }
 
     using _Type =
-      __make_nbit_int_t<::cuda::std::max(sizeof(_Tp) * CHAR_BIT, sizeof(int32_t) * CHAR_BIT), is_signed_v<_Tp>>;
+      __make_nbit_int_t<(::cuda::std::max) (sizeof(_Tp) * CHAR_BIT, sizeof(int32_t) * CHAR_BIT), is_signed_v<_Tp>>;
 
     // Reduce the number of instantiation of the integer formatter
-    return ::cuda::std::__fmt_format_int(static_cast<_Type>(__value), __ctx, __specs);
+    return ::cuda::std::__fmt_format_int(static_cast<_Type>(__value), __ctx.out(), __specs);
   }
 
-private:
   __fmt_spec_parser<_CharT> __parser_; //!< The parser for format specifications.
 };
 

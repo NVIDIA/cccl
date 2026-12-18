@@ -1,6 +1,13 @@
 # This unit just checks that nv/target can be used with the specified dialects.
 
-set(nvtarget_dialects 11 14 17 20)
+set(
+  nvtarget_dialects
+  11
+  14
+  17
+  20
+  23
+)
 
 # cudafe++ 12.9 has problem compiling some parts of <type_traits> when using libstdc++ 14, so let's just filter out
 # dialect version 11.
@@ -15,14 +22,11 @@ if (
   list(FILTER nvtarget_dialects EXCLUDE REGEX "^11$")
 endif()
 
-set_directory_properties(
-  PROPERTIES INCLUDE_DIRECTORIES "${libcudacxx_SOURCE_DIR}/include"
-)
-
 foreach (dialect ${nvtarget_dialects})
   if ("cxx_std_${dialect}" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
     set(target_name "libcudacxx.test.nvtarget.dialect.cpp${dialect}")
     add_library(${target_name} OBJECT nvtargettest.cpp)
+    target_link_libraries(${target_name} PRIVATE libcudacxx.compiler_interface)
     # This is required to override CMAKE_CXX_STANDARD - target_compile_features is insufficient.
     set_target_properties(
       ${target_name}
@@ -37,6 +41,7 @@ foreach (dialect ${nvtarget_dialects})
   )
     set(target_name "libcudacxx.test.nvtarget.dialect.cuda${dialect}")
     add_library(${target_name} OBJECT nvtargettest.cu)
+    target_link_libraries(${target_name} PRIVATE libcudacxx.compiler_interface)
     # This is required to override CMAKE_CXX_STANDARD - target_compile_features is insufficient.
     set_target_properties(
       ${target_name}

@@ -12,20 +12,17 @@
 // void shift_left(const Policy& policy, InputIterator first, InputIterator last, iter_difference_t<InputIterator> n);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 inline constexpr int size = 1000;
@@ -47,7 +44,8 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
   }
 
   { // Shift larger than size does nothing
-    auto res = cuda::std::shift_left(policy, input.begin(), input.end(), size + 1);
+    auto res =
+      cuda::std::shift_left(policy, input.begin(), input.end(), size + 1); // NOLINT(bugprone-misplaced-widening-cast)
     CHECK(cuda::std::equal(policy, input.begin(), input.end(), expected_none));
     CHECK(res == input.begin());
   }
@@ -72,7 +70,7 @@ void test_shift_left(const Policy& policy, c2h::device_vector<T>& input)
     CHECK(res == random_access_iterator{raw_pointer + size - num_shifted_small});
   }
 
-  const int num_shifted_large = size / 2 + 10;
+  const int num_shifted_large = (size / 2) + 10;
   const auto expected_large   = cuda::transform_iterator{cuda::counting_iterator{num_shifted_large}, cast_to<T>{}};
   thrust::sequence(input.begin(), input.end(), 0);
   { // Large shift
@@ -106,7 +104,7 @@ C2H_TEST("cuda::std::shift_left", "[parallel algorithm]", all_types)
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
 
     test_shift_left(policy, input);
@@ -122,7 +120,7 @@ C2H_TEST("cuda::std::shift_left", "[parallel algorithm]", all_types)
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::mr::get_memory_resource, device_resource).with(cuda::get_stream, stream);

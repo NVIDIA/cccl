@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: bit field read/write is unsupported in tile code
 
 // <cuda/std/format>
@@ -26,12 +26,14 @@
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/memory>
+#include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class CharT, class ArgT>
-TEST_FUNC void test_char_formatter(
+TEST_HOST_DEVICE_FUNC void test_char_formatter(
   cuda::std::basic_string_view<CharT> fmt,
   ArgT value,
   cuda::std::size_t offset,
@@ -63,7 +65,7 @@ TEST_FUNC void test_char_formatter(
 }
 
 template <class CharT, class ArgT>
-TEST_FUNC void test_termination_condition(
+TEST_HOST_DEVICE_FUNC void test_termination_condition(
   cuda::std::basic_string_view<CharT> fmt, ArgT value, cuda::std::basic_string_view<CharT> expected)
 {
   // The format-spec is valid if completely consumed or terminates at a '}'.
@@ -78,7 +80,7 @@ TEST_FUNC void test_termination_condition(
 }
 
 template <class CharT, class ArgT>
-TEST_FUNC void test_type()
+TEST_HOST_DEVICE_FUNC void test_type()
 {
   test_termination_condition<CharT>(TEST_STRLIT(CharT, "}"), TEST_CHARLIT(ArgT, 'a'), TEST_STRLIT(CharT, "a"));
   test_termination_condition<CharT>(TEST_STRLIT(CharT, "}"), TEST_CHARLIT(ArgT, 'z'), TEST_STRLIT(CharT, "z"));
@@ -88,7 +90,7 @@ TEST_FUNC void test_type()
   test_termination_condition<CharT>(TEST_STRLIT(CharT, "}"), TEST_CHARLIT(ArgT, '9'), TEST_STRLIT(CharT, "9"));
 }
 
-TEST_FUNC bool test()
+TEST_HOST_DEVICE_FUNC bool test()
 {
   test_type<char, char>();
 #if _CCCL_HAS_WCHAR_T()

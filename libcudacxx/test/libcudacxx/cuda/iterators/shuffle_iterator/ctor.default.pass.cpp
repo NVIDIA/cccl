@@ -8,15 +8,18 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function in tile is not allowed
+
 // iterator() requires default_initializable<W> = default;
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
-#include "types.h"
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   {
     [[maybe_unused]] cuda::shuffle_iterator iter;

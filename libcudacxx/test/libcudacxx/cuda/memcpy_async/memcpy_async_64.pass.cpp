@@ -8,8 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
 // error: accessing gridDim/blockDim/blockIdx/threadIdx/warpSize is unsupported in tile code
 
 // UNSUPPORTED: pre-sm-70
@@ -21,6 +20,8 @@
 // XFAIL: clang-17 && !nvcc
 // XFAIL: clang-18 && !nvcc
 // XFAIL: clang-19 && !nvcc
+
+#include <cuda/std/cstdint>
 
 #include "memcpy_async.h"
 

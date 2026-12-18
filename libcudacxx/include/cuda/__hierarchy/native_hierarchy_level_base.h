@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,18 +25,20 @@
 
 #  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__hierarchy/hierarchy_level_base.h>
-#  include <cuda/__hierarchy/hierarchy_query_result.h>
 #  include <cuda/__hierarchy/queries/count.h>
 #  include <cuda/__hierarchy/queries/extents.h>
 #  include <cuda/__hierarchy/queries/index.h>
 #  include <cuda/__hierarchy/queries/rank.h>
-#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/std/__concepts/concept_macros.h>
-#  include <cuda/std/__cstddef/types.h>
-#  include <cuda/std/__mdspan/extents.h>
-#  include <cuda/std/__type_traits/is_integer.h>
 
 #  include <cuda/std/__cccl/prologue.h>
+
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#  ifdef empty_bases
+#    pragma push_macro("empty_bases")
+#    undef empty_bases
+#    define _LIBCUDACXX_POP_MACRO_empty_bases
+#  endif // defined(empty_bases)
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
@@ -52,7 +54,7 @@ _CCCL_DIAG_SUPPRESS_NVHPC(nodiscard_doesnt_apply)
 template <class _Level>
 struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_level_base<_Level>
 {
-  using __base_type = hierarchy_level_base<_Level>;
+  using __base_type _CCCL_NODEBUG = hierarchy_level_base<_Level>;
   using __base_type::count;
   using __base_type::count_as;
   using __base_type::dims;
@@ -68,10 +70,9 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
   using __base_type::rank;
   using __base_type::rank_as;
 
-#    if defined(_CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX)
-  using __base_type::is_part_of;
+#    ifdef _CCCL_ENABLE_GROUPS
   using __base_type::is_root_rank;
-#    endif // _CUDAX_ENABLE_GROUP_FEATURES_IN_LIBCUDACXX
+#    endif // _CCCL_ENABLE_GROUPS
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
@@ -94,16 +95,18 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
     return _Level::template extents_as<typename __base_type::template __default_md_query_type<_InLevel>>(__level);
   }
 
+  // Pass native level tags by value for count and rank queries so Clang CUDA in C++17
+  // also considers the inherited overloads that take a group by const reference.
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr auto static_count(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr auto static_count(_InLevel) noexcept
   {
-    return __base_type::__static_count_impl(__level);
+    return ::cuda::__static_count_query_native<_Level, _InLevel>();
   }
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto count(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto count(_InLevel __level) noexcept
   {
     return _Level::template count_as<typename __base_type::template __default_1d_query_type<_InLevel>>(__level);
   }
@@ -117,7 +120,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto rank(const _InLevel& __level) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto rank(_InLevel __level) noexcept
   {
     return _Level::template rank_as<typename __base_type::template __default_1d_query_type<_InLevel>>(__level);
   }
@@ -138,7 +141,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _Tp, class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static auto count_as(const _InLevel&) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static auto count_as(_InLevel) noexcept
   {
     return __count_query_native<_Level, _InLevel>::template __call<_Tp>();
   }
@@ -152,7 +155,7 @@ struct _CCCL_DECLSPEC_EMPTY_BASES __native_hierarchy_level_base : hierarchy_leve
 
   _CCCL_TEMPLATE(class _Tp, class _InLevel)
   _CCCL_REQUIRES(__is_native_hierarchy_level_v<_InLevel>)
-  [[nodiscard]] _CCCL_DEVICE_API static _Tp rank_as(const _InLevel&) noexcept
+  [[nodiscard]] _CCCL_DEVICE_API static _Tp rank_as(_InLevel) noexcept
   {
     return __rank_query_native<_Level, _InLevel>::template __call<_Tp>();
   }
@@ -167,6 +170,11 @@ struct __native_hierarchy_level_base<grid_level> : hierarchy_level_base<grid_lev
 {};
 
 _CCCL_END_NAMESPACE_CUDA
+
+#  ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#    pragma pop_macro("empty_bases")
+#    undef _LIBCUDACXX_POP_MACRO_empty_bases
+#  endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #  include <cuda/std/__cccl/epilogue.h>
 

@@ -15,6 +15,8 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 using cuda::std::optional;
@@ -77,7 +79,7 @@ TEST_FUNC constexpr bool test()
 
     optional<X&> optref;
     unused(optref);
-    static_assert(noexcept(optref.value()));
+    static_assert(!noexcept(optref.value()));
     static_assert(cuda::std::is_same_v<decltype(optref.value()), X&>);
   }
 

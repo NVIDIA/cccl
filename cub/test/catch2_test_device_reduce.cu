@@ -2,21 +2,34 @@
 // SPDX-License-Identifier: BSD-3
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/it_traits.cuh> // IWYU pragma: keep
+#include <cub/detail/key_value_pair.cuh> // IWYU pragma: keep
 #include <cub/device/device_reduce.cuh>
+#include <cub/device/dispatch/kernels/kernel_reduce.cuh> // IWYU pragma: keep
 
-#include <thrust/sequence.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
 
-#include <cuda/__cmath/uabs.h>
-#include <cuda/std/__algorithm/max_element.h>
-#include <cuda/std/__algorithm/min_element.h>
+#include <cuda/cmath>
+#include <cuda/std/algorithm>
+#include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/utility>
 
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_numeric_helpers.cuh"
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Sum, device_sum);
@@ -93,7 +106,107 @@ struct abs_less_t
   }
 };
 
-C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", full_type_list)
+CUB_TEST("Device reduce handles vectorized 16-bit input", "[reduce][device]", CUB_SMALL)
+{
+  using input_t  = std::int16_t;
+  using output_t = std::int32_t;
+
+  constexpr int num_items = 8192;
+  c2h::device_vector<input_t> input(num_items, input_t{1});
+  c2h::device_vector<output_t> output(1, thrust::no_init);
+
+  device_sum(thrust::raw_pointer_cast(input.data()), thrust::raw_pointer_cast(output.data()), num_items);
+
+  REQUIRE(output[0] == num_items);
+}
+
+CUB_TEST("Device ArgMin and ArgMax compare input values before conversion", "[reduce][device]", CUB_SMALL)
+{
+  using input_t  = float;
+  using output_t = int;
+  using index_t  = cuda::std::int64_t;
+
+  SECTION("ArgMin")
+  {
+    c2h::device_vector<input_t> input{1.9f, 1.2f};
+    c2h::device_vector<output_t> output(1, thrust::no_init);
+    c2h::device_vector<index_t> index(1, thrust::no_init);
+
+    device_arg_min(input.data(), output.data(), index.data(), static_cast<int>(input.size()));
+
+    REQUIRE(output[0] == 1);
+    REQUIRE(index[0] == 1);
+  }
+
+  SECTION("ArgMax")
+  {
+    c2h::device_vector<input_t> input{1.2f, 1.9f};
+    c2h::device_vector<output_t> output(1, thrust::no_init);
+    c2h::device_vector<index_t> index(1, thrust::no_init);
+
+    device_arg_max(input.data(), output.data(), index.data(), static_cast<int>(input.size()));
+
+    REQUIRE(output[0] == 1);
+    REQUIRE(index[0] == 1);
+  }
+}
+
+CUB_TEST("Device ArgMin and ArgMax handle empty input", "[reduce][device]", CUB_SMALL)
+{
+  using input_t  = int;
+  using index_t  = cuda::std::int64_t;
+  using limits_t = cuda::std::numeric_limits<input_t>;
+
+  constexpr input_t sentinel_value = 42;
+  constexpr index_t sentinel_index = 42;
+
+  c2h::device_vector<input_t> input(1, input_t{7});
+  c2h::device_vector<input_t> output(1, sentinel_value);
+  c2h::device_vector<index_t> index(1, sentinel_index);
+
+  SECTION("ArgMin")
+  {
+    device_arg_min(input.data(), output.data(), index.data(), 0);
+
+    REQUIRE(output[0] == limits_t::max());
+    REQUIRE(index[0] == 1);
+  }
+
+  SECTION("ArgMin with custom comparison operator")
+  {
+    // abs_less_t only accepts integers, not thrust::device_reference, so pass raw pointers
+    device_arg_min(thrust::raw_pointer_cast(input.data()),
+                   thrust::raw_pointer_cast(output.data()),
+                   thrust::raw_pointer_cast(index.data()),
+                   0,
+                   abs_less_t{});
+
+    REQUIRE(output[0] == input_t{});
+    REQUIRE(index[0] == 1);
+  }
+
+  SECTION("ArgMax")
+  {
+    device_arg_max(input.data(), output.data(), index.data(), 0);
+
+    REQUIRE(output[0] == limits_t::lowest());
+    REQUIRE(index[0] == 1);
+  }
+
+  SECTION("ArgMax with custom comparison operator")
+  {
+    device_arg_max(thrust::raw_pointer_cast(input.data()),
+                   thrust::raw_pointer_cast(output.data()),
+                   thrust::raw_pointer_cast(index.data()),
+                   0,
+                   abs_less_t{});
+
+    REQUIRE(output[0] == input_t{});
+    REQUIRE(index[0] == 1);
+  }
+}
+
+CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", CUB_SMALL, full_type_list)
 {
   using params   = params_t<TestType>;
   using item_t   = typename params::item_t;
@@ -141,7 +254,7 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
 
     // Prepare verification data
     using accum_t = cuda::std::__accumulator_t<op_t, item_t, output_t>;
-    output_t expected_result =
+    const output_t expected_result =
       static_cast<output_t>(compute_single_problem_reference(in_items, reduction_op, accum_t{}));
 
     // Run test
@@ -164,7 +277,8 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     using accum_t = cuda::std::__accumulator_t<op_t, item_t, output_t>;
 
     // Prepare verification data
-    output_t expected_result = static_cast<output_t>(compute_single_problem_reference(in_items, op_t{}, accum_t{}));
+    const output_t expected_result =
+      static_cast<output_t>(compute_single_problem_reference(in_items, op_t{}, accum_t{}));
 
     // Run test
     c2h::device_vector<output_t> out_result(num_segments);
@@ -179,7 +293,7 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
   SECTION("min")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = *std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test
@@ -194,7 +308,7 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
   SECTION("max")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = *std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test
@@ -210,7 +324,7 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
   SECTION("argmax")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test
@@ -222,16 +336,64 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_max(unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items);
 
     // Verify result
-    result_t gpu_result   = out_result[0];
-    output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+    const result_t gpu_result   = out_result[0];
+    const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_extremum);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
+  }
+
+  SECTION("argmax with user provided memory and environment")
+  {
+    // Prepare verification data
+    c2h::host_vector<item_t> host_items(in_items);
+    auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
+
+    // Run test
+    using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;
+    c2h::device_vector<result_t> out_result(num_segments);
+    auto d_result_ptr   = thrust::raw_pointer_cast(out_result.data());
+    auto d_index_out    = &d_result_ptr->first;
+    auto d_extremum_out = &d_result_ptr->second;
+
+    size_t expected_allocation_size = 0;
+    auto error                      = cub::DeviceReduce::ArgMax(
+      static_cast<void*>(nullptr), expected_allocation_size, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items);
+    REQUIRE(error == cudaSuccess);
+    REQUIRE(cudaSuccess == cudaPeekAtLastError());
+    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+    auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
+    void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+
+    auto test_argmax = [&](const auto& env) {
+      size_t num_bytes = 0;
+      error            = cub::DeviceReduce::ArgMax(
+        static_cast<void*>(nullptr), num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
+      REQUIRE(error == cudaSuccess);
+      REQUIRE(cudaSuccess == cudaPeekAtLastError());
+      REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+      REQUIRE(expected_allocation_size == num_bytes);
+
+      error = cub::DeviceReduce::ArgMax(
+        temp_storage, num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
+      REQUIRE(error == cudaSuccess);
+      REQUIRE(cudaSuccess == cudaPeekAtLastError());
+      REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+      // Verify result
+      const result_t gpu_result   = out_result[0];
+      const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+      REQUIRE(expected_result[0] == gpu_extremum);
+      REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
+    };
+
+    test_with_custom_streams(test_argmax);
   }
 
   SECTION("argmin")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test
@@ -243,16 +405,64 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_min(unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items);
 
     // Verify result
-    result_t gpu_result   = out_result[0];
-    output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+    const result_t gpu_result   = out_result[0];
+    const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_extremum);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
+  }
+
+  SECTION("argmin with user provided memory and environment")
+  {
+    // Prepare verification data
+    c2h::host_vector<item_t> host_items(in_items);
+    auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
+
+    // Run test
+    using result_t = cuda::std::pair<cuda::std::int32_t, unwrap_value_t<output_t>>;
+    c2h::device_vector<result_t> out_result(num_segments);
+    auto d_result_ptr   = thrust::raw_pointer_cast(out_result.data());
+    auto d_index_out    = &d_result_ptr->first;
+    auto d_extremum_out = &d_result_ptr->second;
+
+    size_t expected_allocation_size = 0;
+    auto error                      = cub::DeviceReduce::ArgMin(
+      static_cast<void*>(nullptr), expected_allocation_size, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items);
+    REQUIRE(error == cudaSuccess);
+    REQUIRE(cudaSuccess == cudaPeekAtLastError());
+    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+    auto d_temp        = c2h::device_vector<uint8_t>(expected_allocation_size, thrust::no_init);
+    void* temp_storage = thrust::raw_pointer_cast(d_temp.data());
+
+    auto test_argmin = [&](const auto& env) {
+      size_t num_bytes = 0;
+      error            = cub::DeviceReduce::ArgMin(
+        static_cast<void*>(nullptr), num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
+      REQUIRE(error == cudaSuccess);
+      REQUIRE(cudaSuccess == cudaPeekAtLastError());
+      REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+      REQUIRE(expected_allocation_size == num_bytes);
+
+      error = cub::DeviceReduce::ArgMin(
+        temp_storage, num_bytes, unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, env);
+      REQUIRE(error == cudaSuccess);
+      REQUIRE(cudaSuccess == cudaPeekAtLastError());
+      REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+      // Verify result
+      const result_t gpu_result   = out_result[0];
+      const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+      REQUIRE(expected_result[0] == gpu_extremum);
+      REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
+    };
+
+    test_with_custom_streams(test_argmin);
   }
 
   SECTION("argmax deprecated interface")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = std::max_element(host_items.cbegin(), host_items.cend());
 
     // Run test using the deprecated interface
@@ -261,8 +471,8 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_max_old(unwrap_it(d_in_it), thrust::raw_pointer_cast(out_result.data()), num_items);
 
     // Verify result for the deprecated interface
-    result_t gpu_result = out_result[0];
-    output_t gpu_value  = static_cast<output_t>(gpu_result.value); // Explicitly rewrap the gpu value
+    const result_t gpu_result = out_result[0];
+    const output_t gpu_value  = static_cast<output_t>(gpu_result.value); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_value);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.key);
   }
@@ -270,7 +480,7 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
   SECTION("argmin deprecated interface")
   {
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = std::min_element(host_items.cbegin(), host_items.cend());
 
     // Run test using the deprecated interface
@@ -279,8 +489,8 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_min_old(unwrap_it(d_in_it), thrust::raw_pointer_cast(out_result.data()), num_items);
 
     // Verify result for the deprecated interface
-    result_t gpu_result = out_result[0];
-    output_t gpu_value  = static_cast<output_t>(gpu_result.value); // Explicitly rewrap the gpu value
+    const result_t gpu_result = out_result[0];
+    const output_t gpu_value  = static_cast<output_t>(gpu_result.value); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_value);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.key);
   }
@@ -288,10 +498,10 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
 #  if TEST_TYPES < 2
   SECTION("argmin-abs_less_t")
   {
-    abs_less_t compare_op;
+    const abs_less_t compare_op;
 
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = cuda::std::min_element(host_items.cbegin(), host_items.cend(), compare_op);
 
     // Run test
@@ -303,18 +513,18 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_min(unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, compare_op);
 
     // Verify result
-    result_t gpu_result   = out_result[0];
-    output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+    const result_t gpu_result   = out_result[0];
+    const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_extremum);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
   }
 
   SECTION("argmax-abs_less_t")
   {
-    abs_less_t compare_op;
+    const abs_less_t compare_op;
 
     // Prepare verification data
-    c2h::host_vector<item_t> host_items(in_items);
+    const c2h::host_vector<item_t> host_items(in_items);
     auto expected_result = cuda::std::max_element(host_items.cbegin(), host_items.cend(), compare_op);
 
     // Run test
@@ -326,8 +536,8 @@ C2H_TEST("Device reduce works with all device interfaces", "[reduce][device]", f
     device_arg_max(unwrap_it(d_in_it), d_extremum_out, d_index_out, num_items, compare_op);
 
     // Verify result
-    result_t gpu_result   = out_result[0];
-    output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
+    const result_t gpu_result   = out_result[0];
+    const output_t gpu_extremum = static_cast<output_t>(gpu_result.second); // Explicitly rewrap the gpu value
     REQUIRE(expected_result[0] == gpu_extremum);
     REQUIRE((expected_result - host_items.cbegin()) == gpu_result.first);
   }
@@ -363,7 +573,7 @@ struct non_copy_assignable_less
   }
 };
 
-C2H_TEST("Device reduce works with a non copy assignable reduction operator", "[reduce][device]")
+CUB_TEST("Device reduce works with a non copy assignable reduction operator", "[reduce][device]", CUB_SMALL)
 {
   using item_t   = int;
   using output_t = int;
@@ -411,7 +621,7 @@ struct faulting_reduce
   }
 };
 
-C2H_TEST("Device reduce works without initial value", "[reduce][device]")
+CUB_TEST("Device reduce works without initial value", "[reduce][device]", CUB_SMALL)
 {
   constexpr int num_items = 1000;
   c2h::device_vector<int> input(num_items, checking_reduce::sentinel);

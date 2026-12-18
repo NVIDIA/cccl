@@ -47,17 +47,23 @@
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/roots.h>
 #include <cuda/std/__cmath/signbit.h>
-#include <cuda/std/limits>
+#include <cuda/std/__limits/numeric_limits.h>
 
 THRUST_NAMESPACE_BEGIN
 namespace detail::complex
 {
 using thrust::complex;
 
-_CCCL_HOST_DEVICE inline complex<double> csqrt(const complex<double>& z)
+// `b - b` and `(b - b) / (b - b)` are deliberate IEEE-754 idioms, not redundant
+// expressions: the former yields +0.0 for a finite b and propagates a NaN, and the latter
+// is 0/0, which produces a NaN and raises the invalid flag. C99 Annex G specifies the
+// complex functions in these terms.
+// NOLINTBEGIN(misc-redundant-expression)
+_CCCL_HOST_DEVICE_API inline complex<double> csqrt(const complex<double>& z)
 {
-  complex<double> result;
-  double a, b;
+  complex<double> result{};
+  double a;
+  double b;
   double t;
   int scale;
 
@@ -93,10 +99,8 @@ _CCCL_HOST_DEVICE inline complex<double> csqrt(const complex<double>& z)
     {
       return (complex<double>(::cuda::std::fabs(b - b), ::cuda::std::copysign(a, b)));
     }
-    else
-    {
-      return (complex<double>(a, ::cuda::std::copysign(b - b, b)));
-    }
+
+    return (complex<double>(a, ::cuda::std::copysign(b - b, b)));
   }
   /*
    * The remaining special case (b is NaN) is handled just fine by
@@ -131,7 +135,7 @@ _CCCL_HOST_DEVICE inline complex<double> csqrt(const complex<double>& z)
   else
   {
     t      = ::cuda::std::sqrt((-a + ::cuda::std::hypot(a, b)) * 0.5);
-    result = complex<double>(fabs(b) / (2 * t), ::cuda::std::copysign(t, b));
+    result = complex<double>(::cuda::std::fabs(b) / (2 * t), ::cuda::std::copysign(t, b));
   }
 
   /* Rescale. */
@@ -139,25 +143,24 @@ _CCCL_HOST_DEVICE inline complex<double> csqrt(const complex<double>& z)
   {
     return (result * 2.0);
   }
-  else if (scale == 2)
+  if (scale == 2)
   {
     return (result * 0.5);
   }
-  else
-  {
-    return (result);
-  }
+
+  return result;
 }
+// NOLINTEND(misc-redundant-expression)
 } // namespace detail::complex
 
 template <typename ValueType>
-_CCCL_HOST_DEVICE inline complex<ValueType> sqrt(const complex<ValueType>& z)
+_CCCL_HOST_DEVICE_API inline complex<ValueType> sqrt(const complex<ValueType>& z)
 {
   return thrust::polar(::cuda::std::sqrt(thrust::abs(z)), thrust::arg(z) / ValueType(2));
 }
 
 template <>
-_CCCL_HOST_DEVICE inline complex<double> sqrt(const complex<double>& z)
+_CCCL_HOST_DEVICE_API inline complex<double> sqrt(const complex<double>& z)
 {
   return detail::complex::csqrt(z);
 }

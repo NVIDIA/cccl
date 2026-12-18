@@ -8,11 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/__exception/cuda_error.h>
+
 #include <cuda/experimental/execution.cuh>
 
 #include <nv/target>
 
 #include <cstdio>
+#include <exception>
+#include <utility>
 
 #include <cuda_runtime_api.h>
 
@@ -32,7 +36,7 @@ int main()
 
     const auto bulk_shape = 10;
     const auto bulk_fn    = [] __device__(const int index, int i) noexcept {
-      const int tid = blockIdx.x * blockDim.x + threadIdx.x;
+      const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
       if (tid < bulk_shape)
       {
         printf("Hello from bulk task on device! index = %d, i = %d\n", index, i);

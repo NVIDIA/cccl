@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,7 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__concepts/concept_macros.h> // IWYU pragma: keep
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__utility/forward.h>
 
@@ -46,10 +46,9 @@ template <class _Tp>
 _CCCL_CONCEPT __boolean_testable_impl = convertible_to<_Tp, bool>;
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __boolean_testable_,
-  requires(_Tp&& __t)(requires(__boolean_testable_impl<_Tp>),
-                      requires(__boolean_testable_impl<decltype(!::cuda::std::forward<_Tp>(__t))>)));
+_CCCL_CONCEPT_FRAGMENT(__boolean_testable_,
+                       requires(_Tp&& __t)(requires(__boolean_testable_impl<_Tp>),
+                                           _Satisfies(__boolean_testable_impl) !::cuda::std::forward<_Tp>(__t)));
 
 template <class _Tp>
 _CCCL_CONCEPT __boolean_testable = _CCCL_FRAGMENT(__boolean_testable_, _Tp);

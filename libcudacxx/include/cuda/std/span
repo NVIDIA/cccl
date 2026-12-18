@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,16 +24,17 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/equality_comparable.h>
-#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__fwd/array.h>
-#include <cuda/std/__fwd/span.h>
+#include <cuda/std/__fwd/span.h> // IWYU pragma: export
 #include <cuda/std/__fwd/string.h>
-#include <cuda/std/__host_stdlib/stdexcept>
 #include <cuda/std/__iterator/access.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/data.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/empty.h>
+#include <cuda/std/__iterator/incrementable_traits.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__iterator/reverse_access.h>
 #include <cuda/std/__iterator/reverse_iterator.h>
 #include <cuda/std/__iterator/size.h>
@@ -43,13 +44,16 @@
 #include <cuda/std/__ranges/enable_borrowed_range.h>
 #include <cuda/std/__ranges/enable_view.h>
 #include <cuda/std/__ranges/size.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
 #include <cuda/std/__type_traits/is_array.h>
 #include <cuda/std/__type_traits/is_const.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_object.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_const.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
@@ -77,20 +81,28 @@ _CCCL_CONCEPT __span_compatible_range = _CCCL_REQUIRES_EXPR((_Range, _ElementTyp
   requires(
     is_convertible_v<remove_reference_t<::cuda::std::ranges::range_reference_t<_Range>> (*)[], _ElementType (*)[]>));
 
+template <class _It, class = void>
+inline constexpr bool __span_contiguous_iterator_v = contiguous_iterator<_It>;
+
+// _ITER_CONCEPT selects contiguous_iterator_tag for pointers even when iterator_traits is specialized.
+// Specializations can still change the value and difference types. Volatile elements can fail the
+// common reference requirements.
+template <class _Tp>
+inline constexpr bool __span_contiguous_iterator_v<_Tp*, enable_if_t<!is_volatile_v<_Tp>>> =
+  _CCCL_REQUIRES_EXPR((_Tp), _Tp* __ptr)(
+    requires(is_object_v<_Tp>),
+    requires(!disable_sized_sentinel_for<_Tp*, _Tp*>),
+    requires(is_same_v<iter_value_t<_Tp*>, remove_cv_t<_Tp>>),
+    _Same_as(iter_difference_t<_Tp*>) __ptr - __ptr);
+
 template <class _It, class _Tp>
 _CCCL_CONCEPT __span_compatible_iterator = _CCCL_REQUIRES_EXPR((_It, _Tp)) //
-  (requires(contiguous_iterator<_It>),
+  (requires(__span_contiguous_iterator_v<_It>),
    requires(__span_array_convertible<remove_reference_t<iter_reference_t<_It>>, _Tp>));
 
 template <class _Sentinel, class _It>
 _CCCL_CONCEPT __span_compatible_sentinel_for = _CCCL_REQUIRES_EXPR((_Sentinel, _It)) //
-  (requires(sized_sentinel_for<_Sentinel, _It>), requires(!is_convertible_v<_Sentinel, size_t>));
-
-template <class _Tp, bool = __integral_constant_like<_Tp>>
-inline constexpr size_t __maybe_static_ext = dynamic_extent;
-
-template <class _Tp>
-inline constexpr size_t __maybe_static_ext<_Tp, true> = {_Tp::value};
+  (requires(!is_convertible_v<_Sentinel, size_t>), requires(sized_sentinel_for<_Sentinel, _It>));
 
 template <typename _Tp, size_t _Extent>
 class _CCCL_TYPE_VISIBILITY_DEFAULT span
@@ -174,14 +186,16 @@ public:
   {}
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+  // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Range)
   _CCCL_REQUIRES(__span_compatible_range<_Range, element_type>)
   _CCCL_API constexpr explicit span(_Range&& __r)
-      : __data_{::cuda::std::ranges::__data_cpo{}(__r)}
+      : __data_{::cuda::std::ranges::data(__r)}
   {
-    _CCCL_ASSERT(::cuda::std::ranges::__size_cpo{}(__r) == _Extent, "size mismatch in span's constructor (range)");
+    _CCCL_ASSERT(::cuda::std::ranges::size(__r) == _Extent, "size mismatch in span's constructor (range)");
   }
+  // NOLINTEND(bugprone-forwarding-reference-overload)
 
   // Deviation from P4144R1 Hana Dusikova's proposed fix: uses initializer_list<_InitListValueType>
   // instead of initializer_list<const _InitListValueType>. The const is redundant because
@@ -241,7 +255,7 @@ public:
   }
 
   template <size_t _Offset, size_t _Count>
-  using __subspan_t = span<element_type, _Count != dynamic_extent ? _Count : _Extent - _Offset>;
+  using __subspan_t _CCCL_NODEBUG = span<element_type, _Count != dynamic_extent ? _Count : _Extent - _Offset>;
 
   template <size_t _Offset, size_t _Count = dynamic_extent>
   _CCCL_API constexpr __subspan_t<_Offset, _Count> subspan() const noexcept
@@ -296,7 +310,7 @@ public:
   {
     if (__idx >= size())
     {
-      _CCCL_THROW(::std::out_of_range, "span::at");
+      _CCCL_THROW_STD(out_of_range, "span::at");
     }
     return __data_[__idx];
   }
@@ -431,13 +445,15 @@ public:
   {}
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+  // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Range)
   _CCCL_REQUIRES(__span_compatible_range<_Range, element_type>)
   _CCCL_API constexpr span(_Range&& __r)
-      : __data_(::cuda::std::ranges::__data_cpo{}(__r))
-      , __size_{::cuda::std::ranges::__size_cpo{}(__r)}
+      : __data_(::cuda::std::ranges::data(__r))
+      , __size_{::cuda::std::ranges::size(__r)}
   {}
+  // NOLINTEND(bugprone-forwarding-reference-overload)
 
   // Deviation from P4144R1 Hana Dusikova's proposed fix: uses initializer_list<_InitListValueType>
   // instead of initializer_list<const _InitListValueType>. The const is redundant because
@@ -489,7 +505,7 @@ public:
   }
 
   template <size_t _Offset, size_t _Count>
-  using __subspan_t = span<element_type, _Count>;
+  using __subspan_t _CCCL_NODEBUG = span<element_type, _Count>;
 
   template <size_t _Offset, size_t _Count = dynamic_extent>
   _CCCL_API constexpr __subspan_t<_Offset, _Count> subspan() const noexcept
@@ -501,8 +517,8 @@ public:
     return __subspan_t<_Offset, _Count>{data() + _Offset, _Count == dynamic_extent ? size() - _Offset : _Count};
   }
 
-  constexpr span<element_type, dynamic_extent> _CCCL_API inline subspan(
-    size_type __offset, size_type __count = dynamic_extent) const noexcept
+  constexpr span<element_type, dynamic_extent> _CCCL_API
+  subspan(size_type __offset, size_type __count = dynamic_extent) const noexcept
   {
     _CCCL_ASSERT(__offset <= size(), "span<T>::subspan(offset, count): offset out of range");
     _CCCL_ASSERT(__count <= size() || __count == dynamic_extent, "span<T>::subspan(offset, count): count out of range");
@@ -537,7 +553,7 @@ public:
   {
     if (__idx >= size())
     {
-      _CCCL_THROW(::std::out_of_range, "span::at");
+      _CCCL_THROW_STD(out_of_range, "span::at");
     }
     return __data_[__idx];
   }
@@ -600,7 +616,7 @@ _CCCL_API inline auto as_bytes(span<_Tp, _Extent> __s) noexcept
 }
 
 _CCCL_TEMPLATE(class _Tp, size_t _Extent)
-_CCCL_REQUIRES((!is_const<_Tp>::value))
+_CCCL_REQUIRES((!is_const_v<_Tp>) )
 _CCCL_API inline auto as_writable_bytes(span<_Tp, _Extent> __s) noexcept
 {
   return __s.__as_writable_bytes();
@@ -625,7 +641,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES span(const ::std::array<_Tp, _Sz>&) -> span<con
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
 _CCCL_TEMPLATE(class _It, class _EndOrSize)
-_CCCL_REQUIRES(contiguous_iterator<_It>)
+_CCCL_REQUIRES(__span_contiguous_iterator_v<_It>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES span(_It, _EndOrSize)
   -> span<remove_reference_t<iter_reference_t<_It>>, __maybe_static_ext<_EndOrSize>>;
 

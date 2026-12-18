@@ -5,14 +5,20 @@
 #include <cub/util_device.cuh>
 #include <cub/util_macro.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
-#include <thrust/device_vector.h>
+#include <thrust/detail/preprocessor.h> // IWYU pragma: keep
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/memory.h>
 
 #include <cuda/devices>
-#include <cuda/std/__algorithm/find_if.h>
+#include <cuda/std/algorithm>
 #include <cuda/std/array>
 
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
 #include "catch2_test_launch_helper.h"
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 CUB_NAMESPACE_BEGIN
@@ -34,8 +40,8 @@ CUB_RUNTIME_FUNCTION static cudaError_t get_cuda_cc_from_kernel(
     temp_storage_bytes = 1;
     return cudaSuccess;
   }
-  write_ptx_version_kernel<<<1, 1, 0, stream>>>(d_kernel_cuda_cc);
-  return cub::PtxVersion(*ptx_version);
+  _CUB::write_ptx_version_kernel<<<1, 1, 0, stream>>>(d_kernel_cuda_cc);
+  return ::cub::PtxVersion(*ptx_version);
 }
 
 CUB_NAMESPACE_END
@@ -43,26 +49,26 @@ CUB_NAMESPACE_END
 // %PARAM% TEST_LAUNCH lid 0:1:2
 DECLARE_LAUNCH_WRAPPER(cub::get_cuda_cc_from_kernel, get_cuda_cc_from_kernel);
 
-C2H_TEST("CUB correctly identifies the ptx version the kernel was compiled for", "[util][dispatch]")
+CUB_TEST("CUB correctly identifies the ptx version the kernel was compiled for", "[util][dispatch]", CUB_SMALL)
 {
   constexpr std::size_t single_item = 1;
   c2h::device_vector<int> cuda_cc(single_item);
 
   // Query the arch the kernel was actually compiled for
-  int ptx_version = [&]() -> int {
+  const int ptx_version = [&]() -> int {
     int* buffer{};
-    cudaMallocHost(&buffer, sizeof(*buffer));
+    REQUIRE(cudaSuccess == cudaMallocHost(&buffer, sizeof(*buffer)));
     get_cuda_cc_from_kernel(thrust::raw_pointer_cast(cuda_cc.data()), buffer);
-    int result = *buffer;
-    cudaFreeHost(buffer);
+    const int result = *buffer;
+    REQUIRE(cudaSuccess == cudaFreeHost(buffer));
     return result;
   }();
 
-  int kernel_cuda_cc = cuda_cc[0];
+  const int kernel_cuda_cc = cuda_cc[0];
 
   // Host cub::PtxVersion
   int host_ptx_version{};
-  cub::PtxVersion(host_ptx_version);
+  REQUIRE(cudaSuccess == cub::PtxVersion(host_ptx_version));
 
   // Ensure variable was properly populated
   REQUIRE(0 != kernel_cuda_cc);
@@ -81,7 +87,7 @@ C2H_TEST("CUB correctly identifies the ptx version the kernel was compiled for",
 #endif
 
 #ifdef CUDA_SM_LIST
-C2H_TEST("PtxVersion returns a value from __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST", "[util][dispatch]")
+CUB_TEST("PtxVersion returns a value from __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST", "[util][dispatch]", CUB_SMALL)
 {
   int ptx_version = 0;
   REQUIRE(cub::PtxVersion(ptx_version) == cudaSuccess);
@@ -94,10 +100,10 @@ C2H_TEST("PtxVersion returns a value from __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGE
 }
 #endif
 
-#define GEN_POLICY(cur, prev)                                             \
-  struct policy##cur : cub::ChainedPolicy<cur, policy##cur, policy##prev> \
-  {                                                                       \
-    static constexpr int value = cur;                                     \
+#define GEN_POLICY(cur, prev)                                                      \
+  struct policy##cur : cub::detail::chained_policy<cur, policy##cur, policy##prev> \
+  {                                                                                \
+    static constexpr int value = cur;                                              \
   }
 
 #ifdef CUDA_SM_LIST
@@ -125,7 +131,8 @@ struct policy_hub_all
   GEN_POLICY(1000, 900);
   GEN_POLICY(1010, 1000);
   GEN_POLICY(1030, 1010);
-  GEN_POLICY(1100, 1030);
+  GEN_POLICY(1070, 1030);
+  GEN_POLICY(1100, 1070);
   GEN_POLICY(1200, 1100);
   GEN_POLICY(1210, 1200);
   // add more policies here when new architectures emerge
@@ -139,7 +146,7 @@ template <int SelectedPolicyCc, int... CcList>
 struct check
 {
   static_assert(((SelectedPolicyCc == CcList * CUDA_SM_LIST_SCALE) || ...));
-  using type = cudaError_t;
+  using type _CCCL_NODEBUG = cudaError_t;
 };
 
 struct closure_all
@@ -167,14 +174,18 @@ check_chained_policy_prunes_to_cc_list(void* d_temp_storage, size_t& temp_storag
     return cudaSuccess;
   }
   int ptx_version = 0;
-  cub::PtxVersion(ptx_version);
+  if (const auto status = cub::PtxVersion(ptx_version); status != cudaSuccess)
+  {
+    return status;
+  }
   closure_all c{ptx_version};
   return policy_hub_all::max_policy::Invoke(ptx_version, c);
 }
 
 DECLARE_LAUNCH_WRAPPER(check_chained_policy_prunes_to_cc_list, check_wrapper_all);
 
-C2H_TEST("ChainedPolicy prunes based on __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST", "[util][dispatch]")
+// TODO(bgruber): drop in CCCL 4.0
+CUB_TEST("ChainedPolicy prunes based on __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST", "[util][dispatch]", CUB_SMALL)
 {
   check_wrapper_all();
 }
@@ -230,7 +241,10 @@ CUB_RUNTIME_FUNCTION cudaError_t check_chained_policy_selects_correct_policy(
     return cudaSuccess;
   }
   int ptx_version = 0;
-  cub::PtxVersion(ptx_version);
+  if (const auto status = cub::PtxVersion(ptx_version); status != cudaSuccess)
+  {
+    return status;
+  }
   check_policy_closure<NumPolicies> c{ptx_version, std::move(policies)};
   return PolicyHub::max_policy::Invoke(ptx_version, c);
 }
@@ -263,7 +277,8 @@ struct policy_hub_minimal
   using max_policy = policy500;
 };
 
-C2H_TEST("ChainedPolicy invokes correct policy", "[util][dispatch]")
+// TODO(bgruber): drop in CCCL 4.0
+CUB_TEST("ChainedPolicy invokes correct policy", "[util][dispatch]", CUB_SMALL)
 {
   SECTION("policy_hub_some")
   {
@@ -285,17 +300,17 @@ __global__ void test_max_potential_dynamic_smem_bytes_kernel()
   asm volatile(".shared .align 1 .b8 static_smem[4096];");
 }
 
-#if defined(CUB_RDC_ENABLED)
+#ifdef CUB_RDC_ENABLED
 __global__ void test_max_potential_dynamic_smem_bytes_device(int* result)
 {
   // Just compile on device.
-  cub::MaxPotentialDynamicSmemBytes(*result, test_max_potential_dynamic_smem_bytes_kernel);
+  static_cast<void>(cub::MaxPotentialDynamicSmemBytes(*result, test_max_potential_dynamic_smem_bytes_kernel));
 }
 #endif // CUB_RDC_ENABLED
 
-C2H_TEST("MaxPotentialDynamicSmemBytes", "[util][launch]")
+CUB_TEST("MaxPotentialDynamicSmemBytes", "[util][launch]", CUB_SMALL)
 {
-  cuda::device_ref device{0};
+  const cuda::device_ref device{0};
 
   // Calculate the expected max potential dynamic shared memory size.
   const auto max_smem_per_block_optin = device.attribute(cuda::device_attributes::max_shared_memory_per_block_optin);

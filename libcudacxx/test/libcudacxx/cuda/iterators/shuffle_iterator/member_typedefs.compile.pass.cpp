@@ -8,17 +8,21 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function in tile is not allowed
+
 // Test iterator category and iterator concepts.
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
 #include "types.h"
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   {
     using Iter = cuda::shuffle_iterator<char, fake_bijection<>>;

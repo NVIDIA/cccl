@@ -7,11 +7,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: a non-__tile__ variable cannot be used in tile code
-
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/linalg>
 #include <cuda/std/type_traits>
 

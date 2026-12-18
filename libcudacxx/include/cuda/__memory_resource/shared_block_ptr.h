@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,7 +22,6 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__new_>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/exchange.h>
@@ -60,7 +59,7 @@ struct __shared_control_block
 template <class _Payload>
 class __shared_block_ptr
 {
-  using __block_t = __shared_control_block<_Payload>;
+  using __block_t _CCCL_NODEBUG = __shared_control_block<_Payload>;
 
   __block_t* __block_ = nullptr;
 
@@ -96,6 +95,7 @@ public:
       : __block_(::cuda::std::exchange(__other.__block_, nullptr))
   {}
 
+  // NOLINTNEXTLINE(bugprone-unhandled-self-assignment): yes it does
   _CCCL_HOST_API __shared_block_ptr& operator=(const __shared_block_ptr& __other) noexcept
   {
     __shared_block_ptr(__other).swap(*this);
@@ -151,8 +151,8 @@ public:
   }
 
 #if _CCCL_STD_VER <= 2017
-  [[nodiscard]] _CCCL_HOST_API friend bool
-  operator!=(const __shared_block_ptr& __lhs, const __shared_block_ptr& __rhs) noexcept
+  [[nodiscard]]
+  _CCCL_HOST_API friend bool operator!=(const __shared_block_ptr& __lhs, const __shared_block_ptr& __rhs) noexcept
   {
     return __lhs.__block_ != __rhs.__block_;
   }

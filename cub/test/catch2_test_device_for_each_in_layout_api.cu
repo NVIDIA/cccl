@@ -4,7 +4,12 @@
 // Allow nested NVTX ranges for this algorithm
 // #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
+#include <cub/detail/mdspan_utils.cuh>
+
+#include <thrust/memory.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/std/mdspan>
 
 // MSVC doesn't support __device__ lambdas
 #if !_CCCL_COMPILER(MSVC)
@@ -22,7 +27,7 @@
 #  include <cstdlib>
 #  include <iostream>
 
-#  include <c2h/catch2_test_helper.h>
+#  include "cub_test_macros.h"
 
 // example-begin for-each-in-layout-op
 struct layout_store_3D
@@ -31,7 +36,7 @@ struct layout_store_3D
 
   cuda::std::span<data_t> d_output_raw;
 
-  __device__ void operator()(int idx, int x, int y, int z)
+  __device__ void operator()(int idx, int x, int y, int z) const
   {
     d_output_raw[idx] = {x, y, z};
   }
@@ -39,13 +44,13 @@ struct layout_store_3D
 // example-end for-each-in-layout-op
 
 // clang-format off
-C2H_TEST("Device ForEachInLayout", "[ForEachInLayout][device]")
+CUB_TEST("Device ForEachInLayout", "[ForEachInLayout][device]", CUB_SMALL)
 {
   // example-begin for-each-in-layout-example
   using data_t             = cuda::std::array<int, 3>;
   using extents_type       = cuda::std::extents<int, 3, 2, 2>;
   using mapping_left_type  = cuda::std::layout_left::mapping<extents_type>;
-  extents_type                  extents{};
+  const extents_type                  extents{};
   thrust::device_vector<data_t> d_output(cub::detail::size(extents), thrust::no_init);
   thrust::host_vector<data_t>   h_output(cub::detail::size(extents), thrust::no_init);
   auto                          d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()),

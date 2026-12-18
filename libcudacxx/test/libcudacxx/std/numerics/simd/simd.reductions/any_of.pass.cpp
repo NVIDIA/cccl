@@ -8,10 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.mask.reductions], any_of
 //
@@ -20,15 +20,15 @@
 //
 // constexpr bool any_of(same_as<bool> auto) noexcept;
 
-#include <cuda/std/__simd_>
 #include <cuda/std/cassert>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
 #include "test_macros.h"
 
 template <int Bytes, int N>
-TEST_FUNC constexpr void test_any_of()
+TEST_HOST_DEVICE_FUNC constexpr void test_any_of()
 {
   using Mask = simd::basic_mask<Bytes, simd::fixed_size<N>>;
 
@@ -45,7 +45,7 @@ TEST_FUNC constexpr void test_any_of()
   }
 }
 
-TEST_FUNC constexpr void test_any_of_scalar_bool()
+TEST_HOST_DEVICE_FUNC constexpr void test_any_of_scalar_bool()
 {
   static_assert(cuda::std::is_same_v<decltype(simd::any_of(true)), bool>);
   static_assert(noexcept(simd::any_of(true)));
@@ -55,13 +55,13 @@ TEST_FUNC constexpr void test_any_of_scalar_bool()
 }
 
 template <int Bytes>
-TEST_FUNC constexpr void test_bytes()
+TEST_HOST_DEVICE_FUNC constexpr void test_bytes()
 {
   test_any_of<Bytes, 1>();
   test_any_of<Bytes, 4>();
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_bytes<1>();
   test_bytes<2>();

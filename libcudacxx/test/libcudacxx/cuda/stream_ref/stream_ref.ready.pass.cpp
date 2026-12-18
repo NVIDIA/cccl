@@ -13,6 +13,8 @@
 #include <cuda/std/cassert>
 #include <cuda/stream>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 _CCCL_SUPPRESS_DEPRECATED_PUSH

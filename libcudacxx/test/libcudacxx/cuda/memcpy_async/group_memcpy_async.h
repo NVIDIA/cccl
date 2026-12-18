@@ -10,8 +10,12 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/atomic>
 #include <cuda/barrier>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include <cooperative_groups.h>
 
@@ -29,7 +33,7 @@ struct storage
   constexpr static int size = 67;
   static_assert(size >= thread_block_size);
 
-  TEST_FUNC storage(T val = 0)
+  TEST_HOST_DEVICE_FUNC storage(T val = 0)
   {
     for (cuda::std::size_t i = 0; i < size; ++i)
     {
@@ -40,7 +44,7 @@ struct storage
   storage(const storage&)            = default;
   storage& operator=(const storage&) = default;
 
-  TEST_FUNC friend bool operator==(const storage& lhs, const storage& rhs)
+  TEST_HOST_DEVICE_FUNC friend bool operator==(const storage& lhs, const storage& rhs)
   {
     for (cuda::std::size_t i = 0; i < size; ++i)
     {
@@ -53,7 +57,7 @@ struct storage
     return true;
   }
 
-  TEST_FUNC friend bool operator==(const storage& lhs, const T& rhs)
+  TEST_HOST_DEVICE_FUNC friend bool operator==(const storage& lhs, const T& rhs)
   {
     for (cuda::std::size_t i = 0; i < size; ++i)
     {
@@ -69,33 +73,17 @@ struct storage
   T data[size];
 };
 
-#if !TEST_COMPILER(NVRTC) && !TEST_COMPILER(CLANG)
+#if !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(CLANG)
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<int8_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<uint16_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<int32_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<uint64_t>>);
 #endif
 
-template <class T,
-          template <typename, typename> class SourceSelector,
-          template <typename, typename> class DestSelector,
-          template <typename, typename> class BarrierSelector,
-          cuda::thread_scope BarrierScope,
-          typename... CompletionF>
-TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
+// Keep the copies out of line so all memory selector combinations reuse the same code.
+template <class T, class Barrier>
+TEST_DEVICE_FUNC __noinline__ void test_copy(storage<T>* source, storage<T>* dest, Barrier* bar)
 {
-  SourceSelector<storage<T>, constructor_initializer> source_sel;
-  typename DestSelector<storage<T>, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset>
-    dest_sel;
-  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
-
-  __shared__ storage<T>* source;
-  __shared__ storage<T>* dest;
-  __shared__ cuda::barrier<BarrierScope, CompletionF...>* bar;
-
-  source = source_sel.construct(static_cast<storage<T>>(12));
-  dest   = dest_sel.construct(static_cast<storage<T>>(0));
-  bar    = bar_sel.construct(+thread_block_size);
   assert(*source == 12);
   assert(*dest == 0);
 
@@ -158,6 +146,26 @@ TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
   }
 }
 
+template <class T,
+          template <typename, typename> class SourceSelector,
+          template <typename, typename> class DestSelector,
+          template <typename, typename> class BarrierSelector,
+          cuda::thread_scope BarrierScope,
+          typename... CompletionF>
+TEST_DEVICE_FUNC void test_fully_specialized()
+{
+  SourceSelector<storage<T>, constructor_initializer> source_sel;
+  typename DestSelector<storage<T>, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset>
+    dest_sel;
+  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
+
+  auto* source = source_sel.construct(static_cast<storage<T>>(12));
+  auto* dest   = dest_sel.construct(static_cast<storage<T>>(0));
+  auto* bar    = bar_sel.construct(+thread_block_size);
+
+  test_copy(source, dest, bar);
+}
+
 struct completion
 {
   TEST_DEVICE_FUNC void operator()() const {}
@@ -195,7 +203,7 @@ TEST_DEVICE_FUNC __noinline__ void test_select_destination()
 }
 
 template <class T>
-TEST_FUNC __noinline__ void test_select_source()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_select_source()
 {
   NV_IF_TARGET(
     NV_IS_DEVICE,

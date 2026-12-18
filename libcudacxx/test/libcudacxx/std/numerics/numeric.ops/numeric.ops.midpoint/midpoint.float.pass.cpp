@@ -6,9 +6,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// nvbug6077402: error: "call to non-tile function not supported!"
-
 // <numeric>
 
 // template <class _Float>
@@ -17,6 +14,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
+#include <cuda/std/numbers>
 #include <cuda/std/numeric>
 
 #include "fp_compare.h"
@@ -71,8 +69,7 @@ TEST_FUNC void fp_test()
   assert((fptest_close_pct(cuda::std::midpoint(T(11.2345), T(14.5432)), T(12.88885), pct)));
 
   //  From e to pi
-  assert((fptest_close_pct(cuda::std::midpoint(T(2.71828182845904523536028747135266249775724709369995),
-                                               T(3.14159265358979323846264338327950288419716939937510)),
+  assert((fptest_close_pct(cuda::std::midpoint(cuda::std::__numbers<T>::__e(), cuda::std::__numbers<T>::__pi()),
                            T(2.92993724102441923691146542731608269097720824653752),
                            pct)));
 
@@ -94,7 +91,8 @@ TEST_FUNC void fp_test()
   assert((fptest_close_pct(cuda::std::midpoint(maxV * T(0.75), maxV * T(-0.5)), maxV * T(0.125), pct)));
   assert((fptest_close_pct(cuda::std::midpoint(maxV * T(-0.75), maxV * T(0.5)), maxV * T(-0.125), pct)));
 
-#if !TEST_COMPILER(NVRTC) // missing nextafter
+// NVRTC misses nextafter, and tile code traps on it (nvbug6077402)
+#if !TEST_CUDA_COMPILER(NVRTC) && !defined(CCCL_FORCE_TILE_TESTS)
   //  Check two values "close to each other"
   T d1 = T(3.14);
   T d0 = cuda::std::nextafter(d1, T(2));
@@ -121,7 +119,7 @@ TEST_FUNC void fp_test()
   assert(res == d1 || res == d2);
   assert(d1 <= res);
   assert(res <= d2);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC) && !CCCL_FORCE_TILE_TESTS
 }
 
 int main(int, char**)

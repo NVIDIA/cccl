@@ -7,8 +7,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
-
-// UNSUPPORTED: enable-tile
 // error: a non-__tile__ variable cannot be used in tile code
 
 // constexpr reverse_iterator<iterator_t<V>> end();
@@ -18,6 +16,7 @@
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 
+#include "test_iterators.h"
 #include "test_macros.h"
 #include "types.h"
 

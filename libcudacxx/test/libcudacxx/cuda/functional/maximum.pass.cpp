@@ -8,13 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile && !c++17
-// nvbug6077402: error: "call to non-tile function not supported!"
-
 #include <cuda/functional>
 #include <cuda/std/cassert>
 #include <cuda/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <typename OpT, typename T, typename U, typename Result>

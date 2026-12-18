@@ -9,10 +9,9 @@
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: nvrtc, nvcc-11, nvcc-12.0, nvcc-12.1
 
-// XFAIL: enable-tile
-// tile does not support access to members of `__half` or `__nv_bfloat16`
-
 #include <cuda/std/cmath>
+
+#include <nv/target>
 
 #include "host_device_comparison.h"
 #include "test_macros.h"
@@ -23,7 +22,7 @@ static_assert(false);
 
 struct func
 {
-  TEST_FUNC __half operator()(cuda::std::size_t i) const
+  TEST_HOST_DEVICE_FUNC __half operator()(cuda::std::size_t i) const
   {
     auto raw = __half_raw();
     raw.x    = (unsigned short) i;

@@ -9,6 +9,9 @@
 // UNSUPPORTED: libcpp-has-no-threads, pre-sm-60
 // UNSUPPORTED: windows && pre-sm-70
 
+// UNSUPPORTED: force-tile
+// error: asm statement is unsupported in tile code
+
 // <cuda/std/atomic>
 
 // using atomic_char      = atomic<char>;
@@ -39,9 +42,8 @@
 // using atomic_uint64_t  = atomic<uint64_t>;
 
 #include <cuda/std/atomic>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

@@ -8,18 +8,24 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
 // UNSUPPORTED: nvrtc
 
+#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/memory_resource>
+#include <cuda/std/cassert>
 #include <cuda/std/execution>
 #include <cuda/std/memory>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include "test_macros.h"
 
@@ -27,33 +33,33 @@ _CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
 
 struct test_resource
 {
-  TEST_FUNC void* allocate_sync(std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void* allocate_sync(std::size_t, std::size_t)
   {
     return nullptr;
   }
 
-  TEST_FUNC void deallocate_sync(void* ptr, std::size_t, std::size_t) noexcept
+  TEST_HOST_DEVICE_FUNC void deallocate_sync(void* ptr, std::size_t, std::size_t) noexcept
   {
     // ensure that we did get the right inputs forwarded
     _val = *static_cast<int*>(ptr);
   }
 
-  TEST_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
   {
     return &_val;
   }
 
-  TEST_FUNC void deallocate(cuda::stream_ref, void* ptr, std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void deallocate(cuda::stream_ref, void* ptr, std::size_t, std::size_t)
   {
     // ensure that we did get the right inputs forwarded
     _val = *static_cast<int*>(ptr);
   }
 
-  TEST_FUNC bool operator==(const test_resource& other) const
+  TEST_HOST_DEVICE_FUNC bool operator==(const test_resource& other) const
   {
     return _val == other._val;
   }
-  TEST_FUNC bool operator!=(const test_resource& other) const
+  TEST_HOST_DEVICE_FUNC bool operator!=(const test_resource& other) const
   {
     return _val != other._val;
   }
@@ -67,9 +73,12 @@ static_assert(::cuda::mr::resource<test_resource>);
 template <class Policy>
 void test(Policy pol)
 {
-  auto old_stream        = cuda::__call_or(::cuda::get_stream, cuda::stream_ref{::cudaStream_t{}}, pol);
-  auto fallback_resource = ::cuda::device_default_memory_pool(cuda::device_ref{0});
+  auto old_stream = cuda::__call_or(::cuda::get_stream, cuda::stream_ref{::cudaStream_t{}}, pol);
+
+  // The default memory pool requires stream-ordered memory pools, which are not supported on all devices
+  if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0}))
   { // Ensure that the plain policy is not callable with get_memory_resource
+    auto fallback_resource = ::cuda::device_default_memory_pool(cuda::device_ref{0});
     assert(cuda::__call_or(::cuda::mr::get_memory_resource, fallback_resource, pol) == fallback_resource);
   }
 

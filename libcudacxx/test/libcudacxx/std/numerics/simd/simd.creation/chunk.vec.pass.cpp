@@ -8,17 +8,20 @@
 //
 //===----------------------------------------------------------------------===//
 
-// <cuda/std/__simd_>
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
+// <cuda/std/simd>
 
 // [simd.creation], chunk (basic_vec)
 //
 // template<class T, class Abi> constexpr auto chunk(const basic_vec<typename T::value_type, Abi>&);
 // template<simd-size-type N, class T, class Abi> constexpr auto chunk(const basic_vec<T, Abi>&);
 
-#include <cuda/std/__simd_>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
@@ -29,7 +32,7 @@
 // chunk<SubVec>(basic_vec) - exact divisor
 
 template <typename T>
-TEST_FUNC constexpr void test_chunk_exact_vec()
+TEST_HOST_DEVICE_FUNC constexpr void test_chunk_exact_vec()
 {
   using SrcAbi                   = simd::fixed_size<8>;
   using SubVec                   = simd::basic_vec<T, simd::fixed_size<4>>;
@@ -48,7 +51,7 @@ TEST_FUNC constexpr void test_chunk_exact_vec()
 // chunk<SubVec>(basic_vec) - remainder
 
 template <typename T>
-TEST_FUNC constexpr void test_chunk_remainder_vec()
+TEST_HOST_DEVICE_FUNC constexpr void test_chunk_remainder_vec()
 {
   using SrcAbi                   = simd::fixed_size<6>;
   using SubVec                   = simd::basic_vec<T, simd::fixed_size<4>>;
@@ -74,7 +77,7 @@ TEST_FUNC constexpr void test_chunk_remainder_vec()
 // chunk<N>(basic_vec) - exact divisor
 
 template <typename T>
-TEST_FUNC constexpr void test_chunk_by_n_vec()
+TEST_HOST_DEVICE_FUNC constexpr void test_chunk_by_n_vec()
 {
   using SrcAbi                   = simd::fixed_size<8>;
   using SubVec                   = simd::basic_vec<T, simd::fixed_size<2>>;
@@ -95,7 +98,7 @@ TEST_FUNC constexpr void test_chunk_by_n_vec()
 // chunk<N>(basic_vec) - remainder
 
 template <typename T>
-TEST_FUNC constexpr void test_chunk_by_n_remainder_vec()
+TEST_HOST_DEVICE_FUNC constexpr void test_chunk_by_n_remainder_vec()
 {
   using SrcAbi                   = simd::fixed_size<6>;
   using SubVec                   = simd::basic_vec<T, simd::fixed_size<4>>;
@@ -120,7 +123,7 @@ TEST_FUNC constexpr void test_chunk_by_n_remainder_vec()
 //----------------------------------------------------------------------------------------------------------------------
 
 template <typename T>
-TEST_FUNC constexpr void test_type()
+TEST_HOST_DEVICE_FUNC constexpr void test_type()
 {
   test_chunk_exact_vec<T>();
   test_chunk_remainder_vec<T>();
@@ -128,7 +131,7 @@ TEST_FUNC constexpr void test_type()
   test_chunk_by_n_remainder_vec<T>();
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_type<cuda::std::int16_t>();
   test_type<float>();

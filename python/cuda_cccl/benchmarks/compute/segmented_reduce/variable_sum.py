@@ -5,7 +5,8 @@
 """
 Python benchmark for segmented_reduce (sum) with variable-size segments.
 
-C++ equivalent: cub/benchmarks/bench/segmented_reduce/variable_sum.cu (uses variable_base.cuh)
+C++ equivalents: cub/benchmarks/bench/segmented_reduce/variable_sum.cu (public API, no guarantee) and
+variable_with_guarantee_sum.cu (the variable_default and *_dynamic sub-benchmarks)
 
 Notes:
 - Implements four sub-benchmarks: variable_default, variable_small_dynamic,
@@ -18,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import cuda.bench as bench
 import cupy as cp
 import numpy as np
 from utils import (
@@ -27,7 +29,6 @@ from utils import (
     generate_uniform_segment_offsets,
 )
 
-import cuda.bench as bench
 from cuda.compute import OpKind, make_segmented_reduce
 
 TYPE_MAP = {k: ALL_TYPES[k] for k in ("I32", "I64", "F32", "F64")}

@@ -9,6 +9,9 @@
 // UNSUPPORTED: libcpp-has-no-threads, pre-sm-60
 // UNSUPPORTED: windows && pre-sm-70
 
+// UNSUPPORTED: force-tile
+// error: asm statement is unsupported in tile code
+
 // <cuda/std/atomic>
 
 // #define ATOMIC_BOOL_LOCK_FREE unspecified
@@ -24,8 +27,6 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

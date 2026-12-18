@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
+
 // <cmath>
 
 // clang-format off
@@ -19,6 +21,7 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 // numeric_limits::has_denorm has been deprecated since C++23
@@ -45,6 +48,12 @@ TEST_FUNC constexpr void test_isinf(const T pos, bool expected)
     {
       neg = -pos;
     }
+#if _CCCL_HAS_FLOAT128()
+    else if constexpr (cuda::std::is_same_v<T, __float128>)
+    {
+      neg = -pos;
+    }
+#endif // _CCCL_HAS_FLOAT128()
     else // nvfp types
     {
       neg = cuda::std::copysign(pos, cuda::std::numeric_limits<T>::lowest());
@@ -97,6 +106,9 @@ TEST_FUNC constexpr bool test()
 #if _CCCL_HAS_LONG_DOUBLE()
   test_type<long double>();
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  test_type<__float128>();
+#endif // _CCCL_HAS_FLOAT128()
 #if _CCCL_HAS_NVFP16()
   test_type<__half>();
 #endif // _CCCL_HAS_NVFP16()
@@ -109,6 +121,9 @@ TEST_FUNC constexpr bool test()
 #if _CCCL_HAS_NVFP8_E5M2()
   test_type<__nv_fp8_e5m2>();
 #endif // _CCCL_HAS_NVFP8_E5M2
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_type<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3
 #if _CCCL_HAS_NVFP8_E8M0()
   test_type<__nv_fp8_e8m0>();
 #endif // _CCCL_HAS_NVFP8_E8M0
@@ -140,9 +155,36 @@ TEST_FUNC constexpr bool test()
   return true;
 }
 
+// Values read through volatile are not folded at compile time, so the runtime code path runs
+template <class T>
+TEST_FUNC void test_runtime()
+{
+  using limits        = cuda::std::numeric_limits<T>;
+  volatile T values[] = {
+    T(0.0),
+    T(-0.0),
+    limits::denorm_min(),
+    limits::min(),
+    T(1.0),
+    limits::max(),
+    limits::infinity(),
+    -limits::infinity(),
+    limits::quiet_NaN(),
+    -limits::quiet_NaN(),
+    limits::signaling_NaN()};
+  constexpr bool expected[] = {false, false, false, false, false, false, true, true, false, false, false};
+  for (int i = 0; i < 11; ++i)
+  {
+    T x = values[i];
+    assert(cuda::std::isinf(x) == expected[i]);
+  }
+}
+
 int main(int, char**)
 {
   test();
+  test_runtime<float>();
+  test_runtime<double>();
   static_assert(test());
   return 0;
 }

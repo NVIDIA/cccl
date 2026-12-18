@@ -11,45 +11,70 @@ import numpy as np
 
 from .. import _bindings
 from .. import _cccl_interop as cccl
-from .._caching import cache_with_registered_key_functions
+from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import (
-    call_build,
     get_value_type,
     set_cccl_iterator_state,
-    to_cccl_value_state,
+    set_cccl_value_state,
 )
+from .._proxy import is_proxy
+from .._serialization import (
+    BOOL,
+    BUILD_RESULTS,
+    CONDITIONAL,
+    ENUM,
+    ITER,
+    OP,
+    VALUE,
+    Serializable,
+)
+from .._utils import get_init_kind
 from .._utils.protocols import (
     get_data_pointer,
-    is_device_array,
     validate_and_get_stream,
 )
 from .._utils.temp_storage_buffer import TempStorageBuffer
-from ..op import OpAdapter, make_op_adapter
+from ..op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ..typing import DeviceArrayLike, GpuStruct, IteratorT, Operator
 
 
-def get_init_kind(
-    init_value: np.ndarray | DeviceArrayLike | GpuStruct | None,
-) -> _bindings.InitKind:
-    match init_value:
-        case None:
-            return _bindings.InitKind.NO_INIT
-        case _ if is_device_array(init_value):
-            return _bindings.InitKind.FUTURE_VALUE_INIT
-        case _:
-            return _bindings.InitKind.VALUE_INIT
-
-
-class _Scan:
+class _Scan(Serializable):
     __slots__ = [
-        "build_result",
+        "_bound_build_result",
+        "build_results",
         "d_in_cccl",
         "d_out_cccl",
         "init_value_cccl",
+        "_device_init_owner",
         "op_cccl",
-        "device_scan_fn",
         "init_kind",
+        "force_inclusive",
+        "device_scan_fn",
+        "_args_with_unset_state",
+        # Perf cache; see _Reduce.__slots__ for rationale. init_value isn't
+        # cached this way -- same reason h_init isn't: it's mutable.
+        "_last_loaded_build_result",
     ]
+
+    __serialization_schema__ = (
+        ("init_kind", ENUM(_bindings.InitKind)),
+        ("force_inclusive", BOOL),
+        ("d_in_cccl", ITER),
+        ("d_out_cccl", ITER),
+        ("op_cccl", OP),
+        (
+            "init_value_cccl",
+            CONDITIONAL(
+                "init_kind",
+                {
+                    _bindings.InitKind.NO_INIT: None,
+                    _bindings.InitKind.FUTURE_VALUE_INIT: ITER,
+                    _bindings.InitKind.VALUE_INIT: VALUE,
+                },
+            ),
+        ),
+        ("build_results", BUILD_RESULTS(_bindings.DeviceScanBuildResult)),
+    )
 
     # TODO: constructor shouldn't require concrete `d_in`, `d_out`:
     def __init__(
@@ -59,11 +84,13 @@ class _Scan:
         op: OpAdapter,
         init_value: np.ndarray | DeviceArrayLike | GpuStruct | None,
         force_inclusive: bool,
+        compute_capability=None,
     ):
         self.d_in_cccl = cccl.to_cccl_input_iter(d_in)
         self.d_out_cccl = cccl.to_cccl_output_iter(d_out)
 
         self.init_kind = get_init_kind(init_value)
+        self._device_init_owner: DeviceArrayLike | None = None
 
         self.init_value_cccl: _bindings.Iterator | _bindings.Value | None
 
@@ -81,38 +108,98 @@ class _Scan:
                 init_value_type_info = self.init_value_cccl.value_type
 
             case _bindings.InitKind.VALUE_INIT:
-                init_value_typed = cast(np.ndarray | GpuStruct, init_value)
+                init_value_typed = cast("np.ndarray | GpuStruct", init_value)
                 self.init_value_cccl = cccl.to_cccl_value(init_value_typed)
                 value_type = get_value_type(init_value_typed)
                 init_value_type_info = self.init_value_cccl.type
 
+        self.force_inclusive = force_inclusive
+
         # Compile the op with value types
         self.op_cccl = op.compile((value_type, value_type), value_type)
 
-        self.build_result = call_build(
+        # The compute method is bound lazily on the first __call__.
+        self._last_loaded_build_result = None
+        self._args_with_unset_state: tuple[str, ...] = ()
+        self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceScanBuildResult,
-            self.d_in_cccl,
-            self.d_out_cccl,
-            self.op_cccl,
-            init_value_type_info,
+            d_in,
+            d_out,
+            op,
+            init_value,
             force_inclusive,
             self.init_kind,
+            compute_capability=compute_capability,
+            builder=lambda: cccl.build_for_ccs(
+                _bindings.DeviceScanBuildResult,
+                self.d_in_cccl,
+                self.d_out_cccl,
+                self.op_cccl,
+                init_value_type_info,
+                force_inclusive,
+                self.init_kind,
+                compute_capability=compute_capability,
+            ),
         )
 
-        match (force_inclusive, self.init_kind):
-            case (True, _bindings.InitKind.FUTURE_VALUE_INIT):
-                self.device_scan_fn = self.build_result.compute_inclusive_future_value
-            case (True, _bindings.InitKind.VALUE_INIT):
-                self.device_scan_fn = self.build_result.compute_inclusive
-            case (True, _bindings.InitKind.NO_INIT):
-                self.device_scan_fn = self.build_result.compute_inclusive_no_init
+    def _after_deserialize(self) -> None:
+        # deserialize() bypasses __init__ (see Serializable.deserialize),
+        # where this cache is otherwise initialized.
+        self._last_loaded_build_result = None
+        # Reconstruction drops runtime bytes and device addresses.
+        self._device_init_owner = None
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+        if self.init_kind is not _bindings.InitKind.NO_INIT:
+            self._args_with_unset_state += ("init_value",)
 
+    def _copy_for_factory(
+        self,
+        *,
+        op: Operator,
+        init_value: np.ndarray | DeviceArrayLike | GpuStruct | None = None,
+        **kwargs,
+    ) -> _Scan:
+        executor = self._copy_descriptors(bound_build_result=self._bound_build_result)
+        rebind_op_state(executor.op_cccl, op)
+        if is_proxy(init_value):
+            executor._args_with_unset_state = ("init_value",)
+            return executor
+        if init_value is not None:
+            # The cached template was built with a proxy for a device initializer.
+            # Bind the original factory argument before the executor can launch.
+            if self.init_kind is _bindings.InitKind.FUTURE_VALUE_INIT:
+                executor.init_value_cccl = cccl.to_cccl_input_iter(init_value)
+                executor._device_init_owner = cast(DeviceArrayLike, init_value)
+            else:
+                executor.init_value_cccl = cccl.to_cccl_value(
+                    cast("np.ndarray | GpuStruct", init_value)
+                )
+        executor._args_with_unset_state = ()
+        return executor
+
+    def _bind_device_scan_fn(self, loaded_build_result) -> None:
+        # Derived from force_inclusive + init_kind, from the loaded build result (not
+        # serialized as a function); bound at __call__ once resolve_build_result picks
+        # + loads the current device's build result.
+        #
+        # Perf: skip re-deriving when loaded_build_result's identity is
+        # unchanged (see _Reduce._bind_device_reduce_fn).
+        if loaded_build_result is self._last_loaded_build_result:
+            return
+        match (self.force_inclusive, self.init_kind):
+            case (True, _bindings.InitKind.FUTURE_VALUE_INIT):
+                self.device_scan_fn = loaded_build_result.compute_inclusive_future_value
+            case (True, _bindings.InitKind.VALUE_INIT):
+                self.device_scan_fn = loaded_build_result.compute_inclusive
+            case (True, _bindings.InitKind.NO_INIT):
+                self.device_scan_fn = loaded_build_result.compute_inclusive_no_init
             case (False, _bindings.InitKind.FUTURE_VALUE_INIT):
-                self.device_scan_fn = self.build_result.compute_exclusive_future_value
+                self.device_scan_fn = loaded_build_result.compute_exclusive_future_value
             case (False, _bindings.InitKind.VALUE_INIT):
-                self.device_scan_fn = self.build_result.compute_exclusive
+                self.device_scan_fn = loaded_build_result.compute_exclusive
             case (False, _bindings.InitKind.NO_INIT):
                 raise ValueError("Exclusive scan with No init value is not supported")
+        self._last_loaded_build_result = loaded_build_result
 
     def __call__(
         self,
@@ -120,35 +207,70 @@ class _Scan:
         temp_storage,
         d_in,
         d_out,
-        op: Callable | OpAdapter,
-        init_value: np.ndarray | DeviceArrayLike | GpuStruct | None,
+        op: Callable | OpAdapter | _Unchanged = UNCHANGED,
+        init_value: np.ndarray | DeviceArrayLike | GpuStruct | None | _Unchanged = (
+            UNCHANGED
+        ),
         num_items: int,
         stream=None,
     ):
+        """Omit ``op`` or ``init_value`` to reuse the value passed at construction
+        or the last value supplied in a call.
+
+        A cloned or deserialized executor requires an explicit ``init_value``
+        if it uses an initializer, and an explicit ``op`` if the operator
+        has runtime state. After setting that state, later calls may omit them.
+        """
+        args_with_unset_state = self._args_with_unset_state
+        if args_with_unset_state:
+            if init_value is UNCHANGED and "init_value" in args_with_unset_state:
+                raise ValueError(
+                    "Pass init_value explicitly to set the scan initializer"
+                )
+            if op is UNCHANGED and "op" in args_with_unset_state:
+                raise ValueError("Pass op explicitly to set the scan operator state")
+
+        # Select (and lazily load) the current device's build result, then bind the
+        # derived compute fn from it.
+        loaded_build_result = cccl.resolve_build_result(
+            self.build_results, self._bound_build_result
+        )
+        self._bind_device_scan_fn(loaded_build_result)
+
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
-        # Update op state for stateful ops
-        op_adapter = make_op_adapter(op)
-        self.op_cccl.state = op_adapter.get_state()
+        # Publish the new operator state only after the initializer update succeeds.
+        op_state = make_op_adapter(op).get_state() if op is not UNCHANGED else None
 
-        match self.init_kind:
-            case _bindings.InitKind.FUTURE_VALUE_INIT:
-                # We know that the init_value_cccl is an Iterator, so this cast
-                # tells MyPy what the actual type is. cast() is a no-op at runtime,
-                # which makes it better than isinstance() since this is a hot path
-                # and we have to minimize the work we do prior to calling the
-                # kernel.
-                self.init_value_cccl = cast(_bindings.Iterator, self.init_value_cccl)
-                set_cccl_iterator_state(self.init_value_cccl, init_value)
+        if init_value is not UNCHANGED:
+            match self.init_kind:
+                case _bindings.InitKind.FUTURE_VALUE_INIT:
+                    # We know that the init_value_cccl is an Iterator, so this cast
+                    # tells MyPy what the actual type is. cast() is a no-op at runtime,
+                    # which makes it better than isinstance() since this is a hot path
+                    # and we have to minimize the work we do prior to calling the
+                    # kernel.
+                    self.init_value_cccl = cast(
+                        _bindings.Iterator, self.init_value_cccl
+                    )
+                    device_init = cast(DeviceArrayLike, init_value)
+                    set_cccl_iterator_state(self.init_value_cccl, device_init)
+                    self._device_init_owner = device_init
 
-            case _bindings.InitKind.VALUE_INIT:
-                self.init_value_cccl = cast(_bindings.Value, self.init_value_cccl)
-                self.init_value_cccl.state = to_cccl_value_state(
-                    cast(np.ndarray | GpuStruct, init_value)
-                )
+                case _bindings.InitKind.VALUE_INIT:
+                    self.init_value_cccl = cast(_bindings.Value, self.init_value_cccl)
+                    set_cccl_value_state(
+                        self.init_value_cccl,
+                        cast("np.ndarray | GpuStruct", init_value),
+                    )
 
-        stream_handle = validate_and_get_stream(stream)
+        if op_state is not None:
+            self.op_cccl.state = op_state
+        if args_with_unset_state:
+            self._args_with_unset_state = ()
 
         if temp_storage is None:
             temp_storage_bytes = 0
@@ -172,13 +294,14 @@ class _Scan:
 
 # TODO Figure out `sum` without operator and initial value
 # TODO Accept stream
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_Scan._copy_for_factory)
 def make_exclusive_scan(
     *,
     d_in: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike | IteratorT,
     op: Operator,
     init_value: np.ndarray | DeviceArrayLike | GpuStruct,
+    compute_capability=None,
 ):
     """Computes a device-wide scan using the specified binary ``op`` and initial value ``init``.
 
@@ -197,12 +320,27 @@ def make_exclusive_scan(
             The signature is ``(T, T) -> T``, where ``T`` is the data type of
             the initial value ``init_value``.
         init_value: Numpy array, device array, or GPU struct storing initial value of the scan
+            The executor holds a reference to the currently bound device array.
+            When replacing it or releasing the executor, keep the array alive
+            until all GPU work that uses it has completed.
+        compute_capability: Compute capability, or list of capabilities, to
+            build for ahead of time. Accepts a packed int (e.g. ``90``), a
+            ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
+            thereof. When ``None`` (the default), the current device's
+            architecture is used.
 
     Returns:
-        A callable object that can be used to perform the scan
+        A callable scan executor with bindings independent of other factory results.
     """
     op_adapter = make_op_adapter(op)
-    return _Scan(d_in, d_out, op_adapter, init_value, False)
+    return _Scan(
+        d_in,
+        d_out,
+        op_adapter,
+        init_value,
+        False,
+        compute_capability=compute_capability,
+    )
 
 
 def exclusive_scan(
@@ -242,8 +380,6 @@ def exclusive_scan(
         temp_storage=None,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )
@@ -252,8 +388,6 @@ def exclusive_scan(
         temp_storage=tmp_storage,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )
@@ -261,13 +395,14 @@ def exclusive_scan(
 
 # TODO Figure out `sum` without operator and initial value
 # TODO Accept stream
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_Scan._copy_for_factory)
 def make_inclusive_scan(
     *,
     d_in: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike | IteratorT,
     op: Operator,
     init_value: np.ndarray | DeviceArrayLike | GpuStruct | None = None,
+    compute_capability=None,
 ):
     """Computes a device-wide scan using the specified binary ``op`` and initial value ``init``.
 
@@ -286,12 +421,27 @@ def make_inclusive_scan(
             The signature is ``(T, T) -> T``, where ``T`` is the data type of
             the initial value ``init_value``.
         init_value: Numpy array, device array, or GPU struct storing initial value of the scan, or None for no initial value
+            The executor holds a reference to the currently bound device array.
+            When replacing it or releasing the executor, keep the array alive
+            until all GPU work that uses it has completed.
+        compute_capability: Compute capability, or list of capabilities, to
+            build for ahead of time. Accepts a packed int (e.g. ``90``), a
+            ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
+            thereof. When ``None`` (the default), the current device's
+            architecture is used.
 
     Returns:
-        A callable object that can be used to perform the scan
+        A callable scan executor with bindings independent of other factory results.
     """
     op_adapter = make_op_adapter(op)
-    return _Scan(d_in, d_out, op_adapter, init_value, True)
+    return _Scan(
+        d_in,
+        d_out,
+        op_adapter,
+        init_value,
+        True,
+        compute_capability=compute_capability,
+    )
 
 
 def inclusive_scan(
@@ -331,8 +481,6 @@ def inclusive_scan(
         temp_storage=None,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )
@@ -341,8 +489,6 @@ def inclusive_scan(
         temp_storage=tmp_storage,
         d_in=d_in,
         d_out=d_out,
-        op=op,
-        init_value=init_value,
         num_items=num_items,
         stream=stream,
     )

@@ -3,18 +3,31 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_merge.cuh>
+#include <cub/device/dispatch/tuning/tuning_merge.cuh>
+#include <cub/util_device.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
+#include <thrust/sequence.h>
 #include <thrust/sort.h>
 
+#include <cuda/devices>
 #include <cuda/iterator>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/utility>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
-#include <test_util.h>
-
+#include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
+#include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
@@ -57,19 +70,66 @@ void test_keys(Offset size1 = 3623, Offset size2 = 6346, CompareOp compare_op = 
 
   // comparing std::vectors instead compiles in 1m19s, thrust::host_vector 1m23s, thrust::device_vector 1m38
   // let's pick the host_vector, so we don't stress device memory with another (potentially big) allocation
-  c2h::host_vector<Key> result_h(result_d); // perform copy outside CHECK() to propagate a potential bad_alloc
+  const c2h::host_vector<Key> result_h(result_d); // perform copy outside CHECK() to propagate a potential bad_alloc
   CHECK(reference_h == result_h);
 }
 
-C2H_TEST("DeviceMerge::MergeKeys key types", "[merge][device]", types)
+CUB_TEST("DeviceMerge::MergeKeys key types", "[merge][device]", CUB_SMALL, types)
 {
   using key_t    = c2h::get<0, TestType>;
   using offset_t = int;
   test_keys<key_t, offset_t>();
 }
 
-C2H_TEST("DeviceMerge::MergeKeys works for large number of items",
-         "[merge][device][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]")
+// The large tests cut one sorted sequence into the two inputs, so the merged output is that sequence again and the
+// device can check it as it is written. A reference merge on the host needs 80 GiB for 2^33 pairs per input.
+
+// Item `i` of the sorted sequence: the values 0 to 127 in runs of equal length
+struct index_to_sorted_key_op
+{
+  std::int64_t num_items;
+
+  __host__ __device__ auto operator()(std::int64_t i) const -> char
+  {
+    return static_cast<char>(i * 128 / num_items);
+  }
+};
+
+// Item `i` of an input: the smaller input takes every `stride`-th item of the sorted sequence, the larger the rest
+struct index_to_input_key_op
+{
+  index_to_sorted_key_op sorted_key;
+  std::int64_t smaller_size;
+  std::int64_t stride;
+  bool is_smaller;
+
+  __host__ __device__ auto operator()(std::int64_t i) const -> char
+  {
+    if (is_smaller)
+    {
+      return sorted_key(i * stride);
+    }
+    const auto gap = stride - 1; // items of the larger input between two items of the smaller input
+    return sorted_key(i < smaller_size * gap ? i + (i / gap) + 1 : i + smaller_size);
+  }
+};
+
+// Iterators to the items of the two inputs
+auto large_input_iterators(std::int64_t size1, std::int64_t size2)
+{
+  const auto smaller_size = std::min(size1, size2);
+  REQUIRE(smaller_size > 0);
+  const auto stride = (size1 + size2) / smaller_size;
+  const index_to_sorted_key_op sorted_key{size1 + size2};
+  const index_to_input_key_op input1_key{sorted_key, smaller_size, stride, size1 <= size2};
+  const index_to_input_key_op input2_key{sorted_key, smaller_size, stride, size1 > size2};
+  return cuda::std::pair{detail::make_counting_transform_iterator(std::int64_t{0}, input1_key),
+                         detail::make_counting_transform_iterator(std::int64_t{0}, input2_key)};
+}
+
+CUB_TEST("DeviceMerge::MergeKeys works for large number of items",
+         "[merge][device][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         CUB_LARGE)
 try
 {
   using key_t    = char;
@@ -83,15 +143,29 @@ try
     GENERATE_COPY(values({num_items_int_max + offset_t{1000000}, num_items_int_max - 1, offset_t{3}}));
   const offset_t num_items_rhs =
     GENERATE_COPY(values({num_items_int_max + offset_t{1000000}, num_items_int_max, offset_t{3}}));
+  CAPTURE(num_items_lhs, num_items_rhs);
 
-  test_keys<key_t, offset_t>(num_items_lhs, num_items_rhs, cuda::std::less<>{});
+  const auto [keys1_it, keys2_it] = large_input_iterators(num_items_lhs, num_items_rhs);
+  const c2h::device_vector<key_t> keys1_d(keys1_it, keys1_it + num_items_lhs);
+  const c2h::device_vector<key_t> keys2_d(keys2_it, keys2_it + num_items_rhs);
+
+  const offset_t num_items = num_items_lhs + num_items_rhs;
+  const auto expected_keys = detail::make_counting_transform_iterator(offset_t{0}, index_to_sorted_key_op{num_items});
+  detail::large_problem_test_helper keys_check(static_cast<std::size_t>(num_items));
+  merge_keys(thrust::raw_pointer_cast(keys1_d.data()),
+             num_items_lhs,
+             thrust::raw_pointer_cast(keys2_d.data()),
+             num_items_rhs,
+             keys_check.get_flagging_output_iterator(expected_keys),
+             cuda::std::less<>{});
+  keys_check.check_all_results_correct();
 }
-catch (const std::bad_alloc&)
+catch (...)
 {
-  // allocation failure is not a test failure, so we can run tests on smaller GPUs
+  c2h::skip_if_allocation_failure();
 }
 
-C2H_TEST("DeviceMerge::MergeKeys input sizes", "[merge][device]")
+CUB_TEST("DeviceMerge::MergeKeys input sizes", "[merge][device]", CUB_SMALL)
 {
   using key_t    = int;
   using offset_t = int;
@@ -101,7 +175,7 @@ C2H_TEST("DeviceMerge::MergeKeys input sizes", "[merge][device]")
   test_keys<key_t>(size1, size2);
 }
 
-C2H_TEST("DeviceMerge::MergeKeys almost tile-sized input sizes", "[merge][device]")
+CUB_TEST("DeviceMerge::MergeKeys almost tile-sized input sizes", "[merge][device]", CUB_SMALL)
 {
   using key_t    = int;
   using offset_t = int;
@@ -109,7 +183,8 @@ C2H_TEST("DeviceMerge::MergeKeys almost tile-sized input sizes", "[merge][device
   cuda::compute_capability cc{};
   REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
   const offset_t items_per_tile =
-    cub::detail::merge::policy_selector_from_types<key_t, cub::NullType, offset_t>{}(cc).items_per_thread;
+    cub::detail::merge::policy_selector_from_types<key_t*, cub::NullType*, key_t*, cub::NullType*, offset_t>{}(cc)
+      .items_per_thread;
 
   test_keys<key_t>(items_per_tile - 1, 1);
   test_keys<key_t>(items_per_tile, 1);
@@ -127,7 +202,7 @@ struct order
   }
 };
 
-C2H_TEST("DeviceMerge::MergeKeys no operator<", "[merge][device]")
+CUB_TEST("DeviceMerge::MergeKeys no operator<", "[merge][device]", CUB_SMALL)
 {
   using key_t    = unordered_t;
   using offset_t = int;
@@ -239,7 +314,7 @@ void test_pairs(
   CHECK((detail::to_vec(reference_values_h) == detail::to_vec(c2h::host_vector<Value>(result_values_d))));
 }
 
-C2H_TEST("DeviceMerge::MergePairs key types", "[merge][device]", types)
+CUB_TEST("DeviceMerge::MergePairs key types", "[merge][device]", CUB_SMALL, types)
 {
   using key_t    = c2h::get<0, TestType>;
   using value_t  = int;
@@ -248,7 +323,7 @@ C2H_TEST("DeviceMerge::MergePairs key types", "[merge][device]", types)
 }
 
 // TODO(bgruber): fine tune the type sizes again to hit the fallback and the vsmem policies
-// C2H_TEST("DeviceMerge::MergePairs large key types", "[merge][device]", large_types)
+// CUB_TEST("DeviceMerge::MergePairs large key types", "[merge][device]", CUB_LARGE, large_types)
 // {
 //   using key_t    = c2h::get<0, TestType>;
 //   using value_t  = int;
@@ -256,7 +331,7 @@ C2H_TEST("DeviceMerge::MergePairs key types", "[merge][device]", types)
 //   test_pairs<key_t, value_t, offset_t>();
 // }
 
-C2H_TEST("DeviceMerge::MergePairs value types", "[merge][device]", types)
+CUB_TEST("DeviceMerge::MergePairs value types", "[merge][device]", CUB_SMALL, types)
 {
   using key_t    = int;
   using value_t  = c2h::get<0, TestType>;
@@ -264,7 +339,7 @@ C2H_TEST("DeviceMerge::MergePairs value types", "[merge][device]", types)
   test_pairs<key_t, value_t, offset_t>();
 }
 
-C2H_TEST("DeviceMerge::MergePairs input sizes", "[merge][device]")
+CUB_TEST("DeviceMerge::MergePairs input sizes", "[merge][device]", CUB_SMALL)
 {
   using key_t      = int;
   using value_t    = int;
@@ -275,21 +350,47 @@ C2H_TEST("DeviceMerge::MergePairs input sizes", "[merge][device]")
 }
 
 // this test exceeds 4GiB of memory and the range of 32-bit integers
-C2H_TEST("DeviceMerge::MergePairs really large input",
-         "[merge][device][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]")
+CUB_TEST("DeviceMerge::MergePairs really large input",
+         "[merge][device][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         CUB_LARGE)
 try
 {
   using key_t     = char;
   using value_t   = char;
   const auto size = std::int64_t{1} << GENERATE(30, 31, 32, 33);
-  test_pairs<key_t, value_t>(size, size, cuda::std::less<>{});
+  CAPTURE(size);
+
+  const auto [keys1_it, keys2_it] = large_input_iterators(size, size);
+  const c2h::device_vector<key_t> keys1_d(keys1_it, keys1_it + size);
+  const c2h::device_vector<key_t> keys2_d(keys2_it, keys2_it + size);
+
+  // merge is unstable, so each value is equal to its key
+  c2h::device_vector<value_t> values1_d = keys1_d;
+  c2h::device_vector<value_t> values2_d = keys2_d;
+
+  const auto expected_keys =
+    detail::make_counting_transform_iterator(std::int64_t{0}, index_to_sorted_key_op{2 * size});
+  detail::large_problem_test_helper keys_check(static_cast<std::size_t>(2 * size));
+  detail::large_problem_test_helper values_check(static_cast<std::size_t>(2 * size));
+  merge_pairs(
+    thrust::raw_pointer_cast(keys1_d.data()),
+    thrust::raw_pointer_cast(values1_d.data()),
+    size,
+    thrust::raw_pointer_cast(keys2_d.data()),
+    thrust::raw_pointer_cast(values2_d.data()),
+    size,
+    keys_check.get_flagging_output_iterator(expected_keys),
+    values_check.get_flagging_output_iterator(expected_keys),
+    cuda::std::less<>{});
+  keys_check.check_all_results_correct();
+  values_check.check_all_results_correct();
 }
-catch (const std::bad_alloc&)
+catch (...)
 {
-  // allocation failure is not a test failure, so we can run tests on smaller GPUs
+  c2h::skip_if_allocation_failure();
 }
 
-C2H_TEST("DeviceMerge::MergePairs iterators", "[merge][device]")
+CUB_TEST("DeviceMerge::MergePairs iterators", "[merge][device]", CUB_SMALL)
 {
   using key_t             = int;
   using value_t           = int;
@@ -326,7 +427,7 @@ C2H_TEST("DeviceMerge::MergePairs iterators", "[merge][device]")
       if (i < 2 * smaller_size)
       {
         CHECK(result_keys_h[i + 0] == i / 2);
-        CHECK(result_values_h[i + 0] == values_start + i / 2);
+        CHECK(result_values_h[i + 0] == values_start + (i / 2));
       }
       else
       {

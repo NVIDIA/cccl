@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
@@ -16,39 +16,44 @@
 
 #include <cuda/__functional/call_or.h>
 #include <cuda/memory_resource>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include "test_macros.h"
 
 struct test_resource
 {
-  TEST_FUNC void* allocate_sync(std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void* allocate_sync(std::size_t, std::size_t)
   {
     return nullptr;
   }
 
-  TEST_FUNC void deallocate_sync(void* ptr, std::size_t, std::size_t) noexcept
+  TEST_HOST_DEVICE_FUNC void deallocate_sync(void* ptr, std::size_t, std::size_t) noexcept
   {
     // ensure that we did get the right inputs forwarded
     _val = *static_cast<int*>(ptr);
   }
 
-  TEST_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
   {
     return &_val;
   }
 
-  TEST_FUNC void deallocate(cuda::stream_ref, void* ptr, std::size_t, std::size_t)
+  TEST_HOST_DEVICE_FUNC void deallocate(cuda::stream_ref, void* ptr, std::size_t, std::size_t)
   {
     // ensure that we did get the right inputs forwarded
     _val = *static_cast<int*>(ptr);
   }
 
-  TEST_FUNC bool operator==(const test_resource& other) const
+  TEST_HOST_DEVICE_FUNC bool operator==(const test_resource& other) const
   {
     return _val == other._val;
   }
-  TEST_FUNC bool operator!=(const test_resource& other) const
+  TEST_HOST_DEVICE_FUNC bool operator!=(const test_resource& other) const
   {
     return _val != other._val;
   }
@@ -56,7 +61,47 @@ struct test_resource
   int _val = 0;
 };
 
-TEST_FUNC void test()
+struct derived_resource
+    : test_resource
+    , cuda::mr::memory_resource_base<derived_resource>
+{};
+
+using get_memory_resource_list = cuda::execution::property_key_list<cuda::mr::get_memory_resource_t>;
+
+static_assert(cuda::std::execution::__detail::__has_property_keys<derived_resource>);
+static_assert(!cuda::std::execution::__detail::__has_property_keys<cuda::mr::any_resource<>>);
+static_assert(!cuda::std::execution::__detail::__has_property_keys<cuda::mr::any_synchronous_resource<>>);
+static_assert(cuda::std::execution::__detail::__has_property_keys<cuda::mr::resource_ref<>>);
+static_assert(!cuda::std::execution::__detail::__has_property_keys<cuda::mr::synchronous_resource_ref<>>);
+static_assert(cuda::std::is_same_v<cuda::execution::property_keys_t<derived_resource>, get_memory_resource_list>);
+static_assert(
+  cuda::std::is_same_v<cuda::execution::property_keys_t<cuda::mr::resource_ref<>>, get_memory_resource_list>);
+
+using owning_any_env      = cuda::std::execution::env<cuda::mr::any_resource<>>;
+using owning_resource_env = cuda::std::execution::env<derived_resource>;
+using resource_env        = cuda::std::execution::env<cuda::mr::resource_ref<>>;
+using get_memory_resource_env_list =
+  cuda::execution::property_key_list<cuda::execution::property_query<cuda::mr::get_memory_resource_t>>;
+static_assert(
+  cuda::std::is_same_v<cuda::execution::property_keys_t<owning_any_env>, cuda::execution::property_key_list<>>);
+static_assert(cuda::std::is_same_v<cuda::execution::property_keys_t<owning_resource_env>, get_memory_resource_env_list>);
+static_assert(cuda::std::is_same_v<cuda::execution::property_keys_t<resource_env>, get_memory_resource_env_list>);
+
+static_assert(cuda::std::execution::__queryable_with<const derived_resource&, cuda::mr::get_memory_resource_t>);
+static_assert(cuda::std::execution::__queryable_with<const cuda::mr::resource_ref<>&, cuda::mr::get_memory_resource_t>);
+
+using resource_ref = cuda::mr::resource_ref<>;
+static_assert(
+  cuda::std::is_same_v<decltype(cuda::mr::get_memory_resource(cuda::std::declval<resource_ref&>())), resource_ref&>);
+static_assert(cuda::std::is_same_v<decltype(cuda::mr::get_memory_resource(cuda::std::declval<const resource_ref&>())),
+                                   resource_ref>);
+static_assert(cuda::std::is_same_v<decltype(cuda::mr::get_memory_resource(cuda::std::declval<derived_resource&>())),
+                                   derived_resource&>);
+static_assert(
+  cuda::std::is_same_v<decltype(cuda::mr::get_memory_resource(cuda::std::declval<const derived_resource&>())),
+                       const derived_resource&>);
+
+TEST_HOST_DEVICE_FUNC void test()
 {
   test_resource invalid_resource{42};
   { // Can call get_memory_resource on a type with a get_memory_resource method that returns a const lvalue
@@ -64,7 +109,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC const test_resource& get_memory_resource() const noexcept
+      TEST_HOST_DEVICE_FUNC const test_resource& get_memory_resource() const noexcept
       {
         return res_;
       }
@@ -83,7 +128,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC test_resource get_memory_resource() const noexcept
+      TEST_HOST_DEVICE_FUNC test_resource get_memory_resource() const noexcept
       {
         return res_;
       }
@@ -102,7 +147,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC test_resource get_memory_resource() noexcept
+      TEST_HOST_DEVICE_FUNC test_resource get_memory_resource() noexcept
       {
         return res_;
       }
@@ -119,7 +164,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC const test_resource& query(::cuda::mr::get_memory_resource_t) const noexcept
+      TEST_HOST_DEVICE_FUNC const test_resource& query(::cuda::mr::get_memory_resource_t) const noexcept
       {
         return res_;
       }
@@ -138,7 +183,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC test_resource query(::cuda::mr::get_memory_resource_t) const noexcept
+      TEST_HOST_DEVICE_FUNC test_resource query(::cuda::mr::get_memory_resource_t) const noexcept
       {
         return res_;
       }
@@ -158,7 +203,7 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC const test_resource& query(::cuda::mr::get_memory_resource_t) noexcept
+      TEST_HOST_DEVICE_FUNC const test_resource& query(::cuda::mr::get_memory_resource_t) noexcept
       {
         return res_;
       }
@@ -175,12 +220,12 @@ TEST_FUNC void test()
     {
       test_resource res_{};
 
-      TEST_FUNC const test_resource& get_memory_resource() const noexcept
+      TEST_HOST_DEVICE_FUNC const test_resource& get_memory_resource() const noexcept
       {
         return res_;
       }
 
-      TEST_FUNC test_resource query(::cuda::mr::get_memory_resource_t) const noexcept
+      TEST_HOST_DEVICE_FUNC test_resource query(::cuda::mr::get_memory_resource_t) const noexcept
       {
         return res_;
       }
@@ -198,19 +243,19 @@ TEST_FUNC void test()
   { // Can call get_memory_resource directly on a synchronous_resource (returns ref to itself)
     struct sync_only_resource
     {
-      TEST_FUNC void* allocate_sync(std::size_t, std::size_t)
+      TEST_HOST_DEVICE_FUNC void* allocate_sync(std::size_t, std::size_t)
       {
         return nullptr;
       }
 
-      TEST_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
+      TEST_HOST_DEVICE_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
 
-      TEST_FUNC bool operator==(const sync_only_resource&) const noexcept
+      TEST_HOST_DEVICE_FUNC bool operator==(const sync_only_resource&) const noexcept
       {
         return true;
       }
 
-      TEST_FUNC bool operator!=(const sync_only_resource&) const noexcept
+      TEST_HOST_DEVICE_FUNC bool operator!=(const sync_only_resource&) const noexcept
       {
         return false;
       }
@@ -239,31 +284,31 @@ TEST_FUNC void test()
     {
       test_resource inner_{};
 
-      TEST_FUNC void* allocate_sync(std::size_t, std::size_t)
+      TEST_HOST_DEVICE_FUNC void* allocate_sync(std::size_t, std::size_t)
       {
         return nullptr;
       }
 
-      TEST_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
+      TEST_HOST_DEVICE_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
 
-      TEST_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
+      TEST_HOST_DEVICE_FUNC void* allocate(cuda::stream_ref, std::size_t, std::size_t)
       {
         return nullptr;
       }
 
-      TEST_FUNC void deallocate(cuda::stream_ref, void*, std::size_t, std::size_t) noexcept {}
+      TEST_HOST_DEVICE_FUNC void deallocate(cuda::stream_ref, void*, std::size_t, std::size_t) noexcept {}
 
-      TEST_FUNC bool operator==(const resource_with_method&) const noexcept
+      TEST_HOST_DEVICE_FUNC bool operator==(const resource_with_method&) const noexcept
       {
         return true;
       }
 
-      TEST_FUNC bool operator!=(const resource_with_method&) const noexcept
+      TEST_HOST_DEVICE_FUNC bool operator!=(const resource_with_method&) const noexcept
       {
         return false;
       }
 
-      TEST_FUNC const test_resource& get_memory_resource() const noexcept
+      TEST_HOST_DEVICE_FUNC const test_resource& get_memory_resource() const noexcept
       {
         return inner_;
       }
@@ -283,26 +328,26 @@ TEST_FUNC void test()
     {
       struct resource
       {
-        TEST_FUNC void* allocate_sync(std::size_t, std::size_t)
+        TEST_HOST_DEVICE_FUNC void* allocate_sync(std::size_t, std::size_t)
         {
           return nullptr;
         }
 
-        TEST_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
+        TEST_HOST_DEVICE_FUNC void deallocate_sync(void*, std::size_t, std::size_t) noexcept {}
 
-        TEST_FUNC bool operator==(const resource&) const noexcept
+        TEST_HOST_DEVICE_FUNC bool operator==(const resource&) const noexcept
         {
           return true;
         }
 
-        TEST_FUNC bool operator!=(const resource&) const noexcept
+        TEST_HOST_DEVICE_FUNC bool operator!=(const resource&) const noexcept
         {
           return false;
         }
       };
       resource res_{};
 
-      TEST_FUNC resource get_memory_resource() const noexcept
+      TEST_HOST_DEVICE_FUNC resource get_memory_resource() const noexcept
       {
         return res_;
       }
@@ -315,9 +360,21 @@ TEST_FUNC void test()
   }
 }
 
+void test_resource_ref()
+{
+  test_resource resource{};
+
+  cuda::mr::resource_ref<> resource_ref{resource};
+  const auto& const_resource_ref = resource_ref;
+  auto queried_resource_ref      = cuda::mr::get_memory_resource(const_resource_ref);
+  static_assert(cuda::std::is_same_v<decltype(queried_resource_ref), cuda::mr::resource_ref<>>);
+  assert(queried_resource_ref == resource_ref);
+}
+
 int main(int argc, char** argv)
 {
   test();
+  NV_IF_TARGET(NV_IS_HOST, (test_resource_ref();))
 
   return 0;
 }

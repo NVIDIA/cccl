@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,7 +22,9 @@
 #endif // no system header
 
 #include <cuda/__ptx/instructions/get_sreg.h>
+// IWYU pragma: begin_exports
 #include <cuda/__ptx/ptx_dot_variants.h>
+// IWYU pragma: end_exports
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/cstdint>
 
@@ -43,7 +45,7 @@ enum class __dot_shfl_mode
 };
 
 [[maybe_unused]]
-_CCCL_DEVICE static inline uint32_t
+_CCCL_DEVICE_API inline uint32_t
 __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, uint32_t __clamp_segmask)
 {
   auto __lane     = ::cuda::ptx::get_sreg_laneid();
@@ -58,7 +60,11 @@ __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, ui
   }
   else if (__shfl_mode == __dot_shfl_mode::__up)
   {
-    __j = __lane_idx_offset >= __lane ? 0 : __lane - __lane_idx_offset;
+    if (__lane_idx_offset > __lane)
+    {
+      return 1u << __lane;
+    }
+    __j = __lane - __lane_idx_offset;
   }
   else if (__shfl_mode == __dot_shfl_mode::__down)
   {
@@ -75,7 +81,7 @@ __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, ui
 }
 
 template <typename _Tp>
-_CCCL_DEVICE static inline void __shfl_sync_checks(
+_CCCL_DEVICE_API void __shfl_sync_checks(
   __dot_shfl_mode __shfl_mode,
   _Tp,
   [[maybe_unused]] uint32_t __lane_idx_offset,
@@ -88,14 +94,18 @@ _CCCL_DEVICE static inline void __shfl_sync_checks(
   {
     _CCCL_ASSERT(__lane_idx_offset < 32, "the lane index or offset must be less than the warp size");
   }
-  _CCCL_ASSERT((__clamp_segmask | 0b1111100011111) == 0b1111100011111,
-               "clamp value + segmentation mask must use the bit positions [0:4] and [8:12]");
+  // A down-shuffle can receive a negative last-lane index for an empty warp
+  if (__shfl_mode != __dot_shfl_mode::__down || (__clamp_segmask & (1u << 31)) == 0)
+  {
+    _CCCL_ASSERT((__clamp_segmask | 0b1111100011111) == 0b1111100011111,
+                 "clamp value + segmentation mask must use the bit positions [0:4] and [8:12]");
+  }
   _CCCL_ASSERT(::cuda::ptx::__shfl_sync_dst_lane(__shfl_mode, __lane_idx_offset, __clamp_segmask) & __lane_mask,
                "the destination lane must be a member of the lane mask");
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp shfl_sync_idx(
+[[nodiscard]] _CCCL_DEVICE_API _Tp shfl_sync_idx(
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__idx, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
@@ -115,22 +125,20 @@ template <typename _Tp>
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp
+[[nodiscard]] _CCCL_DEVICE_API _Tp
 shfl_sync_idx(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__idx, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.idx.b32 %0, %1, %2, %3, %4;                  \n\t\t"
-               "}"
+  asm volatile("shfl.sync.idx.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp shfl_sync_up(
+[[nodiscard]] _CCCL_DEVICE_API _Tp shfl_sync_up(
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
@@ -150,22 +158,20 @@ template <typename _Tp>
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp
+[[nodiscard]] _CCCL_DEVICE_API _Tp
 shfl_sync_up(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.up.b32 %0, %1, %2, %3, %4;                   \n\t\t"
-               "}"
+  asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp shfl_sync_down(
+[[nodiscard]] _CCCL_DEVICE_API _Tp shfl_sync_down(
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
@@ -185,22 +191,20 @@ template <typename _Tp>
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp
+[[nodiscard]] _CCCL_DEVICE_API _Tp
 shfl_sync_down(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.down.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-               "}"
+  asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp shfl_sync_bfly(
+[[nodiscard]] _CCCL_DEVICE_API _Tp shfl_sync_bfly(
   _Tp __data, bool& __pred, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__bfly, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
@@ -220,18 +224,15 @@ template <typename _Tp>
 }
 
 template <typename _Tp>
-[[nodiscard]] _CCCL_DEVICE static inline _Tp
+[[nodiscard]] _CCCL_DEVICE_API _Tp
 shfl_sync_bfly(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, uint32_t __lane_mask) noexcept
 {
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__bfly, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile( //
-    "{                                                      \n\t\t"
-    "shfl.sync.bfly.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-    "}"
-    : "=r"(__ret)
-    : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
+  asm volatile("shfl.sync.bfly.b32 %0, %1, %2, %3, %4;"
+               : "=r"(__ret)
+               : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 

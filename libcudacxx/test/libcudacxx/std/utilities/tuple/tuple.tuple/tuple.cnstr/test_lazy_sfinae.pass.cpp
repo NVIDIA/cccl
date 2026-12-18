@@ -65,7 +65,7 @@ struct AllowAssertT
 // will cause a static assertion.
 TEST_FUNC void test_tuple_like_lazy_sfinae()
 {
-#if defined(_CUDA_STD_VERSION)
+#ifdef _CUDA_STD_VERSION
   // This test requires libc++'s reduced arity initialization.
   using T1 = ConstructibleFromT<cuda::std::pair<int, int>>;
   using T2 = CtorAssertsT<int>;
@@ -112,10 +112,23 @@ TEST_FUNC void test_const_Types_lazy_sfinae()
   assert(cuda::std::get<0>(t).value == 42);
 }
 
+struct NonTupleLike
+{
+  int value;
+};
+
+TEST_FUNC void test_non_tuple_like_lazy_sfinae()
+{
+  NonTupleLike value{42};
+  cuda::std::tuple<NonTupleLike> tuple = cuda::std::make_tuple(value);
+  assert(cuda::std::get<0>(tuple).value == 42);
+}
+
 int main(int, char**)
 {
   test_tuple_like_lazy_sfinae();
   test_const_Types_lazy_sfinae();
+  test_non_tuple_like_lazy_sfinae();
 
   return 0;
 }

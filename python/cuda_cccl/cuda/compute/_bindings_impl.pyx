@@ -6,6 +6,7 @@
 # distutils: language = c++
 # cython: language_level=3
 # cython: linetrace=True
+# cython: freethreading_compatible=True
 
 # Python signatures are declared in the companion Python stub file _bindings.pyi
 # Make sure to update PYI with change to Python API to ensure that Python
@@ -13,8 +14,9 @@
 
 from libc.string cimport memset, memcpy
 from libc.stdint cimport uint8_t, uint32_t, uint64_t, int64_t, uintptr_t
-from libc.stdlib cimport malloc, free
-from cpython.bytes cimport PyBytes_FromStringAndSize
+from cpython.bytearray cimport PyByteArray_FromStringAndSize
+from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AsStringAndSize
+from cpython.mem cimport PyMem_Malloc, PyMem_Free
 
 from cpython.buffer cimport (
     Py_buffer, PyBUF_SIMPLE, PyBUF_ANY_CONTIGUOUS,
@@ -25,7 +27,24 @@ from cpython.pycapsule cimport (
 )
 
 import ctypes
+import threading
 from enum import IntEnum
+
+# Serializes the one-time transition of a build result to "loaded". The backend
+# loader runs under `with nogil` (releasing the GIL), so without this lock two
+# concurrent first-time __call__s on the same build result could both pass the
+# `_loaded` guard and load the same handle twice.
+_LOAD_LOCK = threading.Lock()
+
+
+def _load_once(build_result, loader):
+    with _LOAD_LOCK:
+        if build_result._loaded:
+            return
+        loader(build_result)
+        build_result._loaded = True
+
+
 cdef extern from "<cuda.h>":
     cdef struct OpaqueCUstream_st
     cdef struct OpaqueCUkernel_st
@@ -43,6 +62,15 @@ cdef extern from "<cuda.h>":
 # types.h does not define.
 include "_bindings_op_code_type.pxi"
 
+# Backend-conditional cccl_build_config + _get_build_config / _pch_cache_dir_impl.
+# Every build entry point below takes a fresh per-build config from
+# `_get_build_config()`, holds it in a local, and passes its pointer into the
+# `_build_ex` call; what that config carries is the one thing that differs
+# between backends. v2 enables precompiled headers at the current cache
+# directory; v1 leaves it zeroed (NVRTC has no PCH cache, and cuda.compute wants
+# none of v1's other fields).
+include "_bindings_build_config.pxi"
+
 
 cdef extern from "cccl/c/types.h":
     cpdef enum cccl_type_enum:
@@ -59,6 +87,7 @@ cdef extern from "cccl/c/types.h":
         FLOAT64 "CCCL_FLOAT64"
         STORAGE "CCCL_STORAGE"
         BOOLEAN "CCCL_BOOLEAN"
+        BFLOAT16 "CCCL_BFLOAT16"
 
     cpdef enum cccl_op_kind_t:
        STATELESS "CCCL_STATELESS"
@@ -171,7 +200,7 @@ cdef void _validate_alignment(int alignment) except *:
     Alignment must be positive integer and a power of two
     that can be represented by uint32_t type.
     """
-    cdef uint32_t val
+    cdef uint32_t val = 0
     if alignment < 1:
         raise ValueError(
             "Alignment must be non-negative, "
@@ -207,22 +236,49 @@ cdef class Op:
     cdef bytes op_encoded_name
     cdef bytes code_bytes
     cdef bytes state_bytes
-    cdef list extra_ltoirs_list  # Python list to keep bytes alive
-    cdef list extra_code_types_list  # Python list of code_type strings; kept alive in parallel with extra_ltoirs_list
+    cdef tuple extra_ltoirs_tuple  # Python tuple to keep bytes alive
+    cdef tuple extra_code_types_tuple  # Python tuple of code_type strings; kept alive in parallel with extra_ltoirs_tuple
     cdef const char** extra_ltoirs_ptrs
     cdef size_t* extra_ltoir_sizes_arr
     cdef cccl_op_code_type* extra_code_types_arr
     cdef cccl_op_t op_data
 
+    def __cinit__(self):
+        self.extra_ltoirs_ptrs = NULL
+        self.extra_ltoir_sizes_arr = NULL
+        self.extra_code_types_arr = NULL
+        memset(&self.op_data, 0, sizeof(cccl_op_t))
+        self.op_data.type = OpKind.STATELESS
+        self.op_data.code_type = cccl_op_code_type.CCCL_OP_LTOIR
+        self.op_data.alignment = 1
+
+    def __dealloc__(self):
+        if self.extra_ltoirs_ptrs != NULL:
+            PyMem_Free(self.extra_ltoirs_ptrs)
+            self.extra_ltoirs_ptrs = NULL
+        if self.extra_ltoir_sizes_arr != NULL:
+            PyMem_Free(self.extra_ltoir_sizes_arr)
+            self.extra_ltoir_sizes_arr = NULL
+        if self.extra_code_types_arr != NULL:
+            PyMem_Free(self.extra_code_types_arr)
+            self.extra_code_types_arr = NULL
 
     cdef void _set_members(self, cccl_op_kind_t op_type, str name, bytes code_bytes, str code_kind, bytes state, int state_alignment, list extra_bytes, list extra_kinds):
+        cdef size_t num_extra = 0
+        cdef size_t i = 0
+        cdef char* bytes_ptr = NULL
+        cdef Py_ssize_t bytes_size = 0
+        if self.op_encoded_name is not None:
+            # prevent double initialization
+            return
+        # zero-initialize op_t struct storage
         memset(&self.op_data, 0, sizeof(cccl_op_t))
         # Reference Python objects in the class to ensure lifetime.
         self.op_encoded_name = name.encode("utf-8")
         self.code_bytes = code_bytes
         self.state_bytes = state
-        self.extra_ltoirs_list = extra_bytes
-        self.extra_code_types_list = extra_kinds
+        self.extra_ltoirs_tuple = tuple(extra_bytes)
+        self.extra_code_types_tuple = tuple(extra_kinds)
         # set fields of op_data struct
         self.op_data.type = op_type
         self.op_data.name = <const char *>self.op_encoded_name
@@ -234,15 +290,22 @@ cdef class Op:
         self.op_data.state = <void *><const char *>state
 
         # Handle extras (parallel arrays on the C side).
-        cdef size_t num_extra = len(extra_bytes)
+        num_extra = len(extra_bytes)
         if num_extra > 0:
-            self.extra_ltoirs_ptrs = <const char**>malloc(num_extra * sizeof(const char*))
-            self.extra_ltoir_sizes_arr = <size_t*>malloc(num_extra * sizeof(size_t))
-            self.extra_code_types_arr = <cccl_op_code_type*>malloc(num_extra * sizeof(cccl_op_code_type))
+            self.extra_ltoirs_ptrs = <const char**>PyMem_Malloc(num_extra * sizeof(const char*))
+            if self.extra_ltoirs_ptrs == NULL:
+                raise MemoryError()
+            self.extra_ltoir_sizes_arr = <size_t*>PyMem_Malloc(num_extra * sizeof(size_t))
+            if self.extra_ltoir_sizes_arr == NULL:
+                raise MemoryError()
+            self.extra_code_types_arr = <cccl_op_code_type*>PyMem_Malloc(num_extra * sizeof(cccl_op_code_type))
+            if self.extra_code_types_arr == NULL:
+                raise MemoryError()
             for i in range(num_extra):
-                eb = <bytes>extra_bytes[i]
-                self.extra_ltoirs_ptrs[i] = <const char*>eb
-                self.extra_ltoir_sizes_arr[i] = len(eb)
+                # Cython automatically raises if call return -1
+                PyBytes_AsStringAndSize(extra_bytes[i], &bytes_ptr, &bytes_size)
+                self.extra_ltoirs_ptrs[i] = <const char*>bytes_ptr
+                self.extra_ltoir_sizes_arr[i] = <size_t>bytes_size
                 self.extra_code_types_arr[i] = _parse_code_type(extra_kinds[i])
             self.op_data.extra_ltoirs = self.extra_ltoirs_ptrs
             self.op_data.extra_ltoir_sizes = self.extra_ltoir_sizes_arr
@@ -257,8 +320,9 @@ cdef class Op:
             self.op_data.extra_code_types = NULL
             self.op_data.num_extra_ltoirs = 0
 
-
-    def __cinit__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
+    def __init__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
+        cdef bytes code_bytes
+        cdef str code_kind
         # ltoir accepts either raw `bytes` (legacy — treated as LTO-IR) or a
         # DeviceCode instance (carries its own format tag via .kind / .op_bytes).
         # extra_ltoirs accepts a list of either form, mixable.
@@ -282,8 +346,6 @@ cdef class Op:
 
         # Unpack ltoir → (bytes, kind). DeviceCode duck-typed via attributes
         # to avoid importing it here.
-        cdef bytes code_bytes
-        cdef str code_kind
         if isinstance(ltoir, bytes):
             code_bytes = <bytes>ltoir
             code_kind = "ltoir"
@@ -333,23 +395,25 @@ cdef class Op:
             <list> extra_kinds,
         )
 
-    def __dealloc__(self):
-        if self.extra_ltoirs_ptrs != NULL:
-            free(self.extra_ltoirs_ptrs)
-            self.extra_ltoirs_ptrs = NULL
-        if self.extra_ltoir_sizes_arr != NULL:
-            free(self.extra_ltoir_sizes_arr)
-            self.extra_ltoir_sizes_arr = NULL
-        if self.extra_code_types_arr != NULL:
-            free(self.extra_code_types_arr)
-            self.extra_code_types_arr = NULL
-
     cdef void set_state(self, bytes state):
+        cdef Py_ssize_t state_nbytes = 0
+        cdef char* state_ptr = NULL
+        # Cython automatically raises if call returns -1
+        PyBytes_AsStringAndSize(state, &state_ptr, &state_nbytes)
         self.state_bytes = state
-        self.op_data.state = <void *><const char *>state
+        self.op_data.state = <void *>(state_ptr)
+        self.op_data.size = <size_t>(state_nbytes)
 
     @property
     def state(self):
+       """
+       Operator's runtime state bytes.
+
+       The state supports assignment of new bytes object. The caller must ensure
+       that the new buffer's size and layout match what the operator code expects,
+       including when the operator is used with an existing compiled executor.
+       Assigning new state does not rebuild or validate the compiled code.
+       """
        return self.state_bytes
 
     @state.setter
@@ -358,6 +422,7 @@ cdef class Op:
 
     @property
     def name(self):
+        "Name of the operator"
         return self.op_encoded_name.decode("utf-8")
 
     @property
@@ -367,7 +432,13 @@ cdef class Op:
 
     @property
     def state_alignment(self):
+        "Alignment of state storage"
         return self.op_data.alignment
+
+    @property
+    def operator_type(self):
+        """Return the op kind (stateless/stateful) for serialization."""
+        return OpKind(<int>self.op_data.type)
 
     @property
     def code(self):
@@ -381,22 +452,79 @@ cdef class Op:
         from cuda.compute._device_code import DeviceCode
         return [
             DeviceCode(op_bytes=b, kind=k)
-            for b, k in zip(self.extra_ltoirs_list, self.extra_code_types_list)
+            for b, k in zip(self.extra_ltoirs_tuple, self.extra_code_types_tuple)
         ]
 
     cdef str _code_kind(self):
         cdef cccl_op_code_type t = self.op_data.code_type
-        if t == CCCL_OP_LTOIR:
-            return "ltoir"
-        if t == CCCL_OP_CPP_SOURCE:
-            return "cpp_source"
-        # CCCL_OP_LLVM_IR is only defined on the v2 build; _parse_code_type
-        # maps "llvm_ir" to CCCL_OP_LTOIR on v1, so we must test CCCL_OP_LTOIR
-        # first (above) before reaching here.
-        if t == _parse_code_type("llvm_ir"):
-            return "llvm_ir"
-        return "ltoir"
+        return _repr_code_type(t)
 
+    def _clone(self):
+        "Create a copy with disjoint storage for state, while sharing code data"
+        cdef size_t i, num_extra_ltoirs = 0
+        cdef size_t state_size = 0
+        cdef Op op_clone = Op.__new__(Op)
+        op_clone.op_encoded_name = self.op_encoded_name
+        op_clone.code_bytes = self.code_bytes
+        op_clone.extra_ltoirs_tuple = self.extra_ltoirs_tuple
+        op_clone.extra_code_types_tuple = self.extra_code_types_tuple
+        op_clone.op_data.type = self.op_data.type
+        op_clone.op_data.name = self.op_data.name
+        op_clone.op_data.code = self.op_data.code
+        op_clone.op_data.code_size = self.op_data.code_size
+        op_clone.op_data.code_type = self.op_data.code_type
+        state_size = self.op_data.size
+        op_clone.op_data.size = state_size
+        op_clone.op_data.alignment = self.op_data.alignment
+        op_clone.op_data.state = NULL
+        if state_size > 0:
+            # allocate new bytes and copy of content into it
+            op_clone.state_bytes = PyBytes_FromStringAndSize(NULL, state_size)
+            op_clone.op_data.state = <void *>(<const char*>(op_clone.state_bytes))
+            memcpy(op_clone.op_data.state, self.op_data.state, state_size)
+        else:
+            op_clone.state_bytes = b""
+        op_clone.op_data.extra_ltoirs = NULL
+        op_clone.op_data.extra_ltoir_sizes = NULL
+        num_extra_ltoirs = self.op_data.num_extra_ltoirs
+        op_clone.op_data.num_extra_ltoirs = num_extra_ltoirs
+        op_clone.op_data.extra_code_types = NULL
+        if num_extra_ltoirs > 0:
+            op_clone.extra_ltoirs_ptrs = <const char**>PyMem_Malloc(num_extra_ltoirs * sizeof(const char*))
+            if op_clone.extra_ltoirs_ptrs == NULL:
+                raise MemoryError()
+            op_clone.extra_ltoir_sizes_arr = <size_t*>PyMem_Malloc(num_extra_ltoirs * sizeof(size_t))
+            if op_clone.extra_ltoir_sizes_arr == NULL:
+                raise MemoryError()
+            op_clone.extra_code_types_arr = <cccl_op_code_type*>PyMem_Malloc(num_extra_ltoirs * sizeof(cccl_op_code_type))
+            if op_clone.extra_code_types_arr == NULL:
+                raise MemoryError()
+            for i in range(num_extra_ltoirs):
+                op_clone.extra_ltoirs_ptrs[i] = self.extra_ltoirs_ptrs[i]
+                op_clone.extra_ltoir_sizes_arr[i] = self.extra_ltoir_sizes_arr[i]
+                op_clone.extra_code_types_arr[i] = self.extra_code_types_arr[i]
+            op_clone.op_data.extra_ltoirs = op_clone.extra_ltoirs_ptrs
+            op_clone.op_data.extra_ltoir_sizes = op_clone.extra_ltoir_sizes_arr
+            op_clone.op_data.extra_code_types = op_clone.extra_code_types_arr
+        return op_clone
+
+
+cdef Op _make_default_op():
+    "Create default-argument Op()"
+    cdef Op res = Op.__new__(Op)
+    cdef bytes empty = b""
+    cdef tuple empty_tuple = ()
+    # set Python members
+    res.op_encoded_name = empty
+    res.code_bytes = empty
+    res.state_bytes = empty
+    res.extra_ltoirs_tuple = empty_tuple
+    res.extra_code_types_tuple = empty_tuple
+    # set native pointers accordingly
+    res.op_data.name = <const char *>res.op_encoded_name
+    res.op_data.code = <const char *>res.code_bytes
+    res.op_data.state = <void *><const char *>res.state_bytes
+    return res
 
 
 cdef class TypeInfo:
@@ -423,14 +551,17 @@ cdef class TypeInfo:
 
     @property
     def size(self):
+        "Size of the type's storage"
         return self.type_info.size
 
     @property
     def alignment(self):
+        "Alignment of the type's storage"
         return self.type_info.alignment
 
     @property
     def typenum(self):
+        "Enum encoding mapping of this type to native types"
         return self.type_info.type
 
     def as_bytes(self):
@@ -468,6 +599,11 @@ cdef class Value:
 
     @property
     def state(self):
+        """
+        Storage holding the value.
+
+        Supports assignment with new storage of the same size.
+        """
         return self.state_obj
 
     @state.setter
@@ -483,6 +619,10 @@ cdef class Value:
         cdef uint8_t[:] mem_view = bytearray(sizeof(self.value_data))
         memcpy(&mem_view[0], &self.value_data, sizeof(self.value_data))
         return bytes(mem_view)
+
+    def _clone(self):
+        state_copy = bytearray(self.state_obj)
+        return Value(self.value_type, state_copy)
 
 
 cdef void ensure_buffer(object o) except *:
@@ -533,17 +673,68 @@ cdef inline void * int_as_ptr(size_t ptr_val):
     return <void *>(ptr_val)
 
 
-cdef class StateBase:
+cdef class Pointer():
+    "Represents the pointer value"
+    cdef void* ptr
+
+    def __cinit__(self, arg):
+
+        if isinstance(arg, int):
+            self.ptr = int_as_ptr(arg)
+        else:
+            raise TypeError(
+                "Expected an integer holding pointer value, "
+                f"got type {type(arg)}"
+            )
+
+    @property
+    def pointer(self):
+        return <size_t>self.ptr
+
+    def rebind(self, ptr):
+        """Update the ptr in place from a raw address.
+
+        Clears ``ref``: a raw address has no Python object to keep alive, and
+        recording one here (e.g. the device array the address came from) would
+        keep it alive for as long as this Pointer does, which for the Pointer
+        cached on an Iterator is for as long as the algorithm's wrapper cache
+        entry lives.
+        """
+        if isinstance(ptr, int):
+            self.ptr = int_as_ptr(ptr)
+        else:
+            raise TypeError(
+                "Argument must be an integer holding pointer value, "
+                f"got {type(ptr)}"
+            )
+
+
+cdef class IteratorState:
+    "Represents blob referenced by pointer"
     cdef void *ptr
     cdef object ref
+    cdef size_t state_nbytes
 
-    def __cinit__(self):
-        self.ptr = NULL
-        self.ref = None
+    def __cinit__(self, arg):
+        cdef size_t buffer_size = 0
 
-    cdef inline void set_state(self, void *ptr, object ref):
-        self.ptr = ptr
-        self.ref = ref
+        super().__init__()
+        if isinstance(arg, ctypes._Pointer):
+            self.ptr = ctypes_typed_pointer_payload_ptr(arg)
+            self.ref = arg.contents
+            self.state_nbytes = ctypes.sizeof(self.ref)
+        elif PyObject_CheckBuffer(arg):
+            self.ptr = get_buffer_pointer(arg, &buffer_size)
+            self.ref = arg
+            self.state_nbytes = buffer_size
+        else:
+            raise TypeError(
+                "Expected a ctypes pointer with content, or object of type bytes or bytearray, "
+                f"got type {type(arg)}"
+            )
+
+    cdef inline size_t get_size(self):
+        return self.state_nbytes
 
     @property
     def pointer(self):
@@ -552,75 +743,6 @@ cdef class StateBase:
     @property
     def reference(self):
         return self.ref
-
-
-cdef class Pointer(StateBase):
-    "Represents the pointer value"
-
-    def __cinit__(self, arg):
-        cdef void *ptr
-        cdef object ref
-
-        if isinstance(arg, int):
-            ptr = int_as_ptr(arg)
-            ref = None
-        elif isinstance(arg, ctypes._Pointer):
-            ptr = ctypes_typed_pointer_payload_ptr(arg)
-            ref = arg
-        elif isinstance(arg, ctypes.c_void_p):
-            ptr = int_as_ptr(arg.value)
-            ref = arg
-        else:
-            raise TypeError(
-                "Expect ctypes pointer, integers, or PointerProxy, "
-                f"got type {type(arg)}"
-            )
-        self.set_state(ptr, ref)
-
-
-def make_pointer_object(ptr, owner):
-    cdef Pointer res = Pointer(0)
-
-    if isinstance(ptr, int):
-        res.ptr = int_as_ptr(ptr)
-    elif isinstance(ptr, ctypes.c_void_p):
-        res.ptr = int_as_ptr(ptr.value)
-    else:
-        raise TypeError(
-            "First argument must be an integer, or ctypes.c_void_p, "
-            f"got {type(ptr)}"
-        )
-    res.ref = owner
-    return res
-
-
-cdef class IteratorState(StateBase):
-    "Represents blob referenced by pointer"
-    cdef size_t state_nbytes
-
-    def __cinit__(self, arg):
-        cdef size_t buffer_size = 0
-        cdef void *ptr = NULL
-        cdef object ref = None
-
-        super().__init__()
-        if isinstance(arg, ctypes._Pointer):
-            ptr = ctypes_typed_pointer_payload_ptr(arg)
-            ref = arg.contents
-            self.state_nbytes = ctypes.sizeof(ref)
-        elif PyObject_CheckBuffer(arg):
-            ptr = get_buffer_pointer(arg, &buffer_size)
-            ref = arg
-            self.state_nbytes = buffer_size
-        else:
-            raise TypeError(
-                "Expected a ctypes pointer with content, or object of type bytes or bytearray, "
-                f"got type {type(arg)}"
-            )
-        self.set_state(ptr, ref)
-
-    cdef inline size_t get_size(self):
-        return self.state_nbytes
 
     @property
     def size(self):
@@ -686,6 +808,20 @@ cdef cccl_host_op_fn_ptr_t unbox_host_advance_fn(object host_fn_obj) except *:
     )
 
 
+cdef object _clone_iterator_state(bint is_ptr_kind, size_t size, object state):
+    cdef Py_buffer view
+    cdef bytearray copied_state
+    if is_ptr_kind or (state is None) or (size == 0):
+        return None
+    # Copy the contiguous buffer in memory order, including for objects with __index__.
+    PyObject_GetBuffer(state, &view, PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS)
+    try:
+        copied_state = PyByteArray_FromStringAndSize(<char *>view.buf, view.len)
+    finally:
+        PyBuffer_Release(&view)
+    return IteratorState(copied_state)
+
+
 cdef class Iterator:
     """
     Represents CCCL iterator.
@@ -724,7 +860,13 @@ cdef class Iterator:
     cdef object host_advance_obj
     cdef cccl_iterator_t iter_data
 
-    def __cinit__(self,
+    cdef readonly bint is_ptr_kind
+
+    def __cinit__(self):
+        memset(&self.iter_data, 0, sizeof(cccl_iterator_t))
+        self.iter_data.alignment = 1
+
+    def __init__(self,
         int alignment,
         cccl_iterator_kind_t iterator_type,
         Op advance_fn,
@@ -738,16 +880,10 @@ cdef class Iterator:
         it_kind = iterator_type
         if it_kind == cccl_iterator_kind_t.POINTER:
             if state is None:
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = NULL
             elif isinstance(state, int):
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = int_as_ptr(state)
             elif isinstance(state, Pointer):
-                self.state_obj = state.reference
-                self.iter_data.size = 0
                 self.iter_data.state = (<Pointer>state).ptr
             else:
                 raise TypeError(
@@ -758,6 +894,10 @@ cdef class Iterator:
                 raise ValueError(
                     "host_advance_fn must be set to None for iterators of kind POINTER"
                 )
+            # Pointer is stateless, can be advanced on host directly,
+            # hence no custom host_advance function
+            self.state_obj = None
+            self.iter_data.size = 0
             self.iter_data.host_advance = NULL
             self.host_advance_obj = None
         elif it_kind == cccl_iterator_kind_t.ITERATOR:
@@ -789,6 +929,27 @@ cdef class Iterator:
         self.iter_data.advance = self.advance.op_data
         self.iter_data.dereference = self.dereference.op_data
         self.iter_data.value_type = value_type.type_info
+        self.is_ptr_kind = (it_kind == cccl_iterator_kind_t.POINTER)
+
+    def bind_pointer_state(self, ptr):
+        """Set state from a raw pointer, reusing a cached Pointer instead
+        of allocating one each call. Only valid when is_ptr_kind is True.
+        """
+        if not self.is_ptr_kind:
+            raise ValueError(
+                "bind_pointer_state method should only be called on pointer-like Iterator"
+            )
+        if isinstance(ptr, int):
+            self.iter_data.state = int_as_ptr(ptr)
+        elif isinstance(ptr, ctypes.c_void_p):
+            self.iter_data.state = int_as_ptr(ptr.value)
+        else:
+            raise TypeError(
+                "Argument must be an integer, or ctypes.c_void_p, "
+                f"got {type(ptr)}"
+            )
+        self.iter_data.size = 0
+        self.state_obj = None
 
     @property
     def advance_op(self):
@@ -801,43 +962,33 @@ cdef class Iterator:
     @property
     def state(self):
         if self.iter_data.type == cccl_iterator_kind_t.POINTER:
+            # return the pointer value
             return <size_t>self.iter_data.state
         else:
             return self.state_obj
 
     @state.setter
     def state(self, new_value):
-        cdef ssize_t state_sz = 0
-        cdef size_t ptr = 0
         cdef cccl_iterator_kind_t it_kind = self.iter_data.type
         if it_kind == cccl_iterator_kind_t.POINTER:
             if isinstance(new_value, Pointer):
-                self.state_obj = (<Pointer>new_value).ref
-                self.iter_data.size = state_sz
                 self.iter_data.state = (<Pointer>new_value).ptr
             elif isinstance(new_value, int):
-                self.state_obj = None
-                self.iter_data.size = state_sz
                 self.iter_data.state = int_as_ptr(new_value)
             elif new_value is None:
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = NULL
             else:
                 raise TypeError(
                     "For iterator with type POINTER, state value must have type int or type Pointer, "
                     f"got type {type(new_value)}"
                 )
+            self.iter_data.size = 0
+            self.state_obj = None
         elif it_kind == cccl_iterator_kind_t.ITERATOR:
             if isinstance(new_value, IteratorState):
                 self.state_obj = new_value.reference
                 self.iter_data.size = (<IteratorState>new_value).size
                 self.iter_data.state = (<IteratorState>new_value).ptr
-            elif isinstance(new_value, Pointer):
-                self.state_obj = new_value.reference
-                if self.iter_data.size == 0:
-                    raise ValueError("Assigning incomplete state value to iterator without state size information")
-                self.iter_data.state = (<Pointer>new_value).ptr
             elif PyObject_CheckBuffer(new_value):
                 self.iter_data.state = get_buffer_pointer(new_value, &self.iter_data.size)
                 self.state_obj = new_value
@@ -866,13 +1017,10 @@ cdef class Iterator:
         cdef cccl_type_info type_info = self.iter_data.value_type
         return TypeInfo(type_info.size, type_info.alignment, type_info.type)
 
-    def is_kind_pointer(self):
-        cdef cccl_iterator_kind_t it_kind = self.iter_data.type
-        return (it_kind == cccl_iterator_kind_t.POINTER)
-
-    def is_kind_iterator(self):
-        cdef cccl_iterator_kind_t it_kind = self.iter_data.type
-        return (it_kind == cccl_iterator_kind_t.ITERATOR)
+    @property
+    def alignment(self):
+        """Return the iterator state alignment for serialization."""
+        return self.iter_data.alignment
 
     def as_bytes(self):
         "Debugging ulitity to get memory view into library struct"
@@ -895,6 +1043,63 @@ cdef class Iterator:
                 self.host_advance_obj = None
         else:
             raise ValueError
+
+    cdef object _clone_ptr(self):
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.iter_data.state = NULL
+        _clone.is_ptr_kind = True
+        _clone.advance = self.advance
+        _clone.dereference = self.dereference
+        return _clone
+
+    cdef object _clone_iter(self):
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.advance = self.advance._clone()
+        _clone.iter_data.advance = _clone.advance.op_data
+        _clone.dereference = self.dereference._clone()
+        _clone.iter_data.dereference = _clone.dereference.op_data
+        _clone.host_advance_obj = self.host_advance_obj
+        _clone.state = _clone_iterator_state(self.is_ptr_kind, self.iter_data.size, self.state_obj)
+        return _clone
+
+    def _clone(self):
+        if self.is_ptr_kind:
+            return self._clone_ptr()
+        else:
+            return self._clone_iter()
+
+
+def make_pointer_iterator(int alignment, TypeInfo info not None, uintptr_t state):
+    cdef Iterator res
+    _validate_alignment(alignment)
+    res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = alignment
+    res.iter_data.state = <void *>(state)
+    res.iter_data.value_type = info.type_info
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
+
+
+def make_null_pointer_iterator():
+    cdef Iterator res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = 1
+    res.iter_data.value_type.size = 1
+    res.iter_data.value_type.alignment = 1
+    res.iter_data.value_type.type = cccl_type_enum.UINT8
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
 
 
 cdef class CommonData:
@@ -951,23 +1156,41 @@ cdef class CommonData:
     def libcudacxx_path(self):
         return self.encoded_libcudacxx_path.decode("utf-8")
 
+
+
+
+def pch_cache_dir():
+    """The on-disk precompiled-header cache directory, or None.
+
+    Reports the path last supplied via ``set_pch_cache_dir()``. The resolution
+    chain (CCCL_PCH_CACHE_DIR, XDG_CACHE_HOME, the home cache, a uid-scoped temp
+    directory) lives in ``cuda.compute._pch.resolve_cache_dir()``, not here.
+    Returns None on the v1 (NVRTC) backend, which has no PCH cache, and until a
+    build has configured one.
+    """
+    return _pch_cache_dir_impl()
+
+
 # --------------
 #   DeviceReduce
 # --------------
 
 cdef extern from "cccl/c/reduce.h":
     cdef struct cccl_device_reduce_build_result_t 'cccl_device_reduce_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
+        cccl_determinism_t determinism
 
-    cdef CUresult cccl_device_reduce_build(
+    cdef CUresult cccl_device_reduce_build_ex(
         cccl_device_reduce_build_result_t*,
         cccl_iterator_t,
         cccl_iterator_t,
         cccl_op_t,
-        cccl_value_t,
+        cccl_type_info,
+        cccl_init_kind_t,
         cccl_determinism_t,
-        int, int, const char*, const char*, const char*, const char*
+        int, int, const char*, const char*, const char*, const char*,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_reduce(
@@ -1001,13 +1224,24 @@ cdef extern from "cccl/c/reduce.h":
 
 cdef class DeviceReduceBuildResult:
     cdef cccl_device_reduce_build_result_t build_data
+    # Whether cuLibraryLoadData + cuLibraryGetKernel have populated the
+    # library/kernel handles.
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        # Always zero the C struct so that __dealloc__ + cccl_device_reduce_cleanup
+        # is safe regardless of which initialization path is taken (regular build,
+        # alternate factory like deserialize, or a build that raises mid-way).
+        memset(&self.build_data, 0, sizeof(cccl_device_reduce_build_result_t))
+        self._loaded = False
+
+    def __init__(
         DeviceReduceBuildResult self,
         Iterator d_in,
         Iterator d_out,
         Op op,
-        Value h_init,
+        TypeInfo init_type,
+        cccl_init_kind_t init_kind,
         cccl_determinism_t determinism,
         CommonData common_data
     ):
@@ -1018,15 +1252,17 @@ cdef class DeviceReduceBuildResult:
         cdef const char *thrust_path = common_data.thrust_path_get_c_str()
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
-        memset(&self.build_data, 0, sizeof(cccl_device_reduce_build_result_t))
 
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_reduce_build(
+            status = cccl_device_reduce_build_ex(
                 &self.build_data,
                 d_in.iter_data,
                 d_out.iter_data,
                 op.op_data,
-                h_init.value_data,
+                init_type.type_info,
+                init_kind,
                 determinism,
                 cc_major,
                 cc_minor,
@@ -1034,6 +1270,7 @@ cdef class DeviceReduceBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -1063,6 +1300,13 @@ cdef class DeviceReduceBuildResult:
         cdef size_t storage_sz = <size_t>temp_storage_bytes
         cdef CUstream c_stream = <CUstream><uintptr_t>(stream) if stream else NULL
 
+        # h_init is None for CCCL_NO_INIT builds; the C entry point ignores the
+        # init argument for those, so pass a zero-initialized value.
+        cdef cccl_value_t h_init_data
+        memset(&h_init_data, 0, sizeof(cccl_value_t))
+        if h_init is not None:
+            h_init_data = h_init.value_data
+
         with nogil:
             status = cccl_device_reduce(
                 self.build_data,
@@ -1072,7 +1316,7 @@ cdef class DeviceReduceBuildResult:
                 d_out.iter_data,
                 <uint64_t>num_items,
                 op.op_data,
-                h_init.value_data,
+                h_init_data,
                 c_stream
             )
         if status != 0:
@@ -1117,9 +1361,33 @@ cdef class DeviceReduceBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    @property
+    def determinism(DeviceReduceBuildResult self):
+        return <int>self.build_data.determinism
+
+    def serialize(DeviceReduceBuildResult self):
+        return _reduce_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _reduce_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _reduce_compile(*args)
+
+    def load(DeviceReduceBuildResult self):
+        # Idempotent: the fused build and a prior load() both set _loaded, so
+        # this is a cheap no-op after the first successful load. The guard also
+        # keeps the (unsupported) v2 backend's load stub from firing on an
+        # already-loaded result.
+        if self._loaded:
+            return
+        _load_once(self, _reduce_load)
 
 # ------------
 #   DeviceScan
@@ -1130,10 +1398,10 @@ cdef extern from "cccl/c/scan.h":
     ctypedef bint _Bool
 
     cdef struct cccl_device_scan_build_result_t 'cccl_device_scan_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_scan_build(
+    cdef CUresult cccl_device_scan_build_ex(
         cccl_device_scan_build_result_t*,
         cccl_iterator_t,
         cccl_iterator_t,
@@ -1141,7 +1409,8 @@ cdef extern from "cccl/c/scan.h":
         cccl_type_info,
         _Bool,
         cccl_init_kind_t,
-        int, int, const char*, const char*, const char*, const char*
+        int, int, const char*, const char*, const char*, const char*,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_exclusive_scan(
@@ -1210,8 +1479,13 @@ cdef extern from "cccl/c/scan.h":
 
 cdef class DeviceScanBuildResult:
     cdef cccl_device_scan_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_scan_build_result_t))
+        self._loaded = False
+
+    def __init__(
         DeviceScanBuildResult self,
         Iterator d_in,
         Iterator d_out,
@@ -1228,10 +1502,11 @@ cdef class DeviceScanBuildResult:
         cdef const char *thrust_path = common_data.thrust_path_get_c_str()
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
-        memset(&self.build_data, 0, sizeof(cccl_device_scan_build_result_t))
 
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_scan_build(
+            status = cccl_device_scan_build_ex(
                 &self.build_data,
                 d_in.iter_data,
                 d_out.iter_data,
@@ -1245,6 +1520,7 @@ cdef class DeviceScanBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(f"Error {status} building scan")
@@ -1427,9 +1703,25 @@ cdef class DeviceScanBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceScanBuildResult self):
+        return _scan_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _scan_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _scan_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _scan_load)
 
 # -----------------------
 #   DeviceSegmentedReduce
@@ -1438,10 +1730,10 @@ cdef class DeviceScanBuildResult:
 
 cdef extern from "cccl/c/segmented_reduce.h":
     cdef struct cccl_device_segmented_reduce_build_result_t 'cccl_device_segmented_reduce_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_segmented_reduce_build(
+    cdef CUresult cccl_device_segmented_reduce_build_ex(
         cccl_device_segmented_reduce_build_result_t*,
         cccl_iterator_t,
         cccl_iterator_t,
@@ -1449,8 +1741,14 @@ cdef extern from "cccl/c/segmented_reduce.h":
         cccl_iterator_t,
         cccl_op_t,
         cccl_value_t,
-        int, int, const char*, const char*, const char*, const char*
+        int, int, const char*, const char*, const char*, const char*,
+        const cccl_build_config*
     ) nogil
+
+    # `cccl_device_segmented_reduce` (the execute entry point) is declared in the
+    # generated _bindings_segmented_reduce_backend.pxi included below, because its
+    # signature differs between the v1 and v2 backends.
+
 
     cdef CUresult cccl_device_segmented_reduce_cleanup(
         cccl_device_segmented_reduce_build_result_t* bld_ptr
@@ -1466,8 +1764,13 @@ include "_bindings_segmented_reduce_backend.pxi"
 
 cdef class DeviceSegmentedReduceBuildResult:
     cdef cccl_device_segmented_reduce_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_segmented_reduce_build_result_t))
+        self._loaded = False
+
+    def __init__(
         DeviceSegmentedReduceBuildResult self,
         Iterator d_in,
         Iterator d_out,
@@ -1485,9 +1788,10 @@ cdef class DeviceSegmentedReduceBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_segmented_reduce_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_segmented_reduce_build(
+            status = cccl_device_segmented_reduce_build_ex(
                 &self.build_data,
                 d_in.iter_data,
                 d_out.iter_data,
@@ -1501,6 +1805,7 @@ cdef class DeviceSegmentedReduceBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -1556,9 +1861,25 @@ cdef class DeviceSegmentedReduceBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceSegmentedReduceBuildResult self):
+        return _segmented_reduce_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _segmented_reduce_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _segmented_reduce_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _segmented_reduce_load)
 
 # -----------------
 #   DeviceMergeSort
@@ -1567,17 +1888,18 @@ cdef class DeviceSegmentedReduceBuildResult:
 
 cdef extern from "cccl/c/merge_sort.h":
     cdef struct cccl_device_merge_sort_build_result_t 'cccl_device_merge_sort_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_merge_sort_build(
+    cdef CUresult cccl_device_merge_sort_build_ex(
         cccl_device_merge_sort_build_result_t *bld_ptr,
         cccl_iterator_t d_in_keys,
         cccl_iterator_t d_in_items,
         cccl_iterator_t d_out_keys,
         cccl_iterator_t d_out_items,
         cccl_op_t,
-        int, int, const char*, const char*, const char*, const char*
+        int, int, const char*, const char*, const char*, const char*,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_merge_sort(
@@ -1600,8 +1922,13 @@ cdef extern from "cccl/c/merge_sort.h":
 
 cdef class DeviceMergeSortBuildResult:
     cdef cccl_device_merge_sort_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_merge_sort_build_result_t))
+        self._loaded = False
+
+    def __init__(
         DeviceMergeSortBuildResult self,
         Iterator d_in_keys,
         Iterator d_in_items,
@@ -1618,9 +1945,10 @@ cdef class DeviceMergeSortBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_merge_sort_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_merge_sort_build(
+            status = cccl_device_merge_sort_build_ex(
                 &self.build_data,
                 d_in_keys.iter_data,
                 d_in_items.iter_data,
@@ -1633,6 +1961,7 @@ cdef class DeviceMergeSortBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -1684,9 +2013,25 @@ cdef class DeviceMergeSortBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceMergeSortBuildResult self):
+        return _merge_sort_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _merge_sort_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _merge_sort_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _merge_sort_load)
 
 
 # -------------------
@@ -1695,11 +2040,11 @@ cdef class DeviceMergeSortBuildResult:
 
 cdef extern from "cccl/c/unique_by_key.h":
     cdef struct cccl_device_unique_by_key_build_result_t 'cccl_device_unique_by_key_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
 
-    cdef CUresult cccl_device_unique_by_key_build(
+    cdef CUresult cccl_device_unique_by_key_build_ex(
         cccl_device_unique_by_key_build_result_t *build_ptr,
         cccl_iterator_t d_keys_in,
         cccl_iterator_t d_values_in,
@@ -1707,7 +2052,8 @@ cdef extern from "cccl/c/unique_by_key.h":
         cccl_iterator_t d_values_out,
         cccl_iterator_t d_num_selected_out,
         cccl_op_t comparison_op,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_unique_by_key(
@@ -1731,8 +2077,13 @@ cdef extern from "cccl/c/unique_by_key.h":
 
 cdef class DeviceUniqueByKeyBuildResult:
     cdef cccl_device_unique_by_key_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_unique_by_key_build_result_t))
+        self._loaded = False
+
+    def __init__(
         DeviceUniqueByKeyBuildResult self,
         Iterator d_keys_in,
         Iterator d_values_in,
@@ -1750,9 +2101,10 @@ cdef class DeviceUniqueByKeyBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_unique_by_key_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_unique_by_key_build(
+            status = cccl_device_unique_by_key_build_ex(
                 &self.build_data,
                 d_keys_in.iter_data,
                 d_values_in.iter_data,
@@ -1766,6 +2118,7 @@ cdef class DeviceUniqueByKeyBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -1820,9 +2173,25 @@ cdef class DeviceUniqueByKeyBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceUniqueByKeyBuildResult self):
+        return _unique_by_key_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _unique_by_key_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _unique_by_key_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _unique_by_key_load)
 
 # -----------------
 # DeviceRadixSort
@@ -1830,17 +2199,18 @@ cdef class DeviceUniqueByKeyBuildResult:
 
 cdef extern from "cccl/c/radix_sort.h":
     cdef struct cccl_device_radix_sort_build_result_t 'cccl_device_radix_sort_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_radix_sort_build(
+    cdef CUresult cccl_device_radix_sort_build_ex(
         cccl_device_radix_sort_build_result_t *build_ptr,
         cccl_sort_order_t sort_order,
         cccl_iterator_t d_keys_in,
         cccl_iterator_t d_values_in,
         cccl_op_t decomposer,
         const char* decomposer_return_type,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_radix_sort(
@@ -1867,6 +2237,11 @@ cdef extern from "cccl/c/radix_sort.h":
 
 cdef class DeviceRadixSortBuildResult:
     cdef cccl_device_radix_sort_build_result_t build_data
+    cdef public bint _loaded
+
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_radix_sort_build_result_t))
+        self._loaded = False
 
     def __dealloc__(DeviceRadixSortBuildResult self):
         cdef CUresult status = -1
@@ -1875,7 +2250,7 @@ cdef class DeviceRadixSortBuildResult:
         if (status != 0):
             print(f"Return code {status} encountered during radix_sort result cleanup")
 
-    def __cinit__(
+    def __init__(
         DeviceRadixSortBuildResult self,
         cccl_sort_order_t order,
         Iterator d_keys_in,
@@ -1892,9 +2267,10 @@ cdef class DeviceRadixSortBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_radix_sort_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_radix_sort_build(
+            status = cccl_device_radix_sort_build_ex(
                 &self.build_data,
                 order,
                 d_keys_in.iter_data,
@@ -1907,6 +2283,7 @@ cdef class DeviceRadixSortBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -1962,24 +2339,41 @@ cdef class DeviceRadixSortBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceRadixSortBuildResult self):
+        return _radix_sort_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _radix_sort_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _radix_sort_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _radix_sort_load)
 
 # --------------------------------------------
 #   DeviceUnaryTransform/DeviceBinaryTransform
 # --------------------------------------------
 cdef extern from "cccl/c/transform.h":
     cdef struct cccl_device_transform_build_result_t:
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_unary_transform_build(
+    cdef CUresult cccl_device_unary_transform_build_ex(
         cccl_device_transform_build_result_t *build_ptr,
         cccl_iterator_t d_in,
         cccl_iterator_t d_out,
         cccl_op_t op,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_unary_transform(
@@ -1990,13 +2384,14 @@ cdef extern from "cccl/c/transform.h":
       cccl_op_t op,
       CUstream stream) nogil
 
-    cdef CUresult cccl_device_binary_transform_build(
+    cdef CUresult cccl_device_binary_transform_build_ex(
       cccl_device_transform_build_result_t* build_ptr,
       cccl_iterator_t d_in1,
       cccl_iterator_t d_in2,
       cccl_iterator_t d_out,
       cccl_op_t op,
-      int, int, const char *, const char *, const char *, const char *
+      int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_binary_transform(
@@ -2015,16 +2410,19 @@ cdef extern from "cccl/c/transform.h":
 
 cdef class DeviceUnaryTransform:
     cdef cccl_device_transform_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
+        self._loaded = False
+
+    def __init__(
         self,
         Iterator d_in,
         Iterator d_out,
         Op op,
         CommonData common_data
     ):
-        memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
-
         cdef CUresult status = -1
         cdef int cc_major = common_data.get_cc_major()
         cdef int cc_minor = common_data.get_cc_minor()
@@ -2033,8 +2431,10 @@ cdef class DeviceUnaryTransform:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_unary_transform_build(
+            status = cccl_device_unary_transform_build_ex(
                 &self.build_data,
                 d_in.iter_data,
                 d_out.iter_data,
@@ -2045,6 +2445,7 @@ cdef class DeviceUnaryTransform:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError("Failed to build unary transform")
@@ -2081,15 +2482,36 @@ cdef class DeviceUnaryTransform:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceUnaryTransform self):
+        return _unary_transform_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _unary_transform_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _unary_transform_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _unary_transform_load)
 
 
 cdef class DeviceBinaryTransform:
     cdef cccl_device_transform_build_result_t build_data
+    cdef public bint _loaded
 
-    def __cinit__(
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
+        self._loaded = False
+
+    def __init__(
         self,
         Iterator d_in1,
         Iterator d_in2,
@@ -2097,8 +2519,6 @@ cdef class DeviceBinaryTransform:
         Op op,
         CommonData common_data
     ):
-        memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
-
         cdef CUresult status = -1
         cdef int cc_major = common_data.get_cc_major()
         cdef int cc_minor = common_data.get_cc_minor()
@@ -2107,8 +2527,10 @@ cdef class DeviceBinaryTransform:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_binary_transform_build(
+            status = cccl_device_binary_transform_build_ex(
                 &self.build_data,
                 d_in1.iter_data,
                 d_in2.iter_data,
@@ -2120,6 +2542,7 @@ cdef class DeviceBinaryTransform:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError("Failed to build binary transform")
@@ -2157,9 +2580,25 @@ cdef class DeviceBinaryTransform:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceBinaryTransform self):
+        return _binary_transform_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _binary_transform_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _binary_transform_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _binary_transform_load)
 
 
 # -----------------
@@ -2167,21 +2606,22 @@ cdef class DeviceBinaryTransform:
 # -----------------
 cdef extern from "cccl/c/histogram.h":
     cdef struct cccl_device_histogram_build_result_t 'cccl_device_histogram_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_histogram_build(
+    cdef CUresult cccl_device_histogram_build_ex(
         cccl_device_histogram_build_result_t *build_ptr,
         int num_channels,
         int num_active_channels,
         cccl_iterator_t d_samples,
         int num_output_levels_val,
         cccl_iterator_t d_output_histograms,
-        cccl_value_t h_levels,
+        cccl_type_info level_type,
         int64_t num_rows,
         int64_t row_stride_samples,
         bint is_evenly_segmented,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_histogram_even(
@@ -2193,7 +2633,7 @@ cdef extern from "cccl/c/histogram.h":
         cccl_value_t num_output_levels,
         cccl_value_t lower_level,
         cccl_value_t upper_level,
-        int64_t num_row_pixels,
+        int64_t num_row_items,
         int64_t num_rows,
         int64_t row_stride_samples,
         CUstream stream
@@ -2206,6 +2646,11 @@ cdef extern from "cccl/c/histogram.h":
 
 cdef class DeviceHistogramBuildResult:
     cdef cccl_device_histogram_build_result_t build_data
+    cdef public bint _loaded
+
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_histogram_build_result_t))
+        self._loaded = False
 
     def __dealloc__(DeviceHistogramBuildResult self):
         cdef CUresult status = -1
@@ -2215,14 +2660,14 @@ cdef class DeviceHistogramBuildResult:
             print(f"Return code {status} encountered during histogram result cleanup")
 
 
-    def __cinit__(
+    def __init__(
         DeviceHistogramBuildResult self,
         int num_channels,
         int num_active_channels,
         Iterator d_samples,
         int num_levels,
         Iterator d_histogram,
-        Value h_levels,
+        TypeInfo level_type,
         int num_rows,
         int row_stride_samples,
         bint is_evenly_segmented,
@@ -2236,16 +2681,17 @@ cdef class DeviceHistogramBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_histogram_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_histogram_build(
+            status = cccl_device_histogram_build_ex(
                 &self.build_data,
                 num_channels,
                 num_active_channels,
                 d_samples.iter_data,
                 num_levels,
                 d_histogram.iter_data,
-                h_levels.value_data,
+                level_type.type_info,
                 num_rows,
                 row_stride_samples,
                 is_evenly_segmented,
@@ -2255,6 +2701,7 @@ cdef class DeviceHistogramBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -2270,7 +2717,7 @@ cdef class DeviceHistogramBuildResult:
         Value h_num_output_levels,
         Value h_lower_level,
         Value h_upper_level,
-        int num_row_pixels,
+        int num_row_items,
         int num_rows,
         int row_stride_samples,
         stream
@@ -2290,7 +2737,7 @@ cdef class DeviceHistogramBuildResult:
                 h_num_output_levels.value_data,
                 h_lower_level.value_data,
                 h_upper_level.value_data,
-                num_row_pixels,
+                num_row_items,
                 num_rows,
                 row_stride_samples,
                 c_stream
@@ -2304,9 +2751,25 @@ cdef class DeviceHistogramBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceHistogramBuildResult self):
+        return _histogram_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _histogram_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _histogram_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _histogram_load)
 
 
 # -------------------
@@ -2317,14 +2780,15 @@ include "_bindings_binary_search_backend.pxi"
 
 cdef extern from "cccl/c/binary_search.h":
 
-    cdef CUresult cccl_device_binary_search_build(
+    cdef CUresult cccl_device_binary_search_build_ex(
         cccl_device_binary_search_build_result_t*,
         cccl_binary_search_mode_t,
         cccl_iterator_t,
         cccl_iterator_t,
         cccl_iterator_t,
         cccl_op_t,
-        int, int, const char*, const char*, const char*, const char*
+        int, int, const char*, const char*, const char*, const char*,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_binary_search(
@@ -2345,6 +2809,11 @@ cdef extern from "cccl/c/binary_search.h":
 
 cdef class DeviceBinarySearchBuildResult:
     cdef cccl_device_binary_search_build_result_t build_data
+    cdef public bint _loaded
+
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_binary_search_build_result_t))
+        self._loaded = False
 
     def __dealloc__(DeviceBinarySearchBuildResult self):
         cdef CUresult status = -1
@@ -2353,7 +2822,7 @@ cdef class DeviceBinarySearchBuildResult:
         if (status != 0):
             print(f"Return code {status} encountered during binary_search result cleanup")
 
-    def __cinit__(
+    def __init__(
         DeviceBinarySearchBuildResult self,
         cccl_binary_search_mode_t mode,
         Iterator d_data,
@@ -2370,9 +2839,10 @@ cdef class DeviceBinarySearchBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_binary_search_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_binary_search_build(
+            status = cccl_device_binary_search_build_ex(
                 &self.build_data,
                 mode,
                 d_data.iter_data,
@@ -2385,6 +2855,7 @@ cdef class DeviceBinarySearchBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -2423,16 +2894,32 @@ cdef class DeviceBinarySearchBuildResult:
     def _get_cubin(self):
         return _binary_search_cubin_bytes(&self.build_data)
 
+    def serialize(DeviceBinarySearchBuildResult self):
+        return _binary_search_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _binary_search_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _binary_search_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _binary_search_load)
+
 
 # ----------------------------------
 # DeviceThreeWayPartitionBuildResult
 # ----------------------------------
 cdef extern from "cccl/c/three_way_partition.h":
     cdef struct cccl_device_three_way_partition_build_result_t 'cccl_device_three_way_partition_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_three_way_partition_build(
+    cdef CUresult cccl_device_three_way_partition_build_ex(
         cccl_device_three_way_partition_build_result_t *build_ptr,
         cccl_iterator_t d_in,
         cccl_iterator_t d_first_part_out,
@@ -2441,7 +2928,8 @@ cdef extern from "cccl/c/three_way_partition.h":
         cccl_iterator_t d_num_selected_out,
         cccl_op_t select_first_part_op,
         cccl_op_t select_second_part_op,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     CUresult cccl_device_three_way_partition(
@@ -2466,6 +2954,11 @@ cdef extern from "cccl/c/three_way_partition.h":
 
 cdef class DeviceThreeWayPartitionBuildResult:
     cdef cccl_device_three_way_partition_build_result_t build_data
+    cdef public bint _loaded
+
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_three_way_partition_build_result_t))
+        self._loaded = False
 
     def __dealloc__(DeviceThreeWayPartitionBuildResult self):
         cdef CUresult status = -1
@@ -2475,7 +2968,7 @@ cdef class DeviceThreeWayPartitionBuildResult:
             print(f"Return code {status} encountered during three_way_partition result cleanup")
 
 
-    def __cinit__(
+    def __init__(
         DeviceThreeWayPartitionBuildResult self,
         Iterator d_in,
         Iterator d_first_part_out,
@@ -2494,9 +2987,10 @@ cdef class DeviceThreeWayPartitionBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_three_way_partition_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_three_way_partition_build(
+            status = cccl_device_three_way_partition_build_ex(
                 &self.build_data,
                 d_in.iter_data,
                 d_first_part_out.iter_data,
@@ -2511,6 +3005,7 @@ cdef class DeviceThreeWayPartitionBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -2559,9 +3054,25 @@ cdef class DeviceThreeWayPartitionBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceThreeWayPartitionBuildResult self):
+        return _three_way_partition_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _three_way_partition_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _three_way_partition_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _three_way_partition_load)
 
 
 # -------------------
@@ -2570,17 +3081,18 @@ cdef class DeviceThreeWayPartitionBuildResult:
 
 cdef extern from "cccl/c/segmented_sort.h":
     cdef struct cccl_device_segmented_sort_build_result_t 'cccl_device_segmented_sort_build_result_t':
-        const char* cubin
-        size_t cubin_size
+        const char* payload
+        size_t payload_size
 
-    cdef CUresult cccl_device_segmented_sort_build(
+    cdef CUresult cccl_device_segmented_sort_build_ex(
         cccl_device_segmented_sort_build_result_t *build_ptr,
         cccl_sort_order_t sort_order,
         cccl_iterator_t d_keys_in,
         cccl_iterator_t d_keys_out,
         cccl_iterator_t begin_offset_in,
         cccl_iterator_t end_offset_in,
-        int, int, const char *, const char *, const char *, const char *
+        int, int, const char *, const char *, const char *, const char *,
+        const cccl_build_config*
     ) nogil
 
     cdef CUresult cccl_device_segmented_sort(
@@ -2606,6 +3118,11 @@ cdef extern from "cccl/c/segmented_sort.h":
 
 cdef class DeviceSegmentedSortBuildResult:
     cdef cccl_device_segmented_sort_build_result_t build_data
+    cdef public bint _loaded
+
+    def __cinit__(self):
+        memset(&self.build_data, 0, sizeof(cccl_device_segmented_sort_build_result_t))
+        self._loaded = False
 
     def __dealloc__(DeviceSegmentedSortBuildResult self):
         cdef CUresult status = -1
@@ -2614,7 +3131,7 @@ cdef class DeviceSegmentedSortBuildResult:
         if (status != 0):
             print(f"Return code {status} encountered during segmented_sort result cleanup")
 
-    def __cinit__(
+    def __init__(
         DeviceSegmentedSortBuildResult self,
         cccl_sort_order_t order,
         Iterator d_keys_in,
@@ -2631,9 +3148,10 @@ cdef class DeviceSegmentedSortBuildResult:
         cdef const char *libcudacxx_path = common_data.libcudacxx_path_get_c_str()
         cdef const char *ctk_path = common_data.ctk_path_get_c_str()
 
-        memset(&self.build_data, 0, sizeof(cccl_device_segmented_sort_build_result_t))
+        cdef _BuildConfig _bc = _get_build_config()
+        cdef cccl_build_config* _cfg = _bc.ptr()
         with nogil:
-            status = cccl_device_segmented_sort_build(
+            status = cccl_device_segmented_sort_build_ex(
                 &self.build_data,
                 order,
                 d_keys_in.iter_data,
@@ -2646,6 +3164,7 @@ cdef class DeviceSegmentedSortBuildResult:
                 thrust_path,
                 libcudacxx_path,
                 ctk_path,
+                _cfg,
             )
         if status != 0:
             raise RuntimeError(
@@ -2701,6 +3220,24 @@ cdef class DeviceSegmentedSortBuildResult:
 
     def _get_cubin(self):
         return PyBytes_FromStringAndSize(
-            <const char*>self.build_data.cubin,
-            self.build_data.cubin_size
+            <const char*>self.build_data.payload,
+            self.build_data.payload_size
         )
+
+    def serialize(DeviceSegmentedSortBuildResult self):
+        return _segmented_sort_serialize(self)
+
+    @staticmethod
+    def deserialize(blob, load=True, check_cc=True):
+        return _segmented_sort_deserialize(blob, load, check_cc)
+
+    @staticmethod
+    def compile(*args):
+        return _segmented_sort_compile(*args)
+
+    def load(self):
+        if self._loaded:
+            return
+        _load_once(self, _segmented_sort_load)
+
+include "_bindings_serialization.pxi"

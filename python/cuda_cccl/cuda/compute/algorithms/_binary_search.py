@@ -5,40 +5,62 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 
 from .. import _bindings, types
 from .. import _cccl_interop as cccl
-from .._caching import cache_with_registered_key_functions
-from .._cccl_interop import call_build, set_cccl_iterator_state
+from .._caching import cache_build_results, cache_with_registered_key_functions
+from .._cccl_interop import set_cccl_iterator_state
+from .._serialization import (
+    BUILD_RESULTS,
+    ITER,
+    OP,
+    Serializable,
+)
 from .._utils import protocols
-from ..op import OpAdapter, OpKind, make_op_adapter
+from ..op import (
+    UNCHANGED,
+    OpAdapter,
+    OpKind,
+    _Unchanged,
+    make_op_adapter,
+    rebind_op_state,
+)
 from ..typing import DeviceArrayLike, IteratorT, Operator
 
 
-def _normalize_comp(comp: Operator | None) -> OpAdapter:
-    # Use a lambda for the default comparator rather than OpKind.LESS
-    # because well-known ops don't carry type information needed by
-    # the binary search JIT compilation.
-    if comp is None or comp is OpKind.LESS:
+def _data_pointer_or_none(array) -> int | None:
+    # A ProxyArray is a build-time placeholder with no GPU allocation and thus no
+    # data pointer; return None for it (these pointers are only cache-key
+    # discriminators) so binary_search can be built without a GPU.
+    from .._proxy import is_proxy
 
-        def _default_less(a, b):
-            return a < b
-
-        return make_op_adapter(_default_less)
-    return make_op_adapter(comp)
+    return None if is_proxy(array) else protocols.get_data_pointer(array)
 
 
 class _BinarySearch:
+    # Shared implementation for the lower/upper bound searchers.
+    _MODE: ClassVar[_bindings.BinarySearchMode]
+
     __slots__ = [
-        "build_result",
+        "_bound_build_result",
+        "build_results",
         "d_data_cccl",
         "d_values_cccl",
         "d_out_cccl",
         "op_cccl",
-        "data_ptr",
-        "out_ptr",
+        "_args_with_unset_state",
     ]
+
+    __serialization_schema__ = (
+        ("d_data_cccl", ITER),
+        ("d_values_cccl", ITER),
+        ("d_out_cccl", ITER),
+        ("op_cccl", OP),
+        ("build_results", BUILD_RESULTS(_bindings.DeviceBinarySearchBuildResult)),
+    )
 
     def __init__(
         self,
@@ -46,7 +68,7 @@ class _BinarySearch:
         d_values: DeviceArrayLike | IteratorT,
         d_out: DeviceArrayLike,
         comp: OpAdapter,
-        mode: _bindings.BinarySearchMode,
+        compute_capability=None,
     ):
         if not protocols.is_device_array(d_data):
             raise ValueError("d_data must be a device array for index outputs.")
@@ -61,24 +83,35 @@ class _BinarySearch:
                 "d_out must use a pointer-sized unsigned integer dtype (np.uintp)."
             )
 
-        self.data_ptr = protocols.get_data_pointer(d_data)
-        self.out_ptr = protocols.get_data_pointer(d_out)
-
         self.d_data_cccl = cccl.to_cccl_input_iter(d_data)
         self.d_values_cccl = cccl.to_cccl_input_iter(d_values)
         data_value_type = cccl.get_value_type(d_data)
         self.d_out_cccl = cccl.to_cccl_output_iter(d_out)
 
         self.op_cccl = comp.compile((data_value_type, data_value_type), types.uint8)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
-        self.build_result = call_build(
+        self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceBinarySearchBuildResult,
-            mode,
-            self.d_data_cccl,
-            self.d_values_cccl,
-            self.d_out_cccl,
-            self.op_cccl,
+            d_data,
+            d_values,
+            d_out,
+            comp,
+            self._MODE,
+            compute_capability=compute_capability,
+            builder=lambda: cccl.build_for_ccs(
+                _bindings.DeviceBinarySearchBuildResult,
+                self._MODE,
+                self.d_data_cccl,
+                self.d_values_cccl,
+                self.d_out_cccl,
+                self.op_cccl,
+                compute_capability=compute_capability,
+            ),
         )
+
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("comp",) if self.op_cccl.state else ()
 
     def __call__(
         self,
@@ -88,21 +121,36 @@ class _BinarySearch:
         d_values,
         num_values: int,
         d_out,
-        comp: Operator | None,
+        comp: Operator | None | _Unchanged = UNCHANGED,
         stream=None,
     ):
+        """Omit ``comp`` to reuse the comparator passed at construction or the last
+        comparator supplied in a call. For a search built with ``OpKind.LESS``,
+        passing ``None`` selects that comparator.
+
+        A stateful comparator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
+        """
+        if self._args_with_unset_state and (comp is UNCHANGED or comp is None):
+            raise ValueError(
+                "Pass comp explicitly with the stateful binary search comparator"
+            )
+
+        # Select (and lazily load) the build result for the current device.
+        loaded_build_result = cccl.resolve_build_result(
+            self.build_results, self._bound_build_result
+        )
+
+        stream_handle = protocols.validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_data_cccl, d_data)
         set_cccl_iterator_state(self.d_values_cccl, d_values)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
-        # Update op state for stateful ops
-        comp_adapter = (
-            _normalize_comp(comp) if comp is not None else _normalize_comp(None)
-        )
-        self.op_cccl.state = comp_adapter.get_state()
-
-        stream_handle = protocols.validate_and_get_stream(stream)
-        self.build_result.compute(
+        if comp is not UNCHANGED:
+            rebind_op_state(self.op_cccl, OpKind.LESS if comp is None else comp)
+            self._args_with_unset_state = ()
+        loaded_build_result.compute(
             self.d_data_cccl,
             num_items,
             self.d_values_cccl,
@@ -113,18 +161,42 @@ class _BinarySearch:
         )
 
 
-@cache_with_registered_key_functions
+class _LowerBound(_BinarySearch, Serializable):
+    __slots__ = ()
+    _MODE = _bindings.BinarySearchMode.LOWER_BOUND
+
+
+class _UpperBound(_BinarySearch, Serializable):
+    __slots__ = ()
+    _MODE = _bindings.BinarySearchMode.UPPER_BOUND
+
+
+def _copy_search_for_factory(
+    searcher: _LowerBound | _UpperBound, *args, comp: OpAdapter, **kwargs
+) -> _LowerBound | _UpperBound:
+    executor = searcher._copy_descriptors(
+        bound_build_result=searcher._bound_build_result
+    )
+    rebind_op_state(executor.op_cccl, comp)
+    executor._args_with_unset_state = ()
+    return executor
+
+
+@cache_with_registered_key_functions(copy_result=_copy_search_for_factory)
 def _make_binary_search(
     d_data: DeviceArrayLike,
     d_values: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike,
-    comp: OpAdapter,
     mode: _bindings.BinarySearchMode,
-    data_ptr: int,
-    out_ptr: int,
+    data_ptr: int | None,
+    out_ptr: int | None,
+    *,
+    comp: OpAdapter,
+    compute_capability=None,
 ):
-    """Cached factory for _BinarySearch."""
-    return _BinarySearch(d_data, d_values, d_out, comp, mode)
+    """Cached factory for the binary_search searchers."""
+    cls = _LowerBound if mode == _bindings.BinarySearchMode.LOWER_BOUND else _UpperBound
+    return cls(d_data, d_values, d_out, comp, compute_capability=compute_capability)
 
 
 def make_lower_bound(
@@ -133,6 +205,7 @@ def make_lower_bound(
     d_values: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike,
     comp: Operator | None = None,
+    compute_capability=None,
 ):
     """
     Create a lower_bound object that can be called to find insertion positions.
@@ -147,22 +220,28 @@ def make_lower_bound(
         d_values: Device array or iterator containing the search values.
         d_out: Device array to store the index results.
         comp: Optional comparison operator (default: ``OpKind.LESS``).
+        compute_capability: Compute capability, or list of capabilities, to
+            build for ahead of time. Accepts a packed int (e.g. ``90``), a
+            ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
+            thereof. When ``None`` (the default), the current device's
+            architecture is used.
 
     Returns:
-        A callable object that performs lower_bound.
+        A callable lower-bound executor with independent comparator state.
 
     See Also:
         :func:`lower_bound`
     """
-    comp_adapter = _normalize_comp(comp)
+    comp_adapter = make_op_adapter(OpKind.LESS if comp is None else comp)
     return _make_binary_search(
         d_data,
         d_values,
         d_out,
-        comp_adapter,
         _bindings.BinarySearchMode.LOWER_BOUND,
-        protocols.get_data_pointer(d_data),
-        protocols.get_data_pointer(d_out),
+        _data_pointer_or_none(d_data),
+        _data_pointer_or_none(d_out),
+        comp=comp_adapter,
+        compute_capability=compute_capability,
     )
 
 
@@ -172,6 +251,7 @@ def make_upper_bound(
     d_values: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike,
     comp: Operator | None = None,
+    compute_capability=None,
 ):
     """
     Create an upper_bound object that can be called to find insertion positions.
@@ -186,22 +266,28 @@ def make_upper_bound(
         d_values: Device array or iterator containing the search values.
         d_out: Device array to store the index results.
         comp: Optional comparison operator (default: ``OpKind.LESS``).
+        compute_capability: Compute capability, or list of capabilities, to
+            build for ahead of time. Accepts a packed int (e.g. ``90``), a
+            ``(major, minor)`` pair, a string (e.g. ``"9.0"``), or a list
+            thereof. When ``None`` (the default), the current device's
+            architecture is used.
 
     Returns:
-        A callable object that performs upper_bound.
+        A callable upper-bound executor with independent comparator state.
 
     See Also:
         :func:`upper_bound`
     """
-    comp_adapter = _normalize_comp(comp)
+    comp_adapter = make_op_adapter(OpKind.LESS if comp is None else comp)
     return _make_binary_search(
         d_data,
         d_values,
         d_out,
-        comp_adapter,
         _bindings.BinarySearchMode.UPPER_BOUND,
-        protocols.get_data_pointer(d_data),
-        protocols.get_data_pointer(d_out),
+        _data_pointer_or_none(d_data),
+        _data_pointer_or_none(d_out),
+        comp=comp_adapter,
+        compute_capability=compute_capability,
     )
 
 
@@ -242,7 +328,6 @@ def lower_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )
 
@@ -284,6 +369,5 @@ def upper_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )

@@ -5,7 +5,17 @@
 
 #include <cub/device/device_histogram.cuh>
 
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/type_traits>
+
+#if !TUNE_BASE
+#  include <cub/agent/agent_histogram.cuh>
+#  include <cub/block/block_load.cuh>
+#  include <cub/device/dispatch/tuning/tuning_histogram.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 #if !TUNE_BASE
 
@@ -38,7 +48,7 @@ constexpr cub::BlockHistogramMemoryPreference MEM_PREFERENCE = cub::BLEND;
 template <typename SampleT, int NUM_CHANNELS, int NUM_ACTIVE_CHANNELS>
 struct bench_policy_selector
 {
-  _CCCL_API constexpr auto operator()(::cuda::compute_capability) const -> cub::detail::histogram::histogram_policy
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> cub::HistogramPolicy
   {
     constexpr cub::BlockLoadAlgorithm load_algorithm =
       (TUNE_LOAD_ALGORITHM == cub::BLOCK_LOAD_STRIPED)
@@ -47,19 +57,19 @@ struct bench_policy_selector
 
     return {TUNE_THREADS,
             TUNE_ITEMS,
+            TUNE_VEC_SIZE,
             load_algorithm,
             TUNE_LOAD_MODIFIER,
             TUNE_RLE_COMPRESS,
             MEM_PREFERENCE,
             TUNE_WORK_STEALING,
-            TUNE_VEC_SIZE,
             2048}; // TODO(bgruber): make tunable
   }
 };
 #endif // !TUNE_BASE
 
 template <class SampleT, class OffsetT>
-SampleT get_upper_level(OffsetT bins, OffsetT elements)
+_CCCL_HOST_API SampleT get_upper_level(OffsetT bins, OffsetT elements)
 {
   if constexpr (cuda::std::is_integral_v<SampleT>)
   {

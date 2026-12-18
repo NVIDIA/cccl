@@ -3,11 +3,14 @@
 
 #include <cub/util_math.cuh>
 
-#include <cuda/std/type_traits>
+#include <cuda/std/limits>
 
+#include <cstdint>
+
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
-C2H_TEST("Tests safe_add_bound_to_max", "[util][math]")
+CUB_TEST("Tests safe_add_bound_to_max", "[util][math]", CUB_SMALL)
 {
   REQUIRE(cub::detail::safe_add_bound_to_max(0U, cuda::std::numeric_limits<std::uint32_t>::max())
           == cuda::std::numeric_limits<std::uint32_t>::max());

@@ -8,11 +8,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#include <cuda/std/__functional/invoke.h>
+#ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
+#  if _CCCL_CUDA_COMPILER(NVRTC)
+#    error \
+      "Including <cub/device/device_run_length_encode.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
+#endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,14 +26,21 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/non_void_value.cuh>
 #include <cub/device/dispatch/dispatch_rle.cuh>
+#include <cub/device/dispatch/dispatch_rle_encode.cuh>
 #include <cub/device/dispatch/dispatch_streaming_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__iterator/constant_iterator.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__execution/env.h>
+#include <cuda/std/__functional/invoke.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -56,40 +68,38 @@ CUB_NAMESPACE_BEGIN
 //!
 //! @linear_performance{run-length encode}
 //!
+//! Tuning
+//! +++++++++++++++++++++++++++++++++++++++++++++
+//!
+//! The ``Encode`` algorithm can be tuned by passing a custom
+//! :ref:`policy selector <cub-policy-selectors>` that returns an :cpp:struct:`cub::RleEncodePolicy`.
+//!
+//! The ``NonTrivialRuns`` algorithm can be tuned by passing a custom
+//! :ref:`policy selector <cub-policy-selectors>` that returns an :cpp:struct:`cub::RleNonTrivialRunsPolicy`, as shown
+//! in the example below:
+//!
+//!  .. literalinclude:: ../../../cub/test/catch2_test_device_run_length_encode_env_api.cu
+//!      :language: c++
+//!      :dedent:
+//!      :start-after: example-begin non-trivial-runs-policy-selector
+//!      :end-before: example-end non-trivial-runs-policy-selector
+//!
+//!  .. literalinclude:: ../../../cub/test/catch2_test_device_run_length_encode_env_api.cu
+//!      :language: c++
+//!      :dedent:
+//!      :start-after: example-begin non-trivial-runs-tuning
+//!      :end-before: example-end non-trivial-runs-tuning
+//!
 //! @endrst
 struct DeviceRunLengthEncode
 {
-#ifndef _CCCL_DOXYGEN_INVOKED // Do not document
-  // DeviceRunLengthEncode::Encode dispatches to ReduceByKey, but we want to have a dedicated tuning policy, so we need
-  // to adapt the policy selector to convert the tuning policy
-  template <typename PolicySelector>
-#  if _CCCL_HAS_CONCEPTS()
-    requires detail::rle::encode::rle_encode_policy_selector<PolicySelector>
-#  endif // _CCCL_HAS_CONCEPTS()
-  struct __policy_selector_adapter
-  {
-    [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
-      -> ReduceByKeyPolicy
-    {
-      const RleEncodePolicy policy = PolicySelector{}(cc);
-      return ReduceByKeyPolicy{
-        policy.threads_per_block,
-        policy.items_per_thread,
-        policy.load_algorithm,
-        policy.load_modifier,
-        policy.scan_algorithm,
-        policy.lookback_delay};
-    }
-  };
-#endif // _CCCL_DOXYGEN_INVOKED
-
   //! @rst
   //! Computes a run-length encoding of the sequence ``d_in``.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! - For the *i*\ :sup:`th` run encountered, the first key of the run and
+  //! - For the *i*\ :sup:`th` run encountered, the last key of the run and
   //!   its length are written to ``d_unique_out[i]`` and ``d_counts_out[i]``, respectively.
   //! - The total number of runs encountered is written to ``d_num_runs_out``.
   //! - The ``==`` equality operator is used to determine whether values are equivalent
@@ -109,7 +119,7 @@ struct DeviceRunLengthEncode
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_run_length_encode.cuh>
+  //!    #include <cub/device/device_run_length_encode.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -156,6 +166,11 @@ struct DeviceRunLengthEncode
   //! @tparam NumItemsT
   //!   **[inferred]** Type of num_items
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!   Supports customization of the stream via ``cuda::get_stream`` and of the tuning via
+  //!   ``cuda::execution::tune``.
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -177,15 +192,16 @@ struct DeviceRunLengthEncode
   //! @param[in] num_items
   //!   Total number of input items (i.e., the length of `d_in`)
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
   template <typename InputIteratorT,
             typename UniqueOutputIteratorT,
             typename LengthsOutputIteratorT,
             typename NumRunsOutputIteratorT,
-            typename NumItemsT>
+            typename NumItemsT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t Encode(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -194,7 +210,7 @@ struct DeviceRunLengthEncode
     LengthsOutputIteratorT d_counts_out,
     NumRunsOutputIteratorT d_num_runs_out,
     NumItemsT num_items,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceRunLengthEncode::Encode");
 
@@ -212,21 +228,28 @@ struct DeviceRunLengthEncode
 
     using accum_t = ::cuda::std::__accumulator_t<reduction_op, length_t>;
     using key_t   = cub::detail::non_void_value_t<UniqueOutputIteratorT, cub::detail::it_value_t<InputIteratorT>>;
-    using policy_selector_t = detail::rle::encode::policy_selector_from_types<accum_t, key_t>;
+    using default_policy_selector = detail::rle::encode::policy_selector_from_types<
+      accum_t,
+      key_t,
+      InputIteratorT,
+      UniqueOutputIteratorT,
+      LengthsOutputIteratorT,
+      NumRunsOutputIteratorT,
+      offset_t>;
 
-    return detail::reduce_by_key::dispatch_streaming(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_in,
-      d_unique_out,
-      lengths_input_iterator_t(length_t{1}),
-      d_counts_out,
-      d_num_runs_out,
-      equality_op{},
-      reduction_op{},
-      static_cast<offset_t>(num_items),
-      stream,
-      __policy_selector_adapter<policy_selector_t>{});
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      d_temp_storage, temp_storage_bytes, env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) {
+        return _CUB::detail::rle::encode::dispatch(
+          storage,
+          bytes,
+          d_in,
+          d_unique_out,
+          d_counts_out,
+          d_num_runs_out,
+          static_cast<offset_t>(num_items),
+          stream,
+          policy_selector);
+      });
   }
 
   //! @rst
@@ -240,7 +263,7 @@ struct DeviceRunLengthEncode
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-  //! - For the *i*\ :sup:`th` run encountered, the first key of the run and
+  //! - For the *i*\ :sup:`th` run encountered, the last key of the run and
   //!   its length are written to ``d_unique_out[i]`` and ``d_counts_out[i]``, respectively.
   //! - The total number of runs encountered is written to ``d_num_runs_out``.
   //! - The ``==`` equality operator is used to determine whether values are equivalent
@@ -312,7 +335,7 @@ struct DeviceRunLengthEncode
     LengthsOutputIteratorT d_counts_out,
     NumRunsOutputIteratorT d_num_runs_out,
     NumItemsT num_items,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceRunLengthEncode::Encode");
 
@@ -323,23 +346,27 @@ struct DeviceRunLengthEncode
     using lengths_input_iterator_t = ::cuda::constant_iterator<length_t, offset_t>;
     using accum_t                  = ::cuda::std::__accumulator_t<reduction_op, length_t>;
     using key_t = cub::detail::non_void_value_t<UniqueOutputIteratorT, cub::detail::it_value_t<InputIteratorT>>;
-    using default_policy_selector = detail::rle::encode::policy_selector_from_types<accum_t, key_t>;
+    using default_policy_selector = detail::rle::encode::policy_selector_from_types<
+      accum_t,
+      key_t,
+      InputIteratorT,
+      UniqueOutputIteratorT,
+      LengthsOutputIteratorT,
+      NumRunsOutputIteratorT,
+      offset_t>;
 
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       env, [&]([[maybe_unused]] auto policy_selector, void* storage, size_t& bytes, auto stream) {
-        return detail::reduce_by_key::dispatch_streaming(
+        return _CUB::detail::rle::encode::dispatch(
           storage,
           bytes,
           d_in,
           d_unique_out,
-          lengths_input_iterator_t(length_t{1}),
           d_counts_out,
           d_num_runs_out,
-          equality_op{},
-          reduction_op{},
           static_cast<offset_t>(num_items),
           stream,
-          __policy_selector_adapter<decltype(policy_selector)>{});
+          policy_selector);
       });
   }
 
@@ -371,7 +398,7 @@ struct DeviceRunLengthEncode
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_run_length_encode.cuh>
+  //!    #include <cub/device/device_run_length_encode.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -418,6 +445,11 @@ struct DeviceRunLengthEncode
   //! @tparam NumItemsT
   //!   **[inferred]** Type of num_items
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Execution environment type. Default is ``cuda::std::execution::env<>``.
+  //!   Supports customization of the stream via ``cuda::get_stream`` and of the tuning via
+  //!   ``cuda::execution::tune``.
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -440,15 +472,16 @@ struct DeviceRunLengthEncode
   //! @param[in] num_items
   //!   Total number of input items (i.e., the length of `d_in`)
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
   template <typename InputIteratorT,
             typename OffsetsOutputIteratorT,
             typename LengthsOutputIteratorT,
             typename NumRunsOutputIteratorT,
-            typename NumItemsT>
+            typename NumItemsT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE static cudaError_t NonTrivialRuns(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -457,22 +490,30 @@ struct DeviceRunLengthEncode
     LengthsOutputIteratorT d_lengths_out,
     NumRunsOutputIteratorT d_num_runs_out,
     NumItemsT num_items,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceRunLengthEncode::NonTrivialRuns");
 
-    using global_offset_t = detail::choose_signed_offset_t<NumItemsT>;
-    using equality_op     = ::cuda::std::equal_to<>;
-    return detail::rle::dispatch(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_in,
-      d_offsets_out,
-      d_lengths_out,
-      d_num_runs_out,
-      equality_op{},
-      static_cast<global_offset_t>(num_items),
-      stream);
+    using global_offset_t         = detail::choose_signed_offset_t<NumItemsT>;
+    using equality_op             = ::cuda::std::equal_to<>;
+    using length_t                = detail::non_void_value_t<LengthsOutputIteratorT, global_offset_t>;
+    using key_t                   = detail::it_value_t<InputIteratorT>;
+    using default_policy_selector = detail::rle::non_trivial_runs::policy_selector_from_types<length_t, key_t>;
+
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      d_temp_storage, temp_storage_bytes, env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) {
+        return _CUB::detail::rle::dispatch(
+          storage,
+          bytes,
+          d_in,
+          d_offsets_out,
+          d_lengths_out,
+          d_num_runs_out,
+          equality_op{},
+          static_cast<global_offset_t>(num_items),
+          stream,
+          policy_selector);
+      });
   }
 
   //! @rst
@@ -560,7 +601,7 @@ struct DeviceRunLengthEncode
     LengthsOutputIteratorT d_lengths_out,
     NumRunsOutputIteratorT d_num_runs_out,
     NumItemsT num_items,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceRunLengthEncode::NonTrivialRuns");
 
@@ -570,9 +611,9 @@ struct DeviceRunLengthEncode
     using key_t                   = detail::it_value_t<InputIteratorT>;
     using default_policy_selector = detail::rle::non_trivial_runs::policy_selector_from_types<length_t, key_t>;
 
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) {
-        return detail::rle::dispatch(
+        return _CUB::detail::rle::dispatch(
           storage,
           bytes,
           d_in,

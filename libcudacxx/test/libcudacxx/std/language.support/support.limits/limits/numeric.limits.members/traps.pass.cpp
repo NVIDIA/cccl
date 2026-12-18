@@ -17,7 +17,7 @@
 
 #include "test_macros.h"
 
-#if _CCCL_ARCH(X86_64) && _CCCL_OS(LINUX)
+#if _CCCL_HOST_ARCH(X86_64) && _CCCL_OS(LINUX)
 static const bool integral_types_trap = true;
 #else
 static const bool integral_types_trap = false;
@@ -73,6 +73,9 @@ int main(int, char**)
 #if _CCCL_HAS_NVFP8_E5M2()
   test<__nv_fp8_e5m2, false>();
 #endif // _CCCL_HAS_NVFP8_E5M2()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test<__nv_fp8_ue5m3, false>();
+#endif // _CCCL_HAS_NVFP8_UE5M3
 #if _CCCL_HAS_NVFP8_E8M0()
   test<__nv_fp8_e8m0, false>();
 #endif // _CCCL_HAS_NVFP8_E8M0()

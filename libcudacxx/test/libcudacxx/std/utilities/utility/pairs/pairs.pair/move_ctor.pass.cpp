@@ -12,12 +12,8 @@
 
 // pair(pair&&) = default;
 
-#include <cuda/std/utility>
-// cuda/std/memory not supported
-// #include <cuda/std/memory>
 #include <cuda/std/cassert>
-
-#include "test_macros.h"
+#include <cuda/std/utility>
 
 struct Dummy
 {

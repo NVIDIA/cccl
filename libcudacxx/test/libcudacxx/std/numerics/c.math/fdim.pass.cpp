@@ -7,21 +7,25 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// nvbug6077402: error: "call to non-tile function not supported!"
+// UNSUPPORTED: force-tile
+// error calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
+
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
+// ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
 
 // <cmath>
 
-#include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "comparison.h"
 #include "test_macros.h"
 
 template <class T>
-TEST_FUNC void test(T val)
+TEST_HOST_DEVICE_FUNC void test(T val)
 {
   using ret = cuda::std::conditional_t<cuda::std::is_integral_v<T>, double, T>;
   static_assert(cuda::std::is_same_v<decltype(cuda::std::fdim(val, T())), ret>);
@@ -44,9 +48,22 @@ TEST_FUNC void test(T val)
     assert(eq(cuda::std::fdim(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<T>::min()),
               cuda::std::numeric_limits<T>::max()));
 
-    // If a range error due to underflow occurs, the correct value (after rounding) is returned.
-    assert(
-      eq(cuda::std::fdim(cuda::std::numeric_limits<T>::denorm_min(), T()), cuda::std::numeric_limits<T>::denorm_min()));
+    // x <= y returns +0, not -0
+    assert(!cuda::std::signbit(cuda::std::fdim(T(), val)));
+    assert(!cuda::std::signbit(cuda::std::fdim(val, val)));
+
+    // Fast device math flushes float subnormals, including bfloat16 values promoted to float, to zero.
+    T expected = cuda::std::numeric_limits<T>::denorm_min();
+    if constexpr (TEST_HAS_CUDA_FAST_MATH
+                  && (cuda::std::is_same_v<T, float>
+#if _LIBCUDACXX_HAS_NVBF16()
+                      || cuda::std::is_same_v<T, __nv_bfloat16>
+#endif // _LIBCUDACXX_HAS_NVBF16()
+                      ) )
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, (expected = T(0);))
+    }
+    assert(eq(cuda::std::fdim(cuda::std::numeric_limits<T>::denorm_min(), T()), expected));
   }
 
   if constexpr (cuda::std::is_same_v<T, float>)
@@ -64,9 +81,12 @@ TEST_FUNC void test(T val)
     assert(eq(cuda::std::fdimf(cuda::std::numeric_limits<T>::max(), cuda::std::numeric_limits<T>::min()),
               cuda::std::numeric_limits<T>::max()));
 
-    // If a range error due to underflow occurs, the correct value (after rounding) is returned.
-    assert(eq(cuda::std::fdimf(cuda::std::numeric_limits<T>::denorm_min(), T()),
-              cuda::std::numeric_limits<T>::denorm_min()));
+    T expected = cuda::std::numeric_limits<T>::denorm_min();
+    if constexpr (TEST_HAS_CUDA_FAST_MATH)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, (expected = T(0);))
+    }
+    assert(eq(cuda::std::fdimf(cuda::std::numeric_limits<T>::denorm_min(), T()), expected));
   }
 
 #if _CCCL_HAS_LONG_DOUBLE()
@@ -92,13 +112,16 @@ TEST_FUNC void test(T val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
-TEST_FUNC bool test(float val)
+TEST_HOST_DEVICE_FUNC bool test(float val)
 {
   test<float>(val);
   test<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()
   test<long double>(val);
 #endif // _CCCL_HAS_LONG_DOUBLE()
+#if _CCCL_HAS_FLOAT128()
+  test<__float128>(val);
+#endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()
   test<__half>(::__float2half(val));

@@ -7,9 +7,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: a return statement inside a loop is not currently supported in a tile function
-
 // <mdspan>
 
 #include <cuda/std/array>
@@ -23,11 +20,13 @@
 #include "helper.h"
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <array>
 #  include <tuple>
 #  include <utility>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
+#include <nv/target>
 
 template <class Tuple>
 TEST_FUNC constexpr void test()
@@ -117,7 +116,6 @@ TEST_FUNC constexpr void test()
     assert(md.size() == 6);
     assert(equal_to(md, {"HPE", "OPR"}));
 
-#if !TEST_COMPILER(MSVC) // error C3546: '...': there are no parameter packs available to expand
     { // full extent, then slice of elements from start 0:2
       // ['H', 'P', 'E'] [ x ] [ x    x      ]
       // ['O', 'P', 'R'] [ x ] [ x    x      ]
@@ -137,7 +135,6 @@ TEST_FUNC constexpr void test()
       assert(sub.size() == 4);
       assert(equal_to(sub, {"HP", "OP"}));
     }
-#endif // !TEST_COMPILER(MSVC)
 
     { // Slice of elements from start 0:1, then full extent
       // ['H', 'P', 'E'] [ x ] [ x    x    x ]
@@ -232,7 +229,7 @@ TEST_FUNC constexpr void test()
       static_assert(sub.rank_dynamic() == 1);
 
       using submdspan_t = decltype(sub);
-      static_assert(cuda::std::is_same_v<typename submdspan_t::layout_type, cuda::std::layout_stride>);
+      static_assert(cuda::std::is_same_v<typename submdspan_t::layout_type, cuda::std::layout_left>);
 
       assert(sub.stride(0) == md.stride(0));
       assert(sub.extent(0) == 1);
@@ -249,13 +246,13 @@ TEST_FUNC constexpr bool test()
   test<cuda::std::tuple<int, int>>();
   test<cuda::std::complex<int>>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, ({
                  test<std::array<int, 2>>();
                  test<std::pair<int, int>>();
                  test<std::tuple<int, int>>();
                }))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }
@@ -263,8 +260,6 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if !_CCCL_COMPILER(GCC, <, 11) // gcc-10 complains about __submdspan_offset not being constexpr...
   static_assert(test());
-#endif // !_CCCL_COMPILER(GCC, <, 11)
   return 0;
 }

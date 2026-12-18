@@ -8,18 +8,25 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/annotated_ptr>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 #include <cooperative_groups.h>
 
+#include "test_macros.h"
 #include "utils.h"
 
 // TODO: global-shared
 // TODO: read  const
-TEST_FUNC __noinline__ void test_memcpy_async()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_memcpy_async()
 {
   size_t ARR_SZ = 1 << 10;
   int* arr0     = nullptr;

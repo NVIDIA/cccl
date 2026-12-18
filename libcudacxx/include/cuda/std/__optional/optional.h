@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,15 +29,14 @@
 #include <cuda/std/__optional/bad_optional_access.h>
 #include <cuda/std/__optional/nullopt.h>
 #include <cuda/std/__optional/optional_base.h>
-#include <cuda/std/__type_traits/disjunction.h>
+#include <cuda/std/__type_traits/add_pointer.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_move_constructible.h>
 #include <cuda/std/__type_traits/is_object.h>
 #include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/reference_constructs_from_temporary.h>
-#include <cuda/std/__type_traits/reference_converts_from_temporary.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/declval.h>
@@ -56,22 +55,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // Constraints
 template <class _Tp, class _Up, class _Opt = optional<_Up>>
-using __opt_check_constructible_from_opt =
-  _Or<is_constructible<_Tp, _Opt&>,
-      is_constructible<_Tp, _Opt const&>,
-      is_constructible<_Tp, _Opt&&>,
-      is_constructible<_Tp, _Opt const&&>,
-      is_convertible<_Opt&, _Tp>,
-      is_convertible<_Opt const&, _Tp>,
-      is_convertible<_Opt&&, _Tp>,
-      is_convertible<_Opt const&&, _Tp>>;
+inline constexpr bool __opt_check_constructible_from_opt_v =
+  is_constructible_v<_Tp, _Opt&> || is_constructible_v<_Tp, _Opt const&> || is_constructible_v<_Tp, _Opt&&>
+  || is_constructible_v<_Tp, _Opt const&&> || is_convertible_v<_Opt&, _Tp> || is_convertible_v<_Opt const&, _Tp>
+  || is_convertible_v<_Opt&&, _Tp> || is_convertible_v<_Opt const&&, _Tp>;
 
 template <class _Tp, class _Up, class _Opt = optional<_Up>>
-using __opt_check_assignable_from_opt =
-  _Or<is_assignable<_Tp&, _Opt&>,
-      is_assignable<_Tp&, _Opt const&>,
-      is_assignable<_Tp&, _Opt&&>,
-      is_assignable<_Tp&, _Opt const&&>>;
+inline constexpr bool __opt_check_assignable_from_opt_v =
+  is_assignable_v<_Tp&, _Opt&> || is_assignable_v<_Tp&, _Opt const&> || is_assignable_v<_Tp&, _Opt&&>
+  || is_assignable_v<_Tp&, _Opt const&&>;
 
 template <class _Tp, class _Up>
 inline constexpr bool __opt_is_implictly_constructible = is_constructible_v<_Tp, _Up> && is_convertible_v<_Up, _Tp>;
@@ -83,9 +75,10 @@ template <class _Tp, class _Up>
 inline constexpr bool __opt_is_constructible_from_U =
   !is_same_v<remove_cvref_t<_Up>, in_place_t> && !is_same_v<remove_cvref_t<_Up>, optional<_Tp>>;
 
+// concept to avoid MSVC to eagerly instantiate constructability checks
 template <class _Tp, class _Up>
-inline constexpr bool __opt_is_constructible_from_opt =
-  !is_same_v<_Up, _Tp> && !__opt_check_constructible_from_opt<_Tp, _Up>::value;
+_CCCL_CONCEPT __opt_is_constructible_from_opt = _CCCL_REQUIRES_EXPR((_Tp, _Up)) //
+  (requires(!is_same_v<_Up, _Tp>), requires(!__opt_check_constructible_from_opt_v<_Tp, _Up>));
 
 template <class _Tp, class _Up>
 inline constexpr bool __opt_is_assignable = is_constructible_v<_Tp, _Up> && is_assignable_v<_Tp&, _Up>;
@@ -94,15 +87,15 @@ template <class _Tp, class _Up>
 inline constexpr bool __opt_is_assignable_from_U =
   !is_same_v<remove_cvref_t<_Up>, optional<_Tp>> && (!is_same_v<remove_cvref_t<_Up>, _Tp> || !is_scalar_v<_Tp>);
 
+// concept to avoid MSVC to eagerly instantiate assignability checks
 template <class _Tp, class _Up>
-inline constexpr bool __opt_is_assignable_from_opt =
-  !is_same_v<_Up, _Tp> && !__opt_check_constructible_from_opt<_Tp, _Up>::value
-  && !__opt_check_assignable_from_opt<_Tp, _Up>::value;
+_CCCL_CONCEPT __opt_is_assignable_from_opt = _CCCL_REQUIRES_EXPR((_Tp, _Up)) //
+  (requires(__opt_is_constructible_from_opt<_Tp, _Up>), requires(!__opt_check_assignable_from_opt_v<_Tp, _Up>));
 
 template <class _Tp>
 class optional : private __optional_move_assign_base<_Tp>
 {
-  using __base = __optional_move_assign_base<_Tp>;
+  using __base _CCCL_NODEBUG = __optional_move_assign_base<_Tp>;
 
   template <class>
   friend class optional;
@@ -139,17 +132,21 @@ public:
       : __base(in_place_t{}, __il, ::cuda::std::forward<_Args>(__args)...)
   {}
 
+  // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   _CCCL_TEMPLATE(class _Up = value_type)
   _CCCL_REQUIRES(__opt_is_constructible_from_U<_Tp, _Up> _CCCL_AND __opt_is_implictly_constructible<_Tp, _Up>)
   _CCCL_API constexpr optional(_Up&& __v)
       : __base(in_place_t{}, ::cuda::std::forward<_Up>(__v))
   {}
+  // NOLINTEND(bugprone-forwarding-reference-overload)
 
+  // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES(__opt_is_constructible_from_U<_Tp, _Up> _CCCL_AND __opt_is_explictly_constructible<_Tp, _Up>)
   _CCCL_API constexpr explicit optional(_Up&& __v)
       : __base(in_place_t{}, ::cuda::std::forward<_Up>(__v))
   {}
+  // NOLINTEND(bugprone-forwarding-reference-overload)
 
   _CCCL_TEMPLATE(class _Up)
   _CCCL_REQUIRES(__opt_is_constructible_from_opt<_Tp, _Up> _CCCL_AND __opt_is_implictly_constructible<_Tp, const _Up&>)
@@ -212,8 +209,8 @@ public:
     return *this;
   }
 
-  constexpr optional& operator=(const optional&) = default;
-  constexpr optional& operator=(optional&&)      = default;
+  _CCCL_HIDE_FROM_ABI constexpr optional& operator=(const optional&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr optional& operator=(optional&&)      = default;
 
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Up = value_type)
@@ -351,7 +348,7 @@ public:
   {
     if (!this->has_value())
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return this->__get();
   }
@@ -360,7 +357,7 @@ public:
   {
     if (!this->has_value())
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return this->__get();
   }
@@ -369,7 +366,7 @@ public:
   {
     if (!this->has_value())
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return ::cuda::std::move(this->__get());
   }
@@ -378,7 +375,7 @@ public:
   {
     if (!this->has_value())
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return ::cuda::std::move(this->__get());
   }
@@ -398,6 +395,16 @@ public:
     static_assert(is_convertible_v<_Up, value_type>, "optional<T>::value_or: U must be convertible to T");
     return this->has_value() ? ::cuda::std::move(this->__get())
                              : static_cast<value_type>(::cuda::std::forward<_Up>(__v));
+  }
+
+  [[nodiscard]] _CCCL_API constexpr _Tp* get_ptr() noexcept
+  {
+    return this->has_value() ? ::cuda::std::addressof(this->__get()) : nullptr;
+  }
+
+  [[nodiscard]] _CCCL_API constexpr const _Tp* get_ptr() const noexcept
+  {
+    return this->has_value() ? ::cuda::std::addressof(this->__get()) : nullptr;
   }
 
   template <class _Func>
@@ -549,7 +556,9 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES optional(_Tp) -> optional<_Tp>;
 // Comparisons between optionals
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() == declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() == ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator==(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (static_cast<bool>(__x) != static_cast<bool>(__y))
@@ -565,7 +574,9 @@ operator==(const optional<_Tp>& __x, const optional<_Up>& __y)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() != declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() != ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator!=(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (static_cast<bool>(__x) != static_cast<bool>(__y))
@@ -581,7 +592,9 @@ operator!=(const optional<_Tp>& __x, const optional<_Up>& __y)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() < declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() < ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (!static_cast<bool>(__y))
@@ -597,7 +610,9 @@ operator<(const optional<_Tp>& __x, const optional<_Up>& __y)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() > declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() > ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (!static_cast<bool>(__x))
@@ -613,7 +628,9 @@ operator>(const optional<_Tp>& __x, const optional<_Up>& __y)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() <= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() <= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<=(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (!static_cast<bool>(__x))
@@ -629,7 +646,9 @@ operator<=(const optional<_Tp>& __x, const optional<_Up>& __y)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() >= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() >= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>=(const optional<_Tp>& __x, const optional<_Up>& __y)
 {
   if (!static_cast<bool>(__y))
@@ -719,7 +738,9 @@ _CCCL_API constexpr bool operator>=(nullopt_t, const optional<_Tp>& __x) noexcep
 // Comparisons with T
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() == declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() == ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator==(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x == __v : false;
@@ -727,7 +748,9 @@ operator==(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() == declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() == ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator==(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v == *__x : false;
@@ -735,7 +758,9 @@ operator==(const _Tp& __v, const optional<_Up>& __x)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() != declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() != ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator!=(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x != __v : true;
@@ -743,7 +768,9 @@ operator!=(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() != declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() != ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator!=(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v != *__x : true;
@@ -751,7 +778,9 @@ operator!=(const _Tp& __v, const optional<_Up>& __x)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() < declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() < ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x < __v : true;
@@ -759,7 +788,9 @@ operator<(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() < declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() < ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v < *__x : false;
@@ -767,7 +798,9 @@ operator<(const _Tp& __v, const optional<_Up>& __x)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() <= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() <= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<=(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x <= __v : true;
@@ -775,7 +808,9 @@ operator<=(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() <= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() <= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator<=(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v <= *__x : false;
@@ -783,7 +818,9 @@ operator<=(const _Tp& __v, const optional<_Up>& __x)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() > declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() > ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x > __v : false;
@@ -791,7 +828,9 @@ operator>(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() > declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() > ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v > *__x : true;
@@ -799,7 +838,9 @@ operator>(const _Tp& __v, const optional<_Up>& __x)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() >= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() >= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>=(const optional<_Tp>& __x, const _Up& __v)
 {
   return static_cast<bool>(__x) ? *__x >= __v : false;
@@ -807,7 +848,9 @@ operator>=(const optional<_Tp>& __x, const _Up& __v)
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp, class _Up>
-_CCCL_API constexpr enable_if_t<is_convertible_v<decltype(declval<const _Tp&>() >= declval<const _Up&>()), bool>, bool>
+_CCCL_API constexpr enable_if_t<
+  is_convertible_v<decltype(::cuda::std::declval<const _Tp&>() >= ::cuda::std::declval<const _Up&>()), bool>,
+  bool>
 operator>=(const _Tp& __v, const optional<_Up>& __x)
 {
   return static_cast<bool>(__x) ? __v >= *__x : true;

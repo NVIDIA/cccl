@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include <thrust/execution_policy.h>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/numeric_traits.cuh>
 
-#include <algorithm>
-#include <type_traits>
+#include <cstdint>
 #include <utility>
 
 #include "catch2_test_block_radix_sort.cuh"
-#include <c2h/catch2_test_helper.h> // _CCCL_HAS_NVFP8()
+#include "cub_test_macros.h" // _CCCL_HAS_NVFP8()
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_MEMOIZE mem 0:1
 // %PARAM% TEST_ALGORITHM alg 0:1
@@ -78,8 +80,9 @@ bool binary_equal(
   return thrust::equal(c2h::device_policy, d_output_ptr, d_output_ptr + d_output.size(), d_reference_ptr);
 }
 
-C2H_TEST("Block radix sort can sort pairs",
+CUB_TEST("Block radix sort can sort pairs",
          "[radix][sort][block]",
+         CUB_SMALL,
          key_types,
          no_value_types,
          items_per_thread,
@@ -122,7 +125,7 @@ C2H_TEST("Block radix sort can sort pairs",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -130,8 +133,9 @@ C2H_TEST("Block radix sort can sort pairs",
   REQUIRE(binary_equal(d_output_values, h_reference.second, d_input_values));
 }
 
-C2H_TEST("Block radix sort can sort pairs in descending order",
+CUB_TEST("Block radix sort can sort pairs in descending order",
          "[radix][sort][block]",
+         CUB_SMALL,
          key_types,
          no_value_types,
          items_per_thread,
@@ -174,7 +178,7 @@ C2H_TEST("Block radix sort can sort pairs in descending order",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -182,8 +186,9 @@ C2H_TEST("Block radix sort can sort pairs in descending order",
   REQUIRE(binary_equal(d_output_values, h_reference.second, d_input_values));
 }
 
-C2H_TEST("Block radix sort can sort mixed pairs",
+CUB_TEST("Block radix sort can sort mixed pairs",
          "[radix][sort][block]",
+         CUB_SMALL,
          key_types,
          value_types,
          items_per_thread,
@@ -226,7 +231,7 @@ C2H_TEST("Block radix sort can sort mixed pairs",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -234,8 +239,9 @@ C2H_TEST("Block radix sort can sort mixed pairs",
   REQUIRE(d_output_values == h_reference.second);
 }
 
-C2H_TEST("Block radix sort can sort mixed pairs in descending order",
+CUB_TEST("Block radix sort can sort mixed pairs in descending order",
          "[radix][sort][block]",
+         CUB_SMALL,
          key_types,
          value_types,
          items_per_thread,
@@ -278,7 +284,7 @@ C2H_TEST("Block radix sort can sort mixed pairs in descending order",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison

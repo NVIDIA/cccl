@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
+#include "type_classification/movable.h"
 
 using cuda::std::copyable;
 
@@ -36,25 +37,25 @@ static_assert(copyable<int (S::*)() noexcept>);
 static_assert(copyable<int (S::*)() &>);
 static_assert(copyable<int (S::*)() & noexcept>);
 static_assert(copyable<int (S::*)() &&>);
-static_assert(copyable < int (S::*)() && noexcept >);
+static_assert(copyable<int (S::*)() && noexcept>);
 static_assert(copyable<int (S::*)() const>);
 static_assert(copyable<int (S::*)() const noexcept>);
 static_assert(copyable<int (S::*)() const&>);
 static_assert(copyable<int (S::*)() const & noexcept>);
 static_assert(copyable<int (S::*)() const&&>);
-static_assert(copyable < int (S::*)() const&& noexcept >);
+static_assert(copyable<int (S::*)() const && noexcept>);
 static_assert(copyable<int (S::*)() volatile>);
 static_assert(copyable<int (S::*)() volatile noexcept>);
 static_assert(copyable<int (S::*)() volatile&>);
 static_assert(copyable<int (S::*)() volatile & noexcept>);
 static_assert(copyable<int (S::*)() volatile&&>);
-static_assert(copyable < int (S::*)() volatile && noexcept >);
+static_assert(copyable<int (S::*)() volatile && noexcept>);
 static_assert(copyable<int (S::*)() const volatile>);
 static_assert(copyable<int (S::*)() const volatile noexcept>);
 static_assert(copyable<int (S::*)() const volatile&>);
 static_assert(copyable<int (S::*)() const volatile & noexcept>);
 static_assert(copyable<int (S::*)() const volatile&&>);
-static_assert(copyable < int (S::*)() const volatile&& noexcept >);
+static_assert(copyable<int (S::*)() const volatile && noexcept>);
 
 static_assert(copyable<has_volatile_member>);
 static_assert(copyable<has_array_member>);

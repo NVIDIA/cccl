@@ -8,14 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
 // UNSUPPORTED: nvrtc
 
+#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/memory_resource>
+#include <cuda/std/cassert>
 #include <cuda/std/execution>
 #include <cuda/std/memory>
 #include <cuda/std/type_traits>
@@ -69,8 +71,12 @@ void test()
   test(cuda::execution::gpu);
 
   // Ensure that all works even if we have a memory resource
-  cuda::device_memory_pool_ref resource = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
-  test(cuda::execution::gpu.with(cuda::mr::get_memory_resource, resource));
+  // The default memory pool requires stream-ordered memory pools, which are not supported on all devices
+  if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0}))
+  {
+    cuda::device_memory_pool_ref resource = ::cuda::device_default_memory_pool(::cuda::device_ref{0});
+    test(cuda::execution::gpu.with(cuda::mr::get_memory_resource, resource));
+  }
 }
 
 int main(int, char**)

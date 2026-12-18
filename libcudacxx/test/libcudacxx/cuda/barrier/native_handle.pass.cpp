@@ -10,10 +10,13 @@
 
 // UNSUPPORTED: pre-sm-80
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 #include <cuda/barrier>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"

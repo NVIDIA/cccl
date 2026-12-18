@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -15,13 +15,16 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_store.cuh>
-#include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/detail/chained_policy.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/thread/thread_sort.cuh>
 #include <cub/util_math.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 
 CUB_NAMESPACE_BEGIN
 
@@ -44,6 +47,7 @@ struct agent_merge_sort_policy
 };
 } // namespace detail
 
+//! Deprecated [Since 3.5]
 template <int ThreadsPerBlock,
           int ItemsPerThread                      = 1,
           cub::BlockLoadAlgorithm LoadAlgorithm   = cub::BLOCK_LOAD_DIRECT,
@@ -53,34 +57,43 @@ using AgentMergeSortPolicy CCCL_DEPRECATED_BECAUSE("Use the tuning API for Devic
   detail::agent_merge_sort_policy<ThreadsPerBlock, ItemsPerThread, LoadAlgorithm, LoadModifier, StoreAlgorithm>;
 
 //! The tuning policy for all algorithms in @ref DeviceMergeSort.
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct MergeSortPolicy
 {
-  int threads_per_block; //!< Number of threads in a CUDA block
-  int items_per_thread; //!< Number of items processed per thread
+  int threads_per_block; //!< Number of threads in a CUDA block. Must be a power of two in the range [1; 1024], and a
+                         //!< multiple of the warp size if a @c WARP_TRANSPOSE load or store algorithm is used
+  int items_per_thread; //!< Number of items processed per thread. Must be at least 1
   BlockLoadAlgorithm load_algorithm; //!< The @ref BlockLoadAlgorithm used for loading items from global memory
   CacheLoadModifier load_modifier; //!< The @ref CacheLoadModifier used for loading items from global memory
   BlockStoreAlgorithm store_algorithm; //!< The @ref BlockStoreAlgorithm used for storing items to global memory
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr friend bool
+  //! Whether to unroll the loops inside the block merge sort and serial merge implementation
+  // RAPIDS cuDF needs to avoid unrolling some loops in sort to prevent compile time issues
+  bool unroll = detail::sort_unroll_default;
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator==(const MergeSortPolicy& lhs, const MergeSortPolicy& rhs)
   {
     return lhs.threads_per_block == rhs.threads_per_block && lhs.items_per_thread == rhs.items_per_thread
         && lhs.load_algorithm == rhs.load_algorithm && lhs.load_modifier == rhs.load_modifier
-        && lhs.store_algorithm == rhs.store_algorithm;
+        && lhs.store_algorithm == rhs.store_algorithm && lhs.unroll == rhs.unroll;
   }
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr friend bool
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator!=(const MergeSortPolicy& lhs, const MergeSortPolicy& rhs)
   {
     return !(lhs == rhs);
   }
 
 #if _CCCL_HOSTED()
-  friend ::std::ostream& operator<<(::std::ostream& os, const MergeSortPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const MergeSortPolicy& p)
   {
-    return os << "MergeSortPolicy { .threads_per_block = " << p.threads_per_block
-              << ", .items_per_thread = " << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm
-              << ", .load_modifier = " << p.load_modifier << ", .store_algorithm = " << p.store_algorithm << " }";
+    return os
+        << "MergeSortPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
+        << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm << ", .load_modifier = " << p.load_modifier
+        << ", .store_algorithm = " << p.store_algorithm << ", .unroll = " << p.unroll << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -93,36 +106,36 @@ struct policy_hub
 {
   using KeyT = it_value_t<KeyIteratorT>;
 
-  struct Policy500 : ChainedPolicy<500, Policy500, Policy500>
+  struct Policy500 : detail::chained_policy<500, Policy500, Policy500>
   {
     using MergeSortPolicy =
       agent_merge_sort_policy<256,
-                              Nominal4BItemsToItems<KeyT>(11),
+                              _CUB::Nominal4BItemsToItems<KeyT>(11),
                               BLOCK_LOAD_WARP_TRANSPOSE,
                               LOAD_LDG,
                               BLOCK_STORE_WARP_TRANSPOSE>;
   };
 
   // NVBug 3384810
-#if defined(_NVHPC_CUDA)
+#ifdef _NVHPC_CUDA
   using Policy520 = Policy500;
 #else
-  struct Policy520 : ChainedPolicy<520, Policy520, Policy500>
+  struct Policy520 : detail::chained_policy<520, Policy520, Policy500>
   {
     using MergeSortPolicy =
       agent_merge_sort_policy<512,
-                              Nominal4BItemsToItems<KeyT>(15),
+                              _CUB::Nominal4BItemsToItems<KeyT>(15),
                               BLOCK_LOAD_WARP_TRANSPOSE,
                               LOAD_LDG,
                               BLOCK_STORE_WARP_TRANSPOSE>;
   };
 #endif
 
-  struct Policy600 : ChainedPolicy<600, Policy600, Policy520>
+  struct Policy600 : detail::chained_policy<600, Policy600, Policy520>
   {
     using MergeSortPolicy =
       agent_merge_sort_policy<256,
-                              Nominal4BItemsToItems<KeyT>(17),
+                              _CUB::Nominal4BItemsToItems<KeyT>(17),
                               BLOCK_LOAD_WARP_TRANSPOSE,
                               LOAD_DEFAULT,
                               BLOCK_STORE_WARP_TRANSPOSE>;
@@ -145,7 +158,7 @@ struct policy_selector
     // from SM60
     return MergeSortPolicy{
       256,
-      detail::nominal_4B_items_to_items(17, key_size),
+      _CUB::detail::nominal_4B_items_to_items(17, key_size),
       BLOCK_LOAD_WARP_TRANSPOSE,
       LOAD_DEFAULT,
       BLOCK_STORE_WARP_TRANSPOSE};

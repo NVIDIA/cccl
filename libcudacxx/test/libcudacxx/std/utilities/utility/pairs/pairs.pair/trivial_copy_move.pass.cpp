@@ -6,8 +6,6 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: gcc-4
-
 // <utility>
 
 // template <class T1, class T2> struct pair
@@ -18,8 +16,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
-
-#include "test_macros.h"
 
 struct Dummy
 {

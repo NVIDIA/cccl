@@ -23,6 +23,7 @@
 #include <hostjit/codegen/iterators.hpp>
 #include <hostjit/codegen/operators.hpp>
 #include <hostjit/codegen/types.hpp>
+#include <util/build_utils.h>
 
 namespace hostjit::codegen
 {
@@ -67,12 +68,16 @@ cccl_type_info find_accum_type(const std::vector<Arg>& args)
       return val->type;
     }
   }
-  // Second: future_val_t carries explicit type info
+  // Second: future_val_t / no_init_t carry explicit type info
   for (const auto& arg : args)
   {
     if (auto* fv = std::get_if<future_val_t>(&arg))
     {
       return fv->type;
+    }
+    if (auto* ni = std::get_if<no_init_t>(&arg))
+    {
+      return ni->type;
     }
   }
   // Fallback: first input iterator's value_type
@@ -111,13 +116,14 @@ bool needs_env_include(const std::vector<Arg>& args)
   return false;
 }
 
-// Emits the system #includes + the CUB header + EXPORT macro defn. Hoisted
-// from source() so multi-function compiles can emit this once and wrap N
-// function bodies in N namespaces below.
+// Emits the system #includes + the CUB header. Hoisted from source() so
+// multi-function compiles can emit this once and wrap N function bodies in N
+// namespaces below.
 std::string shared_includes(const std::string& cub_include, bool needs_tuple, bool needs_env)
 {
   std::string src = R"(#include <cuda_runtime.h>
 #include <cuda_fp16.h>
+#include <cuda_bf16.h>
 #include <cuda/std/iterator>
 #include <cuda/std/functional>
 #include <cuda/functional>
@@ -135,21 +141,13 @@ std::string shared_includes(const std::string& cub_include, bool needs_tuple, bo
     src += "#include <cuda/stream_ref>\n";
   }
   src += std::format("#include <{}>\n\n", cub_include);
-
-  src += R"(#ifdef _WIN32
-#define EXPORT __declspec(dllexport)
-#else
-#define EXPORT __attribute__((visibility("default")))
-#endif
-
-)";
   return src;
 }
 } // namespace
 
 std::string CubCall::source() const
 {
-  // Single-function source = shared includes/EXPORT + this CubCall's body.
+  // Single-function source = shared includes + this CubCall's body.
   return shared_includes(include_, tuple_inputs_, needs_env_include(args_)) + body();
 }
 
@@ -208,6 +206,7 @@ std::string CubCall::body() const
       case CCCL_INT16:
       case CCCL_UINT16:
       case CCCL_FLOAT16:
+      case CCCL_BFLOAT16:
         return 2;
       case CCCL_INT32:
       case CCCL_UINT32:
@@ -423,6 +422,12 @@ std::string CubCall::body() const
             std::format("cub::FutureValue<accum_t> {}(static_cast<accum_t*>({}));", var_name, param_name));
           cub_args.push_back(var_name);
         }
+        else if constexpr (std::is_same_v<T, no_init_t>)
+        {
+          // Stateless tag: no wrapper parameter, only influences accum type
+          // resolution and tells CUB not to fold an initial value.
+          cub_args.push_back("cub::detail::reduce::no_init");
+        }
         else if constexpr (std::is_same_v<T, cccl_value_t>)
         {
           auto idx        = val_count++;
@@ -493,12 +498,12 @@ std::string CubCall::body() const
   }
 
   // Assemble the per-function body: preamble + extern "C" function defn.
-  // System #includes and the EXPORT macro live in shared_includes(), emitted
-  // once at TU scope by either source() (single-fn) or compile() (multi-fn).
+  // System #includes live in shared_includes(), emitted once at TU scope by
+  // either source() (single-fn) or compile() (multi-fn).
   std::string src = preamble;
 
   // Function signature
-  src += std::format("extern \"C\" EXPORT int {}(\n", fn_name_);
+  src += std::format("extern \"C\" _CCCL_VISIBILITY_EXPORT int {}(\n", fn_name_);
   for (size_t i = 0; i < params.size(); ++i)
   {
     src += "    " + params[i];
@@ -561,7 +566,9 @@ hostjit::CompilerConfig CubCall::make_jit_config(
 
   if (ctk_path && ctk_path[0] != '\0')
   {
-    jit_config.cuda_toolkit_path = ctk_path;
+    jit_config.cuda_toolkit_path      = ctk_path;
+    jit_config.libdevice_path         = cccl::detail::find_libdevice_bc(ctk_path);
+    jit_config.extra_ctk_include_path = cccl::detail::find_extra_ctk_include_dir(ctk_path);
     // Rebuild library_paths from the new toolkit root so the linker
     // can find libcudart.so in the pip-installed layout.
     jit_config.library_paths.clear();
@@ -617,9 +624,98 @@ hostjit::CompilerConfig CubCall::make_jit_config(
     }
     jit_config.enable_pch = config->enable_pch != 0;
     jit_config.verbose    = config->verbose != 0;
+    if (config->pch_cache_dir && config->pch_cache_dir[0] != '\0')
+    {
+      jit_config.pch_cache_dir = config->pch_cache_dir;
+    }
   }
 
   return jit_config;
+}
+
+namespace
+{
+// CUBCALL_DUMP_SOURCE=<path>: write the generated source there.
+void dump_source(const std::string& cuda_source)
+{
+  if (const char* dump_path = std::getenv("CUBCALL_DUMP_SOURCE"))
+  {
+    std::ofstream f(dump_path);
+    f << cuda_source;
+  }
+}
+
+// Read the shared library a compileOnly() left in the compiler's temp dir.
+std::vector<char> read_artifact(const JITCompiler& compiler, const char* who)
+{
+#ifdef _WIN32
+  std::string lib_path = compiler.getArtifactsPath() + "\\cuda_code.dll";
+#else
+  std::string lib_path = compiler.getArtifactsPath() + "/libcuda_code.so";
+#endif
+  std::ifstream lib_file(lib_path, std::ios::binary);
+  if (!lib_file)
+  {
+    throw std::runtime_error(std::format("CubCall {}: could not read compiled artifact at {}", who, lib_path));
+  }
+  return std::vector<char>((std::istreambuf_iterator<char>(lib_file)), std::istreambuf_iterator<char>());
+}
+} // namespace
+
+// Shared by both multi-call entry points: checks the calls share one CUB
+// header and assembles the merged translation unit, with one
+// `namespace fn_<i> { ... }` per CubCall. The extern "C" _CCCL_VISIBILITY_EXPORT
+// symbols defined inside each namespace export under the global C-linkage name
+// (no mangling), so dlsym(handle, cb.fn_name_) finds them.
+std::string CubCall::merged_source(std::initializer_list<CubCall> calls, const char* who)
+{
+  if (calls.size() == 0)
+  {
+    throw std::runtime_error(std::format("CubCall::{}: empty CubCall list", who));
+  }
+
+  // All CubCalls must share the same CUB header — we emit it once at the top
+  // of the merged TU. (If a future use case needs heterogeneous includes,
+  // extend this to union the set; for now keep it strict so silent mismatches
+  // can't slip through.)
+  const std::string& shared_include = calls.begin()->include_;
+  for (const auto& cb : calls)
+  {
+    if (cb.include_ != shared_include)
+    {
+      throw std::runtime_error(
+        std::format("CubCall::{}: all CubCalls in a multi-compile must share the same .from(include) header", who));
+    }
+  }
+
+  // Detect whether any CubCall needs the env / tuple system includes.
+  bool any_tuple = false;
+  bool any_env   = false;
+  for (const auto& cb : calls)
+  {
+    any_tuple = any_tuple || cb.tuple_inputs_;
+    any_env   = any_env || needs_env_include(cb.args_);
+  }
+
+  std::string cuda_source = shared_includes(shared_include, any_tuple, any_env);
+  int i                   = 0;
+  for (const auto& cb : calls)
+  {
+    cuda_source += std::format("namespace fn_{} {{\n", i);
+    cuda_source += cb.body();
+    cuda_source += std::format("}} // namespace fn_{}\n\n", i);
+    ++i;
+  }
+
+  dump_source(cuda_source);
+  if (std::getenv("CUBCALL_PRINT_SOURCE"))
+  {
+    std::fprintf(stderr,
+                 "\n===== CubCall merged JIT source [%zu fns] =====\n%s\n===== end =====\n",
+                 calls.size(),
+                 cuda_source.c_str());
+  }
+  return cuda_source;
 }
 
 CubCallResult CubCall::compile(
@@ -639,11 +735,7 @@ CubCallResult CubCall::compile(
 
   // 3. Generate source
   std::string cuda_source = source();
-  if (const char* dump_path = std::getenv("CUBCALL_DUMP_SOURCE"))
-  {
-    std::ofstream f(dump_path);
-    f << cuda_source;
-  }
+  dump_source(cuda_source);
 
   // 4. Compile. unique_ptr ensures the JITCompiler is freed if the next two
   // checks throw; .release() transfers ownership to CubCallResult on success.
@@ -669,6 +761,47 @@ CubCallResult CubCall::compile(
   auto cubin = compiler->getCubin();
 
   return CubCallResult{compiler.release(), reinterpret_cast<void*>(fn), std::move(cubin)};
+}
+
+CubCallCompileOnlyResult CubCall::compileOnly(
+  int cc_major, int cc_minor, cccl_build_config* config, const char* ctk_path, const char* cccl_include_path) const
+{
+  // 1. Configure compiler
+  auto jit_config = make_jit_config(cc_major, cc_minor, config, ctk_path, cccl_include_path, fn_name_);
+
+  // 2. Auto-collect bitcode from ops and iterators
+  uintptr_t unique_id = reinterpret_cast<uintptr_t>(this);
+  BitcodeCollector bitcode(jit_config, unique_id);
+
+  int op_idx  = 0;
+  int in_idx  = 0;
+  int out_idx = 0;
+  collect_bitcode(bitcode, op_idx, in_idx, out_idx);
+
+  // 3. Generate source
+  std::string cuda_source = source();
+  dump_source(cuda_source);
+
+  // 4. Compile (no load). Local JITCompiler — its temp dir/artifact is read
+  // into library_bytes below before this function returns and the compiler
+  // (and its temp dir) is destroyed.
+  JITCompiler compiler(jit_config);
+  if (!compiler.compileOnly(cuda_source))
+  {
+    std::string err = compiler.getLastError();
+    bitcode.cleanup();
+    throw std::runtime_error("CubCall compileOnly failed: " + err);
+  }
+
+  bitcode.cleanup();
+
+  // 5. Read the compiled artifact bytes.
+  std::vector<char> library_bytes = read_artifact(compiler, "compileOnly");
+
+  // 6. Copy cubin (for SASS inspection, same as compile())
+  auto cubin = compiler.getCubin();
+
+  return CubCallCompileOnlyResult{std::move(library_bytes), std::move(cubin)};
 }
 
 void CubCall::collect_bitcode(BitcodeCollector& bitcode, int& op_idx, int& in_idx, int& out_idx) const
@@ -715,37 +848,11 @@ MultiCubCallResult CubCall::compile(
   const char* ctk_path,
   const char* cccl_include_path)
 {
-  if (calls.size() == 0)
-  {
-    throw std::runtime_error("CubCall::compile: empty CubCall list");
-  }
-
-  // All CubCalls must share the same CUB header — we emit it once at the top
-  // of the merged TU. (If a future use case needs heterogeneous includes,
-  // extend this to union the set; for now keep it strict so silent mismatches
-  // can't slip through.)
-  const std::string& shared_include = calls.begin()->include_;
-  for (const auto& cb : calls)
-  {
-    if (cb.include_ != shared_include)
-    {
-      throw std::runtime_error("CubCall::compile: all CubCalls in a multi-compile must share the same .from(include) "
-                               "header");
-    }
-  }
-
-  // Detect whether any CubCall needs the env / tuple system includes.
-  bool any_tuple = false;
-  bool any_env   = false;
-  for (const auto& cb : calls)
-  {
-    any_tuple = any_tuple || cb.tuple_inputs_;
-    any_env   = any_env || needs_env_include(cb.args_);
-  }
+  std::string cuda_source = merged_source(calls, "compile");
 
   // entry_point_name is used to mark a single function as preserved during
   // internalization. Use the first CubCall's name as the primary entry; the
-  // others will still be exported via extern "C" EXPORT so dlsym finds them.
+  // others will still be exported via extern "C" _CCCL_VISIBILITY_EXPORT so dlsym finds them.
   auto jit_config = make_jit_config(cc_major, cc_minor, config, ctk_path, cccl_include_path, calls.begin()->fn_name_);
 
   // Shared BitcodeCollector across all CubCalls — identical user-op or
@@ -760,33 +867,6 @@ MultiCubCallResult CubCall::compile(
   for (const auto& cb : calls)
   {
     cb.collect_bitcode(bitcode, op_idx, in_idx, out_idx);
-  }
-
-  // Build the merged source: shared includes + EXPORT macro at TU scope,
-  // then one `namespace fn_<i> { ... body() }` per CubCall. The extern "C"
-  // EXPORT symbols defined inside each namespace export under the global
-  // C-linkage name (no mangling), so dlsym(handle, cb.fn_name_) finds them.
-  std::string cuda_source = shared_includes(shared_include, any_tuple, any_env);
-  int i                   = 0;
-  for (const auto& cb : calls)
-  {
-    cuda_source += std::format("namespace fn_{} {{\n", i);
-    cuda_source += cb.body();
-    cuda_source += std::format("}} // namespace fn_{}\n\n", i);
-    ++i;
-  }
-
-  if (const char* dump_path = std::getenv("CUBCALL_DUMP_SOURCE"))
-  {
-    std::ofstream f(dump_path);
-    f << cuda_source;
-  }
-  if (std::getenv("CUBCALL_PRINT_SOURCE"))
-  {
-    std::fprintf(stderr,
-                 "\n===== CubCall merged JIT source [%zu fns] =====\n%s\n===== end =====\n",
-                 calls.size(),
-                 cuda_source.c_str());
   }
 
   // Single Clang compile for the whole TU.
@@ -815,5 +895,46 @@ MultiCubCallResult CubCall::compile(
 
   auto cubin = compiler->getCubin();
   return MultiCubCallResult{compiler.release(), std::move(cubin), std::move(fn_ptrs)};
+}
+
+MultiCubCallCompileOnlyResult CubCall::compileOnly(
+  std::initializer_list<CubCall> calls,
+  int cc_major,
+  int cc_minor,
+  cccl_build_config* config,
+  const char* ctk_path,
+  const char* cccl_include_path)
+{
+  std::string cuda_source = merged_source(calls, "compileOnly");
+
+  auto jit_config = make_jit_config(cc_major, cc_minor, config, ctk_path, cccl_include_path, calls.begin()->fn_name_);
+
+  uintptr_t unique_id = reinterpret_cast<uintptr_t>(&*calls.begin());
+  BitcodeCollector bitcode(jit_config, unique_id);
+
+  int op_idx  = 0;
+  int in_idx  = 0;
+  int out_idx = 0;
+  for (const auto& cb : calls)
+  {
+    cb.collect_bitcode(bitcode, op_idx, in_idx, out_idx);
+  }
+
+  // Local JITCompiler — its temp dir/artifact is read into library_bytes
+  // below before this function returns and the compiler (and its temp dir)
+  // is destroyed. No dlopen (compileOnly, not compile).
+  JITCompiler compiler(jit_config);
+  if (!compiler.compileOnly(cuda_source))
+  {
+    std::string err = compiler.getLastError();
+    bitcode.cleanup();
+    throw std::runtime_error("CubCall::compileOnly (multi) compilation failed: " + err);
+  }
+  bitcode.cleanup();
+
+  std::vector<char> library_bytes = read_artifact(compiler, "compileOnly (multi)");
+
+  auto cubin = compiler.getCubin();
+  return MultiCubCallCompileOnlyResult{std::move(library_bytes), std::move(cubin)};
 }
 } // namespace hostjit::codegen

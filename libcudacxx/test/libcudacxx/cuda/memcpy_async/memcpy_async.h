@@ -10,29 +10,28 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/atomic>
 #include <cuda/barrier>
+#include <cuda/ptx>
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "large_type.h"
+#include "test_macros.h"
 
-template <class T,
-          template <typename, typename> class SourceSelector,
-          template <typename, typename> class DestSelector,
-          template <typename, typename> class BarrierSelector,
-          cuda::thread_scope BarrierScope,
-          typename... CompletionF>
-TEST_FUNC __noinline__ void test_fully_specialized()
+// Keep the copies out of line so all memory selector combinations reuse the same code.
+template <class T, class Barrier>
+TEST_HOST_DEVICE_FUNC __noinline__ void test_copy(T* source, T* dest, Barrier* bar)
 {
-  SourceSelector<T, constructor_initializer> source_sel;
-  typename DestSelector<T, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset> dest_sel;
-  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
-
-  T* source                                        = source_sel.construct(static_cast<T>(12));
-  T* dest                                          = dest_sel.construct(static_cast<T>(0));
-  cuda::barrier<BarrierScope, CompletionF...>* bar = bar_sel.construct(1);
-
   assert(*source == 12);
   assert(*dest == 0);
+
+  // cp.async.bulk reads the source through the async proxy, so make the writes to the source above visible to it
+#if __cccl_ptx_isa >= 800
+  NV_IF_TARGET(NV_PROVIDES_SM_90, (cuda::ptx::fence_proxy_async();))
+#endif // __cccl_ptx_isa >= 800
 
   cuda::memcpy_async(dest, source, sizeof(T), *bar);
 
@@ -51,16 +50,35 @@ TEST_FUNC __noinline__ void test_fully_specialized()
   assert(*dest == 24);
 }
 
+template <class T,
+          template <typename, typename> class SourceSelector,
+          template <typename, typename> class DestSelector,
+          template <typename, typename> class BarrierSelector,
+          cuda::thread_scope BarrierScope,
+          typename... CompletionF>
+TEST_HOST_DEVICE_FUNC void test_fully_specialized()
+{
+  SourceSelector<T, constructor_initializer> source_sel;
+  typename DestSelector<T, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset> dest_sel;
+  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
+
+  auto* source = source_sel.construct(static_cast<T>(12));
+  auto* dest   = dest_sel.construct(static_cast<T>(0));
+  auto* bar    = bar_sel.construct(1);
+
+  test_copy(source, dest, bar);
+}
+
 struct completion
 {
-  TEST_FUNC void operator()() const {}
+  TEST_HOST_DEVICE_FUNC void operator()() const {}
 };
 
 template <class T,
           template <typename, typename> class SourceSelector,
           template <typename, typename> class DestSelector,
           template <typename, typename> class BarrierSelector>
-TEST_FUNC __noinline__ void test_select_scope()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_select_scope()
 {
   test_fully_specialized<T, SourceSelector, DestSelector, BarrierSelector, cuda::thread_scope_system>();
   test_fully_specialized<T, SourceSelector, DestSelector, BarrierSelector, cuda::thread_scope_device>();
@@ -74,7 +92,7 @@ TEST_FUNC __noinline__ void test_select_scope()
 }
 
 template <class T, template <typename, typename> class SourceSelector, template <typename, typename> class DestSelector>
-TEST_FUNC __noinline__ void test_select_barrier()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_select_barrier()
 {
   test_select_scope<T, SourceSelector, DestSelector, local_memory_selector>();
   NV_IF_TARGET(NV_IS_DEVICE,
@@ -83,7 +101,7 @@ TEST_FUNC __noinline__ void test_select_barrier()
 }
 
 template <class T, template <typename, typename> class SourceSelector>
-TEST_FUNC __noinline__ void test_select_destination()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_select_destination()
 {
   test_select_barrier<T, SourceSelector, local_memory_selector>();
   NV_IF_TARGET(NV_IS_DEVICE,
@@ -92,7 +110,7 @@ TEST_FUNC __noinline__ void test_select_destination()
 }
 
 template <class T>
-TEST_FUNC __noinline__ void test_select_source()
+TEST_HOST_DEVICE_FUNC __noinline__ void test_select_source()
 {
   test_select_destination<T, local_memory_selector>();
   NV_IF_TARGET(

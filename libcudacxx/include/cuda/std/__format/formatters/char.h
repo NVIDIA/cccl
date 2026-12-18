@@ -3,16 +3,16 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef _CUDA_STD__FORMAT_FORMATERS_CHAR_H
-#define _CUDA_STD__FORMAT_FORMATERS_CHAR_H
+#ifndef _CUDA_STD___FORMAT_FORMATERS_CHAR_H
+#define _CUDA_STD___FORMAT_FORMATERS_CHAR_H
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,11 +20,11 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__concepts/concept_macros.h> // IWYU pragma: keep
 #include <cuda/std/__format/format_integral.h>
 #include <cuda/std/__format/format_spec_parser.h>
 #include <cuda/std/__format/formatter.h>
-#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_same.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/make_unsigned.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -74,11 +74,11 @@ struct __fmt_formatter_char
 
     if constexpr (sizeof(_CharT) <= sizeof(unsigned))
     {
-      return ::cuda::std::__fmt_format_int(static_cast<unsigned>(static_cast<_Up>(__value)), __ctx, __specs);
+      return ::cuda::std::__fmt_format_int(static_cast<unsigned>(static_cast<_Up>(__value)), __ctx.out(), __specs);
     }
     else
     {
-      return ::cuda::std::__fmt_format_int(static_cast<_Up>(__value), __ctx, __specs);
+      return ::cuda::std::__fmt_format_int(static_cast<_Up>(__value), __ctx.out(), __specs);
     }
   }
 
@@ -100,7 +100,6 @@ struct __fmt_formatter_char
   }
 #endif // _CCCL_HAS_WCHAR_T()
 
-private:
   __fmt_spec_parser<_CharT> __parser_; //!< The parser for format specifications.
 };
 

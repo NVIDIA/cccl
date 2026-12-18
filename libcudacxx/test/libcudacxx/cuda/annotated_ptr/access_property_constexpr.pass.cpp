@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // UNSUPPORTED: nvrtc
@@ -17,10 +17,11 @@
 // UNSUPPORTED: clang-14, gcc-11, gcc-10, gcc-9, gcc-8, gcc-7, msvc-19.29
 
 #include <cuda/annotated_ptr>
+#include <cuda/std/cstdint>
 
 #include "test_macros.h"
 
-TEST_FUNC constexpr bool test_constexpr()
+TEST_HOST_DEVICE_FUNC constexpr bool test_constexpr()
 {
   using namespace cuda;
   access_property a{}; // default constructor

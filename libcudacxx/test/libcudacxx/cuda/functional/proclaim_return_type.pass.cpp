@@ -12,6 +12,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if _CCCL_CUDACC_AT_LEAST(12, 3)
@@ -20,7 +22,7 @@ TEST_FUNC void test_lambda_return_type()
 {
 // Ensure type can be queried from cuda::std::invoke_result_t
 #  if _CCCL_TILE_COMPILATION()
-  auto d_lm = [] _CCCL_TILE() -> ReturnT {
+  auto d_lm = [] TEST_TILE_FUNC() -> ReturnT {
     return ReturnT{};
   };
 #  else // ^^^ _CCCL_TILE_COMPILATION() ^^^ / vvv !_CCCL_TILE_COMPILATION() vvv
@@ -80,7 +82,7 @@ struct hd_callable
   }
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 struct h_callable
 {
   int operator()() const&
@@ -92,15 +94,15 @@ struct h_callable
     return 42;
   }
 };
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct d_callable
 {
-  TEST_DEVICE_FUNC int operator()() const&
+  TEST_TILE_DEVICE_FUNC int operator()() const&
   {
     return 42;
   }
-  TEST_DEVICE_FUNC int operator()() const&&
+  TEST_TILE_DEVICE_FUNC int operator()() const&&
   {
     return 42;
   }
@@ -134,7 +136,7 @@ int main(int argc, char** argv)
                     (test_proclaim_return_type<int>(h_callable{}, 42);))
 
   // execution space annotations on lambda require --extended-lambda flag with nvrtc
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(
     NV_IS_DEVICE,
     (test_proclaim_return_type<double>(
@@ -190,7 +192,7 @@ int main(int argc, char** argv)
   test_lambda_return_type<char>();
   test_lambda_return_type<custom_type>();
 #  endif // _CCCL_CUDACC_AT_LEAST(12, 3)
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

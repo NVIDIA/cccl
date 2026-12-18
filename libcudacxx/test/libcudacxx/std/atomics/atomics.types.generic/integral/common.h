@@ -17,10 +17,13 @@
 #if !TEST_COMPILER(MSVC)
 #  include "placement_new.h"
 #endif // !TEST_COMPILER(MSVC)
+
+#include <nv/target>
+
 #include "cuda_space_selector.h"
 
 template <class A, class T, template <typename, typename> class Selector>
-TEST_FUNC __noinline__ void do_test()
+TEST_HOST_DEVICE_FUNC __noinline__ void do_test()
 {
   Selector<A, constructor_initializer> sel;
   A& obj                   = *sel.construct(T(0));

@@ -3,8 +3,17 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_scan.cuh>
+#include <cub/agent/single_pass_scan_operators.cuh>
 
+#include <thrust/memory.h>
+
+#include <cuda/cmath>
+#include <cuda/std/functional>
+
+#include <cstddef>
+#include <cstdint>
+
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 template <class ScanTileStateT>
@@ -82,6 +91,7 @@ c2h::host_vector<MessageT> compute_reference(const c2h::device_vector<MessageT>&
 
   c2h::host_vector<MessageT> reference = tile_aggregates;
   MessageT* h_reference                = thrust::raw_pointer_cast(reference.data());
+  REQUIRE(h_reference != nullptr);
 
   MessageT aggregate = h_reference[0];
   for (std::size_t i = 1; i < reference.size(); i++)
@@ -93,7 +103,8 @@ c2h::host_vector<MessageT> compute_reference(const c2h::device_vector<MessageT>&
   return reference;
 }
 
-C2H_TEST("Decoupled look-back works with various message types", "[decoupled look-back][device]", message_types)
+CUB_TEST(
+  "Decoupled look-back works with various message types", "[decoupled look-back][device]", CUB_SMALL, message_types)
 {
   using message_t         = typename c2h::get<0, TestType>;
   using scan_tile_state_t = cub::ScanTileState<message_t>;
@@ -106,7 +117,7 @@ C2H_TEST("Decoupled look-back works with various message types", "[decoupled loo
   message_t* d_tile_data = thrust::raw_pointer_cast(tile_data.data());
 
   c2h::gen(C2H_SEED(2), tile_data);
-  c2h::host_vector<message_t> reference = compute_reference(tile_data);
+  const c2h::host_vector<message_t> reference = compute_reference(tile_data);
 
   // Query temporary storage requirements
   std::size_t temp_storage_bytes{};
@@ -118,7 +129,7 @@ C2H_TEST("Decoupled look-back works with various message types", "[decoupled loo
 
   // Initialize temporary storage
   scan_tile_state_t tile_status;
-  cudaError_t status = tile_status.Init(num_tiles, d_temp_storage, temp_storage_bytes);
+  const cudaError_t status = tile_status.Init(num_tiles, d_temp_storage, temp_storage_bytes);
   REQUIRE(status == cudaSuccess);
 
   constexpr unsigned int threads_in_init_block = 256;

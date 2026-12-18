@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,13 +21,12 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__type_traits/conditional.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/is_same.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_unsigned_integer.h>
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
 
 #if _CCCL_COMPILER(MSVC)
 #  include <intrin.h>
@@ -49,18 +48,13 @@
 #  undef _CCCL_BUILTIN_CLZG
 #endif // (_CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()) || _CCCL_CUDA_COMPILER(NVCC, <, 13)
 
-#if _CCCL_TILE_COMPILATION() // nvbug6084444: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_CLZ
-#  undef _CCCL_BUILTIN_CLZLL
-#  undef _CCCL_BUILTIN_CLZG
-#endif // _CCCL_TILE_COMPILATION()
-
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if !defined(_CCCL_BUILTIN_CLZG)
+#ifndef _CCCL_BUILTIN_CLZG
 
+//! @brief Counts the leading zeros without builtins, which tile code cannot invoke
 template <typename _Tp>
-[[nodiscard]] _CCCL_API constexpr int __cccl_countl_zero_impl_constexpr(_Tp __v) noexcept
+[[nodiscard]] _CCCL_API constexpr int __cccl_countl_zero_impl_generic(_Tp __v) noexcept
 {
   constexpr auto __digits = numeric_limits<_Tp>::digits;
 
@@ -71,9 +65,6 @@ template <typename _Tp>
 
   if constexpr (sizeof(_Tp) == sizeof(uint32_t))
   {
-#  if defined(_CCCL_BUILTIN_CLZ)
-    return _CCCL_BUILTIN_CLZ(__v);
-#  else // ^^^ _CCCL_BUILTIN_CLZ ^^^ // vvv !_CCCL_BUILTIN_CLZ vvv
     uint32_t __res = 0;
     for (uint32_t __i = __digits / 2; __i >= 1; __i /= 2)
     {
@@ -85,22 +76,48 @@ template <typename _Tp>
       }
     }
     return __digits - 1 - __res;
-#  endif // ^^^ !_CCCL_BUILTIN_CLZ ^^^
   }
   else
   {
-#  if defined(_CCCL_BUILTIN_CLZLL)
-    return _CCCL_BUILTIN_CLZLL(__v);
-#  else // ^^^ _CCCL_BUILTIN_CLZLL ^^^ // vvv !_CCCL_BUILTIN_CLZLL vvv
     const auto __hi = static_cast<uint32_t>(__v >> 32);
     const auto __lo = static_cast<uint32_t>(__v);
-    return (__hi != 0) ? ::cuda::std::__cccl_countl_zero_impl_constexpr(__hi)
-                       : (numeric_limits<uint32_t>::digits + ::cuda::std::__cccl_countl_zero_impl_constexpr(__lo));
-#  endif // ^^^ !_CCCL_BUILTIN_CLZLL ^^^
+    return (__hi != 0) ? ::cuda::std::__cccl_countl_zero_impl_generic(__hi)
+                       : (numeric_limits<uint32_t>::digits + ::cuda::std::__cccl_countl_zero_impl_generic(__lo));
   }
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+//! @brief Counts the leading zeros with the builtin. Tile code has to call it at run time as well (nvbug7015419)
+template <typename _Tp>
+[[nodiscard]] _CCCL_API constexpr int __cccl_countl_zero_impl_constexpr(_Tp __v) noexcept
+{
+#  ifdef _CCCL_BUILTIN_CLZ
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6084444: Cannot invoke non-tile function '__builtin_clz' from tile code
+    {
+      return ::cuda::std::__cccl_countl_zero_impl_generic(__v);
+    }
+  }
+
+  if (__v == 0)
+  {
+    return numeric_limits<_Tp>::digits;
+  }
+
+  if constexpr (sizeof(_Tp) == sizeof(uint32_t))
+  {
+    return _CCCL_BUILTIN_CLZ(__v);
+  }
+  else
+  {
+    return _CCCL_BUILTIN_CLZLL(__v);
+  }
+#  else // ^^^ _CCCL_BUILTIN_CLZ ^^^ // vvv !_CCCL_BUILTIN_CLZ vvv
+  return ::cuda::std::__cccl_countl_zero_impl_generic(__v);
+#  endif // ^^^ !_CCCL_BUILTIN_CLZ ^^^
+}
+
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename _Tp>
 [[nodiscard]] _CCCL_HOST_API int __cccl_countl_zero_impl_host(_Tp __v) noexcept
 {
@@ -115,7 +132,7 @@ template <typename _Tp>
   return ::cuda::std::__cccl_countl_zero_impl_constexpr(__v);
 #    endif // ^^^ !_CCCL_COMPILER(MSVC) ^^^
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  if _CCCL_CUDA_COMPILATION()
 template <typename _Tp>
@@ -136,14 +153,15 @@ template <typename _Tp>
 [[nodiscard]] _CCCL_API constexpr int __cccl_countl_zero_impl(_Tp __v) noexcept
 {
   static_assert(is_same_v<_Tp, uint32_t> || is_same_v<_Tp, uint64_t>);
-#  if !_CCCL_TILE_COMPILATION() // nvbug6084444: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      (return ::cuda::std::__cccl_countl_zero_impl_host(__v);),
-                      (return ::cuda::std::__cccl_countl_zero_impl_device(__v);));
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6084444: error: "call to non-tile function not supported!"
+    {
+      NV_IF_ELSE_TARGET(NV_IS_HOST,
+                        (return ::cuda::std::__cccl_countl_zero_impl_host(__v);),
+                        (return ::cuda::std::__cccl_countl_zero_impl_device(__v);));
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::std::__cccl_countl_zero_impl_constexpr(__v);
 }
 
@@ -154,12 +172,12 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr int countl_zero(_Tp __v) noexcept
 {
   int __count{};
-#if defined(_CCCL_BUILTIN_CLZG)
+#ifdef _CCCL_BUILTIN_CLZG
   __count = _CCCL_BUILTIN_CLZG(__v, numeric_limits<_Tp>::digits);
 #else // ^^^ _CCCL_BUILTIN_CLZG ^^^ // vvv !_CCCL_BUILTIN_CLZG vvv
   if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
   {
-    using _Sp                    = _If<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+    using _Sp                    = conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
     constexpr auto __digits_diff = numeric_limits<_Sp>::digits - numeric_limits<_Tp>::digits;
     __count                      = ::cuda::std::__cccl_countl_zero_impl(static_cast<_Sp>(__v)) - __digits_diff;
   }

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,30 +21,20 @@
 #endif // no system header
 
 #include <cuda/__fwd/iterator.h>
-#include <cuda/std/__algorithm/ranges_min_element.h>
 #if _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #  include <cuda/std/__compare/three_way_comparable.h>
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #include <cuda/__iterator/zip_common.h>
 #include <cuda/std/__concepts/convertible_to.h>
-#include <cuda/std/__concepts/equality_comparable.h>
-#include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/advance.h>
-#include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
-#include <cuda/std/__iterator/iter_move.h>
 #include <cuda/std/__iterator/iter_swap.h>
 #include <cuda/std/__iterator/iterator_traits.h>
-#include <cuda/std/__ranges/concepts.h>
+#include <cuda/std/__tuple_dir/apply.h>
 #include <cuda/std/__type_traits/common_type.h>
-#include <cuda/std/__type_traits/make_unsigned.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
-#include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/tuple>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -62,7 +52,7 @@ struct __zv_iter_category_base_tag
 };
 
 template <class... _Iterators>
-using __zv_iter_category_base =
+using __zv_iter_category_base _CCCL_NODEBUG =
   ::cuda::std::conditional_t<__zip_iter_constraints<_Iterators...>::__all_forward,
                              __zv_iter_category_base_tag,
                              __zv_iter_category_base_none>;
@@ -131,9 +121,9 @@ class zip_iterator : public __zv_iter_category_base<_Iterators...>
   __zip_apply(const _Fn& __fun,
               const ::cuda::std::tuple<_Iterators...>& __tuple1,
               const ::cuda::std::tuple<_Iterators...>& __tuple2) //
-    noexcept(noexcept(__fun(__tuple1, __tuple2, ::cuda::std::make_index_sequence<sizeof...(_Iterators)>())))
+    noexcept(noexcept(__fun(__tuple1, __tuple2, ::cuda::std::index_sequence_for<_Iterators...>())))
   {
-    return __fun(__tuple1, __tuple2, ::cuda::std::make_index_sequence<sizeof...(_Iterators)>());
+    return __fun(__tuple1, __tuple2, ::cuda::std::index_sequence_for<_Iterators...>());
   }
 
 public:
@@ -160,7 +150,7 @@ public:
       : __current_(::cuda::std::move(__iters)...)
   {}
 
-  using iterator_concept = decltype(__get_zip_iterator_concept<_Iterators...>());
+  using iterator_concept = decltype(::cuda::__get_zip_iterator_concept<_Iterators...>());
   using value_type       = ::cuda::std::tuple<__zip_maybe_proxy_value_type_t<_Iterators>...>;
   using reference        = ::cuda::std::tuple<__zip_maybe_proxy_reference_t<_Iterators>...>;
   using difference_type  = ::cuda::std::common_type_t<::cuda::std::iter_difference_t<_Iterators>...>;
@@ -335,68 +325,14 @@ public:
     return __rhs;
   }
 
-  struct __zip_op_minus
-  {
-    struct __less_abs
-    {
-      // abs in cstdlib is not constexpr
-      _CCCL_EXEC_CHECK_DISABLE
-      [[nodiscard]] _CCCL_API static constexpr difference_type
-      __abs(difference_type __t) noexcept(noexcept(__t < 0 ? -__t : __t))
-      {
-        return __t < 0 ? -__t : __t;
-      }
-
-      _CCCL_EXEC_CHECK_DISABLE
-      [[nodiscard]] _CCCL_API constexpr bool operator()(difference_type __n, difference_type __y) const
-        noexcept(noexcept(__abs(__n) < __abs(__y)))
-      {
-        return __abs(__n) < __abs(__y);
-      }
-    };
-
-    _CCCL_EXEC_CHECK_DISABLE
-    template <size_t _Zero, size_t... _Indices>
-    [[nodiscard]] _CCCL_API constexpr difference_type
-    operator()(const ::cuda::std::tuple<_Iterators...>& __iters1,
-               const ::cuda::std::tuple<_Iterators...>& __iters2,
-               ::cuda::std::index_sequence<_Zero, _Indices...>) const //
-      noexcept(noexcept(((::cuda::std::get<_Indices>(__iters1) - ::cuda::std::get<_Indices>(__iters2)) && ...)))
-    {
-      const auto __first = static_cast<difference_type>(::cuda::std::get<0>(__iters1) - ::cuda::std::get<0>(__iters2));
-      if (__first == 0)
-      {
-        return __first;
-      }
-
-      const difference_type __temp[] = {
-        __first,
-        static_cast<difference_type>(::cuda::std::get<_Indices>(__iters1) - ::cuda::std::get<_Indices>(__iters2))...};
-      return *::cuda::std::ranges::min_element(__temp, __zip_op_minus::__less_abs{});
-    }
-  };
-
   //! @brief Returns the distance between two @c zip_iterators
   //! @returns The minimal distance between any of the stored iterators
   template <class _Constraints = __zip_iter_constraints<_Iterators...>>
   _CCCL_API friend constexpr auto operator-(const zip_iterator& __n, const zip_iterator& __y)
     _CCCL_TRAILING_REQUIRES(difference_type)(_Constraints::__all_sized_sentinel)
   {
-    return __zip_apply(__zip_op_minus{}, __n.__current_, __y.__current_);
+    return __zip_apply(__zip_op_minus<difference_type>{}, __n.__current_, __y.__current_);
   }
-
-  struct __zip_op_eq
-  {
-    _CCCL_EXEC_CHECK_DISABLE
-    template <size_t... _Indices>
-    _CCCL_API constexpr bool operator()(const ::cuda::std::tuple<_Iterators...>& __iters1,
-                                        const ::cuda::std::tuple<_Iterators...>& __iters2,
-                                        ::cuda::std::index_sequence<_Indices...>) const
-      noexcept(noexcept(((::cuda::std::get<_Indices>(__iters1) == ::cuda::std::get<_Indices>(__iters2)) || ...)))
-    {
-      return ((::cuda::std::get<_Indices>(__iters1) == ::cuda::std::get<_Indices>(__iters2)) || ...);
-    }
-  };
 
   //! @brief Compares two @c zip_iterator for equality by comparing the tuple of stored iterators
   template <class _Constraints = __zip_iter_constraints<_Iterators...>>
@@ -486,14 +422,12 @@ public:
   struct __zip_op_iter_swap
   {
     template <size_t... _Indices>
-    _CCCL_API constexpr void operator()(const ::cuda::std::tuple<_Iterators...>& __iters1,
-                                        const ::cuda::std::tuple<_Iterators...>& __iters2,
-                                        ::cuda::std::index_sequence<_Indices...>) const
-      noexcept(__zip_iter_constraints<_Iterators...>::__all_noexcept_swappable)
+    _CCCL_API constexpr void _CCCL_STATIC_CALL_OPERATOR(
+      const ::cuda::std::tuple<_Iterators...>& __iters1,
+      const ::cuda::std::tuple<_Iterators...>& __iters2,
+      ::cuda::std::index_sequence<_Indices...>) noexcept(__zip_iter_constraints<_Iterators...>::__all_noexcept_swappable)
     {
-      (::cuda::std::ranges::__iter_swap_cpo{}(
-         ::cuda::std::get<_Indices>(__iters1), ::cuda::std::get<_Indices>(__iters2)),
-       ...);
+      (::cuda::std::ranges::iter_swap(::cuda::std::get<_Indices>(__iters1), ::cuda::std::get<_Indices>(__iters2)), ...);
     }
   };
 
@@ -528,19 +462,19 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES zip_iterator(_Iterators...) -> zip_iterator<_It
 //! @brief Creates a @c zip_iterator from a tuple of iterators.
 //! @param __t The tuple of iterators to wrap
 //! @relates zip_iterator
-template <typename... Iterators>
-_CCCL_API constexpr zip_iterator<Iterators...> make_zip_iterator(::cuda::std::tuple<Iterators...> __t)
+template <typename... _Iterators>
+_CCCL_API constexpr zip_iterator<_Iterators...> make_zip_iterator(::cuda::std::tuple<_Iterators...> __t)
 {
-  return zip_iterator<Iterators...>{::cuda::std::move(__t)};
+  return zip_iterator<_Iterators...>{::cuda::std::move(__t)};
 }
 
 //! @brief Creates a @c zip_iterator from a variadic number of iterators.
 //! @param __iters The iterators to wrap
 //! @relates zip_iterator
-template <typename... Iterators>
-_CCCL_API constexpr zip_iterator<Iterators...> make_zip_iterator(Iterators... __iters)
+template <typename... _Iterators>
+_CCCL_API constexpr zip_iterator<_Iterators...> make_zip_iterator(_Iterators... __iters)
 {
-  return zip_iterator<Iterators...>{::cuda::std::move(__iters)...};
+  return zip_iterator<_Iterators...>{::cuda::std::move(__iters)...};
 }
 
 //! @}

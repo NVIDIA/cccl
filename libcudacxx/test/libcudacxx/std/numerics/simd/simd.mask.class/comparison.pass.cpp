@@ -8,10 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.mask.comparison], basic_mask comparisons (element-wise)
 //
@@ -22,8 +22,8 @@
 // friend constexpr basic_mask operator>(const basic_mask&, const basic_mask&) noexcept;
 // friend constexpr basic_mask operator<(const basic_mask&, const basic_mask&) noexcept;
 
-#include <cuda/std/__simd_>
 #include <cuda/std/cassert>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
@@ -33,7 +33,7 @@
 // identical masks
 
 template <int Bytes, int N>
-TEST_FUNC constexpr void test_all_patterns()
+TEST_HOST_DEVICE_FUNC constexpr void test_all_patterns()
 {
   using Mask = simd::basic_mask<Bytes, simd::fixed_size<N>>;
   Mask all_true(true);
@@ -141,13 +141,13 @@ TEST_FUNC constexpr void test_all_patterns()
 //----------------------------------------------------------------------------------------------------------------------
 
 template <int Bytes>
-TEST_FUNC constexpr void test_bytes()
+TEST_HOST_DEVICE_FUNC constexpr void test_bytes()
 {
   test_all_patterns<Bytes, 1>();
   test_all_patterns<Bytes, 4>();
 }
 
-TEST_FUNC constexpr bool test()
+TEST_HOST_DEVICE_FUNC constexpr bool test()
 {
   test_bytes<1>();
   test_bytes<2>();

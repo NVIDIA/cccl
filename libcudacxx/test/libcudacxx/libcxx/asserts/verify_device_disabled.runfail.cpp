@@ -15,6 +15,8 @@
 
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_FUNC inline bool failed_on_device()

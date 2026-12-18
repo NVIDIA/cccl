@@ -8,9 +8,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
+#  if _CCCL_CUDA_COMPILER(NVRTC)
+#    error \
+      "Including <cub/device/device_histogram.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
+#endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
+
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,10 +25,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/device/dispatch/dispatch_histogram.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/require.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__algorithm/copy.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/remove_const.h>
@@ -44,6 +55,25 @@ CUB_NAMESPACE_BEGIN
 //! ++++++++++++++++++++++++++
 //!
 //! @cdp_class{DeviceHistogram}
+//!
+//! Tuning
+//! +++++++++++++++++++++++++++++++++++++++++++++
+//!
+//! All algorithms in DeviceHistogram can be tuned by passing a custom
+//! :ref:`policy selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::HistogramPolicy`, as shown in the
+//! example below:
+//!
+//!  .. literalinclude:: ../../../cub/test/catch2_test_device_histogram_env_api.cu
+//!      :language: c++
+//!      :dedent:
+//!      :start-after: example-begin histogram-even-policy-selector
+//!      :end-before: example-end histogram-even-policy-selector
+//!
+//!  .. literalinclude:: ../../../cub/test/catch2_test_device_histogram_env_api.cu
+//!      :language: c++
+//!      :dedent:
+//!      :start-after: example-begin histogram-even-tuning
+//!      :end-before: example-end histogram-even-tuning
 //!
 //! @endrst
 struct DeviceHistogram
@@ -80,7 +110,7 @@ struct DeviceHistogram
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histogram
@@ -126,6 +156,9 @@ struct DeviceHistogram
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -152,11 +185,15 @@ struct DeviceHistogram
   //! @param[in] num_samples
   //!   The number of input samples (i.e., the length of `d_samples`)
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <typename SampleIteratorT, typename CounterT, typename LevelT, typename OffsetT>
+  template <typename SampleIteratorT,
+            typename CounterT,
+            typename LevelT,
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t HistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -166,7 +203,7 @@ struct DeviceHistogram
     LevelT lower_level,
     LevelT upper_level,
     OffsetT num_samples,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     /// The sample value type of the input iterator
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
@@ -181,7 +218,7 @@ struct DeviceHistogram
       num_samples,
       static_cast<OffsetT>(1),
       sizeof(SampleT) * num_samples,
-      stream);
+      env);
   }
 
   //! @rst
@@ -221,7 +258,7 @@ struct DeviceHistogram
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histogram
@@ -271,6 +308,9 @@ struct DeviceHistogram
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -304,11 +344,15 @@ struct DeviceHistogram
   //!   The number of bytes between starts of consecutive rows in
   //!   the region of interest
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <typename SampleIteratorT, typename CounterT, typename LevelT, typename OffsetT>
+  template <typename SampleIteratorT,
+            typename CounterT,
+            typename LevelT,
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t HistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -320,7 +364,7 @@ struct DeviceHistogram
     OffsetT num_row_samples,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     return MultiHistogramEven<1, 1>(
       d_temp_storage,
@@ -333,23 +377,23 @@ struct DeviceHistogram
       num_row_samples,
       num_rows,
       row_stride_bytes,
-      stream);
+      env);
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a sequence of multi-channel "pixel" data samples using
+  //! Computes per-channel intensity histograms from a sequence of multi-channel "item" data samples using
   //! equal-width bins.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel comprises
-  //!   a record of ``NUM_CHANNELS`` consecutive data samples
-  //!   (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS``
-  //!   (e.g., only *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item comprises
+  //!   a record of ``NumChannels`` consecutive data samples
+  //!   (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels``
+  //!   (e.g., only *RGB* histograms from *RGBA* item samples).
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
@@ -360,8 +404,8 @@ struct DeviceHistogram
   //!   the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128 bits wide, bin computation
   //!   will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only be returned if bin
   //!   computation would overflow for 128-bit arithmetic.
-  //! - For a given channel ``c`` in ``[0, NUM_ACTIVE_CHANNELS)``, the ranges
-  //!   ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` and
+  //! - For a given channel ``c`` in ``[0, NumActiveChannels)``, the ranges
+  //!   ``[d_samples, d_samples + NumChannels * num_items)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT
   //!   and SampleT must be valid arithmetic types.
@@ -372,15 +416,15 @@ struct DeviceHistogram
   //! +++++++
   //!
   //! The code snippet below illustrates the computation of three 256-bin *RGB* histograms
-  //! from a quad-channel sequence of *RGBA* pixels (8 bits per channel per pixel)
+  //! from a quad-channel sequence of *RGBA* items (8 bits per channel per item)
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histograms
-  //!    int              num_pixels;         // e.g., 5
+  //!    int              num_items;          // e.g., 5
   //!    unsigned char*   d_samples;          // e.g., [(2, 6, 7, 5), (3, 0, 2, 1), (7, 0, 6, 2),
   //!                                         //        (0, 6, 7, 5), (3, 0, 2, 6)]
   //!    int*             d_histogram[3];     // e.g., three device pointers to three device buffers,
@@ -396,7 +440,7 @@ struct DeviceHistogram
   //!    cub::DeviceHistogram::MultiHistogramEven<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels,
-  //!      lower_level, upper_level, num_pixels);
+  //!      lower_level, upper_level, num_items);
   //!
   //!    // Allocate temporary storage
   //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
@@ -405,7 +449,7 @@ struct DeviceHistogram
   //!    cub::DeviceHistogram::MultiHistogramEven<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels,
-  //!      lower_level, upper_level, num_pixels);
+  //!      lower_level, upper_level, num_items);
   //!
   //!    // d_histogram   <-- [ [1, 0, 1, 2, 0, 0, 0, 1, 0, 0, 0, ..., 0],
   //!    //                     [0, 3, 0, 0, 0, 0, 2, 0, 0, 0, 0, ..., 0],
@@ -413,11 +457,11 @@ struct DeviceHistogram
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than
   //!   the number of channels being actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -434,6 +478,9 @@ struct DeviceHistogram
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -443,7 +490,7 @@ struct DeviceHistogram
   //! @param[in] d_samples
   //!   The pointer to the multi-channel input sequence of data samples.
   //!   The samples from different channels are assumed to be interleaved
-  //!   (e.g., an array of 32-bit pixels where each pixel consists of four
+  //!   (e.g., an array of 32-bit items where each item consists of four
   //!   *RGBA* 8-bit samples).
   //!
   //! @param[out] d_histogram
@@ -465,34 +512,36 @@ struct DeviceHistogram
   //! @param[in] upper_level
   //!   The upper sample value bound (exclusive) for the highest histogram bin in each active channel.
   //!
-  //! @param[in] num_pixels
-  //!   The number of multi-channel pixels (i.e., the length of `d_samples / NUM_CHANNELS`)
+  //! @param[in] num_items
+  //!   The number of interleaved multi-channel records. The input range contains
+  //!   ``NumChannels * num_items`` individual samples.
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> lower_level,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> upper_level,
-    OffsetT num_pixels,
-    cudaStream_t stream = nullptr)
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<LevelT, NumActiveChannels> lower_level,
+    ::cuda::std::array<LevelT, NumActiveChannels> upper_level,
+    OffsetT num_items,
+    const EnvT& env = {})
   {
     /// The sample value type of the input iterator
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
 
-    return MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramEven<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
@@ -500,15 +549,15 @@ struct DeviceHistogram
       num_levels,
       lower_level,
       upper_level,
-      num_pixels,
+      num_items,
       static_cast<OffsetT>(1),
-      sizeof(SampleT) * NUM_CHANNELS * num_pixels,
-      stream);
+      sizeof(SampleT) * NumChannels * num_items,
+      env);
   }
 
 private:
   template <size_t N, typename T>
-  _CCCL_HOST_DEVICE static auto to_array(T* ptr)
+  _CCCL_HOST_DEVICE_API static auto to_array(T* ptr)
   {
     ::cuda::std::array<::cuda::std::remove_const_t<T>, N> a{};
     ::cuda::std::copy(ptr, ptr + N, a.begin());
@@ -517,51 +566,52 @@ private:
 
 public:
   //! Deprecate [Since 3.0]
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CCCL_DEPRECATED_BECAUSE("Prefer the new overload taking cuda::std::arrays") CUB_RUNTIME_FUNCTION static cudaError_t
   MultiHistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    CounterT* d_histogram[NUM_ACTIVE_CHANNELS],
-    const int num_levels[NUM_ACTIVE_CHANNELS],
-    const LevelT lower_level[NUM_ACTIVE_CHANNELS],
-    const LevelT upper_level[NUM_ACTIVE_CHANNELS],
-    OffsetT num_pixels,
-    cudaStream_t stream = nullptr)
+    CounterT* d_histogram[NumActiveChannels],
+    const int num_levels[NumActiveChannels],
+    const LevelT lower_level[NumActiveChannels],
+    const LevelT upper_level[NumActiveChannels],
+    OffsetT num_items,
+    const EnvT& env = {})
   {
     /// The sample value type of the input iterator
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    return MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramEven<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
-      to_array<NUM_ACTIVE_CHANNELS>(d_histogram),
-      to_array<NUM_ACTIVE_CHANNELS>(num_levels),
-      to_array<NUM_ACTIVE_CHANNELS>(lower_level),
-      to_array<NUM_ACTIVE_CHANNELS>(upper_level),
-      num_pixels,
-      stream);
+      to_array<NumActiveChannels>(d_histogram),
+      to_array<NumActiveChannels>(num_levels),
+      to_array<NumActiveChannels>(lower_level),
+      to_array<NumActiveChannels>(upper_level),
+      num_items,
+      env);
   }
 
   //! @rst
   //! Computes per-channel intensity histograms from a sequence of
-  //! multi-channel "pixel" data samples using equal-width bins.
+  //! multi-channel "item" data samples using equal-width bins.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel
-  //!   comprises a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., only *RGB*
-  //!   histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item
+  //!   comprises a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., only *RGB*
+  //!   histograms from *RGBA* item samples).
   //! - A two-dimensional *region of interest* within ``d_samples`` can be
   //!   specified using the ``num_row_samples``, ``num_rows``, and ``row_stride_bytes`` parameters.
   //! - The row stride must be a whole multiple of the sample data type
@@ -577,11 +627,11 @@ public:
   //!   If the common type is 128 bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue``
   //!   will only be returned if bin computation would overflow for 128-bit arithmetic.
   //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in
-  //!   ``[0, num_row_pixels)``, let
+  //!   ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
-  //!   ``sample_begin = row_begin + s * NUM_CHANNELS``, and
-  //!   ``sample_end = sample_begin + NUM_ACTIVE_CHANNELS``. For a given channel ``c`` in
-  //!   ``[0, NUM_ACTIVE_CHANNELS)``, the ranges
+  //!   ``sample_begin = row_begin + s * NumChannels``, and
+  //!   ``sample_end = sample_begin + NumActiveChannels``. For a given channel ``c`` in
+  //!   ``[0, NumActiveChannels)``, the ranges
   //!   ``[sample_begin, sample_end)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT
@@ -594,17 +644,17 @@ public:
   //!
   //! The code snippet below illustrates the computation of three 256-bin
   //! *RGB* histograms from a 2x3 region of interest of within a flattened 2x4
-  //! array of quad-channel *RGBA* pixels (8 bits per channel per pixel).
+  //! array of quad-channel *RGBA* items (8 bits per channel per item).
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histograms
-  //!    int              num_row_pixels;     // e.g., 3
+  //!    int              num_row_items;      // e.g., 3
   //!    int              num_rows;           // e.g., 2
-  //!    size_t           row_stride_bytes;   // e.g., 4 * sizeof(unsigned char) * NUM_CHANNELS
+  //!    size_t           row_stride_bytes;   // e.g., 4 * sizeof(unsigned char) * NumChannels
   //!    unsigned char*   d_samples;          // e.g., [(2, 6, 7, 5), (3, 0, 2, 1), (7, 0, 6, 2), (-, -, -, -),
   //!                                         //        (0, 6, 7, 5), (3, 0, 2, 6), (1, 1, 1, 1), (-, -, -, -)]
   //!    int*             d_histogram[3];     // e.g., three device pointers to three device buffers,
@@ -620,7 +670,7 @@ public:
   //!    cub::DeviceHistogram::MultiHistogramEven<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels, lower_level, upper_level,
-  //!      num_row_pixels, num_rows, row_stride_bytes);
+  //!      num_row_items, num_rows, row_stride_bytes);
   //!
   //!    // Allocate temporary storage
   //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
@@ -629,7 +679,7 @@ public:
   //!    cub::DeviceHistogram::MultiHistogramEven<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels, lower_level, upper_level,
-  //!      num_row_pixels, num_rows, row_stride_bytes);
+  //!      num_row_items, num_rows, row_stride_bytes);
   //!
   //!    // d_histogram   <-- [ [1, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, ..., 0],
   //!    //                     [0, 4, 0, 0, 0, 0, 2, 0, 0, 0, 0, ..., 0],
@@ -637,11 +687,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than
   //!   the number of channels being actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -658,6 +708,9 @@ public:
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -667,7 +720,7 @@ public:
   //! @param[in] d_samples
   //!   The pointer to the multi-channel input sequence of data samples. The
   //!   samples from different channels are assumed to be interleaved (e.g.,
-  //!   an array of 32-bit pixels where each pixel consists of four
+  //!   an array of 32-bit items where each item consists of four
   //!   *RGBA* 8-bit samples).
   //!
   //! @param[out] d_histogram
@@ -689,8 +742,8 @@ public:
   //! @param[in] upper_level
   //!   The upper sample value bound (exclusive) for the highest histogram bin in each active channel.
   //!
-  //! @param[in] num_row_pixels
-  //!   The number of multi-channel pixels per row in the region of interest
+  //! @param[in] num_row_items
+  //!   The number of interleaved multi-channel records per row in the region of interest
   //!
   //! @param[in] num_rows
   //!   The number of rows in the region of interest
@@ -699,109 +752,114 @@ public:
   //!   The number of bytes between starts of consecutive rows in the region of
   //!   interest
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> lower_level,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> upper_level,
-    OffsetT num_row_pixels,
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<LevelT, NumActiveChannels> lower_level,
+    ::cuda::std::array<LevelT, NumActiveChannels> upper_level,
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceHistogram::MultiHistogramEven");
 
-    /// The sample value type of the input iterator
-    using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    ::cuda::std::bool_constant<sizeof(SampleT) == 1> is_byte_sample;
+    using SampleT _CCCL_NODEBUG          = cub::detail::it_value_t<SampleIteratorT>;
+    using is_byte_sample_t _CCCL_NODEBUG = ::cuda::std::bool_constant<sizeof(SampleT) == 1>;
 
-    auto policy_selector =
-      detail::histogram::policy_selector_from_types<SampleT, CounterT, NUM_CHANNELS, NUM_ACTIVE_CHANNELS, true>{};
+    using default_policy_selector =
+      detail::histogram::policy_selector_from_types<SampleT, CounterT, NumChannels, NumActiveChannels, true>;
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto policy_selector, void* storage, size_t& bytes, auto stream) -> cudaError_t {
+        if constexpr (sizeof(OffsetT) > sizeof(int))
+        {
+          if ((static_cast<unsigned long long>(num_rows) * row_stride_bytes) < static_cast<unsigned long long>(INT_MAX))
+          {
+            return _CUB::detail::histogram::dispatch_even<NumChannels, NumActiveChannels>(
+              storage,
+              bytes,
+              d_samples,
+              d_histogram,
+              num_levels,
+              lower_level,
+              upper_level,
+              (int) num_row_items,
+              (int) num_rows,
+              (int) (row_stride_bytes / sizeof(SampleT)),
+              stream,
+              is_byte_sample_t{},
+              policy_selector);
+          }
+        }
 
-    if constexpr (sizeof(OffsetT) > sizeof(int))
-    {
-      if ((unsigned long long) (num_rows * row_stride_bytes) < (unsigned long long) INT_MAX)
-      {
-        // Down-convert OffsetT data type
-        return detail::histogram::dispatch_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-          d_temp_storage,
-          temp_storage_bytes,
+        return _CUB::detail::histogram::dispatch_even<NumChannels, NumActiveChannels>(
+          storage,
+          bytes,
           d_samples,
           d_histogram,
           num_levels,
           lower_level,
           upper_level,
-          (int) num_row_pixels,
-          (int) num_rows,
-          (int) (row_stride_bytes / sizeof(SampleT)),
+          num_row_items,
+          num_rows,
+          (OffsetT) (row_stride_bytes / sizeof(SampleT)),
           stream,
-          is_byte_sample,
+          is_byte_sample_t{},
           policy_selector);
-      }
-    }
-
-    return detail::histogram::dispatch_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_samples,
-      d_histogram,
-      num_levels,
-      lower_level,
-      upper_level,
-      num_row_pixels,
-      num_rows,
-      (OffsetT) (row_stride_bytes / sizeof(SampleT)),
-      stream,
-      is_byte_sample,
-      policy_selector);
+      });
   }
 
   //! Deprecate [Since 3.0]
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CCCL_DEPRECATED_BECAUSE("Prefer the new overload taking cuda::std::arrays") CUB_RUNTIME_FUNCTION static cudaError_t
   MultiHistogramEven(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    CounterT* d_histogram[NUM_ACTIVE_CHANNELS],
-    const int num_levels[NUM_ACTIVE_CHANNELS],
-    const LevelT lower_level[NUM_ACTIVE_CHANNELS],
-    const LevelT upper_level[NUM_ACTIVE_CHANNELS],
-    OffsetT num_row_pixels,
+    CounterT* d_histogram[NumActiveChannels],
+    const int num_levels[NumActiveChannels],
+    const LevelT lower_level[NumActiveChannels],
+    const LevelT upper_level[NumActiveChannels],
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
-    return MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramEven<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
-      to_array<NUM_ACTIVE_CHANNELS>(d_histogram),
-      to_array<NUM_ACTIVE_CHANNELS>(num_levels),
-      to_array<NUM_ACTIVE_CHANNELS>(lower_level),
-      to_array<NUM_ACTIVE_CHANNELS>(upper_level),
-      num_row_pixels,
+      to_array<NumActiveChannels>(d_histogram),
+      to_array<NumActiveChannels>(num_levels),
+      to_array<NumActiveChannels>(lower_level),
+      to_array<NumActiveChannels>(upper_level),
+      num_row_items,
       num_rows,
       row_stride_bytes,
-      stream);
+      env);
   }
 
   //! @}
@@ -831,7 +889,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histogram
@@ -875,6 +933,9 @@ public:
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -900,11 +961,15 @@ public:
   //! @param[in] num_samples
   //!   The number of data samples per row in the region of interest
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <typename SampleIteratorT, typename CounterT, typename LevelT, typename OffsetT>
+  template <typename SampleIteratorT,
+            typename CounterT,
+            typename LevelT,
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t HistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -913,7 +978,7 @@ public:
     int num_levels,
     const LevelT* d_levels,
     OffsetT num_samples,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     /// The sample value type of the input iterator
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
@@ -927,7 +992,7 @@ public:
       num_samples,
       (OffsetT) 1,
       (size_t) (sizeof(SampleT) * num_samples),
-      stream);
+      env);
   }
 
   //! @rst
@@ -958,7 +1023,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input samples and
   //!    // output histogram
@@ -1007,6 +1072,9 @@ public:
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -1039,11 +1107,15 @@ public:
   //!   The number of bytes between starts of consecutive rows in the region
   //!   of interest
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <typename SampleIteratorT, typename CounterT, typename LevelT, typename OffsetT>
+  template <typename SampleIteratorT,
+            typename CounterT,
+            typename LevelT,
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t HistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
@@ -1054,7 +1126,7 @@ public:
     OffsetT num_row_samples,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     return MultiHistogramRange<1, 1>(
       d_temp_storage,
@@ -1066,46 +1138,46 @@ public:
       num_row_samples,
       num_rows,
       row_stride_bytes,
-      stream);
+      env);
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a sequence of multi-channel "pixel" data samples
+  //! Computes per-channel intensity histograms from a sequence of multi-channel "item" data samples
   //! using the specified bin boundary levels.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel
-  //!   comprises a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item
+  //!   comprises a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., *RGB* histograms from *RGBA* item samples).
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
-  //! - For given channels ``c1`` and ``c2`` in ``[0, NUM_ACTIVE_CHANNELS)``, the
+  //! - For given channels ``c1`` and ``c2`` in ``[0, NumActiveChannels)``, the
   //!   range ``[d_histogram[c1], d_histogram[c1] + num_levels[c1] - 1)`` shall
-  //!   not overlap ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` nor
+  //!   not overlap ``[d_samples, d_samples + NumChannels * num_items)`` nor
   //!   ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` in any way.
   //!   The ranges ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` and
-  //!   ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` may overlap.
+  //!   ``[d_samples, d_samples + NumChannels * num_items)`` may overlap.
   //! - @devicestorage
   //!
   //! Snippet
   //! +++++++
   //!
   //! The code snippet below illustrates the computation of three 4-bin *RGB*
-  //! histograms from a quad-channel sequence of *RGBA* pixels
-  //! (8 bits per channel per pixel)
+  //! histograms from a quad-channel sequence of *RGBA* items
+  //! (8 bits per channel per item)
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histograms
-  //!    int            num_pixels;       // e.g., 5
+  //!    int            num_items;        // e.g., 5
   //!    unsigned char  *d_samples;       // e.g., [(2, 6, 7, 5),(3, 0, 2, 1),(7, 0, 6, 2),
   //!                                     //        (0, 6, 7, 5),(3, 0, 2, 6)]
   //!    unsigned int   *d_histogram[3];  // e.g., [[ -, -, -, -],[ -, -, -, -],[ -, -, -, -]];
@@ -1120,7 +1192,7 @@ public:
   //!    size_t   temp_storage_bytes = 0;
   //!    cub::DeviceHistogram::MultiHistogramRange<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
-  //!      d_samples, d_histogram, num_levels, d_levels, num_pixels);
+  //!      d_samples, d_histogram, num_levels, d_levels, num_items);
   //!
   //!    // Allocate temporary storage
   //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
@@ -1128,7 +1200,7 @@ public:
   //!    // Compute histograms
   //!    cub::DeviceHistogram::MultiHistogramRange<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
-  //!      d_samples, d_histogram, num_levels, d_levels, num_pixels);
+  //!      d_samples, d_histogram, num_levels, d_levels, num_items);
   //!
   //!    // d_histogram   <-- [ [1, 3, 0, 1],
   //!    //                     [3, 0, 0, 2],
@@ -1136,11 +1208,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than
   //!   the number of channels being actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -1157,6 +1229,9 @@ public:
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -1166,7 +1241,7 @@ public:
   //! @param[in] d_samples
   //!   The pointer to the multi-channel input sequence of data samples.
   //!   The samples from different channels are assumed to be interleaved (e.g.,
-  //!   an array of 32-bit pixels where each pixel consists of four *RGBA*
+  //!   an array of 32-bit items where each item consists of four *RGBA*
   //!   8-bit samples).
   //!
   //! @param[out] d_histogram
@@ -1189,86 +1264,89 @@ public:
   //!   sample value boundaries are inclusive and upper sample value boundaries
   //!   are exclusive.
   //!
-  //! @param[in] num_pixels
-  //!   The number of multi-channel pixels (i.e., the length of `d_samples / NUM_CHANNELS`)
+  //! @param[in] num_items
+  //!   The number of interleaved multi-channel records. The input range contains
+  //!   ``NumChannels * num_items`` individual samples.
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<const LevelT*, NUM_ACTIVE_CHANNELS> d_levels,
-    OffsetT num_pixels,
-    cudaStream_t stream = nullptr)
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<const LevelT*, NumActiveChannels> d_levels,
+    OffsetT num_items,
+    const EnvT& env = {})
   {
     /// The sample value type of the input iterator
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
 
-    return MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramRange<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
       d_histogram,
       num_levels,
       d_levels,
-      num_pixels,
+      num_items,
       (OffsetT) 1,
-      (size_t) (sizeof(SampleT) * NUM_CHANNELS * num_pixels),
-      stream);
+      (size_t) (sizeof(SampleT) * NumChannels * num_items),
+      env);
   }
 
   //! Deprecate [Since 3.0]
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CCCL_DEPRECATED_BECAUSE("Prefer the new overload taking cuda::std::arrays") CUB_RUNTIME_FUNCTION static cudaError_t
   MultiHistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    CounterT* d_histogram[NUM_ACTIVE_CHANNELS],
-    const int num_levels[NUM_ACTIVE_CHANNELS],
-    const LevelT* const d_levels[NUM_ACTIVE_CHANNELS],
-    OffsetT num_pixels,
-    cudaStream_t stream = nullptr)
+    CounterT* d_histogram[NumActiveChannels],
+    const int num_levels[NumActiveChannels],
+    const LevelT* const d_levels[NumActiveChannels],
+    OffsetT num_items,
+    const EnvT& env = {})
   {
-    return MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramRange<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
-      to_array<NUM_ACTIVE_CHANNELS>(d_histogram),
-      to_array<NUM_ACTIVE_CHANNELS>(num_levels),
-      to_array<NUM_ACTIVE_CHANNELS>(d_levels),
-      num_pixels,
-      stream);
+      to_array<NumActiveChannels>(d_histogram),
+      to_array<NumActiveChannels>(num_levels),
+      to_array<NumActiveChannels>(d_levels),
+      num_items,
+      env);
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a sequence of multi-channel "pixel" data samples using
+  //! Computes per-channel intensity histograms from a sequence of multi-channel "item" data samples using
   //! the specified bin boundary levels.
   //!
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel comprises
-  //!   a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item comprises
+  //!   a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., *RGB* histograms from *RGBA* item samples).
   //! - A two-dimensional *region of interest* within ``d_samples`` can be
   //!   specified using the ``num_row_samples``, ``num_rows``, and ``row_stride_bytes`` parameters.
   //! - The row stride must be a whole multiple of the sample data type
@@ -1276,11 +1354,11 @@ public:
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
-  //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in ``[0, num_row_pixels)``, let
+  //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
-  //!   ``sample_begin = row_begin + s * NUM_CHANNELS``, and
-  //!   ``sample_end = sample_begin + NUM_ACTIVE_CHANNELS``. For given channels
-  //!   ``c1`` and ``c2`` in ``[0, NUM_ACTIVE_CHANNELS)``, the range
+  //!   ``sample_begin = row_begin + s * NumChannels``, and
+  //!   ``sample_end = sample_begin + NumActiveChannels``. For given channels
+  //!   ``c1`` and ``c2`` in ``[0, NumActiveChannels)``, the range
   //!   ``[d_histogram[c1], d_histogram[c1] + num_levels[c1] - 1)`` shall not overlap
   //!   ``[sample_begin, sample_end)`` nor
   //!   ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` in any way. The ranges
@@ -1293,18 +1371,18 @@ public:
   //!
   //! The code snippet below illustrates the computation of three 4-bin *RGB*
   //! histograms from a 2x3 region of interest of within a flattened 2x4 array
-  //! of quad-channel *RGBA* pixels (8 bits per channel per pixel).
+  //! of quad-channel *RGBA* items (8 bits per channel per item).
   //!
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histograms
-  //!    int              num_row_pixels;     // e.g., 3
+  //!    int              num_row_items;      // e.g., 3
   //!    int              num_rows;           // e.g., 2
-  //!    size_t           row_stride_bytes;   // e.g., 4 * sizeof(unsigned char) * NUM_CHANNELS
+  //!    size_t           row_stride_bytes;   // e.g., 4 * sizeof(unsigned char) * NumChannels
   //!    unsigned char*   d_samples;          // e.g., [(2, 6, 7, 5),(3, 0, 2, 1),(1, 1, 1, 1),(-, -, -, -),
   //!                                         //        (7, 0, 6, 2),(0, 6, 7, 5),(3, 0, 2, 6),(-, -, -, -)]
   //!    int*             d_histogram[3];     // e.g., [[ -, -, -, -],[ -, -, -, -],[ -, -, -, -]];
@@ -1320,7 +1398,7 @@ public:
   //!    cub::DeviceHistogram::MultiHistogramRange<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels, d_levels,
-  //!      num_row_pixels, num_rows, row_stride_bytes);
+  //!      num_row_items, num_rows, row_stride_bytes);
   //!
   //!    // Allocate temporary storage
   //!    cudaMalloc(&d_temp_storage, temp_storage_bytes);
@@ -1329,7 +1407,7 @@ public:
   //!    cub::DeviceHistogram::MultiHistogramRange<4, 3>(
   //!      d_temp_storage, temp_storage_bytes,
   //!      d_samples, d_histogram, num_levels,
-  //!      d_levels, num_row_pixels, num_rows, row_stride_bytes);
+  //!      d_levels, num_row_items, num_rows, row_stride_bytes);
   //!
   //!    // d_histogram   <-- [ [2, 3, 0, 1],
   //!    //                     [3, 0, 0, 2],
@@ -1337,11 +1415,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than
   //!   the number of channels being actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -1358,6 +1436,9 @@ public:
   //!   **[inferred]** Signed integer type for sequence offsets, list lengths,
   //!   pointer differences, etc. @offset_size1
   //!
+  //! @tparam EnvT
+  //!   **[inferred]** Environment type (e.g., `cuda::std::execution::env<...>`)
+  //!
   //! @param[in] d_temp_storage
   //!   @devicestorage
   //!
@@ -1367,7 +1448,7 @@ public:
   //! @param[in] d_samples
   //!   The pointer to the multi-channel input sequence of data samples. The
   //!   samples from different channels are assumed to be interleaved (e.g., an
-  //!   array of 32-bit pixels where each pixel consists of four
+  //!   array of 32-bit items where each item consists of four
   //!   *RGBA* 8-bit samples).
   //!
   //! @param[out] d_histogram
@@ -1390,8 +1471,8 @@ public:
   //!   sample value boundaries are inclusive and upper sample value boundaries
   //!   are exclusive.
   //!
-  //! @param[in] num_row_pixels
-  //!   The number of multi-channel pixels per row in the region of interest
+  //! @param[in] num_row_items
+  //!   The number of interleaved multi-channel records per row in the region of interest
   //!
   //! @param[in] num_rows
   //!   The number of rows in the region of interest
@@ -1400,104 +1481,109 @@ public:
   //!   The number of bytes between starts of consecutive rows in the
   //!   region of interest
   //!
-  //! @param[in] stream
+  //! @param[in] env
   //!   @rst
-  //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
+  //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<const LevelT*, NUM_ACTIVE_CHANNELS> d_levels,
-    OffsetT num_row_pixels,
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<const LevelT*, NumActiveChannels> d_levels,
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceHistogram::MultiHistogramRange");
 
-    /// The sample value type of the input iterator
-    using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    ::cuda::std::bool_constant<sizeof(SampleT) == 1> is_byte_sample;
+    using SampleT _CCCL_NODEBUG          = cub::detail::it_value_t<SampleIteratorT>;
+    using is_byte_sample_t _CCCL_NODEBUG = ::cuda::std::bool_constant<sizeof(SampleT) == 1>;
 
-    auto policy_selector =
-      detail::histogram::policy_selector_from_types<SampleT, CounterT, NUM_CHANNELS, NUM_ACTIVE_CHANNELS, false>{};
+    using default_policy_selector =
+      detail::histogram::policy_selector_from_types<SampleT, CounterT, NumChannels, NumActiveChannels, false>;
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      d_temp_storage,
+      temp_storage_bytes,
+      env,
+      [&](auto policy_selector, void* storage, size_t& bytes, auto stream) -> cudaError_t {
+        if constexpr (sizeof(OffsetT) > sizeof(int))
+        {
+          if ((static_cast<unsigned long long>(num_rows) * row_stride_bytes) < static_cast<unsigned long long>(INT_MAX))
+          {
+            return _CUB::detail::histogram::dispatch_range<NumChannels, NumActiveChannels>(
+              storage,
+              bytes,
+              d_samples,
+              d_histogram,
+              num_levels,
+              d_levels,
+              (int) num_row_items,
+              (int) num_rows,
+              (int) (row_stride_bytes / sizeof(SampleT)),
+              stream,
+              is_byte_sample_t{},
+              policy_selector);
+          }
+        }
 
-    if constexpr (sizeof(OffsetT) > sizeof(int))
-    {
-      if ((unsigned long long) (num_rows * row_stride_bytes) < (unsigned long long) INT_MAX)
-      {
-        // Down-convert OffsetT data type
-        return detail::histogram::dispatch_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-          d_temp_storage,
-          temp_storage_bytes,
+        return _CUB::detail::histogram::dispatch_range<NumChannels, NumActiveChannels>(
+          storage,
+          bytes,
           d_samples,
           d_histogram,
           num_levels,
           d_levels,
-          (int) num_row_pixels,
-          (int) num_rows,
-          (int) (row_stride_bytes / sizeof(SampleT)),
+          num_row_items,
+          num_rows,
+          (OffsetT) (row_stride_bytes / sizeof(SampleT)),
           stream,
-          is_byte_sample,
+          is_byte_sample_t{},
           policy_selector);
-      }
-    }
-
-    return detail::histogram::dispatch_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_samples,
-      d_histogram,
-      num_levels,
-      d_levels,
-      num_row_pixels,
-      num_rows,
-      (OffsetT) (row_stride_bytes / sizeof(SampleT)),
-      stream,
-      is_byte_sample,
-      policy_selector);
+      });
   }
 
   //! Deprecate [Since 3.0]
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
-            typename OffsetT>
+            typename OffsetT,
+            typename EnvT = ::cuda::std::execution::env<>>
   CCCL_DEPRECATED_BECAUSE("Prefer the new overload taking cuda::std::arrays") CUB_RUNTIME_FUNCTION static cudaError_t
   MultiHistogramRange(
     void* d_temp_storage,
     size_t& temp_storage_bytes,
     SampleIteratorT d_samples,
-    CounterT* d_histogram[NUM_ACTIVE_CHANNELS],
-    const int num_levels[NUM_ACTIVE_CHANNELS],
-    const LevelT* const d_levels[NUM_ACTIVE_CHANNELS],
-    OffsetT num_row_pixels,
+    CounterT* d_histogram[NumActiveChannels],
+    const int num_levels[NumActiveChannels],
+    const LevelT* const d_levels[NumActiveChannels],
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    cudaStream_t stream = nullptr)
+    const EnvT& env = {})
   {
-    return MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramRange<NumChannels, NumActiveChannels>(
       d_temp_storage,
       temp_storage_bytes,
       d_samples,
-      to_array<NUM_ACTIVE_CHANNELS>(d_histogram),
-      to_array<NUM_ACTIVE_CHANNELS>(num_levels),
-      to_array<NUM_ACTIVE_CHANNELS>(d_levels),
-      num_row_pixels,
+      to_array<NumActiveChannels>(d_histogram),
+      to_array<NumActiveChannels>(num_levels),
+      to_array<NumActiveChannels>(d_levels),
+      num_row_items,
       num_rows,
       row_stride_bytes,
-      stream);
+      env);
   }
 
   //@}
@@ -1592,7 +1678,7 @@ public:
     LevelT lower_level,
     LevelT upper_level,
     OffsetT num_samples,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
     return MultiHistogramEven<1, 1>(
@@ -1710,7 +1796,7 @@ public:
     OffsetT num_row_samples,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     return MultiHistogramEven<1, 1>(
       d_samples,
@@ -1725,7 +1811,7 @@ public:
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a sequence of multi-channel "pixel" data samples
+  //! Computes per-channel intensity histograms from a sequence of multi-channel "item" data samples
   //! using equal-width bins.
   //!
   //! .. versionadded:: 3.4.0
@@ -1736,13 +1822,13 @@ public:
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel comprises
-  //!   a record of ``NUM_CHANNELS`` consecutive data samples
-  //!   (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS``
-  //!   (e.g., only *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item comprises
+  //!   a record of ``NumChannels`` consecutive data samples
+  //!   (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels``
+  //!   (e.g., only *RGB* histograms from *RGBA* item samples).
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
@@ -1753,8 +1839,8 @@ public:
   //!   the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128 bits wide, bin computation
   //!   will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only be returned if bin
   //!   computation would overflow for 128-bit arithmetic.
-  //! - For a given channel ``c`` in ``[0, NUM_ACTIVE_CHANNELS)``, the ranges
-  //!   ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` and
+  //! - For a given channel ``c`` in ``[0, NumActiveChannels)``, the ranges
+  //!   ``[d_samples, d_samples + NumChannels * num_items)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT
   //!   and SampleT must be valid arithmetic types.
@@ -1772,11 +1858,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than the number of channels being
   //!   actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -1809,15 +1895,16 @@ public:
   //! @param[in] upper_level
   //!   Array of the upper sample value bound (exclusive) for the highest bin of each active channel.
   //!
-  //! @param[in] num_pixels
-  //!   The number of multi-channel pixels (i.e., the length of `d_samples / NUM_CHANNELS`)
+  //! @param[in] num_items
+  //!   The number of interleaved multi-channel records. The input range contains
+  //!   ``NumChannels * num_items`` individual samples.
   //!
   //! @param[in] env
   //!   @rst
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
@@ -1825,28 +1912,28 @@ public:
             typename EnvT = ::cuda::std::execution::env<>>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramEven(
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> lower_level,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> upper_level,
-    OffsetT num_pixels,
-    EnvT env = {})
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<LevelT, NumActiveChannels> lower_level,
+    ::cuda::std::array<LevelT, NumActiveChannels> upper_level,
+    OffsetT num_items,
+    const EnvT& env = {})
   {
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    return MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramEven<NumChannels, NumActiveChannels>(
       d_samples,
       d_histogram,
       num_levels,
       lower_level,
       upper_level,
-      num_pixels,
+      num_items,
       static_cast<OffsetT>(1),
-      sizeof(SampleT) * NUM_CHANNELS * num_pixels,
+      sizeof(SampleT) * NumChannels * num_items,
       env);
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a 2D region of multi-channel "pixel" data samples
+  //! Computes per-channel intensity histograms from a 2D region of multi-channel "item" data samples
   //! using equal-width bins.
   //!
   //! .. versionadded:: 3.4.0
@@ -1857,12 +1944,12 @@ public:
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel
-  //!   comprises a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., only *RGB*
-  //!   histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item
+  //!   comprises a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., only *RGB*
+  //!   histograms from *RGBA* item samples).
   //! - A two-dimensional *region of interest* within ``d_samples`` can be
   //!   specified using the ``num_row_samples``, ``num_rows``, and ``row_stride_bytes`` parameters.
   //! - The row stride must be a whole multiple of the sample data type
@@ -1878,11 +1965,11 @@ public:
   //!   If the common type is 128 bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue``
   //!   will only be returned if bin computation would overflow for 128-bit arithmetic.
   //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in
-  //!   ``[0, num_row_pixels)``, let
+  //!   ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
-  //!   ``sample_begin = row_begin + s * NUM_CHANNELS``, and
-  //!   ``sample_end = sample_begin + NUM_ACTIVE_CHANNELS``. For a given channel ``c`` in
-  //!   ``[0, NUM_ACTIVE_CHANNELS)``, the ranges
+  //!   ``sample_begin = row_begin + s * NumChannels``, and
+  //!   ``sample_end = sample_begin + NumActiveChannels``. For a given channel ``c`` in
+  //!   ``[0, NumActiveChannels)``, the ranges
   //!   ``[sample_begin, sample_end)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT
@@ -1901,11 +1988,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than the number of channels being
   //!   actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -1927,7 +2014,7 @@ public:
   //! @param[in] d_samples
   //!   The pointer to the multi-channel input sequence of data samples. The
   //!   samples from different channels are assumed to be interleaved (e.g.,
-  //!   an array of 32-bit pixels where each pixel consists of four
+  //!   an array of 32-bit items where each item consists of four
   //!   *RGBA* 8-bit samples).
   //!
   //! @param[out] d_histogram
@@ -1949,8 +2036,8 @@ public:
   //! @param[in] upper_level
   //!   The upper sample value bound (exclusive) for the highest histogram bin in each active channel.
   //!
-  //! @param[in] num_row_pixels
-  //!   The number of multi-channel pixels per row in the region of interest
+  //! @param[in] num_row_items
+  //!   The number of interleaved multi-channel records per row in the region of interest
   //!
   //! @param[in] num_rows
   //!   The number of rows in the region of interest
@@ -1963,8 +2050,8 @@ public:
   //!   @rst
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
@@ -1972,29 +2059,29 @@ public:
             typename EnvT = ::cuda::std::execution::env<>>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramEven(
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> lower_level,
-    ::cuda::std::array<LevelT, NUM_ACTIVE_CHANNELS> upper_level,
-    OffsetT num_row_pixels,
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<LevelT, NumActiveChannels> lower_level,
+    ::cuda::std::array<LevelT, NumActiveChannels> upper_level,
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceHistogram::MultiHistogramEven");
 
-    using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    ::cuda::std::bool_constant<sizeof(SampleT) == 1> is_byte_sample;
+    using SampleT _CCCL_NODEBUG          = cub::detail::it_value_t<SampleIteratorT>;
+    using is_byte_sample_t _CCCL_NODEBUG = ::cuda::std::bool_constant<sizeof(SampleT) == 1>;
 
     using default_policy_selector =
-      detail::histogram::policy_selector_from_types<SampleT, CounterT, NUM_CHANNELS, NUM_ACTIVE_CHANNELS, true>;
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      detail::histogram::policy_selector_from_types<SampleT, CounterT, NumChannels, NumActiveChannels, true>;
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) -> cudaError_t {
         if constexpr (sizeof(OffsetT) > sizeof(int))
         {
           if ((unsigned long long) (num_rows * row_stride_bytes) < (unsigned long long) INT_MAX)
           {
-            return detail::histogram::dispatch_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+            return _CUB::detail::histogram::dispatch_even<NumChannels, NumActiveChannels>(
               storage,
               bytes,
               d_samples,
@@ -2002,16 +2089,16 @@ public:
               num_levels,
               lower_level,
               upper_level,
-              (int) num_row_pixels,
+              (int) num_row_items,
               (int) num_rows,
               (int) (row_stride_bytes / sizeof(SampleT)),
               stream,
-              is_byte_sample,
+              is_byte_sample_t{},
               policy_selector);
           }
         }
 
-        return detail::histogram::dispatch_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+        return _CUB::detail::histogram::dispatch_even<NumChannels, NumActiveChannels>(
           storage,
           bytes,
           d_samples,
@@ -2019,11 +2106,11 @@ public:
           num_levels,
           lower_level,
           upper_level,
-          num_row_pixels,
+          num_row_items,
           num_rows,
           (OffsetT) (row_stride_bytes / sizeof(SampleT)),
           stream,
-          is_byte_sample,
+          is_byte_sample_t{},
           policy_selector);
       });
   }
@@ -2107,7 +2194,7 @@ public:
     int num_levels,
     const LevelT* d_levels,
     OffsetT num_samples,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
     return MultiHistogramRange<1, 1>(
@@ -2213,7 +2300,7 @@ public:
     OffsetT num_row_samples,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     return MultiHistogramRange<1, 1>(
       d_samples,
@@ -2227,7 +2314,7 @@ public:
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a sequence of multi-channel "pixel" data samples
+  //! Computes per-channel intensity histograms from a sequence of multi-channel "item" data samples
   //! using the specified bin boundary levels.
   //!
   //! .. versionadded:: 3.4.0
@@ -2238,20 +2325,20 @@ public:
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel
-  //!   comprises a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item
+  //!   comprises a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., *RGB* histograms from *RGBA* item samples).
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
-  //! - For given channels ``c1`` and ``c2`` in ``[0, NUM_ACTIVE_CHANNELS)``, the
+  //! - For given channels ``c1`` and ``c2`` in ``[0, NumActiveChannels)``, the
   //!   range ``[d_histogram[c1], d_histogram[c1] + num_levels[c1] - 1)`` shall
-  //!   not overlap ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` nor
+  //!   not overlap ``[d_samples, d_samples + NumChannels * num_items)`` nor
   //!   ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` in any way.
   //!   The ranges ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` and
-  //!   ``[d_samples, d_samples + NUM_CHANNELS * num_pixels)`` may overlap.
+  //!   ``[d_samples, d_samples + NumChannels * num_items)`` may overlap.
   //! - @devicestorage
   //!
   //! Snippet
@@ -2265,11 +2352,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than the number of channels being
   //!   actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -2299,15 +2386,16 @@ public:
   //! @param[in] d_levels
   //!   Array of pointers to the arrays of boundaries (levels) for each active channel.
   //!
-  //! @param[in] num_pixels
-  //!   The number of multi-channel pixels (i.e., the length of `d_samples / NUM_CHANNELS`)
+  //! @param[in] num_items
+  //!   The number of interleaved multi-channel records. The input range contains
+  //!   ``NumChannels * num_items`` individual samples.
   //!
   //! @param[in] env
   //!   @rst
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
@@ -2315,26 +2403,26 @@ public:
             typename EnvT = ::cuda::std::execution::env<>>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramRange(
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<const LevelT*, NUM_ACTIVE_CHANNELS> d_levels,
-    OffsetT num_pixels,
-    EnvT env = {})
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<const LevelT*, NumActiveChannels> d_levels,
+    OffsetT num_items,
+    const EnvT& env = {})
   {
     using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    return MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+    return MultiHistogramRange<NumChannels, NumActiveChannels>(
       d_samples,
       d_histogram,
       num_levels,
       d_levels,
-      num_pixels,
+      num_items,
       static_cast<OffsetT>(1),
-      sizeof(SampleT) * NUM_CHANNELS * num_pixels,
+      sizeof(SampleT) * NumChannels * num_items,
       env);
   }
 
   //! @rst
-  //! Computes per-channel intensity histograms from a 2D region of multi-channel "pixel" data samples
+  //! Computes per-channel intensity histograms from a 2D region of multi-channel "item" data samples
   //! using the specified bin boundary levels.
   //!
   //! .. versionadded:: 3.4.0
@@ -2345,11 +2433,11 @@ public:
   //! - Stream: Query via ``cuda::get_stream``
   //! - Memory resource: Query via ``cuda::mr::get_memory_resource``
   //!
-  //! - The input is a sequence of *pixel* structures, where each pixel comprises
-  //!   a record of ``NUM_CHANNELS`` consecutive data samples (e.g., an *RGBA* pixel).
-  //! - ``NUM_CHANNELS`` can be up to 4.
-  //! - Of the ``NUM_CHANNELS`` specified, the function will only compute
-  //!   histograms for the first ``NUM_ACTIVE_CHANNELS`` (e.g., *RGB* histograms from *RGBA* pixel samples).
+  //! - The input is a sequence of *item* structures, where each item comprises
+  //!   a record of ``NumChannels`` consecutive data samples (e.g., an *RGBA* item).
+  //! - ``NumChannels`` can be up to 4.
+  //! - Of the ``NumChannels`` specified, the function will only compute
+  //!   histograms for the first ``NumActiveChannels`` (e.g., *RGB* histograms from *RGBA* item samples).
   //! - A two-dimensional *region of interest* within ``d_samples`` can be
   //!   specified using the ``num_row_samples``, ``num_rows``, and ``row_stride_bytes`` parameters.
   //! - The row stride must be a whole multiple of the sample data type
@@ -2357,11 +2445,11 @@ public:
   //! - The number of histogram bins for channel\ :sub:`i` is ``num_levels[i] - 1``.
   //! - For channel\ :sub:`i`, the range of values for all histogram bins have the same width:
   //!   ``(upper_level[i] - lower_level[i]) / (num_levels[i] - 1)``
-  //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in ``[0, num_row_pixels)``, let
+  //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
-  //!   ``sample_begin = row_begin + s * NUM_CHANNELS``, and
-  //!   ``sample_end = sample_begin + NUM_ACTIVE_CHANNELS``. For given channels
-  //!   ``c1`` and ``c2`` in ``[0, NUM_ACTIVE_CHANNELS)``, the range
+  //!   ``sample_begin = row_begin + s * NumChannels``, and
+  //!   ``sample_end = sample_begin + NumActiveChannels``. For given channels
+  //!   ``c1`` and ``c2`` in ``[0, NumActiveChannels)``, the range
   //!   ``[d_histogram[c1], d_histogram[c1] + num_levels[c1] - 1)`` shall not overlap
   //!   ``[sample_begin, sample_end)`` nor
   //!   ``[d_levels[c2], d_levels[c2] + num_levels[c2])`` in any way. The ranges
@@ -2380,11 +2468,11 @@ public:
   //!
   //! @endrst
   //!
-  //! @tparam NUM_CHANNELS
+  //! @tparam NumChannels
   //!   Number of channels interleaved in the input data (may be greater than the number of channels being
   //!   actively histogrammed)
   //!
-  //! @tparam NUM_ACTIVE_CHANNELS
+  //! @tparam NumActiveChannels
   //!   **[inferred]** Number of channels actively being histogrammed
   //!
   //! @tparam SampleIteratorT
@@ -2414,8 +2502,8 @@ public:
   //! @param[in] d_levels
   //!   Array of pointers to the arrays of boundaries (levels) for each active channel.
   //!
-  //! @param[in] num_row_pixels
-  //!   The number of multi-channel pixels per row in the region of interest
+  //! @param[in] num_row_items
+  //!   The number of interleaved multi-channel records per row in the region of interest
   //!
   //! @param[in] num_rows
   //!   The number of rows in the region of interest
@@ -2427,8 +2515,8 @@ public:
   //!   @rst
   //!   **[optional]** Execution environment. Default is ``cuda::std::execution::env{}``.
   //!   @endrst
-  template <int NUM_CHANNELS,
-            int NUM_ACTIVE_CHANNELS,
+  template <int NumChannels,
+            int NumActiveChannels,
             typename SampleIteratorT,
             typename CounterT,
             typename LevelT,
@@ -2436,55 +2524,55 @@ public:
             typename EnvT = ::cuda::std::execution::env<>>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t MultiHistogramRange(
     SampleIteratorT d_samples,
-    ::cuda::std::array<CounterT*, NUM_ACTIVE_CHANNELS> d_histogram,
-    ::cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels,
-    ::cuda::std::array<const LevelT*, NUM_ACTIVE_CHANNELS> d_levels,
-    OffsetT num_row_pixels,
+    ::cuda::std::array<CounterT*, NumActiveChannels> d_histogram,
+    ::cuda::std::array<int, NumActiveChannels> num_levels,
+    ::cuda::std::array<const LevelT*, NumActiveChannels> d_levels,
+    OffsetT num_row_items,
     OffsetT num_rows,
     size_t row_stride_bytes,
-    EnvT env = {})
+    const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceHistogram::MultiHistogramRange");
 
-    using SampleT = cub::detail::it_value_t<SampleIteratorT>;
-    ::cuda::std::bool_constant<sizeof(SampleT) == 1> is_byte_sample;
+    using SampleT _CCCL_NODEBUG          = cub::detail::it_value_t<SampleIteratorT>;
+    using is_byte_sample_t _CCCL_NODEBUG = ::cuda::std::bool_constant<sizeof(SampleT) == 1>;
 
     using default_policy_selector =
-      detail::histogram::policy_selector_from_types<SampleT, CounterT, NUM_CHANNELS, NUM_ACTIVE_CHANNELS, false>;
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+      detail::histogram::policy_selector_from_types<SampleT, CounterT, NumChannels, NumActiveChannels, false>;
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) -> cudaError_t {
         if constexpr (sizeof(OffsetT) > sizeof(int))
         {
           if ((unsigned long long) (num_rows * row_stride_bytes) < (unsigned long long) INT_MAX)
           {
-            return detail::histogram::dispatch_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+            return _CUB::detail::histogram::dispatch_range<NumChannels, NumActiveChannels>(
               storage,
               bytes,
               d_samples,
               d_histogram,
               num_levels,
               d_levels,
-              (int) num_row_pixels,
+              (int) num_row_items,
               (int) num_rows,
               (int) (row_stride_bytes / sizeof(SampleT)),
               stream,
-              is_byte_sample,
+              is_byte_sample_t{},
               policy_selector);
           }
         }
 
-        return detail::histogram::dispatch_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
+        return _CUB::detail::histogram::dispatch_range<NumChannels, NumActiveChannels>(
           storage,
           bytes,
           d_samples,
           d_histogram,
           num_levels,
           d_levels,
-          num_row_pixels,
+          num_row_items,
           num_rows,
           (OffsetT) (row_stride_bytes / sizeof(SampleT)),
           stream,
-          is_byte_sample,
+          is_byte_sample_t{},
           policy_selector);
       });
   }

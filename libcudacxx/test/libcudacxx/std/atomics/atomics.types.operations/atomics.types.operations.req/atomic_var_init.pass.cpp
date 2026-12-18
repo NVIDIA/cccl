@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // UNSUPPORTED: libcpp-has-no-threads, pre-sm-60
@@ -19,9 +19,6 @@
 
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

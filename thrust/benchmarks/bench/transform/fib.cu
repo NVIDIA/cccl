@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/transform.h>
+
+#include <cstddef>
 
 #include <nvbench_helper.cuh>
 
@@ -15,15 +16,11 @@ struct fib_t
     OutT t1 = 0;
     OutT t2 = 1;
 
-    if (n < 1)
+    if (n <= 1)
     {
       return t1;
     }
-    else if (n == 1)
-    {
-      return t1;
-    }
-    else if (n == 2)
+    if (n == 2)
     {
       return t2;
     }

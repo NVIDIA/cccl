@@ -1,10 +1,28 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_run_length_encode.cuh>
 
-#include <look_back_helper.cuh>
+#include <thrust/device_vector.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/__execution/env.h>
+
+#include <cstddef>
+
+#include <look_back_helper.cuh> // IWYU pragma: keep
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
 // %RANGE% TUNE_THREADS tpb 128:1024:32
@@ -19,16 +37,19 @@
 struct bench_rle_policy_selector
 {
   [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const
-    -> cub::detail::rle::non_trivial_runs::rle_non_trivial_runs_policy
+    -> cub::RleNonTrivialRunsPolicy
   {
     return {
-      TUNE_THREADS,
-      TUNE_ITEMS,
-      TUNE_TRANSPOSE == 0 ? cub::BLOCK_LOAD_DIRECT : cub::BLOCK_LOAD_WARP_TRANSPOSE,
-      TUNE_LOAD == 0 ? cub::LOAD_DEFAULT : cub::LOAD_CA,
-      static_cast<bool>(TUNE_TIME_SLICING),
-      cub::BLOCK_SCAN_WARP_SCANS,
-      lookback_delay_policy,
+      cub::RleNonTrivialRunsAlgorithm::lookback,
+      {
+        TUNE_THREADS,
+        TUNE_ITEMS,
+        TUNE_TRANSPOSE == 0 ? cub::BLOCK_LOAD_DIRECT : cub::BLOCK_LOAD_WARP_TRANSPOSE,
+        TUNE_LOAD == 0 ? cub::LOAD_DEFAULT : cub::LOAD_CA,
+        static_cast<bool>(TUNE_TIME_SLICING),
+        cub::BLOCK_SCAN_WARP_SCANS,
+        lookback_delay_policy,
+      },
     };
   }
 };
@@ -60,7 +81,7 @@ static void rle(nvbench::state& state, nvbench::type_list<T, OffsetT, RunLengthT
       cuda::execution::tune(bench_rle_policy_selector{})
 #endif // !TUNE_BASE
     };
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceRunLengthEncode::NonTrivialRuns,
       "NonTrivialRuns failed",
       d_in_keys,
@@ -69,7 +90,7 @@ static void rle(nvbench::state& state, nvbench::type_list<T, OffsetT, RunLengthT
       d_num_runs_out,
       static_cast<OffsetT>(elements),
       memory_env);
-    cudaDeviceSynchronize();
+    _CCCL_TRY_RUNTIME_API(cudaDeviceSynchronize, "Sync failed");
   }
   const OffsetT num_runs = num_runs_out[0];
 
@@ -89,7 +110,7 @@ static void rle(nvbench::state& state, nvbench::type_list<T, OffsetT, RunLengthT
       cuda::execution::tune(bench_rle_policy_selector{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceRunLengthEncode::NonTrivialRuns,
       "NonTrivialRuns failed",
       d_in_keys,

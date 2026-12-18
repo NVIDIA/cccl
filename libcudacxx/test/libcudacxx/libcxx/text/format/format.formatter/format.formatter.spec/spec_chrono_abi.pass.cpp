@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
+// UNSUPPORTED: force-tile
 // error: bit field read/write is unsupported in tile code
 
 // <cuda/std/format>
@@ -17,6 +17,8 @@
 #include <cuda/std/__format_>
 #include <cuda/std/cassert>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "test_macros.h"
 
@@ -32,7 +34,7 @@ struct TestSpecChronoValues
   bool month_name;
 };
 
-TEST_FUNC TestSpecChronoValues make_test_spec_chrono_values() noexcept
+TEST_HOST_DEVICE_FUNC TestSpecChronoValues make_test_spec_chrono_values() noexcept
 {
   TestSpecChronoValues value{};
   value.alignment            = cuda::std::__fmt_spec_alignment::__center;
@@ -46,7 +48,7 @@ TEST_FUNC TestSpecChronoValues make_test_spec_chrono_values() noexcept
   return value;
 }
 
-TEST_FUNC void verify_spec_chrono(const cuda::std::__fmt_spec_chrono& value) noexcept
+TEST_HOST_DEVICE_FUNC void verify_spec_chrono(const cuda::std::__fmt_spec_chrono& value) noexcept
 {
   const auto ref = make_test_spec_chrono_values();
   assert(value.__alignment_ == cuda::std::to_underlying(ref.alignment));
@@ -59,7 +61,7 @@ TEST_FUNC void verify_spec_chrono(const cuda::std::__fmt_spec_chrono& value) noe
   assert(value.__month_name_ == ref.month_name);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   static_assert(sizeof(cuda::std::__fmt_spec_chrono) == 2);
 
@@ -78,7 +80,7 @@ TEST_FUNC void test()
   verify_spec_chrono(value);
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 __global__ void test_host_device_abi_compatiblity_kernel(const cuda::std::__fmt_spec_chrono value)
 {
   verify_spec_chrono(value);
@@ -101,7 +103,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity_kernel<<<1, 1>>>(value);
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

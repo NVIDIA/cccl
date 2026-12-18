@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -12,8 +12,9 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/detail/warpspeed/make_warp_uniform.cuh>
+#include <cub/util_namespace.cuh>
 
+#include <cuda/__memcpy_async/make_warp_uniform.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/cstdint>
 
@@ -36,7 +37,7 @@ struct SpecialRegisters
 {
   ::cuda::std::uint32_t clusterCtaRank = ::cuda::ptx::get_sreg_cluster_ctarank();
   ::cuda::std::uint32_t threadIdxX     = threadIdx.x;
-  ::cuda::std::uint32_t warpIdx        = makeWarpUniform(threadIdxX / 32);
+  ::cuda::std::uint32_t warpIdx        = ::cuda::device::__make_warp_uniform(threadIdxX / 32);
   return {clusterCtaRank, blockIdx.x, threadIdxX, warpIdx, ::cuda::ptx::get_sreg_laneid()};
 }
 } // namespace detail::warpspeed

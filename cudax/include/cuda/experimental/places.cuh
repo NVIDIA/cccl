@@ -20,9 +20,15 @@
 
 #pragma once
 
+// IWYU pragma: begin_exports
+#include <cuda/experimental/__places/cute_partition.cuh>
+#include <cuda/experimental/__places/exec/cuda_context.cuh>
 #include <cuda/experimental/__places/exec/cuda_stream.cuh>
 #include <cuda/experimental/__places/exec/green_context.cuh>
 #include <cuda/experimental/__places/exec/green_ctx_view.cuh>
+#include <cuda/experimental/__places/exec/locality_domain.cuh>
+#include <cuda/experimental/__places/exec/locality_domain_view.cuh>
+#include <cuda/experimental/__places/localized_array.cuh>
 #include <cuda/experimental/__places/machine.cuh>
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh>
 #include <cuda/experimental/__places/partitions/cyclic_shape.cuh>
@@ -30,3 +36,4 @@
 #include <cuda/experimental/__places/place_partition.cuh>
 #include <cuda/experimental/__places/places.cuh>
 #include <cuda/experimental/__places/stream_pool.cuh>
+// IWYU pragma: end_exports

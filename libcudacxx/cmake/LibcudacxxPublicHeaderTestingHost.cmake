@@ -21,16 +21,12 @@ file(
   RELATIVE "${libcudacxx_SOURCE_DIR}/include"
   CONFIGURE_DEPENDS
   "${libcudacxx_SOURCE_DIR}/include/cuda/*"
+  "${libcudacxx_SOURCE_DIR}/include/cuda/ptxs/*"
   "${libcudacxx_SOURCE_DIR}/include/cuda/std/*"
 )
 
 set(public_host_header_cxx_compile_options)
 set(public_host_header_cxx_compile_definitions)
-
-# Specifically add libc++ testing if requested to the libcudacxx host suite
-if (CCCL_USE_LIBCXX)
-  list(APPEND public_host_header_cxx_compile_options "-stdlib=libc++")
-endif()
 
 function(
   libcudacxx_add_public_header_test_host_target

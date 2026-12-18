@@ -3,17 +3,20 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_transform.cuh>
-
-#include <thrust/device_vector.h>
-
-#include <cuda/__execution/tune.h>
-
-#include <iostream>
-
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 #if _CCCL_STD_VER >= 2020
+#  include <cub/device/device_transform.cuh>
+#  include <cub/device/dispatch/tuning/tuning_transform.cuh>
+
+#  include <thrust/device_vector.h>
+
+#  include <cuda/devices>
+#  include <cuda/execution.tune.h>
+#  include <cuda/std/functional>
+
+#  include <iostream>
 
 // nvcc turns the `.member = value,` C++ syntax into GNU's `member: value,` when clang (14 - 21) is used
 _CCCL_DIAG_PUSH
@@ -37,7 +40,7 @@ struct TransformPolicySelector
 
 _CCCL_DIAG_POP
 
-C2H_TEST("cub::DeviceTransform::Transform env-based API with tuning", "[transform][env]")
+CUB_TEST("cub::DeviceTransform::Transform accepts a custom policy selector", "[transform][env]", CUB_SMALL)
 {
   // example-begin transform-tuning
   auto d_input  = thrust::device_vector<int>{1, 2, 3, 4, 5, 6, 7};
@@ -59,6 +62,14 @@ C2H_TEST("cub::DeviceTransform::Transform env-based API with tuning", "[transfor
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(d_output == expected);
+}
+
+#else // _CCCL_STD_VER >= 2020
+
+// we need a dummy test for C++17, otherwise the return code of the test executable is 2 (not 0)
+CUB_TEST("cub::DeviceTransform::Transform dummy test", "[transform][env]", CUB_SMALL)
+{
+  SUCCEED();
 }
 
 #endif // _CCCL_STD_VER >= 2020

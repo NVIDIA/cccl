@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
+// UNSUPPORTED: force-tile
 // error: bit field read/write is unsupported in tile code
 
 // <cuda/std/format>
@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
 #include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "test_macros.h"
 
@@ -31,7 +33,7 @@ struct TestSpecStdValues
   cuda::std::__fmt_spec_type type;
 };
 
-TEST_FUNC TestSpecStdValues make_test_spec_std_values() noexcept
+TEST_HOST_DEVICE_FUNC TestSpecStdValues make_test_spec_std_values() noexcept
 {
   TestSpecStdValues value{};
   value.alignment            = cuda::std::__fmt_spec_alignment::__center;
@@ -43,7 +45,7 @@ TEST_FUNC TestSpecStdValues make_test_spec_std_values() noexcept
   return value;
 }
 
-TEST_FUNC void verify_spec_std(const cuda::std::__fmt_spec_std& value) noexcept
+TEST_HOST_DEVICE_FUNC void verify_spec_std(const cuda::std::__fmt_spec_std& value) noexcept
 {
   const auto ref = make_test_spec_std_values();
   assert(value.__alignment_ == cuda::std::to_underlying(ref.alignment));
@@ -54,7 +56,7 @@ TEST_FUNC void verify_spec_std(const cuda::std::__fmt_spec_std& value) noexcept
   assert(value.__type_ == ref.type);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   static_assert(sizeof(cuda::std::__fmt_spec_std) == 2);
   assert(offsetof(cuda::std::__fmt_spec_std, __type_) == 1);
@@ -72,7 +74,7 @@ TEST_FUNC void test()
   verify_spec_std(value);
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 __global__ void test_host_device_abi_compatiblity_kernel(cuda::std::__fmt_spec_std value)
 {
   verify_spec_std(value);
@@ -93,7 +95,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity_kernel<<<1, 1>>>(value);
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -48,6 +48,7 @@ __ptr_alignment(const void* __ptr, ::cuda::std::size_t __max_alignment) noexcept
 [[nodiscard]] _CCCL_API inline ::cuda::std::size_t
 __ptr_alignment(const volatile void* __ptr, ::cuda::std::size_t __max_alignment) noexcept
 {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   return ::cuda::__ptr_alignment(const_cast<const void*>(__ptr), __max_alignment);
 }
 
@@ -65,6 +66,7 @@ __ptr_alignment(const volatile void* __ptr, ::cuda::std::size_t __max_alignment)
 
 [[nodiscard]] _CCCL_API inline ::cuda::std::size_t __ptr_alignment(const volatile void* __ptr) noexcept
 {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
   return ::cuda::__ptr_alignment(const_cast<const void*>(__ptr));
 }
 

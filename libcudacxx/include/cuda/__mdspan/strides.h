@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -81,7 +81,7 @@ private:
     ::cuda::std::is_convertible_v<const _OtherIndexType&, offset_type>
     && ::cuda::std::is_nothrow_constructible_v<offset_type, const _OtherIndexType&>;
 
-  using _Values =
+  using _Values _CCCL_NODEBUG =
     ::cuda::std::__mdspan_detail::__maybe_static_array<_OffsetType, ::cuda::std::ptrdiff_t, dynamic_stride, _Strides...>;
 
 public:
@@ -229,16 +229,14 @@ public:
     }
     else
     {
-      bool __result = true;
       for (rank_type __r = 0; __r != __rank_; __r++)
       {
         if (::cuda::std::cmp_not_equal(__lhs.stride(__r), __rhs.stride(__r)))
         {
-          __result = false;
-          break;
+          return false;
         }
       }
-      return __result;
+      return true;
     }
   }
 

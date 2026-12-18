@@ -16,6 +16,8 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
+#include "type_classification/copyable.h"
+#include "type_classification/movable.h"
 
 using cuda::std::semiregular;
 
@@ -36,25 +38,25 @@ static_assert(semiregular<int (S::*)() noexcept>);
 static_assert(semiregular<int (S::*)() &>);
 static_assert(semiregular<int (S::*)() & noexcept>);
 static_assert(semiregular<int (S::*)() &&>);
-static_assert(semiregular < int (S::*)() && noexcept >);
+static_assert(semiregular<int (S::*)() && noexcept>);
 static_assert(semiregular<int (S::*)() const>);
 static_assert(semiregular<int (S::*)() const noexcept>);
 static_assert(semiregular<int (S::*)() const&>);
 static_assert(semiregular<int (S::*)() const & noexcept>);
 static_assert(semiregular<int (S::*)() const&&>);
-static_assert(semiregular < int (S::*)() const&& noexcept >);
+static_assert(semiregular<int (S::*)() const && noexcept>);
 static_assert(semiregular<int (S::*)() volatile>);
 static_assert(semiregular<int (S::*)() volatile noexcept>);
 static_assert(semiregular<int (S::*)() volatile&>);
 static_assert(semiregular<int (S::*)() volatile & noexcept>);
 static_assert(semiregular<int (S::*)() volatile&&>);
-static_assert(semiregular < int (S::*)() volatile && noexcept >);
+static_assert(semiregular<int (S::*)() volatile && noexcept>);
 static_assert(semiregular<int (S::*)() const volatile>);
 static_assert(semiregular<int (S::*)() const volatile noexcept>);
 static_assert(semiregular<int (S::*)() const volatile&>);
 static_assert(semiregular<int (S::*)() const volatile & noexcept>);
 static_assert(semiregular<int (S::*)() const volatile&&>);
-static_assert(semiregular < int (S::*)() const volatile&& noexcept >);
+static_assert(semiregular<int (S::*)() const volatile && noexcept>);
 
 static_assert(semiregular<has_volatile_member>);
 static_assert(semiregular<has_array_member>);

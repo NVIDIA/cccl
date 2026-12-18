@@ -1,6 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/detail/null_type.cuh>
+#include <cub/device/device_radix_sort.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+
+#include <thrust/device_vector.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+
+#include <cstddef>
+
 #include <nvbench_helper.cuh>
 
 // %//RANGE//% TUNE_RADIX_BITS bits 8:9:1
@@ -45,7 +55,7 @@ void radix_sort_keys(nvbench::state& state, nvbench::type_list<T, OffsetT>)
       cuda::execution::tune(policy_selector<T, value_t, OffsetT>{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceRadixSort::SortKeys,
       "SortKeys failed",
       d_buffer_1,

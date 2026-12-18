@@ -14,10 +14,16 @@
 
 #include <cuda/std/bitset>
 #include <cuda/std/cassert>
+
+#include <nv/target>
 // #include <cuda/std/algorithm> // for 'min' and 'max'
 // #include <cuda/std/stdexcept> // for 'invalid_argument'
 
 #include "test_macros.h"
+
+#if TEST_HAS_EXCEPTIONS()
+#  include <stdexcept>
+#endif // TEST_HAS_EXCEPTIONS()
 
 TEST_NV_DIAG_SUPPRESS(186)
 

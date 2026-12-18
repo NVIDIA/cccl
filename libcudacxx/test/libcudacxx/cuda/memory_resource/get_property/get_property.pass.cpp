@@ -7,19 +7,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: function-to-pointer decay is unsupported in tile code
-// error: taking address of a function is unsupported in tile code
-
 // UNSUPPORTED: msvc-19.16
 // UNSUPPORTED: nvrtc
 
 // cuda::get_property
 
-#include <cuda/memory_resource>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

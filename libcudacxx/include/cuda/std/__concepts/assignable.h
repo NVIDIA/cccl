@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/common_reference_with.h>
-#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__concepts/concept_macros.h> // IWYU pragma: keep
 #include <cuda/std/__concepts/same_as.h>
 #include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/make_const_lvalue_ref.h>
@@ -50,7 +50,7 @@ _CCCL_CONCEPT_FRAGMENT(
   requires(_Lhs __lhs,
            _Rhs&& __rhs)(requires(is_lvalue_reference_v<_Lhs>),
                          requires(common_reference_with<__make_const_lvalue_ref<_Lhs>, __make_const_lvalue_ref<_Rhs>>),
-                         requires(same_as<_Lhs, decltype(__lhs = ::cuda::std::forward<_Rhs>(__rhs))>)));
+                         _Same_as(_Lhs) __lhs = ::cuda::std::forward<_Rhs>(__rhs)));
 
 template <class _Lhs, class _Rhs>
 _CCCL_CONCEPT assignable_from = _CCCL_FRAGMENT(__assignable_from_, _Lhs, _Rhs);

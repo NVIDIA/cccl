@@ -20,7 +20,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,23 +28,36 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__numeric/add_overflow.h>
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/extents.h>
 #include <cuda/std/__fwd/mdspan.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__mdspan/concepts.h>
 #include <cuda/std/__mdspan/empty_base.h>
 #include <cuda/std/__mdspan/extents.h>
-#include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__memory/addressof.h>
+#include <cuda/std/__type_traits/common_type.h>
+#include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
-#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/as_const.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/swap.h>
 #include <cuda/std/array>
-#include <cuda/std/cstddef>
-#include <cuda/std/limits>
+#include <cuda/std/span>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#ifdef empty_bases
+#  pragma push_macro("empty_bases")
+#  undef empty_bases
+#  define _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(empty_bases)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -53,14 +66,14 @@ namespace __layout_stride_detail
 template <class _Extents, class _StrideArray, bool = (_Extents::rank() == 0)>
 struct _CCCL_DECLSPEC_EMPTY_BASES __mapping_base : __mdspan_ebco<_Extents, _StrideArray>
 {
-  using __base = __mdspan_ebco<_Extents, _StrideArray>;
+  using __base _CCCL_NODEBUG = __mdspan_ebco<_Extents, _StrideArray>;
   using __base::__base;
 };
 
 template <class _Extents, class _StrideArray>
 struct _CCCL_DECLSPEC_EMPTY_BASES __mapping_base<_Extents, _StrideArray, true> : __mdspan_ebco<_Extents>
 {
-  using __base = __mdspan_ebco<_Extents>;
+  using __base _CCCL_NODEBUG = __mdspan_ebco<_Extents>;
   using __base::__base;
 
   _CCCL_API constexpr __mapping_base(const _Extents& __ext,
@@ -80,6 +93,7 @@ struct __constraints
 {
   template <class _StridedLayoutMapping, class _Extents>
   static constexpr bool __converts_implicit =
+    // NOLINTNEXTLINE(readability-redundant-typename): Clang 22 misidentifies required dependent types.
     is_convertible_v<typename _StridedLayoutMapping::extents_type, _Extents>
     && (__mdspan_detail::__is_mapping_of<layout_left, _StridedLayoutMapping>
         || __mdspan_detail::__is_mapping_of<layout_right, _StridedLayoutMapping>
@@ -102,7 +116,7 @@ public:
   using size_type    = typename extents_type::size_type;
   using rank_type    = typename extents_type::rank_type;
   using layout_type  = layout_stride;
-  using __base =
+  using __base _CCCL_NODEBUG =
     __layout_stride_detail::__mapping_base<_Extents,
                                            __mdspan_detail::__possibly_empty_array<index_type, extents_type::rank()>>;
 
@@ -113,14 +127,13 @@ private:
   static constexpr rank_type __rank_    = extents_type::rank();
   static constexpr auto __rank_sequence = ::cuda::std::make_index_sequence<extents_type::rank()>();
 
-  using __stride_array = __mdspan_detail::__possibly_empty_array<index_type, extents_type::rank()>;
+  using __stride_array _CCCL_NODEBUG = __mdspan_detail::__possibly_empty_array<index_type, extents_type::rank()>;
 
   // Used for default construction check and mandates
   [[nodiscard]] _CCCL_API static constexpr bool
   __add_overflow(index_type __x, index_type __y, index_type* __res) noexcept
   {
-    *__res = __x + __y;
-    return *__res < __y;
+    return ::cuda::add_overflow(*__res, __x, __y);
   }
 
   template <class _OtherIndexType>
@@ -144,7 +157,6 @@ private:
     const extents_type& __ext, [[maybe_unused]] span<_OtherIndexType, extents_type::rank()> __strides)
   {
     // nvcc believes strides is unused here
-    bool __result = true;
     if constexpr (extents_type::rank() != 0)
     {
       index_type __size = 1;
@@ -153,30 +165,27 @@ private:
         // We can only check correct conversion of _OtherIndexType if it is an integral
         if (__conversion_may_overflow(__strides[__r]))
         {
-          __result = false;
-          break;
+          return false;
         }
         if (__ext.extent(__r) == index_type{0})
         {
-          __result = true;
-          break;
+          return true;
         }
 
         index_type __prod = (__ext.extent(__r) - 1);
-        if (::cuda::std::__mdspan_detail::__mul_overflow(__prod, static_cast<index_type>(__strides[__r]), &__prod))
+        if (::cuda::std::__mdspan_detail::__mul_overflow(
+              __prod, static_cast<index_type>(__strides[__r]), ::cuda::std::addressof(__prod)))
         {
-          __result = false;
-          break;
+          return false;
         }
-        if (__add_overflow(__size, __prod, &__size))
+        if (__add_overflow(__size, __prod, ::cuda::std::addressof(__size)))
         {
-          __result = false;
-          break;
+          return false;
         }
       }
     }
 
-    return __result;
+    return true;
   }
 
   // compute offset of a strided layout mapping
@@ -184,7 +193,7 @@ private:
   [[nodiscard]] _CCCL_API static constexpr auto
   __offset(const _StridedMapping& __mapping, index_sequence<_Pos...>) noexcept
   {
-    return static_cast<typename _StridedMapping::index_type>(__mapping((_Pos ? 0 : 0)...));
+    return static_cast<typename _StridedMapping::index_type>(__mapping((static_cast<void>(_Pos), 0)...));
   }
 
   template <class _StridedMapping>
@@ -261,7 +270,7 @@ public:
       {
         if (__strides()[__permute[__r]] > __strides()[__permute[__r + 1]])
         {
-          swap(__permute[__r], __permute[__r + 1]);
+          ::cuda::std::swap(__permute[__r], __permute[__r + 1]);
         }
         else
         {
@@ -270,7 +279,7 @@ public:
           if ((__strides()[__permute[__r]] == __strides()[__permute[__r + 1]])
               && (extents().extent(__permute[__r]) > index_type{1}))
           {
-            swap(__permute[__r], __permute[__r + 1]);
+            ::cuda::std::swap(__permute[__r], __permute[__r + 1]);
           }
         }
       }
@@ -285,17 +294,15 @@ public:
     __bubble_sort_by_strides(__permute);
 
     // check that this permutations represents a growing set
-    bool __result = true;
     for (rank_type __i = 1; __i < __rank_; __i++)
     {
       if (static_cast<index_type>(__strides()[__permute[__i]])
           < static_cast<index_type>(__strides()[__permute[__i - 1]]) * extents().extent(__permute[__i - 1]))
       {
-        __result = false;
-        break;
+        return false;
       }
     }
-    return __result;
+    return true;
   }
   [[nodiscard]] _CCCL_API constexpr bool __check_unique_mapping(index_sequence<>) const noexcept
   {
@@ -413,10 +420,7 @@ public:
     {
       return index_type{0};
     }
-    else
-    {
-      return (index_type{1} + ... + ((extents().extent(_Pos) - index_type{1}) * __strides()[_Pos]));
-    }
+    return (index_type{1} + ... + ((extents().extent(_Pos) - index_type{1}) * __strides()[_Pos]));
   }
 
   [[nodiscard]] _CCCL_API constexpr index_type required_span_size() const noexcept
@@ -455,7 +459,7 @@ public:
     }
     else
     {
-      return __op_index(__strides(), ::cuda::std::make_index_sequence<sizeof...(_Indices)>(), __idx...);
+      return __op_index(__strides(), ::cuda::std::index_sequence_for<_Indices...>(), __idx...);
     }
   }
 
@@ -513,16 +517,14 @@ public:
             }
           }
 
-          bool __result = true;
           for (rank_type __r = 0; __r != __rank_; __r++)
           {
             if (extents().extent(__r) == 0 && __r != __r_largest)
             {
-              __result = false;
-              break;
+              return false;
             }
           }
-          return __result;
+          return true;
         }
       }
       else
@@ -617,6 +619,11 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#  pragma pop_macro("empty_bases")
+#  undef _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #include <cuda/std/__cccl/epilogue.h>
 

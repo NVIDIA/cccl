@@ -10,9 +10,10 @@
 
 #include <thrust/device_vector.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+
+#include <cstddef>
+#include <vector>
 
 #include "nvbench_helper.cuh"
 
@@ -21,7 +22,7 @@ static void basic(nvbench::state& state, nvbench::type_list<T>)
 {
   const auto elements       = static_cast<std::size_t>(state.get_int64("Elements"));
   const auto midpoint_float = state.get_float64("MidpointAt");
-  const auto midpoint       = static_cast<std::size_t>(elements * midpoint_float);
+  const auto midpoint       = static_cast<std::size_t>(static_cast<double>(elements) * midpoint_float);
 
   thrust::device_vector<T> in = generate(elements, bit_entropy::_1_000);
 

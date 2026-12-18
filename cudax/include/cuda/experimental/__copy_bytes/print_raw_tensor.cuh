@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,11 +21,10 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
+#  include <cuda/__mdspan/__copy/types.h>
 #  include <cuda/std/__cstddef/types.h>
-
-#  include <cuda/experimental/__copy_bytes/types.cuh>
 
 #  include <cstdio>
 
@@ -64,5 +63,5 @@ _CCCL_HOST_API void __println(const __raw_tensor<_ExtentT, _StrideT, _Tp, _MaxRa
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // __CUDAX_COPY_PRINT_RAW_TENSOR_H

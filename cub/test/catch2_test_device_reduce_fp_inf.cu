@@ -3,11 +3,15 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/key_value_pair.cuh>
 #include <cub/device/device_reduce.cuh>
+
+#include <thrust/memory.h>
 
 #include <cuda/std/limits>
 
 #include "catch2_test_launch_helper.h"
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ArgMin, device_arg_min);
@@ -21,7 +25,7 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 
 // %PARAM% TEST_LAUNCH lid 0:1
 
-C2H_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]")
+CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", CUB_SMALL)
 {
   using in_t     = float;
   using offset_t = int;

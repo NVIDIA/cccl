@@ -19,13 +19,17 @@
  * child graph to the parent instead of cloning it.
  */
 
-#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/graph/graph_ctx.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh> // IWYU pragma: keep
+
+#include <cassert>
+#include <cstdio> // IWYU pragma: keep
 
 using namespace cuda::experimental::stf;
 
 __global__ void fill_kernel(int* ptr, int n, int val)
 {
-  int tid = blockIdx.x * blockDim.x + threadIdx.x;
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid < n)
   {
     ptr[tid] = val;
@@ -39,9 +43,9 @@ int main()
 #else
   constexpr int N = 256;
   int host_data[N];
-  for (int i = 0; i < N; i++)
+  for (int& v : host_data)
   {
-    host_data[i] = 0;
+    v = 0;
   }
 
   graph_ctx ctx;
@@ -60,9 +64,9 @@ int main()
 
   ctx.finalize();
 
-  for (int i = 0; i < N; i++)
+  for ([[maybe_unused]] const int v : host_data)
   {
-    assert(host_data[i] == 42);
+    assert(v == 42);
   }
 #endif // !_CCCL_CTK_BELOW(13, 0)
 }

@@ -1,18 +1,28 @@
-﻿Param(
+Param(
     [Parameter(Mandatory = $false)]
     [Alias("std")]
     [ValidateNotNullOrEmpty()]
-    [ValidateSet(17, 20)]
+    [ValidateSet(17, 20, 23)]
     [int]$CXX_STANDARD = 17,
     [Parameter(Mandatory = $false)]
     [Alias("arch")]
     [string]$CUDA_ARCH = "",
     [Parameter(Mandatory = $false)]
     [Alias("cmake-options")]
-    [string]$CMAKE_OPTIONS = ""
+    [string]$CMAKE_OPTIONS = "",
+    [Parameter(Mandatory = $false)]
+    [Alias("enable-tile")]
+    [switch]$ENABLE_TILE = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("trace")]
+    [switch]$TRACE_COMPILES = $false
 )
 
 $ErrorActionPreference = "Stop"
+
+# Invoke-Checked lives in build_common_python.psm1, which the minimal test
+# container can also import; re-exported below.
+Import-Module "$PSScriptRoot/build_common_python.psm1"
 
 # We need the full path to cl because otherwise cmake will replace CMAKE_CXX_COMPILER with the full path
 # and keep CMAKE_CUDA_HOST_COMPILER at "cl" which breaks our cmake script
@@ -34,6 +44,9 @@ if ($script:CL_VERSION_STRING -match "Version (\d+\.\d+)\.\d+") {
 }
 
 $script:GLOBAL_CMAKE_OPTIONS = $CMAKE_OPTIONS
+if ($ENABLE_TILE) {
+    $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_TILE=ON"'
+}
 if ($CUDA_ARCH) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCMAKE_CUDA_ARCHITECTURES={0}"' -f $CUDA_ARCH
 }
@@ -43,6 +56,13 @@ if ($env:GITHUB_ACTIONS) {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=ON" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=OFF"'
 } else {
     $script:GLOBAL_CMAKE_OPTIONS += ' "-DCCCL_ENABLE_WERROR=OFF" "-DCCCL_ENABLE_PRAGMA_SYSTEM_HEADER=ON"'
+}
+
+if ($TRACE_COMPILES) {
+    # Replaces sccache, which does not cache a compile that writes a trace.
+    $env:CMAKE_CUDA_COMPILER_LAUNCHER = "bash;" + ((Get-Item "$PSScriptRoot/../util/trace_nvcc.sh").FullName -replace '\\','/')
+    # libcu++ lit tests can name this feature in UNSUPPORTED and XFAIL lines.
+    $env:LIT_OPTS = "$env:LIT_OPTS -Dadditional_features=device-time-trace".Trim()
 }
 
 if (-not $env:CCCL_BUILD_INFIX) {
@@ -67,6 +87,12 @@ $env:CMAKE_BUILD_PARALLEL_LEVEL = $PARALLEL_LEVEL
 $env:CTEST_PARALLEL_LEVEL = 1
 $env:CUDAHOSTCXX = $script:HOST_COMPILER
 $env:CXX = $script:HOST_COMPILER
+
+# Compile each TU for all CUDA architectures in parallel. 10 is just an upper bound: sccache caps it at the arch count.
+# Only safe under sccache, whose jobserver limits the whole build to one device compiler (cicc, ptxas) per CPU.
+if ($env:CMAKE_CUDA_COMPILER_LAUNCHER -match 'sccache') {
+    $env:NVCC_APPEND_FLAGS = "$env:NVCC_APPEND_FLAGS --threads=10".Trim()
+}
 
 Write-Host "========================================"
 Write-Host "Begin build"
@@ -153,6 +179,13 @@ function build_preset {
     sccache --show-adv-stats
     sccache --show-adv-stats --stats-format=json > "${sccache_json}"
 
+    if ($TRACE_COMPILES -and $env:GITHUB_ACTIONS) {
+        Write-Host "Packaging compile-time traces..."
+        Invoke-Checked {
+            & bash "ci/util/artifacts/upload_packed.sh" "zz_traces-$env:JOB_ID" 'build/.*\.json\.zst'
+        } "Packaging compile-time traces failed"
+    }
+
     echo "$step complete"
 
     If ($test_result -ne 0) {
@@ -209,5 +242,5 @@ function configure_and_build_preset {
     build_preset $BUILD_NAME $PRESET
 }
 
-Export-ModuleMember -Function configure_preset, build_preset, test_preset, configure_and_build_preset
+Export-ModuleMember -Function configure_preset, build_preset, test_preset, configure_and_build_preset, Invoke-Checked
 Export-ModuleMember -Variable BUILD_DIR, CL_VERSION

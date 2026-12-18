@@ -13,12 +13,15 @@
 
 // UNSUPPORTED: no_execute
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // <cuda/barrier>
 
 #include <cuda/barrier>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

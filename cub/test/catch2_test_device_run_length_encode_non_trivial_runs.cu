@@ -3,19 +3,31 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/device/device_run_length_encode.cuh>
+#include <cub/device/dispatch/tuning/tuning_rle_non_trivial_runs.cuh>
+#include <cub/thread/thread_load.cuh>
 
-#include <thrust/logical.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
+#include <cuda/devices>
 #include <cuda/iterator>
+#include <cuda/std/cstddef>
+#include <cuda/std/functional>
 
 #include <algorithm>
-#include <limits>
-#include <numeric>
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
+#include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRunLengthEncode::NonTrivialRuns, run_length_encode);
@@ -51,11 +63,9 @@ struct index_to_item_op
       // Even number (once)
       return (OffsetT{2} * group);
     }
-    else
-    {
-      // Odd number (repeated twice)
-      return OffsetT{2} * group + OffsetT{1};
-    }
+
+    // Odd number (repeated twice)
+    return OffsetT{2} * group + OffsetT{1};
   }
 };
 
@@ -68,7 +78,7 @@ struct run_index_to_offset_op
   }
 };
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle empty input", "[device][run_length_encode]")
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle empty input", "[device][run_length_encode]", CUB_SMALL)
 {
   constexpr int num_items = 0;
   c2h::device_vector<int> out_num_runs(1, 42);
@@ -84,7 +94,7 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle empty input", "[devic
   REQUIRE(out_num_runs.front() == 0);
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle a single element", "[device][run_length_encode]")
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle a single element", "[device][run_length_encode]", CUB_SMALL)
 {
   constexpr int num_items = 1;
   c2h::device_vector<int> out_num_runs(1, 42);
@@ -100,7 +110,9 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle a single element", "[
   REQUIRE(out_num_runs.front() == 0);
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle different counting types", "[device][run_length_encode]")
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle different counting types",
+         "[device][run_length_encode]",
+         CUB_SMALL)
 {
   constexpr int num_items = 1;
   c2h::device_vector<int> in(num_items, 42);
@@ -118,7 +130,7 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle different counting ty
   REQUIRE(out_num_runs.front() == 0);
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle all unique", "[device][run_length_encode]", types)
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle all unique", "[device][run_length_encode]", CUB_SMALL, types)
 {
   using type = typename c2h::get<0, TestType>;
 
@@ -135,7 +147,7 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle all unique", "[device
   REQUIRE(out_num_runs.front() == 0);
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle all equal", "[device][run_length_encode]", types)
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle all equal", "[device][run_length_encode]", CUB_SMALL, types)
 {
   using type = typename c2h::get<0, TestType>;
 
@@ -204,7 +216,8 @@ bool validate_results(
   return true;
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle iterators", "[device][run_length_encode]", all_types)
+CUB_TEST(
+  "DeviceRunLengthEncode::NonTrivialRuns can handle iterators", "[device][run_length_encode]", CUB_SMALL, all_types)
 {
   using type = typename c2h::get<0, TestType>;
 
@@ -222,7 +235,7 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle iterators", "[device]
   REQUIRE(validate_results(in, out_offsets, out_lengths, out_num_runs, num_items));
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle pointers", "[device][run_length_encode]", types)
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns can handle pointers", "[device][run_length_encode]", CUB_SMALL, types)
 {
   using type = typename c2h::get<0, TestType>;
 
@@ -252,10 +265,10 @@ struct device_rle_policy_selector
   static constexpr int threads = 96;
   static constexpr int items   = 15;
 
-  _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const
-    -> cub::detail::rle::non_trivial_runs::rle_non_trivial_runs_policy
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> cub::RleNonTrivialRunsPolicy
   {
-    return {threads, items, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, TimeSlicing, cub::BLOCK_SCAN_WARP_SCANS};
+    return {cub::RleNonTrivialRunsAlgorithm::lookback,
+            {threads, items, cub::BLOCK_LOAD_DIRECT, cub::LOAD_DEFAULT, TimeSlicing, cub::BLOCK_SCAN_WARP_SCANS}};
   }
 };
 
@@ -295,7 +308,10 @@ DECLARE_LAUNCH_WRAPPER(CustomDeviceRunLengthEncode::NonTrivialRuns<false>, run_l
 
 using time_slicing = c2h::type_list<std::true_type, std::false_type>;
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns does not run out of memory", "[device][run_length_encode]", time_slicing)
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns does not run out of memory",
+         "[device][run_length_encode]",
+         CUB_SMALL,
+         time_slicing)
 {
   using type         = typename c2h::get<0, TestType>;
   using policy_sel_t = device_rle_policy_selector<type::value>;
@@ -309,13 +325,13 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns does not run out of memory", "[d
 
   int expected_non_trivial_runs = 0;
   int value                     = tile_size;
-  int large_group_size          = 3;
+  const int large_group_size    = 3;
   for (int i = 0; i < tile_size; i++)
   {
     int j = 0;
     for (; j < large_group_size && i < tile_size; ++j, ++i)
     {
-      h_keys[tile_size + i] = value;
+      h_keys[tile_size + i] = value; // NOLINT(bugprone-misplaced-widening-cast)
     }
     if (j == large_group_size)
     {
@@ -325,7 +341,7 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns does not run out of memory", "[d
 
     if (i < tile_size)
     {
-      h_keys[tile_size + i] = value;
+      h_keys[tile_size + i] = value; // NOLINT(bugprone-misplaced-widening-cast)
     }
     ++value;
   }
@@ -355,8 +371,9 @@ C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns does not run out of memory", "[d
   REQUIRE(out_offsets.front() == magic_number);
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns works for a large number of items",
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns works for a large number of items",
          "[device][run_length_encode][skip-cs-initcheck][skip-cs-racecheck][skip-cs-synccheck][!mayfail]",
+         CUB_SMALL,
          offset_types)
 try
 {
@@ -395,13 +412,14 @@ try
   check_offset_out_helper.check_all_results_correct();
   check_run_length_out_helper.check_all_results_correct();
 }
-catch (const std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }
 
-C2H_TEST("DeviceRunLengthEncode::NonTrivialRuns works for large runs of equal items",
+CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns works for large runs of equal items",
          "[device][run_length_encode][skip-cs-initcheck][skip-cs-racecheck][skip-cs-synccheck][!mayfail]",
+         CUB_SMALL,
          offset_types)
 try
 {
@@ -439,15 +457,15 @@ try
     static_cast<offset_type>(num_items));
 
   // Expected results
-  c2h::device_vector<offset_type> expected_uniques{offset_type{0}, first_run_size};
-  c2h::device_vector<run_length_type> expected_run_lengths{first_run_size, second_run_size};
+  const c2h::device_vector<offset_type> expected_uniques{offset_type{0}, first_run_size};
+  const c2h::device_vector<run_length_type> expected_run_lengths{first_run_size, second_run_size};
 
   // Verify result
   CHECK(out_num_runs[0] == num_uniques);
   CHECK(expected_uniques == offsets_out);
   CHECK(expected_run_lengths == run_lengths_out);
 }
-catch (const std::bad_alloc& e)
+catch (...)
 {
-  std::cerr << "Caught bad_alloc: " << e.what() << '\n';
+  c2h::skip_if_allocation_failure();
 }

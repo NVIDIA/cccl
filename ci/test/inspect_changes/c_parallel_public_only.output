@@ -1,0 +1,2 @@
+FULL_BUILD=cccl_c_parallel python tidy
+LITE_BUILD=python_tsan

@@ -8,14 +8,21 @@
 #define CUB_STDERR
 
 #include <cub/device/device_reduce.cuh>
+#include <cub/util_debug.cuh>
 
+#include <thrust/copy.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/devices>
+#include <cuda/execution>
 #include <cuda/memory_pool>
+#include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 #include "../../test/test_util.h"
 
@@ -36,7 +43,7 @@ void Initialize(int* h_in, int num_items)
   }
 }
 
-void Solve(int* h_in, int& h_reference, int num_items)
+void Solve(const int* h_in, int& h_reference, int num_items)
 {
   for (int i = 0; i < num_items; ++i)
   {
@@ -109,12 +116,12 @@ int main(int argc, char** argv)
   CubDebugExit(cub::DeviceReduce::Sum(d_in.data(), d_out.data(), num_items, env));
   // example-end env-overload-run
 
-  // Check for correctness
   // Check for correctness (and display results, if specified)
+  stream.sync();
   const int compare =
-    CompareDeviceResults(&h_reference, thrust::raw_pointer_cast(d_out.data()), 1, g_verbose, g_verbose);
+    CompareDeviceResults(&h_reference, thrust::raw_pointer_cast(d_out.data()), 1, g_verbose, g_verbose, stream);
   printf("\t%s", compare ? "FAIL" : "PASS");
   printf("\n\n");
 
-  return 0;
+  return compare;
 }

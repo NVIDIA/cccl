@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,22 +18,28 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_operators.cuh>
-#include <cub/util_device.cuh>
 #include <cub/util_math.cuh>
-#include <cub/util_type.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__concepts/same_as.h>
+#include <cuda/std/__fwd/format.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 
 CUB_NAMESPACE_BEGIN
 
-//! The tuning policy for all ByKey algorithms in @ref DeviceScan.
-struct ScanByKeyPolicy
+//! The lookback tuning policy for all ByKey algorithms in @ref DeviceScan.
+struct ScanByKeyLookbackPolicy
 {
   int threads_per_block; //!< Number of threads in a CUDA block
   int items_per_thread; //!< Number of items processed per thread
@@ -43,8 +49,8 @@ struct ScanByKeyPolicy
   BlockScanAlgorithm scan_algorithm; //!< The @ref BlockScanAlgorithm used for scanning within a thread block
   LookbackDelayPolicy lookback_delay; //!< The policy configuring the delay used in decoupled lookback
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr friend bool
-  operator==(const ScanByKeyPolicy& lhs, const ScanByKeyPolicy& rhs) noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
+  operator==(const ScanByKeyLookbackPolicy& lhs, const ScanByKeyLookbackPolicy& rhs) noexcept
   {
     return lhs.threads_per_block == rhs.threads_per_block && lhs.items_per_thread == rhs.items_per_thread
         && lhs.load_algorithm == rhs.load_algorithm && lhs.load_modifier == rhs.load_modifier
@@ -52,20 +58,95 @@ struct ScanByKeyPolicy
         && lhs.lookback_delay == rhs.lookback_delay;
   }
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr friend bool
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
+  operator!=(const ScanByKeyLookbackPolicy& lhs, const ScanByKeyLookbackPolicy& rhs) noexcept
+  {
+    return !(lhs == rhs);
+  }
+
+#if _CCCL_HOSTED()
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanByKeyLookbackPolicy& p)
+  {
+    return os
+        << "ScanByKeyLookbackPolicy { .threads_per_block = " << p.threads_per_block
+        << ", .items_per_thread = " << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm
+        << ", .load_modifier = " << p.load_modifier << ", .store_algorithm = " << p.store_algorithm
+        << ", .scan_algorithm = " << p.scan_algorithm << ", .lookback_delay = " << p.lookback_delay << " }";
+  }
+#endif // _CCCL_HOSTED()
+};
+
+//! The algorithm used by the @ref cub::ScanByKeyPolicy "ScanByKeyPolicy".
+enum class ScanByKeyAlgorithm
+{
+  lookback
+};
+
+#if _CCCL_HOSTED()
+namespace detail
+{
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr const char* to_string(ScanByKeyAlgorithm algo) noexcept
+{
+  switch (algo)
+  {
+    case ScanByKeyAlgorithm::lookback:
+      return "ScanByKeyAlgorithm::lookback";
+  }
+  return "<unknown ScanByKeyAlgorithm>";
+}
+} // namespace detail
+
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, ScanByKeyAlgorithm algo)
+{
+  return os << _CUB::detail::to_string(algo);
+}
+#endif // _CCCL_HOSTED()
+
+CUB_NAMESPACE_END
+
+#if __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
+template <::cuda::std::same_as<char> CharT>
+struct std::formatter<_CUB::ScanByKeyAlgorithm, CharT> : formatter<const CharT*, CharT>
+{
+  template <class FmtCtx>
+  _CCCL_HOST_API auto format(const _CUB::ScanByKeyAlgorithm& algo, FmtCtx& ctx) const
+  {
+    return formatter<const CharT*, CharT>::format(_CUB::detail::to_string(algo), ctx);
+  }
+};
+#endif // __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
+
+CUB_NAMESPACE_BEGIN
+
+//! The tuning policy for all ByKey algorithms in @ref DeviceScan.
+struct ScanByKeyPolicy
+{
+  ScanByKeyAlgorithm algorithm; //!< The scan-by-key algorithm to use
+  ScanByKeyLookbackPolicy lookback; //!< The policy for the scan-by-key algorithm based on decoupled-lookback. Only used
+                                    //!< when @p algorithm is @lookback.
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
+  operator==(const ScanByKeyPolicy& lhs, const ScanByKeyPolicy& rhs) noexcept
+  {
+    return lhs.algorithm == rhs.algorithm && lhs.lookback == rhs.lookback;
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
   operator!=(const ScanByKeyPolicy& lhs, const ScanByKeyPolicy& rhs) noexcept
   {
     return !(lhs == rhs);
   }
 
 #if _CCCL_HOSTED()
-  friend ::std::ostream& operator<<(::std::ostream& os, const ScanByKeyPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanByKeyPolicy& p)
   {
-    return os
-        << "ScanByKeyPolicy { .threads_per_block = " << p.threads_per_block
-        << ", .items_per_thread = " << p.items_per_thread << ", .load_algorithm = " << p.load_algorithm
-        << ", .load_modifier = " << p.load_modifier << ", .store_algorithm = " << p.store_algorithm
-        << ", .scan_algorithm = " << p.scan_algorithm << ", .lookback_delay = " << p.lookback_delay << " }";
+    return os << "ScanByKeyPolicy { .algorithm = " << p.algorithm << ", .lookback = " << p.lookback << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -102,19 +183,19 @@ enum class key_size
 };
 
 template <class AccumT>
-constexpr primitive_accum is_primitive_accum()
+_CCCL_HOST_API constexpr primitive_accum is_primitive_accum()
 {
   return is_primitive<AccumT>::value ? primitive_accum::yes : primitive_accum::no;
 }
 
 template <class ScanOpT>
-constexpr primitive_op is_primitive_op()
+_CCCL_HOST_API constexpr primitive_op is_primitive_op()
 {
-  return basic_binary_op_t<ScanOpT>::value ? primitive_op::yes : primitive_op::no;
+  return basic_binary_op_v<ScanOpT> ? primitive_op::yes : primitive_op::no;
 }
 
 template <class ValueT>
-constexpr val_size classify_val_size()
+_CCCL_HOST_API constexpr val_size classify_val_size()
 {
   return sizeof(ValueT) == 1 ? val_size::_1
        : sizeof(ValueT) == 2 ? val_size::_2
@@ -126,7 +207,7 @@ constexpr val_size classify_val_size()
 }
 
 template <class KeyT>
-constexpr key_size classify_key_size()
+_CCCL_HOST_API constexpr key_size classify_key_size()
 {
   return sizeof(KeyT) == 1 ? key_size::_1
        : sizeof(KeyT) == 2 ? key_size::_2
@@ -140,9 +221,9 @@ constexpr key_size classify_key_size()
 template <class KeyT,
           class ValueT,
           primitive_op PrimitiveOp,
-          key_size KeySize                     = classify_key_size<KeyT>(),
-          val_size ValueSize                   = classify_val_size<ValueT>(),
-          primitive_accum PrimitiveAccumulator = is_primitive_accum<ValueT>()>
+          key_size KeySize                     = _CUB::detail::scan_by_key::classify_key_size<KeyT>(),
+          val_size ValueSize                   = _CUB::detail::scan_by_key::classify_val_size<ValueT>(),
+          primitive_accum PrimitiveAccumulator = _CUB::detail::scan_by_key::is_primitive_accum<ValueT>()>
 struct sm80_tuning;
 
 template <class KeyT, class ValueT>
@@ -433,9 +514,9 @@ struct sm80_tuning<KeyT, __uint128_t, primitive_op::yes, key_size::_16, val_size
 template <class KeyT,
           class ValueT,
           primitive_op PrimitiveOp,
-          key_size KeySize                     = classify_key_size<KeyT>(),
-          val_size ValueSize                   = classify_val_size<ValueT>(),
-          primitive_accum PrimitiveAccumulator = is_primitive_accum<ValueT>()>
+          key_size KeySize                     = _CUB::detail::scan_by_key::classify_key_size<KeyT>(),
+          val_size ValueSize                   = _CUB::detail::scan_by_key::classify_val_size<ValueT>(),
+          primitive_accum PrimitiveAccumulator = _CUB::detail::scan_by_key::is_primitive_accum<ValueT>()>
 struct sm90_tuning;
 
 template <class KeyT, class ValueT>
@@ -726,9 +807,9 @@ struct sm90_tuning<KeyT, __uint128_t, primitive_op::yes, key_size::_16, val_size
 template <class KeyT,
           class ValueT,
           primitive_op PrimitiveOp,
-          key_size KeySize                     = classify_key_size<KeyT>(),
-          val_size ValueSize                   = classify_val_size<ValueT>(),
-          primitive_accum PrimitiveAccumulator = is_primitive_accum<ValueT>()>
+          key_size KeySize                     = _CUB::detail::scan_by_key::classify_key_size<KeyT>(),
+          val_size ValueSize                   = _CUB::detail::scan_by_key::classify_val_size<ValueT>(),
+          primitive_accum PrimitiveAccumulator = _CUB::detail::scan_by_key::is_primitive_accum<ValueT>()>
 struct sm100_tuning;
 
 // key_size = 8 bits
@@ -935,20 +1016,20 @@ struct policy_hub
   static constexpr int max_input_bytes      = static_cast<int>((::cuda::std::max) (sizeof(key_t), sizeof(AccumT)));
   static constexpr int combined_input_bytes = static_cast<int>(sizeof(key_t) + sizeof(AccumT));
 
-  struct Policy500 : ChainedPolicy<500, Policy500, Policy500>
+  struct Policy500 : detail::chained_policy<500, Policy500, Policy500>
   {
     static constexpr int nominal_4b_items_per_thread = 6;
     static constexpr int items_per_thread =
-      max_input_bytes <= 8 ? 6 : Nominal4BItemsToItemsCombined(nominal_4b_items_per_thread, combined_input_bytes);
+      max_input_bytes <= 8 ? 6 : _CUB::Nominal4BItemsToItemsCombined(nominal_4b_items_per_thread, combined_input_bytes);
 
     using ScanByKeyPolicyT =
-      AgentScanByKeyPolicy<128,
-                           items_per_thread,
-                           BLOCK_LOAD_WARP_TRANSPOSE,
-                           LOAD_CA,
-                           BLOCK_SCAN_WARP_SCANS,
-                           BLOCK_STORE_WARP_TRANSPOSE,
-                           default_reduce_by_key_delay_constructor_t<AccumT, int>>;
+      agent_scan_by_key_policy<128,
+                               items_per_thread,
+                               BLOCK_LOAD_WARP_TRANSPOSE,
+                               LOAD_CA,
+                               BLOCK_SCAN_WARP_SCANS,
+                               BLOCK_STORE_WARP_TRANSPOSE,
+                               default_reduce_by_key_delay_constructor_t<AccumT, int>>;
   };
 
   template <CacheLoadModifier LoadModifier, typename DelayConstructurValueT>
@@ -956,16 +1037,16 @@ struct policy_hub
   {
     static constexpr int nominal_4b_items_per_thread = 9;
     static constexpr int items_per_thread =
-      max_input_bytes <= 8 ? 9 : Nominal4BItemsToItemsCombined(nominal_4b_items_per_thread, combined_input_bytes);
+      max_input_bytes <= 8 ? 9 : _CUB::Nominal4BItemsToItemsCombined(nominal_4b_items_per_thread, combined_input_bytes);
 
     using ScanByKeyPolicyT =
-      AgentScanByKeyPolicy<256,
-                           items_per_thread,
-                           BLOCK_LOAD_WARP_TRANSPOSE,
-                           LoadModifier,
-                           BLOCK_SCAN_WARP_SCANS,
-                           BLOCK_STORE_WARP_TRANSPOSE,
-                           default_reduce_by_key_delay_constructor_t<DelayConstructurValueT, int>>;
+      agent_scan_by_key_policy<256,
+                               items_per_thread,
+                               BLOCK_LOAD_WARP_TRANSPOSE,
+                               LoadModifier,
+                               BLOCK_SCAN_WARP_SCANS,
+                               BLOCK_STORE_WARP_TRANSPOSE,
+                               default_reduce_by_key_delay_constructor_t<DelayConstructurValueT, int>>;
   };
 
   // nvbug5935129: GCC-11.2 cannot directly use DefaultPolicy inside Policy520
@@ -973,27 +1054,29 @@ struct policy_hub
 
   struct Policy520
       : DefaultPolicy520
-      , ChainedPolicy<520, Policy520, Policy500>
+      , detail::chained_policy<520, Policy520, Policy500>
   {};
 
   // Use values from tuning if a specialization exists, otherwise pick the default
   template <typename Tuning>
   static auto select_agent_policy(int)
-    -> AgentScanByKeyPolicy<Tuning::threads,
-                            Tuning::items,
-                            Tuning::load_algorithm,
-                            LOAD_DEFAULT,
-                            BLOCK_SCAN_WARP_SCANS,
-                            Tuning::store_algorithm,
-                            typename Tuning::delay_constructor>;
+    -> agent_scan_by_key_policy<Tuning::threads,
+                                Tuning::items,
+                                Tuning::load_algorithm,
+                                LOAD_DEFAULT,
+                                BLOCK_SCAN_WARP_SCANS,
+                                Tuning::store_algorithm,
+                                typename Tuning::delay_constructor>;
 
   template <typename Tuning>
   // FIXME(bgruber): should we rather use `AccumT` instead of `ValueT` like the other default policies?
   static auto select_agent_policy(long) -> typename DefaultPolicy<LOAD_DEFAULT, ValueT>::ScanByKeyPolicyT;
 
-  struct Policy800 : ChainedPolicy<800, Policy800, Policy520>
+  struct Policy800 : detail::chained_policy<800, Policy800, Policy520>
   {
-    using ScanByKeyPolicyT = decltype(select_agent_policy<sm80_tuning<key_t, ValueT, is_primitive_op<ScanOpT>()>>(0));
+    using ScanByKeyPolicyT =
+      decltype(select_agent_policy<sm80_tuning<key_t, ValueT, _CUB::detail::scan_by_key::is_primitive_op<ScanOpT>()>>(
+        0));
   };
 
   // nvbug5935129: GCC-11.2 cannot directly use DefaultPolicy inside Policy860
@@ -1001,33 +1084,36 @@ struct policy_hub
 
   struct Policy860
       : DefaultPolicy860
-      , ChainedPolicy<860, Policy860, Policy800>
+      , detail::chained_policy<860, Policy860, Policy800>
   {};
 
-  struct Policy900 : ChainedPolicy<900, Policy900, Policy860>
+  struct Policy900 : detail::chained_policy<900, Policy900, Policy860>
   {
-    using ScanByKeyPolicyT = decltype(select_agent_policy<sm90_tuning<key_t, ValueT, is_primitive_op<ScanOpT>()>>(0));
+    using ScanByKeyPolicyT =
+      decltype(select_agent_policy<sm90_tuning<key_t, ValueT, _CUB::detail::scan_by_key::is_primitive_op<ScanOpT>()>>(
+        0));
   };
 
-  struct Policy1000 : ChainedPolicy<1000, Policy1000, Policy900>
+  struct Policy1000 : detail::chained_policy<1000, Policy1000, Policy900>
   {
     // Use values from tuning if a specialization exists, otherwise pick Policy900
     template <typename Tuning>
     static auto select_agent_policy100(int)
-      -> AgentScanByKeyPolicy<Tuning::threads,
-                              Tuning::items,
-                              Tuning::load_algorithm,
-                              Tuning::load_modifier,
-                              BLOCK_SCAN_WARP_SCANS,
-                              Tuning::store_algorithm,
-                              typename Tuning::delay_constructor>;
+      -> agent_scan_by_key_policy<Tuning::threads,
+                                  Tuning::items,
+                                  Tuning::load_algorithm,
+                                  Tuning::load_modifier,
+                                  BLOCK_SCAN_WARP_SCANS,
+                                  Tuning::store_algorithm,
+                                  typename Tuning::delay_constructor>;
 
     template <typename Tuning>
     // FIXME(bgruber): should we rather use `AccumT` instead of `ValueT` like the other default policies?
     static auto select_agent_policy100(long) -> typename Policy900::ScanByKeyPolicyT;
 
     using ScanByKeyPolicyT =
-      decltype(select_agent_policy100<sm100_tuning<key_t, ValueT, is_primitive_op<ScanOpT>()>>(0));
+      decltype(select_agent_policy100<sm100_tuning<key_t, ValueT, _CUB::detail::scan_by_key::is_primitive_op<ScanOpT>()>>(
+        0));
   };
 
   using MaxPolicy = Policy1000;
@@ -1038,13 +1124,14 @@ template <typename ActivePolicyT>
 _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> ScanByKeyPolicy
 {
   using policy_t = typename ActivePolicyT::ScanByKeyPolicyT;
-  return {policy_t::BLOCK_THREADS,
-          policy_t::ITEMS_PER_THREAD,
-          policy_t::LOAD_ALGORITHM,
-          policy_t::LOAD_MODIFIER,
-          policy_t::STORE_ALGORITHM,
-          policy_t::SCAN_ALGORITHM,
-          lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>};
+  return {ScanByKeyAlgorithm::lookback,
+          {policy_t::BLOCK_THREADS,
+           policy_t::ITEMS_PER_THREAD,
+           policy_t::LOAD_ALGORITHM,
+           policy_t::LOAD_MODIFIER,
+           policy_t::STORE_ALGORITHM,
+           policy_t::SCAN_ALGORITHM,
+           lookback_delay_policy_from_type<typename policy_t::detail::delay_constructor_t>}};
 }
 
 // TODO(griwes): remove in CCCL 4.0 when we drop the scan dispatcher after publishing the tuning API
@@ -1053,7 +1140,7 @@ struct policy_selector_from_hub
 {
   [[nodiscard]] _CCCL_DEVICE_API constexpr auto operator()(::cuda::compute_capability /*cc*/) const -> ScanByKeyPolicy
   {
-    return convert_policy<typename PolicyHub::MaxPolicy::ActivePolicy>();
+    return _CUB::detail::scan_by_key::convert_policy<typename PolicyHub::MaxPolicy::ActivePolicy>();
   }
 };
 
@@ -1076,7 +1163,9 @@ struct policy_selector
   type_t accum_type;
   op_kind_t operation_t;
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanByKeyPolicy
+private:
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
+    -> ScanByKeyLookbackPolicy
   {
     const bool value_is_primitive_or_trivially_copyable = value_is_primitive || value_is_trivially_copyable;
     const bool accum_is_primitive_or_trivially_copyable = accum_is_primitive || accum_is_trivially_copyable;
@@ -1088,21 +1177,95 @@ struct policy_selector
     auto default_policy =
       [&](CacheLoadModifier load_modifier,
           int delay_ctor_key_size,
-          bool delay_ctor_key_is_primitive_or_trivially_copyable) -> ScanByKeyPolicy {
+          bool delay_ctor_key_is_primitive_or_trivially_copyable) -> ScanByKeyLookbackPolicy {
       const auto items_per_thread =
         max_input_bytes <= 8
           ? 9
-          : Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 9, combined_input_bytes);
+          : _CUB::Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 9, combined_input_bytes);
       return {256,
               items_per_thread,
               BLOCK_LOAD_WARP_TRANSPOSE,
               load_modifier,
               BLOCK_STORE_WARP_TRANSPOSE,
               BLOCK_SCAN_WARP_SCANS,
-              default_reduce_by_key_delay_constructor_policy(
+              _CUB::detail::default_reduce_by_key_delay_constructor_policy(
                 delay_ctor_key_size, sizeof(int), delay_ctor_key_is_primitive_or_trivially_copyable, true)};
     };
 
+    if (cc >= ::cuda::compute_capability{10, 7} && cc < ::cuda::compute_capability{11, 0})
+    {
+      // tunings from cub/benchmarks/bench/scan/exclusive/by_key.cu. int32 and int64 keys were tuned with value sizes
+      // 1/2/4/8/16 each; the combinations without an entry below (key size 4 with value sizes 1/16, key size 8 with
+      // value sizes 2/4/16) showed no improvement during verification benchmarks. Keys of size 1, 2, and 16 bytes
+      // were not tuned. Untuned shapes fall through to the sm100 tunings below.
+      if (primitive_op && primitive_value)
+      {
+        switch (key_size)
+        {
+          case 4:
+            switch (value_size)
+            {
+              case 2:
+                // ipt_20.tpb_224.ns_460.dcid_0.l2w_1195.trp_1.ld_0  1.307715  1.206044  1.337792  1.636066
+                return {224,
+                        20,
+                        BLOCK_LOAD_WARP_TRANSPOSE,
+                        LOAD_DEFAULT,
+                        BLOCK_STORE_WARP_TRANSPOSE,
+                        BLOCK_SCAN_WARP_SCANS,
+                        lookback_delay_policy_from_type<no_delay_constructor_t<1195>>};
+              case 4:
+                // ipt_20.tpb_288.ns_552.dcid_7.l2w_595.trp_1.ld_1  1.229061  1.108666  1.244334  1.371951
+                return {288,
+                        20,
+                        BLOCK_LOAD_WARP_TRANSPOSE,
+                        LOAD_CA,
+                        BLOCK_STORE_WARP_TRANSPOSE,
+                        BLOCK_SCAN_WARP_SCANS,
+                        lookback_delay_policy_from_type<exponential_backon_constructor_t<552, 595>>};
+              case 8:
+                // ipt_19.tpb_128.ns_104.dcid_1.l2w_985.trp_1.ld_1  1.228535  1.098424  1.255085  1.476489
+                return {128,
+                        19,
+                        BLOCK_LOAD_WARP_TRANSPOSE,
+                        LOAD_CA,
+                        BLOCK_STORE_WARP_TRANSPOSE,
+                        BLOCK_SCAN_WARP_SCANS,
+                        lookback_delay_policy_from_type<fixed_delay_constructor_t<104, 985>>};
+              default:
+                break;
+            }
+            break;
+          case 8:
+            switch (value_size)
+            {
+              case 1:
+                // ipt_13.tpb_320.ns_16.dcid_2.l2w_520.trp_1.ld_0  1.137893  1.009494  1.124837  1.226726
+                return {320,
+                        13,
+                        BLOCK_LOAD_WARP_TRANSPOSE,
+                        LOAD_DEFAULT,
+                        BLOCK_STORE_WARP_TRANSPOSE,
+                        BLOCK_SCAN_WARP_SCANS,
+                        lookback_delay_policy_from_type<exponential_backoff_constructor_t<16, 520>>};
+              case 8:
+                // ipt_17.tpb_160.ns_92.dcid_5.l2w_515.trp_1.ld_1  1.133580  1.023188  1.150020  1.300613
+                return {160,
+                        17,
+                        BLOCK_LOAD_WARP_TRANSPOSE,
+                        LOAD_CA,
+                        BLOCK_STORE_WARP_TRANSPOSE,
+                        BLOCK_SCAN_WARP_SCANS,
+                        lookback_delay_policy_from_type<exponential_backon_jitter_window_constructor_t<92, 515>>};
+              default:
+                break;
+            }
+            break;
+          default:
+            break;
+        }
+      }
+    }
     if (cc >= ::cuda::compute_capability{10, 0})
     {
       if (primitive_op && primitive_value)
@@ -1906,15 +2069,21 @@ struct policy_selector
     const auto items_per_thread =
       max_input_bytes <= 8
         ? 6
-        : Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 6, combined_input_bytes);
+        : _CUB::Nominal4BItemsToItemsCombined(/* nominal_4b_items_per_thread */ 6, combined_input_bytes);
     return {128,
             items_per_thread,
             BLOCK_LOAD_WARP_TRANSPOSE,
             LOAD_CA,
             BLOCK_STORE_WARP_TRANSPOSE,
             BLOCK_SCAN_WARP_SCANS,
-            default_reduce_by_key_delay_constructor_policy(
+            _CUB::detail::default_reduce_by_key_delay_constructor_policy(
               accum_size, sizeof(int), accum_is_primitive_or_trivially_copyable, true)};
+  }
+
+public:
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanByKeyPolicy
+  {
+    return ScanByKeyPolicy{ScanByKeyAlgorithm::lookback, get_lookback_policy(cc)};
   }
 };
 

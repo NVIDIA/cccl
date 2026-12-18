@@ -7,15 +7,18 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: asm statement is unsupported in tile code
-
 // UNSUPPORTED: nvrtc, pre-sm-60
 // UNSUPPORTED: windows && pre-sm-70
+
+// UNSUPPORTED: force-tile
+// error: asm statement unsupported in tile mode
 
 #include <cuda/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
+#include "../helpers.h"
 #include "common.h"
 
 void kernel_invoker()

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,13 +23,17 @@
 
 #if _CCCL_HAS_CTK()
 
+#  include <cuda/__container/allocation_info.h>
+#  include <cuda/__memory/is_aligned.h>
 #  include <cuda/__memory_resource/allocation_alignment.h>
 #  include <cuda/__memory_resource/any_resource.h>
 #  include <cuda/__memory_resource/properties.h>
 #  include <cuda/__stream/stream_ref.h>
+#  include <cuda/std/__exception/throw_error.h>
 #  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__memory/align.h>
 #  include <cuda/std/__new/launder.h>
+#  include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #  include <cuda/std/__type_traits/type_set.h>
 #  include <cuda/std/__utility/exchange.h>
 #  include <cuda/std/__utility/move.h>
@@ -76,12 +80,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 template <class _Tp, class... _Properties>
 class __uninitialized_async_buffer
 {
-private:
   static_assert(::cuda::mr::__contains_execution_space_property<_Properties...>,
                 "The properties of cuda::__uninitialized_async_buffer must contain at least one execution space "
                 "property!");
 
-  using __async_resource = ::cuda::mr::any_resource<_Properties...>;
+  using __async_resource _CCCL_NODEBUG = ::cuda::mr::any_resource<_Properties...>;
 
   __async_resource __mr_;
   ::cuda::stream_ref __stream_ = {::cudaStream_t{}};
@@ -103,7 +106,7 @@ private:
   //! @brief Determines the allocation size given the alignment and size of `T`
   [[nodiscard]] _CCCL_HOST_API size_t __get_allocation_size(const size_t __count) const noexcept
   {
-    return (__count * sizeof(_Tp) + (__alignment_ - 1)) & ~(__alignment_ - 1);
+    return ((__count * sizeof(_Tp)) + (__alignment_ - 1)) & ~(__alignment_ - 1);
   }
 
   //! @brief Determines the properly aligned start of the buffer given the
@@ -147,31 +150,32 @@ private:
   {
     __async_resource* __resource_;
 
-    void* allocate_sync(std::size_t __size, std::size_t __alignment)
+    _CCCL_HOST_API void* allocate_sync(std::size_t __size, std::size_t __alignment)
     {
       return __resource_->allocate_sync(__size, __alignment);
     }
 
-    void deallocate_sync(void* __ptr, std::size_t __size, std::size_t __alignment) noexcept
+    _CCCL_HOST_API void deallocate_sync(void* __ptr, std::size_t __size, std::size_t __alignment) noexcept
     {
       __resource_->deallocate_sync(__ptr, __size, __alignment);
     }
 
-    void* allocate(::cuda::stream_ref __stream, std::size_t __size, std::size_t __alignment)
+    _CCCL_HOST_API void* allocate(::cuda::stream_ref __stream, std::size_t __size, std::size_t __alignment)
     {
       return __resource_->allocate(__stream, __size, __alignment);
     }
 
-    void deallocate(::cuda::stream_ref __stream, void* __ptr, std::size_t __size, std::size_t __alignment) noexcept
+    _CCCL_HOST_API void
+    deallocate(::cuda::stream_ref __stream, void* __ptr, std::size_t __size, std::size_t __alignment) noexcept
     {
       __resource_->deallocate(__stream, __ptr, __size, __alignment);
     }
 
-    friend bool operator==(const __fake_resource_ref& __lhs, const __fake_resource_ref& __rhs) noexcept
+    _CCCL_HOST_API friend bool operator==(const __fake_resource_ref& __lhs, const __fake_resource_ref& __rhs) noexcept
     {
       return *__lhs.__resource_ == *__rhs.__resource_;
     }
-    friend bool operator!=(const __fake_resource_ref& __lhs, const __fake_resource_ref& __rhs) noexcept
+    _CCCL_HOST_API friend bool operator!=(const __fake_resource_ref& __lhs, const __fake_resource_ref& __rhs) noexcept
     {
       return *__lhs.__resource_ != *__rhs.__resource_;
     }
@@ -207,16 +211,32 @@ public:
     const size_t __alignment = alignof(_Tp))
       : __mr_(::cuda::std::move(__mr))
       , __stream_(__stream)
-      , __count_(__count)
+      , __count_(__validate_element_count(__count, __alignment))
       , __alignment_(__validate_alignment_param(__alignment))
       , __buf_(__count_ == 0 ? nullptr : __mr_.allocate(__stream_, __get_allocation_size(__count_), __alignment_))
   {}
 
 private:
-  static size_t __validate_alignment_param(size_t __a)
+  _CCCL_HOST_API static size_t __validate_alignment_param(size_t __a)
   {
     ::cuda::__validate_allocation_alignment(__a, alignof(_Tp));
     return __a;
+  }
+
+  _CCCL_HOST_API static size_t __validate_element_count(const size_t __count, const size_t __alignment)
+  {
+    constexpr size_t __max_element_count = static_cast<size_t>(-1) / sizeof(_Tp);
+    if (__count > __max_element_count)
+    {
+      _CCCL_THROW_STD(invalid_argument, "cuda::__uninitialized_async_buffer: Input size overflow");
+    }
+
+    const size_t __count_elements = __count * sizeof(_Tp);
+    if (__count_elements > __max_element_count - (__alignment - 1))
+    {
+      _CCCL_THROW_STD(invalid_argument, "cuda::__uninitialized_async_buffer: Input size overflow");
+    }
+    return __count;
   }
 
 public:
@@ -277,7 +297,7 @@ public:
   //! @warning destroy does not destroy any objects that may or may not reside
   //! within the buffer. It is the user's responsibility to ensure that all
   //! objects within the buffer have been properly destroyed.
-  _CCCL_HOST_API void destroy(::cuda::stream_ref __stream)
+  _CCCL_HOST_API void destroy(::cuda::stream_ref __stream) noexcept
   {
     if (__buf_)
     {
@@ -297,10 +317,17 @@ public:
   //! @warning destroy does not destroy any objects that may or may not reside
   //! within the buffer. It is the user's responsibility to ensure that all
   //! objects within the buffer have been properly destroyed.
-  _CCCL_HOST_API void destroy()
+  _CCCL_HOST_API void destroy() noexcept
   {
     destroy(__stream_);
   }
+
+#  ifndef _CCCL_DOXYGEN_INVOKED
+  _CCCL_HOST_API constexpr void __set_size(const size_t __count)
+  {
+    __count_ = __validate_element_count(__count, __alignment_);
+  }
+#  endif // _CCCL_DOXYGEN_INVOKED
 
   //! @brief Destroys an \c __uninitialized_async_buffer and deallocates the
   //! buffer in stream order on the stream that was used to create the buffer.
@@ -413,22 +440,88 @@ public:
   _CCCL_REQUIRES((!property_with_value<_Property>) _CCCL_AND ::cuda::std::__is_included_in_v<_Property, _Properties...>)
   _CCCL_HOST_API friend constexpr void get_property(const __uninitialized_async_buffer&, _Property) noexcept {}
 
+#  ifndef _CCCL_DOXYGEN_INVOKED
   //! @brief Internal method to grow the allocation to a new size \p __count.
+  //! @param __stream The stream to allocate the new allocation on.
   //! @param __count The new size of the allocation.
   //! @return An \c __uninitialized_async_buffer that holds the previous
   //! allocation
   //! @warning This buffer must outlive the returned buffer
-  _CCCL_HOST_API __uninitialized_async_buffer __replace_allocation(const size_t __count)
+  _CCCL_HOST_API __uninitialized_async_buffer __replace_allocation(::cuda::stream_ref __stream, const size_t __count)
   {
     // Create a new buffer with a reference to the stored memory resource and
     // swap allocation information
     __uninitialized_async_buffer __ret{
-      __fake_resource_ref{::cuda::std::addressof(__mr_)}, __stream_, __count, __alignment_};
+      __fake_resource_ref{::cuda::std::addressof(__mr_)}, __stream, __count, __alignment_};
     ::cuda::std::swap(__count_, __ret.__count_);
     ::cuda::std::swap(__alignment_, __ret.__alignment_);
     ::cuda::std::swap(__buf_, __ret.__buf_);
+    __ret.__stream_ = ::cuda::std::exchange(__stream_, __stream);
     return __ret;
   }
+
+  //! @overload
+  _CCCL_HOST_API __uninitialized_async_buffer __replace_allocation(const size_t __count)
+  {
+    return __replace_allocation(__stream_, __count);
+  }
+
+  [[nodiscard]] _CCCL_HOST_API static __uninitialized_async_buffer
+  __adopt_allocation(::cuda::__allocation_info<_Tp, _Properties...>&& __info)
+  {
+    __uninitialized_async_buffer __ret{
+      ::cuda::std::move(__info.mr), __info.stream, /* __count_ = */ 0, __info.alignment};
+    __validate_element_count(__info.capacity, __info.alignment);
+    if (__info.ptr == nullptr)
+    {
+      if (__info.capacity != 0)
+      {
+        _CCCL_THROW_STD(invalid_argument, "cuda::__uninitialized_async_buffer: Null buffer with nonzero count");
+      }
+    }
+    else if (!::cuda::is_aligned(__info.ptr, __info.alignment))
+    {
+      _CCCL_THROW_STD(invalid_argument, "cuda::__uninitialized_async_buffer: Invalid alignment");
+    }
+    __ret.__count_ = __info.capacity;
+    __ret.__buf_   = __info.ptr;
+    return __ret;
+  }
+
+  [[nodiscard]] _CCCL_HOST_API ::cuda::__allocation_info<_Tp, _Properties...> __release_allocation() && noexcept
+  {
+    using __info_t = ::cuda::__allocation_info<_Tp, _Properties...>;
+    static_assert(::cuda::std::is_nothrow_move_constructible_v<__info_t>);
+
+    __info_t __ret{__stream_, ::cuda::std::move(__mr_), __get_data(), __count_, __count_, __alignment_};
+
+    __stream_    = ::cuda::stream_ref{::cuda::invalid_stream};
+    __count_     = 0;
+    __alignment_ = alignof(_Tp);
+    __buf_       = nullptr;
+    return __ret;
+  }
+
+  _CCCL_HOST_API void
+  __replace_allocation_discard(::cuda::stream_ref __stream, const size_t __count, const size_t __old_capacity)
+  {
+    __validate_element_count(__count, __alignment_);
+
+    if (__buf_)
+    {
+      __mr_.deallocate(__stream_, __buf_, __get_allocation_size(__old_capacity), __alignment_);
+      __buf_   = nullptr;
+      __count_ = 0;
+    }
+
+    __stream_ = __stream;
+    if (__count != 0)
+    {
+      __buf_ = __mr_.allocate(__stream_, __get_allocation_size(__count), __alignment_);
+    }
+    __count_ = __count;
+  }
+#  endif // _CCCL_DOXYGEN_INVOKED
 };
 
 template <class _Tp>

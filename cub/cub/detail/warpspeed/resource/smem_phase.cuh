@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,6 +14,7 @@
 
 #include <cub/detail/warpspeed/resource/smem_ref.cuh>
 #include <cub/detail/warpspeed/resource/smem_resource_raw.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/cstdint>
 
@@ -21,7 +22,7 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::warpspeed
 {
-template <typename _Tp>
+template <typename Tp>
 struct SmemPhase
 {
   SmemResourceRaw& mSmemResourceRaw;
@@ -32,12 +33,12 @@ struct SmemPhase
       , mCurPhase(phase)
   {}
 
-  [[nodiscard]] _CCCL_DEVICE_API SmemRef<_Tp> acquireRef()
+  [[nodiscard]] _CCCL_DEVICE_API SmemRef<Tp> acquireRef()
   {
     // Wait on barrier
     mSmemResourceRaw.acquire(mCurPhase);
     // Return ref
-    return SmemRef<_Tp>(mSmemResourceRaw, mCurPhase);
+    return SmemRef<Tp>(mSmemResourceRaw, mCurPhase);
   }
 };
 } // namespace detail::warpspeed

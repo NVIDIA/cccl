@@ -7,6 +7,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: windows
+
 // ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
 
@@ -15,6 +17,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/numbers>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 TEST_NV_DIAG_SUPPRESS(1046) // Suppress "floating-point value cannot be represented exactly"

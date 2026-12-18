@@ -1,8 +1,5 @@
 .. _cccl-runtime-buffer:
 
-.. |cuda_make_buffer| replace:: ``cuda::make_buffer``
-.. _cuda_make_buffer: ../api/namespacecuda_1a8d909070d4cf758e776659b91e473a6f.html
-
 Buffer
 ======
 
@@ -90,7 +87,52 @@ Buffers can be constructed in several ways, depending on how you want to initial
 - From initializer list: ``buffer(stream, resource, {val1, val2, ...})``
 - From range: ``buffer(stream, resource, range)``
 
-In each case the memory is allocated and initialized in stream order on the provided stream.
+Memory allocation and destination writes occur in stream order on the provided stream.
+For rvalue initializer lists, including braced lists, all source accesses complete before the constructor or
+factory returns. CUDA 13 uses batched memcpy with source access during the API call on supported streams;
+CUDA 12 and legacy default streams synchronize after copying a non-empty list. Named lvalue initializer lists
+are copied in stream order and must remain valid until the copy completes. These rules also apply to ``make_buffer``, ``make_device_buffer``,
+``make_pinned_buffer``, and ``make_managed_buffer``. Explicitly typed initializer lists must have the same
+element type as the buffer.
+
+.. warning::
+
+   Construction from host iterators or host ranges is stream-ordered: the copy from the source is enqueued on the
+   provided stream. The source memory must remain valid until that copy completes on the stream, not just until the
+   constructor returns. This follows the same ordering rules as other asynchronous work submitted to a
+   `CUDA stream <https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html#cuda-streams>`__.
+
+   Avoid returning a buffer constructed from a temporary host source:
+
+   .. code:: cpp
+
+      cuda::device_buffer<int> make_buffer_from_values(
+        std::vector<int> values,
+        cuda::stream_ref stream,
+        cuda::mr::resource_ref<cuda::mr::device_accessible> mr)
+      {
+        return cuda::device_buffer<int>{stream, mr, values.begin(), values.end()};
+        // BUG: values is destroyed when the function returns, but the H2D copy may still be in flight.
+      }
+
+   If the host source must be destroyed before the caller can synchronize later, synchronize the stream first:
+
+   .. code:: cpp
+
+      cuda::device_buffer<int> make_buffer_from_values(
+        std::vector<int> values,
+        cuda::stream_ref stream,
+        cuda::mr::resource_ref<cuda::mr::device_accessible> mr)
+      {
+        auto ret = cuda::device_buffer<int>{stream, mr, values.begin(), values.end()};
+        stream.sync(); // Ensure the H2D copy completes before values is destroyed.
+        return ret;
+      }
+
+   Some ``cudaMemcpyAsync`` paths historically synchronized implicitly when copying from pageable host memory, which
+   could mask this bug. Do not rely on that behavior; newer platforms and asynchronous copy implementations may
+   perform a truly asynchronous copy. Rvalue initializer lists passed directly to the initializer-list overloads
+   are safe; passing their iterators or a view of their backing storage still requires managing the source lifetime.
 
 Example:
 
@@ -117,8 +159,11 @@ Example:
      std::vector<int> vec{1, 2, 3, 4, 5};
      cuda::device_buffer<int> buf4{stream, mr, vec.begin(), vec.end()};
 
-     // From initializer list
-     cuda::device_buffer<int> buf5{stream, mr, {1, 2, 3, 4, 5}};
+     // From range
+     cuda::device_buffer<int> buf5{stream, mr, vec};
+
+     // Keep local host sources alive until stream-ordered copies complete.
+     stream.sync();
    }
 
 Stored Stream Management and Deallocation
@@ -159,11 +204,11 @@ Example:
     // Alternative would be to call buf.destroy(stream2)
    }
 
-|cuda_make_buffer|_
+:ref:`cuda::make_buffer <libcudacxx-api-function-cuda-ns-make_buffer>`
 ------------------------------------------------------------------------------------------------
 .. _cccl-runtime-buffer-make-buffer:
 
-|cuda_make_buffer|_ is a factory function that
+:ref:`cuda::make_buffer <libcudacxx-api-function-cuda-ns-make_buffer>` is a factory function that
 creates buffers with automatic property deduction from the memory resource. It supports the same construction patterns
 as the buffer constructors, in addition to an overload that sets all elements of the buffer to the same value.
 
@@ -206,10 +251,13 @@ Example:
    #include <cuda/memory_resource>
    #include <cuda/std/cstddef>
    #include <algorithm>
+   #include <vector>
 
    void iterate_buffer(cuda::stream_ref stream) {
      auto mr = cuda::pinned_default_memory_pool();
-     cuda::host_buffer<int> buf{stream, mr, {1, 2, 3, 4, 5}};
+     std::vector<int> vec{1, 2, 3, 4, 5};
+     cuda::host_buffer<int> buf{stream, mr, vec};
+     stream.sync();
 
      // Unsynchronized element access by index
      for (cuda::std::size_t i = 0; i < buf.size(); ++i) {
@@ -228,3 +276,42 @@ Memory Resource Access
 Buffers provide access to their underlying memory resource:
 
 - ``memory_resource()`` - Get a const reference to the memory resource
+
+Reinterpreting Allocations
+--------------------------
+.. _cccl-runtime-buffer-ownership:
+
+Buffers can transfer ownership of their allocation without copying. All of these functions can only be called on an
+rvalue buffer, and leave it in a state where it can only be assigned to or destroyed:
+
+- ``std::move(buf).as_bytes<Byte>()`` - Convert any buffer into a buffer of ``size() * sizeof(T)`` bytes, where
+  ``Byte`` is one of ``std::byte``, ``cuda::std::byte``, ``char``, or ``unsigned char``
+- ``std::move(buf).as_type<U>()`` - Convert a buffer of bytes into a buffer of ``size() / sizeof(U)`` elements of type
+  ``U``. Throws ``std::invalid_argument`` and leaves the buffer unchanged if ``size()`` is not a multiple of
+  ``sizeof(U)`` or ``alignment()`` is less than ``alignof(U)``
+
+The converted buffer keeps the data pointer, memory resource, stream, and alignment of the original buffer, and
+deallocates the same number of bytes. Interpreting the bytes as ``U`` is subject to the usual C++ object lifetime rules.
+
+Example:
+
+.. code:: cpp
+
+   #include <cuda/buffer>
+   #include <cuda/devices>
+   #include <cuda/memory_resource>
+   #include <cuda/std/utility>
+   #include <cuda/stream>
+
+   #include <cstddef>
+
+   void type_erase() {
+     cuda::stream stream{cuda::devices[0]};
+     auto mr = cuda::device_default_memory_pool(cuda::devices[0]);
+
+     cuda::device_buffer<int> ints{stream, mr, 1024, cuda::no_init};
+
+     // Zero-copy conversion to untyped storage and back
+     cuda::device_buffer<std::byte> bytes = cuda::std::move(ints).as_bytes<std::byte>();
+     cuda::device_buffer<int> typed       = cuda::std::move(bytes).as_type<int>();
+   }

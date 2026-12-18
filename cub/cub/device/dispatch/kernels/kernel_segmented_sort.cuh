@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,14 +13,21 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/agent/agent_radix_sort_downsweep.cuh>
 #include <cub/agent/agent_segmented_radix_sort.cuh>
 #include <cub/agent/agent_sub_warp_merge_sort.cuh>
 #include <cub/detail/device_double_buffer.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
 #include <cub/util_arch.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
+
+#include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
 namespace detail::segmented_sort
@@ -38,17 +45,18 @@ struct LargeSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE
+#if !_CCCL_CUDA_COMPILER(NVRTC)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   LargeSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {
+    // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
     const OffsetT segment_size =
       d_offset_end[base_segment_offset + segment_id] - d_offset_begin[base_segment_offset + segment_id];
     return segment_size > value;
@@ -63,17 +71,18 @@ struct SmallSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE
+#if !_CCCL_CUDA_COMPILER(NVRTC)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   SmallSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {
+    // NOLINTNEXTLINE(bugprone-misplaced-widening-cast)
     const OffsetT segment_size =
       d_offset_end[base_segment_offset + segment_id] - d_offset_begin[base_segment_offset + segment_id];
     return segment_size < value;
@@ -130,7 +139,7 @@ template <SortOrder Order,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_sort_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(current_policy<PolicySelector>().large_segment.threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().large_segment.threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void DeviceSegmentedSortFallbackKernel(
     const KeyT* d_keys_in_orig,
     KeyT* d_keys_out_orig,
@@ -138,29 +147,34 @@ __launch_bounds__(current_policy<PolicySelector>().large_segment.threads_per_blo
     const ValueT* d_values_in_orig,
     ValueT* d_values_out_orig,
     device_double_buffer<ValueT> d_values_double_buffer,
-    _CCCL_GRID_CONSTANT const BeginOffsetIteratorT d_begin_offsets,
-    _CCCL_GRID_CONSTANT const EndOffsetIteratorT d_end_offsets)
+    const BeginOffsetIteratorT d_begin_offsets,
+    const EndOffsetIteratorT d_end_offsets)
 {
-  static constexpr segmented_sort_policy active_policy = current_policy<PolicySelector>();
-  static constexpr auto large_policy                   = active_policy.large_segment;
-  using LargeSegmentPolicyT                            = AgentRadixSortDownsweepPolicy<
-                               0,
-                               0,
-                               void,
-                               large_policy.load_algorithm,
-                               large_policy.load_modifier,
-                               large_policy.rank_algorithm,
-                               large_policy.scan_algorithm,
-                               large_policy.radix_bits,
-                               NoScaling<large_policy.threads_per_block, large_policy.items_per_thread>>;
+  static constexpr SegmentedSortPolicy active_policy = _CUB::detail::current_policy<PolicySelector>();
+  static constexpr auto large_policy                 = active_policy.large_segment;
+  using LargeSegmentPolicyT                          = detail::agent_radix_sort_downsweep_policy<
+    0,
+    0,
+    void,
+    large_policy.load_algorithm,
+    large_policy.load_modifier,
+    large_policy.rank_algorithm,
+    large_policy.scan_algorithm,
+    large_policy.radix_bits,
+    NoScaling<large_policy.threads_per_block, large_policy.items_per_thread>>;
   static constexpr auto medium_policy = active_policy.medium_segment;
-  using MediumPolicyT =
-    AgentSubWarpMergeSortPolicy<medium_policy.threads_per_block,
-                                medium_policy.warp_threads,
-                                medium_policy.items_per_thread,
-                                medium_policy.load_algorithm,
-                                medium_policy.load_modifier,
-                                medium_policy.store_algorithm>;
+  using MediumPolicyT                 = agent_sub_warp_merge_sort_policy<
+    medium_policy.threads_per_block,
+    medium_policy.threads_per_warp,
+    medium_policy.items_per_thread,
+    medium_policy.load_algorithm,
+    medium_policy.load_modifier,
+    medium_policy.store_algorithm>;
+
+  // Medium-sized segments are sorted by the first medium_segment.threads_per_warp threads of the block
+  static_assert(large_policy.threads_per_block >= medium_policy.threads_per_warp,
+                "SegmentedSortPolicy: large_segment.threads_per_block must be at least "
+                "medium_segment.threads_per_warp");
 
   const auto segment_id = static_cast<local_segment_index_t>(blockIdx.x);
   OffsetT segment_begin = d_begin_offsets[segment_id];
@@ -327,42 +341,42 @@ template <SortOrder Order,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_sort_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(current_policy<PolicySelector>().small_segment.threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().small_segment.threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void DeviceSegmentedSortKernelSmall(
-    _CCCL_GRID_CONSTANT const local_segment_index_t small_segments,
-    _CCCL_GRID_CONSTANT const local_segment_index_t medium_segments,
-    _CCCL_GRID_CONSTANT const local_segment_index_t medium_blocks,
-    _CCCL_GRID_CONSTANT const local_segment_index_t* const d_small_segments_indices,
-    _CCCL_GRID_CONSTANT const local_segment_index_t* const d_medium_segments_indices,
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_out,
-    _CCCL_GRID_CONSTANT const ValueT* const d_values_in,
-    _CCCL_GRID_CONSTANT ValueT* const d_values_out,
-    _CCCL_GRID_CONSTANT const BeginOffsetIteratorT d_begin_offsets,
-    _CCCL_GRID_CONSTANT const EndOffsetIteratorT d_end_offsets)
+    const local_segment_index_t small_segments,
+    const local_segment_index_t medium_segments,
+    const local_segment_index_t medium_blocks,
+    const local_segment_index_t* const d_small_segments_indices,
+    const local_segment_index_t* const d_medium_segments_indices,
+    const KeyT* const d_keys_in,
+    KeyT* const d_keys_out,
+    const ValueT* const d_values_in,
+    ValueT* const d_values_out,
+    const BeginOffsetIteratorT d_begin_offsets,
+    const EndOffsetIteratorT d_end_offsets)
 {
   using local_segment_index_t = local_segment_index_t;
 
   const local_segment_index_t tid = threadIdx.x;
   const local_segment_index_t bid = blockIdx.x;
 
-  static constexpr segmented_sort_policy active_policy = current_policy<PolicySelector>();
-  static constexpr auto small_policy                   = active_policy.small_segment;
-  using SmallPolicyT =
-    AgentSubWarpMergeSortPolicy<small_policy.threads_per_block,
-                                small_policy.warp_threads,
-                                small_policy.items_per_thread,
-                                small_policy.load_algorithm,
-                                small_policy.load_modifier,
-                                small_policy.store_algorithm>;
+  static constexpr SegmentedSortPolicy active_policy = _CUB::detail::current_policy<PolicySelector>();
+  static constexpr auto small_policy                 = active_policy.small_segment;
+  using SmallPolicyT                                 = agent_sub_warp_merge_sort_policy<
+    small_policy.threads_per_block,
+    small_policy.threads_per_warp,
+    small_policy.items_per_thread,
+    small_policy.load_algorithm,
+    small_policy.load_modifier,
+    small_policy.store_algorithm>;
   static constexpr auto medium_policy = active_policy.medium_segment;
-  using MediumPolicyT =
-    AgentSubWarpMergeSortPolicy<medium_policy.threads_per_block,
-                                medium_policy.warp_threads,
-                                medium_policy.items_per_thread,
-                                medium_policy.load_algorithm,
-                                medium_policy.load_modifier,
-                                medium_policy.store_algorithm>;
+  using MediumPolicyT                 = agent_sub_warp_merge_sort_policy<
+    medium_policy.threads_per_block,
+    medium_policy.threads_per_warp,
+    medium_policy.items_per_thread,
+    medium_policy.load_algorithm,
+    medium_policy.load_modifier,
+    medium_policy.store_algorithm>;
 
   constexpr auto threads_per_medium_segment = static_cast<local_segment_index_t>(MediumPolicyT::WARP_THREADS);
   constexpr auto threads_per_small_segment  = static_cast<local_segment_index_t>(SmallPolicyT::WARP_THREADS);
@@ -377,6 +391,19 @@ __launch_bounds__(current_policy<PolicySelector>().small_segment.threads_per_blo
 
   constexpr auto segments_per_small_block = static_cast<local_segment_index_t>(SmallPolicyT::SEGMENTS_PER_BLOCK);
 
+  // Medium and small segments are sorted by the same kernel launch, which uses small_segment.threads_per_block, and
+  // each block is split into sub-warps of threads_per_warp threads, each sorting one segment
+  static_assert(medium_policy.threads_per_block == small_policy.threads_per_block,
+                "SegmentedSortPolicy: medium_segment.threads_per_block must equal small_segment.threads_per_block");
+  static_assert(medium_policy.threads_per_block >= medium_policy.threads_per_warp
+                  && medium_policy.threads_per_block % medium_policy.threads_per_warp == 0,
+                "SegmentedSortPolicy: medium_segment.threads_per_block must be a positive multiple of "
+                "medium_segment.threads_per_warp");
+  static_assert(small_policy.threads_per_block >= small_policy.threads_per_warp
+                  && small_policy.threads_per_block % small_policy.threads_per_warp == 0,
+                "SegmentedSortPolicy: small_segment.threads_per_block must be a positive multiple of "
+                "small_segment.threads_per_warp");
+
   __shared__ union
   {
     typename MediumAgentWarpMergeSortT::TempStorage medium_storage[segments_per_medium_block];
@@ -387,7 +414,7 @@ __launch_bounds__(current_policy<PolicySelector>().small_segment.threads_per_blo
   if (bid < medium_blocks)
   {
     const local_segment_index_t sid_within_block  = tid / threads_per_medium_segment;
-    const local_segment_index_t medium_segment_id = bid * segments_per_medium_block + sid_within_block;
+    const local_segment_index_t medium_segment_id = (bid * segments_per_medium_block) + sid_within_block;
 
     if (medium_segment_id < medium_segments)
     {
@@ -408,7 +435,8 @@ __launch_bounds__(current_policy<PolicySelector>().small_segment.threads_per_blo
   else
   {
     const local_segment_index_t sid_within_block = tid / threads_per_small_segment;
-    const local_segment_index_t small_segment_id = (bid - medium_blocks) * segments_per_small_block + sid_within_block;
+    const local_segment_index_t small_segment_id =
+      ((bid - medium_blocks) * segments_per_small_block) + sid_within_block;
 
     if (small_segment_id < small_segments)
     {
@@ -465,29 +493,30 @@ template <SortOrder Order,
 #if _CCCL_HAS_CONCEPTS()
   requires segmented_sort_policy_selector<PolicySelector>
 #endif // _CCCL_HAS_CONCEPTS()
-__launch_bounds__(current_policy<PolicySelector>().large_segment.threads_per_block)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().large_segment.threads_per_block)
   _CCCL_KERNEL_ATTRIBUTES void DeviceSegmentedSortKernelLarge(
-    _CCCL_GRID_CONSTANT const local_segment_index_t* const d_segments_indices,
+    const local_segment_index_t* const d_segments_indices,
     const KeyT* d_keys_in_orig,
     KeyT* d_keys_out_orig,
     device_double_buffer<KeyT> d_keys_double_buffer,
     const ValueT* d_values_in_orig,
     ValueT* d_values_out_orig,
     device_double_buffer<ValueT> d_values_double_buffer,
-    const _CCCL_GRID_CONSTANT BeginOffsetIteratorT d_begin_offsets,
-    const _CCCL_GRID_CONSTANT EndOffsetIteratorT d_end_offsets)
+    const BeginOffsetIteratorT d_begin_offsets,
+    const EndOffsetIteratorT d_end_offsets)
 {
-  static constexpr segmented_radix_sort_policy large_policy = current_policy<PolicySelector>().large_segment;
-  using LargeSegmentPolicyT                                 = AgentRadixSortDownsweepPolicy<
-                                    0,
-                                    0,
-                                    void,
-                                    large_policy.load_algorithm,
-                                    large_policy.load_modifier,
-                                    large_policy.rank_algorithm,
-                                    large_policy.scan_algorithm,
-                                    large_policy.radix_bits,
-                                    NoScaling<large_policy.threads_per_block, large_policy.items_per_thread>>;
+  static constexpr SegmentedSortRadixSortPolicy large_policy =
+    _CUB::detail::current_policy<PolicySelector>().large_segment;
+  using LargeSegmentPolicyT = detail::agent_radix_sort_downsweep_policy<
+    0,
+    0,
+    void,
+    large_policy.load_algorithm,
+    large_policy.load_modifier,
+    large_policy.rank_algorithm,
+    large_policy.scan_algorithm,
+    large_policy.radix_bits,
+    NoScaling<large_policy.threads_per_block, large_policy.items_per_thread>>;
 
   using local_segment_index_t = local_segment_index_t;
 

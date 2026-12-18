@@ -16,8 +16,10 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/std/limits>
+#include <cuda/std/optional>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,11 +27,27 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
-#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
-#include <cuda/experimental/__stf/utility/pretty_print.cuh>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/cassert>
 
-#include <optional>
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/pretty_print.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <cstdlib>
+#include <list>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -233,18 +251,20 @@ private:
 struct pooled_allocator_config
 {
   // Maximum number of allocations per data place
-  ::std::optional<size_t> max_entries_per_place;
+  ::cuda::std::optional<size_t> max_entries_per_place;
 
   // Maximum amount of memory allocated per data place (as a ratio with the
   // total amount of memory)
-  ::std::optional<double> max_ratio;
+  ::cuda::std::optional<double> max_ratio;
 
   // Maximum number of bytes allocated per data place
-  ::std::optional<size_t> max_footprint_per_place;
+  ::cuda::std::optional<size_t> max_footprint_per_place;
 
   size_t get_max_entries_per_place() const
   {
-    return max_entries_per_place.has_value() ? max_entries_per_place.value() : ::std::numeric_limits<size_t>::max();
+    return max_entries_per_place.has_value()
+           ? max_entries_per_place.value()
+           : (::cuda::std::numeric_limits<size_t>::max)();
   }
 
   double get_max_ratio() const
@@ -270,56 +290,71 @@ public:
                        size_t block_size,
                        event_list& prereqs)
   {
-    // Get the pool or create it lazily
-    block_data_pool* pool = get_pool(ctx, root_allocator, prereqs, memory_node, block_size);
-    if (!pool)
+    const size_t padded_sz = next_power_of_two(block_size);
+    per_key_pools& pk      = pools_of(memory_node, padded_sz);
+    const ::std::scoped_lock guard(pk.key_mtx);
+    /* Try to find an existing allocation that has at least an available slot */
+    for (auto& pool : pk.pools)
     {
-      return nullptr;
+      if (pool.available_cnt > 0)
+      {
+        return pool.get_entry(prereqs);
+      }
     }
-    // Select an entry from it
-    return pool->get_entry(prereqs);
+
+    /* There is no pool with an available slot so we need a new one */
+    return pk.pools
+      .emplace_back(
+        ctx, root_allocator, prereqs, memory_node, padded_sz, config.get_max_entries_per_place(), config.get_max_ratio())
+      .get_entry(prereqs);
   }
 
   void release_pool_entry(const data_place& memory_node, size_t block_size, const event_list& prereqs, void* ptr)
   {
-    const size_t padded_sz = next_power_of_two(block_size);
-    const auto key         = ::std::make_pair(to_index(memory_node), padded_sz);
-
-    auto range = map.equal_range(key);
-
-    /* Try to find an existing allocation that has at least an available slot */
-    for (auto it = range.first; it != range.second; ++it)
+    per_key_pools& pk = pools_of(memory_node, next_power_of_two(block_size));
+    const ::std::scoped_lock guard(pk.key_mtx);
+    for (auto& pool : pk.pools)
     {
-      if (it->second.is_inside(ptr))
+      if (pool.is_inside(ptr))
       {
-        it->second.release_entry(prereqs, ptr);
+        pool.release_entry(prereqs, ptr);
         return;
       }
     }
 
-    // Should not be reached
+    // Only STF's own bookkeeping releases pointers here, so this is an internal invariant. Kept as a
+    // report and abort rather than _CCCL_VERIFY so the offending pointer stays in the message.
     fprintf(stderr, "Error: pointer %p was released, but does not belong to a known pool.\n", ptr);
     abort();
   }
 
   event_list deinit_pools(backend_ctx_untyped& ctx)
   {
-    event_list res;
-    for (auto& entry : map)
+    // Runs at context finalize, and requires that no allocation or release is
+    // in flight: the pools are destroyed when it returns. Swap the map out
+    // under the lock so unpopulate's deallocations run outside it -- same
+    // janitor idiom as cached_block_allocator::deinit.
+    decltype(map) janitor;
     {
-      event_list per_place_res;
-
-      block_data_pool& p = entry.second;
-      // fprintf(stderr, "UNPOPULATE pool %p for size %zu on node %zu\n", &entry.second, entry.first.first,
-      //         entry.first.second);
-      for (auto& m : p.entries)
+      const ::std::scoped_lock guard(mtx);
+      map.swap(janitor);
+    }
+    event_list res;
+    for (auto& entry : janitor)
+    {
+      for (block_data_pool& p : entry.second.pools)
       {
-        per_place_res.merge(mv(m.prereqs));
+        event_list per_place_res;
+
+        for (auto& m : p.entries)
+        {
+          per_place_res.merge(mv(m.prereqs));
+        }
+
+        p.unpopulate(ctx, per_place_res);
+
+        res.merge(per_place_res);
       }
-
-      p.unpopulate(ctx, per_place_res);
-
-      res.merge(per_place_res);
     }
 
     return res;
@@ -361,50 +396,43 @@ private:
     return powerOfTwo;
   }
 
-  block_data_pool* get_pool(
-    backend_ctx_untyped& ctx,
-    block_allocator_untyped& root_allocator,
-    event_list& prereqs,
-    const data_place& memory_node,
-    size_t sz)
+  // All the pools of one (place, padded block size), with the mutex that
+  // serializes the operations on them
+  struct per_key_pools
   {
-    const size_t padded_sz = next_power_of_two(sz);
-    const auto key         = ::std::make_pair(to_index(memory_node), padded_sz);
+    // Protects `pools` and the state of each pool. Taken without `mtx` held,
+    // so creating a pool (a large backing allocation) only stalls allocations
+    // of the same place and size.
+    ::std::mutex key_mtx;
+    ::std::list<block_data_pool> pools;
+  };
 
-    /* Try to find an existing allocation that has at least an available slot */
-    auto range = map.equal_range(key);
-    for (auto it : each(range.first, range.second))
-    {
-      if (it->second.available_cnt > 0)
-      {
-        return &it->second;
-      }
-    }
-
-    /* There is no entry with an available slot so we need a new one */
-    // Default number of entries per block of data
-    return &map
-              .emplace(key,
-                       block_data_pool(
-                         ctx,
-                         root_allocator,
-                         prereqs,
-                         memory_node,
-                         padded_sz,
-                         config.get_max_entries_per_place(),
-                         config.get_max_ratio()))
-              ->second;
-  }
-
-  // For each memory node, a map of size_t to block_data_pool
-  ::std::unordered_multimap<::std::pair<size_t, size_t>,
-                            block_data_pool,
-                            ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>
+  // For each (memory node, padded block size), the pools of blocks of that size
+  ::std::unordered_map<::std::pair<size_t, size_t>,
+                       per_key_pools,
+                       ::cuda::experimental::stf::hash<::std::pair<size_t, size_t>>>
     map;
+
+  // Protects the lookups and insertions in `map` against concurrent task
+  // submission from multiple host threads. The pools of a bucket are protected
+  // by its own `per_key_pools::key_mtx`.
+  ::std::mutex mtx;
+
+  // The bucket of a (place, padded block size), created empty on first use.
+  // One pool set is shared by all logical data in a context. Task acquire()
+  // only holds per-logical-data mutexes, so submitters with distinct logical
+  // data get here concurrently. `mtx` covers the map lookup and insertion
+  // only; an unordered_map never invalidates references on insertion, so the
+  // bucket stays valid once `mtx` is released.
+  per_key_pools& pools_of(const data_place& memory_node, size_t padded_sz)
+  {
+    const ::std::scoped_lock guard(mtx);
+    return map.try_emplace(::std::make_pair(to_index(memory_node), padded_sz)).first->second;
+  }
 
 private:
   pooled_allocator_config config = {
-    .max_entries_per_place = 1024, .max_ratio = 0.2, .max_footprint_per_place = ::std::nullopt};
+    .max_entries_per_place = 1024, .max_ratio = 0.2, .max_footprint_per_place = ::cuda::std::nullopt};
 };
 } // end namespace reserved
 
@@ -446,15 +474,19 @@ public:
   }
 
   void deallocate(
-    backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t block_size) override
+    backend_ctx_untyped&, const data_place& memory_node, event_list& prereqs, void* ptr, size_t block_size) override
   {
-    (void) ctx;
     pool_set.release_pool_entry(memory_node, block_size, prereqs, ptr);
   }
 
   event_list deinit(backend_ctx_untyped& ctx) override
   {
     return pool_set.deinit_pools(ctx);
+  }
+
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return (root_allocator ? root_allocator : ctx.get_uncached_allocator()).allocation_is_stream_ordered(ctx);
   }
 
   ::std::string to_string() const override
@@ -498,10 +530,9 @@ public:
     return res;
   }
 
-  void deallocate(
-    backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
+  void
+  deallocate(backend_ctx_untyped&, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
-    (void) ctx;
     EXPECT(sz <= block_size);
     pool_set.release_pool_entry(memory_node, block_size, prereqs, ptr);
   }
@@ -509,6 +540,11 @@ public:
   event_list deinit(backend_ctx_untyped& ctx) override
   {
     return pool_set.deinit_pools(ctx);
+  }
+
+  bool allocation_is_stream_ordered(backend_ctx_untyped& ctx) const override
+  {
+    return ctx.get_uncached_allocator().allocation_is_stream_ordered(ctx);
   }
 
   ::std::string to_string() const override

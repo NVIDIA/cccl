@@ -7,8 +7,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
-
-// UNSUPPORTED: enable-tile
 // error: a non-__tile__ variable cannot be used in tile code
 
 // <algorithm>
@@ -19,6 +17,7 @@
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
+#include <cuda/std/iterator>
 
 #include "test_iterators.h"
 #include "test_macros.h"
@@ -155,7 +154,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   static_assert(test());
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   return 0;

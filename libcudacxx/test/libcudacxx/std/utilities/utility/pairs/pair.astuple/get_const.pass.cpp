@@ -14,13 +14,8 @@
 //     const typename tuple_element<I, cuda::std::pair<T1, T2> >::type&
 //     get(const pair<T1, T2>&);
 
-// UNSUPPORTED: msvc
-
 #include <cuda/std/cassert>
-#include <cuda/std/tuple>
 #include <cuda/std/utility>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

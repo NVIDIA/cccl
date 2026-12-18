@@ -7,15 +7,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-
 // UNSUPPORTED: nvrtc
 
 #include <cuda/std/cassert>
 #include <cuda/std/tuple>
 
+#include <nv/target>
+
 #include "host_device_types.h"
-#include "test_macros.h"
 
 void test()
 {

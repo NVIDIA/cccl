@@ -8,10 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // template<class T, class U = typename T::value_type>
 // struct alignment;
@@ -19,9 +19,11 @@
 // template<class T, class U = typename T::value_type>
 // constexpr size_t alignment_v = alignment<T, U>::value;
 
-#include <cuda/std/__simd_>
+#include <cuda/std/cstddef>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 namespace simd = cuda::std::simd;
@@ -29,7 +31,7 @@ namespace simd = cuda::std::simd;
 inline constexpr size_t optimal_cuda_alignment = _CCCL_CTK_AT_LEAST(12, 9) ? 32 : 16;
 
 template <typename T, int N>
-TEST_FUNC void test_default_u()
+TEST_HOST_DEVICE_FUNC void test_default_u()
 {
   using V = simd::basic_vec<T, simd::fixed_size<N>>;
   static_assert(simd::alignment<V>::value == optimal_cuda_alignment);
@@ -37,7 +39,7 @@ TEST_FUNC void test_default_u()
 }
 
 template <typename T, int N, typename U>
-TEST_FUNC void test_explicit_u()
+TEST_HOST_DEVICE_FUNC void test_explicit_u()
 {
   using V = simd::basic_vec<T, simd::fixed_size<N>>;
   static_assert(simd::alignment<V, U>::value == optimal_cuda_alignment);
@@ -45,7 +47,7 @@ TEST_FUNC void test_explicit_u()
 }
 
 template <typename T>
-TEST_FUNC void test_type()
+TEST_HOST_DEVICE_FUNC void test_type()
 {
   test_default_u<T, 1>();
   test_default_u<T, 3>();
@@ -54,7 +56,7 @@ TEST_FUNC void test_type()
   test_default_u<T, 8>();
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   // default U = value_type
   test_type<char>();

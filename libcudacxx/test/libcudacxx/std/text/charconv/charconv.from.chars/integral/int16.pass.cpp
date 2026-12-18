@@ -8,10 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile && !c++17
-// nvbug6085768: compiler hangs
+// UNSUPPORTED: force-tile
+// error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
 
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/charconv>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -32,7 +33,7 @@ struct TestItem
 };
 
 template <int Base>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items();
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items();
 
 // Source code for the generation of the test items
 // #include <iostream>
@@ -75,7 +76,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items();
 //     std::cout <<
 // "\n"
 // "template <>\n"
-// "TEST_FUNC constexpr cuda::std::array<TestItem, " << std::size(list) << "> get_test_items<" << base <<
+// "TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, " << std::size(list) << "> get_test_items<" << base <<
 // ">()\n" <<
 // "{\n"
 // "  return {{\n";
@@ -98,7 +99,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items();
 // }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<2>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<2>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -129,7 +130,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<2>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<3>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<3>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -160,7 +161,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<3>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<4>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<4>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -191,7 +192,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<4>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<5>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<5>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -222,7 +223,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<5>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<6>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<6>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -253,7 +254,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<6>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<7>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<7>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -284,7 +285,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<7>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<8>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<8>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -315,7 +316,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<8>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<9>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<9>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -346,7 +347,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<9>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<10>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<10>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -377,7 +378,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<10>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<11>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<11>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -408,7 +409,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<11>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<12>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<12>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -439,7 +440,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<12>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<13>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<13>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -470,7 +471,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<13>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<14>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<14>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -501,7 +502,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<14>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<15>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<15>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -532,7 +533,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<15>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<16>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<16>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -563,7 +564,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<16>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<17>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<17>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -594,7 +595,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<17>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<18>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<18>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -625,7 +626,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<18>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<19>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<19>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -656,7 +657,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<19>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<20>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<20>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -687,7 +688,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<20>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<21>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<21>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -718,7 +719,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<21>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<22>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<22>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -749,7 +750,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<22>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<23>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<23>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -780,7 +781,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<23>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<24>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<24>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -811,7 +812,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<24>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<25>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<25>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -842,7 +843,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<25>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<26>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<26>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -873,7 +874,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<26>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<27>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<27>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -904,7 +905,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<27>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<28>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<28>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -935,7 +936,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<28>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<29>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<29>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -966,7 +967,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<29>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<30>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<30>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -997,7 +998,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<30>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<31>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<31>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -1028,7 +1029,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<31>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<32>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<32>()
 {
   return {{
     TestItem{0, "0", "0"},
@@ -1059,7 +1060,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<32>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<33>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<33>()
 {
   return {{
     TestItem{0, "0", "0"},           TestItem{1, "1", "1"},
@@ -1078,7 +1079,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<33>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<34>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<34>()
 {
   return {{
     TestItem{0, "0", "0"},           TestItem{1, "1", "1"},
@@ -1097,7 +1098,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<34>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<35>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<35>()
 {
   return {{
     TestItem{0, "0", "0"},           TestItem{1, "1", "1"},
@@ -1116,7 +1117,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<35>()
 }
 
 template <>
-TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<36>()
+TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<36>()
 {
   return {{
     TestItem{0, "0", "0"},           TestItem{1, "1", "1"},
@@ -1135,7 +1136,7 @@ TEST_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<36>()
 }
 
 template <class T>
-TEST_FUNC constexpr void test_from_chars(
+TEST_HOST_DEVICE_FUNC constexpr void test_from_chars(
   const char* data,
   cuda::std::ptrdiff_t size,
   int base,
@@ -1185,7 +1186,7 @@ TEST_FUNC constexpr void test_from_chars(
 }
 
 template <class T>
-TEST_FUNC constexpr void test_from_chars(const TestItem& item, int base, bool overflow = false)
+TEST_HOST_DEVICE_FUNC constexpr void test_from_chars(const TestItem& item, int base, bool overflow = false)
 {
   static_assert(
     cuda::std::is_same_v<
@@ -1238,7 +1239,7 @@ TEST_FUNC constexpr void test_from_chars(const TestItem& item, int base, bool ov
 }
 
 template <class T>
-TEST_FUNC constexpr void test_overflow()
+TEST_HOST_DEVICE_FUNC constexpr void test_overflow()
 {
   constexpr int base = 10;
 
@@ -1276,7 +1277,7 @@ TEST_FUNC constexpr void test_overflow()
 }
 
 template <int Base>
-TEST_FUNC constexpr bool test_base()
+TEST_HOST_DEVICE_FUNC constexpr bool test_base()
 {
   constexpr auto items = get_test_items<Base>();
 
@@ -1299,14 +1300,14 @@ TEST_FUNC constexpr bool test_base()
 struct TestBaseInvoker
 {
   template <int Base>
-  TEST_FUNC constexpr void operator()(cuda::std::integral_constant<int, Base>) const
+  TEST_HOST_DEVICE_FUNC constexpr void operator()(cuda::std::integral_constant<int, Base>) const
   {
     test_base<Base>();
     static_assert(test_base<Base>());
   }
 };
 
-TEST_FUNC constexpr void test()
+TEST_HOST_DEVICE_FUNC constexpr void test()
 {
   cuda::static_for<int, first_base, last_base + 1>(TestBaseInvoker{});
 }

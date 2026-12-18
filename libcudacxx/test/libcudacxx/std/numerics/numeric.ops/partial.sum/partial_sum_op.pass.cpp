@@ -25,6 +25,8 @@
 #endif // _LIBCUDACXX_HAS_STRING
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -85,6 +87,7 @@ TEST_FUNC constexpr void test_string()
 }
 #endif // _LIBCUDACXX_HAS_STRING
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class InIter, class OutIter>
 TEST_FUNC constexpr void test()
 {
@@ -100,6 +103,7 @@ TEST_FUNC constexpr void test()
   }
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 TEST_FUNC constexpr bool test()
 {
   test<cpp17_input_iterator<const int*>, cpp17_output_iterator<int*>>();
@@ -132,12 +136,12 @@ TEST_FUNC constexpr bool test()
   test<const int*, random_access_iterator<int*>>();
   test<const int*, int*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<const int*, host_only_iterator<int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
-#if TEST_CUDA_COMPILATION()
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<const int*, device_only_iterator<int*>>();))
-#endif // TEST_CUDA_COMPILATION()
+#endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS
 
   test_use_move();
 

@@ -2,10 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 
-#include <cuda/std/__algorithm/find_if.h>
+#include <cuda/__cccl_config>
+#include <cuda/devices>
+#include <cuda/std/algorithm>
+#include <cuda/std/array>
+#include <cuda/std/cstddef>
 
+#include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
+
+#if _CCCL_HAS_CONCEPTS()
+#  include <cub/util_device.cuh>
+#endif // _CCCL_HAS_CONCEPTS()
 
 using cuda::compute_capability;
 
@@ -60,7 +70,9 @@ struct closure_all
   }
 };
 
-C2H_TEST("dispatch_compute_cap prunes based on __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST", "[util][dispatch]")
+CUB_TEST("dispatch_compute_cap prunes based on __CUDA_ARCH_LIST__/NV_TARGET_SM_INTEGER_LIST",
+         "[util][dispatch]",
+         CUB_SMALL)
 {
   for (const auto cc : cuda::__target_compute_capabilities())
   {
@@ -115,7 +127,7 @@ struct policy_selector_minimal
   }
 };
 
-C2H_TEST("dispatch_compute_cap invokes correct policy", "[util][dispatch]")
+CUB_TEST("dispatch_compute_cap invokes correct policy", "[util][dispatch]", CUB_SMALL)
 {
   for (const auto cc : cuda::__target_compute_capabilities())
   {
@@ -140,7 +152,7 @@ struct policy_selector_not_regular
   }
 };
 
-C2H_TEST("policy_selector concept", "[util][dispatch]")
+CUB_TEST("policy_selector concept", "[util][dispatch]", CUB_SMALL)
 {
   STATIC_REQUIRE(::cub::detail::policy_selector<policy_selector_all, a_policy>);
   STATIC_REQUIRE(::cub::detail::policy_selector<policy_selector_some, a_policy>);

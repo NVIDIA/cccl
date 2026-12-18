@@ -8,10 +8,15 @@ from datetime import datetime
 # Add extension directory to path
 sys.path.insert(0, os.path.abspath("_ext"))
 
-# Add Python CCCL package to path for autodoc
-python_package_path = os.path.abspath("../python/cuda_cccl")
-if os.path.exists(python_package_path):
-    sys.path.insert(0, python_package_path)
+# Add Python CCCL distributions to the shared ``cuda`` namespace for autodoc.
+for _pkg in (
+    "../python/cuda_cccl",
+    "../python/cuda_coop_cutlass",
+    "../python/cuda_stf",
+):
+    python_package_path = os.path.abspath(_pkg)
+    if os.path.exists(python_package_path):
+        sys.path.insert(0, python_package_path)
 
 # Note: numpy is installed as a real dependency (see requirements.txt)
 # This avoids issues with type annotations using union syntax (ndarray | type)
@@ -53,6 +58,7 @@ extensions = [
     "sphinx_copybutton",
     "nbsphinx",
     # "rst_processor",  # Disabled - breathe handles embed:rst natively
+    "coop_visualization",  # Interactive cooperative primitives with RST fallbacks
     "auto_api_generator",  # Automatically generate API reference pages from Doxygen XML
 ]
 
@@ -71,6 +77,11 @@ breathe_domain_by_extension = {"cuh": "cpp", "h": "cpp", "hpp": "cpp"}
 
 # Configure cpp domain to handle cub namespace
 cpp_index_common_prefix = ["cub::"]
+# The NVIDIA theme changes toc_object_entries_show_parents from "domain" to
+# "hide" and maximum_signature_line_length from None to 70 before the environment
+# is pickled. Set the final values explicitly to avoid invalidating the cache.
+toc_object_entries_show_parents = "hide"
+maximum_signature_line_length = 70
 
 # Preprocessor definitions for Breathe to handle CCCL macros
 cpp_id_attributes = [
@@ -157,6 +168,8 @@ html_static_path = ["_static"] if os.path.exists("_static") else []
 if os.path.exists("img"):
     html_static_path.append("img")
 
+html_js_files = ["deduplicate_toc.js"]
+
 html_title = "CUDA Core Compute Libraries"
 
 # -- Options for extensions --------------------------------------------------
@@ -209,6 +222,8 @@ primary_domain = "py"
 
 # Mock imports for Python documentation - these modules may not be installed
 autodoc_mock_imports = [
+    "cutlass",
+    "cuda.coop.cutlass._compiler._runtime",
     "numba",
     "numba.core",
     "numba.core.cgutils",
@@ -236,6 +251,11 @@ autodoc_mock_imports = [
     "cupy",
     "cuda.compute._bindings",
     "cuda.compute._bindings_impl",
+    # STF's public API lives in a compiled Cython extension that is not built
+    # at docs time; mock it so the pure-Python helper layers in stf_api.rst
+    # (task_graph, interop.numba, interop.pytorch) can still be imported by autodoc.
+    "cuda.stf._experimental._stf_bindings",
+    "cuda.stf._experimental._stf_bindings_impl",
 ]
 
 # External links configuration
@@ -261,14 +281,7 @@ suppress_warnings = [
     # breathe emits the C++ declaration twice, triggering a duplicate-declaration
     # warning.  There is no way to control this from our side without patching
     # breathe's XML traversal.
-    "cpp.duplicate_declaration",
-    # When breathe expands doxygenfunction/doxygenvariable directives, it writes
-    # the resolved C++ signature into RST.  Signatures containing default argument
-    # values (e.g. ``= {}``) or complex SFINAE expressions produce RST that the
-    # docutils parser cannot handle (mismatched inline-literal markers, unexpected
-    # braces, etc.).  The source C++ is valid; the issue is that what breathe
-    # emits as RST is not valid RST.
-    "docutils",
+    "duplicate_declaration.cpp",
 ]
 
 copybutton_prompt_text = ">>> |$ |# "

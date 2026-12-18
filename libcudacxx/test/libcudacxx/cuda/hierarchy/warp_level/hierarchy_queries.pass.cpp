@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: accessing gridDim/blockDim/blockIdx/threadIdx/warpSize is unsupported in tile code
 
 #include "hierarchy_queries.h"
@@ -17,6 +17,8 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 
@@ -164,7 +166,7 @@ TEST_DEVICE_FUNC void test_device()
             cuda::std::dims<3, unsigned>{blockDim.x, blockDim.y, blockDim.z});
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class Hierarchy, class GridExts, class BlockExts>
 __global__ void test_kernel(Hierarchy hier, GridExts grid_exts, BlockExts block_exts)
 {
@@ -280,7 +282,7 @@ void test()
 
   assert(cudaDeviceSynchronize() == cudaSuccess);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

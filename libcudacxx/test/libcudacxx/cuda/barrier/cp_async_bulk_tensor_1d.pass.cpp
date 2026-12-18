@@ -17,13 +17,17 @@
 // XFAIL: clang && !nvcc
 // NVRTC_SKIP_KERNEL_RUN // This will have effect once PR 433 is merged (line above should be removed.)
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // <cuda/barrier>
 
 #include <cuda/barrier>
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "cp_async_bulk_tensor_generic.h"
 #include "test_macros.h"

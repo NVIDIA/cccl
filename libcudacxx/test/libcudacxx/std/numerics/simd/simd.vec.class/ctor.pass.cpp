@@ -8,25 +8,24 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.ctor], basic_vec constructors
 //
-// constexpr explicit basic_vec(Up&&) noexcept;                                     // broadcast (explicit)
-// constexpr basic_vec(Up&&) noexcept;                                              // broadcast (implicit)
+// constexpr basic_vec(Up&&) noexcept;                                              // broadcast
 // constexpr explicit basic_vec(const basic_vec<U,UAbi>&) noexcept;                 // converting (explicit)
 // constexpr basic_vec(const basic_vec<U,UAbi>&) noexcept;                          // converting (implicit)
 // constexpr explicit basic_vec(Generator&&);                                       // generator
 // constexpr basic_vec(Range&&, flags<> = {});                                      // range
 // constexpr basic_vec(Range&&, const mask_type&, flags<> = {});                    // masked range
 
-#include <cuda/std/__simd_>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
@@ -38,7 +37,7 @@
 // member types and size
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_member_types()
+TEST_HOST_DEVICE_FUNC constexpr void test_member_types()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
 
@@ -52,7 +51,7 @@ TEST_FUNC constexpr void test_member_types()
 // default construction: value-initialize all elements
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_default_ctor()
+TEST_HOST_DEVICE_FUNC constexpr void test_default_ctor()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   Vec vec{};
@@ -66,7 +65,7 @@ TEST_FUNC constexpr void test_default_ctor()
 // copy construction and copy assignment
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_copy()
+TEST_HOST_DEVICE_FUNC constexpr void test_copy()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   Vec original(T{42});
@@ -89,7 +88,7 @@ TEST_FUNC constexpr void test_copy()
 // broadcast constructor
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_broadcast()
+TEST_HOST_DEVICE_FUNC constexpr void test_broadcast()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   static_assert(noexcept(Vec(cuda::std::declval<T>()))); // declval<T>() is needed for __half and __nv_bfloat16
@@ -101,11 +100,32 @@ TEST_FUNC constexpr void test_broadcast()
   }
 }
 
+struct explicit_reference_conversion
+{
+  simd::vec<int, 4>& value;
+
+  TEST_HOST_DEVICE_FUNC explicit constexpr operator simd::vec<int, 4>() const
+  {
+    return value;
+  }
+};
+
+TEST_HOST_DEVICE_FUNC constexpr bool test_explicit_reference_conversion()
+{
+  simd::vec<int, 4> original(42);
+  const auto converted = static_cast<simd::vec<int, 4>>(explicit_reference_conversion{original});
+  for (int i = 0; i < 4; ++i)
+  {
+    assert(converted[i] == 42);
+  }
+  return true;
+}
+
 //----------------------------------------------------------------------------------------------------------------------
 // generator constructor
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_generator()
+TEST_HOST_DEVICE_FUNC constexpr void test_generator()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
 
@@ -120,7 +140,7 @@ TEST_FUNC constexpr void test_generator()
 // converting constructor
 
 template <typename T, typename U, int N>
-TEST_FUNC constexpr void test_converting()
+TEST_HOST_DEVICE_FUNC constexpr void test_converting()
 {
   using Src = simd::basic_vec<U, simd::fixed_size<N>>;
   using Dst = simd::basic_vec<T, simd::fixed_size<N>>;
@@ -138,7 +158,7 @@ TEST_FUNC constexpr void test_converting()
 // range constructor
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_range()
+TEST_HOST_DEVICE_FUNC constexpr void test_range()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   auto arr  = make_iota_array<T, N>();
@@ -157,7 +177,7 @@ TEST_FUNC constexpr void test_range()
 // range constructor with fixed-extent span
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_range_span()
+TEST_HOST_DEVICE_FUNC constexpr void test_range_span()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   auto arr  = make_iota_array<T, N>();
@@ -173,7 +193,7 @@ TEST_FUNC constexpr void test_range_span()
 // range constructor with alignment flags
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_range_alignment_flags()
+TEST_HOST_DEVICE_FUNC constexpr void test_range_alignment_flags()
 {
   using Vec            = simd::basic_vec<T, simd::fixed_size<N>>;
   alignas(64) auto arr = make_iota_array<T, N>();
@@ -188,7 +208,7 @@ TEST_FUNC constexpr void test_range_alignment_flags()
 // masked range constructor
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_masked_range()
+TEST_HOST_DEVICE_FUNC constexpr void test_masked_range()
 {
   using Vec  = simd::basic_vec<T, simd::fixed_size<N>>;
   using Mask = typename Vec::mask_type;
@@ -218,7 +238,7 @@ TEST_FUNC constexpr void test_masked_range()
 // constructs a basic_vec<T> from an array<U> with simd::flag_convert, where U is wider than T (not value-preserving)
 
 template <typename T, typename U, int N>
-TEST_FUNC constexpr void test_range_convert_lossy()
+TEST_HOST_DEVICE_FUNC constexpr void test_range_convert_lossy()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
   auto arr  = make_iota_array<U, N>();
@@ -234,7 +254,7 @@ TEST_FUNC constexpr void test_range_convert_lossy()
 // constructs a basic_vec<T> from an array<U> with simd::flag_convert, where U is wider than T (not value-preserving)
 
 template <typename T, typename U, int N>
-TEST_FUNC constexpr void test_masked_range_convert_lossy()
+TEST_HOST_DEVICE_FUNC constexpr void test_masked_range_convert_lossy()
 {
   using Vec  = simd::basic_vec<T, simd::fixed_size<N>>;
   using Mask = typename Vec::mask_type;
@@ -256,7 +276,7 @@ TEST_FUNC constexpr void test_masked_range_convert_lossy()
 // [simd.ctor] p4.3: implicit when From::value is representable by value_type
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_broadcast_constexpr_wrapper()
+TEST_HOST_DEVICE_FUNC constexpr void test_broadcast_constexpr_wrapper()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
 
@@ -276,11 +296,11 @@ TEST_FUNC constexpr void test_broadcast_constexpr_wrapper()
     }
   }
 
-  // integral_constant from a wider type with a value that does NOT fit: explicit
+  // integral_constant from a wider type with a value that does NOT fit: rejected
   if constexpr (cuda::std::is_same_v<T, int8_t>)
   {
     using IC = cuda::std::integral_constant<int64_t, 200>;
-    static_assert(cuda::std::is_constructible_v<Vec, IC>);
+    static_assert(!cuda::std::is_constructible_v<Vec, IC>);
     static_assert(!cuda::std::is_convertible_v<IC, Vec>);
   }
 
@@ -291,26 +311,44 @@ TEST_FUNC constexpr void test_broadcast_constexpr_wrapper()
     static_assert(cuda::std::is_convertible_v<IC, Vec>);
   }
 
-  // negative value in an unsigned target: explicit
+  // negative value in an unsigned target: rejected
   if constexpr (cuda::std::is_same_v<T, uint32_t>)
   {
     using IC_neg = cuda::std::integral_constant<int64_t, -1>;
-    static_assert(cuda::std::is_constructible_v<Vec, IC_neg>);
+    static_assert(!cuda::std::is_constructible_v<Vec, IC_neg>);
     static_assert(!cuda::std::is_convertible_v<IC_neg, Vec>);
   }
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// broadcast constructor explicit/implicit boundary for arithmetic types
-// [simd.ctor] p4: implicit iff convertible_to and value-preserving
+// broadcast constructor participation for arithmetic types
+// [simd.ctor]: arithmetic conversions must be value-preserving
+
+// NVRTC C++17 cuda::std::is_convertible_v<T, Vec> fails for half/bfloat16
+template <typename T>
+inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable = false;
+
+#if TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
+template <>
+inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable<__half> = true;
+#endif // TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
+
+#if TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
+template <>
+inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable<__nv_bfloat16> = true;
+#endif // TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_broadcast_explicit_implicit()
+TEST_HOST_DEVICE_FUNC constexpr void test_broadcast_explicit_implicit()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
 
   // (1) same type is implicit
-  static_assert(cuda::std::is_convertible_v<T, Vec>);
+  // NVRTC C++17 reports false for half/bfloat16 here, although the constructor itself is valid.
+  if constexpr (!nvrtc_cpp17_implicit_broadcast_is_unavailable<T>)
+  {
+    static_assert(cuda::std::is_convertible_v<T, Vec>);
+  }
 
   // (2) value-preserving and wider type is implicit
   if constexpr (cuda::std::is_same_v<T, int>)
@@ -322,15 +360,15 @@ TEST_FUNC constexpr void test_broadcast_explicit_implicit()
     static_assert(cuda::std::is_convertible_v<float, Vec>);
   }
 
-  // (3) narrow conversion is explicit
+  // (3) narrowing conversions are rejected
   else if constexpr (cuda::std::is_same_v<T, int16_t>)
   {
-    static_assert(cuda::std::is_constructible_v<Vec, int>);
+    static_assert(!cuda::std::is_constructible_v<Vec, int>);
     static_assert(!cuda::std::is_convertible_v<int, Vec>);
   }
   else if constexpr (cuda::std::is_same_v<T, float>)
   {
-    static_assert(cuda::std::is_constructible_v<Vec, double>);
+    static_assert(!cuda::std::is_constructible_v<Vec, double>);
     static_assert(!cuda::std::is_convertible_v<double, Vec>);
   }
 }
@@ -339,7 +377,7 @@ TEST_FUNC constexpr void test_broadcast_explicit_implicit()
 // SFINAE constraints
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_sfinae()
+TEST_HOST_DEVICE_FUNC constexpr void test_sfinae()
 {
   using Vec = simd::basic_vec<T, simd::fixed_size<N>>;
 
@@ -354,7 +392,7 @@ TEST_FUNC constexpr void test_sfinae()
 //----------------------------------------------------------------------------------------------------------------------
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_type()
+TEST_HOST_DEVICE_FUNC constexpr void test_type()
 {
   test_member_types<T, N>();
   test_default_ctor<T, N>();
@@ -392,7 +430,7 @@ TEST_FUNC constexpr void test_type()
 //----------------------------------------------------------------------------------------------------------------------
 // enable/disable boundary: basic_vec<T, fixed_size<N>> is enabled iff T is vectorizable and N in [1, 64]
 
-TEST_FUNC constexpr void test_enable_abi_boundary()
+TEST_HOST_DEVICE_FUNC constexpr void test_enable_abi_boundary()
 {
   using T = int;
 
@@ -425,6 +463,8 @@ DEFINE_BASIC_VEC_TEST_RUNTIME()
 int main(int, char**)
 {
   test_enable_abi_boundary();
+  assert(test_explicit_reference_conversion());
+  static_assert(test_explicit_reference_conversion());
   assert(test());
   static_assert(test());
   assert(test_runtime());

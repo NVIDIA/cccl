@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -106,7 +107,7 @@ public:
   {
     _CCCL_ASSERT(__in_bounds(__current_),
                  "__bounded_iter::operator->: Attempt to dereference an out-of-range iterator");
-    return ::cuda::std::__to_address(__current_);
+    return ::cuda::std::to_address(__current_);
   }
 
   _CCCL_API constexpr reference operator[](difference_type __n) const noexcept
@@ -242,11 +243,22 @@ struct pointer_traits<__bounded_iter<_Iterator>>
 
   _CCCL_API constexpr static element_type* to_address(pointer __it) noexcept
   {
-    return ::cuda::std::__to_address(__it.__current_);
+    return ::cuda::std::to_address(__it.__current_);
   }
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <class _Iterator>
+struct pointer_traits<::cuda::std::__bounded_iter<_Iterator>>
+    : ::cuda::std::pointer_traits<::cuda::std::__bounded_iter<_Iterator>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HAS_HOST_STD_LIB()
 
 #include <cuda/std/__cccl/epilogue.h>
 

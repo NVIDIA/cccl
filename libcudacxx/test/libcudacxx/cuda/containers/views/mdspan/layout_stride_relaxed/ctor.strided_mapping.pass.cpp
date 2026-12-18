@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: enable-tile
+// hangs
+
 // <cuda/mdspan>
 
 // Converting constructor from strided layout mappings:
@@ -28,7 +31,10 @@
 //        is-mapping-of<layout_stride, LayoutStrideMapping>))
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 

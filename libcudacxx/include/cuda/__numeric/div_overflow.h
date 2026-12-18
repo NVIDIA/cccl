@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -55,7 +55,7 @@ inline constexpr bool __is_div_representable_v =
 // * Both inputs are signed:   check for min / -1, otherwise directly return the result
 // * Both inputs are positive: directly return the result
 // * Mixed signed/unsigned:
-//   - If the result is unsigned, return overflow (check for lhs != 0)
+//   - If the result is unsigned, return overflow unless the quotient is zero (|lhs| < |rhs|)
 //   - If the result is signed, compute |lhs| / |rhs| and return the result as negative (always representable)
 
 _CCCL_TEMPLATE(typename _Result = void,
@@ -88,12 +88,12 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
     [[maybe_unused]] const bool __rhs_ge_zero = is_unsigned_v<_Rhs> || __rhs >= _Rhs{0};
     if constexpr (__both_signed)
     {
-      constexpr auto __lhs_min = numeric_limits<_Lhs>::min();
+      constexpr auto __lhs_min = (numeric_limits<_Lhs>::min)();
       // special case for min / -1 -> potential overflow
       if (__lhs == __lhs_min && __rhs == _Rhs{-1})
       {
         constexpr auto __neg_lhs_min = ::cuda::uabs(__lhs_min);
-        constexpr auto __result_max  = numeric_limits<_ActualResult>::max();
+        constexpr auto __result_max  = (numeric_limits<_ActualResult>::max)();
         const bool __overflow        = ::cuda::std::cmp_greater(__neg_lhs_min, __result_max);
         return overflow_result<_ActualResult>{static_cast<_ActualResult>(__neg_lhs_min), __overflow};
       }
@@ -103,7 +103,7 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
     }
     else if (__lhs_ge_zero && __rhs_ge_zero) // lhs and rhs are both >= 0
     {
-      constexpr auto __result_max = numeric_limits<_ActualResult>::max();
+      constexpr auto __result_max = (numeric_limits<_ActualResult>::max)();
       using _UnsignedCommon       = make_unsigned_t<_Common>;
       const auto __lhs1           = static_cast<_UnsignedCommon>(__lhs);
       const auto __rhs1           = static_cast<_UnsignedCommon>(__rhs);
@@ -116,14 +116,14 @@ _CCCL_API constexpr overflow_result<_ActualResult> div_overflow(const _Lhs __lhs
       const auto __lhs1   = ::cuda::uabs(__lhs);
       const auto __rhs1   = ::cuda::uabs(__rhs);
       const auto __div    = __lhs1 / __rhs1;
-      const auto __result = static_cast<_ActualResult>(::cuda::neg(__div));
+      const auto __result = ::cuda::neg(static_cast<_ActualResult>(__div));
       if constexpr (is_unsigned_v<_ActualResult>)
       {
-        return overflow_result<_ActualResult>{__result, __lhs != 0};
+        return overflow_result<_ActualResult>{__result, __div != 0};
       }
       else
       {
-        constexpr auto __result_min     = numeric_limits<_ActualResult>::min();
+        constexpr auto __result_min     = (numeric_limits<_ActualResult>::min)();
         constexpr auto __neg_result_min = ::cuda::uabs(__result_min);
         const auto __is_overflow        = ::cuda::std::cmp_greater(__div, __neg_result_min);
         return overflow_result<_ActualResult>{__result, __is_overflow};

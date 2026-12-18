@@ -9,12 +9,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__algorithm/fill_n.h>
-#include <cuda/std/__exception/terminate.h>
-#include <cuda/std/__numeric/iota.h>
+#include <cuda/std/algorithm>
 #include <cuda/std/array>
+#include <cuda/std/numeric>
+#include <cuda/std/utility>
 
 #include <cuda/experimental/execution.cuh>
+
+#include <cstddef>
 
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"
@@ -177,9 +179,9 @@ void bulk_keeps_error_types_from_input_sender()
 {
 #if !_CCCL_COMPILER(MSVC)
   constexpr int n = 42;
-  dummy_scheduler sched1{};
-  error_scheduler<ex::exception_ptr> sched2{};
-  error_scheduler<int> sched3{43};
+  const dummy_scheduler sched1{};
+  const error_scheduler<ex::exception_ptr> sched2{};
+  const error_scheduler<int> sched3{43};
 
   // MSVCBUG https://developercommunity.visualstudio.com/t/noexcept-expression-in-lambda-template-n/10718680
   check_error_types<>(ex::just() //
@@ -207,9 +209,9 @@ void bulk_keeps_error_types_from_input_sender()
 void bulk_chunked_keeps_error_types_from_input_sender()
 {
   constexpr int n = 42;
-  dummy_scheduler sched1{};
-  error_scheduler<ex::exception_ptr> sched2{};
-  error_scheduler<int> sched3{43};
+  const dummy_scheduler sched1{};
+  const error_scheduler<ex::exception_ptr> sched2{};
+  const error_scheduler<int> sched3{43};
 
   check_error_types<>(ex::just() //
                       | ex::continues_on(sched1) //
@@ -235,9 +237,9 @@ void bulk_chunked_keeps_error_types_from_input_sender()
 void bulk_unchunked_keeps_error_types_from_input_sender()
 {
   constexpr int n = 42;
-  dummy_scheduler sched1{};
-  error_scheduler<ex::exception_ptr> sched2{};
-  error_scheduler<int> sched3{43};
+  const dummy_scheduler sched1{};
+  const error_scheduler<ex::exception_ptr> sched2{};
+  const error_scheduler<int> sched3{43};
 
   check_error_types<>(ex::just() //
                       | ex::continues_on(sched1) //
@@ -268,10 +270,10 @@ void bulk_can_be_used_with_a_function()
 
   auto sndr = ex::just(&counter1) //
             | ex::bulk(ex::par, n, function<int, n>);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter1});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter1});
   ex::start(op);
 
-  for (int i : counter1)
+  for (const int i : counter1)
   {
     CHECK(i == 1);
   }
@@ -285,7 +287,7 @@ void bulk_chunked_can_be_used_with_a_function()
 
   auto sndr = ex::just(&counter2) //
             | ex::bulk_chunked(ex::par, n, function_range<int, n>);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter2});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter2});
   ex::start(op);
 
   for (const auto c : counter2)
@@ -302,7 +304,7 @@ void bulk_unchunked_can_be_used_with_a_function()
 
   auto sndr = ex::just(&counter3) //
             | ex::bulk_unchunked(ex::par, n, function<int, n>);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter3});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{&counter3});
   ex::start(op);
 
   for (const auto c : counter3)
@@ -315,14 +317,14 @@ void bulk_can_be_used_with_a_function_object()
 {
   constexpr int n = 9;
   int counter[n]{0};
-  function_object_t<int> fn{counter};
+  function_object_t<int> fn{counter}; // NOLINT(misc-const-correctness)
 
   auto sndr = ex::just() //
             | ex::bulk(ex::par, n, fn);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
-  for (int i : counter)
+  for (const int i : counter)
   {
     CHECK(i == 1);
   }
@@ -332,11 +334,11 @@ void bulk_chunked_can_be_used_with_a_function_object()
 {
   constexpr int n = 9;
   int counter[n]{0};
-  function_object_range_t<int> fn{counter};
+  function_object_range_t<int> fn{counter}; // NOLINT(misc-const-correctness)
 
   auto sndr = ex::just() //
             | ex::bulk_chunked(ex::par, n, fn);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
   for (const auto c : counter)
@@ -349,11 +351,11 @@ void bulk_unchunked_can_be_used_with_a_function_object()
 {
   constexpr int n = 9;
   int counter[n]{0};
-  function_object_t<int> fn{counter};
+  function_object_t<int> fn{counter}; // NOLINT(misc-const-correctness)
 
   auto sndr = ex::just() //
             | ex::bulk_unchunked(ex::par, n, fn);
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
   for (const auto c : counter)
@@ -362,7 +364,7 @@ void bulk_unchunked_can_be_used_with_a_function_object()
   }
 }
 
-#if !defined(__CUDA_ARCH__)
+#ifndef __CUDA_ARCH__
 void bulk_can_be_used_with_a_lambda()
 {
   constexpr int n = 9;
@@ -372,7 +374,7 @@ void bulk_can_be_used_with_a_lambda()
             | ex::bulk(ex::par, n, [&](int i) {
                 counter[i]++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
   for (int i : counter)
@@ -393,7 +395,7 @@ void bulk_chunked_can_be_used_with_a_lambda()
                   counter[b++]++;
                 }
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
   for (int i = 0; i < n; i++)
@@ -411,7 +413,7 @@ void bulk_unchunked_can_be_used_with_a_lambda()
             | ex::bulk_unchunked(ex::par, n, [&](int i) {
                 counter[i]++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{});
   ex::start(op);
 
   for (int i = 0; i < n; i++)
@@ -470,16 +472,16 @@ void bulk_forwards_values()
   int counter[n]{0};
 
   auto sndr = ex::just(magic_number, &counter) //
-            | ex::bulk(ex::par, n, [](int i, int val, int (*counter)[n]) {
+            | ex::bulk(ex::par, n, [](int i, int val, int (*ctr)[n]) {
                 if (val == magic_number)
                 {
-                  (*counter)[i]++;
+                  (*ctr)[i]++;
                 }
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number, &counter});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number, &counter});
   ex::start(op);
 
-  for (int i : counter)
+  for (const int i : counter)
   {
     CHECK(i == 1);
   }
@@ -501,7 +503,7 @@ void bulk_chunked_forwards_values()
                   }
                 }
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number});
   ex::start(op);
 
   for (const auto c : counter)
@@ -523,7 +525,7 @@ void bulk_unchunked_forwards_values()
                   counter[i]++;
                 }
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{magic_number});
   ex::start(op);
 
   for (const auto c : counter)
@@ -541,10 +543,10 @@ void bulk_forwards_values_that_can_be_taken_by_reference()
   ::cuda::std::iota(vals_expected.begin(), vals_expected.end(), 0);
 
   auto sndr = ex::just(cuda::std::move(vals)) //
-            | ex::bulk(ex::par, n, [&](std::size_t i, ::cuda::std::array<int, n>& vals) {
-                vals[i] = static_cast<int>(i);
+            | ex::bulk(ex::par, n, [&](std::size_t i, ::cuda::std::array<int, n>& arr) {
+                arr[i] = static_cast<int>(i);
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
   ex::start(op);
 }
 
@@ -555,13 +557,13 @@ void bulk_chunked_forwards_values_that_can_be_taken_by_reference()
   ::cuda::std::iota(vals_expected.begin(), vals_expected.end(), 0);
 
   auto sndr = ex::just(cuda::std::move(vals)) //
-            | ex::bulk_chunked(ex::par, n, [&](std::size_t b, std::size_t e, ::cuda::std::array<int, n>& vals) {
+            | ex::bulk_chunked(ex::par, n, [&](std::size_t b, std::size_t e, ::cuda::std::array<int, n>& arr) {
                 for (; b != e; ++b)
                 {
-                  vals[b] = static_cast<int>(b);
+                  arr[b] = static_cast<int>(b);
                 }
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
   ex::start(op);
 }
 
@@ -572,10 +574,10 @@ void bulk_unchunked_forwards_values_that_can_be_taken_by_reference()
   ::cuda::std::iota(vals_expected.begin(), vals_expected.end(), 0);
 
   auto sndr = ex::just(cuda::std::move(vals)) //
-            | ex::bulk_unchunked(ex::par, n, [&](std::size_t i, ::cuda::std::array<int, n>& vals) {
-                vals[i] = static_cast<int>(i);
+            | ex::bulk_unchunked(ex::par, n, [&](std::size_t i, ::cuda::std::array<int, n>& arr) {
+                arr[i] = static_cast<int>(i);
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_value_receiver{vals_expected});
   ex::start(op);
 }
 
@@ -630,7 +632,7 @@ void bulk_can_throw_and_set_error_will_be_called()
             | ex::bulk(ex::par, n, [](int) -> int {
                 throw std::logic_error{"err"};
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
   ex::start(op);
 }
 
@@ -642,7 +644,7 @@ void bulk_chunked_can_throw_and_set_error_will_be_called()
             | ex::bulk_chunked(ex::par, n, [](int, int) -> int {
                 throw std::logic_error{"err"};
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
   ex::start(op);
 }
 
@@ -654,7 +656,7 @@ void bulk_unchunked_can_throw_and_set_error_will_be_called()
             | ex::bulk_unchunked(ex::par, n, [](int) -> int {
                 throw std::logic_error{"err"};
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{std::logic_error{"err"}});
   ex::start(op);
 }
 #endif // _CCCL_HAS_EXCEPTIONS() && !defined(__CUDA_ARCH__)
@@ -668,7 +670,7 @@ void bulk_function_is_not_called_on_error()
             | ex::bulk(ex::par, n, [&called](int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
   ex::start(op);
 }
 
@@ -681,7 +683,7 @@ void bulk_chunked_function_is_not_called_on_error()
             | ex::bulk_chunked(ex::par, n, [&called](int, int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
   ex::start(op);
 }
 
@@ -694,7 +696,7 @@ void bulk_unchunked_function_is_not_called_on_error()
             | ex::bulk_unchunked(ex::par, n, [&called](int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_error_receiver{string{"err"}});
   ex::start(op);
 }
 
@@ -707,7 +709,7 @@ void bulk_function_in_not_called_on_stop()
             | ex::bulk(ex::par, n, [&called](int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
   ex::start(op);
 }
 
@@ -720,7 +722,7 @@ void bulk_chunked_function_in_not_called_on_stop()
             | ex::bulk_chunked(ex::par, n, [&called](int, int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
   ex::start(op);
 }
 
@@ -733,7 +735,7 @@ void bulk_unchunked_function_in_not_called_on_stop()
             | ex::bulk_unchunked(ex::par, n, [&called](int) {
                 called++;
               });
-  auto op = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
+  auto op   = ex::connect(cuda::std::move(sndr), checked_stopped_receiver{});
   ex::start(op);
 }
 
@@ -927,7 +929,7 @@ C2H_TEST("bulk_unchunked can be used with a function object", "[adaptors][bulk]"
   bulk_unchunked_can_be_used_with_a_function_object();
 }
 
-#if !defined(__CUDA_ARCH__)
+#ifndef __CUDA_ARCH__
 C2H_TEST("bulk can be used with a lambda", "[adaptors][bulk]")
 {
   bulk_can_be_used_with_a_lambda();
@@ -1061,7 +1063,7 @@ C2H_TEST("default bulk_unchunked works with non_default constructible types", "[
   default_bulk_unchunked_works_with_non_default_constructible_types();
 }
 
-#if !defined(__CUDA_ARCH__)
+#ifndef __CUDA_ARCH__
 // TODO: modify these tests to work on device as well
 struct my_domain
 {};

@@ -8,8 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
-// error: asm statement is unsupported in tile code
+// UNSUPPORTED: force-tile
 // error: accessing gridDim/blockDim/blockIdx/threadIdx/warpSize is unsupported in tile code
 
 // UNSUPPORTED: libcpp-has-no-threads
@@ -19,7 +18,10 @@
 
 #include <cuda/barrier>
 #include <cuda/ptx>
+#include <cuda/std/cassert>
 #include <cuda/std/utility> // cuda::std::move
+
+#include <nv/target>
 
 namespace ptx = cuda::ptx;
 

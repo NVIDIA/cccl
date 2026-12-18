@@ -17,6 +17,12 @@
 
 #include "test_macros.h"
 
+#if TEST_HAS_EXCEPTIONS()
+#  include <stdexcept>
+#endif // TEST_HAS_EXCEPTIONS()
+
+#include <nv/target>
+
 int main(int, char**)
 {
 #if TEST_HAS_EXCEPTIONS()

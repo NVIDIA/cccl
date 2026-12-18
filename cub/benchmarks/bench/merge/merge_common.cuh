@@ -6,11 +6,25 @@
 #include <thrust/copy.h>
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
+#include <thrust/iterator/counting_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 
 #include <cuda/iterator>
 
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_store.cuh>
+#  include <cub/device/dispatch/tuning/tuning_merge.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#endif // !TUNE_BASE
 
 #if !TUNE_BASE
 #  if TUNE_LOAD == 0
@@ -30,10 +44,9 @@
 template <typename KeyT>
 struct bench_policy_selector
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const
-    -> cub::detail::merge::merge_policy
+  [[nodiscard]] _CCCL_HOST_DEVICE constexpr auto operator()(cuda::compute_capability) const -> cub::MergePolicy
   {
-    return cub::detail::merge::merge_policy{
+    return cub::MergePolicy{
       (1 << TUNE_THREADS_PER_BLOCK_POW2),
       cub::Nominal4BItemsToItems<KeyT>(TUNE_ITEMS_PER_THREAD),
       TUNE_LOAD_MODIFIER,
@@ -48,7 +61,7 @@ struct select_if_less_than_t
   bool negate;
   uint8_t threshold;
 
-  __device__ __forceinline__ bool operator()(uint8_t val) const
+  _CCCL_DEVICE_API __forceinline__ bool operator()(uint8_t val) const
   {
     return negate ? !(val < threshold) : val < threshold;
   }
@@ -60,7 +73,7 @@ struct write_pivot_point_t
   OffsetT threshold;
   OffsetT* pivot_point;
 
-  __device__ void operator()(OffsetT output_index, OffsetT input_index) const
+  _CCCL_DEVICE_API void operator()(OffsetT output_index, OffsetT input_index) const
   {
     if (output_index == threshold)
     {
@@ -70,7 +83,7 @@ struct write_pivot_point_t
 };
 
 template <typename KeyT>
-std::pair<thrust::device_vector<KeyT>, thrust::device_vector<KeyT>>
+_CCCL_HOST_API std::pair<thrust::device_vector<KeyT>, thrust::device_vector<KeyT>>
 generate_lhs_rhs(std::size_t num_items_lhs, std::size_t num_items_rhs, bit_entropy entropy)
 {
   using offset_t = std::size_t;
@@ -80,7 +93,7 @@ generate_lhs_rhs(std::size_t num_items_lhs, std::size_t num_items_rhs, bit_entro
   // We generate data distributions in the range [0, 255], which, with lower entropy, get skewed towards 0.
   // We use this to generate increasingly large *consecutive* segments of data that are getting selected from the lhs
   thrust::device_vector<uint8_t> rnd_selector_val = generate(elements, entropy);
-  uint8_t threshold                               = 128;
+  const uint8_t threshold                         = 128;
   select_if_less_than_t select_lhs_op{false, threshold};
   select_if_less_than_t select_rhs_op{true, threshold};
 
@@ -100,10 +113,11 @@ generate_lhs_rhs(std::size_t num_items_lhs, std::size_t num_items_rhs, bit_entro
   // selected for lhs and *all* items after the pivot point.
   constexpr std::size_t num_pivot_points = 1;
   thrust::device_vector<offset_t> pivot_point(num_pivot_points);
-  auto counting_it = thrust::make_counting_iterator(offset_t{0});
+  auto counting_it            = thrust::make_counting_iterator(offset_t{0});
+  using counting_difference_t = decltype(counting_it)::difference_type;
   thrust::copy_if(
     counting_it,
-    counting_it + elements,
+    counting_it + static_cast<counting_difference_t>(elements),
     rnd_selector_val.begin(),
     cuda::make_tabulate_output_iterator(write_pivot_point_t<offset_t>{
       static_cast<offset_t>(num_items_lhs), thrust::raw_pointer_cast(pivot_point.data())}),
@@ -115,8 +129,8 @@ generate_lhs_rhs(std::size_t num_items_lhs, std::size_t num_items_rhs, bit_entro
   thrust::device_vector<KeyT> increasing_input = generate(elements);
   thrust::sort(increasing_input.begin(), increasing_input.end());
 
-  offset_t pivot_point_val = pivot_point[0];
-  auto const end_lhs       = thrust::copy_if(
+  const offset_t pivot_point_val = pivot_point[0];
+  auto const end_lhs             = thrust::copy_if(
     increasing_input.cbegin(),
     increasing_input.cbegin() + pivot_point_val,
     rnd_selector_val.cbegin(),

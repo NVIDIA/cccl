@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,7 +29,9 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__mdspan/concepts.h>
 #include <cuda/std/__mdspan/empty_base.h>
-#include <cuda/std/__mdspan/extents.h>
+#include <cuda/std/__mdspan/layout_left.h> // IWYU pragma: keep
+#include <cuda/std/__mdspan/layout_right.h>
+#include <cuda/std/__mdspan/layout_stride.h>
 #include <cuda/std/__mdspan/submdspan_helper.h>
 #include <cuda/std/__type_traits/conjunction.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
@@ -39,10 +41,16 @@
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/cmp.h>
-#include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/array>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// Some code bases define `empty_bases` as a macro, which would break _CCCL_DECLSPEC_EMPTY_BASES.
+#ifdef empty_bases
+#  pragma push_macro("empty_bases")
+#  undef empty_bases
+#  define _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(empty_bases)
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
@@ -65,18 +73,12 @@ template <class _StridedMapping>
   using _RankType       = typename _StridedMapping::rank_type;
   constexpr auto __rank = _Extents::rank();
   // Check if any extent is zero - can't call mapping(0,...) in that case
-  bool __extent_is_zero = false;
   for (_RankType __r = 0; __r != __rank; ++__r)
   {
     if (__mapping.extents().extent(__r) == 0)
     {
-      __extent_is_zero = true;
-      break;
+      return typename _StridedMapping::index_type{0};
     }
-  }
-  if (__extent_is_zero)
-  {
-    return typename _StridedMapping::index_type{0};
   }
   return ::cuda::__layout_stride_relaxed_compute_offset(__mapping, ::cuda::std::make_index_sequence<__rank>{});
 }
@@ -115,14 +117,14 @@ public:
   static_assert(_Extents::rank() == _Strides::rank(),
                 "layout_stride_relaxed::mapping: extents and strides must have the same rank");
 
-  using extents_type = _Extents;
-  using strides_type = _Strides;
-  using index_type   = typename extents_type::index_type;
-  using size_type    = typename extents_type::size_type;
-  using rank_type    = typename extents_type::rank_type;
-  using offset_type  = decltype(::cuda::std::__de_ice(_OffsetType{}));
-  using layout_type  = layout_stride_relaxed;
-  using __base       = ::cuda::std::__mdspan_ebco<_Extents, _Strides, _OffsetType>;
+  using extents_type         = _Extents;
+  using strides_type         = _Strides;
+  using index_type           = typename extents_type::index_type;
+  using size_type            = typename extents_type::size_type;
+  using rank_type            = typename extents_type::rank_type;
+  using offset_type          = decltype(::cuda::std::__de_ice(_OffsetType{}));
+  using layout_type          = layout_stride_relaxed;
+  using __base _CCCL_NODEBUG = ::cuda::std::__mdspan_ebco<_Extents, _Strides, _OffsetType>;
 
 private:
   static constexpr rank_type __rank_    = extents_type::rank();
@@ -147,16 +149,14 @@ private:
 
   [[nodiscard]] _CCCL_API constexpr bool __has_positive_strides() const noexcept
   {
-    bool __result = true;
     for (rank_type __r = 0; __r != __rank_; ++__r)
     {
       if (strides().stride(__r) <= 0)
       {
-        __result = false;
-        break;
+        return false;
       }
     }
-    return __result;
+    return true;
   }
 
 public:
@@ -273,14 +273,12 @@ public:
       // __min_dot tracks the total positive magnitude of the negative contributions
       index_type __dot{1};
       offset_type __min_dot{0};
-      bool __stride_is_negative = false;
       for (rank_type __r = 0; __r < __rank_; ++__r)
       {
         const auto __ext = extents().extent(__r);
         if (__ext == index_type{0})
         {
-          __stride_is_negative = true;
-          break;
+          return index_type{0};
         }
         const auto __stride_val = strides().stride(__r);
         _CCCL_ASSERT(::cuda::std::in_range<index_type>(::cuda::uabs(__stride_val)),
@@ -310,7 +308,7 @@ public:
                    "layout_stride_relaxed::mapping: offset is insufficient for negative strides");
       _CCCL_ASSERT(!::cuda::add_overflow<index_type>(__offset_val, __dot),
                    "layout_stride_relaxed::mapping: required_span_size is not representable as index_type");
-      return __stride_is_negative ? index_type{0} : static_cast<index_type>(__offset_val + __dot);
+      return static_cast<index_type>(__offset_val + __dot);
     }
   }
 
@@ -469,6 +467,11 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA
+
+#ifdef _LIBCUDACXX_POP_MACRO_empty_bases
+#  pragma pop_macro("empty_bases")
+#  undef _LIBCUDACXX_POP_MACRO_empty_bases
+#endif // defined(_LIBCUDACXX_POP_MACRO_empty_bases)
 
 #include <cuda/std/__cccl/epilogue.h>
 

@@ -11,6 +11,9 @@
 #ifndef SUPPORT_TEST_PSTL_H
 #define SUPPORT_TEST_PSTL_H
 
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+
 #include <iostream>
 
 #include <testing.cuh>
@@ -216,15 +219,15 @@ using pstl_numerics_types =
 // We want to use thrust::sequence
 
 #if _LIBCUDACXX_HAS_NVFP16()
-TEST_FUNC __half operator*(const __half lhs, const size_t rhs) noexcept
+inline TEST_FUNC __half operator*(const __half lhs, const size_t rhs) noexcept
 {
-  return ::__float2half(::__half2float(lhs) * rhs);
+  return ::__float2half(::__half2float(lhs) * static_cast<float>(rhs));
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 #if _LIBCUDACXX_HAS_NVBF16()
-TEST_FUNC __nv_bfloat16 operator*(const __nv_bfloat16 lhs, const size_t rhs) noexcept
+inline TEST_FUNC __nv_bfloat16 operator*(const __nv_bfloat16 lhs, const size_t rhs) noexcept
 {
-  return ::__float2bfloat16(::__bfloat162float(lhs) * rhs);
+  return ::__float2bfloat16(::__bfloat162float(lhs) * static_cast<float>(rhs));
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
 

@@ -7,7 +7,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// UNSUPPORTED: enable-tile
+// UNSUPPORTED: force-tile
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
@@ -18,6 +18,8 @@
 
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
+
+#include <cstddef>
 
 #include "test_macros.h"
 

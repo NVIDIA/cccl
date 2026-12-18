@@ -40,6 +40,7 @@ AttributeMacros: [
                   '_CCCL_TYPE_VISIBILITY_HIDDEN',
                   '_CCCL_VISIBILITY_HIDDEN',
                   '_CCCL_LAUNCH_BOUNDS',
+                  '_CCCL_LAUNCH_BOUNDS_CLUSTER',
                   '_CCCL_BLOCK_SIZE',
                   'CUB_RUNTIME_FUNCTION',
                   'THRUST_RUNTIME_FUNCTION',
@@ -107,7 +108,7 @@ IncludeCategories:
   - Regex:           '^"insert_nested_NVTX_range_guard.h"'
     Priority:            -1
     SortPriority:        -1
-  - Regex:           '^<(cuda/std/detail/__config|cub/config.cuh|thrust/detail/config.h|thrust/system/cuda/config.h)'
+  - Regex:           '^<(cuda/std/detail/__config|thrust/detail/config.h|thrust/system/cuda/config.h)'
     Priority:            0
     SortPriority:        0
   - Regex:           '^<cub/'

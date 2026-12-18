@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: dynamic allocation is not supported in tile mode
+
 // <random>
 //
 // Verify [rand.req.genl]/1.6 and /1.7 (C++26, P4037R1) for the set of integer
@@ -18,8 +21,6 @@
 
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
-
-#include "test_macros.h"
 
 // -----------------------------------------------------------------------------
 // IntType trait (__cccl_random_is_valid_inttype)

@@ -14,6 +14,7 @@
 #include <cuda/std/concepts>
 
 #include "compare_types.h"
+#include "test_macros.h"
 
 using cuda::std::equality_comparable;
 
@@ -51,25 +52,25 @@ static_assert(equality_comparable<int (S::*)() noexcept>);
 static_assert(equality_comparable<int (S::*)() &>);
 static_assert(equality_comparable<int (S::*)() & noexcept>);
 static_assert(equality_comparable<int (S::*)() &&>);
-static_assert(equality_comparable < int (S::*)() && noexcept >);
+static_assert(equality_comparable<int (S::*)() && noexcept>);
 static_assert(equality_comparable<int (S::*)() const>);
 static_assert(equality_comparable<int (S::*)() const noexcept>);
 static_assert(equality_comparable<int (S::*)() const&>);
 static_assert(equality_comparable<int (S::*)() const & noexcept>);
 static_assert(equality_comparable<int (S::*)() const&&>);
-static_assert(equality_comparable < int (S::*)() const&& noexcept >);
+static_assert(equality_comparable<int (S::*)() const && noexcept>);
 static_assert(equality_comparable<int (S::*)() volatile>);
 static_assert(equality_comparable<int (S::*)() volatile noexcept>);
 static_assert(equality_comparable<int (S::*)() volatile&>);
 static_assert(equality_comparable<int (S::*)() volatile & noexcept>);
 static_assert(equality_comparable<int (S::*)() volatile&&>);
-static_assert(equality_comparable < int (S::*)() volatile && noexcept >);
+static_assert(equality_comparable<int (S::*)() volatile && noexcept>);
 static_assert(equality_comparable<int (S::*)() const volatile>);
 static_assert(equality_comparable<int (S::*)() const volatile noexcept>);
 static_assert(equality_comparable<int (S::*)() const volatile&>);
 static_assert(equality_comparable<int (S::*)() const volatile & noexcept>);
 static_assert(equality_comparable<int (S::*)() const volatile&&>);
-static_assert(equality_comparable < int (S::*)() const volatile&& noexcept >);
+static_assert(equality_comparable<int (S::*)() const volatile && noexcept>);
 
 static_assert(!equality_comparable<void>);
 } // namespace fundamentals

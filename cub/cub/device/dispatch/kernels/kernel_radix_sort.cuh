@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,18 +18,28 @@
 #include <cub/agent/agent_radix_sort_onesweep.cuh>
 #include <cub/agent/agent_radix_sort_upsweep.cuh>
 #include <cub/agent/agent_scan.cuh>
+#include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_radix_rank.cuh>
 #include <cub/block/block_radix_sort.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/block/radix_rank_sort_operations.cuh>
+#include <cub/detail/constant.cuh>
+#include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
+#include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/grid/grid_even_share.cuh>
+#include <cub/grid/grid_mapping.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
-#include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/limits>
 
 CUB_NAMESPACE_BEGIN
 
@@ -43,7 +53,7 @@ namespace detail::radix_sort
  * @brief Upsweep digit-counting kernel entry point (multi-block).
  *        Computes privatized digit histograms, one per block.
  *
- * @tparam ALT_DIGIT_BITS
+ * @tparam AltDigitBits
  *   Whether or not to use the alternate (lower-bits) policy
  *
  * @tparam SortOrder
@@ -75,33 +85,37 @@ namespace detail::radix_sort
  *   Even-share descriptor for mapan equal number of tiles onto each thread block
  */
 template <typename PolicySelector,
-          bool ALT_DIGIT_BITS,
+          bool AltDigitBits,
           SortOrder Order,
           typename KeyT,
           typename OffsetT,
           typename DecomposerT = detail::identity_decomposer_t>
-__launch_bounds__(int(ALT_DIGIT_BITS ? current_policy<PolicySelector>().alt_upsweep.threads_per_block
-                                     : current_policy<PolicySelector>().upsweep.threads_per_block))
+__launch_bounds__(int(AltDigitBits ? _CUB::detail::current_policy<PolicySelector>().alt_upsweep.threads_per_block
+                                   : _CUB::detail::current_policy<PolicySelector>().upsweep.threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortUpsweepKernel(
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys,
-    _CCCL_GRID_CONSTANT OffsetT* const d_spine,
-    _CCCL_GRID_CONSTANT const OffsetT /*num_items*/,
-    _CCCL_GRID_CONSTANT const int current_bit,
-    _CCCL_GRID_CONSTANT const int num_bits,
+    const KeyT* const d_keys,
+    OffsetT* const d_spine,
+    const OffsetT /*num_items*/,
+    const int current_bit,
+    const int num_bits,
     GridEvenShare<OffsetT> even_share,
-    _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+    const DecomposerT decomposer = {})
 {
-  static constexpr radix_sort_policy policy = current_policy<PolicySelector>();
-  static constexpr radix_sort_upsweep_policy active_upsweep_policy =
-    ALT_DIGIT_BITS ? policy.alt_upsweep : policy.upsweep;
-  static constexpr radix_sort_downsweep_policy active_downsweep_policy =
-    ALT_DIGIT_BITS ? policy.alt_downsweep : policy.downsweep;
+  static constexpr RadixSortPolicy policy                       = _CUB::detail::current_policy<PolicySelector>();
+  static constexpr RadixSortUpsweepPolicy active_upsweep_policy = AltDigitBits ? policy.alt_upsweep : policy.upsweep;
+  static constexpr RadixSortDownsweepPolicy active_downsweep_policy =
+    AltDigitBits ? policy.alt_downsweep : policy.downsweep;
+
+  // The digit counts written to the spine must use the digit layout the downsweep kernel of the same pass expects
+  static_assert(active_upsweep_policy.radix_bits == active_downsweep_policy.radix_bits,
+                "RadixSortPolicy: upsweep.radix_bits must equal downsweep.radix_bits and alt_upsweep.radix_bits must "
+                "equal alt_downsweep.radix_bits");
 
   static constexpr int TILE_ITEMS =
-    ::cuda::std::max(active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
-                     active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
+    (::cuda::std::max) (active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
+                        active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
 
-  using ActiveUpsweepPolicyT = AgentRadixSortUpsweepPolicy<
+  using ActiveUpsweepPolicyT = detail::agent_radix_sort_upsweep_policy<
     active_upsweep_policy.threads_per_block,
     active_upsweep_policy.items_per_thread,
     void,
@@ -144,23 +158,22 @@ __launch_bounds__(int(ALT_DIGIT_BITS ? current_policy<PolicySelector>().alt_upsw
  *   Total number of bin-counts
  */
 template <typename PolicySelector, typename OffsetT>
-__launch_bounds__(current_policy<PolicySelector>().scan.lookback.threads_per_block, 1)
-  _CCCL_KERNEL_ATTRIBUTES void RadixSortScanBinsKernel(
-    _CCCL_GRID_CONSTANT OffsetT* const d_spine, _CCCL_GRID_CONSTANT const int num_counts)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().scan.lookback.threads_per_block, 1)
+  _CCCL_KERNEL_ATTRIBUTES void RadixSortScanBinsKernel(OffsetT* const d_spine, const int num_counts)
 {
-  static constexpr ScanPolicy active_policy = current_policy<PolicySelector>().scan;
+  static constexpr ScanPolicy active_policy = _CUB::detail::current_policy<PolicySelector>().scan;
   static_assert(active_policy.algorithm == ScanAlgorithm::lookback);
   static constexpr ScanLookbackPolicy policy = active_policy.lookback;
   using ScanPolicy                           = agent_scan_policy<
-                              0,
-                              0,
-                              void,
-                              policy.load_algorithm,
-                              policy.load_modifier,
-                              policy.store_algorithm,
-                              policy.scan_algorithm,
-                              NoScaling<policy.threads_per_block, policy.items_per_thread>,
-                              delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>>;
+    0,
+    0,
+    void,
+    policy.load_algorithm,
+    policy.load_modifier,
+    policy.store_algorithm,
+    policy.scan_algorithm,
+    NoScaling<policy.threads_per_block, policy.items_per_thread>,
+    delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>>;
 
   // Parameterize the AgentScan type for the current configuration
   using AgentScanT = scan::AgentScan<ScanPolicy, OffsetT*, OffsetT*, ::cuda::std::plus<>, OffsetT, OffsetT, OffsetT>;
@@ -191,7 +204,7 @@ __launch_bounds__(current_policy<PolicySelector>().scan.lookback.threads_per_blo
  * @brief Downsweep pass kernel entry point (multi-block).
  *        Scatters keys (and values) into corresponding bins for the current digit place.
  *
- * @tparam ALT_DIGIT_BITS
+ * @tparam AltDigitBits
  *   Whether or not to use the alternate (lower-bits) policy
  *
  * @tparam SortOrder
@@ -235,38 +248,43 @@ __launch_bounds__(current_policy<PolicySelector>().scan.lookback.threads_per_blo
  *   Even-share descriptor for mapan equal number of tiles onto each thread block
  */
 template <typename PolicySelector,
-          bool ALT_DIGIT_BITS,
+          bool AltDigitBits,
           SortOrder Order,
           typename KeyT,
           typename ValueT,
           typename OffsetT,
           typename DecomposerT = detail::identity_decomposer_t>
-__launch_bounds__(int(ALT_DIGIT_BITS ? current_policy<PolicySelector>().alt_downsweep.threads_per_block
-                                     : current_policy<PolicySelector>().downsweep.threads_per_block))
+__launch_bounds__(int(AltDigitBits ? _CUB::detail::current_policy<PolicySelector>().alt_downsweep.threads_per_block
+                                   : _CUB::detail::current_policy<PolicySelector>().downsweep.threads_per_block))
   _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortDownsweepKernel(
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_out,
-    _CCCL_GRID_CONSTANT const ValueT* const d_values_in,
-    _CCCL_GRID_CONSTANT ValueT* const d_values_out,
-    _CCCL_GRID_CONSTANT OffsetT* const d_spine,
-    _CCCL_GRID_CONSTANT const OffsetT num_items,
-    _CCCL_GRID_CONSTANT const int current_bit,
-    _CCCL_GRID_CONSTANT const int num_bits,
+    const KeyT* const d_keys_in,
+    KeyT* const d_keys_out,
+    const ValueT* const d_values_in,
+    ValueT* const d_values_out,
+    OffsetT* const d_spine,
+    const OffsetT num_items,
+    const int current_bit,
+    const int num_bits,
     GridEvenShare<OffsetT> even_share,
-    _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+    const DecomposerT decomposer = {})
 {
-  static constexpr radix_sort_policy policy = current_policy<PolicySelector>();
+  static constexpr RadixSortPolicy policy = _CUB::detail::current_policy<PolicySelector>();
 
-  static constexpr radix_sort_upsweep_policy active_upsweep_policy =
-    ALT_DIGIT_BITS ? policy.alt_upsweep : policy.upsweep;
-  static constexpr radix_sort_downsweep_policy active_downsweep_policy =
-    ALT_DIGIT_BITS ? policy.alt_downsweep : policy.downsweep;
+  static constexpr RadixSortUpsweepPolicy active_upsweep_policy = AltDigitBits ? policy.alt_upsweep : policy.upsweep;
+  static constexpr RadixSortDownsweepPolicy active_downsweep_policy =
+    AltDigitBits ? policy.alt_downsweep : policy.downsweep;
+
+  // The pass planning in the dispatch runs ceil(num_bits / downsweep.radix_bits) passes in total, using alternate
+  // passes to sort the excess bits. This only adds up if each alternate pass sorts at most one bit less.
+  static_assert(policy.alt_downsweep.radix_bits == policy.downsweep.radix_bits
+                  || policy.alt_downsweep.radix_bits == policy.downsweep.radix_bits - 1,
+                "RadixSortPolicy: alt_downsweep.radix_bits must equal downsweep.radix_bits or be one less");
 
   static constexpr int TILE_ITEMS =
-    ::cuda::std::max(active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
-                     active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
+    (::cuda::std::max) (active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
+                        active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
 
-  using ActiveDownsweepPolicyT = AgentRadixSortDownsweepPolicy<
+  using ActiveDownsweepPolicyT = detail::agent_radix_sort_downsweep_policy<
     active_downsweep_policy.threads_per_block,
     active_downsweep_policy.items_per_thread,
     void,
@@ -336,22 +354,22 @@ template <typename PolicySelector,
           typename ValueT,
           typename OffsetT,
           typename DecomposerT = identity_decomposer_t>
-__launch_bounds__(current_policy<PolicySelector>().single_tile.threads_per_block, 1)
+__launch_bounds__(_CUB::detail::current_policy<PolicySelector>().single_tile.threads_per_block, 1)
   _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortSingleTileKernel(
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_out,
-    _CCCL_GRID_CONSTANT const ValueT* const d_values_in,
-    _CCCL_GRID_CONSTANT ValueT* const d_values_out,
+    const KeyT* const d_keys_in,
+    KeyT* const d_keys_out,
+    const ValueT* const d_values_in,
+    ValueT* const d_values_out,
     OffsetT num_items,
-    _CCCL_GRID_CONSTANT const int current_bit,
-    _CCCL_GRID_CONSTANT const int end_bit,
-    _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+    const int current_bit,
+    const int end_bit,
+    const DecomposerT decomposer = {})
 {
   // Constants
-  static constexpr radix_sort_policy policy = current_policy<PolicySelector>();
-  static constexpr int BLOCK_THREADS        = policy.single_tile.threads_per_block;
-  static constexpr int ITEMS_PER_THREAD     = policy.single_tile.items_per_thread;
-  static constexpr bool KEYS_ONLY           = ::cuda::std::is_same_v<ValueT, NullType>;
+  static constexpr RadixSortPolicy policy = _CUB::detail::current_policy<PolicySelector>();
+  static constexpr int BLOCK_THREADS      = policy.single_tile.threads_per_block;
+  static constexpr int ITEMS_PER_THREAD   = policy.single_tile.items_per_thread;
+  static constexpr bool KEYS_ONLY         = ::cuda::std::is_same_v<ValueT, NullType>;
 
   // BlockRadixSort type
   using BlockRadixSortT =
@@ -362,6 +380,11 @@ __launch_bounds__(current_policy<PolicySelector>().single_tile.threads_per_block
                    policy.single_tile.radix_bits,
                    (policy.single_tile.rank_algorithm == RADIX_RANK_MEMOIZE),
                    policy.single_tile.scan_algorithm>;
+
+  // BlockRadixSort::SortBlockedToStriped only sorts stably if the items are loaded in a blocked arrangement
+  static_assert(policy.single_tile.load_algorithm != BLOCK_LOAD_STRIPED,
+                "RadixSortPolicy: single_tile.load_algorithm must not be BLOCK_LOAD_STRIPED, since sorting requires a "
+                "blocked arrangement");
 
   // BlockLoad type (keys)
   using BlockLoadKeys = BlockLoad<KeyT, BLOCK_THREADS, ITEMS_PER_THREAD, policy.single_tile.load_algorithm>;
@@ -400,10 +423,6 @@ __launch_bounds__(current_policy<PolicySelector>().single_tile.threads_per_block
   // Load values
   if (!KEYS_ONLY)
   {
-    // Register pressure work-around: moving num_items through shfl prevents compiler
-    // from reusing guards/addressing from prior guarded loads
-    num_items = ::cuda::device::warp_shuffle_idx(num_items, 0);
-
     BlockLoadValues(temp_storage.load_values).Load(d_values_in, values, num_items);
 
     __syncthreads();
@@ -416,7 +435,7 @@ __launch_bounds__(current_policy<PolicySelector>().single_tile.threads_per_block
       values,
       current_bit,
       end_bit,
-      bool_constant_v < Order == SortOrder::Descending >,
+      bool_constant_v<Order == SortOrder::Descending>,
       bool_constant_v<KEYS_ONLY>,
       decomposer);
 
@@ -424,7 +443,7 @@ __launch_bounds__(current_policy<PolicySelector>().single_tile.threads_per_block
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int ITEM = 0; ITEM < ITEMS_PER_THREAD; ++ITEM)
   {
-    int item_offset = ITEM * BLOCK_THREADS + threadIdx.x;
+    const int item_offset = (ITEM * BLOCK_THREADS) + threadIdx.x;
     if (item_offset < num_items)
     {
       d_keys_out[item_offset] = keys[ITEM];
@@ -452,27 +471,50 @@ template <typename PolicySelector,
           typename KeyT,
           typename OffsetT,
           typename DecomposerT = identity_decomposer_t>
-_CCCL_KERNEL_ATTRIBUTES
-__launch_bounds__(current_policy<PolicySelector>().histogram.threads_per_block) void DeviceRadixSortHistogramKernel(
-  _CCCL_GRID_CONSTANT OffsetT* const d_bins_out,
-  _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-  _CCCL_GRID_CONSTANT const OffsetT num_items,
-  _CCCL_GRID_CONSTANT const int start_bit,
-  _CCCL_GRID_CONSTANT const int end_bit,
-  _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+_CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
+  _CUB::detail::current_policy<PolicySelector>()
+    .histogram.threads_per_block) void DeviceRadixSortHistogramKernel(OffsetT* const d_bins_out,
+                                                                      const KeyT* const d_keys_in,
+                                                                      const OffsetT num_items,
+                                                                      const int start_bit,
+                                                                      const int end_bit,
+                                                                      const DecomposerT decomposer = {})
 {
-  static constexpr radix_sort_histogram_policy policy = current_policy<PolicySelector>().histogram;
+  static constexpr RadixSortHistogramPolicy policy = _CUB::detail::current_policy<PolicySelector>().histogram;
 
-  using HistogramPolicyT =
-    AgentRadixSortHistogramPolicy<policy.threads_per_block,
-                                  policy.items_per_thread,
-                                  policy.num_parts,
-                                  void,
-                                  policy.radix_bits>;
+  using HistogramPolicyT = detail::agent_radix_sort_histogram_policy<
+    policy.threads_per_block,
+    policy.items_per_thread,
+    policy.private_partitions,
+    void,
+    policy.radix_bits>;
   using AgentT = AgentRadixSortHistogram<HistogramPolicyT, Order == SortOrder::Descending, KeyT, OffsetT, DecomposerT>;
   __shared__ typename AgentT::TempStorage temp_storage;
   AgentT agent(temp_storage, d_bins_out, d_keys_in, num_items, start_bit, end_bit, decomposer);
   agent.Process();
+}
+
+template <typename PolicySelector, typename InitT0, typename InitT1>
+_CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortInitKernel(
+  InitT0* const d_items0, const size_t num_items0, InitT1* const d_items1, const size_t num_items1)
+{
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+
+  const size_t stride = static_cast<size_t>(blockDim.x) * gridDim.x;
+  for (size_t idx = (static_cast<size_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
+       idx < (::cuda::std::max) (num_items0, num_items1);
+       idx += stride)
+  {
+    if (idx < num_items0)
+    {
+      d_items0[idx] = 0;
+    }
+    if (idx < num_items1)
+    {
+      d_items1[idx] = 0;
+    }
+  }
 }
 
 template <typename PolicySelector,
@@ -483,32 +525,35 @@ template <typename PolicySelector,
           typename PortionOffsetT,
           typename AtomicOffsetT = PortionOffsetT,
           typename DecomposerT   = identity_decomposer_t>
-_CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(current_policy<PolicySelector>().onesweep.threads_per_block)
+_CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().onesweep.threads_per_block)
   DeviceRadixSortOnesweepKernel(
-    _CCCL_GRID_CONSTANT AtomicOffsetT* const d_lookback,
-    _CCCL_GRID_CONSTANT AtomicOffsetT* const d_ctrs,
-    _CCCL_GRID_CONSTANT OffsetT* const d_bins_out,
-    _CCCL_GRID_CONSTANT const OffsetT* const d_bins_in,
-    _CCCL_GRID_CONSTANT KeyT* const d_keys_out,
-    _CCCL_GRID_CONSTANT const KeyT* const d_keys_in,
-    _CCCL_GRID_CONSTANT ValueT* const d_values_out,
-    _CCCL_GRID_CONSTANT const ValueT* const d_values_in,
-    _CCCL_GRID_CONSTANT const PortionOffsetT num_items,
-    _CCCL_GRID_CONSTANT const int current_bit,
-    _CCCL_GRID_CONSTANT const int num_bits,
-    _CCCL_GRID_CONSTANT const DecomposerT decomposer = {})
+    AtomicOffsetT* const d_lookback,
+    AtomicOffsetT* const d_ctrs,
+    OffsetT* const d_bins_out,
+    const OffsetT* const d_bins_in,
+    KeyT* const d_keys_out,
+    const KeyT* const d_keys_in,
+    ValueT* const d_values_out,
+    const ValueT* const d_values_in,
+    const PortionOffsetT num_items,
+    const int current_bit,
+    const int num_bits,
+    const DecomposerT decomposer = {})
 {
-  static constexpr radix_sort_onesweep_policy policy = current_policy<PolicySelector>().onesweep;
-  using OnesweepPolicyT                              = AgentRadixSortOnesweepPolicy<
-                                 policy.threads_per_block,
-                                 policy.items_per_thread,
-                                 void,
-                                 policy.rank_num_parts,
-                                 policy.rank_algorith,
-                                 policy.scan_algorithm,
-                                 policy.store_algorithm,
-                                 policy.radix_bits,
-                                 NoScaling<policy.threads_per_block, policy.items_per_thread>>;
+  static constexpr RadixSortOnesweepPolicy policy = _CUB::detail::current_policy<PolicySelector>().onesweep;
+  // The digit offsets computed by the histogram and exclusive sum kernels must use the same digits as this kernel
+  static_assert(policy.radix_bits == _CUB::detail::current_policy<PolicySelector>().histogram.radix_bits,
+                "RadixSortPolicy: onesweep.radix_bits must equal histogram.radix_bits");
+  using OnesweepPolicyT = detail::agent_radix_sort_onesweep_policy<
+    0,
+    0,
+    void,
+    policy.rank_private_partitions,
+    policy.rank_algorithm,
+    policy.scan_algorithm,
+    policy.store_algorithm,
+    policy.radix_bits,
+    NoScaling<policy.threads_per_block, policy.items_per_thread>>;
 
   using AgentT =
     AgentRadixSortOnesweep<OnesweepPolicyT,
@@ -541,24 +586,30 @@ _CCCL_KERNEL_ATTRIBUTES void __launch_bounds__(current_policy<PolicySelector>().
  * Exclusive sum kernel
  */
 template <typename PolicySelector, typename OffsetT>
-_CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortExclusiveSumKernel(_CCCL_GRID_CONSTANT OffsetT* const d_bins)
+_CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortExclusiveSumKernel(OffsetT* const d_bins)
 {
-  static constexpr radix_sort_exclusive_sum_policy policy = current_policy<PolicySelector>().exclusive_sum;
-  constexpr int RADIX_BITS                                = policy.radix_bits;
-  constexpr int RADIX_DIGITS                              = 1 << RADIX_BITS;
-  constexpr int BLOCK_THREADS                             = policy.threads_per_block;
-  constexpr int BINS_PER_THREAD                           = (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS;
-  using BlockScan                                         = cub::BlockScan<OffsetT, BLOCK_THREADS>;
+  static constexpr RadixSortExclusiveSumPolicy policy = _CUB::detail::current_policy<PolicySelector>().exclusive_sum;
+  // The bins written by the histogram kernel must use the same digits as this kernel
+  static_assert(policy.radix_bits == _CUB::detail::current_policy<PolicySelector>().histogram.radix_bits,
+                "RadixSortPolicy: exclusive_sum.radix_bits must equal histogram.radix_bits");
+  constexpr int RADIX_BITS      = policy.radix_bits;
+  constexpr int RADIX_DIGITS    = 1 << RADIX_BITS;
+  constexpr int BLOCK_THREADS   = policy.threads_per_block;
+  constexpr int BINS_PER_THREAD = (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS;
+  using BlockScan               = cub::BlockScan<OffsetT, BLOCK_THREADS>;
   __shared__ typename BlockScan::TempStorage temp_storage;
+
+  // Make sure the histograms are done
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
   // load the bins
   OffsetT bins[BINS_PER_THREAD];
-  int bin_start = blockIdx.x * RADIX_DIGITS;
+  const int bin_start = blockIdx.x * RADIX_DIGITS;
 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int u = 0; u < BINS_PER_THREAD; ++u)
   {
-    int bin = threadIdx.x * BINS_PER_THREAD + u;
+    const int bin = (threadIdx.x * BINS_PER_THREAD) + u;
     if (bin >= RADIX_DIGITS)
     {
       break;
@@ -573,7 +624,7 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortExclusiveSumKernel(_CCCL_GRID_CONSTA
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int u = 0; u < BINS_PER_THREAD; ++u)
   {
-    int bin = threadIdx.x * BINS_PER_THREAD + u;
+    const int bin = (threadIdx.x * BINS_PER_THREAD) + u;
     if (bin >= RADIX_DIGITS)
     {
       break;

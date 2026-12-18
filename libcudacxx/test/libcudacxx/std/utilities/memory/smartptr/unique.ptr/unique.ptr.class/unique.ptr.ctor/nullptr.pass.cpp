@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// XFAIL: enable-tile
-// error: dynamic memory allocation is unsupported in tile code
+// UNSUPPORTED: force-tile
+// error: dynamic allocation is not supported in tile mode
 
 // <memory>
 
@@ -20,22 +20,23 @@
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
 
+#include "deleter_types.h"
 #include "test_macros.h"
 #include "unique_ptr_test_helper.h"
 
-#if !TEST_COMPILER(NVRTC) // no dynamic initialization
+#if !TEST_CUDA_COMPILER(NVRTC) // no dynamic initialization
 _CCCL_CONSTINIT cuda::std::unique_ptr<int> global_static_unique_ptr_single(nullptr);
 _CCCL_CONSTINIT cuda::std::unique_ptr<int[]> global_static_unique_ptr_runtime(nullptr);
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 
 struct NonDefaultDeleter
 {
   NonDefaultDeleter() = delete;
-  TEST_FUNC void operator()(void*) const {}
+  TEST_HOST_DEVICE_FUNC void operator()(void*) const {}
 };
 
 template <class VT>
-TEST_FUNC TEST_CONSTEXPR_CXX23 void test_basic()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 void test_basic()
 {
   {
     using U1 = cuda::std::unique_ptr<VT>;
@@ -60,7 +61,7 @@ TEST_FUNC TEST_CONSTEXPR_CXX23 void test_basic()
 }
 
 template <class VT>
-TEST_FUNC TEST_CONSTEXPR_CXX23 void test_sfinae()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 void test_sfinae()
 {
   { // the constructor does not participate in overload resolution when
     // the deleter is a pointer type
@@ -100,7 +101,7 @@ DEFINE_AND_RUN_IS_INCOMPLETE_TEST({
 })
 #endif // !_CCCL_CUDA_COMPILATION()
 
-TEST_FUNC TEST_CONSTEXPR_CXX23 bool test()
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 bool test()
 {
   {
     test_basic<int>();

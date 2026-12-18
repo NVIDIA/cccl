@@ -9,26 +9,29 @@
 // UNSUPPORTED: pre-sm-70
 // UNSUPPORTED: windows
 
-// XFAIL: enable-tile
+// UNSUPPORTED: force-tile
 // error: asm statement is unsupported in tile code
 
 // <cuda/atomic>
 
 #include <cuda/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "test_macros.h"
 
 template <typename T>
-TEST_FUNC constexpr T combine_literal(uint64_t lower, uint64_t upper)
+TEST_HOST_DEVICE_FUNC constexpr T combine_literal(uint64_t lower, uint64_t upper)
 {
   return T(lower) | (T(upper) << 64);
 }
 
 template <template <typename, typename> class Selector, cuda::thread_scope ThreadScope>
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   {
     using T = __int128_t;
@@ -60,8 +63,10 @@ int main(int, char**)
   NV_DISPATCH_TARGET(
     NV_PROVIDES_SM_70,
     (test<local_memory_selector, cuda::thread_scope_thread>(); test<shared_memory_selector, cuda::thread_scope_block>();
+     test<shared_memory_selector, cuda::thread_scope_cluster>();
      test<global_memory_selector, cuda::thread_scope_block>();
-     test<global_memory_selector, cuda::thread_scope_device>();))
+     test<global_memory_selector, cuda::thread_scope_device>();
+     test<global_memory_selector, cuda::thread_scope_cluster>();))
 #endif
   return 0;
 }

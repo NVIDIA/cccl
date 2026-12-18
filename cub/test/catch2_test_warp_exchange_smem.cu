@@ -1,7 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/warp/warp_exchange.cuh>
+
+#include <cuda/__cccl_config>
+
+#include <cstdint>
+
 #include "catch2_test_warp_exchange.cuh"
+#include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/generator_common.h>
 
 namespace
 {
@@ -39,7 +48,8 @@ struct params_t
 };
 } // namespace
 
-C2H_TEST("Scatter to striped works", "[exchange][warp][smem]", inout_types, logical_warp_threads, items_per_thread)
+CUB_TEST(
+  "Scatter to striped works", "[exchange][warp][smem]", CUB_SMALL, inout_types, logical_warp_threads, items_per_thread)
 {
   using params   = params_t<TestType>;
   using in_type  = typename params::in_type;
@@ -58,7 +68,8 @@ C2H_TEST("Scatter to striped works", "[exchange][warp][smem]", inout_types, logi
   REQUIRE(h_expected_output == d_out);
 }
 
-C2H_TEST("Blocked to striped works", "[exchange][warp][smem]", inout_types, logical_warp_threads, items_per_thread)
+CUB_TEST(
+  "Blocked to striped works", "[exchange][warp][smem]", CUB_SMALL, inout_types, logical_warp_threads, items_per_thread)
 {
   using params   = params_t<TestType>;
   using in_type  = typename params::in_type;
@@ -78,7 +89,8 @@ C2H_TEST("Blocked to striped works", "[exchange][warp][smem]", inout_types, logi
   REQUIRE(h_expected_output == d_out);
 }
 
-C2H_TEST("Striped to blocked works", "[exchange][warp][smem]", inout_types, logical_warp_threads, items_per_thread)
+CUB_TEST(
+  "Striped to blocked works", "[exchange][warp][smem]", CUB_SMALL, inout_types, logical_warp_threads, items_per_thread)
 {
   using params   = params_t<TestType>;
   using in_type  = typename params::in_type;

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -41,10 +41,12 @@ _CCCL_API constexpr auto __fp_native_type_impl()
   {
     return double{};
   }
+  // Unsupported native formats intentionally produce void in the fallback branches.
+  // NOLINTBEGIN(bugprone-branch-clone)
   else if constexpr (_Fmt == __fp_format::__binary128)
   {
 #if _CCCL_HAS_FLOAT128()
-    return __float128{0.0};
+    return __float128{};
 #elif _CCCL_HAS_LONG_DOUBLE() && LDBL_MIN_EXP == -16381 && LDBL_MAX_EXP == 16384 && LDBL_MANT_DIG == 113
     return (long double) {};
 #else // ^^^ has native binary128 ^^^ / vvv no native binary128 vvv
@@ -63,10 +65,11 @@ _CCCL_API constexpr auto __fp_native_type_impl()
   {
     return;
   }
+  // NOLINTEND(bugprone-branch-clone)
 }
 
 template <__fp_format _Fmt>
-using __fp_native_type_t = decltype(__fp_native_type_impl<_Fmt>());
+using __fp_native_type_t _CCCL_NODEBUG = decltype(::cuda::std::__fp_native_type_impl<_Fmt>());
 
 template <__fp_format _Fmt>
 inline constexpr bool __fp_has_native_type_v = !is_void_v<__fp_native_type_t<_Fmt>>;

@@ -16,9 +16,9 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include "test_allocator.h"
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 // Types that can be used to test copy/move operations
 
@@ -36,19 +36,19 @@ struct MutableCopy
   TEST_FUNC constexpr MutableCopy(const MutableCopy&) = delete;
 #endif // TEST_STD_VER >= 2020 || !TEST_COMPILER(MSVC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr MutableCopy(cuda::std::allocator_arg_t, const test_allocator<int>&, MutableCopy& o)
       : val(o.val)
       , alloc_constructed(true)
   {}
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <>
 struct cuda::std::uses_allocator<MutableCopy, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct ConstCopy
 {
@@ -64,19 +64,19 @@ struct ConstCopy
   TEST_FUNC constexpr ConstCopy(ConstCopy&) = delete;
 #endif // TEST_STD_VER >= 2020 || !TEST_COMPILER(MSVC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr ConstCopy(cuda::std::allocator_arg_t, const test_allocator<int>&, const ConstCopy& o)
       : val(o.val)
       , alloc_constructed(true)
   {}
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <>
 struct cuda::std::uses_allocator<ConstCopy, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct MutableMove
 {
@@ -92,19 +92,19 @@ struct MutableMove
   TEST_FUNC constexpr MutableMove(const MutableMove&&) = delete;
 #endif // TEST_STD_VER >= 2020 || !TEST_COMPILER(MSVC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr MutableMove(cuda::std::allocator_arg_t, const test_allocator<int>&, MutableMove&& o)
       : val(o.val)
       , alloc_constructed(true)
   {}
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <>
 struct cuda::std::uses_allocator<MutableMove, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct ConstMove
 {
@@ -122,21 +122,21 @@ struct ConstMove
   TEST_FUNC constexpr ConstMove(ConstMove&&) = delete;
 #endif // TEST_STD_VER >= 2020 || !TEST_COMPILER(MSVC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr ConstMove(cuda::std::allocator_arg_t, const test_allocator<int>&, const ConstMove&& o)
       : val(o.val)
       , alloc_constructed(true)
   {}
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <>
 struct cuda::std::uses_allocator<ConstMove, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
-template <class T>
+template <class T, bool NothrowConstructible = true>
 struct ConvertibleFrom
 {
   T v{};
@@ -145,44 +145,45 @@ struct ConvertibleFrom
   constexpr ConvertibleFrom() = default;
 
   template <class U = T, cuda::std::enable_if_t<cuda::std::is_constructible_v<U, U&>, int> = 0>
-  TEST_FUNC constexpr ConvertibleFrom(T& _v)
+  TEST_FUNC constexpr ConvertibleFrom(T& _v) noexcept(NothrowConstructible)
       : v(_v)
   {}
 
   template <class U                                                                                              = T,
             cuda::std::enable_if_t<cuda::std::is_constructible_v<U, const U&> && !cuda::std::is_const_v<U>, int> = 0>
-  TEST_FUNC constexpr ConvertibleFrom(const T& _v)
+  TEST_FUNC constexpr ConvertibleFrom(const T& _v) noexcept(NothrowConstructible)
       : v(_v)
   {}
 
   template <class U = T, cuda::std::enable_if_t<cuda::std::is_constructible_v<U, U&&>, int> = 0>
-  TEST_FUNC constexpr ConvertibleFrom(T&& _v)
+  TEST_FUNC constexpr ConvertibleFrom(T&& _v) noexcept(NothrowConstructible)
       : v(cuda::std::move(_v))
   {}
 
   template <class U                                                                                               = T,
             cuda::std::enable_if_t<cuda::std::is_constructible_v<U, const U&&> && !cuda::std::is_const_v<U>, int> = 0>
-  TEST_FUNC constexpr ConvertibleFrom(const T&& _v)
+  TEST_FUNC constexpr ConvertibleFrom(const T&& _v) noexcept(NothrowConstructible)
       : v(cuda::std::move(_v))
   {}
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   template <class U, cuda::std::enable_if_t<cuda::std::is_constructible_v<ConvertibleFrom, U&&>, int> = 0>
-  TEST_FUNC constexpr ConvertibleFrom(cuda::std::allocator_arg_t, const test_allocator<int>&, U&& _u)
+  TEST_FUNC constexpr ConvertibleFrom(cuda::std::allocator_arg_t, const test_allocator<int>&, U&& _u) noexcept(
+    NothrowConstructible)
       : ConvertibleFrom{cuda::std::forward<U>(_u)}
   {
     alloc_constructed = true;
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class T>
 struct cuda::std::uses_allocator<ConvertibleFrom<T>, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
-template <class T>
+template <class T, bool NothrowConstructible = true>
 struct ExplicitConstructibleFrom
 {
   T v{};
@@ -191,42 +192,43 @@ struct ExplicitConstructibleFrom
   constexpr explicit ExplicitConstructibleFrom() = default;
 
   template <class U = T, cuda::std::enable_if_t<cuda::std::is_constructible_v<U, U&>, int> = 0>
-  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(T& _v)
+  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(T& _v) noexcept(NothrowConstructible)
       : v(_v)
   {}
 
   template <class U                                                                                              = T,
             cuda::std::enable_if_t<cuda::std::is_constructible_v<U, const U&> && !cuda::std::is_const_v<U>, int> = 0>
-  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(const T& _v)
+  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(const T& _v) noexcept(NothrowConstructible)
       : v(_v)
   {}
 
   template <class U = T, cuda::std::enable_if_t<cuda::std::is_constructible_v<U, U&&>, int> = 0>
-  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(T&& _v)
+  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(T&& _v) noexcept(NothrowConstructible)
       : v(cuda::std::move(_v))
   {}
 
   template <class U                                                                                               = T,
             cuda::std::enable_if_t<cuda::std::is_constructible_v<U, const U&&> && !cuda::std::is_const_v<U>, int> = 0>
-  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(const T&& _v)
+  TEST_FUNC constexpr explicit ExplicitConstructibleFrom(const T&& _v) noexcept(NothrowConstructible)
       : v(cuda::std::move(_v))
   {}
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   template <class U, cuda::std::enable_if_t<cuda::std::is_constructible_v<ExplicitConstructibleFrom, U&&>, int> = 0>
-  TEST_FUNC constexpr ExplicitConstructibleFrom(cuda::std::allocator_arg_t, const test_allocator<int>&, U&& _u)
+  TEST_FUNC constexpr ExplicitConstructibleFrom(
+    cuda::std::allocator_arg_t, const test_allocator<int>&, U&& _u) noexcept(NothrowConstructible)
       : ExplicitConstructibleFrom{cuda::std::forward<U>(_u)}
   {
     alloc_constructed = true;
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class T>
 struct cuda::std::uses_allocator<ExplicitConstructibleFrom<T>, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct TracedCopyMove
 {
@@ -264,21 +266,21 @@ struct TracedCopyMove
       , constMove(other.constMove + 1)
   {}
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   template <class U, cuda::std::enable_if_t<cuda::std::is_constructible_v<TracedCopyMove, U&&>, int> = 0>
   TEST_FUNC constexpr TracedCopyMove(cuda::std::allocator_arg_t, const test_allocator<int>&, U&& _u)
       : TracedCopyMove{cuda::std::forward<U>(_u)}
   {
     alloc_constructed = true;
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <>
 struct cuda::std::uses_allocator<TracedCopyMove, test_allocator<int>> : cuda::std::true_type
 {};
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 // If the constructor tuple(tuple<UTypes...>&) is not available,
 // the fallback call to `tuple(const tuple&) = default;` or any other
@@ -286,6 +288,16 @@ struct cuda::std::uses_allocator<TracedCopyMove, test_allocator<int>> : cuda::st
 TEST_FUNC constexpr bool nonConstCopyCtrCalled(const TracedCopyMove& obj)
 {
   return obj.nonConstCopy == 1 && obj.constCopy == 0 && obj.constMove == 0 && obj.nonConstMove == 0;
+}
+
+TEST_FUNC constexpr bool constCopyCtrCalled(const TracedCopyMove& obj)
+{
+  return obj.nonConstCopy == 0 && obj.constCopy == 1 && obj.constMove == 0 && obj.nonConstMove == 0;
+}
+
+TEST_FUNC constexpr bool moveCtrCalled(const TracedCopyMove& obj)
+{
+  return obj.nonConstMove == 1 && obj.constMove == 0 && obj.constCopy == 0 && obj.nonConstCopy == 0;
 }
 
 // If the constructor tuple(const tuple<UTypes...>&&) is not available,
@@ -437,10 +449,12 @@ struct AssignableFrom
 
   constexpr AssignableFrom() = default;
 
+  // NOLINTBEGIN(bugprone-forwarding-reference-overload)
   template <class U, cuda::std::enable_if_t<cuda::std::is_constructible_v<T, U&&>, int> = 0>
-  TEST_FUNC constexpr AssignableFrom(U&& u) // NOLINT(bugprone-forwarding-reference-overload)
+  TEST_FUNC constexpr AssignableFrom(U&& u)
       : v(cuda::std::forward<U>(u))
   {}
+  // NOLINTEND(bugprone-forwarding-reference-overload)
 
   template <class U = T, cuda::std::enable_if_t<cuda::std::is_copy_assignable_v<U>, int> = 0>
   TEST_FUNC constexpr AssignableFrom& operator=(const T& t)

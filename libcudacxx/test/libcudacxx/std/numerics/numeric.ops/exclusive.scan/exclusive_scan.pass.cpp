@@ -17,13 +17,17 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/numeric>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class Iter1, class T>
 TEST_FUNC constexpr void test(Iter1 first, Iter1 last, T init, const T* rFirst, const T* rLast)
 {
@@ -44,6 +48,7 @@ TEST_FUNC constexpr void test(Iter1 first, Iter1 last, T init, const T* rFirst, 
   assert(cuda::std::equal(out, end, rFirst, rLast));
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 template <class Iter>
 TEST_FUNC constexpr void test()
 {
@@ -64,6 +69,7 @@ TEST_FUNC constexpr cuda::std::size_t triangle(size_t n)
 }
 
 //  Basic sanity
+_CCCL_EXEC_CHECK_DISABLE
 TEST_FUNC constexpr void basic_tests()
 {
   {
@@ -97,6 +103,7 @@ TEST_FUNC constexpr void basic_tests()
   }
 }
 
+_CCCL_EXEC_CHECK_DISABLE
 TEST_FUNC constexpr bool test()
 {
   basic_tests();
@@ -109,12 +116,12 @@ TEST_FUNC constexpr bool test()
   test<const int*>();
   test<int*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<const int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
-#if TEST_CUDA_COMPILATION()
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<const int*>>();))
-#endif // TEST_CUDA_COMPILATION()
+#endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS
 
   return true;
 }

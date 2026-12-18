@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,11 +21,10 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__exception/terminate.h>
+#include <cuda/std/__exception/terminate.h> // IWYU pragma: keep
+#include <cuda/std/__host_stdlib/cstdio> // IWYU pragma: keep
 
-#if _CCCL_HOSTED()
-#  include <cstdio>
-#endif // _CCCL_HOSTED()
+#include <nv/target>
 
 #include <cuda/std/__cccl/prologue.h>
 
