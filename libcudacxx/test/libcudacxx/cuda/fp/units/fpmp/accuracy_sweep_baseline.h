@@ -14,7 +14,7 @@
 // libcudacxx/benchmarks/fp/fp_sweep_baseline.py; regenerate it from a benchmark table after a
 // deliberate accuracy change rather than editing it by hand.
 //
-// Source: CCCL main f4e719d5ca, RTX 6000 Ada (sm_89) with device binary128, 2026-12-10
+// Source: CCCL main 3fd572fc87, RTX 6000 Ada (sm_89) with device binary128, 2026-12-18
 
 #ifndef TEST_FPMP_ACCURACY_SWEEP_BASELINE_H
 #define TEST_FPMP_ACCURACY_SWEEP_BASELINE_H
@@ -24,7 +24,7 @@ namespace fpmp_sweep
 inline constexpr int baseline_log2_samples       = 20;
 inline constexpr int baseline_log2_samples_fp128 = 16;
 inline constexpr const char* baseline_source =
-  "CCCL main f4e719d5ca, RTX 6000 Ada (sm_89) with device binary128, 2026-12-10";
+  "CCCL main 3fd572fc87, RTX 6000 Ada (sm_89) with device binary128, 2026-12-18";
 
 // func, type, level, u2
 inline constexpr baseline_entry baseline[] = {
@@ -124,39 +124,39 @@ inline constexpr baseline_entry baseline[] = {
   {"acosh", "fp32mp2", "low", 4.258},
   {"acosh", "fp32mp2", "mid", 4.258},
   {"acosh", "fp32mp2", "high", 4.258},
-  {"acosh", "fp64mp2", "low", 0.4999},
-  {"acosh", "fp64mp2", "mid", 0.4999},
-  {"acosh", "fp64mp2", "high", 0.4999},
+  {"acosh", "fp64mp2", "low", 3.945},
+  {"acosh", "fp64mp2", "mid", 3.945},
+  {"acosh", "fp64mp2", "high", 3.945},
   {"asinh", "fp32mp2", "low", 4.267},
   {"asinh", "fp32mp2", "mid", 4.267},
   {"asinh", "fp32mp2", "high", 4.267},
-  {"asinh", "fp64mp2", "low", 0.4998},
-  {"asinh", "fp64mp2", "mid", 0.4998},
-  {"asinh", "fp64mp2", "high", 0.4998},
+  {"asinh", "fp64mp2", "low", 3.981},
+  {"asinh", "fp64mp2", "mid", 3.981},
+  {"asinh", "fp64mp2", "high", 3.981},
   {"atanh", "fp32mp2", "low", 7.083},
   {"atanh", "fp32mp2", "mid", 7.083},
   {"atanh", "fp32mp2", "high", 2.602},
-  {"atanh", "fp64mp2", "low", 0.4998},
-  {"atanh", "fp64mp2", "mid", 0.4998},
-  {"atanh", "fp64mp2", "high", 0.4998},
+  {"atanh", "fp64mp2", "low", 4.098},
+  {"atanh", "fp64mp2", "mid", 4.098},
+  {"atanh", "fp64mp2", "high", 4.098},
   {"cosh", "fp32mp2", "low", 3.319},
   {"cosh", "fp32mp2", "mid", 3.319},
   {"cosh", "fp32mp2", "high", 3.319},
-  {"cosh", "fp64mp2", "low", 0.4999},
-  {"cosh", "fp64mp2", "mid", 0.4999},
-  {"cosh", "fp64mp2", "high", 0.4999},
+  {"cosh", "fp64mp2", "low", 3.143},
+  {"cosh", "fp64mp2", "mid", 3.143},
+  {"cosh", "fp64mp2", "high", 3.143},
   {"sinh", "fp32mp2", "low", 4.756},
   {"sinh", "fp32mp2", "mid", 4.756},
   {"sinh", "fp32mp2", "high", 3.401},
-  {"sinh", "fp64mp2", "low", 0.4999},
-  {"sinh", "fp64mp2", "mid", 0.4999},
-  {"sinh", "fp64mp2", "high", 0.4999},
+  {"sinh", "fp64mp2", "low", 3.018},
+  {"sinh", "fp64mp2", "mid", 3.018},
+  {"sinh", "fp64mp2", "high", 3.018},
   {"tanh", "fp32mp2", "low", 5.252},
   {"tanh", "fp32mp2", "mid", 5.252},
   {"tanh", "fp32mp2", "high", 2.626},
-  {"tanh", "fp64mp2", "low", 0.4953},
-  {"tanh", "fp64mp2", "mid", 0.4953},
-  {"tanh", "fp64mp2", "high", 0.4953},
+  {"tanh", "fp64mp2", "low", 4.322},
+  {"tanh", "fp64mp2", "mid", 4.322},
+  {"tanh", "fp64mp2", "high", 4.322},
   // invtrig
   {"acos", "fp32mp2", "low", 5.004},
   {"acos", "fp32mp2", "mid", 5.004},

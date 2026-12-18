@@ -315,9 +315,9 @@ using ops_rounding = type_list<op_floor, op_ceil, op_round, op_trunc, op_rint, o
 // ---- the precision of the fp64mp2 implementation in this build ----------------------------
 // The library has pair algorithms for the fp64mp2 arithmetic, the square and cube roots and
 // their reciprocals, hypot, the exponentials and logarithms, sin, cos, tan, the inverse
-// trigonometric functions and the rounding functions, which keep their extended precision on
-// every device. Its other fp64mp2 math functions (pow, the hyperbolic functions and their
-// inverses, fmod and remainder) compute in binary128 only where the device has it (every
+// trigonometric functions, the hyperbolic functions and their inverses and the rounding
+// functions, which keep their extended precision on every device. Its other fp64mp2 math
+// functions (pow, fmod and remainder) compute in binary128 only where the device has it (every
 // targeted architecture compute capability 10.0 or later, or _CCCL_FPMP_FP128_DEVICE_OPS=1 on
 // a toolchain that provides it earlier; CCCL_FPMP_FP128_MATH_FALLBACK forces either way) and
 // the build opts into CUDA's binary128 intrinsics (_CCCL_FPMP_CUDA_FP128_INTRINSICS);
@@ -369,6 +369,12 @@ using ops_fp64mp2_pair = type_list<
   op_acos,
   op_atan,
   op_atan2,
+  op_sinh,
+  op_cosh,
+  op_tanh,
+  op_asinh,
+  op_acosh,
+  op_atanh,
   op_floor,
   op_ceil,
   op_round,
