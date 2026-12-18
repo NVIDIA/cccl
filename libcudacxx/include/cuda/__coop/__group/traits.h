@@ -34,8 +34,8 @@ struct __viewed_group
 {
   using type _CCCL_NODEBUG = _Group;
 };
-template <class _Unit, class _Group, class _MappingResult>
-struct __viewed_group<group_view<_Unit, _Group, _MappingResult>>
+template <class _Unit, class _Group, class _MappingResult, class _SynchronizerInstance>
+struct __viewed_group<group_view<_Unit, _Group, _MappingResult, _SynchronizerInstance>>
 {
   using type _CCCL_NODEBUG = _Group;
 };
@@ -49,10 +49,10 @@ template <class _ParentGroup>
 inline constexpr bool __is_parent_group_query_v<_ParentGroup, _ParentGroup> = true;
 template <class _ParentGroup>
 inline constexpr bool __is_parent_group_query_v<parent_group_t, _ParentGroup> = true;
-template <class _ParentGroup, class _ViewMappingResult>
-inline constexpr bool
-  __is_parent_group_query_v<group_view<typename _ParentGroup::unit_level, _ParentGroup, _ViewMappingResult>,
-                            _ParentGroup> = true;
+template <class _ParentGroup, class _ViewMappingResult, class _SynchronizerInstance>
+inline constexpr bool __is_parent_group_query_v<
+  group_view<typename _ParentGroup::unit_level, _ParentGroup, _ViewMappingResult, _SynchronizerInstance>,
+  _ParentGroup> = true;
 
 _CCCL_END_NAMESPACE_CUDA_COOP
 

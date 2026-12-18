@@ -19,17 +19,20 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/detail/type_traits.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl.cuh>
 
+#include <cuda/__cmath/pow2.h>
 #include <cuda/__functional/maximum.h>
 #include <cuda/__functional/minimum.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -98,7 +101,8 @@ CUB_NAMESPACE_BEGIN
 template <typename T, int LogicalWarpThreads = detail::warp_threads>
 class WarpReduceBroadcast
 {
-  using backend = detail::WarpReduceShfl<T, LogicalWarpThreads, true>;
+  using warp_reduce_t _CCCL_NODEBUG     = detail::WarpReduceShfl<T, LogicalWarpThreads, true>;
+  using all_lanes_valid_t _CCCL_NODEBUG = ::cuda::std::true_type;
 
 public:
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= detail::warp_threads
@@ -247,8 +251,7 @@ public:
   template <typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
   {
-    NullType temp_storage;
-    return backend{temp_storage}.template Reduce<true>(input, LogicalWarpThreads, reduction_op);
+    return warp_reduce_t{}.Reduce(input, LogicalWarpThreads, reduction_op, all_lanes_valid_t{});
   }
 
   //! @rst

@@ -17,6 +17,7 @@
 // template<class Out>
 //    Out vformat_to(Out out, wstring_view fmt, wformat_args_t args);
 
+#define TEST_FORMAT_LARGE_BUFFER
 #include "checkers/vformat_to.h"
 
 #include "tests/buffer.h"

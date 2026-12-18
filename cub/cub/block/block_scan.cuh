@@ -202,8 +202,8 @@ CUB_NAMESPACE_BEGIN
 //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
 //!     :language: c++
 //!     :dedent:
-//!     :start-after: example-begin exclusive-sum-array
-//!     :end-before: example-end exclusive-sum-array
+//!     :start-after: example-begin exclusive-sum-array-basic
+//!     :end-before: example-end exclusive-sum-array-basic
 //!
 //! Suppose the set of input ``thread_data`` across the block of threads is
 //! ``{[1,1,1,1], [1,1,1,1], ..., [1,1,1,1]}``.
@@ -335,8 +335,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-sum-single
-  //!     :end-before: example-end exclusive-sum-single
+  //!     :start-after: example-begin exclusive-sum-single-basic
+  //!     :end-before: example-end exclusive-sum-single-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is ``1, 1, ..., 1``.
   //! The corresponding output ``thread_data`` in those threads will be ``0, 1, ..., 127``.
@@ -492,8 +492,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-sum-array
-  //!     :end-before: example-end exclusive-sum-array
+  //!     :start-after: example-begin exclusive-sum-array-basic
+  //!     :end-before: example-end exclusive-sum-array-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{ [1,1,1,1], [1,1,1,1], ..., [1,1,1,1] }``.
@@ -1295,8 +1295,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-sum-single
-  //!     :end-before: example-end inclusive-sum-single
+  //!     :start-after: example-begin inclusive-sum-single-basic
+  //!     :end-before: example-end inclusive-sum-single-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is ``1, 1, ..., 1``.
   //! The corresponding output ``thread_data`` in those threads will be ``1, 2, ..., 128``.
@@ -1481,8 +1481,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-sum-array
-  //!     :end-before: example-end inclusive-sum-array
+  //!     :start-after: example-begin inclusive-sum-array-basic
+  //!     :end-before: example-end inclusive-sum-array-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{ [1,1,1,1], [1,1,1,1], ..., [1,1,1,1] }``. The corresponding output
@@ -1620,8 +1620,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-prefix-callback
-  //!     :end-before: example-end inclusive-scan-prefix-callback
+  //!     :start-after: example-begin inclusive-sum-prefix-callback
+  //!     :end-before: example-end inclusive-sum-prefix-callback
   //!
   //! Suppose the input ``d_data`` is ``1, 1, 1, 1, 1, 1, 1, 1, ...``.
   //! The corresponding output for the first segment will be
