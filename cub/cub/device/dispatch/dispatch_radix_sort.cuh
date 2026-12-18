@@ -315,12 +315,6 @@ private:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -388,12 +382,6 @@ public:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -406,12 +394,6 @@ public:
     // Invoke scan_kernel
     if (const auto error = CubDebug(launcher_factory(1, pass_config.scan_config.threads_per_block, 0, stream)
                                       .doit(pass_config.scan_kernel, d_spine, pass_spine_length)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -448,12 +430,6 @@ public:
                   pass_bits,
                   pass_config.even_share,
                   decomposer)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1384,12 +1360,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -1501,12 +1471,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -1519,12 +1483,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     // Invoke scan_kernel
     if (const auto error = CubDebug(launcher_factory(1, pass_config.scan_config.threads_per_block, 0, stream)
                                       .doit(pass_config.scan_kernel, d_spine, pass_spine_length)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1561,12 +1519,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                   pass_bits,
                   pass_config.even_share,
                   decomposer)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

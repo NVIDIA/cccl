@@ -456,12 +456,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -518,12 +512,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
                     init_value,
                     num_items,
                     /* num_stages, unused */ 1)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -674,12 +662,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
@@ -704,12 +686,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
                     init_value,
                     num_items,
                     num_stages)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -786,12 +762,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -848,12 +818,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
                     init_value,
                     num_items,
                     /* num_stages, unused */ 1)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -1311,12 +1275,6 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
     return error;
   }
 
-  // Check for failure to launch
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
@@ -1372,12 +1330,6 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
                   init_value,
                   _CUB::detail::make_num_items_kernel_arg(num_items),
                   /* num_stages, unused */ 1)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1571,12 +1523,6 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -1600,12 +1546,6 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
                   init_value,
                   _CUB::detail::make_num_items_kernel_arg(num_items),
                   num_stages)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
