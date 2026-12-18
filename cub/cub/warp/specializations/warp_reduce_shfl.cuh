@@ -406,6 +406,16 @@ struct WarpReduceShfl
     }
   }
 
+  // If AllLanesValid is true, every lane in the logical warp contributes its input.
+  // Otherwise, only the first valid_items lanes contribute their inputs, and the other lanes may not exist.
+  template <bool AllLanesValid, typename ReductionOp>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T
+  Reduce(const T input, const int valid_items, ReductionOp reduction_op, ::cuda::std::bool_constant<AllLanesValid>)
+  {
+    constexpr auto lanes = AllLanesValid ? warp_reduce_lanes::all_valid : warp_reduce_lanes::some_active;
+    return Reduce(input, valid_items, reduction_op, warp_reduce_lanes_t<lanes>{});
+  }
+
   // HeadSegmented: Whether flags indicate a segment-head or a segment-tail
   // flag:          Whether or not the current lane is a segment head/tail
   template <bool HeadSegmented, typename FlagT, typename ReductionOp>
