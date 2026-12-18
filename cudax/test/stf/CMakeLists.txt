@@ -108,6 +108,7 @@ set(
   reclaiming/graph.cu
   reclaiming/graph_2.cu
   reclaiming/graph_real_oom.cu
+  reclaiming/retry_limit.cu
   reclaiming/stream.cu
   reclaiming/victims.cu
   reductions/many_inc.cu
