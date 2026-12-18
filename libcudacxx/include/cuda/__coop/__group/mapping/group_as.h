@@ -96,7 +96,8 @@ struct __group_as_search
       constexpr auto __size = __offsets[_Last] - __offsets[_First];
       return {0, 0, __size};
     }
-    else if constexpr (constexpr auto __size = __uniform_size(_First, _Last); ::cuda::std::has_single_bit(__size))
+    else if constexpr (constexpr ::cuda::std::uint32_t __size = __uniform_size(_First, _Last);
+                       ::cuda::std::has_single_bit(__size))
     {
       // Equal power-of-two groups need only a shift and a mask, even within a non-uniform partition.
       const auto __rank = __unit / __size;
