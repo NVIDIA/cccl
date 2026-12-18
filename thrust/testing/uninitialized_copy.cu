@@ -4,7 +4,7 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
-#include <thrust/system/cpp/memory.h>
+#include <thrust/system/cpp/pointer.h>
 #include <thrust/uninitialized_copy.h>
 
 #include <cuda/std/utility>
