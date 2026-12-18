@@ -107,6 +107,7 @@ set(
   places/execution_policy_kernel_launch_test.cu
   reclaiming/graph.cu
   reclaiming/active_reader.cu
+  reclaiming/reclaim_failure.cu
   reclaiming/graph_2.cu
   reclaiming/graph_real_oom.cu
   reclaiming/stream.cu
