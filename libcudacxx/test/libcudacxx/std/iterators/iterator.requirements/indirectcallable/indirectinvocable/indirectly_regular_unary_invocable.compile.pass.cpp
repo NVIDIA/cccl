@@ -65,14 +65,14 @@ struct BadInvocable3
 };
 static_assert(!cuda::std::indirectly_regular_unary_invocable<BadInvocable3, It>);
 
-// Should fail when the invocable can't be called with (iter_common_reference_t)
-struct BadInvocable4
+// Should work even when the callable can't be called with iter_common_reference_t, since P2997R1
+struct GoodInvocable4
 {
   template <class T>
   TEST_FUNC R1 operator()(T const&) const;
   R1 operator()(cuda::std::iter_common_reference_t<It>) const = delete;
 };
-static_assert(!cuda::std::indirectly_regular_unary_invocable<BadInvocable4, It>);
+static_assert(cuda::std::indirectly_regular_unary_invocable<GoodInvocable4, It>);
 
 // Should fail when the invocable doesn't have a common reference between its return types
 struct BadInvocable5
