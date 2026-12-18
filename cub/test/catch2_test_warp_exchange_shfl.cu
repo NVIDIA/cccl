@@ -118,7 +118,7 @@ CUB_TEST_CASE("Blocked to striped works with types that are not default construc
               "[exchange][warp][shfl]",
               CUB_SMALL)
 {
-  c2h::device_vector<int> d_errors(1, 0);
+  c2h::device_vector<int> d_errors{0};
   no_default_ctor_kernel<<<1, 32>>>(thrust::raw_pointer_cast(d_errors.data()));
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
