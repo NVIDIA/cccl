@@ -149,9 +149,7 @@ public:
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_register_staged(storage_t&, const int tid)
       : linear_tid{tid}
-  {
-    _CCCL_ASSUME(linear_tid >= 0);
-  }
+  {}
 
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void

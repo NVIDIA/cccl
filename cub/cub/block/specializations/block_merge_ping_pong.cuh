@@ -134,9 +134,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_ping_pong(storage_t& temp_storage, const int tid)
       : temp_storage{temp_storage}
       , linear_tid{tid}
-  {
-    _CCCL_ASSUME(linear_tid >= 0);
-  }
+  {}
 
   template <typename CompareOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const key_t*
