@@ -75,6 +75,11 @@ struct level_synchronizer::__synchronizer_instance
     return false;
   }
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return false;
+  }
+
   template <bool _Aligned>
   _CCCL_DEVICE_API static void __sync_impl()
   {
@@ -117,6 +122,11 @@ struct level_synchronizer::__synchronizer_instance<cluster_level>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {
     return true;
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return false;
   }
 
   template <class _Hierarchy>
@@ -208,6 +218,11 @@ struct level_synchronizer::__synchronizer_instance<grid_level>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {
     return true;
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return false;
   }
 
   _CCCL_DEVICE_API ::cuda::std::uint32_t* __get_grid_barrier_ptr() const
