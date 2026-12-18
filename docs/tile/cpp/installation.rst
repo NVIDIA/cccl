@@ -36,14 +36,15 @@ first. Then, from the root of the CCCL repository:
 
    cmake -S tile -B build/tile -G Ninja \
        -DCMAKE_BUILD_TYPE=Release \
-       -DCMAKE_INSTALL_PREFIX=/path/to/tile-install \
-       -DCUDAToolkit_ROOT=/usr/local/cuda-13.5 \
-       -DCUDA_COOP_TILE_INTERFACE_TRANSLATOR=/path/to/cuda-tile-translate
+       -DCMAKE_INSTALL_PREFIX=/path/to/tile-install
    cmake --build build/tile --target cuda_coop_tile_library
    cmake --install build/tile
 
-:ref:`Configuration <tile-configuration-cmake>` describes how to select a
-different SDK and how CMake resolves the translator path.
+Pass ``-DCUDAToolkit_ROOT=<path>`` or
+``-DCUDA_COOP_TILE_INTERFACE_TRANSLATOR=<path>`` when CUDA 13.5 or
+``cuda-tile-translate`` is outside the standard locations and ``PATH``.
+:ref:`Configuration <tile-configuration-cmake>` describes how CMake resolves
+these paths and how to select a different SDK.
 
 Select the toolkit
 ------------------

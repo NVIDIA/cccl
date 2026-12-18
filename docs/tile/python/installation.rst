@@ -30,13 +30,12 @@ Requirements
 Build and install the wheel
 ---------------------------
 
-From the root of the CCCL repository on Linux:
+From the root of the CCCL repository on Linux, with CUDA 13.5 and
+``cuda-tile-translate`` installed or on ``PATH``:
 
 .. code-block:: bash
 
-   python -m pip wheel --no-deps ./python/cuda_coop_tile -w dist \
-       -Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=/path/to/cuda-tile-translate \
-       -Ccmake.define.CUDAToolkit_ROOT=/usr/local/cuda-13.5
+   python -m pip wheel --no-deps ./python/cuda_coop_tile -w dist
    python -m pip install dist/cuda_coop_tile-*.whl
    python -m pip check
 
@@ -45,15 +44,16 @@ and build from the repository root in PowerShell:
 
 .. code-block:: powershell
 
-   python -m pip wheel --no-deps .\python\cuda_coop_tile -w dist `
-       "-Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=C:\path\to\cuda-tile-translate.exe" `
-       "-Ccmake.define.CUDAToolkit_ROOT=$env:CUDA_ROOT"
+   python -m pip wheel --no-deps .\python\cuda_coop_tile -w dist
    $wheel = Get-Item .\dist\cuda_coop_tile-*.whl
    python -m pip install $wheel.FullName
    python -m pip check
 
-:ref:`Configuration <tile-configuration-cmake>` describes these settings
-and the optional SDK override.
+Pass ``-Ccmake.define.CUDAToolkit_ROOT=<path>`` or
+``-Ccmake.define.CUDA_COOP_TILE_INTERFACE_TRANSLATOR=<path>`` to select a
+toolkit or translator at another location. :ref:`Configuration
+<tile-configuration-cmake>` describes these settings and the optional SDK
+override.
 
 Select the toolkit
 ------------------

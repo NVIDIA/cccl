@@ -155,11 +155,23 @@ A build of the TileLib reads these:
    See :ref:`the developer guide <tile-development-build>` for prerelease status and licensing.
 
 ``CUDA_COOP_TILE_INTERFACE_TRANSLATOR``
-   The ``cuda-tile-translate`` executable. Required.
+   The ``cuda-tile-translate`` executable. Default: ``cuda-tile-translate``
+   from an explicit or active virtual environment's Python scripts directory,
+   or ``PATH``.
 
 ``CUDAToolkit_ROOT``
    CMake's own variable for the toolkit to build with, which must be CUDA
    13.5. The build runs the ``tileiras`` in that toolkit's ``bin`` directory.
+   ``CUDA_COOP_TILE_CUDA_ROOT`` names the toolkit when set, and must agree
+   with ``CUDAToolkit_ROOT`` and, when CUDA compilation is enabled, with
+   ``CMAKE_CUDA_COMPILER`` and ``CUDACXX``. When CUDA compilation is enabled
+   and ``CUDAToolkit_ROOT`` and ``CUDA_COOP_TILE_CUDA_ROOT`` are unset, a
+   CUDA 13.5 toolkit holding ``CMAKE_CUDA_COMPILER`` or ``CUDACXX`` is used
+   first, and the enabled CUDA compiler must belong to the selected toolkit.
+   Otherwise CMake uses the first of ``CUDA_ROOT``, ``CUDA_HOME``,
+   ``CUDA_PATH``, ``CUDA_TOOLKIT_PATH``, ``CMAKE_CUDA_COMPILER``, ``CUDACXX``,
+   ``nvcc`` on ``PATH``, ``CUDA_PATH_V13_5``, and the standard CUDA 13.5
+   install locations that holds CUDA 13.5.
 
 ``CUDA_COOP_TILE_INSTALL_INCLUDE_DIR``
    Where the headers are installed, under the install prefix. Default:
@@ -182,7 +194,7 @@ A build of the TileLib reads these:
    ``OFF``. Install to a prefix whose ``include`` directory is separate from
    the toolkit's.
 
-Keep the SDK override and the translator outside the CCCL source tree.
+Keep the SDK override and the translator outside the CCCL and Tile source trees.
 Set either path with ``-D`` or an environment variable of the same name.
 CMake keeps a ``-D`` value in its cache as an absolute path until you change it or
 remove it with ``-U``, and reads the environment again at every configure. A
