@@ -28,7 +28,7 @@
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__random/is_valid.h>
-#include <cuda/std/__type_traits/make_nbit_int.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
@@ -142,7 +142,7 @@ public:
   static constexpr size_t round_count       = _NumRounds;
   static constexpr auto multipliers         = __multipliers();
   static constexpr auto round_consts        = __round_consts();
-  static constexpr result_type default_seed = 20111115u;
+  static constexpr result_type default_seed = static_cast<result_type>(20111115u);
 
   //! The smallest value this engine may potentially produce.
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr result_type min() noexcept
@@ -279,9 +279,12 @@ public:
       {
         break;
       }
-      const result_type __new_x_j = (__x_[__j] + (__increment & max()) + __carry) & max();
-      __carry                     = (__new_x_j < __x_[__j]) ? 1 : 0;
-      __x_[__j]                   = __new_x_j;
+      const result_type __add     = static_cast<result_type>(__increment & max());
+      const result_type __new_x_j = static_cast<result_type>((__x_[__j] + __add + __carry) & max());
+      // x + add + carry exceeds max() iff add + carry > max() - x; add == max() with a carry adds exactly 2^w
+      const result_type __room = static_cast<result_type>(max() - __x_[__j]);
+      __carry                  = (__add > __room || (__add == __room && __carry != 0)) ? 1 : 0;
+      __x_[__j]                = __new_x_j;
       if constexpr (word_size < 64)
       {
         __increment >>= word_size;
@@ -473,32 +476,61 @@ private:
 
   [[nodiscard]] static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo_fallback(result_type __a, result_type __b) noexcept
   {
-    // Generic slow implementation
-    constexpr result_type __w_half  = word_size / 2;
-    constexpr result_type __lo_mask = (result_type{1} << __w_half) - 1;
-
-    result_type __lo  = __a * __b;
-    result_type __ahi = __a >> __w_half;
-    result_type __alo = __a & __lo_mask;
-    result_type __bhi = __b >> __w_half;
-    result_type __blo = __b & __lo_mask;
-
-    result_type __ahbl = __ahi * __blo;
-    result_type __albh = __alo * __bhi;
-
-    result_type __ahbl_albh = ((__ahbl & __lo_mask) + (__albh & __lo_mask));
-    result_type __hi        = __ahi * __bhi + (__ahbl >> __w_half) + (__albh >> __w_half);
-    __hi += __ahbl_albh >> __w_half;
-    __hi += ((__lo >> __w_half) < (__ahbl_albh & __lo_mask));
-
-    return pair{__hi & max(), __lo & max()};
+    // The high and low w bits of the 2w-bit product ([rand.eng.philox]/4), for any 0 < w <= digits other than 32
+    // and 64. The product is computed in the narrowest type that holds it: 32 bits for w <= 16, 64 bits for w < 32,
+    // from cuda::mul_hi and a 64-bit multiplication for w < 64, and from half-width pieces of result_type above.
+    if constexpr (word_size <= 16)
+    {
+      const uint32_t __p = static_cast<uint32_t>(__a) * static_cast<uint32_t>(__b);
+      return pair{static_cast<result_type>((__p >> word_size) & max()), static_cast<result_type>(__p & max())};
+    }
+    else if constexpr (word_size < 32)
+    {
+      const uint64_t __p = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
+      return pair{static_cast<result_type>((__p >> word_size) & max()), static_cast<result_type>(__p & max())};
+    }
+    else if constexpr (word_size < 64)
+    {
+      // 32 < w < 64: the 128-bit product is (__p_hi, __p_lo)
+      const uint64_t __p_hi = ::cuda::mul_hi(static_cast<uint64_t>(__a), static_cast<uint64_t>(__b));
+      const uint64_t __p_lo = static_cast<uint64_t>(__a) * static_cast<uint64_t>(__b);
+      return pair{static_cast<result_type>(((__p_hi << (64 - word_size)) | (__p_lo >> word_size)) & max()),
+                  static_cast<result_type>(__p_lo & max())};
+    }
+    else
+    {
+      // w > 64, result_type is __uint128_t: build the double width product from half-width pieces
+      constexpr size_t __digits    = numeric_limits<result_type>::digits;
+      constexpr size_t __half      = __digits / 2;
+      constexpr result_type __mask = (result_type{1} << __half) - 1;
+      const result_type __a_lo     = __a & __mask;
+      const result_type __a_hi     = __a >> __half;
+      const result_type __b_lo     = __b & __mask;
+      const result_type __b_hi     = __b >> __half;
+      const result_type __ll       = __a_lo * __b_lo;
+      const result_type __lh       = __a_lo * __b_hi;
+      const result_type __hl       = __a_hi * __b_lo;
+      const result_type __hh       = __a_hi * __b_hi;
+      const result_type __cross    = (__ll >> __half) + (__lh & __mask) + (__hl & __mask);
+      const result_type __lo       = (__cross << __half) | (__ll & __mask);
+      const result_type __hi       = __hh + (__lh >> __half) + (__hl >> __half) + (__cross >> __half);
+      if constexpr (word_size == __digits)
+      {
+        return pair{__hi, __lo};
+      }
+      else
+      {
+        return pair{static_cast<result_type>(((__hi << (__digits - word_size)) | (__lo >> word_size)) & max()),
+                    static_cast<result_type>(__lo & max())};
+      }
+    }
   }
 
   static _CCCL_HOST_DEVICE_API constexpr auto __mulhilo(result_type __a, result_type __b) noexcept
   {
     if constexpr (word_size == 32 || word_size == 64)
     {
-      using _Up       = __make_nbit_uint_t<word_size>;
+      using _Up       = conditional_t<word_size == 32, uint32_t, uint64_t>;
       auto __hi       = static_cast<result_type>(::cuda::mul_hi(static_cast<_Up>(__a), static_cast<_Up>(__b)));
       const auto __lo = (__a * __b) & max();
       return pair{__hi, __lo};
