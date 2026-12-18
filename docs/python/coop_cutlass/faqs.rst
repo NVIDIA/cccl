@@ -188,15 +188,21 @@ rejects.
 Does TopK return sorted results?
 --------------------------------
 
-No. The selected keys fill the first positions of the result in no defined
-order. To get them in order, pass the result of ``topk_min_keys`` or
-``topk_max_keys`` to :func:`~cuda.coop.cutlass.merge_sort_keys` with
-``valid_items`` set to the number of keys selected and an ``oob_default``
-that sorts after them. The first kernel in
-:ref:`Top-k selection <coop-cutlass-topk>` in the API reference does this
-with ``topk_min_keys``. After ``topk_min_pairs`` or ``topk_max_pairs``, pass
-both payloads to :func:`~cuda.coop.cutlass.merge_sort_pairs` in the same
-way, and each value moves with its key.
+By default, no. With ``sorted=False``, the selected keys fill the first
+positions of the result in no defined order. Pass ``sorted=True`` to
+``topk_min_keys``, ``topk_max_keys``, ``topk_min_pairs`` or
+``topk_max_pairs`` to place the selected keys in ascending order for ``min``
+or descending order for ``max``, as the first kernel in
+:ref:`Top-k selection <coop-cutlass-topk>` in the API reference shows.
+
+With ``topk_min_pairs`` or ``topk_max_pairs`` and integer index values,
+``tie_break="lowest_index"`` also resolves equal keys at the selection
+boundary in favor of the smallest integer values, and orders equal keys from
+smallest value to largest value when ``sorted=True``. To order the selected
+items with a custom comparator instead, pass the unordered result to
+:func:`~cuda.coop.cutlass.merge_sort_keys` or
+:func:`~cuda.coop.cutlass.merge_sort_pairs` with ``valid_items`` set to the
+number of keys selected and an ``oob_default`` that sorts after them.
 
 .. _coop-faq-global-sort:
 

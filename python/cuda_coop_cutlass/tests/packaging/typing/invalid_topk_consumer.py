@@ -17,6 +17,8 @@ logical = warp.group_by(8)
 mapped = block.group_by(2)
 scalar = Int32(1)
 values = coop.ThreadData(items_per_thread=2, dtype=np.int32)
+float_values = coop.ThreadData(items_per_thread=2, dtype=np.float32)
+cutlass_float_values = coop.ThreadData(items_per_thread=2, dtype=Float32)
 
 
 class _ReadOnlyKeys:
@@ -92,4 +94,25 @@ coop.topk_min_keys(  # expected-error: [call-overload]
 )
 coop.topk_max_pairs(  # expected-error: [call-overload]
     block, _ReadOnlyKeys(), _ReadOnlyKeys(), k=2
+)
+coop.topk_min_keys(  # expected-error: [call-overload]
+    block, values, k=1, sorted=1
+)
+coop.topk_min_pairs(  # expected-error: [call-overload]
+    block, values, values, k=1, sorted="true"
+)
+coop.topk_min_keys(  # expected-error: [call-overload]
+    block, values, k=1, tie_break="lowest_index"
+)
+coop.topk_max_keys(  # expected-error: [call-overload]
+    block, values, k=1, tie_break="any"
+)
+coop.topk_min_pairs(  # expected-error: [call-overload]
+    block, values, values, k=1, tie_break="highest_index"
+)
+coop.topk_min_pairs(  # expected-error: [call-overload]
+    block, values, float_values, k=1, tie_break="lowest_index"
+)
+coop.topk_max_pairs(  # expected-error: [call-overload]
+    block, values, cutlass_float_values, k=1, tie_break="lowest_index"
 )
