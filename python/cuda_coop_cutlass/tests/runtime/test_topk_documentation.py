@@ -159,12 +159,7 @@ def test_topk_sorted_example(items_per_thread):
     ):
         block = coop.this_block()
         keys = coop.load(block, source, items_per_thread=items_per_thread)
-        chosen = coop.topk_min_keys(block, keys, k=7)
-        # Sort the seven selected keys. oob_default is a key that sorts
-        # after all of them, here the largest Int32.
-        ordered = coop.merge_sort_keys(
-            block, chosen, valid_items=7, oob_default=(1 << 31) - 1
-        )
+        ordered = coop.topk_min_keys(block, keys, k=7, sorted=True)
         coop.store(block, output, ordered, valid_items=7)
 
     @cute.jit
@@ -184,6 +179,71 @@ def test_topk_sorted_example(items_per_thread):
         launch(src, out, items_per_thread)
     np.testing.assert_array_equal(output[:7], np.sort(values)[:7])
     np.testing.assert_array_equal(output[7:], -101)
+
+
+@pytest.mark.parametrize("items_per_thread", [1, 4])
+def test_topk_lowest_index_tie_break(items_per_thread):
+    """Select tied keys deterministically by smallest integer index."""
+    import cutlass
+    from cutlass import cute
+
+    import cuda.coop.cutlass as coop
+
+    @cute.kernel
+    def top_scores_lowest_index(
+        scores_ptr: cute.Pointer,
+        out_scores: cute.Pointer,
+        out_indices: cute.Pointer,
+        items_per_thread: cutlass.Constexpr,
+    ):
+        block = coop.this_block()
+        scores = coop.load(block, scores_ptr, items_per_thread=items_per_thread)
+        indices = coop.ThreadData(items_per_thread, dtype=cutlass.Int32)
+        for item in cutlass.range_constexpr(items_per_thread):
+            indices[item] = cutlass.Int32(
+                block.rank() * items_per_thread + item
+            )
+        best_scores, best_indices = coop.topk_max_pairs(
+            block,
+            scores,
+            indices,
+            k=5,
+            sorted=True,
+            tie_break="lowest_index",
+        )
+        coop.store(block, out_scores, best_scores, valid_items=5)
+        coop.store(block, out_indices, best_indices, valid_items=5)
+
+    @cute.jit
+    def launch(
+        scores_ptr: cute.Pointer,
+        out_scores: cute.Pointer,
+        out_indices: cute.Pointer,
+        items_per_thread: cutlass.Constexpr,
+    ):
+        top_scores_lowest_index(
+            scores_ptr, out_scores, out_indices, items_per_thread
+        ).launch(grid=1, block=64)
+
+    values = (
+        (np.arange(64 * items_per_thread, dtype=np.int32) * 5) % 4
+    ).astype(np.float32)
+    scores_out = np.full_like(values, -99.0)
+    indices_out = np.full(len(values), -1, dtype=np.int32)
+    with (
+        device_array(values) as src,
+        device_array(scores_out) as dst_scores,
+        device_array(indices_out) as dst_indices,
+    ):
+        launch(src, dst_scores, dst_indices, items_per_thread)
+    ranked = sorted(
+        range(len(values)), key=lambda idx: (-float(values[idx]), idx)
+    )
+    expected_indices = np.array(ranked[:5], dtype=np.int32)
+    np.testing.assert_array_equal(indices_out[:5], expected_indices)
+    np.testing.assert_array_equal(scores_out[:5], values[expected_indices])
+    np.testing.assert_array_equal(scores_out[5:], -99.0)
+    np.testing.assert_array_equal(indices_out[5:], -1)
 
 
 @pytest.mark.parametrize("items_per_thread", [1, 4])

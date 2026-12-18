@@ -573,7 +573,7 @@ provider calls.
      - ``_compiler/_runtime.py``, ``_compiler/_launch.py``
    * - User-facing values and groups
      - ``_thread_data.py``, ``_thread_group.py``, ``_temp_storage.py``,
-       and their ``.pyi`` files
+       ``_ordered_key.py``, and their ``.pyi`` files
    * - Family planning and lowering
      - ``_planning/group/`` and ``_lowering/``. Public entry points live
        in the corresponding ``_group_*.py`` modules.
@@ -690,7 +690,8 @@ that diagram.
   ``_group_reduce_batched``, ``_group_scan``, ``_group_exchange``,
   ``_group_shuffle``, ``_group_merge_sort``, ``_group_radix_sort``,
   ``_group_topk``, ``_group_neighbors``, ``_group_histogram``,
-  ``_group_run_length`` and ``_device_operator``. ``api.rst`` renders each
+  ``_group_run_length``, ``_ordered_key`` and ``_device_operator``. ``api.rst``
+  renders each
   under its section heading with the options ``:no-members:``,
   ``:no-special-members:`` and ``:no-index:``, followed by
   ``.. currentmodule:: cuda.coop.cutlass``. Notes for maintainers go in an

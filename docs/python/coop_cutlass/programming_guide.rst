@@ -198,6 +198,12 @@ visualization pages draw what the primitives do:
      - Orders a block's keys by their bits, one digit at a time, or ranks
        them by one digit.
      - :doc:`Radix Sort and Rank <visualizations/radix>`
+   * - :ref:`Ordered floating-point keys <coop-cutlass-ordered-keys>`
+     - :func:`~cuda.coop.cutlass.to_ordered_key`,
+       :func:`~cuda.coop.cutlass.from_ordered_key`
+     - Converts floating-point values to and from unsigned integers in total
+       key order.
+     -
    * - :ref:`Top-k selection <coop-cutlass-topk>`
      - :func:`~cuda.coop.cutlass.topk_min_keys`,
        :func:`~cuda.coop.cutlass.topk_max_keys`,

@@ -14,6 +14,7 @@ from collections import Counter
 from contextlib import ExitStack
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import cute
@@ -24,6 +25,8 @@ from tests.runtime_support import (
     NUMPY_DTYPES,
     cutlass_dtype,
     device_array,
+    is_float_dtype,
+    parametrize_sweep,
     values_for,
 )
 from tests.runtime_support import (
@@ -49,6 +52,24 @@ def _bit_counts(values):
     """
 
     return Counter(row.tobytes() for row in values.reshape(-1, 1))
+
+
+def _pair_bit_counts(keys, values):
+    """Count exact (key_bytes, value_bytes) pairs without ordering them."""
+
+    return Counter(
+        zip(
+            (row.tobytes() for row in keys.reshape(-1, 1)),
+            (row.tobytes() for row in values.reshape(-1, 1)),
+        )
+    )
+
+
+def _rank_scalar(value, *, float_key):
+    if float_key:
+        scalar = float(value)
+        return 0.0 if scalar == 0.0 else scalar
+    return int(value)
 
 
 def _check_result(result, source, dtype, items_per_thread, alignment):
@@ -86,8 +107,11 @@ def _run(
     alignment=64,
     auto_sync=True,
     chain=False,
+    sorted_flag=False,
+    tie_break="any",
     compile_options=(),
     source=None,
+    values_source=None,
     cases=None,
 ):
     """Check each block's selection and verify that its inputs are unchanged.
@@ -198,6 +222,8 @@ def _run(
                     value_input,
                     k=keep,
                     valid_items=count,
+                    sorted=sorted_flag,
+                    tie_break=tie_break,
                     temp_storage=storage,
                 )
             else:
@@ -206,6 +232,7 @@ def _run(
                     key_input,
                     k=keep,
                     valid_items=count,
+                    sorted=sorted_flag,
                     temp_storage=storage,
                 )
             if cutlass.const_expr(sharing is not None and not auto_sync):
@@ -218,6 +245,8 @@ def _run(
                         result_values,
                         k=1,
                         valid_items=selected_count,
+                        sorted=sorted_flag,
+                        tie_break=tie_break,
                         temp_storage=storage,
                     )
                 else:
@@ -226,6 +255,7 @@ def _run(
                         result,
                         k=1,
                         valid_items=selected_count,
+                        sorted=sorted_flag,
                         temp_storage=storage,
                     )
                 if cutlass.const_expr(sharing is not None and not auto_sync):
@@ -280,8 +310,14 @@ def _run(
         else np.ascontiguousarray(source, dtype=dtype)
     )
     assert len(original) == size
-    payload = np.tile(np.arange(tile), blocks).astype(value_dtype)
-    np.testing.assert_array_equal(payload[:tile], np.arange(tile))
+    default_indices = values_source is None
+    if default_indices:
+        payload = np.tile(np.arange(tile), blocks).astype(value_dtype)
+        np.testing.assert_array_equal(payload[:tile], np.arange(tile))
+    else:
+        payload = np.ascontiguousarray(values_source, dtype=value_dtype)
+        assert len(payload) == size
+    float_key = is_float_dtype(dtype)
     compiled = None
     for keep, count in cases:
         selected = min(keep, count)
@@ -330,6 +366,7 @@ def _run(
         _assert_bits(preserved_values, payload)
         for start in range(0, size, tile):
             candidates = original[start : start + count]
+            cand_values = payload[start : start + count]
             ordered = np.sort(candidates)
             expected = (
                 ordered[:selected]
@@ -341,13 +378,39 @@ def _run(
             actual = observed[start : start + written]
             np.testing.assert_array_equal(np.sort(actual), expected)
             assert not (_bit_counts(actual) - _bit_counts(candidates))
+            if sorted_flag and not chain:
+                ordered_expected = expected if mode == "min" else expected[::-1]
+                np.testing.assert_array_equal(actual, ordered_expected)
             if pairs:
                 selected_values = associated[start : start + written]
-                indices = selected_values.astype(np.int64)
-                assert len(set(indices)) == written
-                assert np.all((0 <= indices) & (indices < count))
-                _assert_bits(selected_values, payload[start + indices])
-                _assert_bits(actual, original[start + indices])
+                if default_indices:
+                    indices = selected_values.astype(np.int64)
+                    assert len(set(indices)) == written
+                    assert np.all((0 <= indices) & (indices < count))
+                    _assert_bits(selected_values, payload[start + indices])
+                    _assert_bits(actual, original[start + indices])
+                if tie_break == "lowest_index" and not chain:
+                    sign = 1 if mode == "min" else -1
+                    ranked_pos = sorted(
+                        range(count),
+                        key=lambda pos: (
+                            sign
+                            * _rank_scalar(
+                                candidates[pos], float_key=float_key
+                            ),
+                            int(cand_values[pos]),
+                            pos,
+                        ),
+                    )[:selected]
+                    exp_keys = candidates[ranked_pos]
+                    exp_vals = cand_values[ranked_pos]
+                    if sorted_flag:
+                        _assert_bits(actual, exp_keys)
+                        _assert_bits(selected_values, exp_vals)
+                    else:
+                        assert _pair_bit_counts(
+                            actual, selected_values
+                        ) == _pair_bit_counts(exp_keys, exp_vals)
     return observed, associated
 
 
@@ -438,3 +501,177 @@ def test_selected_signed_zero_pairs_preserve_original_bits(dtype, mode):
 def test_duplicate_keys_do_not_require_stable_or_sorted_results(mode, pairs):
     source = np.tile(np.array([5, 5, 2, 9, 2, 5, 9, 2], dtype=np.int32), 32)
     _run(mode=mode, pairs=pairs, source=source, k=43, valid_items=103)
+
+
+@parametrize_sweep(
+    "dtype,mode,pairs",
+    [
+        (dtype, mode, pairs)
+        for dtype in NUMPY_DTYPES
+        for mode in ("min", "max")
+        for pairs in (False, True)
+    ],
+    pr_cases={
+        (np.int32, "min", False),
+        (np.uint64, "max", False),
+        (ml_dtypes.bfloat16, "min", True),
+        (np.float32, "max", True),
+    },
+)
+def test_sorted_output_order(dtype, mode, pairs):
+    _run(
+        dtype=dtype,
+        value_dtype=np.float32,
+        mode=mode,
+        pairs=pairs,
+        sorted_flag=True,
+        valid_items=128,
+        cases=[
+            (0, 128),
+            (1, 128),
+            (17, 0),
+            (17, 1),
+            (17, 7),
+            (128, 128),
+            (19, 91),
+        ],
+    )
+
+
+@pytest.mark.parametrize("threads,items_per_thread", ((48, 3), (192, 1)))
+@pytest.mark.parametrize("mode", ("min", "max"))
+def test_non_power_of_two_sorted_lowest_index(threads, items_per_thread, mode):
+    tile = threads * items_per_thread
+    source = ((np.arange(2 * tile, dtype=np.int32) * 7) % 11 - 5).astype(
+        ml_dtypes.bfloat16
+    )
+    _run(
+        mode=mode,
+        pairs=True,
+        dtype=ml_dtypes.bfloat16,
+        value_dtype=np.int32,
+        threads=threads,
+        items_per_thread=items_per_thread,
+        sorted_flag=True,
+        tie_break="lowest_index",
+        source=source,
+        valid_items=tile,
+        cases=[(1, tile), (13, tile - 7), (tile, tile)],
+    )
+
+
+@parametrize_sweep(
+    "dtype,value_dtype,mode,sorted_flag",
+    [
+        (dtype, value_dtype, mode, sorted_flag)
+        for dtype in (
+            np.int16,
+            np.uint64,
+            np.float16,
+            ml_dtypes.bfloat16,
+            np.float32,
+            np.float64,
+        )
+        for value_dtype in (np.int16, np.int32, np.uint32, np.int64, np.uint64)
+        for mode in ("min", "max")
+        for sorted_flag in (False, True)
+    ],
+    pr_cases={
+        (np.int16, np.int32, "min", False),
+        (np.uint64, np.uint32, "max", True),
+        (np.float16, np.int16, "max", False),
+        (ml_dtypes.bfloat16, np.int32, "max", True),
+        (np.float32, np.int64, "min", True),
+        (np.float64, np.uint64, "max", True),
+    },
+)
+def test_lowest_index_tie_breaking(dtype, value_dtype, mode, sorted_flag):
+    tile = 128
+    # Block 0 has dense boundary ties across threads; block 1 is all equal.
+    block0 = ((np.arange(tile, dtype=np.int64) * 5) % 6 - 2).astype(dtype)
+    block1 = np.full(tile, 3, dtype=dtype)
+    source = np.concatenate([block0, block1])
+    _run(
+        mode=mode,
+        pairs=True,
+        dtype=dtype,
+        value_dtype=value_dtype,
+        sorted_flag=sorted_flag,
+        tie_break="lowest_index",
+        source=source,
+        valid_items=tile,
+        cases=[(1, tile), (7, 91), (25, 91), (91, 91), (tile, tile)],
+    )
+
+
+@pytest.mark.parametrize("mode", ("min", "max"))
+@pytest.mark.parametrize("sorted_flag", (False, True))
+def test_lowest_index_non_monotonic_and_duplicate_values(mode, sorted_flag):
+    """Break equal-key ties by smallest integer value, then tile position."""
+
+    tile, blocks = 64, 2
+    size = tile * blocks
+    keys = np.tile(np.array([4, 1, 4, 1, 7, 4, 1, 7], dtype=np.int32), 16)
+    # Include negative indices, INT32 extremes, reversed order, and duplicate
+    # (key, value) pairs so both value ranking and tile-position fallback run.
+    base_vals = np.array(
+        [
+            200,
+            (1 << 31) - 1,
+            -50,
+            42,
+            10,
+            -50,
+            -(1 << 31),
+            10,
+        ],
+        dtype=np.int32,
+    )
+    values = np.tile(base_vals, 16)
+    assert len(keys) == size and len(values) == size
+    _run(
+        mode=mode,
+        pairs=True,
+        dtype=np.int32,
+        value_dtype=np.int32,
+        threads=32,
+        items_per_thread=2,
+        blocks=blocks,
+        sorted_flag=sorted_flag,
+        tie_break="lowest_index",
+        source=keys,
+        values_source=values,
+        valid_items=tile,
+        cases=[(3, 53), (9, 53), (17, tile)],
+    )
+
+
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
+@pytest.mark.parametrize("mode", ("min", "max"))
+@pytest.mark.parametrize("sorted_flag", (False, True))
+def test_lowest_index_signed_zero_ties_preserve_winning_bits(
+    dtype, mode, sorted_flag
+):
+    """Treat -0.0 and +0.0 as equal keys while keeping the winning zero bits."""
+
+    tile, blocks = 64, 2
+    nonzero = 2.0 if mode == "min" else -2.0
+    pattern = np.array([nonzero, +0.0, -0.0, +0.0, -0.0, nonzero], dtype=dtype)
+    keys = np.resize(pattern, tile * blocks)
+    # Reverse index payload so later tile positions carry smaller global IDs.
+    values = np.tile(np.arange(tile - 1, -1, -1, dtype=np.int32), blocks)
+    _run(
+        mode=mode,
+        pairs=True,
+        dtype=dtype,
+        value_dtype=np.int32,
+        threads=32,
+        items_per_thread=2,
+        blocks=blocks,
+        sorted_flag=sorted_flag,
+        tie_break="lowest_index",
+        source=keys,
+        values_source=values,
+        valid_items=tile,
+        cases=[(3, 47), (7, 47), (15, tile)],
+    )

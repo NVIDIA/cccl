@@ -127,6 +127,7 @@ ArrayShuffleMode: TypeAlias = Literal["down", "up"]
 ScalarShuffleMode: TypeAlias = Literal["offset", "rotate"]
 ShuffleMode: TypeAlias = ArrayShuffleMode | ScalarShuffleMode
 TempStorageSharing: TypeAlias = Literal["shared", "exclusive"]
+TopKTieBreak: TypeAlias = Literal["any", "lowest_index"]
 
 class WritableArrayLike(Protocol):
     """Describe a native array's shape and writable indexing.

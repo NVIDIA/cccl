@@ -488,7 +488,8 @@ def radix_rank_keys(
         This thread's keys, in the forms and the order that
         ``radix_sort_keys`` takes. The element type is ``Int32``,
         ``Uint32``, ``Int64`` or ``Uint64``, and another type is rejected
-        when the kernel is compiled.
+        when the kernel is compiled. Convert ``Float32`` or ``Float64``
+        keys with :func:`~cuda.coop.cutlass.to_ordered_key` first.
     begin_bit : int, optional
         The lowest bit of the digit. The default is 0. Bit 0 is the lowest
         bit of the key's ordered form, which the top of the

@@ -4,13 +4,14 @@
 
 """Lower TopK plans to calls into a generated C++ wrapper.
 
-CUB has no public BlockTopK class. A shared ``cub::BlockTopKCoop`` shim wraps
-``cub::detail::block_topk``. It has one method for each min/max, keys/pairs,
-and full/partial-tile form, and it checks counts before CUB narrows them to
-``int``. The wrapper copies input items into local arrays, so CUB can select
-in place without changing the caller's payloads. Scratch is deferred: its
-shared-memory address and size are filled in later, after a probe measures
-the exact C++ ``TempStorage`` size and alignment.
+CUB has no public BlockTopK class. ``cub::BlockTopKCoop`` wraps
+``cub::detail::block_topk``, and ``cub::BlockTopKOrderedCoop`` extends it with
+optional sorting of the selected prefix and deterministic lowest-index
+tie-breaking. Both check counts before CUB narrows them to ``int``. The wrapper
+copies input items into local arrays, so CUB can select in place without
+changing the caller's payloads. Scratch is deferred: its shared-memory address
+and size are filled in later, after a probe measures the exact C++
+``TempStorage`` size and alignment.
 """
 
 import hashlib
@@ -41,7 +42,15 @@ from .._temp_storage import TempStorage
 from .._thread_data import ThreadData, _make_rmem_tensor
 
 _SCOPE = "cuda.coop.cutlass"
-_HEADER = "cub/block/block_topk.cuh"
+_HEADERS = (
+    "cub/block/block_topk.cuh",
+    "cub/block/block_radix_sort.cuh",
+    "cub/block/block_scan.cuh",
+    "cub/util_ptx.cuh",
+    "cub/util_type.cuh",
+    "cuda/std/bit",
+    "cuda/type_traits",
+)
 _resolve_type = _types.make_provider_type_resolver(
     scope=_SCOPE, root_scope=_SCOPE, namespace="thread_group"
 )
@@ -87,18 +96,35 @@ def _make_topk_plan(
     selection,
     k,
     valid_items,
+    sorted=False,
+    tie_break="any",
     temp_storage=None,
 ):
     """Plan selection and attach the block scratch policy.
 
-    Shared planning checks the one-dimensional block, tile size, and static
-    count bounds. Each count stays static or runtime: static values are
-    embedded in the wrapper, runtime values become 64-bit parameters, and an
-    omitted ``valid_items`` selects the full-tile method. Scratch must match
-    CUB's exact ``TempStorage`` layout. A caller descriptor supplies capacity,
-    minimum alignment, sharing, and ``auto_sync``. Without it, the compiler
-    allocates scratch and adds a block barrier before reuse.
+    Shared planning checks the one-dimensional block, tile size, static count
+    bounds, and ordering options. Each count stays static or runtime: static
+    values are embedded in the wrapper, runtime values become 64-bit
+    parameters, and an omitted ``valid_items`` selects the full-tile method.
+    Scratch must match CUB's exact ``TempStorage`` layout. A caller descriptor
+    supplies capacity, minimum alignment, sharing, and ``auto_sync``. Without
+    it, the compiler allocates scratch and adds a block barrier before reuse.
     """
+
+    if not isinstance(sorted, bool):
+        raise TypeError("TopK sorted must be a compile-time bool")
+    if not isinstance(tie_break, str) or tie_break not in {
+        "any",
+        "lowest_index",
+    }:
+        raise ValueError("TopK tie_break must be 'any' or 'lowest_index'")
+    if tie_break == "lowest_index":
+        if value_type is None:
+            raise ValueError("TopK tie_break='lowest_index' requires pairs")
+        if value_type not in _types.INTEGER_VALUE_TYPES:
+            raise TypeError(
+                "TopK tie_break='lowest_index' requires integer values"
+            )
 
     operation = GroupTopKSemantics(
         key_dtype=key_type,
@@ -107,6 +133,8 @@ def _make_topk_plan(
         selection=selection,
         k=_count_binding(k, "k"),
         valid_items=_count_binding(valid_items, "valid_items", optional=True),
+        sorted=sorted,
+        tie_break=tie_break,
     )
     plan = plan_group_primitive(
         make_group_primitive_call(
@@ -156,8 +184,8 @@ class _CubTopKRequest:
     def __post_init__(self):
         """Check the selected C++ method, payload types, and scratch policy.
 
-        Match min/max, keys/pairs, and full/partial variants to the plan.
-        Require one-dimensional template dimensions and matching result
+        Match min/max, keys/pairs, full/partial, and ordered variants to the
+        plan. Require one-dimensional template dimensions and matching result
         dtypes/extents. Check the exact scratch layout and its reuse barrier.
         """
 
@@ -174,12 +202,23 @@ class _CubTopKRequest:
             and p.value_dtype not in _types.ALL_PROVIDER_TYPES
         ):
             raise TypeError("TopK requires supported numeric dtypes")
+        if p.tie_break == "lowest_index" and (
+            p.value_dtype is None
+            or p.value_dtype not in _types.INTEGER_VALUE_TYPES
+        ):
+            raise TypeError(
+                "TopK tie_break='lowest_index' requires integer values"
+            )
         payload = "keys" if p.value_dtype is None else "pairs"
         tile = (
             "full" if p.valid_items.kind is BindingKind.OMITTED else "partial"
         )
+        ordered_shim = p.sorted or p.tie_break != "any"
+        expected_struct = (
+            "BlockTopKOrderedCoop" if ordered_shim else "BlockTopKCoop"
+        )
         if (
-            specialization.struct_name != "BlockTopKCoop"
+            specialization.struct_name != expected_struct
             or specialization.method_name != f"{p.selection}_{payload}_{tile}"
         ):
             raise ValueError("TopK implementation does not match its plan")
@@ -195,6 +234,12 @@ class _CubTopKRequest:
             )
         ):
             raise ValueError("TopK template payload does not match its plan")
+        if ordered_shim and (
+            args.get("SORTED") != ("true" if p.sorted else "false")
+            or args.get("LOWEST_INDEX_TIE_BREAK")
+            != ("true" if p.tie_break == "lowest_index" else "false")
+        ):
+            raise ValueError("TopK ordering policy does not match its plan")
         dimensions = self.plan.participation.exact_block_dim
         if (
             dimensions is None
@@ -259,7 +304,7 @@ class _CubTopKRequest:
                 values.append(str(value))
             else:
                 raise TypeError(f"Unsupported TopK template argument {name}")
-        return f"::cub::BlockTopKCoop<{', '.join(values)}>"
+        return f"::cub::{self.implementation.struct_name}<{', '.join(values)}>"
 
     @property
     def scratch_requirement_key(self):
@@ -293,9 +338,9 @@ def _render_topk(request):
     values. An omitted valid count becomes the tile size. The shared C++ class
     checks bounds before narrowing and skips selection for zero counts.
 
-    After checking scratch size and alignment, call the selected
-    ``BlockTopKCoop`` method and apply the configured reuse barrier. Copy the
-    local arrays to separate outputs; only the selected prefix is defined.
+    After checking scratch size and alignment, call the selected TopK shim
+    method and apply the configured reuse barrier. Copy the local arrays to
+    separate outputs; only the selected prefix is defined.
     """
 
     request.__post_init__()
@@ -368,8 +413,7 @@ def _render_topk(request):
 _rendering.register_bundle_renderer(
     "cub_group_topk",
     render=_render_topk,
-    include_lines=(f"#include <{_HEADER}>",),
-    cccl_headers=((f"#include <{_HEADER}>", _HEADER),),
+    cccl_headers=tuple((f"#include <{header}>", header) for header in _HEADERS),
     scratch_layout_probe=lambda request: _rendering.make_scratch_layout_probe(
         request.scratch_requirement_key,
         f"typename {request.cpp_type}::TempStorage",
@@ -387,7 +431,17 @@ def _typed_item(value, dtype):
 
 
 def provider_topk(
-    *, group, launch, keys, values, selection, k, valid_items, temp_storage
+    *,
+    group,
+    launch,
+    keys,
+    values,
+    selection,
+    k,
+    valid_items,
+    temp_storage,
+    sorted=False,
+    tie_break="any",
 ):
     """Emit selection with independently typed key and value outputs.
 
@@ -423,6 +477,11 @@ def provider_topk(
         Input-prefix length across the block. None selects the full tile.
     temp_storage : TempStorage or None
         Optional descriptor for the block's deferred scratch allocation.
+    sorted : bool, optional
+        Whether to sort the selected prefix ascending for min or descending
+        for max.
+    tie_break : str, optional
+        Tie policy across equal keys for paired selection.
 
     Returns
     -------
@@ -450,6 +509,8 @@ def provider_topk(
         selection=selection,
         k=k,
         valid_items=valid_items,
+        sorted=sorted,
+        tie_break=tie_break,
         temp_storage=temp_storage,
     )
     request = _CubTopKRequest(plan)
