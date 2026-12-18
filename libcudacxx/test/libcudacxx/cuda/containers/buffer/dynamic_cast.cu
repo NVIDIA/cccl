@@ -10,7 +10,7 @@
 
 #include <cuda/buffer>
 #include <cuda/memory_pool>
-#include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
@@ -18,6 +18,7 @@
 #include <stdexcept>
 #include <typeinfo>
 
+#include <test_resources.h>
 #include <testing.cuh>
 
 #include "helper.h"
@@ -27,6 +28,7 @@ C2H_CCCLRT_TEST("cuda::dynamic_buffer_cast", "[container][buffer]")
   const cuda::stream stream{cuda::device_ref{0}};
   cuda::device_memory_pool_ref pool = cuda::device_default_memory_pool(cuda::device_ref{0});
 
+#if _CCCL_CTK_AT_LEAST(12, 9) // pinned memory pools
   SECTION("Pinned buffer can be promoted to both device and host accessible")
   {
     auto pinned    = cuda::make_pinned_buffer<int>(stream, compare_data_initializer_list);
@@ -79,6 +81,27 @@ C2H_CCCLRT_TEST("cuda::dynamic_buffer_cast", "[container][buffer]")
     CHECK(equal_range(host));
   }
 
+#endif // _CCCL_CTK_AT_LEAST(12, 9)
+
+  SECTION("Properties guaranteed by the source use the static conversion")
+  {
+    cuda::device_buffer<int> dev{stream, pool, compare_data_initializer_list};
+    const int* ptr = dev.data();
+
+    // Same properties
+    auto same = cuda::dynamic_buffer_cast<cuda::mr::device_accessible>(cuda::std::move(dev));
+    static_assert(cuda::std::is_same_v<decltype(same), cuda::device_buffer<int>>);
+    CHECK(same.data() == ptr);
+
+    // Subset of the properties, an empty source is not a subset of anything
+    cuda::buffer<int, cuda::mr::device_accessible, cuda::mr::host_accessible> both{
+      stream, cuda::mr::legacy_pinned_memory_resource{}, compare_data_initializer_list};
+    const int* both_ptr = both.data();
+    auto narrowed       = cuda::dynamic_buffer_cast<cuda::mr::host_accessible>(cuda::std::move(both));
+    CHECK(narrowed.data() == both_ptr);
+    CHECK(equal_range(narrowed));
+  }
+
 #if _CCCL_HAS_EXCEPTIONS()
   SECTION("Failed cast leaves the source unchanged")
   {
@@ -97,8 +120,7 @@ C2H_CCCLRT_TEST("cuda::dynamic_buffer_cast", "[container][buffer]")
 
   SECTION("Failed host to device cast leaves the source unchanged")
   {
-    // The wrapper only exposes host_accessible, even though the pinned memory behind it is also device accessible.
-    memory_resource_wrapper<cuda::mr::host_accessible> host_only{cuda::pinned_default_memory_pool()};
+    pageable_host_resource host_only{};
     cuda::host_buffer<int> host{stream, host_only, compare_data_initializer_list};
     const int* ptr = host.data();
     cuda::buffer<int> b{cuda::std::move(host)};
@@ -127,7 +149,7 @@ C2H_CCCLRT_TEST("cuda::dynamic_buffer_cast", "[container][buffer]")
 
   SECTION("Failed host to device and host cast leaves the source unchanged")
   {
-    memory_resource_wrapper<cuda::mr::host_accessible> host_only{cuda::pinned_default_memory_pool()};
+    pageable_host_resource host_only{};
     cuda::host_buffer<int> host{stream, host_only, compare_data_initializer_list};
     const int* ptr = host.data();
 

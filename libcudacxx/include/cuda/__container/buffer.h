@@ -785,6 +785,10 @@ public:
   //! @brief Returns a reference to the \p __n 'th element of the async_vector
   //! @param __n The index of the element we want to access
   //! @note Does not synchronize with the stored stream
+  //! @note Not available for buffers without an execution-space property, because the element may not be accessible
+  _CCCL_TEMPLATE(bool _IsKnown = (::cuda::mr::__memory_accessibility_from_properties_v<_Properties...>
+                                  != ::cuda::mr::__memory_accessibility::__unknown))
+  _CCCL_REQUIRES(_IsKnown)
   [[nodiscard]] _CCCL_HOST_API reference get_unsynchronized(const size_type __n) noexcept
   {
     _CCCL_ASSERT(__n < __buf_.size(), "cuda::buffer::get_unsynchronized out of range!");
@@ -794,6 +798,10 @@ public:
   //! @brief Returns a reference to the \p __n 'th element of the async_vector
   //! @param __n The index of the element we want to access
   //! @note Does not synchronize with the stored stream
+  //! @note Not available for buffers without an execution-space property, because the element may not be accessible
+  _CCCL_TEMPLATE(bool _IsKnown = (::cuda::mr::__memory_accessibility_from_properties_v<_Properties...>
+                                  != ::cuda::mr::__memory_accessibility::__unknown))
+  _CCCL_REQUIRES(_IsKnown)
   [[nodiscard]] _CCCL_HOST_API const_reference get_unsynchronized(const size_type __n) const noexcept
   {
     _CCCL_ASSERT(__n < __buf_.size(), "cuda::buffer::get_unsynchronized out of range!");
@@ -1017,6 +1025,10 @@ using host_buffer = buffer<_Tp, ::cuda::mr::host_accessible>;
 //! conversion does not copy the data: the returned buffer owns the same allocation, stream and alignment as \p __src.
 //! The stored resource is copied.
 //!
+//! If \p _DstProperties are already guaranteed by the source buffer (identical or a subset of its properties), no
+//! runtime check is needed: this is the same as the ``noexcept`` converting move constructor, and nothing is copied
+//! or thrown.
+//!
 //! The check inspects the type-erased interface of the stored resource, exactly like ``dynamic_resource_cast``. A
 //! property is therefore found only if it was declared when the resource was first wrapped into an
 //! ``any_resource``.
@@ -1029,23 +1041,32 @@ using host_buffer = buffer<_Tp, ::cuda::mr::host_accessible>;
 template <class... _DstProperties, class _Tp, class... _SrcProperties>
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _DstProperties...> dynamic_buffer_cast(buffer<_Tp, _SrcProperties...>&& __src)
 {
-  // Cast a copy of the resource first: if the cast throws, the source has not been touched. Copying is fine because
-  // any_resource requires its resource to be copyable and equality comparable, so the copy can free the allocation.
-  auto __dst_mr = ::cuda::mr::dynamic_resource_cast<_DstProperties...>(
-    ::cuda::mr::any_resource<_SrcProperties...>{__src.memory_resource()});
-
-  auto __alloc = ::cuda::std::move(__src).__release_allocation();
-  ::cuda::__allocation_info<_Tp, _DstProperties...> __new_alloc{
-    __alloc.stream, ::cuda::std::move(__dst_mr), __alloc.ptr, __alloc.capacity, __alloc.size, __alloc.alignment};
-  _CCCL_TRY
+  using __dst_buffer = buffer<_Tp, _DstProperties...>;
+  if constexpr (::cuda::std::is_constructible_v<__dst_buffer, buffer<_Tp, _SrcProperties...>&&>)
   {
-    return ::cuda::__acquire_buffer<_Tp, _DstProperties...>(::cuda::std::move(__new_alloc));
+    // The destination properties are already guaranteed by the source, so there is nothing to check at runtime.
+    return __dst_buffer{::cuda::std::move(__src)};
   }
-  _CCCL_CATCH_ALL
+  else
   {
-    // __alloc is untouched, so hand it back to the source.
-    __src = ::cuda::__acquire_buffer<_Tp, _SrcProperties...>(::cuda::std::move(__alloc));
-    _CCCL_RETHROW;
+    // Cast a copy of the resource first: if the cast throws, the source has not been touched. Copying is fine because
+    // any_resource requires its resource to be copyable and equality comparable, so the copy can free the allocation.
+    auto __dst_mr = ::cuda::mr::dynamic_resource_cast<_DstProperties...>(
+      ::cuda::mr::any_resource<_SrcProperties...>{__src.memory_resource()});
+
+    auto __alloc = ::cuda::std::move(__src).__release_allocation();
+    ::cuda::__allocation_info<_Tp, _DstProperties...> __new_alloc{
+      __alloc.stream, ::cuda::std::move(__dst_mr), __alloc.ptr, __alloc.capacity, __alloc.size, __alloc.alignment};
+    _CCCL_TRY
+    {
+      return ::cuda::__acquire_buffer<_Tp, _DstProperties...>(::cuda::std::move(__new_alloc));
+    }
+    _CCCL_CATCH_ALL
+    {
+      // __alloc is untouched, so hand it back to the source.
+      __src = ::cuda::__acquire_buffer<_Tp, _SrcProperties...>(::cuda::std::move(__alloc));
+      _CCCL_RETHROW;
+    }
   }
 }
 
@@ -1093,11 +1114,20 @@ _CCCL_HOST_API void __fill_n(cuda::stream_ref __stream, _Tp* __first, ::cuda::st
     __driver::__pointer_attribute_value_type_t<CU_POINTER_ATTRIBUTE_MEMORY_TYPE> __type;
     bool __is_managed{};
     auto __status1 = ::cuda::__driver::__pointerGetAttributeNoThrow<CU_POINTER_ATTRIBUTE_MEMORY_TYPE>(__type, __first);
+    // The driver does not know pointers that were not allocated or registered through CUDA (e.g. pageable host
+    // memory). Device memory is always known to the driver, so such a pointer must be plain host memory.
+    if (__status1 == ::cudaErrorInvalidValue)
+    {
+      ::cuda::__fill_n<_Tp, mr::__memory_accessibility ::__host>(__stream, __first, __count, __value);
+      return;
+    }
     auto __status2 =
       ::cuda::__driver::__pointerGetAttributeNoThrow<CU_POINTER_ATTRIBUTE_IS_MANAGED>(__is_managed, __first);
     if (__status1 != ::cudaSuccess || __status2 != ::cudaSuccess)
     {
-      _CCCL_THROW(::cuda::cuda_error, __status1, "Failed to get buffer memory attributes");
+      _CCCL_THROW(::cuda::cuda_error,
+                  __status1 != ::cudaSuccess ? __status1 : __status2,
+                  "Failed to get buffer memory attributes");
     }
     if (__type == ::CU_MEMORYTYPE_HOST && !__is_managed)
     {

@@ -10,10 +10,12 @@
 
 #include <cuda/buffer>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <test_resources.h>
 #include <testing.cuh>
 
 #include "helper.h"
@@ -57,6 +59,16 @@ static_assert(!is_launch_transformable<unknown_buffer>);
 static_assert(!is_launch_transformable<const unknown_buffer>);
 static_assert(is_launch_transformable<cuda::device_buffer<int>>);
 
+template <class Buf, class = void>
+inline constexpr bool has_get_unsynchronized = false;
+template <class Buf>
+inline constexpr bool
+  has_get_unsynchronized<Buf, cuda::std::void_t<decltype(cuda::std::declval<Buf&>().get_unsynchronized(0))>> = true;
+
+static_assert(!has_get_unsynchronized<cuda::buffer<int>>);
+static_assert(!has_get_unsynchronized<const cuda::buffer<int>>);
+static_assert(has_get_unsynchronized<cuda::host_buffer<int>>);
+
 C2H_CCCLRT_TEST("cuda::buffer without execution space", "[container][buffer]")
 {
   const cuda::stream stream{cuda::device_ref{0}};
@@ -75,7 +87,7 @@ C2H_CCCLRT_TEST("cuda::buffer without execution space", "[container][buffer]")
     cuda::host_buffer<int> host_copy{stream, cuda::mr::legacy_pinned_memory_resource{}, 6, cuda::no_init};
     cuda::__driver::__memcpyAsync(host_copy.data(), filled.data(), 6 * sizeof(int), stream.get());
     stream.sync();
-    for (int v : host_copy)
+    for (const int v : host_copy)
     {
       CHECK(v == 42);
     }
@@ -84,9 +96,23 @@ C2H_CCCLRT_TEST("cuda::buffer without execution space", "[container][buffer]")
     CHECK(equal_range(host_copy));
   }
 
+#if _CCCL_CTK_AT_LEAST(12, 9) // pinned memory pools
   SECTION("Fill pinned memory through an any_resource<>")
   {
     cuda::mr::any_resource<> res{cuda::pinned_default_memory_pool()};
+    cuda::buffer<int> filled = cuda::make_buffer<int>(stream, res, 6, 7);
+    stream.sync();
+    const int* p = filled.data();
+    for (int i = 0; i < 6; ++i)
+    {
+      CHECK(p[i] == 7);
+    }
+  }
+#endif // _CCCL_CTK_AT_LEAST(12, 9)
+
+  SECTION("Fill pageable host memory through an any_resource<>")
+  {
+    cuda::mr::any_resource<> res{pageable_host_resource{}};
     cuda::buffer<int> filled = cuda::make_buffer<int>(stream, res, 6, 7);
     stream.sync();
     const int* p = filled.data();
@@ -114,12 +140,14 @@ C2H_CCCLRT_TEST("cuda::buffer without execution space", "[container][buffer]")
     CHECK(get_property(b.memory_resource(), cuda::mr::dynamic_accessibility_property{})
           == cuda::mr::__memory_accessibility::__host_device);
 
+#if _CCCL_CTK_AT_LEAST(12, 9) // pinned memory pools
     auto pinned         = cuda::make_pinned_buffer<cuda::std::byte>(stream, 16, cuda::no_init);
     const auto* pin_ptr = pinned.data();
     cuda::buffer<cuda::std::byte> c{cuda::std::move(pinned)};
     CHECK(c.data() == pin_ptr);
     CHECK(get_property(c.memory_resource(), cuda::mr::dynamic_accessibility_property{})
           == cuda::mr::__memory_accessibility::__host_device);
+#endif // _CCCL_CTK_AT_LEAST(12, 9)
   }
 
   SECTION("Iterators support arithmetic")
