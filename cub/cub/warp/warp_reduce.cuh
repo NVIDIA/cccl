@@ -51,6 +51,8 @@ CUB_NAMESPACE_BEGIN
 //! - Supports "logical" warps smaller than the physical warp size (e.g., logical warps of 8 threads)
 //! - Power-of-two logical warps partition each hardware warp into independent groups. For other sizes, only physical
 //!   lanes ``[0, LogicalWarpThreads)`` participate in each hardware warp.
+//! - All threads of a logical warp must call the reduction, including those without a valid item when the number of
+//!   valid items is given at run time.
 //! - For floating-point types, ``cuda::minimum`` and ``cuda::maximum`` ignore NaN inputs. If all inputs are NaN, the
 //!   result is NaN, except for partial reductions that include an identity value (see below).
 //!
@@ -96,6 +98,13 @@ CUB_NAMESPACE_BEGIN
 //! A single-lane warp returns its per-lane aggregate. For larger logical warps, the shuffle path uses
 //! ``ceil(log2(LogicalWarpThreads))`` steps. A non-segmented reduction skips the lane bounds check when all lanes are
 //! valid, the logical warp size is a power of two, and the input type is trivially copyable.
+//!
+//! Identity Element Optimization
+//! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//!
+//! For run-time item counts in power-of-two logical warps, ``WarpReduce`` replaces the items of the lanes at or beyond
+//! ``valid_items`` by the identity element of the reduction operator, if it has one, and reduces the entire logical
+//! warp.
 //!
 //! PTX Shuffle + Predicate Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -192,8 +201,8 @@ class WarpReduce
                 "LogicalWarpThreads must be in the range [1, 32]");
 
   using warp_reduce_t _CCCL_NODEBUG         = detail::WarpReduceShfl<T, LogicalWarpThreads>;
-  using all_lanes_valid_t _CCCL_NODEBUG     = ::cuda::std::true_type;
-  using partial_lanes_valid_t _CCCL_NODEBUG = ::cuda::std::false_type;
+  using all_lanes_valid_t _CCCL_NODEBUG     = detail::warp_reduce_lanes_t<detail::warp_reduce_lanes::all_valid>;
+  using partial_lanes_valid_t _CCCL_NODEBUG = detail::warp_reduce_lanes_t<detail::warp_reduce_lanes::all_active>;
   using head_segmented_t _CCCL_NODEBUG      = ::cuda::std::true_type;
   using tail_segmented_t _CCCL_NODEBUG      = ::cuda::std::false_type;
 

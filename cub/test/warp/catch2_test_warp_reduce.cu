@@ -548,6 +548,91 @@ CUB_TEST("WarpReduce::Sum/Max/Min Partial",
   verify_results(h_out, d_out);
 }
 
+using other_type_min_max_op_list = c2h::type_list<cuda::maximum<short>, cuda::minimum<short>>;
+
+CUB_TEST("WarpReduce::Reduce, min/max operator of another type, partial",
+         "[reduce][warp][predefined_op][partial]",
+         CUB_SMALL,
+         other_type_min_max_op_list,
+         logical_warp_threads)
+{
+  using op_t                                    = c2h::get<0, TestType>;
+  constexpr bool is_min                         = cuda::std::is_same_v<op_t, cuda::minimum<short>>;
+  constexpr auto logical_warp_threads           = c2h::get<1, TestType>::value;
+  auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
+  const int valid_items                         = GENERATE_COPY(take(2, random(1u, logical_warp_threads)));
+  CAPTURE(c2h::type_name<op_t>(), logical_warp_threads, valid_items);
+
+  // The operator converts its arguments to short, which turns the identity element of int into -1 for the minimum and
+  // into 0 for the maximum. Neither must replace the result.
+  const int item = is_min ? 1 : -1;
+  c2h::device_vector<int> d_in(input_size, item);
+  c2h::device_vector<int> d_out(output_size, thrust::no_init);
+  warp_reduce_launch<logical_warp_threads, true>(d_in, d_out, warp_reduce_t<op_t, int>{}, valid_items);
+
+  const c2h::host_vector<int> h_out = d_out;
+  for (const int result : h_out)
+  {
+    REQUIRE(result == item);
+  }
+}
+
+using other_type_op_list =
+  c2h::type_list<cuda::std::plus<short>,
+                 cuda::std::multiplies<short>,
+                 cuda::std::bit_and<short>,
+                 cuda::std::bit_or<short>,
+                 cuda::std::bit_xor<short>>;
+
+CUB_TEST("WarpReduce::Reduce, operator of another type, single valid item",
+         "[reduce][warp][predefined_op][partial]",
+         CUB_SMALL,
+         other_type_op_list,
+         logical_warp_threads)
+{
+  using op_t                                    = c2h::get<0, TestType>;
+  constexpr auto logical_warp_threads           = c2h::get<1, TestType>::value;
+  auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
+  CAPTURE(c2h::type_name<op_t>(), logical_warp_threads);
+
+  // The operator converts its arguments to short, which truncates the item. A single valid item has nothing to be
+  // reduced with, so it must be returned as it is.
+  const int item = 0x12345;
+  c2h::device_vector<int> d_in(input_size, item);
+  c2h::device_vector<int> d_out(output_size, thrust::no_init);
+  warp_reduce_launch<logical_warp_threads, true>(d_in, d_out, warp_reduce_t<op_t, int>{}, 1);
+
+  const c2h::host_vector<int> h_out = d_out;
+  for (const int result : h_out)
+  {
+    REQUIRE(result == item);
+  }
+}
+
+CUB_TEST("WarpReduce::Sum, floating-point types, partial",
+         "[reduce][warp][predefined_op][partial]",
+         CUB_SMALL,
+         c2h::type_list<float, double>,
+         logical_warp_threads)
+{
+  using T                                       = c2h::get<0, TestType>;
+  constexpr auto logical_warp_threads           = c2h::get<1, TestType>::value;
+  auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
+  constexpr int max_valid_items                 = static_cast<int>(logical_warp_threads);
+  const int valid_items = GENERATE_COPY(1, max_valid_items, take(2, random(1, max_valid_items)));
+  CAPTURE(c2h::type_name<T>(), logical_warp_threads, valid_items);
+  c2h::device_vector<T> d_in(input_size, thrust::no_init);
+  c2h::device_vector<T> d_out(output_size, thrust::no_init);
+  // Small positive items avoid overflow and cancellation, which make the result depend on the summation order
+  c2h::gen(C2H_SEED(10), d_in, T{1}, T{1000});
+  warp_reduce_launch<logical_warp_threads, true>(d_in, d_out, warp_reduce_t<cuda::std::plus<>, T>{}, valid_items);
+
+  const c2h::host_vector<T> h_in = d_in;
+  c2h::host_vector<T> h_out(output_size, thrust::no_init);
+  compute_host_reference<cuda::std::plus<>>(h_in, h_out, logical_warps, logical_warp_threads, valid_items);
+  verify_results(h_out, d_out);
+}
+
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 internal compiler error in test code only
 
 CUB_TEST("WarpReduce::Reduce, bitwise types, partial",
