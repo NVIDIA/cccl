@@ -4,6 +4,12 @@
 The section selects the build configurations that the SASS comparison uses. The
 configuration is kept in the matrix file, so that it can be trimmed without a
 change to any script.
+
+An entry may also list `paths`: the files and directories whose change makes the
+comparison meaningful. A directory ends in `/`, a file is spelled out. Given the
+files that the PR changed, the entry is kept only when one of them is listed. It is
+for benchmarks that other projects' code reaches, such as CUB kernels that nvbench
+pulls in, where the SASS also moves when a compiler or a general header changes.
 """
 
 import argparse
@@ -70,10 +76,26 @@ def matrix_entry(matrix: dict[str, Any], config: dict[str, Any]) -> dict[str, An
     }
 
 
+def touches(paths: Collection[str], changed_files: Collection[str]) -> bool:
+    """Whether a changed file is one of `paths` or lies under one of its directories."""
+    return any(
+        changed == path or (path.endswith("/") and changed.startswith(path))
+        for path in paths
+        for changed in changed_files
+    )
+
+
 def parse_matrix(
-    path: Path, workflow: Workflow, projects: Collection[str]
+    path: Path,
+    workflow: Workflow,
+    projects: Collection[str],
+    changed_files: Collection[str] | None = None,
 ) -> dict[str, Any]:
-    """Convert the `sass:` entries of `workflow` for `projects` to a matrix."""
+    """Convert the `sass:` entries of `workflow` for `projects` to a matrix.
+
+    An entry with `paths` is kept only when `changed_files` touches them. Without
+    `changed_files` (a run by hand) nothing is filtered by path.
+    """
     with path.open() as f:
         matrix = yaml.safe_load(f)
 
@@ -82,6 +104,11 @@ def parse_matrix(
             matrix_entry(matrix, config)
             for config in matrix["sass"][workflow]
             if config["project"] in projects
+            and (
+                changed_files is None
+                or "paths" not in config
+                or touches(config["paths"], changed_files)
+            )
         ]
     }
 
@@ -113,9 +140,26 @@ def main() -> None:
             "are ignored."
         ),
     )
+    parser.add_argument(
+        "--changed-files",
+        type=Path,
+        default=None,
+        help=(
+            "File with the paths that the PR changed, one per line. An entry with "
+            "`paths` is kept only when one of them is listed. Default: no path "
+            "filtering."
+        ),
+    )
     args = parser.parse_args()
 
-    print(json.dumps(parse_matrix(args.matrix_yaml, args.workflow, args.projects)))
+    changed_files = (
+        args.changed_files.read_text().split("\n") if args.changed_files else None
+    )
+    print(
+        json.dumps(
+            parse_matrix(args.matrix_yaml, args.workflow, args.projects, changed_files)
+        )
+    )
 
 
 if __name__ == "__main__":

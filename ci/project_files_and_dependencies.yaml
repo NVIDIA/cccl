@@ -313,6 +313,7 @@ ignore_regexes:
   - '^\.shellcheckrc$'
   - '^\.vscode/launch\.json$'
   - "benchmarks/scripts/" # Python+bash scripts for running benchmarks, not used in tests.
+  - "libcudacxx/benchmarks/fp/" # Python scripts for running the fp benchmarks, not used in tests.
   - 'cccl-version.json'
   # compare_paths.sh is exercised by ci/test/test_benchmark_python_project.py,
   # which the cuda_coop_cutlass jobs run, so it must not be ignored.

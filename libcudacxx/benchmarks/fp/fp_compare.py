@@ -13,8 +13,11 @@ the stored baseline of the same GPU, cell by cell, and give a verdict.
 A cell is one (Func, Type, Accuracy) row. Rules, with the defaults:
 
   accuracy    FAIL when u2 grew by more than --acc-factor (1.5x) AND by more than --acc-abs
-              (0.5 u2); for the cells without u2 (fp64mp2, double reference) FAIL when Bits
-              dropped. A smaller error is reported as a note.
+              (0.5 u2, in units of the pair's u2); WARN instead when either side measured the
+              library's binary128 path (Path column): that baseline is emulated binary128,
+              which a dedicated pair kernel replacing the path is not meant to reach. A smaller
+              error is reported as a note. A cell without u2 (a double pair measured against
+              double, on a GPU without binary128) is not compared.
   throughput  FAIL when ev/clk/SM dropped by more than --perf-fail (25%), WARN beyond
               --perf-warn (10%); a gain beyond --perf-fail is a note. A single run on an idle
               GPU moves by about 5%; a GPU shared with another process by 20-40%, which is
@@ -65,8 +68,7 @@ DETAIL_COLS = [
     "Check",
     "u2 base",
     "u2",
-    "Bits base",
-    "Bits",
+    "Path",
     "ev/clk/SM base",
     "ev/clk/SM",
     "tp %",
@@ -86,7 +88,6 @@ MD_COLS = [
     "Accuracy",
     "Check",
     "u2",
-    "Bits",
     "ev/clk/SM",
     "clk/ev",
     "SASS",
@@ -125,13 +126,12 @@ def compare_cell(b, n, a):
     bu, nu = num(b.get("u2")), num(n.get("u2"))
     if bu is not None and nu is not None:
         if nu > bu * a.acc_factor and nu - bu > a.acc_abs:
-            fails.append(f"u2 {bu:.2f} -> {nu:.2f}")
+            if "binary128" in (b.get("Path"), n.get("Path")):
+                warns.append(f"u2 {bu:.2f} -> {nu:.2f} (binary128 path, reported only)")
+            else:
+                fails.append(f"u2 {bu:.2f} -> {nu:.2f}")
         elif bu > nu * a.acc_factor and bu - nu > a.acc_abs:
             notes.append(f"u2 {bu:.2f} -> {nu:.2f} (better)")
-    else:
-        bb, nb = num(b.get("Bits")), num(n.get("Bits"))
-        if bb is not None and nb is not None and nb < bb:
-            fails.append(f"Bits {bb:.0f} -> {nb:.0f}")
     bt, nt = num(b.get("ev/clk/SM")), num(n.get("ev/clk/SM"))
     if bt and nt:
         rel = nt / bt - 1.0
@@ -174,8 +174,7 @@ def detail_row(key, b, n, verdict):
         "Check": g(n, "Check"),
         "u2 base": g(b, "u2"),
         "u2": g(n, "u2"),
-        "Bits base": g(b, "Bits"),
-        "Bits": g(n, "Bits"),
+        "Path": g(n, "Path") or g(b, "Path"),
         "ev/clk/SM base": g(b, "ev/clk/SM"),
         "ev/clk/SM": g(n, "ev/clk/SM"),
         "tp %": pct(num(g(b, "ev/clk/SM")), num(g(n, "ev/clk/SM"))),
@@ -299,7 +298,7 @@ def main():
         if chk in ("FAIL", "WARN"):
             line = (
                 f"[{chk}] {' '.join(key)}: accuracy check {chk} "
-                f"(u2 {n.get('u2') or '-'}, Bits {n.get('Bits') or '-'}, worst at {n.get('Worst at') or '-'})"
+                f"(u2 {n.get('u2') or '-'}, worst at {n.get('Worst at') or '-'})"
             )
             (fails if chk == "FAIL" else warns).append(line)
 
