@@ -22,7 +22,13 @@
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__warp/warp_shuffle.h>
+#include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
+#include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_one_of.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN
@@ -85,15 +91,48 @@ class WarpShuffleSort
 
   const unsigned member_mask = AllLanesActive ? 0xFFFFFFFFu : CUB_NS_QUALIFIER::detail::warp_mask<LogicalWarpThreads>();
 
+  template <typename CompareOp>
+  static constexpr bool is_std_less_v =
+    ::cuda::std::__is_one_of_v<::cuda::std::remove_cvref_t<CompareOp>, ::cuda::std::less<>, ::cuda::std::less<KeyT>>;
+
+  template <typename CompareOp>
+  static constexpr bool is_std_greater_v = ::cuda::std::
+    __is_one_of_v<::cuda::std::remove_cvref_t<CompareOp>, ::cuda::std::greater<>, ::cuda::std::greater<KeyT>>;
+
+  template <typename CompareOp>
+  static constexpr bool is_std_integral_order_v =
+    ::cuda::std::is_integral_v<KeyT> && (is_std_less_v<CompareOp> || is_std_greater_v<CompareOp>);
+
+  // Hardware 32-bit min/max lowers to a single IMNMX/VIMNMX when all warp lanes participate and the shuffle-then-choose
+  // staging fits cleanly without triggering divergent branching. Other standard integral configurations use a single
+  // comparison instead of two.
+  template <typename CompareOp>
+  static constexpr bool use_minmax32_v =
+    is_std_integral_order_v<CompareOp> && (sizeof(KeyT) == 4) && (ItemsPerThread <= 4) && AllLanesActive;
+
   // Select the earlier key for a lower position or the later key for an upper position
   template <typename CompareOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static KeyT
-  choose(const KeyT key, const KeyT other, const bool lower, CompareOp compare_op)
+  choose(const KeyT key, const KeyT other, const bool lower, [[maybe_unused]] CompareOp compare_op)
   {
-    // two comparisons are needed in the case of equivalent keys, to avoid a tie, e.g. +0.0, -0.0
-    const bool key_less   = compare_op(key, other);
-    const bool other_less = compare_op(other, key);
-    return ((key_less || other_less) && lower == other_less) ? other : key;
+    if constexpr (use_minmax32_v<CompareOp>)
+    {
+      const bool take_max = is_std_greater_v<CompareOp> ? lower : !lower;
+      return take_max ? (::cuda::std::max) (key, other) : (::cuda::std::min) (key, other);
+    }
+    else if constexpr (is_std_integral_order_v<CompareOp>)
+    {
+      // Integral keys under standard ordering have a unique representation per equivalence class, so a single
+      // comparison suffices without risking duplicating or dropping distinct representations of equivalent keys.
+      return (compare_op(key, other) != lower) ? other : key;
+    }
+    else
+    {
+      // two comparisons are needed in the case of equivalent keys, to avoid a tie, e.g. +0.0, -0.0
+      const bool key_less   = compare_op(key, other);
+      const bool other_less = compare_op(other, key);
+      return ((key_less || other_less) && lower == other_less) ? other : key;
+    }
   }
 
   template <int Distance, typename CompareOp>
@@ -104,11 +143,29 @@ class WarpShuffleSort
     for (int distance = Distance; distance > 0; distance /= 2)
     {
       const bool lower = (lane & distance) == 0;
-      _CCCL_PRAGMA_UNROLL_FULL()
-      for (int i = 0; i < ItemsPerThread; ++i)
+      if constexpr (use_minmax32_v<CompareOp>)
       {
-        const KeyT other = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[i], distance, member_mask);
-        keys[i]          = choose(keys[i], other, lower, compare_op);
+        // Complete all warp shuffles before selecting min/max so the compiler does not hoist `lower` above shuffles.
+        KeyT other_keys[ItemsPerThread];
+        _CCCL_PRAGMA_UNROLL_FULL()
+        for (int i = 0; i < ItemsPerThread; ++i)
+        {
+          other_keys[i] = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[i], distance, member_mask);
+        }
+        _CCCL_PRAGMA_UNROLL_FULL()
+        for (int i = 0; i < ItemsPerThread; ++i)
+        {
+          keys[i] = choose(keys[i], other_keys[i], lower, compare_op);
+        }
+      }
+      else
+      {
+        _CCCL_PRAGMA_UNROLL_FULL()
+        for (int i = 0; i < ItemsPerThread; ++i)
+        {
+          const KeyT other = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[i], distance, member_mask);
+          keys[i]          = choose(keys[i], other, lower, compare_op);
+        }
       }
     }
   }
@@ -138,20 +195,40 @@ class WarpShuffleSort
   template <int Group, typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void merge(KeyT (&keys)[ItemsPerThread], CompareOp compare_op, const int lane) const
   {
-    KeyT next[ItemsPerThread];
     const bool lower = (lane & (Group / 2)) == 0; // if a lane is in the lower or upper half of the group
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < ItemsPerThread; ++i)
+    if constexpr (use_minmax32_v<CompareOp>)
     {
-      const int reverse_index = ItemsPerThread - 1 - i; // opposite side of the array
-      const KeyT other_key =
-        ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[reverse_index], Group - 1, member_mask);
-      next[i] = choose(keys[i], other_key, lower, compare_op);
+      // Complete all warp shuffles before selecting min/max so the compiler does not hoist `lower` above shuffles.
+      KeyT other_keys[ItemsPerThread];
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        const int reverse_index = ItemsPerThread - 1 - i; // opposite side of the array
+        other_keys[i] =
+          ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[reverse_index], Group - 1, member_mask);
+      }
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        keys[i] = choose(keys[i], other_keys[i], lower, compare_op);
+      }
     }
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < ItemsPerThread; ++i)
+    else
     {
-      keys[i] = next[i];
+      KeyT next[ItemsPerThread];
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        const int reverse_index = ItemsPerThread - 1 - i; // opposite side of the array
+        const KeyT other_key =
+          ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(keys[reverse_index], Group - 1, member_mask);
+        next[i] = choose(keys[i], other_key, lower, compare_op);
+      }
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        keys[i] = next[i];
+      }
     }
     // Each half is now bitonic. Within each group, every key in the lower half <= every key in the upper half
     merge_lanes<Group / 4>(keys, compare_op, lane);
