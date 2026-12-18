@@ -28,6 +28,7 @@
 
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/pair.h>
 #include <cuda/std/cstdint>
@@ -115,12 +116,27 @@ struct arg_reduce_op : ValueLessThen
   operator()(const ::cuda::std::pair<OffsetT, T>& a, const ::cuda::std::pair<OffsetT, T>& b) const
   {
     const auto& less = static_cast<const ValueLessThen&>(*this);
-    if (less(b.second, a.second) || (!less(a.second, b.second) && b.first < a.first))
-    {
-      return b;
+    if constexpr (::cuda::std::is_same_v<T, double>)
+    { // The combined predicate makes ptxas evaluate the FP64 compares on inactive lanes, so test them one by one
+      if (less(b.second, a.second))
+      {
+        return b;
+      }
+      if (less(a.second, b.second))
+      {
+        return a;
+      }
+      return b.first < a.first ? b : a;
     }
+    else
+    {
+      if (less(b.second, a.second) || (!less(a.second, b.second) && b.first < a.first))
+      {
+        return b;
+      }
 
-    return a;
+      return a;
+    }
   }
 
   template <typename T, typename OffsetT>
