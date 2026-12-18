@@ -96,6 +96,8 @@ struct DeviceHistogram
   //!   ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128
   //!   bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only
   //!   be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - The ranges ``[d_samples, d_samples + num_samples)`` and
   //!   ``[d_histogram, d_histogram + num_levels - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT and SampleT must be valid
@@ -240,6 +242,8 @@ struct DeviceHistogram
   //!   ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128
   //!   bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only
   //!   be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given row ``r`` in ``[0, num_rows)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)`` and
   //!   ``row_end = row_begin + num_row_samples``. The ranges
@@ -404,6 +408,8 @@ struct DeviceHistogram
   //!   the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128 bits wide, bin computation
   //!   will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only be returned if bin
   //!   computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given channel ``c`` in ``[0, NumActiveChannels)``, the ranges
   //!   ``[d_samples, d_samples + NumChannels * num_items)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
@@ -626,6 +632,8 @@ public:
   //!   an ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned.
   //!   If the common type is 128 bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue``
   //!   will only be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in
   //!   ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
@@ -1611,6 +1619,8 @@ public:
   //!   ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128
   //!   bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only
   //!   be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - The ranges ``[d_samples, d_samples + num_samples)`` and
   //!   ``[d_histogram, d_histogram + num_levels - 1)`` shall not overlap in any way.
   //! - ``cuda::std::common_type<LevelT, SampleT>`` must be valid, and both LevelT and SampleT must be valid
@@ -1717,6 +1727,8 @@ public:
   //!   ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128
   //!   bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only
   //!   be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given row ``r`` in ``[0, num_rows)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)`` and
   //!   ``row_end = row_begin + num_row_samples``. The ranges
@@ -1839,6 +1851,8 @@ public:
   //!   the cuda error ``cudaErrorInvalidValue`` is returned. If the common type is 128 bits wide, bin computation
   //!   will use 128-bit arithmetic and ``cudaErrorInvalidValue`` will only be returned if bin
   //!   computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given channel ``c`` in ``[0, NumActiveChannels)``, the ranges
   //!   ``[d_samples, d_samples + NumChannels * num_items)`` and
   //!   ``[d_histogram[c], d_histogram[c] + num_levels[c] - 1)`` shall not overlap in any way.
@@ -1964,6 +1978,8 @@ public:
   //!   an ``uint64_t``, the cuda error ``cudaErrorInvalidValue`` is returned.
   //!   If the common type is 128 bits wide, bin computation will use 128-bit arithmetic and ``cudaErrorInvalidValue``
   //!   will only be returned if bin computation would overflow for 128-bit arithmetic.
+  //! - A negative sample of a signed integral ``SampleT`` is never counted when the common type is unsigned: it is
+  //!   below every level and is not converted to the common type.
   //! - For a given row ``r`` in ``[0, num_rows)``, and sample ``s`` in
   //!   ``[0, num_row_items)``, let
   //!   ``row_begin = d_samples + r * row_stride_bytes / sizeof(SampleT)``,
