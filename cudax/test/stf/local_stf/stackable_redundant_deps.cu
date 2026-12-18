@@ -16,6 +16,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+
 using namespace cuda::experimental::stf;
 
 // a = b + 1;
@@ -43,7 +45,7 @@ int main()
 
   // Read that value on the host
   ctx.host_launch(var_handle.read())->*[](auto da) {
-    int result = *da.data_handle();
+    const int result = *da.data_handle();
     assert(result == 43);
   };
 

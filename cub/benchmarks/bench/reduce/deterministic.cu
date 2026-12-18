@@ -3,14 +3,29 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.require.h>
+#include <cuda/std/__functional/operations.h>
 #include <cuda/std/utility>
+
+#include <new>
 
 #include <nvbench_helper.cuh>
 
 #include <nvbench/range.cuh>
 #include <nvbench/types.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_reduce.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS_PER_THREAD ipt 3:24:1
 // %RANGE% TUNE_THREADS_PER_BLOCK tpb 128:1024:32
@@ -60,7 +75,7 @@ try
       cuda::execution::tune(policy_selector_t{})
 #endif // !TUNE_BASE
     );
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       cub::DeviceReduce::Reduce, "Reduce failed", d_in, d_out, elements, cuda::std::plus<>{}, init_value_t{}, env);
   });
 }

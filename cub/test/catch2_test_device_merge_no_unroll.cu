@@ -8,16 +8,25 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_store.cuh>
 #include <cub/device/device_merge.cuh>
+#include <cub/device/dispatch/dispatch_merge.cuh>
+#include <cub/device/dispatch/tuning/tuning_merge.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 
 #include <thrust/sort.h>
 
-#include <algorithm>
+#include <cuda/__cccl_config>
+#include <cuda/devices>
+#include <cuda/execution.tune.h>
+#include <cuda/std/functional>
 
-#include <test_util.h>
+#include <algorithm>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -60,7 +69,7 @@ void test_keys(Offset size1 = 3623, Offset size2 = 6346, CompareOp compare_op = 
 }
 
 using large_type_fallb = c2h::custom_type_t<c2h::equal_comparable_t, c2h::less_comparable_t, c2h::huge_data<56>::type>;
-using large_type_vsmem = c2h::custom_type_t<c2h::equal_comparable_t, c2h::less_comparable_t, c2h::huge_data<774>::type>;
+using large_type_vsmem = c2h::custom_type_t<c2h::equal_comparable_t, c2h::less_comparable_t, c2h::huge_data<776>::type>;
 
 struct fixed_policy_selector
 {

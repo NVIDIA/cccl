@@ -11,8 +11,10 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,12 +22,29 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__tuple_dir/apply.h>
+#include <cuda/std/__tuple_dir/tuple.h>
+
+#include <cuda/experimental/__stf/internal/cooperative_group_system.cuh>
 #include <cuda/experimental/__stf/internal/execution_policy.cuh> // launch_impl() uses execution_policy
-#include <cuda/experimental/__stf/internal/interpreted_execution_policy_impl.cuh>
+#include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
+#include <cuda/experimental/__stf/internal/interpreted_execution_policy_impl.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/thread_hierarchy.cuh>
-#include <cuda/experimental/__stf/utility/scope_guard.cuh> // graph_launch_impl() uses SCOPE
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh> // graph_launch_impl() uses SCOPE
+#include <cuda/experimental/__stf/utility/nvtx.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <array>
+#include <cstring>
+#include <string>
+#include <tuple>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -38,10 +57,31 @@ class stream_task;
 
 namespace reserved
 {
+//! @brief Builds the argument tuple that `launch_kernel` receives by value.
+//!
+//! @param[in] __prefix Value to place first, in practice the thread hierarchy.
+//! @param[in] __tuple Data instances that follow it.
+//! @return A `cuda::std::tuple` holding `__prefix` ahead of the elements of `__tuple`.
+//!
+//! The result is deliberately not a `std::tuple`: the kernel unpacks it in device code, and
+//! libstdc++'s `std::apply` is host-only. nvcc accepts calling it from device code because
+//! `--expt-relaxed-constexpr` admits host `constexpr` functions there, but clang-cuda has no
+//! such escape hatch and rejects it.
+template <typename _Prefix, typename... _Ts>
+[[nodiscard]] auto __make_kernel_args(_Prefix __prefix, ::std::tuple<_Ts...> __tuple)
+{
+  return ::std::apply(
+    [&](auto&&... __elements) {
+      return ::cuda::std::tuple<_Prefix, _Ts...>(
+        mv(__prefix), ::cuda::std::forward<decltype(__elements)>(__elements)...);
+    },
+    mv(__tuple));
+}
+
 template <typename Fun, typename Arg>
 __global__ void launch_kernel(Fun f, Arg arg)
 {
-  ::std::apply(mv(f), mv(arg));
+  ::cuda::std::apply(mv(f), mv(arg));
 }
 
 template <typename interpreted_spec, typename Fun, typename Stream_t>
@@ -102,15 +142,17 @@ void launch_impl(interpreted_spec interpreted_policy, exec_place& p, Fun f, Arg 
 
     void* th_dev_tmp_ptr = nullptr;
 
-    // Free the temporary device memory on the way out, even if set_device_tmp
-    // or the launch throws. Installed before the malloc so a throw from
-    // set_device_tmp cannot skip the free. cuda_safe_call (not cuda_try)
-    // because SCOPE(exit) is noexcept.
+    // Free the temporary device memory on the way out, even if set_device_tmp or the launch
+    // throws. Installed before the malloc so a throw from set_device_tmp cannot skip the free.
+    // A failing free leaks the buffer and is reported; the guard is noexcept, so it cannot become
+    // a second exception, and nothing here is worth ending the program over.
     SCOPE(exit)
     {
       if (th_dev_tmp_ptr)
       {
-        cuda_safe_call(cudaFreeAsync(th_dev_tmp_ptr, stream));
+        sump::notify->*[&] {
+          cuda_try<cudaFreeAsync>(th_dev_tmp_ptr, stream);
+        };
       }
     };
 
@@ -136,7 +178,7 @@ void launch_impl(interpreted_spec interpreted_policy, exec_place& p, Fun f, Arg 
       th.set_device_tmp(th_dev_tmp_ptr);
     }
 
-    auto kernel_args = tuple_prepend(mv(th), mv(arg));
+    auto kernel_args = __make_kernel_args(mv(th), mv(arg));
     using args_type  = decltype(kernel_args);
     void* all_args[] = {&f, &kernel_args};
 
@@ -149,11 +191,19 @@ void graph_launch_impl(task_t& t, interpreted_spec interpreted_policy, exec_plac
 {
   _CCCL_ASSERT(p.size() == 1, "Expected scalar exec_place");
 
-  auto kernel_args = tuple_prepend(thread_hierarchy(static_cast<int>(rank), interpreted_policy), mv(arg));
+  auto kernel_args = __make_kernel_args(thread_hierarchy(static_cast<int>(rank), interpreted_policy), mv(arg));
   using args_type  = decltype(kernel_args);
   void* all_args[] = {&f, &kernel_args};
 
   p->*[&] {
+    // The context graph is shared by all tasks submitted to a graph_ctx,
+    // including tasks submitted concurrently from several host threads. The
+    // cudaGraphAddKernelNode call below mutates that single cudaGraph_t and the
+    // CUDA graph-construction API is not thread-safe per graph, so it must be
+    // serialized on the context's graph_mutex -- exactly like the device
+    // parallel_for path (parallel_for_scope.cuh) and cuda_kernel/host_launch.
+    // Without this lock, concurrent ctx.launch() calls corrupt the graph.
+    const auto lock = t.lock_ctx_graph();
     cuda_launcher_graph(
       interpreted_policy, reserved::launch_kernel<Fun, args_type>, all_args, t.get_ctx_graph(), t.get_node());
   };
@@ -188,16 +238,18 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-#  if _CCCL_CUDA_COMPILER(NVHPC)
-    // With nvc++, all lambdas can run on host and device.
-    static constexpr bool is_extended_host_device_lambda_closure_type = true,
-                          is_extended_device_lambda_closure_type      = false;
-#  else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / VVV !_CCCL_CUDA_COMPILER(NVHPC) VVV
-    // With nvcpp, dedicated traits tell how a lambda can be executed.
+#  if _CCCL_CUDA_COMPILER(NVCC)
+    // With nvcc, dedicated traits tell how a lambda can be executed.
     static constexpr bool is_extended_host_device_lambda_closure_type =
                             __nv_is_extended_host_device_lambda_closure_type(Fun),
                           is_extended_device_lambda_closure_type = __nv_is_extended_device_lambda_closure_type(Fun);
-#  endif // ^^^ !_CCCL_CUDA_COMPILER(NVHPC) ^^^
+#  else // ^^^ _CCCL_CUDA_COMPILER(NVCC) ^^^ / VVV !_CCCL_CUDA_COMPILER(NVCC) VVV
+    // Only nvcc offers those traits. The claim below holds for nvc++, where every lambda can
+    // indeed run on host and device. For clang-cuda it is provisional: a device-only lambda
+    // takes the host branch, so classifying it correctly is part of supporting that compiler.
+    static constexpr bool is_extended_host_device_lambda_closure_type = true,
+                          is_extended_device_lambda_closure_type      = false;
+#  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC) ^^^
 
     static_assert(is_extended_host_device_lambda_closure_type || is_extended_device_lambda_closure_type,
                   "Cannot run launch() on the host");
@@ -207,7 +259,7 @@ public:
     const size_t grid_size = e_place.size();
 
     using th_t     = typename spec_t::thread_hierarchy_t;
-    using arg_type = decltype(tuple_prepend(th_t(), arg));
+    using arg_type = decltype(__make_kernel_args(th_t(), arg));
 
     auto interpreted_policy = interpreted_execution_policy(spec, e_place, reserved::launch_kernel<Fun, arg_type>);
 
@@ -221,7 +273,7 @@ public:
         deallocateManagedMemory(sys_mem, th_mem_config[0], streams[0]);
       }
 
-      unsigned char* hostMemoryArrivedList = interpreted_policy.cg_system.get_arrived_list();
+      unsigned char* hostMemoryArrivedList = interpreted_policy.get_cg_system().get_arrived_list();
       if (hostMemoryArrivedList)
       {
         deallocateManagedMemory(hostMemoryArrivedList, grid_size - 1, streams[0]);
@@ -236,15 +288,17 @@ public:
       {
         const size_t arrived_bytes  = grid_size - 1;
         auto* hostMemoryArrivedList = static_cast<unsigned char*>(allocateManagedMemory(arrived_bytes));
-        // Own the buffer until cg_system adopts it; if the assignment below
-        // throws, free immediately so we do not leak. cuda_safe_call because
-        // SCOPE(fail) is noexcept (pool insert can throw).
+        // Own the buffer until cg_system adopts it; if the assignment below throws (pool insert
+        // can), free immediately so we do not leak. The guard runs with that exception in flight,
+        // so a failing free is reported and the buffer leaks.
         SCOPE(fail)
         {
-          cuda_safe_call(cudaFree(hostMemoryArrivedList));
+          sump::notify->*[&] {
+            cuda_try<cudaFree>(hostMemoryArrivedList);
+          };
         };
         memset(hostMemoryArrivedList, 0, arrived_bytes);
-        interpreted_policy.cg_system = reserved::cooperative_group_system(hostMemoryArrivedList);
+        interpreted_policy.get_cg_system() = reserved::cooperative_group_system(hostMemoryArrivedList);
       }
     }
 
@@ -298,8 +352,17 @@ public:
   launch_scope(const launch_scope&)            = delete;
   launch_scope& operator=(const launch_scope&) = delete;
 
+  // nvcc infers __host__ __device__ for special members that are defaulted on their first
+  // declaration, and neither an explicit annotation nor defaulting out of class overrides that.
+  // A launch_scope holds host-only state (a std::string, host containers) and only ever lives on
+  // the host, so the members below are exempted from the execution space check.
+
   /// Move constructor
+  _CCCL_EXEC_CHECK_DISABLE
   launch_scope(launch_scope&&) = default;
+
+  _CCCL_EXEC_CHECK_DISABLE
+  ~launch_scope() = default;
 
   /**
    * @brief Set the symbol for the task.
@@ -320,16 +383,18 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-#  if _CCCL_CUDA_COMPILER(NVHPC)
-    // With nvc++, all lambdas can run on host and device.
-    static constexpr bool is_extended_host_device_lambda_closure_type = true,
-                          is_extended_device_lambda_closure_type      = false;
-#  else // ^^^ _CCCL_CUDA_COMPILER(NVHPC) ^^^ / VVV !_CCCL_CUDA_COMPILER(NVHPC) VVV
-    // With nvcpp, dedicated traits tell how a lambda can be executed.
+#  if _CCCL_CUDA_COMPILER(NVCC)
+    // With nvcc, dedicated traits tell how a lambda can be executed.
     static constexpr bool is_extended_host_device_lambda_closure_type =
                             __nv_is_extended_host_device_lambda_closure_type(Fun),
                           is_extended_device_lambda_closure_type = __nv_is_extended_device_lambda_closure_type(Fun);
-#  endif // ^^^ !_CCCL_CUDA_COMPILER(NVHPC) ^^^
+#  else // ^^^ _CCCL_CUDA_COMPILER(NVCC) ^^^ / VVV !_CCCL_CUDA_COMPILER(NVCC) VVV
+    // Only nvcc offers those traits. The claim below holds for nvc++, where every lambda can
+    // indeed run on host and device. For clang-cuda it is provisional: a device-only lambda
+    // takes the host branch, so classifying it correctly is part of supporting that compiler.
+    static constexpr bool is_extended_host_device_lambda_closure_type = true,
+                          is_extended_device_lambda_closure_type      = false;
+#  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC) ^^^
 
     static_assert(is_extended_device_lambda_closure_type || is_extended_host_device_lambda_closure_type,
                   "Cannot run launch() on the host");
@@ -370,15 +435,22 @@ public:
     int device              = -1;
     cudaEvent_t start_event = nullptr, end_event = nullptr;
 
+    // The timing events are released on every path. A failing destroy leaks that event and is
+    // reported; the guard is noexcept, so it cannot become a second exception. One policy per
+    // release, so a failure on the first does not skip the second.
     SCOPE(exit)
     {
       if (start_event)
       {
-        cuda_safe_call(cudaEventDestroy(start_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(start_event);
+        };
       }
       if (end_event)
       {
-        cuda_safe_call(cudaEventDestroy(end_event));
+        sump::notify->*[&] {
+          cuda_try<cudaEventDestroy>(end_event);
+        };
       }
     };
 
@@ -388,13 +460,13 @@ public:
     // not leave a started task without teardown guards. args_type only needs the
     // unevaluated return type of data2inst, so get() is not invoked here.
     using th_t      = typename thread_hierarchy_spec_t::thread_hierarchy_t;
-    using args_type = decltype(tuple_prepend(th_t(), data2inst<decltype(t), Deps...>(t)));
+    using args_type = decltype(__make_kernel_args(th_t(), data2inst<decltype(t), Deps...>(t)));
 
     auto interpreted_policy = interpreted_execution_policy(spec, e_place, reserved::launch_kernel<Fun, args_type>);
 
     // Free launch-scoped managed temps between end_uncleared and clear on both paths.
     auto free_launch_temps = [&] {
-      if constexpr (::std::is_same_v<Ctx, stream_ctx>)
+      if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
       {
         void* sys_mem = interpreted_policy.get_system_mem();
         if (sys_mem)
@@ -403,7 +475,7 @@ public:
           deallocateManagedMemory(sys_mem, th_mem_config[0], t.get_stream());
         }
 
-        unsigned char* hostMemoryArrivedList = interpreted_policy.cg_system.get_arrived_list();
+        unsigned char* hostMemoryArrivedList = interpreted_policy.get_cg_system().get_arrived_list();
         if (hostMemoryArrivedList)
         {
           deallocateManagedMemory(hostMemoryArrivedList, grid_size - 1, t.get_stream());
@@ -419,27 +491,11 @@ public:
       t.end_uncleared();
       free_launch_temps();
 
-      if constexpr (::std::is_same_v<Ctx, stream_ctx>)
+      if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
       {
         if (start_event && end_event)
         {
-          // Inside the SCOPE body; keep cuda_safe_call so a CUDA error aborts
-          // rather than throwing through a fail/exit guard (std::terminate).
-          cuda_safe_call(cudaEventRecord(end_event, t.get_stream()));
-          cuda_safe_call(cudaEventSynchronize(end_event));
-
-          float milliseconds = 0;
-          cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-          if (dot.is_tracing())
-          {
-            dot.template add_vertex_timing<stream_task<>>(t, milliseconds, device);
-          }
-
-          if (statistics.is_calibrating())
-          {
-            statistics.log_task_time(t, milliseconds);
-          }
+          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
@@ -457,7 +513,7 @@ public:
     // Put all data instances in a tuple (requires a started task).
     auto args = data2inst<decltype(t), Deps...>(t);
 
-    if constexpr (::std::is_same_v<Ctx, stream_ctx>)
+    if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
     {
       if (record_time)
       {
@@ -480,22 +536,24 @@ public:
       {
         const size_t arrived_bytes  = grid_size - 1;
         auto* hostMemoryArrivedList = static_cast<unsigned char*>(allocateManagedMemory(arrived_bytes));
-        // Own the buffer until cg_system adopts it; if the assignment below
-        // throws, free immediately so we do not leak. cuda_safe_call because
-        // SCOPE(fail) is noexcept (pool insert can throw).
+        // Own the buffer until cg_system adopts it; if the assignment below throws (pool insert
+        // can), free immediately so we do not leak. The guard runs with that exception in flight,
+        // so a failing free is reported and the buffer leaks.
         SCOPE(fail)
         {
-          cuda_safe_call(cudaFree(hostMemoryArrivedList));
+          sump::notify->*[&] {
+            cuda_try<cudaFree>(hostMemoryArrivedList);
+          };
         };
         memset(hostMemoryArrivedList, 0, arrived_bytes);
-        interpreted_policy.cg_system = reserved::cooperative_group_system(hostMemoryArrivedList);
+        interpreted_policy.get_cg_system() = reserved::cooperative_group_system(hostMemoryArrivedList);
       }
     }
 
     for (size_t p_rank = 0; p_rank < e_place.size(); ++p_rank)
     {
       auto p = e_place.get_place(p_rank);
-      if constexpr (::std::is_same_v<Ctx, stream_ctx>)
+      if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
       {
         reserved::launch_impl(interpreted_policy, p, f, args, t.get_stream(p_rank), p_rank);
       }

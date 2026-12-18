@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,7 +31,7 @@
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integer.h>
-#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_same.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
@@ -71,15 +71,15 @@ template <class _Result, class _Lhs, class _Rhs>
   // If there is a wider type available, upcast the operands and check for overflow
   if constexpr (sizeof(_Lhs) < sizeof(__cccl_uintmax_t) && sizeof(_Rhs) < sizeof(__cccl_uintmax_t))
   {
-    constexpr auto __max_nbits = ::cuda::std::max(__num_bits_v<_Lhs>, __num_bits_v<_Rhs>);
+    constexpr auto __max_nbits = (::cuda::std::max) (__num_bits_v<_Lhs>, __num_bits_v<_Rhs>);
     using _Up           = ::cuda::std::__make_nbit_int_t<2 * __max_nbits, is_signed_v<_Lhs> || is_signed_v<_Rhs>>;
     const auto __result = static_cast<_Up>(__lhs) * static_cast<_Up>(__rhs);
     return ::cuda::overflow_cast<_Result>(__result);
   }
   else if constexpr (is_signed_v<_Lhs> || is_signed_v<_Rhs>)
   {
-    constexpr auto __min = ::cuda::std::numeric_limits<_Result>::min();
-    constexpr auto __max = ::cuda::std::numeric_limits<_Result>::max();
+    constexpr auto __min = (::cuda::std::numeric_limits<_Result>::min)();
+    constexpr auto __max = (::cuda::std::numeric_limits<_Result>::max)();
 
     const auto __negative_result =
       (::cuda::std::cmp_greater_equal(__lhs, 0) != ::cuda::std::cmp_greater_equal(__rhs, 0));
@@ -87,9 +87,9 @@ template <class _Result, class _Lhs, class _Rhs>
     const auto __urhs        = __cccl_uintmax_t{::cuda::uabs(__rhs)};
     const auto __uresult_lo  = __ulhs * __urhs;
     const auto __uresult_hi  = ::cuda::mul_hi(__ulhs, __urhs);
-    const auto __uresult_max = __cccl_uintmax_t{::cuda::uabs((__negative_result) ? __min : __max)};
+    const auto __uresult_max = __cccl_uintmax_t{::cuda::uabs(__negative_result ? __min : __max)};
 
-    const auto __result = static_cast<_Result>((__negative_result) ? ::cuda::neg(__uresult_lo) : __uresult_lo);
+    const auto __result = static_cast<_Result>(__negative_result ? ::cuda::neg(__uresult_lo) : __uresult_lo);
     return {__result, __uresult_hi != 0 || __uresult_lo > __uresult_max};
   }
   else
@@ -99,7 +99,7 @@ template <class _Result, class _Lhs, class _Rhs>
   }
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class _Tp>
 [[nodiscard]] _CCCL_HOST_API overflow_result<_Tp> __mul_overflow_host(_Tp __lhs, _Tp __rhs) noexcept
 {
@@ -176,7 +176,7 @@ template <class _Tp>
   } // ^^^ unsigned types ^^^
   // NOLINTEND(bugprone-branch-clone)
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_TEMPLATE(class _Result = void,
                class _Lhs,
@@ -190,7 +190,7 @@ _CCCL_REQUIRES((::cuda::std::is_void_v<_Result> || ::cuda::std::__cccl_is_intege
   // We want to use __builtin_mul_overflow only in host code. When compiling CUDA source file, we cannot use it in
   // constant expressions, because it doesn't work before nvcc 13.1 and is buggy in 13.1. When compiling C++ source
   // file, we can use it all the time.
-#if defined(_CCCL_BUILTIN_MUL_OVERFLOW)
+#ifdef _CCCL_BUILTIN_MUL_OVERFLOW
 #  if _CCCL_CUDA_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
 #  endif // _CCCL_CUDA_COMPILATION()

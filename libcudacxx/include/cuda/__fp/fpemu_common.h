@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
 //
-// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// Part of libcu++, the C++ Standard Library for your entire system,
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -69,14 +69,13 @@
 // enum below are plain C++ and are always emitted so the braces stay balanced and
 // the emulation cores (which take fpemu_accuracy as a template parameter) can see
 // it in every build.
-#if !defined(__CUDA_LIBDEVICE__)
+#ifndef __CUDA_LIBDEVICE__
 #  include <cuda/std/cstdint>
 
 #  include <cuda/std/__cccl/prologue.h>
 #endif
 
-namespace cuda::experimental
-{
+_CCCL_BEGIN_NAMESPACE_CUDA
 //! @brief Accuracy level for floating-point emulation (public).
 //!
 //! Named fpemu_accuracy, so callers write e.g. fpemu<double, fpemu_accuracy::high>.
@@ -92,9 +91,9 @@ enum struct fpemu_accuracy
   high  = 3,
   def   = 3,
 };
-} // namespace cuda::experimental
+_CCCL_END_NAMESPACE_CUDA
 
-#if !defined(__CUDA_LIBDEVICE__)
+#ifndef __CUDA_LIBDEVICE__
 #  include <cuda/std/__cccl/epilogue.h>
 #endif
 

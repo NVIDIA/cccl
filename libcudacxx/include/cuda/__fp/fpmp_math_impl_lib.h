@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
 //
-// Part of CUDA Experimental in CUDA C++ Core Libraries,
+// Part of libcu++, the C++ Standard Library for your entire system,
 // under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -34,15 +34,14 @@
     Included (under _CCCL_FPMP_USE_LIB) by <cuda/__fp/fpmp_math.h>.
 */
 
-#include <cuda/__fp/fpmp.h>
+#include <cuda/__fp/fpmp.h> // IWYU pragma: keep
 #include <cuda/std/cassert>
-#include <cuda/std/cmath>
+#include <cuda/std/cmath> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
-namespace cuda::experimental
-{
-#if (defined _CCCL_FPMP_USE_LIB)
+_CCCL_BEGIN_NAMESPACE_CUDA
+#ifdef _CCCL_FPMP_USE_LIB
 /*
  * ============================================================================
  * Forwarding factory macros
@@ -164,28 +163,42 @@ _CCCL_FPMP_LIB_1A(log)
 _CCCL_FPMP_LIB_1A(log2)
 _CCCL_FPMP_LIB_1A(log10)
 _CCCL_FPMP_LIB_1A(log1p)
+_CCCL_FPMP_LIB_1A(high_log1p)
 _CCCL_FPMP_LIB_2A(pow)
 _CCCL_FPMP_LIB_1A(cbrt)
 _CCCL_FPMP_LIB_1A(sin)
+_CCCL_FPMP_LIB_1A(high_sin)
 _CCCL_FPMP_LIB_1A(cos)
+_CCCL_FPMP_LIB_1A(high_cos)
 _CCCL_FPMP_LIB_1A_SINCOS(sincos)
+_CCCL_FPMP_LIB_1A_SINCOS(high_sincos)
 _CCCL_FPMP_LIB_1A(asin)
+_CCCL_FPMP_LIB_1A(high_asin)
 _CCCL_FPMP_LIB_1A(acos)
+_CCCL_FPMP_LIB_1A(high_acos)
 _CCCL_FPMP_LIB_1A(atan)
+_CCCL_FPMP_LIB_1A(high_atan)
 _CCCL_FPMP_LIB_2A_YX(atan2)
+_CCCL_FPMP_LIB_2A_YX(high_atan2)
 _CCCL_FPMP_LIB_1A(sinh)
+_CCCL_FPMP_LIB_1A(high_sinh)
 _CCCL_FPMP_LIB_1A(cosh)
 _CCCL_FPMP_LIB_1A(tanh)
+_CCCL_FPMP_LIB_1A(high_tanh)
 _CCCL_FPMP_LIB_1A(erf)
 _CCCL_FPMP_LIB_1A(erfc)
+_CCCL_FPMP_LIB_1A(high_erfc)
 _CCCL_FPMP_LIB_1A(normcdfinv)
 _CCCL_FPMP_LIB_1A(acosh)
 _CCCL_FPMP_LIB_1A(asinh)
 _CCCL_FPMP_LIB_1A(atanh)
+_CCCL_FPMP_LIB_1A(high_atanh)
 _CCCL_FPMP_LIB_1A(tan)
+_CCCL_FPMP_LIB_1A(high_tan)
 _CCCL_FPMP_LIB_1A(exp2)
 _CCCL_FPMP_LIB_1A(exp10)
 _CCCL_FPMP_LIB_1A(expm1)
+_CCCL_FPMP_LIB_1A(high_expm1)
 _CCCL_FPMP_LIB_1A(logb)
 _CCCL_FPMP_LIB_1A(ceil)
 _CCCL_FPMP_LIB_1A(floor)
@@ -203,29 +216,40 @@ _CCCL_FPMP_LIB_1A(y1)
 _CCCL_FPMP_LIB_1A(cyl_bessel_i0)
 _CCCL_FPMP_LIB_1A(cyl_bessel_i1)
 _CCCL_FPMP_LIB_1A(sinpi)
+_CCCL_FPMP_LIB_1A(high_sinpi)
 _CCCL_FPMP_LIB_1A(cospi)
+_CCCL_FPMP_LIB_1A(high_cospi)
 _CCCL_FPMP_LIB_1A(normcdf)
+_CCCL_FPMP_LIB_1A(high_normcdf)
 _CCCL_FPMP_LIB_1A(rcbrt)
 _CCCL_FPMP_LIB_1A(erfcinv)
 _CCCL_FPMP_LIB_1A(erfinv)
 _CCCL_FPMP_LIB_1A(erfcx)
+_CCCL_FPMP_LIB_1A(high_erfcx)
 _CCCL_FPMP_LIB_1A(boys_f0)
 _CCCL_FPMP_LIB_3A(norm3d)
 _CCCL_FPMP_LIB_4A(norm4d)
 _CCCL_FPMP_LIB_3A(rnorm3d)
 _CCCL_FPMP_LIB_4A(rnorm4d)
+_CCCL_FPMP_LIB_3A(high_norm3d)
+_CCCL_FPMP_LIB_4A(high_norm4d)
+_CCCL_FPMP_LIB_3A(high_rnorm3d)
+_CCCL_FPMP_LIB_4A(high_rnorm4d)
 _CCCL_FPMP_LIB_2A(fmax)
 _CCCL_FPMP_LIB_2A(fmin)
 _CCCL_FPMP_LIB_2A(max)
 _CCCL_FPMP_LIB_2A(min)
 _CCCL_FPMP_LIB_2A(fmod)
+_CCCL_FPMP_LIB_2A(high_fmod)
 _CCCL_FPMP_LIB_2A(remainder)
+_CCCL_FPMP_LIB_2A(high_remainder)
 _CCCL_FPMP_LIB_2A(hypot)
 _CCCL_FPMP_LIB_2A(copysign)
 _CCCL_FPMP_LIB_2A(fdim)
 _CCCL_FPMP_LIB_2A(nextafter)
 _CCCL_FPMP_LIB_2A(rhypot)
 _CCCL_FPMP_LIB_2A_QUO(remquo)
+_CCCL_FPMP_LIB_2A_QUO(high_remquo)
 _CCCL_FPMP_LIB_1A_RETINT(ilogb)
 _CCCL_FPMP_LIB_1A_RETLL(llrint)
 _CCCL_FPMP_LIB_1A_RETLL(llround)
@@ -243,6 +267,7 @@ _CCCL_FPMP_LIB_INT_FP(yn)
 _CCCL_FPMP_LIB_1A_FREXP(frexp)
 _CCCL_FPMP_LIB_1A_MODF(modf)
 _CCCL_FPMP_LIB_1A_SINCOS(sincospi)
+_CCCL_FPMP_LIB_1A_SINCOS(high_sincospi)
 
 _CCCL_FPMP_LIB_UINT_FP(icdf, 32)
 _CCCL_FPMP_LIB_UINT_FP(icdf, 64)
@@ -293,7 +318,7 @@ _CCCL_FPMP_LIB_UINT_FP(icdf, 64)
 #  undef _CCCL_FPMP_LIB_1A_RETLL
 #  undef _CCCL_FPMP_LIB_1A_RETL
 #endif // _CCCL_FPMP_USE_LIB
-} // namespace cuda::experimental
+_CCCL_END_NAMESPACE_CUDA
 
 #include <cuda/std/__cccl/epilogue.h>
 

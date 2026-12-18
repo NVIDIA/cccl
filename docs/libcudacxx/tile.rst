@@ -12,7 +12,7 @@ With the compiler taking more control over memory and threading there are a numb
 
 
 C++ Concurrency support
-~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Currently the use of inline ptx / assembly is not allowed in a tile program.
 All of our threading features rely on inline assembly in some capacity.

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,15 +21,16 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/assignable.h>
-#include <cuda/std/__concepts/class_or_enum.h>
+#include <cuda/std/__concepts/class_or_enum.h> // IWYU pragma: keep
 #include <cuda/std/__concepts/common_reference_with.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__type_traits/extent.h>
-#include <cuda/std/__type_traits/integral_constant.h>
+#include <cuda/std/__type_traits/integral_constant.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_move_assignable.h>
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__type_traits/remove_cvref.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/declval.h>
@@ -55,8 +56,9 @@ void swap(_Tp&, _Tp&) = delete;
 #if _CCCL_HAS_CONCEPTS()
 template <class _Tp, class _Up>
 concept __unqualified_swappable_with =
-  (__class_or_enum<remove_cvref_t<_Tp>> || __class_or_enum<remove_cvref_t<_Up>>)
-  && requires(_Tp&& __t, _Up&& __u) { swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); };
+  (__class_or_enum<remove_cvref_t<_Tp>> || __class_or_enum<remove_cvref_t<_Up>>) && requires(_Tp&& __t, _Up&& __u) {
+    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); // NOLINT(cccl-avoid-adl)
+  };
 
 template <class _Tp>
 concept __exchangeable =
@@ -67,6 +69,7 @@ concept __exchangeable =
 template <class _Tp, class _Up>
 _CCCL_CONCEPT_FRAGMENT(
   __unqualified_swappable_with_,
+  // NOLINTNEXTLINE(cccl-avoid-adl)
   requires(_Tp&& __t, _Up&& __u)((swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)))));
 
 template <class _Tp, class _Up>
@@ -107,9 +110,9 @@ struct __fn
   _CCCL_TEMPLATE(class _Tp, class _Up)
   _CCCL_REQUIRES(__unqualified_swappable_with<_Tp, _Up>)
   _CCCL_API constexpr void _CCCL_STATIC_CALL_OPERATOR(_Tp&& __t, _Up&& __u) noexcept(
-    noexcept(swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u))))
+    noexcept(swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)))) // NOLINT(cccl-avoid-adl)
   {
-    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u));
+    swap(::cuda::std::forward<_Tp>(__t), ::cuda::std::forward<_Up>(__u)); // NOLINT(cccl-avoid-adl)
   }
 
   // 2.2   Otherwise, if `E1` and `E2` are lvalues of array types with equal extent and...

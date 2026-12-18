@@ -90,7 +90,15 @@
 //     integral operator^=(integral op);
 // };
 
+#include <cuda/atomic>
+#include <cuda/std/atomic>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
+
 #include "common.h"
+#include "cuda_space_selector.h"
+#include "test_macros.h"
 
 template <class A, class T, template <typename, typename> class Selector>
 TEST_HOST_DEVICE_FUNC __noinline__ void test()
@@ -135,7 +143,8 @@ int main(int, char**)
 
   NV_IF_TARGET(NV_IS_DEVICE,
                (test_for_all_types<cuda_atomic, cuda::thread_scope_block, shared_memory_selector>();),
-               (test_for_all_types<cuda_atomic, cuda::thread_scope_device, global_memory_selector>();))
+               (test_for_all_types<cuda_atomic, cuda::thread_scope_device, global_memory_selector>();
+                test_for_all_types<cuda_atomic, cuda::thread_scope_cluster, global_memory_selector>();))
 
   return 0;
 }

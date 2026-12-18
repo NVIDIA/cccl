@@ -27,8 +27,12 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/std/limits>
+#include <cuda/std/optional>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,26 +40,36 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/__host_stdlib/exception>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
 #include <cuda/std/source_location>
 
 #include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/exception_policy.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
 #include <cuda/experimental/__stf/utility/nvtx.cuh>
-#include <cuda/experimental/__stf/utility/scope_guard.cuh>
-#include <cuda/experimental/__stf/utility/threads.cuh>
 #include <cuda/experimental/__stf/utility/unique_id.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 #include <cuda/experimental/__utility/meyers_singleton.cuh>
 
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <mutex>
-#include <optional>
 #include <queue>
 #include <sstream>
-#include <stack>
+#include <string>
+#include <unordered_map>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 //! \file
 //!
@@ -69,6 +83,26 @@ int get_next_prereq_unique_id();
 using IntPairSet = ::std::unordered_set<::std::pair<int, int>, cuda::experimental::stf::hash<::std::pair<int, int>>>;
 
 class dot;
+
+//! Escape a symbol for use inside a double-quoted DOT string (`label="..."`).
+//!
+//! Symbols are user-provided text (task, logical data and section names) and
+//! are kept verbatim everywhere else (NVTX ranges, diagnostics); only the DOT
+//! writer knows the target syntax, so the escaping happens here, once, at the
+//! point where a symbol enters a label. `"` and `\` are the two characters
+//! that terminate or alter a quoted DOT string.
+inline ::std::string dot_escape(::std::string symbol)
+{
+  for (::std::string::size_type i = 0; i < symbol.size(); ++i)
+  {
+    if (symbol[i] == '"' || symbol[i] == '\\')
+    {
+      symbol.insert(i, 1, '\\');
+      ++i;
+    }
+  }
+  return symbol;
+}
 
 //! Type of the edge
 //!
@@ -110,7 +144,7 @@ struct per_vertex_info
   //! text associated to the vertex
   ::std::string label;
   //! measured duration of the vertex
-  ::std::optional<float> timing;
+  ::cuda::std::optional<float> timing;
   //! is that a task, fence or prereq ?
   vertex_type type;
 
@@ -145,8 +179,8 @@ public:
   dot_section(::std::string sym)
       : symbol(mv(sym))
   {
-    static_assert(::std::is_move_constructible_v<dot_section>, "dot_section must be move constructible");
-    static_assert(::std::is_move_assignable_v<dot_section>, "dot_section must be move assignable");
+    static_assert(::cuda::std::is_move_constructible_v<dot_section>, "dot_section must be move constructible");
+    static_assert(::cuda::std::is_move_assignable_v<dot_section>, "dot_section must be move assignable");
   }
 
   //! RAII guard class for managing DOT section lifecycle
@@ -168,7 +202,7 @@ public:
     // Move constructor: transfer ownership and disable the moved-from guard.
     guard(guard&& other) noexcept
         : pc(mv(other.pc))
-        , active(::std::exchange(other.active, false))
+        , active(::cuda::std::exchange(other.active, false))
     {}
 
     // Move assignment, disable the moved-from guard
@@ -184,7 +218,7 @@ public:
         }
         // Transfer ownership
         pc     = mv(other.pc);
-        active = ::std::exchange(other.active, false);
+        active = ::cuda::std::exchange(other.active, false);
       }
       return *this;
     }
@@ -266,7 +300,7 @@ public:
   ::std::string symbol;
 
 private:
-  int depth = ::std::numeric_limits<int>::min();
+  int depth = (::cuda::std::numeric_limits<int>::min)();
 
   // An identifier for that section. This is movable, but non
   // copyable, but we manipulate section by the means of shared_ptr.
@@ -400,7 +434,7 @@ public:
     m.dot_section_id = section_id_stack.back();
     m.ctx_id         = get_unique_id();
 
-    m.label = symbol;
+    m.label = dot_escape(symbol);
 
     m.type = prereq_vertex;
 
@@ -499,7 +533,7 @@ public:
     // We here create the label of the task, which we may augment later with
     // timing information for example
     ::std::ostringstream task_oss;
-    task_oss << t.get_symbol();
+    task_oss << dot_escape(t.get_symbol());
 
     // Append the text with a list of accessed logical data, and the corresponding access modes
     if (!remove_deps)
@@ -510,7 +544,7 @@ public:
         data_type d      = e.get_data();
         access_mode mode = e.get_access_mode();
         size_t size      = d.get_data_interface().data_footprint();
-        task_oss << "\\n" << d.get_symbol() << "(" << access_mode_string(mode) << ")(" << size << ") ";
+        task_oss << "\\n" << dot_escape(d.get_symbol()) << "(" << access_mode_string(mode) << ")(" << size << ") ";
       }
     }
 
@@ -558,7 +592,7 @@ public:
   {
     // Timing metadata is diagnostic only; allocation or locking failures must
     // not interfere with task teardown.
-    on_throw(notify, loc) << [&] {
+    sump::notify.at(loc)->*[&] {
       ::std::scoped_lock guard(mtx);
 
       if (!tracing_enabled)
@@ -576,8 +610,7 @@ public:
   {
     if (getenv("CUDASTF_DOT_COLOR_BY_DEVICE"))
     {
-      int dev = 0;
-      cuda_safe_call(cudaGetDevice(&dev));
+      const int dev = cuda_try<cudaGetDevice>();
       EXPECT(dev < sizeof(colors) / sizeof(*colors));
       current_color = colors[dev];
     }
@@ -700,8 +733,8 @@ private:
   //! - Proper critical path computation through nested contexts (even empty ones)
   //! - Clean visualization of context boundaries in the DAG
   //! - Correct dependency chaining between parent and child contexts
-  ::std::optional<int> proxy_start_unique_id;
-  ::std::optional<int> proxy_end_unique_id;
+  ::cuda::std::optional<int> proxy_start_unique_id;
+  ::cuda::std::optional<int> proxy_end_unique_id;
 };
 
 class dot : public ::cuda::experimental::meyers_singleton<dot>
@@ -730,7 +763,20 @@ protected:
 
   ~dot()
   {
-    finish();
+    // A trace we failed to write is not worth terminating the program over, which is what
+    // an exception escaping a destructor would do.
+    _CCCL_TRY
+    {
+      finish();
+    }
+    _CCCL_CATCH (const ::std::exception& e)
+    {
+      fprintf(stderr, "Could not write the DOT trace to %s: %s\n", dot_filename.c_str(), e.what());
+    }
+    _CCCL_CATCH_ALL
+    {
+      fprintf(stderr, "Could not write the DOT trace to %s\n", dot_filename.c_str());
+    }
   }
 
 public:
@@ -856,7 +902,7 @@ public:
         statsFile << "#nedges,nvertices,total_work,critical_path\n";
 
         // to display an optional value or NA
-        auto formatOptional = [](const ::std::optional<float>& opt) -> ::std::string {
+        auto formatOptional = [](const ::cuda::std::optional<float>& opt) -> ::std::string {
           return opt ? ::std::to_string(*opt) : "NA";
         };
 
@@ -895,7 +941,7 @@ private:
 
       _CCCL_ASSERT(!sec->symbol.empty(), "no symbol for section");
 
-      outFile << "label=\"" << sec->symbol << "\"\n";
+      outFile << "label=\"" << dot_escape(sec->symbol) << "\"\n";
     }
 
     // Put all nodes which belong to this section
@@ -1173,7 +1219,7 @@ private:
 
       // Rename the task that remains to have the label of the section
       ::std::shared_ptr<dot_section> sec = dot::instance().section_map[p.first];
-      all_vertices[p.second[0]].label    = sec->get_symbol();
+      all_vertices[p.second[0]].label    = dot_escape(sec->get_symbol());
 
       // Assign the node to the parent of the section it corresponds to
       all_vertices[p.second[0]].dot_section_id = sec->parent_id;
@@ -1494,8 +1540,8 @@ private:
   ::std::string dot_filename;
 
   // Stats
-  ::std::optional<float> critical_path; // Tinf
-  ::std::optional<float> total_work; // T1
+  ::cuda::std::optional<float> critical_path; // Tinf
+  ::cuda::std::optional<float> total_work; // T1
   size_t edge_count;
   size_t vertex_count;
 

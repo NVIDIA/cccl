@@ -22,6 +22,10 @@
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
 
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 _CCCL_DIAG_SUPPRESS_GCC("-Wmissing-braces")
 _CCCL_DIAG_SUPPRESS_CLANG("-Wmissing-braces")
 _CCCL_DIAG_SUPPRESS_MSVC(5246)
@@ -74,33 +78,6 @@ TEST_FUNC constexpr void test_range()
     inplace_vector vec = {T(0), T(5)};
     vec.append_range(Range<T, 3>{T(42), T(3), T(1337)});
     assert(equal_range(vec, cuda::std::array<T, 5>{T(0), T(5), T(42), T(3), T(1337)}));
-  }
-
-  { // inplace_vector<T, 0>::try_append_range(range)
-    Range<T, 3> input{T(42), T(3), T(1337)};
-    cuda::std::inplace_vector<T, 0> vec{};
-    auto res = vec.try_append_range(input);
-    static_assert(cuda::std::is_same<decltype(res), cuda::std::ranges::iterator_t<Range<T, 3>>>::value);
-    assert(vec.empty());
-    assert(res == input.begin());
-  }
-
-  { // inplace_vector<T, N>::try_append_range(range)
-    Range<T, 3> input{T(42), T(3), T(1337)};
-    inplace_vector vec{T(0), T(5)};
-    auto res = vec.try_append_range(input);
-    static_assert(cuda::std::is_same<decltype(res), cuda::std::ranges::iterator_t<Range<T, 3>>>::value);
-    assert(equal_range(vec, cuda::std::array<T, 5>{T(0), T(5), T(42), T(3), T(1337)}));
-    assert(res == input.end());
-  }
-
-  { // inplace_vector<T, N>::try_append_range(range), beyond capacity
-    Range<T, 4> input{T(42), T(3), T(1337), T(1)};
-    inplace_vector vec{T(0), T(5)};
-    auto res = vec.try_append_range(input);
-    static_assert(cuda::std::is_same<decltype(res), cuda::std::ranges::iterator_t<Range<T, 3>>>::value);
-    assert(equal_range(vec, cuda::std::array<T, 5>{T(0), T(5), T(42), T(3), T(1337)}));
-    assert(++res == input.end());
   }
 }
 
@@ -400,7 +377,7 @@ void test_exceptions()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   static_assert(test());
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 

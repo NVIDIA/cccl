@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,12 +21,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/copy_cvref.h>
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/remove_reference.h>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
 #include <cuda/experimental/__execution/completion_signatures.cuh> // IWYU pragma: export
+#include <cuda/experimental/__execution/diagnostics.cuh>
+#include <cuda/experimental/__execution/env.cuh>
 #include <cuda/experimental/__execution/fwd.cuh>
 #include <cuda/experimental/__execution/transform_sender.cuh>
 
@@ -271,7 +274,7 @@ template <class _Sndr, class... _Env>
   }
   // else if constexpr (__is_awaitable<_Sndr, __env_promise<_Env>...>)
   // {
-  //   using Result _CCCL_NODEBUG_ALIAS = __await_result_t<_Sndr, __env_promise<_Env>...>;
+  //   using Result _CCCL_NODEBUG = __await_result_t<_Sndr, __env_promise<_Env>...>;
   //   return completion_signatures{__set_value_v<Result>, __set_error_v<>, __set_stopped_v};
   // }
   else if constexpr (sizeof...(_Env) == 0)
@@ -334,7 +337,7 @@ catch (...)
 template <class _Sndr>
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEVAL auto __is_dependent_sender() noexcept -> bool
 {
-  using _Completions _CCCL_NODEBUG_ALIAS = decltype(get_completion_signatures<_Sndr>());
+  using _Completions _CCCL_NODEBUG = decltype(get_completion_signatures<_Sndr>());
   return ::cuda::std::is_base_of_v<dependent_sender_error, _Completions>;
 }
 #endif // ^^^ !_CCCL_HAS_CONSTEXPR_EXCEPTIONS() ^^^

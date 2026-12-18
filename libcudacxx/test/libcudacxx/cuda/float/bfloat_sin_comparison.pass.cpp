@@ -8,8 +8,12 @@
 //
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: nvrtc, nvcc-11, nvcc-12.0, nvcc-12.1
+// Fast device intrinsics do not produce bit-identical results to host math over every input.
+// UNSUPPORTED: fast-math
 
 #include <cuda/std/cmath>
+
+#include <nv/target>
 
 #include "host_device_comparison.h"
 #include "test_macros.h"

@@ -19,7 +19,19 @@
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/nvtx.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
 #include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
+
+#include <cusolverDn.h>
+
+#include <cublas_v2.h>
 
 #define TILED
 
@@ -699,6 +711,8 @@ int main(int argc, char** argv)
 
   ctx.finalize();
 
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stopEvent_pdpotrf));
   cuda_safe_call(cudaEventElapsedTime(&milliseconds_pdpotrf, startEvent_pdpotrf, stopEvent_pdpotrf));
 
   double gflops_pdpotrf = 1.0 / 3.0 * ((double) N * (double) N * (double) N) / (1000000000.0);

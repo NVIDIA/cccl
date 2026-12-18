@@ -1,7 +1,11 @@
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
 #include <cuda/std/utility>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -42,9 +46,9 @@ struct TestPairStableSortByKey
     // sort on the device
     thrust::stable_sort_by_key(d_pairs.begin(), d_pairs.end(), d_values.begin());
 
-    ASSERT_EQUAL_QUIET(h_pairs, d_pairs);
-    ASSERT_EQUAL(h_values, d_values);
+    REQUIRE((h_pairs == d_pairs));
+    REQUIRE(h_values == d_values);
   }
 };
-VariableUnitTest<TestPairStableSortByKey, unittest::type_list<unittest::int8_t, unittest::int16_t, unittest::int32_t>>
-  TestPairStableSortByKeyInstance;
+DECLARE_GENERIC_SIZED_UNITTEST_WITH_TYPES(TestPairStableSortByKey,
+                                          unittest::type_list<unittest::int8_t, unittest::int16_t, unittest::int32_t>);

@@ -5,18 +5,23 @@
 #define CUB_WRAPPED_NAMESPACE    wrap_cub
 #define CCCL_IGNORE_DEPRECATED_API
 
+#include <thrust/detail/config.h>
+
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/transform.h>
 
 #include <cuda/iterator>
+#include <cuda/std/functional>
 
-#include <unittest/unittest.h>
+#include <cstddef>
+
+#include <catch2/catch_test_macros.hpp>
 
 // Test that we can use a few common utilities and algorithms from a wrapped
 // namespace at runtime. More extensive testing is performed by the header
 // tests and the check_namespace.cmake test.
-void TestWrappedNamespace()
+TEST_CASE("TestWrappedNamespace", "[namespace_wrapped]")
 {
   const std::size_t n = 2048;
 
@@ -32,7 +37,6 @@ void TestWrappedNamespace()
 
   for (std::size_t i = 0; i < n; ++i)
   {
-    ASSERT_EQUAL(h_out[i], static_cast<int>(i) + 1024 + 12);
+    CHECK(h_out[i] == static_cast<int>(i) + 1024 + 12);
   }
 }
-DECLARE_UNITTEST(TestWrappedNamespace);

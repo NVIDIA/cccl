@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,6 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__atomic/scopes.h>
+#include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/__memory/assume_aligned.h>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
@@ -67,10 +69,10 @@ template <int _VectorSize, class _RefType>
 _CCCL_KERNEL_ATTRIBUTES void
 __add_shmem_vectorized(const typename _RefType::__value_type* __first, ::cuda::std::int64_t __n, _RefType __ref)
 {
-  using __value_type = typename _RefType::__value_type;
+  using __value_type _CCCL_NODEBUG = typename _RefType::__value_type;
   // TODO: replace with ::cuda::__vector_type
-  using __vector_type    = ::cuda::std::array<__value_type, _VectorSize>;
-  using __local_ref_type = typename _RefType::template __rebind_scope<::cuda::std::thread_scope_block>;
+  using __vector_type _CCCL_NODEBUG    = ::cuda::std::array<__value_type, _VectorSize>;
+  using __local_ref_type _CCCL_NODEBUG = typename _RefType::template __rebind_scope<::cuda::std::thread_scope_block>;
 
   // Base address of dynamic shared memory is guaranteed to be aligned to at least 16 bytes which is
   // sufficient for this purpose
@@ -126,7 +128,7 @@ __add_shmem_vectorized(const typename _RefType::__value_type* __first, ::cuda::s
 template <class _InputIt, class _RefType>
 _CCCL_KERNEL_ATTRIBUTES void __add_shmem(_InputIt __first, ::cuda::std::int64_t __n, _RefType __ref)
 {
-  using __local_ref_type = typename _RefType::template __rebind_scope<::cuda::std::thread_scope_block>;
+  using __local_ref_type _CCCL_NODEBUG = typename _RefType::template __rebind_scope<::cuda::std::thread_scope_block>;
 
   // TODO assert alignment
   extern __shared__ ::cuda::std::byte __local_sketch[];

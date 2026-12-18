@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__device/compute_capability.h>
 #  include <cuda/__device/device_ref.h>
@@ -33,20 +33,28 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-template <::cudaDeviceAttr _Attr, typename _Type>
-struct __dev_attr_impl
+template <::CUdevice_attribute _Attr, typename _Type>
+struct __cu_dev_attr_impl
 {
   using type = _Type;
 
-  [[nodiscard]] _CCCL_HOST_API constexpr operator ::cudaDeviceAttr() const noexcept
+  [[nodiscard]] _CCCL_HOST_API constexpr operator ::CUdevice_attribute() const noexcept
   {
     return _Attr;
   }
 
   [[nodiscard]] _CCCL_HOST_API type operator()(device_ref __dev) const
   {
-    return static_cast<type>(::cuda::__driver::__deviceGetAttribute(
-      static_cast<::CUdevice_attribute>(_Attr), ::cuda::__driver::__deviceGet(__dev.get())));
+    return static_cast<type>(::cuda::__driver::__deviceGetAttribute(_Attr, ::cuda::__driver::__deviceGet(__dev.get())));
+  }
+};
+
+template <::cudaDeviceAttr _Attr, typename _Type>
+struct __dev_attr_impl : __cu_dev_attr_impl<static_cast<::CUdevice_attribute>(_Attr), _Type>
+{
+  [[nodiscard]] _CCCL_HOST_API constexpr operator ::cudaDeviceAttr() const noexcept
+  {
+    return _Attr;
   }
 };
 
@@ -760,6 +768,34 @@ using host_memory_pools_supported_t = __dev_attr<::cudaDevAttrHostMemoryPoolsSup
 inline constexpr host_memory_pools_supported_t host_memory_pools_supported{};
 #  endif // ^^^ _CCCL_CTK_AT_LEAST(13, 0) ^^^
 
+#  if _CCCL_CTK_AT_LEAST(13, 3)
+using handle_type_fabric_supported_t = __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_HANDLE_TYPE_FABRIC_SUPPORTED, bool>;
+inline constexpr handle_type_fabric_supported_t handle_type_fabric_supported{};
+
+using logical_endpoint_unicast_supported_t =
+  __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_LOGICAL_ENDPOINT_UNICAST_SUPPORTED, bool>;
+inline constexpr logical_endpoint_unicast_supported_t logical_endpoint_unicast_supported{};
+
+using logical_endpoint_multicast_supported_t =
+  __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_LOGICAL_ENDPOINT_MULTICAST_SUPPORTED, bool>;
+inline constexpr logical_endpoint_multicast_supported_t logical_endpoint_multicast_supported{};
+
+using logical_endpoint_counted_ops_supported_t =
+  __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_LOGICAL_ENDPOINT_COUNTED_OPS_SUPPORTED, bool>;
+inline constexpr logical_endpoint_counted_ops_supported_t logical_endpoint_counted_ops_supported{};
+
+using logical_endpoint_unicast_access_on_owner_device_supported_t =
+  __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_LOGICAL_ENDPOINT_UNICAST_ACCESS_ON_OWNER_DEVICE_SUPPORTED, bool>;
+inline constexpr logical_endpoint_unicast_access_on_owner_device_supported_t
+  logical_endpoint_unicast_access_on_owner_device_supported{};
+
+#    if _CCCL_CTK_AT_LEAST(13, 4)
+using logical_endpoint_supported_handle_types_t =
+  __cu_dev_attr_impl<::CU_DEVICE_ATTRIBUTE_LOGICAL_ENDPOINT_SUPPORTED_HANDLE_TYPES, int>;
+inline constexpr logical_endpoint_supported_handle_types_t logical_endpoint_supported_handle_types{};
+#    endif // ^^^ _CCCL_CTK_AT_LEAST(13, 4) ^^^
+#  endif // ^^^ _CCCL_CTK_AT_LEAST(13, 3) ^^^
+
 // Total global memory available on the device in bytes
 struct total_global_memory_t
 {
@@ -803,6 +839,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___DEVICE_ATTRIBUTES_H

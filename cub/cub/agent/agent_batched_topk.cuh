@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,13 +18,21 @@
 #include <cub/block/block_store.cuh>
 #include <cub/block/block_topk.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/detail/segmented_params.cuh>
+#include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
-#include <cub/util_type.cuh>
+#include <cub/util_namespace.cuh>
 
+#include <cuda/__argument/argument.h>
 #include <cuda/__cmath/ceil_div.h>
-#include <cuda/argument>
+#include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
 
@@ -73,7 +81,6 @@ struct agent_batched_topk_worker_per_segment
   using key_t   = it_value_t<key_it_t>;
   using value_t = it_value_t<value_it_t>;
 
-  using segment_size_val_t = typename ::cuda::args::__traits<SegmentSizeParameterT>::element_type;
   using num_segments_val_t = typename ::cuda::args::__traits<NumSegmentsParameterT>::element_type;
   using counters_t         = batched_topk_counters<num_segments_val_t>;
 
@@ -103,6 +110,13 @@ struct agent_batched_topk_worker_per_segment
   // -------------------------------------------------------------------------
   // Primitive Types
   // -------------------------------------------------------------------------
+  // block_topk masks invalid items of partial tiles and returns the selected items assuming a blocked arrangement
+  static_assert(active_policy.load_algorithm != BLOCK_LOAD_STRIPED,
+                "worker_policy: load_algorithm must not be BLOCK_LOAD_STRIPED, since block_topk requires a blocked "
+                "arrangement");
+  static_assert(active_policy.store_algorithm != BLOCK_STORE_STRIPED,
+                "worker_policy: store_algorithm must not be BLOCK_STORE_STRIPED, since block_topk produces a blocked "
+                "arrangement");
   using block_load_keys_t = BlockLoad<key_t, threads_per_block, items_per_thread, active_policy.load_algorithm>;
   using block_load_vals_t = BlockLoad<value_t, threads_per_block, items_per_thread, active_policy.load_algorithm>;
 
@@ -113,15 +127,28 @@ struct agent_batched_topk_worker_per_segment
   using block_store_keys_t = BlockStore<key_t, threads_per_block, items_per_thread, active_policy.store_algorithm>;
   using block_store_vals_t = BlockStore<value_t, threads_per_block, items_per_thread, active_policy.store_algorithm>;
 
+  // The epilogue works on the queued tile counts in their own type. The segment-size type is too narrow: it bounds the
+  // tile count of one segment, but not the sum over all queued segments.
   using block_load_epilogue_t =
-    BlockLoad<segment_size_val_t, threads_per_block, epilogue_items_per_thread, active_policy.epilogue.load_algorithm>;
-  using block_scan_epilogue_t = BlockScan<int, threads_per_block, active_policy.epilogue.scan_algorithm>;
+    BlockLoad<LargeSegmentTileOffsetT,
+              threads_per_block,
+              epilogue_items_per_thread,
+              active_policy.epilogue.load_algorithm>;
+  using block_scan_epilogue_t =
+    BlockScan<LargeSegmentTileOffsetT, threads_per_block, active_policy.epilogue.scan_algorithm>;
   using block_store_epilogue_t =
-    BlockStore<segment_size_val_t, threads_per_block, epilogue_items_per_thread, active_policy.epilogue.store_algorithm>;
+    BlockStore<LargeSegmentTileOffsetT,
+               threads_per_block,
+               epilogue_items_per_thread,
+               active_policy.epilogue.store_algorithm>;
 
   // -------------------------------------------------------------------------
   // Shared Memory Storage
   // -------------------------------------------------------------------------
+  // The epilogue only runs if there may be large segments. Otherwise it must not add to the shared memory of the block.
+  template <typename StorageT>
+  using epilogue_storage_t = ::cuda::std::conditional_t<only_small_segments, cub::NullType, StorageT>;
+
   struct TempStorage_
   {
     union
@@ -131,9 +158,9 @@ struct agent_batched_topk_worker_per_segment
       typename block_topk_t::TempStorage topk;
       typename block_store_keys_t::TempStorage store_keys;
       typename block_store_vals_t::TempStorage store_vals;
-      typename block_load_epilogue_t::TempStorage load_epilogue;
-      typename block_scan_epilogue_t::TempStorage scan_epilogue;
-      typename block_store_epilogue_t::TempStorage store_epilogue;
+      epilogue_storage_t<typename block_load_epilogue_t::TempStorage> load_epilogue;
+      epilogue_storage_t<typename block_scan_epilogue_t::TempStorage> scan_epilogue;
+      epilogue_storage_t<typename block_store_epilogue_t::TempStorage> store_epilogue;
     };
   };
 
@@ -151,6 +178,12 @@ struct agent_batched_topk_worker_per_segment
   KParameterT k_param;
   SelectDirectionParameterT select_directions;
   NumSegmentsParameterT num_segments;
+  // Large-segment work queue, only accessed if there may be large segments. With Q = `large_segments_count` once all
+  // blocks have retired:
+  // - `d_large_segments_ids[q]`, q in [0, Q): id of the q-th queued segment. The queue order is unspecified.
+  // - `d_large_segments_tile_offsets[q]`, q in [0, Q]: number of tiles of all segments queued before q, counted in
+  //   tiles of the multi-worker-per-segment policy. The entry at Q is therefore the total number of tiles, so the array
+  //   must provide `num_segments + 1` entries.
   counters_t* d_counters;
   num_segments_val_t* d_large_segments_ids;
   LargeSegmentTileOffsetT* d_large_segments_tile_offsets;
@@ -184,6 +217,43 @@ struct agent_batched_topk_worker_per_segment
       , d_large_segments_tile_offsets(d_large_segments_tile_offsets)
   {}
 
+  template <bool IsFullTile, typename SegmentSizeT>
+  struct small_segment_topk_op
+  {
+    TempStorage_& temp_storage;
+    key_t (&thread_keys)[items_per_thread];
+    value_t (&thread_values)[items_per_thread];
+    SegmentSizeT k;
+    SegmentSizeT segment_size;
+
+    template <typename DirectionTag>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(DirectionTag) const
+    {
+      if constexpr (is_keys_only)
+      {
+        if constexpr (DirectionTag::value == detail::topk::select::max)
+        {
+          block_topk_t(temp_storage.topk).template max_keys<IsFullTile>(thread_keys, k, segment_size);
+        }
+        else
+        {
+          block_topk_t(temp_storage.topk).template min_keys<IsFullTile>(thread_keys, k, segment_size);
+        }
+      }
+      else
+      {
+        if constexpr (DirectionTag::value == detail::topk::select::max)
+        {
+          block_topk_t(temp_storage.topk).template max_pairs<IsFullTile>(thread_keys, thread_values, k, segment_size);
+        }
+        else
+        {
+          block_topk_t(temp_storage.topk).template min_pairs<IsFullTile>(thread_keys, thread_values, k, segment_size);
+        }
+      }
+    }
+  };
+
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Process()
   {
     // Identify Segment
@@ -191,7 +261,7 @@ struct agent_batched_topk_worker_per_segment
 
     // Boundary check
     // TODO (elstehle): consider skipping boundary check if we can safely assume the right grid dimensions
-    if (segment_id >= params::get_param(num_segments, 0))
+    if (segment_id >= _CUB::detail::params::get_param(num_segments, 0))
     {
       return;
     }
@@ -200,7 +270,7 @@ struct agent_batched_topk_worker_per_segment
                                && ::cuda::args::__traits<SegmentSizeParameterT>::lowest == tile_size;
 
     // Resolve Segment Parameters
-    const auto segment_size = params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id);
+    const auto segment_size = _CUB::detail::params::__get_and_clamp_param_to_nonnegative(segment_sizes, segment_id);
     if (!only_small_segments && segment_size > tile_size)
     {
       // Enqueue large segment
@@ -209,7 +279,7 @@ struct agent_batched_topk_worker_per_segment
       if (threadIdx.x == 0u)
       {
         // Add to large segment queue
-        const auto large_segment_queue_idx            = atomicAdd(&d_counters->large_segments_count, 1ull);
+        const auto large_segment_queue_idx            = ::atomicAdd(&d_counters->large_segments_count, 1ull);
         d_large_segments_ids[large_segment_queue_idx] = static_cast<num_segments_val_t>(segment_id);
         d_large_segments_tile_offsets[large_segment_queue_idx] =
           static_cast<LargeSegmentTileOffsetT>(::cuda::ceil_div(segment_size, multi_worker_per_segment_tile_size));
@@ -221,7 +291,7 @@ struct agent_batched_topk_worker_per_segment
       // so a `k` type narrower than the segment size cannot wrap; the result fits the segment-size type.
       const auto k = static_cast<decltype(segment_size)>(
         (::cuda::std::min) (static_cast<::cuda::std::uint64_t>(
-                              params::__get_and_clamp_param_to_nonnegative(k_param, segment_id)),
+                              _CUB::detail::params::__get_and_clamp_param_to_nonnegative(k_param, segment_id)),
                             static_cast<::cuda::std::uint64_t>(segment_size)));
       // Nothing to select for an empty segment (including a negative size or a negative `k`, both clamped to 0) or a
       // zero k: skip the block work, leaving its output untouched (also keeps the block primitive's `valid_items in
@@ -255,7 +325,7 @@ struct agent_batched_topk_worker_per_segment
         }
 
         // Load Values (if applicable)
-        [[maybe_unused]] value_t thread_values[items_per_thread];
+        [[maybe_unused]] value_t thread_values[items_per_thread]; // NOLINT(misc-const-correctness)
 
         if constexpr (!is_keys_only)
         {
@@ -278,39 +348,12 @@ struct agent_batched_topk_worker_per_segment
         __syncthreads();
 
         // Perform Block Top-K
-        if constexpr (is_keys_only)
-        {
-          const bool is_successful_dispatch = cub::detail::params::dispatch_discrete(
-            select_directions, segment_id, [this, &thread_keys, k, segment_size](auto direction_tag) {
-              if constexpr (decltype(direction_tag)::value == detail::topk::select::max)
-              {
-                block_topk_t(temp_storage.topk).template max_keys<is_full_tile>(thread_keys, k, segment_size);
-              }
-              else
-              {
-                block_topk_t(temp_storage.topk).template min_keys<is_full_tile>(thread_keys, k, segment_size);
-              }
-            });
-          _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
-        }
-        else
-        {
-          // Pass both keys and values
-          const bool is_successful_dispatch = cub::detail::params::dispatch_discrete(
-            select_directions, segment_id, [this, &thread_keys, &thread_values, k, segment_size](auto direction_tag) {
-              if constexpr (decltype(direction_tag)::value == detail::topk::select::max)
-              {
-                block_topk_t(temp_storage.topk)
-                  .template max_pairs<is_full_tile>(thread_keys, thread_values, k, segment_size);
-              }
-              else
-              {
-                block_topk_t(temp_storage.topk)
-                  .template min_pairs<is_full_tile>(thread_keys, thread_values, k, segment_size);
-              }
-            });
-          _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
-        }
+        const bool is_successful_dispatch = _CUB::detail::params::dispatch_discrete(
+          select_directions,
+          segment_id,
+          small_segment_topk_op<is_full_tile, decltype(segment_size)>{
+            temp_storage, thread_keys, thread_values, k, segment_size});
+        _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
 
         __syncthreads();
 
@@ -333,51 +376,66 @@ struct agent_batched_topk_worker_per_segment
     }
 
     // Epilogue: Scan queued large segment sizes (in tiles not elements) for load balancing search in the large segment
-    // agent
+    // agent. The scan covers one entry more than there are queued segments, which receives the total number of tiles.
     if constexpr (!only_small_segments)
     {
       // Determine last block trying to retire.
       bool is_last_block = false;
       if (threadIdx.x == 0u)
       {
-        __threadfence();
-        const auto retirement_count = atomicAdd(&d_counters->retirement_count, 1u);
+        ::__threadfence();
+        const auto retirement_count = ::atomicAdd(&d_counters->retirement_count, 1u);
         is_last_block               = retirement_count == (gridDim.x - 1u);
       }
       // This sync also makes sure that the shared memory can be reused.
-      is_last_block = static_cast<bool>(__syncthreads_or(static_cast<int>(is_last_block)));
+      is_last_block = static_cast<bool>(::__syncthreads_or(static_cast<int>(is_last_block)));
       if (!is_last_block)
       {
         return;
       }
-      const auto num_large_segments = d_counters->large_segments_count;
+      using segment_count_t                    = typename counters_t::segment_count_t;
+      constexpr auto epilogue_tile_items       = static_cast<segment_count_t>(epilogue_tile_size);
+      const segment_count_t num_large_segments = d_counters->large_segments_count;
+      const segment_count_t num_tile_offsets   = num_large_segments + segment_count_t{1};
       // For tracking the running total across tiles (loop iterations).
       // Caution: The functor is only invoked by the first warp in the block, and the value returned by lane 0 in that
       // warp is used as the initial value.
-      const auto prefix_callback_op =
-        [running_total = segment_size_val_t{0}](segment_size_val_t block_aggregate) mutable {
-          auto old_running_total = running_total;
+      auto prefix_callback_op =
+        [running_total = LargeSegmentTileOffsetT{0}](LargeSegmentTileOffsetT block_aggregate) mutable {
+          const auto old_running_total = running_total;
           running_total += block_aggregate;
           return old_running_total;
         };
       _CCCL_PRAGMA_NOUNROLL()
-      for (int large_segment_offset = 0; large_segment_offset < num_large_segments;
-           large_segment_offset += epilogue_tile_size)
+      for (segment_count_t large_segment_offset = 0; large_segment_offset < num_tile_offsets;
+           large_segment_offset += epilogue_tile_items)
       {
-        segment_size_val_t segment_tile_offsets[epilogue_items_per_thread];
+        // Only the entries of queued segments hold a tile count. The entry after them is read as zero.
+        const auto num_loaded_items =
+          static_cast<int>((::cuda::std::min) (num_large_segments - large_segment_offset, epilogue_tile_items));
+        if (num_loaded_items == 0)
+        {
+          // Only the total is left to write, which is the running total. That needs no scan.
+          if (threadIdx.x == 0u)
+          {
+            d_large_segments_tile_offsets[large_segment_offset] = prefix_callback_op(LargeSegmentTileOffsetT{0});
+          }
+          break;
+        }
+        const auto num_stored_items =
+          static_cast<int>((::cuda::std::min) (num_tile_offsets - large_segment_offset, epilogue_tile_items));
+        LargeSegmentTileOffsetT segment_tile_offsets[epilogue_items_per_thread];
         block_load_epilogue_t(temp_storage.load_epilogue)
           .Load(d_large_segments_tile_offsets + large_segment_offset,
                 segment_tile_offsets,
-                num_large_segments - large_segment_offset,
-                0);
+                num_loaded_items,
+                LargeSegmentTileOffsetT{0});
         __syncthreads();
         block_scan_epilogue_t(temp_storage.scan_epilogue)
           .ExclusiveSum(segment_tile_offsets, segment_tile_offsets, prefix_callback_op);
         __syncthreads();
         block_store_epilogue_t(temp_storage.store_epilogue)
-          .Store(d_large_segments_tile_offsets + large_segment_offset,
-                 segment_tile_offsets,
-                 num_large_segments - large_segment_offset);
+          .Store(d_large_segments_tile_offsets + large_segment_offset, segment_tile_offsets, num_stored_items);
         __syncthreads();
       }
     }

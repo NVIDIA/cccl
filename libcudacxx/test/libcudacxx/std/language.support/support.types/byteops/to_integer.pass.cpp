@@ -9,8 +9,6 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
-#include <test_macros.h>
-
 // template <class IntegerType>
 //    constexpr IntegerType to_integer(byte b) noexcept;
 // This function shall not participate in overload resolution unless

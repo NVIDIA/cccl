@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,6 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
+// IWYU pragma: begin_exports
 #include <cuda/std/__algorithm/adjacent_find.h>
 #include <cuda/std/__algorithm/all_of.h>
 #include <cuda/std/__algorithm/any_of.h>
@@ -48,7 +49,12 @@
 #include <cuda/std/__algorithm/generate.h>
 #include <cuda/std/__algorithm/generate_n.h>
 #include <cuda/std/__algorithm/half_positive.h>
+#include <cuda/std/__algorithm/in_found_result.h>
+#include <cuda/std/__algorithm/in_in_result.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/includes.h>
+#include <cuda/std/__algorithm/ranges_all_of.h>
+#include <cuda/std/__algorithm/ranges_any_of.h>
 #include <cuda/std/__algorithm/ranges_find_if.h>
 #include <cuda/std/__algorithm/ranges_find_if_not.h>
 #ifdef _CCCL_HAS_SORTING_ALGORITHMS
@@ -94,6 +100,7 @@
 #include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__algorithm/ranges_min.h>
 #include <cuda/std/__algorithm/ranges_min_element.h>
+#include <cuda/std/__algorithm/ranges_none_of.h>
 #include <cuda/std/__algorithm/remove.h>
 #include <cuda/std/__algorithm/remove_copy.h>
 #include <cuda/std/__algorithm/remove_copy_if.h>
@@ -134,5 +141,6 @@
 // [algorithm.syn]
 #include <cuda/std/initializer_list>
 #include <cuda/std/version>
+// IWYU pragma: end_exports
 
 #endif // _CUDA_STD_ALGORITHM

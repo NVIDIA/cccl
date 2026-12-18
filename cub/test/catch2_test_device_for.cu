@@ -6,14 +6,18 @@
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/equal.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 
+#include <cstddef>
+#include <cstdint>
+
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -56,8 +60,9 @@ struct referencing_operator_t
   {
     if (i == magic_value)
     {
-      const std::size_t* d_ptr    = &i;
-      const auto offset           = static_cast<std::size_t>(d_ptr - d_input);
+      const std::size_t* d_ptr = &i;
+      const auto offset        = static_cast<std::size_t>(d_ptr - d_input);
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
       const_cast<std::size_t&>(i) = offset;
     }
   }

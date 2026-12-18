@@ -16,11 +16,15 @@
 #include <cuda/std/optional>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "host_device_types.h"
 #include "test_macros.h"
 
+#if _CCCL_TILE_COMPILATION()
+
 template <class T>
-TEST_TILE_FUNC void test()
+__tile__ void test()
 {
   using optional = cuda::std::optional<T>;
   { // default construction
@@ -135,7 +139,7 @@ TEST_TILE_FUNC void test()
   }
 }
 
-TEST_TILE_FUNC void test()
+__tile__ void test()
 {
   test<tile_only_type>();
   test<tile_only_type&>();
@@ -146,8 +150,14 @@ __tile_global__ void test_kernel()
   test();
 }
 
+#endif // _CCCL_TILE_COMPILATION()
+
 int main(int arg, char** argv)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 1>>>();))
+#if _CCCL_TILE_COMPILATION()
+  NV_IF_TARGET(NV_IS_HOST,
+               (test_kernel<<<1, 1>>>(); assert(cudaGetLastError() == cudaSuccess);
+                assert(cudaDeviceSynchronize() == cudaSuccess);))
+#endif // _CCCL_TILE_COMPILATION()
   return 0;
 }

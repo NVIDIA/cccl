@@ -1,8 +1,8 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/gather.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/transform_output_iterator.h>
+#include <thrust/iterator/zip_iterator.h>
 
 #include <iostream>
 
@@ -19,10 +19,10 @@ struct Functor
 
 int main()
 {
-  thrust::host_vector<float> u{4, 3, 2, 1};
-  thrust::host_vector<float> v{-1, 1, 1, -1};
-  thrust::host_vector<int> idx{3, 0, 1};
-  thrust::host_vector<float> w{0, 0, 0};
+  const thrust::host_vector<float> u{4, 3, 2, 1};
+  const thrust::host_vector<float> v{-1, 1, 1, -1};
+  const thrust::host_vector<int> idx{3, 0, 1};
+  const thrust::host_vector<float> w{0, 0, 0};
 
   thrust::device_vector<float> U(u);
   thrust::device_vector<float> V(v);

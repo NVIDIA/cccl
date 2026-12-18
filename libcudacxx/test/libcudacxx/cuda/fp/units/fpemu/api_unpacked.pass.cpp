@@ -21,8 +21,6 @@
 
 #include "test_macros.h"
 
-using namespace cuda::experimental; // FP SDK lives in cuda::experimental (later cuda::)
-
 #define C0 (1.0)
 #define C1 (1.0 / 2.0)
 #define C2 (1.0 / 6.0)
@@ -46,25 +44,25 @@ TEST_HOST_DEVICE_FUNC void test(double dx, double dy, double dz, double dw)
   };
 
   // Packed C++ API.
-  fp64emu ex = dx, ey = dy, ez = dz, ew = dw;
+  cuda::fp64emu ex = dx, ey = dy, ez = dz, ew = dw;
   const double packed[5] = {
-    (double) (__dmul_rn(ex, ey) * ez * ew),
-    (double) (__dadd_rn(ex, ey) + ez + ew),
-    (double) mad(ex, ey, ez),
-    (double) dot(ex, ez, ey, ew),
+    (double) (cuda::__dmul_rn(ex, ey) * ez * ew),
+    (double) (cuda::__dadd_rn(ex, ey) + ez + ew),
+    (double) cuda::mad(ex, ey, ez),
+    (double) cuda::dot(ex, ez, ey, ew),
     (double) (POLY(ex)),
   };
 
   // Unpacked C++ API (explicit conversion to disambiguate from the packed type).
-  fp64emu_unpacked ux      = (fp64emu_unpacked) dx;
-  fp64emu_unpacked uy      = (fp64emu_unpacked) dy;
-  fp64emu_unpacked uz      = (fp64emu_unpacked) dz;
-  fp64emu_unpacked uw      = (fp64emu_unpacked) dw;
-  const double unpacked[5] = {
-    (double) (__dmul_rn(ex, ey) * ez * ew),
-    (double) (__dadd_rn(ux, uy) + uz + uw),
-    (double) mad(ux, uy, uz),
-    (double) dot(ux, uz, uy, uw),
+  cuda::fp64emu_unpacked ux = (cuda::fp64emu_unpacked) dx;
+  cuda::fp64emu_unpacked uy = (cuda::fp64emu_unpacked) dy;
+  cuda::fp64emu_unpacked uz = (cuda::fp64emu_unpacked) dz;
+  cuda::fp64emu_unpacked uw = (cuda::fp64emu_unpacked) dw;
+  const double unpacked[5]  = {
+    (double) (cuda::__dmul_rn(ex, ey) * ez * ew),
+    (double) (cuda::__dadd_rn(ux, uy) + uz + uw),
+    (double) cuda::mad(ux, uy, uz),
+    (double) cuda::dot(ux, uz, uy, uw),
     (double) (POLY(ux)),
   };
 

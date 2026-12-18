@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,14 +24,13 @@
 #if _CCCL_HAS_CTK()
 
 #  include <cuda/__memory_resource/properties.h>
+#  include <cuda/std/__fwd/pointer_traits.h>
 #  include <cuda/std/__iterator/iterator_traits.h>
-#  include <cuda/std/__memory/addressof.h>
 #  include <cuda/std/__memory/pointer_traits.h>
 #  include <cuda/std/__type_traits/is_const.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__type_traits/maybe_const.h>
 #  include <cuda/std/__type_traits/remove_const.h>
-#  include <cuda/std/cstdint>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -105,7 +104,8 @@ public:
   }
 
 protected:
-  pointer __ptr_ = nullptr;
+  // Derived iterators and their comparison functions access this pointer.
+  pointer __ptr_ = nullptr; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
   template <class, class...>
   friend class heterogeneous_iterator;
@@ -151,7 +151,8 @@ public:
   }
 
 protected:
-  pointer __ptr_ = nullptr;
+  // Derived iterators and their comparison functions access this pointer.
+  pointer __ptr_ = nullptr; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
   template <class, class...>
   friend class heterogeneous_iterator;
@@ -197,7 +198,8 @@ public:
   }
 
 protected:
-  pointer __ptr_ = nullptr;
+  // Derived iterators and their comparison functions access this pointer.
+  pointer __ptr_ = nullptr; // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
 
   template <class, class...>
   friend class heterogeneous_iterator;
@@ -208,12 +210,12 @@ class heterogeneous_iterator
     : public __heterogeneous_iterator_access<
         ::cuda::std::remove_const_t<_CvTp>,
         ::cuda::std::is_const_v<_CvTp> ? __is_heterogeneous_const_iter::__yes : __is_heterogeneous_const_iter::__no,
-        ::cuda::mr::__memory_accessibility_from_properties<_Properties...>::value>
+        ::cuda::mr::__memory_accessibility_from_properties_v<_Properties...>>
 {
-  using __base = __heterogeneous_iterator_access<
+  using __base _CCCL_NODEBUG = __heterogeneous_iterator_access<
     ::cuda::std::remove_const_t<_CvTp>,
     ::cuda::std::is_const_v<_CvTp> ? __is_heterogeneous_const_iter::__yes : __is_heterogeneous_const_iter::__no,
-    ::cuda::mr::__memory_accessibility_from_properties<_Properties...>::value>;
+    ::cuda::mr::__memory_accessibility_from_properties_v<_Properties...>>;
 
 public:
   using iterator_concept  = ::cuda::std::contiguous_iterator_tag;
@@ -431,6 +433,17 @@ struct pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#  if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <class _Tp, class... _Properties>
+struct pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
+    : ::cuda::std::pointer_traits<::cuda::heterogeneous_iterator<_Tp, _Properties...>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#  endif // _CCCL_HAS_HOST_STD_LIB()
 
 #  include <cuda/std/__cccl/epilogue.h>
 

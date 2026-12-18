@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-#include <thrust/execution_policy.h>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/numeric_traits.cuh>
 
-#include <algorithm>
-#include <type_traits>
+#include <cstdint>
 #include <utility>
 
 #include "catch2_test_block_radix_sort.cuh"
 #include "cub_test_macros.h" // _CCCL_HAS_NVFP8()
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_MEMOIZE mem 0:1
 // %PARAM% TEST_ALGORITHM alg 0:1
@@ -123,7 +125,7 @@ CUB_TEST("Block radix sort can sort pairs",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -176,7 +178,7 @@ CUB_TEST("Block radix sort can sort pairs in descending order",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -229,7 +231,7 @@ CUB_TEST("Block radix sort can sort mixed pairs",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison
@@ -282,7 +284,7 @@ CUB_TEST("Block radix sort can sort mixed pairs in descending order",
     end_bit,
     striped);
 
-  std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
+  const std::pair<c2h::host_vector<key_type>, c2h::host_vector<value_type>> h_reference =
     radix_sort_reference(d_input_keys, d_input_values, is_descending, begin_bit, end_bit);
 
   // overwrite `d_input_*` for comparison

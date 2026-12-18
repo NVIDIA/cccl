@@ -25,20 +25,18 @@
 //                    BinaryOp2 transform);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
-#include <testing.cuh>
-#include <utility.cuh>
+#include <cstdint>
 
-#include "test_macros.h"
+#include <testing.cuh>
 
 inline constexpr int size = 1000;
 
@@ -48,10 +46,10 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
   // N * (N + 1) / 2 for the first N integrals
   // 0 for multiplying by 1
   // 42 for init
-  constexpr int expected = size * (size + 1) / 2 + 42;
+  constexpr int expected = (size * (size + 1) / 2) + 42;
 
   { // Defaulted operations
-    auto res = cuda::std::transform_reduce(policy, Input1.begin(), Input1.end(), input2, int{42});
+    auto res = cuda::std::transform_reduce(policy, Input1.begin(), Input1.end(), input2, 42);
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }
@@ -64,20 +62,14 @@ void test_transform_reduce(const Policy policy, const thrust::device_vector<int>
 
   { // With matching operators
     auto res = cuda::std::transform_reduce(
-      policy, Input1.begin(), Input1.end(), input2, int{42}, cuda::std::plus<>{}, cuda::std::multiplies<>{});
+      policy, Input1.begin(), Input1.end(), input2, 42, cuda::std::plus<>{}, cuda::std::multiplies<>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }
 
   { // With converting operators
     auto res = cuda::std::transform_reduce(
-      policy,
-      Input1.begin(),
-      Input1.end(),
-      input2,
-      int{42},
-      cuda::std::plus<int64_t>{},
-      cuda::std::multiplies<int64_t>{});
+      policy, Input1.begin(), Input1.end(), input2, 42, cuda::std::plus<int64_t>{}, cuda::std::multiplies<int64_t>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }
@@ -118,7 +110,7 @@ C2H_TEST("cuda::std::transform_reduce(Iter1, Iter1, Iter2, Init)", "[parallel al
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_transform_reduce(policy, input1, input2.begin());
     test_transform_reduce(policy, input1, ::cuda::constant_iterator<int>{1});
@@ -134,7 +126,7 @@ C2H_TEST("cuda::std::transform_reduce(Iter1, Iter1, Iter2, Init)", "[parallel al
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::mr::get_memory_resource, device_resource).with(cuda::get_stream, stream);

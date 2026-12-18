@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,9 +24,7 @@
 #include <cuda/std/__algorithm/comp_ref_type.h>
 #include <cuda/std/__algorithm/copy.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -61,7 +59,7 @@ _CCCL_API constexpr __set_symmetric_difference_result<_InIter1, _InIter2, _OutIt
       auto __ret1 = ::cuda::std::__copy<_AlgPolicy>(
         ::cuda::std::move(__first1), ::cuda::std::move(__last1), ::cuda::std::move(__result));
       return __set_symmetric_difference_result<_InIter1, _InIter2, _OutIter>(
-        ::cuda::std::move(__ret1.first), ::cuda::std::move(__first2), ::cuda::std::move((__ret1.second)));
+        ::cuda::std::move(__ret1.in), ::cuda::std::move(__first2), ::cuda::std::move((__ret1.out)));
     }
     if (__comp(*__first1, *__first2))
     {
@@ -86,7 +84,7 @@ _CCCL_API constexpr __set_symmetric_difference_result<_InIter1, _InIter2, _OutIt
   auto __ret2 = ::cuda::std::__copy<_AlgPolicy>(
     ::cuda::std::move(__first2), ::cuda::std::move(__last2), ::cuda::std::move(__result));
   return __set_symmetric_difference_result<_InIter1, _InIter2, _OutIter>(
-    ::cuda::std::move(__first1), ::cuda::std::move(__ret2.first), ::cuda::std::move((__ret2.second)));
+    ::cuda::std::move(__first1), ::cuda::std::move(__ret2.in), ::cuda::std::move((__ret2.out)));
 }
 
 _CCCL_EXEC_CHECK_DISABLE

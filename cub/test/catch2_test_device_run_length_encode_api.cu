@@ -5,7 +5,10 @@
 
 #include <cub/device/device_run_length_encode.cuh>
 
+#include <cstddef>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // Guard: the legacy memory-size query call with all defaults (no explicit stream)
 // must resolve unambiguously to the legacy temp-storage overload when the env
@@ -19,7 +22,7 @@ CUB_TEST("DeviceRunLengthEncode::Encode legacy size-query is unambiguous", "[run
   int* d_lengths  = nullptr;
   int* d_num_runs = nullptr;
   size_t bytes    = 0;
-  int n           = 0;
+  const int n     = 0;
 
   REQUIRE(cudaSuccess == cub::DeviceRunLengthEncode::Encode(nullptr, bytes, d_in, d_unique, d_lengths, d_num_runs, n));
 }
@@ -33,7 +36,7 @@ CUB_TEST("DeviceRunLengthEncode::NonTrivialRuns legacy size-query is unambiguous
   int* d_lengths  = nullptr;
   int* d_num_runs = nullptr;
   size_t bytes    = 0;
-  int n           = 0;
+  const int n     = 0;
 
   REQUIRE(cudaSuccess
           == cub::DeviceRunLengthEncode::NonTrivialRuns(nullptr, bytes, d_in, d_offsets, d_lengths, d_num_runs, n));

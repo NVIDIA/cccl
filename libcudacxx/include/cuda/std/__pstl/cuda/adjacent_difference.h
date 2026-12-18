@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,21 +31,21 @@ _CCCL_DIAG_SUPPRESS_GCC("-Wattributes")
 _CCCL_DIAG_SUPPRESS_NVHPC(attribute_requires_external_linkage)
 
 #  include <cub/device/device_adjacent_difference.cuh>
+#  include <cub/util_namespace.cuh>
 
 _CCCL_DIAG_POP
 
-#  include <cuda/__execution/policy.h>
 #  include <cuda/__functional/call_or.h>
+#  include <cuda/__runtime/api_wrapper.h>
 #  include <cuda/__stream/get_stream.h>
 #  include <cuda/__stream/stream_ref.h>
+#  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__exception/cuda_error.h>
 #  include <cuda/std/__exception/exception_macros.h>
-#  include <cuda/std/__execution/env.h>
-#  include <cuda/std/__execution/policy.h>
+#  include <cuda/std/__fwd/execution_policy.h>
 #  include <cuda/std/__iterator/iterator_traits.h>
 #  include <cuda/std/__numeric/adjacent_difference.h>
 #  include <cuda/std/__pstl/cuda/ensure_current_context.h>
-#  include <cuda/std/__pstl/cuda/temporary_storage.h>
 #  include <cuda/std/__pstl/dispatch.h>
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__utility/move.h>
@@ -72,9 +72,9 @@ struct __pstl_dispatch<__pstl_algorithm::__adjacent_difference, __execution_back
     const auto __count = ::cuda::std::distance(__first, __last);
 
     // We pass the policy as an environment to DeviceAdjacentDifference
-    _CCCL_TRY_CUDA_API(
+    _CCCL_TRY_RUNTIME_API(
       CUB_NS_QUALIFIER::DeviceAdjacentDifference::SubtractLeftCopy,
-      "__pstl_cuda_merge: kernel launch of cub::DeviceAdjacentDifference::SubtractLeftCopy failed",
+      "__pstl_cuda_adjacent_difference: kernel launch of cub::DeviceAdjacentDifference::SubtractLeftCopy failed",
       ::cuda::std::move(__first),
       __result,
       __count,
@@ -122,7 +122,8 @@ struct __pstl_dispatch<__pstl_algorithm::__adjacent_difference, __execution_back
     }
     else
     {
-      static_assert(__always_false_v<_Policy>, "CUDA backend of cuda::std::merge requires random access iterators");
+      static_assert(__always_false_v<_Policy>,
+                    "CUDA backend of cuda::std::adjacent_difference requires random access iterators");
       return ::cuda::std::adjacent_difference(
         ::cuda::std::move(__first),
         ::cuda::std::move(__last),

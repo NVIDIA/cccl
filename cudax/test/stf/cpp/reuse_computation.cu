@@ -8,8 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/utility/run_once.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 
@@ -17,14 +18,14 @@ int main()
 {
   context ctx;
 
-  const int N  = 16;
-  size_t niter = 12;
+  const int N        = 16;
+  const size_t niter = 12;
 
   int A[N];
 
   for (int i = 0; i < N; i++)
   {
-    A[i] = 2 * i + 1;
+    A[i] = (2 * i) + 1;
   }
 
   auto lres = ctx.logical_data(A);
@@ -49,21 +50,21 @@ int main()
       EXPECT(!done);
       done = true;
 
-      auto ltmp = ctx.logical_data(lres.shape());
-      ctx.parallel_for(ltmp.shape(), ltmp.write())->*[] __device__(size_t i, auto tmp) {
+      auto lnew = ctx.logical_data(lres.shape());
+      ctx.parallel_for(lnew.shape(), lnew.write())->*[] __device__(size_t i, auto tmp) {
         tmp(i) = i;
       };
-      return ltmp;
+      return lnew;
     };
 
     auto ltmp2 = run_once(size_t(k % 4))->*[&](size_t val) {
       // fprintf(stderr, "COMPUTE FOR %ld\n", val);
 
-      auto ltmp = ctx.logical_data(lres.shape());
-      ctx.parallel_for(ltmp.shape(), ltmp.write())->*[val] __device__(size_t i, auto tmp) {
+      auto lnew = ctx.logical_data(lres.shape());
+      ctx.parallel_for(lnew.shape(), lnew.write())->*[val] __device__(size_t i, auto tmp) {
         tmp(i) = val;
       };
-      return ltmp;
+      return lnew;
     };
 
     ctx.parallel_for(lres.shape(), ltmp.read(), lres.rw())->*[] __device__(size_t i, auto tmp, auto res) {
@@ -75,6 +76,6 @@ int main()
 
   for (int i = 0; i < N; i++)
   {
-    EXPECT(A[i] == (2 * i + 1) + 2 * i * niter);
+    EXPECT(A[i] == ((2 * i) + 1) + (2 * i * niter));
   }
 }

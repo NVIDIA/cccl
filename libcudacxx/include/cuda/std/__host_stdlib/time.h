@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,7 +22,9 @@
 #endif // no system header
 
 #if _CCCL_HOSTED()
+// IWYU pragma: begin_exports
 #  include <time.h>
+// IWYU pragma: end_exports
 
 // Standard C++ library comes with it's own <time.h> C++ compatible header. However, if the include paths are jumbled,
 // it might happen that the original C <time.h> is found first. This is a problem because C headers define many of the

@@ -21,7 +21,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -45,9 +45,9 @@ namespace linalg
 template <class _NestedAccessor>
 class conjugated_accessor
 {
-private:
-  using __nested_element_type = typename _NestedAccessor::element_type;
-  using __nc_result_type      = decltype(conj_if_needed(::cuda::std::declval<__nested_element_type>()));
+  using __nested_element_type _CCCL_NODEBUG = typename _NestedAccessor::element_type;
+  using __nc_result_type _CCCL_NODEBUG =
+    decltype(::cuda::std::linalg::conj_if_needed(::cuda::std::declval<__nested_element_type>()));
 
 public:
   using element_type     = add_const_t<__nc_result_type>;
@@ -77,7 +77,7 @@ public:
 
   _CCCL_API constexpr reference access(data_handle_type __p, size_t __i) const noexcept
   {
-    return conj_if_needed(__nested_element_type(__nested_accessor_.access(__p, __i)));
+    return ::cuda::std::linalg::conj_if_needed(__nested_element_type(__nested_accessor_.access(__p, __i)));
   }
 
   [[nodiscard]] _CCCL_API constexpr typename offset_policy::data_handle_type

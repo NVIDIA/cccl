@@ -13,6 +13,7 @@ import numpy as np
 from cuda.core import Device
 
 import cuda.compute as cc
+from cuda.compute._caching import _get_thread_caches
 from cuda.compute._cpp_compile import compile_cpp_op_code
 from cuda.compute.op import RawOp
 
@@ -91,7 +92,7 @@ def _noop_return(return_kind: NoopReturnKind):
 def patch_wrapper_to_skip_native_compute(
     wrapper: Any, return_kind: NoopReturnKind
 ) -> None:
-    """Patch a cached wrapper so measured calls skip the native kernel launch.
+    """Patch a wrapper so measured calls skip the native kernel launch.
 
     Default-build wrappers resolve, on every ``__call__``, to the loaded build
     result bound at construction (``_bound_build_result``; see
@@ -100,11 +101,23 @@ def patch_wrapper_to_skip_native_compute(
     read through it. ``_Select`` owns no build result of its own — it delegates
     to a nested three-way-partition wrapper — so recurse into ``partitioner``.
     """
-    if (bound := getattr(wrapper, "_bound_build_result", None)) is not None:
+    bound = getattr(wrapper, "_bound_build_result", None)
+    if bound is not None and not isinstance(bound, NoopBuildResult):
         wrapper._bound_build_result = NoopBuildResult(bound, return_kind)
 
     if (partitioner := getattr(wrapper, "partitioner", None)) is not None:
         patch_wrapper_to_skip_native_compute(partitioner, return_kind)
+
+
+def patch_cached_wrappers_to_skip_native_compute(return_kind: NoopReturnKind) -> None:
+    """Patch the cache entries warmed by the current benchmark case.
+
+    Factories can return copies that inherit the cached wrapper's bound build
+    result. Patch the cache entry so later factory calls also skip native compute.
+    """
+    for cache in _get_thread_caches().wrapper_caches.values():
+        for wrapper in cache.values():
+            patch_wrapper_to_skip_native_compute(wrapper, return_kind)
 
 
 def make_tiny_temp_storage() -> cp.ndarray:
@@ -121,15 +134,17 @@ def synchronize() -> None:
     cp.cuda.Device().synchronize()
 
 
-def _numba_cuda_skip_reason() -> str | None:
+def _numba_cuda_mlir_skip_reason() -> str | None:
+    # Gates the `*.python` cases below, which hand a plain Python callable to
+    # cuda.compute; JIT-compiling those is numba-cuda-mlir's job.
     try:
-        import numba.cuda  # noqa: F401
+        import numba_cuda_mlir.cuda  # noqa: F401
     except Exception as exc:
-        return f"numba.cuda is not available: {exc}"
+        return f"numba_cuda_mlir.cuda is not available: {exc}"
     return None
 
 
-_NUMBA_CUDA_SKIP_REASON = _numba_cuda_skip_reason()
+_NUMBA_CUDA_MLIR_SKIP_REASON = _numba_cuda_mlir_skip_reason()
 
 
 def _raw_predicate_i32(name: str) -> RawOp:
@@ -259,8 +274,6 @@ def _twoshot_reduce(state: SimpleNamespace, wrapper) -> None:
         d_in=state.d_in,
         d_out=state.d_out[:1],
         num_items=state.num_items,
-        op=state.op,
-        h_init=state.h_init,
     )
 
 
@@ -281,8 +294,6 @@ def _twoshot_reduce_stream(state: SimpleNamespace, wrapper) -> None:
         d_in=state.d_in,
         d_out=state.d_out[:1],
         num_items=state.num_items,
-        op=state.op,
-        h_init=state.h_init,
         stream=state.stream,
     )
 
@@ -319,8 +330,6 @@ def _twoshot_scan(state: SimpleNamespace, wrapper) -> None:
         temp_storage=state.temp_storage,
         d_in=state.d_in,
         d_out=state.d_out,
-        op=state.op,
-        init_value=state.h_init,
         num_items=state.num_items,
     )
 
@@ -341,8 +350,6 @@ def _twoshot_scan_stream(state: SimpleNamespace, wrapper) -> None:
         temp_storage=state.temp_storage,
         d_in=state.d_in,
         d_out=state.d_out,
-        op=state.op,
-        init_value=state.h_init,
         num_items=state.num_items,
         stream=state.stream,
     )
@@ -395,8 +402,6 @@ def _twoshot_segmented_reduce(state: SimpleNamespace, wrapper) -> None:
         num_segments=state.num_segments,
         start_offsets_in=state.start_offsets,
         end_offsets_in=state.end_offsets,
-        op=state.op,
-        h_init=state.h_init,
     )
 
 
@@ -421,8 +426,6 @@ def _twoshot_segmented_reduce_stream(state: SimpleNamespace, wrapper) -> None:
         num_segments=state.num_segments,
         start_offsets_in=state.start_offsets,
         end_offsets_in=state.end_offsets,
-        op=state.op,
-        h_init=state.h_init,
         stream=state.stream,
     )
 
@@ -448,7 +451,6 @@ def _twoshot_unary_transform(state: SimpleNamespace, wrapper) -> None:
     wrapper(
         d_in=state.d_in,
         d_out=state.d_out,
-        op=state.op,
         num_items=state.num_items,
     )
 
@@ -467,7 +469,6 @@ def _twoshot_unary_transform_stream(state: SimpleNamespace, wrapper) -> None:
     wrapper(
         d_in=state.d_in,
         d_out=state.d_out,
-        op=state.op,
         num_items=state.num_items,
         stream=state.stream,
     )
@@ -497,7 +498,6 @@ def _twoshot_binary_transform(state: SimpleNamespace, wrapper) -> None:
         d_in1=state.d_in1,
         d_in2=state.d_in2,
         d_out=state.d_out,
-        op=state.op,
         num_items=state.num_items,
     )
 
@@ -518,7 +518,6 @@ def _twoshot_binary_transform_stream(state: SimpleNamespace, wrapper) -> None:
         d_in1=state.d_in1,
         d_in2=state.d_in2,
         d_out=state.d_out,
-        op=state.op,
         num_items=state.num_items,
         stream=state.stream,
     )
@@ -644,7 +643,6 @@ def _twoshot_lower_bound(state: SimpleNamespace, wrapper) -> None:
         d_values=state.d_values,
         num_values=state.num_values,
         d_out=state.d_out,
-        comp=state.comp,
     )
 
 
@@ -667,7 +665,6 @@ def _twoshot_lower_bound_stream(state: SimpleNamespace, wrapper) -> None:
         d_values=state.d_values,
         num_values=state.num_values,
         d_out=state.d_out,
-        comp=state.comp,
         stream=state.stream,
     )
 
@@ -859,7 +856,6 @@ def _twoshot_unique_by_key(state: SimpleNamespace, wrapper) -> None:
         d_out_keys=state.d_out_keys,
         d_out_items=state.d_out_items,
         d_out_num_selected=state.d_num_selected,
-        op=state.op,
         num_items=state.num_items,
     )
 
@@ -885,7 +881,6 @@ def _twoshot_unique_by_key_stream(state: SimpleNamespace, wrapper) -> None:
         d_out_keys=state.d_out_keys,
         d_out_items=state.d_out_items,
         d_out_num_selected=state.d_num_selected,
-        op=state.op,
         num_items=state.num_items,
         stream=state.stream,
     )
@@ -904,9 +899,13 @@ def _setup_sort() -> SimpleNamespace:
 
 
 def _make_merge_sort(state: SimpleNamespace):
+    # Match the explicit None arguments forwarded by cc.merge_sort so its
+    # factory-cache lookup returns the wrapper patched by the benchmark.
     return cc.make_merge_sort(
         d_in_keys=state.d_in_keys,
+        d_in_values=None,
         d_out_keys=state.d_out_keys,
+        d_out_values=None,
         op=state.op,
     )
 
@@ -928,7 +927,6 @@ def _twoshot_merge_sort(state: SimpleNamespace, wrapper) -> None:
         d_out_keys=state.d_out_keys,
         d_out_values=None,
         num_items=state.num_items,
-        op=state.op,
     )
 
 
@@ -950,7 +948,6 @@ def _twoshot_merge_sort_stream(state: SimpleNamespace, wrapper) -> None:
         d_out_keys=state.d_out_keys,
         d_out_values=None,
         num_items=state.num_items,
-        op=state.op,
         stream=state.stream,
     )
 
@@ -1165,7 +1162,7 @@ CASES = [
         _oneshot_reduce,
         _twoshot_reduce,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "exclusive_scan.plus",
@@ -1190,7 +1187,7 @@ CASES = [
         _oneshot_scan,
         _twoshot_scan,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "segmented_reduce.plus",
@@ -1215,7 +1212,7 @@ CASES = [
         _oneshot_segmented_reduce,
         _twoshot_segmented_reduce,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "unary_transform.identity",
@@ -1240,7 +1237,7 @@ CASES = [
         _oneshot_unary_transform,
         _twoshot_unary_transform,
         "none",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "binary_transform.plus",
@@ -1265,7 +1262,7 @@ CASES = [
         _oneshot_binary_transform,
         _twoshot_binary_transform,
         "none",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "histogram_even",
@@ -1298,7 +1295,7 @@ CASES = [
         _oneshot_lower_bound,
         _twoshot_lower_bound,
         "none",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "select.logical_not",
@@ -1326,7 +1323,7 @@ CASES = [
         _oneshot_select,
         _twoshot_select,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "three_way_partition.logical_not",
@@ -1363,7 +1360,7 @@ CASES = [
         _oneshot_three_way_partition,
         _twoshot_three_way_partition,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "unique_by_key.equal",
@@ -1388,7 +1385,7 @@ CASES = [
         _oneshot_unique_by_key,
         _twoshot_unique_by_key,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "merge_sort.less",
@@ -1413,7 +1410,7 @@ CASES = [
         _oneshot_merge_sort,
         _twoshot_merge_sort,
         "temp_storage_bytes",
-        _NUMBA_CUDA_SKIP_REASON,
+        _NUMBA_CUDA_MLIR_SKIP_REASON,
     ),
     _make_case(
         "radix_sort",

@@ -9,19 +9,20 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
+#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
-#include <cuda/experimental/__multi_gpu/algorithm/reduce/reduce.h>
+#include <cuda/experimental/mgmn/reduce>
 
-#include <exception>
-#include <future>
 #include <numeric>
 #include <vector>
 
 #include <algorithm_common.h>
+#include <cuda.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 
@@ -73,7 +74,7 @@ MULTI_GPU_TEST("reduce single-comm, overloads default values", )
   SECTION("Default init, op, ident (all)")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin());
+      cudax::mgmn::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin());
     });
 
     for (const auto& buf : out)
@@ -85,7 +86,7 @@ MULTI_GPU_TEST("reduce single-comm, overloads default values", )
   SECTION("Default op, ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init);
+      cudax::mgmn::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init);
     });
 
     for (const auto& buf : out)
@@ -97,7 +98,7 @@ MULTI_GPU_TEST("reduce single-comm, overloads default values", )
   SECTION("Default ident")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op);
+      cudax::mgmn::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op);
     });
 
     for (const auto& buf : out)
@@ -109,7 +110,8 @@ MULTI_GPU_TEST("reduce single-comm, overloads default values", )
   SECTION("Default none")
   {
     run_threaded(comms.size(), [&](cuda::std::size_t i) {
-      cudax::reduce(cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op, ident);
+      cudax::mgmn::reduce(
+        cudax::broadcasted, comms[i], envs[i], in[i].begin(), in[i].size(), out[i].begin(), init, op, ident);
     });
 
     for (const auto& buf : out)

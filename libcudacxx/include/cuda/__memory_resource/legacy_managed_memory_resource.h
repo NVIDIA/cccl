@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,16 +23,10 @@
 
 #if _CCCL_HAS_CTK()
 
-#  include <cuda/__memory_resource/any_resource.h>
-#  include <cuda/__memory_resource/get_property.h>
 #  include <cuda/__memory_resource/memory_resource_base.h>
 #  include <cuda/__memory_resource/properties.h>
 #  include <cuda/__memory_resource/resource.h>
-#  include <cuda/__runtime/api_wrapper.h>
-#  include <cuda/__stream/internal_streams.h>
-#  include <cuda/std/__concepts/concept_macros.h>
-#  include <cuda/std/__exception/exception_macros.h>
-#  include <cuda/std/__host_stdlib/stdexcept>
+#  include <cuda/std/__exception/throw_error.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -43,7 +37,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_MR
 //! @brief \c managed_memory_resource uses `cudaMallocManaged` / `cudaFree` for allocation / deallocation.
 class legacy_managed_memory_resource : public memory_resource_base<legacy_managed_memory_resource>
 {
-private:
+  // cudaMemAttach values are macros, so we cannot :: them.
   unsigned int __flags_ = cudaMemAttachGlobal;
 
   static constexpr unsigned int __available_flags = cudaMemAttachGlobal | cudaMemAttachHost;
@@ -55,7 +49,7 @@ public:
   //! for the resource. This association has the effect of initializing that device and the memory being implicitly
   //! freed if the device is reset.
   _CCCL_HOST_API constexpr legacy_managed_memory_resource(
-    const unsigned int __flags = cudaMemAttachGlobal, device_ref __device = {0}) noexcept
+    const unsigned int __flags = cudaMemAttachGlobal, ::cuda::device_ref __device = {0}) noexcept
       : __flags_(__flags & __available_flags)
       , __device_(__device)
   {
@@ -73,12 +67,13 @@ public:
     // We need to ensure that the provided alignment matches the minimal provided alignment
     if (!__is_valid_alignment(__alignment))
     {
-      _CCCL_THROW(::std::invalid_argument,
-                  "Invalid alignment passed to legacy_managed_memory_resource::allocate_sync.");
+      _CCCL_THROW_STD(invalid_argument,
+                      "Invalid alignment passed to "
+                      "legacy_managed_memory_resource::allocate_sync.");
     }
 
-    ::cuda::__ensure_current_context __guard(__device_);
-    ::CUdeviceptr __ptr = ::cuda::__driver::__mallocManaged(__bytes, __flags_);
+    const ::cuda::__ensure_current_context __guard(__device_);
+    const ::CUdeviceptr __ptr = ::cuda::__driver::__mallocManaged(__bytes, __flags_);
     return reinterpret_cast<void*>(__ptr); // NOLINT(performance-no-int-to-ptr)
   }
 
@@ -94,9 +89,9 @@ public:
     // We need to ensure that the provided alignment matches the minimal provided alignment
     _CCCL_ASSERT(__is_valid_alignment(__alignment),
                  "Invalid alignment passed to legacy_managed_memory_resource::deallocate_sync.");
-    _CCCL_ASSERT_CUDA_API(::cuda::__driver::__freeNoThrow,
-                          "legacy_managed_memory_resource::deallocate_sync failed",
-                          reinterpret_cast<::CUdeviceptr>(__ptr));
+    _CCCL_ASSERT_DRIVER_API(::cuda::__driver::__freeNoThrow,
+                            "legacy_managed_memory_resource::deallocate_sync failed",
+                            reinterpret_cast<::CUdeviceptr>(__ptr));
   }
 
   //! @brief Equality comparison with another \c managed_memory_resource.
@@ -126,7 +121,7 @@ public:
   {}
 
   //! @brief Checks whether the passed in alignment is valid
-  _CCCL_HOST_API static constexpr bool __is_valid_alignment(const size_t __alignment) noexcept
+  [[nodiscard]] _CCCL_HOST_API static constexpr bool __is_valid_alignment(const size_t __alignment) noexcept
   {
     return __alignment <= ::cuda::mr::default_cuda_malloc_alignment
         && (::cuda::mr::default_cuda_malloc_alignment % __alignment == 0);
@@ -135,7 +130,7 @@ public:
   using default_queries = ::cuda::mr::properties_list<::cuda::mr::device_accessible, ::cuda::mr::host_accessible>;
 
 private:
-  device_ref __device_{0};
+  ::cuda::device_ref __device_{0};
 };
 static_assert(::cuda::mr::synchronous_resource_with<legacy_managed_memory_resource, ::cuda::mr::device_accessible>);
 static_assert(::cuda::mr::synchronous_resource_with<legacy_managed_memory_resource, ::cuda::mr::host_accessible>);

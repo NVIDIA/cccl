@@ -11,7 +11,9 @@ CUDA Experimental
    container
    graph
    places
+   random
    stf
+   coop/index
    API reference <api/index>
 
 ``CUDA Experimental`` (``cudax``) provides experimental new features that are still in development and subject to change.
@@ -22,9 +24,11 @@ Specifically, ``cudax`` provides:
    - :ref:`mdspan byte fill <cudax-fill-bytes>`
    - :ref:`uninitialized storage <libcudacxx-containers-uninitialized-async-buffer>`
    - :ref:`graph functionality <cudax-graph>`
+   - :ref:`multiply-with-carry random number engines <cudax-random-mwc>`
    - dimensions description functionality
    - :ref:`places <cudax-places>` for managing execution and data affinity across devices
    - :ref:`an implementation of the STF (Sequential Task Flow) programming model <stf>`
+   - :ref:`CCCL Cooperative <cudax-coop>`
 
 Stability Guarantees
 ---------------------

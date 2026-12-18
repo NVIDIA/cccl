@@ -9,12 +9,13 @@
 #define CUB_STDERR
 
 #include <cub/block/block_shuffle.cuh>
-
-#include <thrust/sort.h>
+#include <cub/util_ptx.cuh>
 
 #include <algorithm>
+#include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 template <int BlockDimX, int BlockDimY, int BlockDimZ, int ItemsPerThread, class T, class ActionT>
 __global__ void block_shuffle_kernel(T* data, ActionT action)
@@ -145,7 +146,7 @@ struct down_with_prefix_op_t
 template <int ItemsPerThread, int BlockDimX, int BlockDimY, int BlockDimZ, class T, class ActionT>
 void block_shuffle(c2h::device_vector<T>& data, ActionT action)
 {
-  dim3 block(BlockDimX, BlockDimY, BlockDimZ);
+  const dim3 block(BlockDimX, BlockDimY, BlockDimZ);
   block_shuffle_kernel<BlockDimX, BlockDimY, BlockDimZ, ItemsPerThread>
     <<<1, block>>>(thrust::raw_pointer_cast(data.data()), action);
 
@@ -218,7 +219,7 @@ CUB_TEST(
   c2h::device_vector<type> d_data(params::tile_size);
   c2h::gen(C2H_SEED(10), d_data);
 
-  c2h::device_vector<type> d_ref = d_data;
+  const c2h::device_vector<type> d_ref = d_data;
 
   const unsigned int distance = GENERATE_COPY(take(4, random(0, params::tile_size - 1)));
 

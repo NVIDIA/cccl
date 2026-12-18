@@ -16,6 +16,7 @@
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 // An input_or_output_iterator that is not default constructible so we can test
 // the `requires` on subrange's default constructor.

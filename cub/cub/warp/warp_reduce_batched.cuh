@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,15 +19,19 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/type_traits.cuh>
-#include <cub/util_type.cuh>
+#include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_batched_wspro.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/__type_traits/is_callable.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/array>
 
 CUB_NAMESPACE_BEGIN
 
@@ -54,17 +58,17 @@ CUB_NAMESPACE_BEGIN
 //! - Uses special instructions when applicable (e.g., warp ``SHFL`` instructions).
 //! - Uses synchronization-free communication between warp lanes when applicable.
 //! - Should generally give much better performance than sequential ``WarpReduce`` calls independent of blocked or
-//! striped output arrangements.
+//!   striped output arrangements.
 //! - Achieves peak efficiency when the number of batches is a multiple of the number of logical warp threads.
 //! - For smaller than physical warp size logical warps, using ``SyncPhysicalWarp = true`` should in general give better
-//! performance than ``SyncPhysicalWarp = false``.
+//!   performance than ``SyncPhysicalWarp = false``.
 //!   Note that it can cause a deadlock if not all non-exited logical warps from the same physical warp participate in
 //!   the reduction (due to branches).
 //! - Any uneven number of batches is less efficient than the next higher even number.
 //! - For more batches than logical warp threads, the striped output can be slightly more performant than blocked output
 //!   depending on the number of batches and the number of logical warp threads.
 //! - Blocked output should generally give much better performance than converting striped output to blocked using e.g.
-//! ``WarpExchange::StripedToBlocked()``.
+//!   ``WarpExchange::StripedToBlocked()``.
 //! - For types of less than 4 bytes future optimization might let blocked output outperform striped output.
 //!
 //! Simple Example
@@ -113,7 +117,7 @@ private:
   static constexpr auto max_out_per_thread = ::cuda::ceil_div(Batches, LogicalWarpThreads);
 
   template <class InputT, class OutputT, class ReductionOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void check_constraints()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void check_constraints()
   {
     static_assert(detail::is_fixed_size_random_access_range_v<InputT>,
                   "InputT must support the subscript operator[] and have a compile-time size");
@@ -125,20 +129,19 @@ private:
     // These restrictions could be relaxed to allow type-conversions
     static_assert(::cuda::std::is_same_v<::cuda::std::iter_value_t<InputT>, T>, "Input element type must match T");
     static_assert(::cuda::std::is_same_v<::cuda::std::iter_value_t<OutputT>, T>, "Output element type must match T");
-    static_assert(detail::has_binary_call_operator<ReductionOp, T>::value,
+    static_assert(::cuda::std::__is_callable_v<ReductionOp, T, T>,
                   "ReductionOp must have the binary call operator: operator(T, T)");
   };
 
   //! Shared memory storage layout type for WarpReduceBatched
-  using _TempStorage = typename InternalWarpReduceBatched::TempStorage;
+  using _TempStorage _CCCL_NODEBUG = typename InternalWarpReduceBatched::TempStorage;
 
   //! Shared storage reference
   _TempStorage& temp_storage;
 
 public:
   //! \smemstorage{WarpReduceBatched}
-  struct TempStorage : Uninitialized<_TempStorage>
-  {};
+  using TempStorage = Uninitialized<_TempStorage>;
 
   //! @name Collective constructors
   //! @{
@@ -179,8 +182,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-reduce
-  //!     :end-before: example-end warp-reduce-batched-reduce
+  //!     :start-after: example-begin warp-reduce-batched-reduce-basic
+  //!     :end-before: example-end warp-reduce-batched-reduce-basic
   //!
   //! @endrst
   //!
@@ -206,7 +209,8 @@ public:
     static_assert(max_out_per_thread == 1,
                   "For Batches > LogicalWarpThreads (or Batches == 0), use ReduceToStriped() or ReduceToBlocked()");
 
-    ::cuda::std::array<T, 1> output;
+    // ReduceToStriped supplies the output value.
+    ::cuda::std::array<T, 1> output; // NOLINT(cppcoreguidelines-pro-type-member-init)
     // ReduceToBlocked() and ReduceToStriped() do the same for max_out_per_thread == 1.
     ReduceToStriped(inputs, output, reduction_op);
     return output[0];
@@ -344,8 +348,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/warp/catch2_test_warp_reduce_batched_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin warp-reduce-batched-sum
-  //!     :end-before: example-end warp-reduce-batched-sum
+  //!     :start-after: example-begin warp-reduce-batched-sum-basic
+  //!     :end-before: example-end warp-reduce-batched-sum-basic
   //!
   //! @smemwarpreuse
   //!

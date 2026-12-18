@@ -1,11 +1,15 @@
-#include <thrust/execution_policy.h>
-#include <thrust/sequence.h>
-#include <thrust/sort.h>
-#include <thrust/transform.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/execution_policy.h> // IWYU pragma: keep
+#include <thrust/host_vector.h> // IWYU pragma: keep
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/sort.h> // IWYU pragma: keep
+#include <thrust/transform.h> // IWYU pragma: keep
 
-#include <cuda/std/utility>
+#include <cuda/std/utility> // IWYU pragma: keep
 
-#include <unittest/unittest.h>
+#include <cstddef> // IWYU pragma: keep
+
+#include <unittest/unittest.h> // IWYU pragma: keep
 
 #ifdef THRUST_TEST_DEVICE_SIDE
 template <typename ExecutionPolicy, typename Iterator1, typename Iterator2>
@@ -48,24 +52,22 @@ void TestPairStableSortByKeyDevice(ExecutionPolicy exec)
   // sort on the device
   stable_sort_by_key_kernel<<<1, 1>>>(exec, d_pairs.begin(), d_pairs.end(), d_values.begin());
   cudaError_t const err = cudaDeviceSynchronize();
-  ASSERT_EQUAL(cudaSuccess, err);
+  REQUIRE(cudaSuccess == err);
 
   // sort on the host
   thrust::stable_sort_by_key(h_pairs.begin(), h_pairs.end(), h_values.begin());
 
-  ASSERT_EQUAL_QUIET(h_pairs, d_pairs);
-  ASSERT_EQUAL(h_values, d_values);
+  REQUIRE((h_pairs == d_pairs));
+  REQUIRE(h_values == d_values);
 };
 
-void TestPairStableSortByKeyDeviceSeq()
+TEST_CASE("TestPairStableSortByKeyDeviceSeq", "[pair_sort_by_key]")
 {
   TestPairStableSortByKeyDevice(thrust::seq);
 }
-DECLARE_UNITTEST(TestPairStableSortByKeyDeviceSeq);
 
-void TestPairStableSortByKeyDeviceDevice()
+TEST_CASE("TestPairStableSortByKeyDeviceDevice", "[pair_sort_by_key]")
 {
   TestPairStableSortByKeyDevice(thrust::device);
 }
-DECLARE_UNITTEST(TestPairStableSortByKeyDeviceDevice);
 #endif

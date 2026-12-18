@@ -5,14 +5,20 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/memory.h>
+
 #include <cuda/iterator>
+#include <cuda/std/functional>
 
 #include <cstdint>
+#include <tuple>
 
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ReduceByKey, device_reduce_by_key);
 
@@ -48,7 +54,7 @@ CUB_TEST("Device reduce-by-key works with iterators", "[by_key][reduce][device]"
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
   // Generate input segments
-  c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
+  const c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
     C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
 
   // Get array of keys from segment offsets
@@ -68,7 +74,7 @@ CUB_TEST("Device reduce-by-key works with iterators", "[by_key][reduce][device]"
   using accum_t = cuda::std::__accumulator_t<op_t, value_t, output_t>;
   c2h::host_vector<output_t> expected_result(num_segments);
   compute_segmented_problem_reference(value_it, segment_offsets, op_t{}, accum_t{}, expected_result.begin());
-  c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
+  const c2h::host_vector<key_t> expected_keys = compute_unique_keys_reference(segment_keys);
 
   // Run test
   c2h::device_vector<offset_t> num_unique_keys(1);

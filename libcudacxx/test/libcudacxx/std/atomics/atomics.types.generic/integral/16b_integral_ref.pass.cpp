@@ -97,9 +97,12 @@
 #include <cmpxchg_loop.h>
 
 #include "test_macros.h"
-#if !defined(TEST_COMPILER_MSVC)
+#ifndef TEST_COMPILER_MSVC
 #  include "placement_new.h"
 #endif
+
+#include <nv/target>
+
 #include "cuda_space_selector.h"
 
 template <class A, class T, template <typename, typename> class Selector>
@@ -200,7 +203,8 @@ int main(int, char**)
      test_for_all_types<cuda_atomic_ref, cuda::thread_scope_block, shared_memory_selector>();
 
      test_for_all_types<cuda_std_atomic_ref, cuda::thread_scope_device, global_memory_selector>();
-     test_for_all_types<cuda_atomic_ref, cuda::thread_scope_device, global_memory_selector>();))
+     test_for_all_types<cuda_atomic_ref, cuda::thread_scope_device, global_memory_selector>();
+     test_for_all_types<cuda_atomic_ref, cuda::thread_scope_cluster, global_memory_selector>();))
 #endif
 
   return 0;

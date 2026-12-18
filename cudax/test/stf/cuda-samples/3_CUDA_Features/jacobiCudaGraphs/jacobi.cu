@@ -48,6 +48,13 @@
 
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
 #include <cooperative_groups.h>
 
 using cuda::experimental::stf::cuda_safe_call;

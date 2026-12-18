@@ -19,8 +19,10 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/std/optional>
+#include <cuda/std/type_traits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,8 +30,20 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_data_interface.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 
 namespace cuda::experimental::stf
 {
@@ -44,7 +58,7 @@ public:
   using typename base::element_type;
   using typename base::shape_t;
 
-  using mutable_value_type = typename ::std::remove_const<T>::type;
+  using mutable_value_type = typename ::cuda::std::remove_const<T>::type;
 
   slice_stream_interface(T* p)
       : base(slice<T, dimensions>(p))
@@ -263,7 +277,7 @@ public:
     unpin(this->instance(instance_id));
   }
 
-  ::std::optional<cudaMemoryType> get_memory_type(instance_id_t instance_id) override
+  ::cuda::std::optional<cudaMemoryType> get_memory_type(instance_id_t instance_id) override
   {
     const auto attributes = cuda_try<cudaPointerGetAttributes>(this->instance(instance_id).data_handle());
     // Implicitly converted to an optional

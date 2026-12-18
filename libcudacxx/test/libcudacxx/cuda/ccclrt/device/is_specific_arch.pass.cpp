@@ -9,9 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/devices>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
@@ -36,12 +34,14 @@ TEST_FUNC constexpr bool test()
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_90));
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_100));
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_103));
+  assert(!cuda::__is_specific_arch(cuda::arch_id::sm_107));
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_110));
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_120));
   assert(!cuda::__is_specific_arch(cuda::arch_id::sm_121));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_90a));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_100a));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_103a));
+  assert(cuda::__is_specific_arch(cuda::arch_id::sm_107a));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_110a));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_120a));
   assert(cuda::__is_specific_arch(cuda::arch_id::sm_121a));

@@ -8,14 +8,23 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_reduce.cuh>
+#include <cub/block/block_reduce.cuh>
 #include <cub/device/dispatch/dispatch_segmented_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
+
+#include <cstddef>
 
 #include "catch2_test_device_reduce.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 using namespace cub;
 
@@ -63,29 +72,33 @@ CUB_TEST("DispatchSegmentedReduce::Dispatch: custom policy hub", "[segmented][re
     policy_hub_t>;
 
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    thrust::raw_pointer_cast(in_items.data()),
-    thrust::raw_pointer_cast(out_result.data()),
-    num_segments,
-    thrust::raw_pointer_cast(offsets.data()),
-    thrust::raw_pointer_cast(offsets.data()) + 1,
-    reduction_t{},
-    output_t{},
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      thrust::raw_pointer_cast(in_items.data()),
+      thrust::raw_pointer_cast(out_result.data()),
+      num_segments,
+      thrust::raw_pointer_cast(offsets.data()),
+      thrust::raw_pointer_cast(offsets.data()) + 1,
+      reduction_t{},
+      output_t{},
+      /* stream */ nullptr));
   c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    thrust::raw_pointer_cast(in_items.data()),
-    thrust::raw_pointer_cast(out_result.data()),
-    num_segments,
-    thrust::raw_pointer_cast(offsets.data()),
-    thrust::raw_pointer_cast(offsets.data()) + 1,
-    reduction_t{},
-    output_t{},
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      thrust::raw_pointer_cast(in_items.data()),
+      thrust::raw_pointer_cast(out_result.data()),
+      num_segments,
+      thrust::raw_pointer_cast(offsets.data()),
+      thrust::raw_pointer_cast(offsets.data()) + 1,
+      reduction_t{},
+      output_t{},
+      /* stream */ nullptr));
 
   REQUIRE(out_result == expected_result);
 }

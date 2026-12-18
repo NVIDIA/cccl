@@ -13,8 +13,14 @@
  * @brief Apply partitioning operations on shapes to manipulate data subsets
  */
 
-#include <cuda/experimental/__places/partitions/tiled_partition.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
 
 using namespace cuda::experimental::stf;
 
@@ -22,7 +28,7 @@ using namespace cuda::experimental::stf;
 __host__ __device__ size_t ref_tiling(size_t index, size_t tile_size, size_t nparts)
 {
   // in which tile is this ?
-  size_t tile_id = index / tile_size;
+  const size_t tile_id = index / tile_size;
 
   // part which owns this tile
   return (tile_id % nparts);
@@ -36,7 +42,7 @@ int main()
   const size_t tile_size = 8;
 
   // Be sure to pick a number that is not a divisor to stress the tiling operator
-  const size_t N = nparts * 3 * tile_size + 7;
+  const size_t N = (nparts * 3 * tile_size) + 7;
 
   double Y[N];
 
@@ -67,8 +73,8 @@ int main()
 
   /* Check the result on the host */
   ctx.parallel_for(exec_place::host(), ly.shape(), ly.read())->*[=](size_t pos, slice<const double> sy) {
-    int expected = static_cast<int>(ref_tiling(pos, tile_size, nparts));
-    int value    = (int) sy(pos);
+    const int expected = static_cast<int>(ref_tiling(pos, tile_size, nparts));
+    const int value    = (int) sy(pos);
     if (expected != value)
     {
       printf("POS %zu -> %d (expected %d)\n", pos, value, expected);

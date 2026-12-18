@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,7 +26,6 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__memory/runtime_assume_aligned.h>
 #include <cuda/std/__type_traits/is_void.h>
-#include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -54,7 +53,7 @@ template <typename _Tp>
       return __ptr;
     }
   }
-#if defined(_CCCL_BUILTIN_ALIGN_DOWN)
+#ifdef _CCCL_BUILTIN_ALIGN_DOWN
   return (_Tp*) _CCCL_BUILTIN_ALIGN_DOWN(__ptr, __alignment);
 #else // ^^^ _CCCL_BUILTIN_ALIGN_DOWN ^^^ / vvv !_CCCL_BUILTIN_ALIGN_DOWN vvv
   // all code below is translated to a single LOP3.LUT instruction

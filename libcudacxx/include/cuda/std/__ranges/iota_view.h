@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,6 +25,7 @@
 #  include <cuda/std/__compare/three_way_comparable.h>
 #endif // _LIBCUDACXX_HAS_SPACESHIP_OPERATOR()
 #include <cuda/__iterator/counting_iterator.h>
+#include <cuda/std/__concepts/arithmetic.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__concepts/copyable.h>
@@ -35,11 +36,11 @@
 #include <cuda/std/__functional/ranges_operations.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
-#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/unreachable_sentinel.h>
 #include <cuda/std/__ranges/enable_borrowed_range.h>
 #include <cuda/std/__ranges/view_interface.h>
-#include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/is_nothrow_default_constructible.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
@@ -65,7 +66,7 @@ template <class _Start,
 class iota_view : public view_interface<iota_view<_Start, _BoundSentinel>>
 {
 public:
-  using __iterator = ::cuda::counting_iterator<_Start>;
+  using __iterator _CCCL_NODEBUG = ::cuda::counting_iterator<_Start>;
 
   struct __sentinel
   {
@@ -270,9 +271,10 @@ struct __fn
 {
   _CCCL_TEMPLATE(class _Tp)
   _CCCL_REQUIRES(__integer_like<_Tp>)
-  [[nodiscard]] _CCCL_API constexpr auto operator()(_Tp __size) const noexcept(noexcept(iota(_Tp{}, __size)))
+  [[nodiscard]] _CCCL_API constexpr auto operator()(_Tp __size) const
+    noexcept(noexcept(::cuda::std::ranges::views::iota(_Tp{}, __size)))
   {
-    return iota(_Tp{}, __size);
+    return ::cuda::std::ranges::views::iota(_Tp{}, __size);
   }
 };
 _CCCL_END_NAMESPACE_CPO

@@ -16,6 +16,7 @@
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "literal.h"
 #include "test_macros.h"
 
@@ -54,9 +55,9 @@ TEST_FUNC void test_fp_nan()
   }
 
   // NVRTC doesn't implement __builtin_nan, so we fallback to __builtin_bit_cast which is available since 12.3
-#if !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#if !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
   static_assert(((void) cuda::std::__fp_nan<T>(), true));
-#endif // !_CCCL_COMPILER(NVRTC, <, 12, 3)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
 }
 
 template <class T, cuda::std::enable_if_t<!cuda::std::__fp_has_nan_v<cuda::std::__fp_format_of_v<T>>, int> = 0>
@@ -80,6 +81,7 @@ TEST_FUNC bool test()
 #endif // _CCCL_HAS_INT128()
   test_fp_nan<cuda::std::__fp_format::__fp8_nv_e4m3>(0x7fu);
   test_fp_nan<cuda::std::__fp_format::__fp8_nv_e5m2>(0x7eu);
+  test_fp_nan<cuda::std::__fp_format::__fp8_nv_ue5m3>(0xffu);
   test_fp_nan<cuda::std::__fp_format::__fp8_nv_e8m0>(0xffu);
   test_fp_nan<cuda::std::__fp_format::__fp6_nv_e2m3>();
   test_fp_nan<cuda::std::__fp_format::__fp6_nv_e3m2>();
@@ -103,6 +105,9 @@ TEST_FUNC bool test()
 #if _CCCL_HAS_NVFP8_E5M2()
   test_fp_nan<__nv_fp8_e5m2>();
 #endif // _CCCL_HAS_NVFP8_E5M2()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_fp_nan<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E8M0()
   test_fp_nan<__nv_fp8_e8m0>();
 #endif // _CCCL_HAS_NVFP8_E8M0()

@@ -10,7 +10,6 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/type_traits>
 
@@ -21,6 +20,10 @@
 #if TEST_HAS_EXCEPTIONS()
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
+
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 template <class T>
 TEST_FUNC constexpr void test_resize()
@@ -303,7 +306,7 @@ void test_exceptions()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   static_assert(test());
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 

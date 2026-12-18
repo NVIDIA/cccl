@@ -3,7 +3,29 @@
 
 #include <cub/device/device_segmented_sort.cuh>
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/cstdint>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_radix_rank.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
+#  include <cub/thread/thread_load.cuh>
+#  include <cub/warp/warp_load.cuh>
+#  include <cub/warp/warp_store.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_L_ITEMS ipt 7:24:1
 // %RANGE% TUNE_M_ITEMS ipmw 1:17:1
@@ -108,7 +130,7 @@ void seg_sort(nvbench::state& state,
                  cuda::execution::tune(policy_selector{})
 #endif // !TUNE_BASE
                );
-               _CCCL_TRY_CUDA_API(
+               _CCCL_TRY_RUNTIME_API(
                  cub::DeviceSegmentedSort::SortKeys,
                  "SortKeys failed",
                  d_buffer_1,
@@ -126,10 +148,10 @@ using some_offset_types = nvbench::type_list<int32_t>;
 template <class T, typename OffsetT>
 void power_law(nvbench::state& state, nvbench::type_list<T, OffsetT> ts)
 {
-  const auto elements                    = static_cast<std::size_t>(state.get_int64("Elements{io}"));
-  const auto segments                    = static_cast<std::size_t>(state.get_int64("Segments{io}"));
-  const bit_entropy entropy              = str_to_entropy(state.get_string("Entropy"));
-  thrust::device_vector<OffsetT> offsets = generate.power_law.segment_offsets(elements, segments);
+  const auto elements                          = static_cast<std::size_t>(state.get_int64("Elements{io}"));
+  const auto segments                          = static_cast<std::size_t>(state.get_int64("Segments{io}"));
+  const bit_entropy entropy                    = str_to_entropy(state.get_string("Entropy"));
+  const thrust::device_vector<OffsetT> offsets = generate.power_law.segment_offsets(elements, segments);
 
   seg_sort(state, ts, offsets, entropy);
 }
@@ -150,7 +172,7 @@ void uniform(nvbench::state& state, nvbench::type_list<T, OffsetT> ts)
   const auto max_segment_size_log = static_cast<OffsetT>(std::log2(max_segment_size));
   const auto min_segment_size     = 1 << (max_segment_size_log - 1);
 
-  thrust::device_vector<OffsetT> offsets =
+  const thrust::device_vector<OffsetT> offsets =
     generate.uniform.segment_offsets(elements, min_segment_size, max_segment_size);
 
   seg_sort(state, ts, offsets, bit_entropy::_1_000);

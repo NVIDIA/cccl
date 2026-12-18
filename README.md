@@ -41,7 +41,7 @@ The sum of each block is then reduced to a single value using an atomic add via 
 
 It then shows how the same reduction can be done using Thrust's `reduce` algorithm and compares the results.
 
-[Try it live on Godbolt!](https://godbolt.org/z/3KaWz3Msf)
+[Try it live on Godbolt!](https://godbolt.org/z/hraxq8rdn)
 
 ```cpp
 #include <thrust/execution_policy.h>
@@ -51,6 +51,7 @@ It then shows how the same reduction can be done using Thrust's `reduce` algorit
 #include <cuda/cmath>
 #include <cuda/std/span>
 #include <cstdio>
+#include <iostream>
 
 template <int block_size>
 __global__ void reduce(cuda::std::span<int const> data, cuda::std::span<int> result) {
@@ -120,7 +121,7 @@ If compiling with another compiler, you will need to update your build system's 
 
 ```cpp
 #include <thrust/device_vector.h>
-#include <cub/cub.cuh>
+#include <cub/device/device_reduce.cuh>
 #include <cuda/std/atomic>
 ```
 
@@ -499,6 +500,7 @@ Does your project use CCCL? [Open a PR to add your project to this list!](https:
 - [cuSOLVER](https://developer.nvidia.com/cusolver) - Dense and sparse linear solvers
 - [CUSP](https://github.com/cusplibrary/cusplibrary) - Sparse matrix operations, iterative methods, and algebraic multigrid
 - [cuVS](https://github.com/rapidsai/cuvs) - Approximate clustering and vector search
+- [FINUFFT](https://github.com/flatironinstitute/finufft) - Flatiron Institute Non Uniform FFT
 - [GooFit](https://github.com/GooFit/GooFit) - Library for maximum-likelihood fits
 - [HeavyDB](https://github.com/heavyai/heavydb) - SQL database engine
 - [HOOMD](https://github.com/glotzerlab/hoomd-blue) - Monte Carlo and molecular dynamics simulations

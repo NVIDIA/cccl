@@ -24,6 +24,8 @@
 #include <cstdio>
 #include <unordered_map>
 
+#include <cuda.h>
+
 using namespace cuda::experimental::stf;
 
 int main()

@@ -13,7 +13,6 @@
 
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
@@ -72,6 +71,8 @@ TEST_FUNC constexpr void test()
     {
       test_bit_repeat(value, width);
     }
+
+    test_bit_repeat(value, cuda::std::numeric_limits<int>::max());
   }
 }
 

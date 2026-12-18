@@ -9,11 +9,10 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+
+#include <cstddef>
 
 #include <nvbench_helper.cuh>
 
@@ -29,7 +28,7 @@ struct fib_t
     {
       return t1;
     }
-    else if (n == 2)
+    if (n == 2)
     {
       return t2;
     }

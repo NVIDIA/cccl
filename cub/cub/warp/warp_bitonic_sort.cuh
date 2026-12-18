@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,23 +13,397 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/util_arch.cuh>
-#include <cub/util_type.cuh>
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
+#include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
-#include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/__utility/static_for.h>
 #include <cuda/__warp/warp_shuffle.h>
+#include <cuda/std/__bit/countr.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/void_t.h>
 #include <cuda/std/__utility/swap.h>
 
 CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
+template <typename KeyT, int ItemsPerThread, int LogicalWarpThreads = detail::warp_threads, typename ValueT = NullType>
+class WarpBitonicSortNetwork
+{
+  static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
+  static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
+  static_assert(detail::is_valid_logical_warp_size_v<LogicalWarpThreads>,
+                "LogicalWarpThreads must not exceed the architectural warp size");
+  // The sorting network exchanges items between lanes "lane" and "lane ^ stride", which only stays inside the
+  // logical warp when its size is a power of two.
+  static_assert(::cuda::is_power_of_two(LogicalWarpThreads), "LogicalWarpThreads must be a power of two");
+
+public:
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSortNetwork()
+  {
+    _CCCL_ASSUME(lane >= 0);
+  }
+
+  //! @brief Sorts key-value pairs across a logical warp of threads.
+  //!
+  //! @par
+  //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
+  //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //!
+  //! @tparam CompareOp Comparison functor type
+  //! @tparam Reverse If true, results are in reverse order
+  //!
+  //! @param[in,out] keys Keys to sort, in striped arrangement
+  //! @param[in,out] values Values to sort (reordered to match key order). Unused when `ValueT` is `NullType`; may be
+  //! `nullptr`
+  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    SortFirstHalfT{}.template Sort<CompareOp, !Reverse>(keys, values, compare_op);
+    SortSecondHalfT{}.template Sort<CompareOp, Reverse>(
+      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
+    Merge<CompareOp, Reverse>(keys, values, compare_op);
+  }
+
+  //! @brief Merges a bitonic sequence of key-value pairs across a logical warp of threads into a monotonic sequence.
+  //!
+  //! @par
+  //! - All threads in the calling logical warp must invoke this collective.
+  //!
+  //! @tparam CompareOp Comparison functor type
+  //! @tparam Reverse If true, results are in reverse order
+  //!
+  //! @param[in,out] keys Keys to merge, in striped arrangement. Input keys must form a bitonic sequence meeting one of
+  //! these conditions:
+  //!   (1) `ItemsPerThread` is a power of 2
+  //!   (2) If `ItemsPerThread` is not a power of 2 and `Reverse` is false: the sequence must be reverse-sorted first,
+  //!       then sorted
+  //!   (3) If `ItemsPerThread` is not a power of 2 and `Reverse` is true: the sequence must be sorted first, then
+  //!       reverse-sorted
+  //! @param[in,out] values Values to merge (reordered to match key order). Unused when `ValueT` is `NullType`; may be
+  //! `nullptr`
+  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < second_half_len; ++i)
+    {
+      const int other_i      = i + first_half_len;
+      KeyT& key              = keys[i];
+      KeyT& other_key        = keys[other_i];
+      const bool should_swap = Reverse ? compare_op(key, other_key) : compare_op(other_key, key);
+
+      if (should_swap)
+      {
+        using ::cuda::std::swap;
+        swap(key, other_key);
+        if constexpr (!keys_only)
+        {
+          swap(values[i], values[other_i]);
+        }
+      }
+    }
+
+    SortFirstHalfT{}.template Merge<CompareOp, Reverse>(keys, values, compare_op);
+    SortSecondHalfT{}.template Merge<CompareOp, Reverse>(
+      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
+  }
+
+  //! @brief Sorts key-value pairs across a logical warp of threads.
+  //!
+  //! @par
+  //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
+  //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
+  //! - All items must be initialized, including those beyond `valid_items`. This applies to keys and, when `ValueT` is
+  //!   not `NullType`, to values.
+  //!
+  //! @tparam CompareOp Comparison functor type
+  //! @tparam Reverse If true, results are in reverse order
+  //!
+  //! @param[in,out] keys Keys to sort, in striped arrangement
+  //! @param[in,out] values Values to sort (reordered to match key order). Unused when `ValueT` is `NullType`; may be
+  //! `nullptr`.
+  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
+  //! @param[in] valid_items Total number of valid items across the logical warp
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
+  {
+    if (valid_items > first_half_len * LogicalWarpThreads)
+    {
+      SortFirstHalfT{}.template Sort<CompareOp, !Reverse>(keys, values, compare_op);
+      SortSecondHalfT{}.template Sort<CompareOp, Reverse>(
+        keys + first_half_len,
+        (keys_only ? nullptr : values + first_half_len),
+        compare_op,
+        valid_items - (first_half_len * LogicalWarpThreads));
+      Merge<CompareOp, Reverse>(keys, values, compare_op, valid_items);
+    }
+    else
+    {
+      SortFirstHalfT{}.template Sort<CompareOp, Reverse>(keys, values, compare_op, valid_items);
+    }
+  }
+
+  //! @brief Merges a bitonic sequence of key-value pairs across a logical warp of threads into a monotonic sequence.
+  //!
+  //! @par
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
+  //! - All items must be initialized, including those beyond `valid_items`. This applies to keys and, when `ValueT` is
+  //!   not `NullType`, to values.
+  //!
+  //! @tparam CompareOp Comparison functor type
+  //! @tparam Reverse If true, results are in reverse order
+  //!
+  //! @param[in,out] keys Keys to merge, in striped arrangement. Input keys must form a bitonic sequence meeting one of
+  //! these conditions:
+  //!   (1) If `Reverse` is false: the sequence must be reverse-sorted first, then sorted
+  //!   (2) If `Reverse` is true: the sequence must be sorted first, then reverse-sorted
+  //! @param[in,out] values Values to merge (reordered to match key order). Unused when `ValueT` is `NullType`; may be
+  //! `nullptr`
+  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
+  //! @param[in] valid_items Total number of valid items across the logical warp
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
+  {
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < second_half_len; ++i)
+    {
+      const int other_i      = i + first_half_len;
+      KeyT& key              = keys[i];
+      KeyT& other_key        = keys[other_i];
+      const bool should_swap = Reverse ? compare_op(key, other_key) : compare_op(other_key, key);
+
+      if (should_swap && (other_i * LogicalWarpThreads) + lane < valid_items)
+      {
+        using ::cuda::std::swap;
+        swap(key, other_key);
+        if constexpr (!keys_only)
+        {
+          swap(values[i], values[other_i]);
+        }
+      }
+    }
+
+    if (valid_items > first_half_len * LogicalWarpThreads)
+    {
+      SortFirstHalfT{}.template Merge<CompareOp, Reverse>(keys, values, compare_op);
+      SortSecondHalfT{}.template Merge<CompareOp, Reverse>(
+        keys + first_half_len,
+        (keys_only ? nullptr : values + first_half_len),
+        compare_op,
+        valid_items - (first_half_len * LogicalWarpThreads));
+    }
+    else
+    {
+      SortFirstHalfT{}.template Merge<CompareOp, Reverse>(keys, values, compare_op, valid_items);
+    }
+  }
+
+private:
+  // WarpBitonicSort uses the lane index of its network to initialize the items beyond valid_items
+  template <typename, int, int, typename>
+  friend class WarpBitonicSort;
+
+  static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
+
+  static constexpr int first_half_len  = ::cuda::prev_power_of_two(ItemsPerThread - 1);
+  static constexpr int second_half_len = ItemsPerThread - first_half_len;
+  using SortFirstHalfT                 = WarpBitonicSortNetwork<KeyT, first_half_len, LogicalWarpThreads, ValueT>;
+  using SortSecondHalfT                = WarpBitonicSortNetwork<KeyT, second_half_len, LogicalWarpThreads, ValueT>;
+
+  int lane = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
+};
+
+// When each thread holds a single item, the network operates entirely across logical warp lanes using shuffles.
+template <typename KeyT, int LogicalWarpThreads, typename ValueT>
+class WarpBitonicSortNetwork<KeyT, 1, LogicalWarpThreads, ValueT>
+{
+  static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
+  static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
+  static_assert(detail::is_valid_logical_warp_size_v<LogicalWarpThreads>,
+                "LogicalWarpThreads must not exceed the architectural warp size");
+  // The sorting network exchanges items between lanes "lane" and "lane ^ stride", which only stays inside the
+  // logical warp when its size is a power of two.
+  static_assert(::cuda::is_power_of_two(LogicalWarpThreads), "LogicalWarpThreads must be a power of two");
+
+public:
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSortNetwork()
+  {
+    _CCCL_ASSUME(lane >= 0);
+  }
+
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    ::cuda::static_for<num_stages>(merge_stage_op<CompareOp, Reverse>{*this, keys, values, compare_op});
+  }
+
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
+  {
+    // A single-lane logical warp holds a single item, so there is nothing to merge.
+    if constexpr (num_stages > 0)
+    {
+      merge_stage<CompareOp, Reverse, true, num_stages - 1>(keys, values, compare_op);
+    }
+  }
+
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
+  {
+    ::cuda::static_for<num_stages>(
+      partial_merge_stage_op<CompareOp, Reverse>{*this, keys, values, compare_op, valid_items});
+  }
+
+  template <typename CompareOp, bool Reverse>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Merge(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
+  {
+    if constexpr (num_stages > 0)
+    {
+      merge_stage<CompareOp, Reverse, false, num_stages - 1>(keys, values, compare_op, valid_items);
+    }
+  }
+
+private:
+  // WarpBitonicSort uses the lane index of its network to initialize the items beyond valid_items
+  template <typename, int, int, typename>
+  friend class WarpBitonicSort;
+
+  static constexpr bool keys_only = ::cuda::std::is_same_v<ValueT, NullType>;
+
+  // A logical warp of 2^n lanes is sorted by a network of n stages.
+  static constexpr int num_stages = ::cuda::std::countr_zero(static_cast<unsigned>(LogicalWarpThreads));
+
+  int lane                 = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
+  unsigned int member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
+
+  template <typename CompareOp, bool Reverse>
+  struct merge_stage_op
+  {
+    const WarpBitonicSortNetwork& self;
+    KeyT*& keys;
+    ValueT*& values;
+    CompareOp& compare_op;
+
+    template <typename Stage>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
+    {
+      self.template merge_stage<CompareOp, Reverse, true, stage()>(keys, values, compare_op);
+    }
+  };
+
+  template <typename CompareOp, bool Reverse>
+  struct partial_merge_stage_op
+  {
+    const WarpBitonicSortNetwork& self;
+    KeyT*& keys;
+    ValueT*& values;
+    CompareOp& compare_op;
+    int& valid_items;
+
+    template <typename Stage>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(Stage stage) const
+    {
+      self.template merge_stage<CompareOp, Reverse, false, stage()>(keys, values, compare_op, valid_items);
+    }
+  };
+
+  //! @brief Single stage of the bitonic sorting network operating across logical warp lanes via shuffles.
+  //!
+  //! @tparam Full If true, all items are valid (no boundary checks: ``valid_items`` is not used)
+  //! @tparam Stage Stage index in ``[0, num_stages)``
+  template <typename CompareOp, bool Reverse, bool Full, int Stage>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  merge_stage(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items = -1) const
+  {
+    // Each stage divides the inputs into groups and sorts within each group.
+    // Sort direction of each group should be adjusted to maintain the bitonic property.
+    unsigned int group_reverse = Reverse; // NOLINT(misc-const-correctness)
+    if constexpr (Stage == num_stages - 1)
+    {
+      // The last stage contains only one group, and the sort direction is just Reverse
+    }
+    else if constexpr (Full)
+    {
+      // Group size doubles while the number of groups halves with each stage: stage 0 sorts
+      // groups of 2 elements, stage 1 sorts groups of 4 elements, and so on.
+      //
+      // Group ID (starting from 0) is "lane >> (Stage + 1)".
+      // Odd groups sort in reverse order, so "& 1".
+      group_reverse ^= (lane >> (Stage + 1)) & 1;
+    }
+    else
+    {
+      // To allow out-of-bound pairs to be safely skipped:
+      //
+      // 1. Reverse direction on every other stage. The parity is counted back from the last
+      //    stage, which must sort in the Reverse direction to produce the final result.
+      //
+      // 2. Reverse direction for groups whose ID has an odd number of set bits
+      //    (i.e., groups 1, 2, 4, 7, etc.). Because group ID < 16 (at most 4 set
+      //    bits), this means IDs with 1 or 3 set bits.
+      group_reverse ^= (num_stages - 1 - Stage) & 1;
+      const int num_set_bits = ::cuda::std::popcount((static_cast<unsigned>(lane) >> (Stage + 1)));
+      group_reverse ^= (num_set_bits == 1 || num_set_bits == 3);
+    }
+
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int stride = (1 << Stage); stride > 0; stride /= 2)
+    {
+      // Because stride is a power of 2, it has exactly one bit (denoted as "stride bit") set. A thread
+      // pair consists of two threads with lane IDs "lane" and "lane ^ stride", differing only in
+      // the stride bit. The thread with the stride bit set (lane & stride != 0) has the larger
+      // lane ID. From that thread's perspective, the sorting direction is reversed.
+      const bool has_larger_lane_id = lane & stride;
+      const bool reverse            = group_reverse ^ has_larger_lane_id;
+
+      KeyT& key            = *keys;
+      const KeyT other_key = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(key, stride, member_mask);
+
+      [[maybe_unused]] ValueT other_value;
+      if constexpr (!keys_only)
+      {
+        other_value = ::cuda::device::warp_shuffle_xor<LogicalWarpThreads>(*values, stride, member_mask);
+      }
+
+      const bool key_precede_other = compare_op(key, other_key);
+      const bool other_precede_key = compare_op(other_key, key);
+      bool valid;
+      if constexpr (Full)
+      {
+        valid = true;
+      }
+      else
+      {
+        valid = (lane | stride) < valid_items;
+      }
+      if (valid
+          // Using a ternary operator, "reverse ? compare_op(key, other_key) :
+          // compare_op(other_key, key)", degrades perf
+          && (key_precede_other || other_precede_key) && reverse == key_precede_other)
+      {
+        key = other_key;
+        if constexpr (!keys_only)
+        {
+          *values = other_value;
+        }
+      }
+    }
+  }
+};
+
 //! @rst
 //! The WarpBitonicSort class provides methods for sorting items partitioned across a CUDA warp
 //! using a bitonic sorting network.
@@ -40,6 +414,9 @@ namespace detail
 //!   WarpBitonicSort arranges items into ascending order using a comparison functor with less-than
 //!   semantics.
 //!
+//!   Sorting can also be performed by a "logical" warp of ``LogicalWarpThreads`` lanes, in which case each logical
+//!   warp sorts its own items independently of the other logical warps sharing the architectural warp.
+//!
 //! A Simple Example
 //! ++++++++++++++++
 //!
@@ -48,7 +425,7 @@ namespace detail
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>  // or equivalently <cub/warp/warp_bitonic_sort.cuh>
+//!    #include <cub/warp/warp_bitonic_sort.cuh>
 //!
 //!    struct CustomLess
 //!    {
@@ -78,11 +455,11 @@ namespace detail
 //!        WarpBitonicSortT{temp_storage[warp_id]}.Sort(thread_keys, CustomLess());
 //!    }
 //!
-//! Suppose the set of input ``thread_keys`` across a warp of threads is
+//! Suppose the set of input ``thread_keys`` across a logical warp of threads is
 //! ``{ [0,63], [1,62], [2,61], ..., [31,32] }``.
 //! The corresponding output ``thread_keys`` in those threads will be
 //! ``{ [0,32], [1,33], [2,34], ..., [31,63] }``.
-//! Note keys are in a :ref:`striped arrangement <flexible-data-arrangement>` across warp lanes.
+//! Note keys are in a :ref:`striped arrangement <flexible-data-arrangement>` across logical warp lanes.
 //!
 //! @endrst
 //!
@@ -93,7 +470,9 @@ namespace detail
 //!   The number of items per thread.
 //!
 //! @tparam LogicalWarpThreads
-//!   <b>[optional]</b> The number of threads per "logical" warp. Only architectural warp size is supported.
+//!   <b>[optional]</b> The number of threads per "logical" warp. Must be a power of two no greater than the
+//!   architectural warp size. A logical warp sorts ``ItemsPerThread * LogicalWarpThreads`` items independently of the
+//!   other logical warps sharing the same architectural warp.
 //!
 //! @tparam ValueT
 //!   <b>[optional]</b> Value type (default: cub::NullType, which indicates a keys-only sort).
@@ -102,27 +481,27 @@ namespace detail
 template <typename KeyT, int ItemsPerThread, int LogicalWarpThreads = detail::warp_threads, typename ValueT = NullType>
 class WarpBitonicSort
 {
+  // Repeated from WarpBitonicSortNetwork, so that a violation is reported for WarpBitonicSort itself
   static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
   static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
-  static_assert(LogicalWarpThreads == detail::warp_threads,
-                "Logical warp smaller than architectural warp size are not yet supported");
-  using _TempStorage = cub::NullType;
+  static_assert(detail::is_valid_logical_warp_size_v<LogicalWarpThreads>,
+                "LogicalWarpThreads must not exceed the architectural warp size");
+  static_assert(::cuda::is_power_of_two(LogicalWarpThreads), "LogicalWarpThreads must be a power of two");
 
-  // to simplify internal recursive call
-  WarpBitonicSort() = default;
+  using _TempStorage _CCCL_NODEBUG = cub::NullType;
+  using NetworkT                   = WarpBitonicSortNetwork<KeyT, ItemsPerThread, LogicalWarpThreads, ValueT>;
 
 public:
-  struct TempStorage : Uninitialized<_TempStorage>
-  {};
+  using TempStorage = Uninitialized<_TempStorage>;
 
   explicit _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSort(TempStorage&) {}
 
-  //! @brief Sorts keys across a warp of threads using bitonic sorting network.
+  //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
+  //! - All threads in the calling logical warp must invoke this collective.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
@@ -131,24 +510,28 @@ public:
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op) const
   {
-    sort<CompareOp, false>(keys, nullptr, compare_op);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op);
   }
 
-  //! @brief Sorts keys across a warp of threads using bitonic sorting network.
+  //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
-  //! - All threads in the calling warp must agree on the same value for `valid_items`.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - The value of `oob_default` is assigned to all keys that are out of `valid_items` boundaries. It's expected that
-  //!   `oob_default` is ordered after any key in the `valid_items` boundaries.
+  //!   every key within the `valid_items` boundaries is ordered strictly before `oob_default`. If a key compares
+  //!   equivalent to `oob_default`, the sort may place an out-of-bound key within the `valid_items` boundaries and
+  //!   displace the equivalent key past them. This is observable whenever `compare_op` orders only part of the key's
+  //!   state, for example a struct compared by a single member. Use the `Sort(keys, compare_op, valid_items)` overload
+  //!   if keys may compare equivalent to `oob_default`.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
   //! @param[in,out] keys Keys to sort, in striped arrangement
   //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  //! @param[in] valid_items Total number of valid items across the warp
+  //! @param[in] valid_items Total number of valid items across the logical warp
   //! @param[in] oob_default Default value for out-of-bound items
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
@@ -157,28 +540,28 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if (i * warp_threads + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i] = oob_default;
       }
     }
-    sort<CompareOp, false>(keys, nullptr, compare_op);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op);
   }
 
-  //! @brief Sorts keys across a warp of threads using bitonic sorting network.
+  //! @brief Sorts keys across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
-  //! - All threads in the calling warp must agree on the same value for `valid_items`.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - Keys out of `valid_items` boundary may get overwritten.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
   //! @param[in,out] keys Keys to sort, in striped arrangement
   //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  //! @param[in] valid_items Total number of valid items across the warp
+  //! @param[in] valid_items Total number of valid items across the logical warp
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[ItemsPerThread], CompareOp compare_op, int valid_items) const
   {
@@ -187,20 +570,20 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if (i * warp_threads + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i] = KeyT{};
       }
     }
-    sort<CompareOp, false>(keys, nullptr, compare_op, valid_items);
+    network.template Sort<CompareOp, false>(keys, nullptr, compare_op, valid_items);
   }
 
-  //! @brief Sorts key-value pairs across a warp of threads using bitonic sorting network.
+  //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
+  //! - All threads in the calling logical warp must invoke this collective.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
@@ -211,18 +594,21 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], CompareOp compare_op) const
   {
-    sort<CompareOp, false>(keys, values, compare_op);
+    network.template Sort<CompareOp, false>(keys, values, compare_op);
   }
 
-  //! @brief Sorts key-value pairs across a warp of threads using bitonic sorting network.
+  //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
-  //! - All threads in the calling warp must agree on the same value for `valid_items`.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - The value of `oob_default` is assigned to all keys that are out of `valid_items` boundaries. It's expected that
-  //!   `oob_default` is ordered after any key in the `valid_items` boundaries.
+  //!   every key within the `valid_items` boundaries is ordered strictly before `oob_default`. If a key compares
+  //!   equivalent to `oob_default`, the sort may place an out-of-bound key, along with its default-constructed value,
+  //!   within the `valid_items` boundaries and displace the equivalent key past them. Use the
+  //!   `Sort(keys, values, compare_op, valid_items)` overload if keys may compare equivalent to `oob_default`.
   //! - Values out of `valid_items` boundary may get overwritten.
   //!
   //! @tparam CompareOp Comparison functor type
@@ -230,7 +616,7 @@ public:
   //! @param[in,out] keys Keys to sort, in striped arrangement
   //! @param[in,out] values Values to sort (reordered to match key order)
   //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  //! @param[in] valid_items Total number of valid items across the warp
+  //! @param[in] valid_items Total number of valid items across the logical warp
   //! @param[in] oob_default Default value for out-of-bound keys
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
@@ -243,22 +629,22 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if (i * warp_threads + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i]   = oob_default;
         values[i] = ValueT{};
       }
     }
-    sort<CompareOp, false>(keys, values, compare_op);
+    network.template Sort<CompareOp, false>(keys, values, compare_op);
   }
 
-  //! @brief Sorts key-value pairs across a warp of threads using bitonic sorting network.
+  //! @brief Sorts key-value pairs across a logical warp of threads using bitonic sorting network.
   //!
   //! @par
   //! - Sort is not guaranteed to be stable. That is, suppose that `i` and `j` are equivalent: neither one is less than
   //!   the other. It is not guaranteed that the relative order of these two elements will be preserved by sort.
-  //! - All threads in the calling warp must invoke this collective.
-  //! - All threads in the calling warp must agree on the same value for `valid_items`.
+  //! - All threads in the calling logical warp must invoke this collective.
+  //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - Keys and values out of `valid_items` boundary may get overwritten.
   //!
   //! @tparam CompareOp Comparison functor type
@@ -266,7 +652,7 @@ public:
   //! @param[in,out] keys Keys to sort, in striped arrangement
   //! @param[in,out] values Values to sort (reordered to match key order)
   //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  //! @param[in] valid_items Total number of valid items across the warp
+  //! @param[in] valid_items Total number of valid items across the logical warp
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], CompareOp compare_op, int valid_items) const
@@ -274,349 +660,18 @@ public:
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      if (i * warp_threads + lane >= valid_items)
+      if ((i * LogicalWarpThreads) + network.lane >= valid_items)
       {
         keys[i]   = KeyT{};
         values[i] = ValueT{};
       }
     }
-    sort<CompareOp, false>(keys, values, compare_op, valid_items);
+    network.template Sort<CompareOp, false>(keys, values, compare_op, valid_items);
   }
 
 private:
-  template <typename, int, int, typename>
-  friend class WarpBitonicSort;
-
-  static constexpr int warp_threads = detail::warp_threads;
-  static constexpr bool keys_only   = ::cuda::std::is_same_v<ValueT, NullType>;
-
-  int lane = static_cast<int>(::cuda::ptx::get_sreg_laneid());
-
-  static constexpr int first_half_len  = ::cuda::prev_power_of_two(ItemsPerThread - 1);
-  static constexpr int second_half_len = ItemsPerThread - first_half_len;
-  using SortFirstHalfT                 = WarpBitonicSort<KeyT, first_half_len, LogicalWarpThreads, ValueT>;
-  using SortSecondHalfT                = WarpBitonicSort<KeyT, second_half_len, LogicalWarpThreads, ValueT>;
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
-  {
-    SortFirstHalfT{}.template sort<CompareOp, !Reverse>(keys, values, compare_op);
-    SortSecondHalfT{}.template sort<CompareOp, Reverse>(
-      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
-    merge<CompareOp, Reverse>(keys, values, compare_op);
-  }
-
-  //! @brief Merges a bitonic sequence of key-value pairs across a warp of threads into a monotonic sequence.
-  //!
-  //! @tparam CompareOp Comparison functor type
-  //! @tparam Reverse If true, results are in reverse order
-  //!
-  //! @param[in,out] keys Keys to merge, in striped arrangement. Input keys must form a bitonic sequence meeting one of
-  //! these conditions:
-  //!   (1) `ItemsPerThread` is a power of 2
-  //!   (2) If `ItemsPerThread` is not a power of 2 and `Reverse` is false: the sequence must be reverse-sorted first,
-  //!       then sorted
-  //!   (3) If `ItemsPerThread` is not a power of 2 and `Reverse` is true: the sequence must be sorted first, then
-  //!       reverse-sorted
-  //! @param[in,out] values Values to merge (reordered to match key order)
-  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < second_half_len; ++i)
-    {
-      const int other_i      = i + first_half_len;
-      KeyT& key              = keys[i];
-      KeyT& other_key        = keys[other_i];
-      const bool should_swap = (Reverse) ? compare_op(key, other_key) : compare_op(other_key, key);
-
-      if (should_swap)
-      {
-        using ::cuda::std::swap;
-        swap(key, other_key);
-        if constexpr (!keys_only)
-        {
-          swap(values[i], values[other_i]);
-        }
-      }
-    }
-
-    SortFirstHalfT{}.template merge<CompareOp, Reverse>(keys, values, compare_op);
-    SortSecondHalfT{}.template merge<CompareOp, Reverse>(
-      keys + first_half_len, (keys_only ? nullptr : values + first_half_len), compare_op);
-  }
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
-  {
-    if (valid_items > first_half_len * warp_threads)
-    {
-      SortFirstHalfT{}.template sort<CompareOp, !Reverse>(keys, values, compare_op);
-      SortSecondHalfT{}.template sort<CompareOp, Reverse>(
-        keys + first_half_len,
-        (keys_only ? nullptr : values + first_half_len),
-        compare_op,
-        valid_items - first_half_len * warp_threads);
-      merge<CompareOp, Reverse>(keys, values, compare_op, valid_items);
-    }
-    else
-    {
-      SortFirstHalfT{}.template sort<CompareOp, Reverse>(keys, values, compare_op, valid_items);
-    }
-  }
-
-  //! @brief Merges a bitonic sequence of key-value pairs across a warp of threads into a monotonic sequence.
-  //!
-  //! @tparam CompareOp Comparison functor type
-  //! @tparam Reverse If true, results are in reverse order
-  //!
-  //! @param[in,out] keys Keys to merge, in striped arrangement. Input keys must form a bitonic sequence meeting one of
-  //! these conditions:
-  //!   (1) If `Reverse` is false: the sequence must be reverse-sorted first, then sorted
-  //!   (2) If `Reverse` is true: the sequence must be sorted first, then reverse-sorted
-  //! @param[in,out] values Values to merge (reordered to match key order)
-  //! @param[in] compare_op Comparison functor which returns true if the first argument is ordered before the second
-  //! @param[in] valid_items Total number of valid items across the warp
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void merge(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i < second_half_len; ++i)
-    {
-      const int other_i      = i + first_half_len;
-      KeyT& key              = keys[i];
-      KeyT& other_key        = keys[other_i];
-      const bool should_swap = (Reverse) ? compare_op(key, other_key) : compare_op(other_key, key);
-
-      if (should_swap && other_i * warp_threads + lane < valid_items)
-      {
-        using ::cuda::std::swap;
-        swap(key, other_key);
-        if constexpr (!keys_only)
-        {
-          swap(values[i], values[other_i]);
-        }
-      }
-    }
-
-    if (valid_items > first_half_len * warp_threads)
-    {
-      SortFirstHalfT{}.template merge<CompareOp, Reverse>(keys, values, compare_op);
-      SortSecondHalfT{}.template merge<CompareOp, Reverse>(
-        keys + first_half_len,
-        (keys_only ? nullptr : values + first_half_len),
-        compare_op,
-        valid_items - first_half_len * warp_threads);
-    }
-    else
-    {
-      SortFirstHalfT{}.template merge<CompareOp, Reverse>(keys, values, compare_op, valid_items);
-    }
-  }
-};
-
-// When each thread holds a single item, the bitonic sort operates entirely across warp lanes
-// using shuffle instructions.
-template <typename KeyT, int LogicalWarpThreads, typename ValueT>
-class WarpBitonicSort<KeyT, 1, LogicalWarpThreads, ValueT>
-{
-  static_assert(::cuda::std::is_default_constructible_v<KeyT> && ::cuda::is_trivially_copyable_v<KeyT>);
-  static_assert(::cuda::std::is_default_constructible_v<ValueT> && ::cuda::is_trivially_copyable_v<ValueT>);
-  static_assert(LogicalWarpThreads == detail::warp_threads,
-                "Logical warp smaller than architectural warp size are not yet supported");
-  using _TempStorage = cub::NullType;
-
-  // to simplify internal recursive call
-  WarpBitonicSort() = default;
-
-public:
-  struct TempStorage : Uninitialized<_TempStorage>
-  {};
-
-  explicit _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpBitonicSort(TempStorage&) {}
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[1], CompareOp compare_op) const
-  {
-    sort<CompareOp, false>(keys, nullptr, compare_op);
-  }
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  Sort(KeyT (&keys)[1], CompareOp compare_op, int valid_items, KeyT oob_default) const
-  {
-    if (lane >= valid_items)
-    {
-      keys[0] = oob_default;
-    }
-    sort<CompareOp, false>(keys, nullptr, compare_op);
-  }
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[1], CompareOp compare_op, int valid_items) const
-  {
-    if (lane >= valid_items)
-    {
-      keys[0] = KeyT{};
-    }
-    sort<CompareOp, false>(keys, nullptr, compare_op, valid_items);
-  }
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(KeyT (&keys)[1], ValueT (&values)[1], CompareOp compare_op) const
-  {
-    sort<CompareOp, false>(keys, values, compare_op);
-  }
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  Sort(KeyT (&keys)[1], ValueT (&values)[1], CompareOp compare_op, int valid_items, KeyT oob_default) const
-  {
-    if (lane >= valid_items)
-    {
-      keys[0]   = oob_default;
-      values[0] = ValueT{};
-    }
-    sort<CompareOp, false>(keys, values, compare_op);
-  }
-
-  template <typename CompareOp>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-  Sort(KeyT (&keys)[1], ValueT (&values)[1], CompareOp compare_op, int valid_items) const
-  {
-    if (lane >= valid_items)
-    {
-      keys[0]   = KeyT{};
-      values[0] = ValueT{};
-    }
-    sort<CompareOp, false>(keys, values, compare_op, valid_items);
-  }
-
-private:
-  template <typename, int, int, typename>
-  friend class WarpBitonicSort;
-
-  static constexpr int warp_threads            = detail::warp_threads;
-  static constexpr unsigned int full_warp_mask = 0xFFFFFFFFu;
-  static constexpr bool keys_only              = ::cuda::std::is_same_v<ValueT, NullType>;
-
-  int lane = static_cast<int>(::cuda::ptx::get_sreg_laneid());
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op) const
-  {
-    // Non-recursive implementation for 32 inputs consists of log2(32)=5 stages.
-    merge_stage<CompareOp, Reverse, true, 0>(keys, values, compare_op);
-    merge_stage<CompareOp, Reverse, true, 1>(keys, values, compare_op);
-    merge_stage<CompareOp, Reverse, true, 2>(keys, values, compare_op);
-    merge_stage<CompareOp, Reverse, true, 3>(keys, values, compare_op);
-    merge_stage<CompareOp, Reverse, true, 4>(keys, values, compare_op);
-  }
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void merge(KeyT* keys, ValueT* values, CompareOp compare_op) const
-  {
-    merge_stage<CompareOp, Reverse, true, 4>(keys, values, compare_op);
-  }
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void sort(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
-  {
-    merge_stage<CompareOp, Reverse, false, 0>(keys, values, compare_op, valid_items);
-    merge_stage<CompareOp, Reverse, false, 1>(keys, values, compare_op, valid_items);
-    merge_stage<CompareOp, Reverse, false, 2>(keys, values, compare_op, valid_items);
-    merge_stage<CompareOp, Reverse, false, 3>(keys, values, compare_op, valid_items);
-    merge_stage<CompareOp, Reverse, false, 4>(keys, values, compare_op, valid_items);
-  }
-
-  template <typename CompareOp, bool Reverse>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void merge(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items) const
-  {
-    merge_stage<CompareOp, Reverse, false, 4>(keys, values, compare_op, valid_items);
-  }
-
-  //! @brief Single stage of the bitonic sorting network operating across warp lanes via shuffles.
-  //!
-  //! @tparam Full If true, all items are valid (no boundary checks: ``valid_items`` is not used)
-  //! @tparam Stage Stage index (0-4 for a 32-thread warp)
-  template <typename CompareOp, bool Reverse, bool Full, int Stage>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
-  merge_stage(KeyT* keys, ValueT* values, CompareOp compare_op, int valid_items = -1) const
-  {
-    // Each stage divides the inputs into groups and sorts within each group.
-    // Sort direction of each group should be adjusted to maintain the bitonic property.
-    unsigned int group_reverse = Reverse;
-    if constexpr (Stage == 4)
-    {
-      // The last stage contains only one group, and the sort direction is just Reverse
-    }
-    else if constexpr (Full)
-    {
-      // Group size doubles while the number of groups halves with each stage: stage 0 sorts
-      // 16 groups of 2 elements, stage 1 sorts 8 groups of 4 elements, and so on.
-      //
-      // Group ID (starting from 0) is "lane >> (Stage + 1)".
-      // Odd groups sort in reverse order, so "& 1".
-      group_reverse ^= (lane >> (Stage + 1)) & 1;
-    }
-    else
-    {
-      // To allow out-of-bound pairs to be safely skipped:
-      //
-      // 1. Reverse direction on odd stages.
-      //
-      // 2. Reverse direction for groups whose ID has an odd number of set bits
-      //    (i.e., groups 1, 2, 4, 7, etc.). Because group ID < 16 (at most 4 set
-      //    bits), this means IDs with 1 or 3 set bits.
-      group_reverse ^= Stage & 1;
-      const int num_set_bits = ::cuda::std::popcount((static_cast<unsigned>(lane) >> (Stage + 1)));
-      group_reverse ^= (num_set_bits == 1 || num_set_bits == 3);
-    }
-
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (int stride = (1 << Stage); stride > 0; stride /= 2)
-    {
-      // Because stride is a power of 2, it has exactly one bit (denoted as "stride bit") set. A thread
-      // pair consists of two threads with lane IDs "lane" and "lane ^ stride", differing only in
-      // the stride bit. The thread with the stride bit set (lane & stride != 0) has the larger
-      // lane ID. From that thread's perspective, the sorting direction is reversed.
-      const bool has_larger_lane_id = lane & stride;
-      const bool reverse            = group_reverse ^ has_larger_lane_id;
-
-      KeyT& key      = *keys;
-      KeyT other_key = ::cuda::device::warp_shuffle_xor(key, stride);
-
-      [[maybe_unused]] ValueT other_value;
-      if constexpr (!keys_only)
-      {
-        other_value = ::cuda::device::warp_shuffle_xor(*values, stride);
-      }
-
-      const bool key_precede_other = compare_op(key, other_key);
-      const bool other_precede_key = compare_op(other_key, key);
-      bool valid;
-      if constexpr (Full)
-      {
-        valid = true;
-      }
-      else
-      {
-        valid = (lane | stride) < valid_items;
-      }
-      if (valid
-          // Using a ternary operator, "reverse ? compare_op(key, other_key) :
-          // compare_op(other_key, key)", degrades perf
-          && (key_precede_other || other_precede_key) && reverse == key_precede_other)
-      {
-        key = other_key;
-        if constexpr (!keys_only)
-        {
-          *values = other_value;
-        }
-      }
-    }
-  }
+  // The partial overloads use the lane index of this network instead of a second one of their own
+  NetworkT network;
 };
 } // namespace detail
 

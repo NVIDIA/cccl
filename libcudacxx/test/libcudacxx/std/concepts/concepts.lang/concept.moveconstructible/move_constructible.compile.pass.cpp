@@ -11,9 +11,7 @@
 // concept move_constructible;
 
 #include <cuda/std/concepts>
-#include <cuda/std/type_traits>
 
-#include "test_macros.h"
 #include "type_classification/moveconstructible.h"
 
 using cuda::std::move_constructible;

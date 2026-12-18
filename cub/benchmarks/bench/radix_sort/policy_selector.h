@@ -3,6 +3,29 @@
 
 #include <cub/device/device_radix_sort.cuh>
 
+#include <cuda/__cccl_config>
+
+#if !TUNE_BASE
+#  include <cub/agent/agent_radix_sort_histogram.cuh>
+#  include <cub/agent/agent_radix_sort_onesweep.cuh>
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_radix_rank.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/block/block_store.cuh>
+#  include <cub/detail/choose_offset.cuh>
+#  include <cub/device/dispatch/dispatch_common.cuh>
+#  include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
+#  include <cub/device/dispatch/tuning/tuning_scan.cuh>
+#  include <cub/thread/thread_load.cuh>
+#  include <cub/util_arch.cuh>
+
+#  include <cuda/__device/compute_capability.h>
+#  include <cuda/std/__algorithm/max.h>
+#  include <cuda/std/__type_traits/conditional.h>
+
+#  include <cstddef>
+#endif // !TUNE_BASE
+
 #if !TUNE_BASE
 template <typename KeyT, typename ValueT, typename OffsetT>
 struct policy_selector
@@ -29,15 +52,14 @@ struct policy_selector
       128, 16, cub::detail::radix_sort::__scale_num_parts(1, sizeof(KeyT)), TUNE_RADIX_BITS};
     const auto exclusive_sum = cub::RadixSortExclusiveSumPolicy{256, TUNE_RADIX_BITS};
 
-    const auto scan = [] {
-      const auto scaled = cub::detail::scale_mem_bound(512, 23, sizeof(OffsetT));
-      return scan{scaled.threads_per_block,
-                  scaled.items_per_thread,
-                  cub::BLOCK_LOAD_WARP_TRANSPOSE,
-                  cub::LOAD_DEFAULT,
-                  cub::BLOCK_STORE_WARP_TRANSPOSE,
-                  cub::BLOCK_SCAN_RAKING_MEMOIZE};
-    }();
+    const auto scan = cub::detail::scan::make_mem_scaled_lookback_scan_policy(
+      512,
+      23,
+      sizeof(OffsetT),
+      cub::BLOCK_LOAD_WARP_TRANSPOSE,
+      cub::LOAD_DEFAULT,
+      cub::BLOCK_STORE_WARP_TRANSPOSE,
+      cub::BLOCK_SCAN_RAKING_MEMOIZE);
 
     // No point in tuning
     const int single_tile_radix_bits = (sizeof(KeyT) > 1) ? 6 : 5;
@@ -87,10 +109,15 @@ constexpr std::size_t max_onesweep_temp_storage_size()
     onesweep.scan_algorithm,
     onesweep.store_algorithm,
     onesweep.radix_bits,
-    cub::NoScaling<onesweep.threads_per_block, onesweep.items_per_thread>>;
+    cub::detail::NoScaling<onesweep.threads_per_block, onesweep.items_per_thread>>;
 
-  using agent_radix_sort_onesweep_t =
-    cub::AgentRadixSortOnesweep<onesweep_policy_t, SortOrder, KeyT, ValueT, OffsetT, portion_offset>;
+  using agent_radix_sort_onesweep_t = cub::detail::radix_sort::AgentRadixSortOnesweep<
+    onesweep_policy_t,
+    SortOrder == cub::SortOrder::Descending,
+    KeyT,
+    ValueT,
+    OffsetT,
+    portion_offset>;
 
   constexpr auto histogram = active_policy.histogram;
   using histogram_policy_t = cub::detail::agent_radix_sort_histogram_policy<
@@ -99,7 +126,8 @@ constexpr std::size_t max_onesweep_temp_storage_size()
     histogram.private_partitions,
     void,
     histogram.radix_bits>;
-  using hist_agent = cub::AgentRadixSortHistogram<histogram_policy_t, SortOrder, KeyT, OffsetT>;
+  using hist_agent = cub::detail::radix_sort::
+    AgentRadixSortHistogram<histogram_policy_t, SortOrder == cub::SortOrder::Descending, KeyT, OffsetT>;
 
   return cuda::std::max(sizeof(typename agent_radix_sort_onesweep_t::TempStorage),
                         sizeof(typename hist_agent::TempStorage));
@@ -121,7 +149,7 @@ constexpr bool fits_in_default_shared_memory()
 }
 #else // TUNE_BASE
 template <typename, typename, typename, auto>
-constexpr bool fits_in_default_shared_memory()
+_CCCL_HOST_API constexpr bool fits_in_default_shared_memory()
 {
   return true;
 }

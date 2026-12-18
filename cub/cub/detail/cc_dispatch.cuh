@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,7 +13,12 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
+
 #include <cuda/__device/compute_capability.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_empty.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
@@ -43,7 +48,7 @@ struct device_policy_getter : PolicySelector
   }
 };
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 #  if _CCCL_STD_VER < 2020 && !_CCCL_COMPILER(GCC, <, 8)
 template <typename CudaCcSeq, typename PolicySelector, size_t... Is>
 struct lowest_cc_resolver;
@@ -90,14 +95,21 @@ using policy_constant = ::cuda::std::integral_constant<Tp, P>;
 
 template <typename PolicySelector, typename FunctorT, size_t... Is>
 CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch_to_cc_list(
-  PolicySelector policy_selector, ::cuda::compute_capability device_cc, FunctorT&& f, ::cuda::std::index_sequence<Is...>)
+  PolicySelector policy_selector,
+  ::cuda::compute_capability device_cc,
+  const FunctorT& f,
+  ::cuda::std::index_sequence<Is...>)
 {
   constexpr auto all_ccs = ::cuda::__target_compute_capabilities();
 
   _CCCL_ASSERT(((device_cc == all_ccs[Is]) || ...),
                "device_cc must appear in the list of compute capabilities compiled for");
 
-  cudaError_t e = cudaErrorInvalidDeviceFunction;
+  // This error will be propagated if assertions are turned off and device_cc is not in the list of compiled
+  // architectures. This can happen if a user compiles with -rdc=true and links against a TU that is compiled for a
+  // lower architecture than the current TU. See https://github.com/NVIDIA/cccl/issues/11403 for details.
+  cudaError_t e = cudaErrorInvalidPtx;
+
 #  if _CCCL_STD_VER >= 2020
   // In C++20, we just create an integral_constant holding the policy, because policies are structural types in C++20.
   // This causes f to be only instantiated for each distinct policy, since the same policy for different arches results
@@ -135,14 +147,14 @@ dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability 
 {
   // when not using CCCL.C, policy_selector is empty since all information is contained in its type
   static_assert(::cuda::std::is_empty_v<PolicySelector>);
-  return dispatch_to_cc_list(
+  return _CUB::detail::dispatch_to_cc_list(
     policy_selector,
     device_cc,
     ::cuda::std::forward<F>(f),
     ::cuda::std::make_index_sequence<::cuda::__target_compute_capabilities().size()>{});
 }
 
-#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // if we are compiling CCCL.C with runtime policies, we cannot query the policy hub at compile time
 _CCCL_EXEC_CHECK_DISABLE
@@ -150,11 +162,11 @@ template <typename PolicySelector, typename F>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE cudaError_t
 dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability device_cc, F&& f)
 {
-  return f([&] {
+  return ::cuda::std::forward<F>(f)([&] {
     return policy_selector(device_cc);
   });
 }
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 } // namespace detail
 
 CUB_NAMESPACE_END

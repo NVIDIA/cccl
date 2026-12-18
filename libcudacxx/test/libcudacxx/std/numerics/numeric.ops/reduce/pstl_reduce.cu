@@ -18,18 +18,14 @@
 //            BinaryOperation binary_op);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
-#include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -70,7 +66,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter)", "[parallel algorithm]")
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_reduce(policy, data);
   }
@@ -84,7 +80,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter)", "[parallel algorithm]")
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, device_resource);
@@ -109,7 +105,7 @@ void test_reduce_init(const Policy& policy, const thrust::device_vector<int>& da
     static_assert(cuda::std::is_same_v<decltype(res), int>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
 
-    constexpr int expected = size * (size + 1) / 2 + 42;
+    constexpr int expected = (size * (size + 1) / 2) + 42;
     CHECK(res == expected);
   }
 
@@ -119,7 +115,7 @@ void test_reduce_init(const Policy& policy, const thrust::device_vector<int>& da
     static_assert(cuda::std::is_same_v<decltype(res), unsigned long>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
 
-    constexpr int expected = size * (size + 1) / 2 + 42;
+    constexpr int expected = (size * (size + 1) / 2) + 42;
     CHECK(res == expected);
   }
 }
@@ -137,7 +133,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter, Tp)", "[parallel algorithm]")
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_reduce_init(policy, data);
   }
@@ -151,7 +147,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter, Tp)", "[parallel algorithm]")
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, device_resource);
@@ -185,7 +181,7 @@ void test_reduce_init_fn(const Policy& policy, const thrust::device_vector<int>&
     static_assert(cuda::std::is_same_v<decltype(res), int>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
 
-    constexpr int expected = size * (size + 1) / 2 + 42 + size * 2;
+    constexpr int expected = (size * (size + 1) / 2) + 42 + (size * 2);
     CHECK(res == expected);
   }
 
@@ -196,7 +192,7 @@ void test_reduce_init_fn(const Policy& policy, const thrust::device_vector<int>&
     static_assert(cuda::std::is_same_v<decltype(res), unsigned long>);
 #endif // !TEST_CUDA_COMPILER(NVCC, <, 12, 5)
 
-    constexpr int expected = size * (size + 1) / 2 + 42 + size * 2;
+    constexpr int expected = (size * (size + 1) / 2) + 42 + (size * 2);
     CHECK(res == expected);
   }
 }
@@ -214,7 +210,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter, Tp, Fn)", "[parallel algorithm]")
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_reduce_init_fn(policy, data);
   }
@@ -228,7 +224,7 @@ C2H_TEST("cuda::std::reduce(Iter, Iter, Tp, Fn)", "[parallel algorithm]")
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, device_resource);

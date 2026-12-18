@@ -8,10 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/underlying_type.h>
+#include <cuda/std/type_traits>
 
-#include <cuda/experimental/__nccl/abi_compatible.h>
+#include <cuda/experimental/mgmn/__nccl/abi_compatible.h>
 
 #include <c2h/catch2_test_helper.h>
 
@@ -20,7 +19,8 @@ namespace
 namespace abi_detail = ::cuda::experimental::__nccl::__abi_detail;
 
 // NOLINTBEGIN(bugprone-reserved-identifier)
-enum Foo_enum
+// Test an unscoped enum with a compiler-selected underlying type.
+enum Foo_enum // NOLINT(cppcoreguidelines-use-enum-class)
 {
 };
 

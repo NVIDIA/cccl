@@ -17,6 +17,7 @@
 #include <cuda/std/type_traits>
 
 #include "literal.h"
+#include "test_macros.h"
 
 template <class SV>
 TEST_FUNC constexpr void test_index_operator()

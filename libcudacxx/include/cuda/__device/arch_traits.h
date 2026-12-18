@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,9 +26,8 @@
 #include <cuda/__fwd/devices.h>
 #include <cuda/std/__exception/cuda_error.h>
 #include <cuda/std/__exception/exception_macros.h>
-#include <cuda/std/__type_traits/always_false.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -164,9 +163,9 @@ struct arch_traits_t
   __traits.max_block_dim_x                  = 1024;
   __traits.max_block_dim_y                  = 1024;
   __traits.max_block_dim_z                  = 64;
-  __traits.max_grid_dim_x                   = ::cuda::std::numeric_limits<::cuda::std::int32_t>::max();
-  __traits.max_grid_dim_y                   = 64 * 1024 - 1;
-  __traits.max_grid_dim_z                   = 64 * 1024 - 1;
+  __traits.max_grid_dim_x                   = (::cuda::std::numeric_limits<::cuda::std::int32_t>::max)();
+  __traits.max_grid_dim_y                   = (64 * 1024) - 1;
+  __traits.max_grid_dim_z                   = (64 * 1024) - 1;
   __traits.max_shared_memory_per_block      = 48 * 1024;
   __traits.total_constant_memory            = 64 * 1024;
   __traits.warp_size                        = 32;
@@ -202,6 +201,7 @@ struct arch_traits_t
 template <arch_id _Id>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits() noexcept;
 
+//! @cond
 template <>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_50>() noexcept
 {
@@ -395,7 +395,7 @@ template <>
 template <>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_100>() noexcept
 {
-  auto __traits                                 = ::cuda::__common_arch_traits(arch_id::sm_90);
+  auto __traits                                 = ::cuda::__common_arch_traits(arch_id::sm_100);
   __traits.max_shared_memory_per_multiprocessor = 228 * 1024;
   __traits.max_blocks_per_multiprocessor        = 32;
   __traits.max_threads_per_multiprocessor       = 2048;
@@ -429,6 +429,28 @@ template <>
 {
   auto __traits    = ::cuda::arch_traits<arch_id::sm_103>();
   __traits.arch_id = arch_id::sm_103a;
+  return __traits;
+};
+
+template <>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_107>() noexcept
+{
+  auto __traits                           = ::cuda::arch_traits<arch_id::sm_100>();
+  __traits.arch_id                        = arch_id::sm_107;
+  __traits.compute_capability_major       = 10;
+  __traits.compute_capability_minor       = 7;
+  __traits.compute_capability             = compute_capability{107};
+  __traits.max_blocks_per_multiprocessor  = 16;
+  __traits.max_threads_per_multiprocessor = 1024;
+  __traits.max_warps_per_multiprocessor   = 32;
+  return __traits;
+};
+
+template <>
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr arch_traits_t arch_traits<arch_id::sm_107a>() noexcept
+{
+  auto __traits    = ::cuda::arch_traits<arch_id::sm_107>();
+  __traits.arch_id = arch_id::sm_107a;
   return __traits;
 };
 
@@ -493,6 +515,8 @@ template <>
   __traits.arch_id = arch_id::sm_121a;
   return __traits;
 };
+
+//! @endcond
 
 //! @brief Gets the architecture traits for the given architecture id \c __id.
 //!

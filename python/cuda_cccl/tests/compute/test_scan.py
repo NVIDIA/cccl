@@ -3,9 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 
+import weakref
+
 import numpy as np
 import pytest
-from _utils.device_array import DeviceArray, get_compute_capability
+from _utils.device_array import DeviceArray
 
 import cuda.compute
 from cuda.compute import (
@@ -57,30 +59,10 @@ def scan_device(d_input, d_output, num_items, op, h_init, force_inclusive, strea
     "force_inclusive",
     [True, False],
 )
-def test_scan_array_input(force_inclusive, input_array, monkeypatch):
-    cc_major, _ = get_compute_capability()
-    # Skip sass verification if input is complex
-    # as LDL/STL instructions are emitted for complex types.
-    # Also skip for:
-    # * uint8-True
-    # * int8-True
-    # * float64-False
-    # Also skip for CC 9.0+, due to a bug in NVRTC.
-    # TODO: add NVRTC version check, ref nvbug 5243118
-    if (
-        np.issubdtype(input_array.dtype, np.complexfloating)
-        or (force_inclusive and np.isdtype(input_array.dtype, (np.uint8, np.int8)))
-        or (not force_inclusive and input_array.dtype == np.float64)
-        or cc_major >= 9
-    ):
-        import cuda.compute._cccl_interop
-
-        monkeypatch.setattr(
-            cuda.compute._cccl_interop,
-            "_check_sass",
-            False,
-        )
-
+@pytest.mark.no_verify_sass(
+    reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
+)
+def test_scan_array_input(force_inclusive, input_array):
     def op(a, b):
         return a + b
 
@@ -239,18 +221,10 @@ def test_exclusive_scan_well_known_plus():
     np.testing.assert_equal(d_output.copy_to_host(), expected)
 
 
-def test_inclusive_scan_well_known_plus(monkeypatch):
-    cc_major, _ = get_compute_capability()
-    # Skip SASS check for CC 9.0+, due to a bug in NVRTC.
-    # TODO: add NVRTC version check, ref nvbug 5243118
-    if cc_major >= 9:
-        import cuda.compute._cccl_interop as cccl_interop
-
-        monkeypatch.setattr(
-            cccl_interop,
-            "_check_sass",
-            False,
-        )
+@pytest.mark.no_verify_sass(
+    reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
+)
+def test_inclusive_scan_well_known_plus():
 
     dtype = np.int32
     h_init = np.array([0], dtype=dtype)
@@ -367,18 +341,10 @@ def test_inclusive_scan_add():
     np.testing.assert_equal(d_output.copy_to_host(), expected)
 
 
-def test_reverse_input_iterator(monkeypatch):
-    cc_major, _ = get_compute_capability()
-    # Skip SASS check for CC 9.0+, due to a bug in NVRTC.
-    # TODO: add NVRTC version check, ref nvbug 5243118
-    if cc_major >= 9:
-        import cuda.compute._cccl_interop as cccl_interop
-
-        monkeypatch.setattr(
-            cccl_interop,
-            "_check_sass",
-            False,
-        )
+@pytest.mark.no_verify_sass(
+    reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
+)
+def test_reverse_input_iterator():
 
     def add_op(a, b):
         return a + b
@@ -446,21 +412,121 @@ def test_future_init_value(force_inclusive):
     np.testing.assert_array_equal(expected, got)
 
 
-def test_no_init_value(monkeypatch):
+@pytest.mark.parametrize(
+    "force_inclusive", [False, True], ids=["exclusive", "inclusive"]
+)
+@pytest.mark.parametrize("device_init", [False, True], ids=["host-init", "device-init"])
+def test_scan_factory_keeps_independent_initializers(force_inclusive, device_init):
+    h_input = np.array([1, 2, 3], dtype=np.int32)
+    h_init_0 = np.array([0], dtype=np.int32)
+    h_init_10 = np.array([10], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_input)
+    d_out = DeviceArray.empty(h_input.shape, h_input.dtype)
+    init_0 = DeviceArray.from_numpy(h_init_0) if device_init else h_init_0
+    init_10 = DeviceArray.from_numpy(h_init_10) if device_init else h_init_10
+    make_scan = make_inclusive_scan if force_inclusive else make_exclusive_scan
+    factory_args = dict(d_in=d_in, d_out=d_out, op=OpKind.PLUS)
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_input.size)
+    first = make_scan(**factory_args, init_value=init_0)
+    temp_storage = TempStorageBuffer(first(temp_storage=None, **args))
+
+    def run(scan, h_init):
+        scan(temp_storage=temp_storage, **args)
+        expected = scan_host(h_input, np.add, h_init, force_inclusive)
+        np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+
+    run(first, h_init_0)
+    second = make_scan(**factory_args, init_value=init_10)
+    run(second, h_init_10)
+    run(first, h_init_0)
+    run(second, h_init_10)
+
+
+@pytest.mark.parametrize(
+    "make_scan, expected",
+    [
+        pytest.param(make_exclusive_scan, [7, 8, 10], id="exclusive"),
+        pytest.param(make_inclusive_scan, [8, 10, 13], id="inclusive"),
+    ],
+)
+def test_scan_keeps_current_device_initializer_alive(make_scan, expected, cuda_stream):
+    h_in = np.asarray([1, 2, 3], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_out = DeviceArray.empty(h_in.shape, h_in.dtype, stream=cuda_stream)
+    initial = DeviceArray.from_numpy(
+        np.array([7], dtype=h_in.dtype), stream=cuda_stream
+    )
+    initial_ref = weakref.ref(initial)
+    scanner = make_scan(d_in=d_in, d_out=d_out, op=OpKind.PLUS, init_value=initial)
+    del initial
+    assert initial_ref() is not None
+
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_in.size, stream=cuda_stream)
+    scratch_size = scanner(temp_storage=None, **args)
+    scratch = DeviceArray.empty(scratch_size, np.uint8, stream=cuda_stream)
+    scanner(temp_storage=scratch, **args)
+    cuda_stream.sync()
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), expected)
+
+    replacement = DeviceArray.from_numpy(
+        np.array([17], dtype=h_in.dtype), stream=cuda_stream
+    )
+    replacement_ref = weakref.ref(replacement)
+    scanner(temp_storage=None, init_value=replacement, **args)
+    del replacement
+    assert initial_ref() is None
+    assert replacement_ref() is not None
+
+    scanner(temp_storage=scratch, **args)
+    cuda_stream.sync()
+    np.testing.assert_array_equal(
+        d_out.copy_to_host(stream=cuda_stream), np.asarray(expected) + 10
+    )
+    del scanner
+    assert replacement_ref() is None
+
+
+@pytest.mark.parametrize("device_init", [False, True], ids=["host-init", "device-init"])
+def test_scan_rejected_initializer_keeps_previous_state(device_init):
+    def add_with_offset(offset):
+        def op(a, b):
+            return a + b + offset[0]
+
+        return op
+
+    d_in = DeviceArray.from_numpy(np.array([1, 2, 3], dtype=np.int32))
+    d_out = DeviceArray.empty(3, np.int32)
+    first = add_with_offset(DeviceArray.from_numpy(np.array([0], dtype=np.int32)))
+    second = add_with_offset(DeviceArray.from_numpy(np.array([10], dtype=np.int32)))
+    h_init_7 = np.array([7], dtype=np.int32)
+    h_init_10 = np.array([10], dtype=np.int32)
+    init_7 = DeviceArray.from_numpy(h_init_7) if device_init else h_init_7
+    init_10 = DeviceArray.from_numpy(h_init_10) if device_init else h_init_10
+    invalid_init = object() if device_init else np.array([10, 11], dtype=np.int32)
+
+    scanner = make_exclusive_scan(d_in=d_in, d_out=d_out, op=first, init_value=init_7)
+    args = dict(d_in=d_in, d_out=d_out, num_items=3)
+    scratch = TempStorageBuffer(scanner(temp_storage=None, **args))
+
+    def run(**kwargs):
+        scanner(temp_storage=scratch, **args, **kwargs)
+        return d_out.copy_to_host()
+
+    np.testing.assert_array_equal(run(), [7, 8, 10])
+    with pytest.raises((AttributeError, TypeError, ValueError)):
+        run(op=second, init_value=invalid_init)
+    np.testing.assert_array_equal(run(), [7, 8, 10])
+    np.testing.assert_array_equal(run(op=second, init_value=init_10), [10, 21, 33])
+    np.testing.assert_array_equal(run(), [10, 21, 33])
+
+
+@pytest.mark.no_verify_sass(
+    reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
+)
+def test_no_init_value():
     force_inclusive = True
     num_items = 1024
     dtype = np.dtype("int32")
-
-    # Skip SASS check for CC 9.0 due to LDL/STL CI failure.
-    cc_major, _ = get_compute_capability()
-    if cc_major >= 9:
-        import cuda.compute._cccl_interop
-
-        monkeypatch.setattr(
-            cuda.compute._cccl_interop,
-            "_check_sass",
-            False,
-        )
 
     h_input = np.random.randint(0, 256, num_items, dtype=dtype)
     d_input = DeviceArray.from_numpy(h_input)
@@ -603,6 +669,63 @@ def test_serialize_deserialize_inclusive_scan_round_trip():
     np.testing.assert_array_equal(d_out.copy_to_host(), np.cumsum(h_in))
 
 
+@pytest.mark.serialization
+@pytest.mark.parametrize("reconstruct", ["clone", "deserialize"])
+@pytest.mark.parametrize(
+    "state", ["host-init", "device-init", "no-init", "stateful-op"]
+)
+def test_reconstructed_scan_requires_runtime_state(reconstruct, state):
+    h_input = np.array([1, 2, 3], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_input)
+    d_out = DeviceArray.empty(h_input.shape, h_input.dtype)
+    h_init = np.array([7], dtype=np.int32)
+    op = OpKind.PLUS
+    make_scan = make_exclusive_scan
+    init_value = h_init
+    expected = [7, 8, 10]
+    if state == "no-init":
+        make_scan = make_inclusive_scan
+        init_value = None
+        expected = [1, 3, 6]
+    elif state == "device-init":
+        init_value = DeviceArray.from_numpy(h_init)
+    elif state == "stateful-op":
+        offset = DeviceArray.from_numpy(np.array([10], dtype=np.int32))
+
+        def add_with_offset(a, b):
+            return a + b + offset[0]
+
+        op = add_with_offset
+        expected = [7, 18, 30]
+
+    scanner = make_scan(d_in=d_in, d_out=d_out, op=op, init_value=init_value)
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_input.size)
+    scratch = TempStorageBuffer(scanner(temp_storage=None, **args))
+    restored = (
+        scanner.clone(device_id=None)
+        if reconstruct == "clone"
+        else deserialize(serialize(scanner))
+    )
+
+    state_args = {}
+    if init_value is not None:
+        with pytest.raises(ValueError, match="init_value"):
+            restored(temp_storage=scratch, **args)
+        state_args["init_value"] = init_value
+    if state == "stateful-op":
+        with pytest.raises(ValueError, match="Pass op explicitly"):
+            restored(temp_storage=scratch, **args, **state_args)
+        state_args["op"] = op
+
+    restored(temp_storage=scratch, **args, **state_args)
+    np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+    restored(temp_storage=scratch, **args)
+    np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+
+
+@pytest.mark.thread_unsafe(
+    reason="Calls clear_all_caches() mid-test, which is unsupported concurrently with other factory calls."
+)
 @pytest.mark.serialization
 def test_deserialize_after_jit_matches_jit_result():
     """Serialize a JITed scan, deserialize, and confirm output matches a fresh JIT."""

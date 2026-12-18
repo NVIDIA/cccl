@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,22 +22,21 @@
 #endif // no system header
 
 #include <cuda/std/__cccl/assert.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/constructible.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/construct_at.h>
-#include <cuda/std/__new/device_new.h>
 #include <cuda/std/__new/launder.h>
 #include <cuda/std/__type_traits/copy_cvref.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/remove_reference.h>
 #include <cuda/std/__type_traits/type_list.h>
-#include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/exchange.h>
 #include <cuda/std/__utility/integer_sequence.h>
 #include <cuda/std/__utility/monostate.h>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
-#include <cuda/experimental/__execution/meta.cuh>
 #include <cuda/experimental/__execution/type_traits.cuh>
 #include <cuda/experimental/__execution/utility.cuh>
 
@@ -137,7 +136,7 @@ class __variant
 {
 public:
   template <size_t _Ny>
-  using __at _CCCL_NODEBUG_ALIAS = ::cuda::std::__type_index_c<_Ny, _Ts...>;
+  using __at _CCCL_NODEBUG = ::cuda::std::__type_index_c<_Ny, _Ts...>;
 
   _CCCL_HOST_DEVICE_API __variant() noexcept {}
 
@@ -206,8 +205,8 @@ public:
   _CCCL_HOST_DEVICE_API auto __emplace_from(_Fn&& __fn, _As&&... __as) //
     noexcept(__nothrow_callable<_Fn, _As...>) -> __call_result_t<_Fn, _As...>&
   {
-    using __result_t _CCCL_NODEBUG_ALIAS = __call_result_t<_Fn, _As...>;
-    constexpr size_t __new_index         = __index_of<__result_t, _Ts...>();
+    using __result_t _CCCL_NODEBUG = __call_result_t<_Fn, _As...>;
+    constexpr size_t __new_index   = __index_of<__result_t, _Ts...>();
     static_assert(__new_index != __npos, "_Type not in variant");
 
     __reset();
@@ -264,13 +263,13 @@ private:
 };
 
 template <class... _Ts>
-using __nullable_variant _CCCL_NODEBUG_ALIAS = __variant<__monostate, _Ts...>;
+using __nullable_variant _CCCL_NODEBUG = __variant<__monostate, _Ts...>;
 
 template <class... _Ts>
-using __decayed_variant _CCCL_NODEBUG_ALIAS = __variant<decay_t<_Ts>...>;
+using __decayed_variant _CCCL_NODEBUG = __variant<decay_t<_Ts>...>;
 
 template <class... _Ts>
-using __nullable_decayed_variant _CCCL_NODEBUG_ALIAS = __variant<__monostate, decay_t<_Ts>...>;
+using __nullable_decayed_variant _CCCL_NODEBUG = __variant<__monostate, decay_t<_Ts>...>;
 } // namespace cuda::experimental::execution
 
 #include <cuda/experimental/__execution/epilogue.cuh>

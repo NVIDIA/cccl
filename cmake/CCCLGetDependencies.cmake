@@ -1,17 +1,16 @@
 set(_cccl_cpm_file "${CMAKE_CURRENT_LIST_DIR}/CPM.cmake")
 set(_cccl_find_module_dir "${CMAKE_CURRENT_LIST_DIR}/find_modules")
 
-macro(cccl_get_boost)
+macro(cccl_get_boost_math)
   include("${_cccl_cpm_file}")
+  # Boost.Math is standalone; the boostorg/boost superproject is 176 clones.
   CPMAddPackage(
-    NAME Boost
-    GITHUB_REPOSITORY boostorg/boost
+    NAME boost_math
+    GITHUB_REPOSITORY boostorg/math
     GIT_TAG "boost-1.83.0"
     EXCLUDE_FROM_ALL TRUE
     SYSTEM TRUE
     GIT_SHALLOW TRUE
-    # Boost requests compatibility with obsolete CMake versions. Disable warning:
-    OPTIONS "CMAKE_POLICY_VERSION_MINIMUM 3.5"
   )
 endmacro()
 
@@ -25,6 +24,10 @@ endmacro()
 macro(cccl_get_catch2)
   include("${_cccl_cpm_file}")
   CPMAddPackage("gh:catchorg/Catch2@3.12.0")
+  if (Catch2_ADDED AND TARGET cccl.compiler_interface.libcxx)
+    # Catch2 is compiled as part of the build, so it and its users need the same standard library.
+    target_link_libraries(Catch2 PUBLIC cccl.compiler_interface.libcxx)
+  endif()
 endmacro()
 
 macro(cccl_get_cccl)
@@ -78,7 +81,7 @@ endmacro()
 
 set(
   CCCL_NVBENCH_SHA
-  "56d552687e6a462a812d6f046f5a85a07f13c9f3"
+  "2514944a603a71f37cde6aeee7384fda94959542"
   CACHE STRING
   "SHA/tag to use for CCCL's NVBench."
 )
@@ -86,6 +89,13 @@ mark_as_advanced(CCCL_NVBENCH_SHA)
 macro(cccl_get_nvbench)
   include("${_cccl_cpm_file}")
   CPMAddPackage("gh:NVIDIA/nvbench#${CCCL_NVBENCH_SHA}")
+  if (nvbench_ADDED AND TARGET cccl.compiler_interface.libcxx)
+    # NVBench and the fmt that it builds are compiled as part of the build, see cccl_get_catch2().
+    target_link_libraries(nvbench PUBLIC cccl.compiler_interface.libcxx)
+    if (TARGET fmt)
+      target_link_libraries(fmt PUBLIC cccl.compiler_interface.libcxx)
+    endif()
+  endif()
 endmacro()
 
 # CCCL-specific NVBench utilities

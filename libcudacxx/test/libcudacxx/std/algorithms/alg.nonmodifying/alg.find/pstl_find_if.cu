@@ -11,15 +11,17 @@
 // template<class ExecutionPolicy, class ForwardIterator, class UnaryPredicate>
 // void find_if(ExecutionPolicy&& exec ForwardIterator first, ForwardIterator last, UnaryPredicate pred);
 
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstddef>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr size_t size = 1000;
 
@@ -36,7 +38,7 @@ void test_find_if(const Policy& policy)
 
   { // same type
     const auto res = cuda::std::find_if(
-      policy, cuda::counting_iterator{int{0}}, cuda::counting_iterator{int{size}}, cuda::equal_to_value{expected});
+      policy, cuda::counting_iterator{0}, cuda::counting_iterator{int{size}}, cuda::equal_to_value{expected});
     CHECK(res == cuda::counting_iterator{expected});
   }
 
@@ -57,7 +59,7 @@ C2H_TEST("cuda::std::find_if", "[parallel algorithm]")
 
   SECTION("with provided stream")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     const auto policy = cuda::execution::gpu.with(cuda::get_stream, stream);
     test_find_if(policy);
   }
@@ -71,7 +73,7 @@ C2H_TEST("cuda::std::find_if", "[parallel algorithm]")
 
   SECTION("with provided stream and memory_resource")
   {
-    cuda::stream stream{cuda::device_ref{0}};
+    const cuda::stream stream{cuda::device_ref{0}};
     cuda::device_memory_pool_ref device_resource = cuda::device_default_memory_pool(stream.device());
     const auto policy =
       cuda::execution::gpu.with(cuda::get_stream, stream).with(cuda::mr::get_memory_resource, device_resource);

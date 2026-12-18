@@ -17,8 +17,6 @@
 
 #include <cuda/std/span>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::ranges::enable_borrowed_range<cuda::std::span<int, 0>>);

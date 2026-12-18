@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include <cub/grid/grid_even_share.cuh>
-#include <cub/grid/grid_mapping.cuh>
 
-#include <cuda/std/__algorithm/min.h>
+#include <cuda/std/algorithm>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <climits>
+#include <cstdint>
+
 #include "cub_test_macros.h"
-#include <c2h/generators.h>
+#include <c2h/catch2_test_helper.h>
 
 using offset_types = c2h::type_list<std::int32_t, std::int64_t, std::uint32_t, std::uint64_t>;
 
@@ -67,7 +70,7 @@ CUB_TEST("GridEvenShare works with num_items > 0", "[grid][even_share]", CUB_SMA
 
   grid_share.DispatchInit(num_items, max_grid_size, tile_items);
 
-  int expected_grid_size = cuda::std::min(
+  const int expected_grid_size = cuda::std::min(
     max_grid_size,
     static_cast<int>(
       cuda::std::min(static_cast<offset_t>(INT_MAX), static_cast<offset_t>(cuda::ceil_div(num_items, tile_items)))));

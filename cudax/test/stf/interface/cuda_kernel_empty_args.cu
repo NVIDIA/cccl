@@ -17,6 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 __global__ void dummy() {}
@@ -35,12 +38,13 @@ int main()
 {
   context ctx    = graph_ctx();
   const size_t N = 16;
-  double X[N], Y[N];
+  double X[N];
+  double Y[N];
 
   for (size_t i = 0; i < N; i++)
   {
-    X[i] = X0(i);
-    Y[i] = Y0(i);
+    X[i] = X0(static_cast<int>(i));
+    Y[i] = Y0(static_cast<int>(i));
   }
 
   auto lX = ctx.logical_data(X);

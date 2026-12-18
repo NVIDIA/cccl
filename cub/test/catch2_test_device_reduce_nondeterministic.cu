@@ -3,23 +3,37 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
+#include <cub/device/device_reduce.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_reduce.cuh>
-#include <cub/util_type.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/functional.h>
+#include <thrust/memory.h>
 #include <thrust/random.h>
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/execution.tune.h>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
 
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <numeric>
 
-#include "catch2_test_device_reduce.cuh"
 #include "cub_test_macros.h"
-#include <c2h/generators.h>
+#include <c2h/catch2_test_helper.h>
 
 using float_type_list =
   c2h::type_list<float
@@ -53,7 +67,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu",
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 20}));
   c2h::device_vector<type> d_input(num_items, thrust::no_init);
 
-  type amplitude = static_cast<type>(1);
+  const type amplitude = static_cast<type>(1);
   c2h::gen(C2H_SEED(2), d_input, -amplitude / (num_items + 1), 2 * amplitude / (num_items + 1));
 
   c2h::device_vector<type> d_output(1);
@@ -63,8 +77,8 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu",
     cudaSuccess
     == cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env));
 
-  c2h::host_vector<type> h_input  = d_input;
-  c2h::host_vector<type> h_actual = d_output;
+  c2h::host_vector<type> h_input        = d_input;
+  const c2h::host_vector<type> h_actual = d_output;
 
   c2h::host_vector<type> h_expected(1);
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
@@ -75,7 +89,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu",
     const type ab = cuda::std::fabs(b);
     return cuda::std::plus<type>{}(aa, ab);
   };
-  type sum_abs = std::accumulate(h_input.begin(), h_input.end(), type{}, plus_abs);
+  const type sum_abs = std::accumulate(h_input.begin(), h_input.end(), type{}, plus_abs);
 
   // relative round-off error of recursive summation is proportional to n * type::epsilon,
   // see https://epubs.siam.org/doi/epdf/10.1137/19M1257780
@@ -176,15 +190,15 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
 
     c2h::host_vector<type> h_expected(1);
     // TODO: Use std::reduce once we drop support for GCC 7 and 8
-    h_expected[0]                   = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-    c2h::host_vector<type> h_output = d_output;
+    h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
+    const c2h::host_vector<type> h_output = d_output;
 
     REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
   }
 
   SECTION("constant iterator")
   {
-    cuda::constant_iterator<type> input(1.0f);
+    const cuda::constant_iterator<type> input(1.0f);
     c2h::device_vector<type> d_output(1);
 
     REQUIRE(cudaSuccess
@@ -311,7 +325,8 @@ CUB_TEST("Nondeterministic Device reduce works with various types on gpu with di
   const auto env      = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
 
-  type min_value{}, max_value{};
+  type min_value{};
+  type max_value{};
 
   if constexpr (cuda::std::is_unsigned_v<type>)
   {
@@ -339,7 +354,7 @@ CUB_TEST("Nondeterministic Device reduce works with various types on gpu with di
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>{});
 
-  c2h::host_vector<type> h_output = d_output;
+  const c2h::host_vector<type> h_output = d_output;
   if constexpr (cuda::std::is_integral_v<type>)
   {
     REQUIRE(h_expected == h_output);

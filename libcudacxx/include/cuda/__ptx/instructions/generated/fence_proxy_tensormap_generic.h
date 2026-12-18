@@ -1,5 +1,8 @@
 // This file was automatically generated. Do not edit.
 
+// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+
 #ifndef _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
 #define _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_
 
@@ -8,19 +11,16 @@
 // .sem       = { .release }
 // .scope     = { .cta, .cluster, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence_proxy_tensormap_generic(
+__device__ void fence_proxy_tensormap_generic(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope);
 */
 #if __cccl_ptx_isa >= 830
-extern "C" _CCCL_DEVICE void __cuda_ptx_fence_proxy_tensormap_generic_is_not_supported_before_SM_90__();
 template <::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void
-fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
+_CCCL_DEVICE_API void fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_Scope> __scope)
 {
   // __sem == sem_release (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys);
-#  if _CCCL_CUDA_COMPILER(NVHPC) || __CUDA_ARCH__ >= 900
+  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
   if constexpr (__scope == scope_cta)
   {
     asm volatile("fence.proxy.tensormap::generic.release.cta; // 7." : : : "memory");
@@ -37,10 +37,6 @@ fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_
   {
     asm volatile("fence.proxy.tensormap::generic.release.sys; // 7." : : : "memory");
   }
-#  else
-  // Unsupported architectures will have a linker error with a semi-decent error message
-  __cuda_ptx_fence_proxy_tensormap_generic_is_not_supported_before_SM_90__();
-#  endif
 }
 #endif // __cccl_ptx_isa >= 830
 
@@ -48,22 +44,23 @@ fence_proxy_tensormap_generic(::cuda::ptx::sem_release_t, ::cuda::ptx::scope_t<_
 // fence.proxy.tensormap::generic.sem.scope [addr], size; // 8. PTX ISA 83, SM_90
 // .sem       = { .acquire }
 // .scope     = { .cta, .cluster, .gpu, .sys }
-template <int N32, cuda::ptx::dot_scope Scope>
-__device__ static inline void fence_proxy_tensormap_generic(
+template <int N32 = 128, cuda::ptx::dot_scope Scope>
+__device__ void fence_proxy_tensormap_generic(
   cuda::ptx::sem_acquire_t,
   cuda::ptx::scope_t<Scope> scope,
   const void* addr,
-  cuda::ptx::n32_t<N32> size);
+  cuda::ptx::n32_t<N32> size = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 830
-extern "C" _CCCL_DEVICE void __cuda_ptx_fence_proxy_tensormap_generic_is_not_supported_before_SM_90__();
-template <int _N32, ::cuda::ptx::dot_scope _Scope>
-_CCCL_DEVICE static inline void fence_proxy_tensormap_generic(
-  ::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Scope> __scope, const void* __addr, ::cuda::ptx::n32_t<_N32> __size)
+template <int _N32 = 128, ::cuda::ptx::dot_scope _Scope>
+_CCCL_DEVICE_API void fence_proxy_tensormap_generic(
+  ::cuda::ptx::sem_acquire_t,
+  ::cuda::ptx::scope_t<_Scope> __scope,
+  const void* __addr,
+  ::cuda::ptx::n32_t<_N32> __size = ::cuda::ptx::n32_t<_N32>{})
 {
   // __sem == sem_acquire (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys);
-#  if _CCCL_CUDA_COMPILER(NVHPC) || __CUDA_ARCH__ >= 900
+  static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");
   if constexpr (__scope == scope_cta)
   {
     asm volatile("fence.proxy.tensormap::generic.acquire.cta [%0], %1; // 8."
@@ -92,11 +89,9 @@ _CCCL_DEVICE static inline void fence_proxy_tensormap_generic(
                  : "l"(__addr), "n"(__size.value)
                  : "memory");
   }
-#  else
-  // Unsupported architectures will have a linker error with a semi-decent error message
-  __cuda_ptx_fence_proxy_tensormap_generic_is_not_supported_before_SM_90__();
-#  endif
 }
 #endif // __cccl_ptx_isa >= 830
+
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_PROXY_TENSORMAP_GENERIC_H_

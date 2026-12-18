@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,10 +21,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__host_stdlib/functional_less.h>
 #include <cuda/std/cstdint>
-#if _CCCL_HOST_COMPILATION()
-#  include <functional>
-#endif // _CCCL_HOST_COMPILATION()
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -48,8 +46,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 template <typename _Tp>
 [[nodiscard]] _CCCL_API bool __ptr_in_range_host(_Tp* __ptr, _Tp* __start, _Tp* __end) noexcept
 {
-  _CCCL_ASSERT(::std::greater_equal<>{}(__end, __start), "__ptr_in_range_host: __end must be greater than __start");
-  return ::std::greater_equal<>{}(__ptr, __start) && ::std::less<>{}(__ptr, __end);
+  _CCCL_ASSERT(!::std::less<>{}(__end, __start), "__ptr_in_range_host: __end must be greater than __start");
+  return !::std::less<>{}(__ptr, __start) && ::std::less<>{}(__ptr, __end);
 }
 
 #endif // _CCCL_HOST_COMPILATION()
@@ -77,7 +75,7 @@ template <typename _Tp>
     _CCCL_ASSERT(__end >= __start, "ptr_in_range: __end must be greater than __start");
     return __ptr >= __start && __ptr < __end; // UB is not possible in a constant expression
   }
-  else
+  else // NOLINT(readability-else-after-return)
   {
     NV_IF_ELSE_TARGET(NV_IS_HOST,
                       (return ::cuda::__ptr_in_range_host(__ptr, __start, __end);),

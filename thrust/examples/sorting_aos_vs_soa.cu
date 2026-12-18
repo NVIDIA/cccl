@@ -5,6 +5,7 @@
 
 #include <cuda/std/cassert>
 
+#include <cstddef>
 #include <iostream>
 
 #include "include/timer.h"
@@ -61,7 +62,7 @@ void initialize_keys(thrust::device_vector<MyStruct>& structures)
 
 int main()
 {
-  size_t N = 2 * 1024 * 1024;
+  const size_t N = 2 * 1024 * 1024;
 
   // Sort Key-Value pairs using Array of Structures (AoS) storage
   {

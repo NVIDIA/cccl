@@ -16,7 +16,6 @@
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
 
 #include "test_macros.h"
 

@@ -50,9 +50,12 @@ API conventions
   ``h_`` denotes *host* memory (NumPy arrays). Some scalar values must be passed as
   host arrays.
 
-* **Output semantics** — Algorithms write results into a user-provided array or iterator
-  rather than returning them. This keeps memory ownership explicit and lifetimes under
-  your control.
+* **Output arrays** — Supply an array or iterator for the output. The algorithm writes
+  the result to that array or iterator.
+
+* **Device array lifetime** — Keep each device array alive until all GPU work that uses
+  it completes. This rule also applies to device initializers and to arrays that
+  operators or iterators use.
 
 * **Operators** — Many algorithms accept an ``op`` parameter. This can be a built-in
   :class:`OpKind <cuda.compute.op.OpKind>` value or a
@@ -88,32 +91,48 @@ returns a reusable reduction object that lets you manage memory explicitly.
    # create a reducer object:
    reducer = cuda.compute.make_reduce_into(d_in=d_in, d_out=d_out, op=op, h_init=h_init)
    # get the temporary storage size by passing None for the temp_storage argument:
-   temp_storage_bytes = reducer(temp_storage=None, d_in=d_in, d_out=d_out, num_items=num_items, op=op, h_init=h_init)
+   temp_storage_bytes = reducer(
+       temp_storage=None, d_in=d_in, d_out=d_out, num_items=num_items
+   )
    # allocate the temporary storage as any array-like object
    # (e.g., CuPy array, Torch tensor):
    temp_storage = cp.empty(temp_storage_bytes, dtype=np.uint8)
    # perform the reduction:
-   reducer(temp_storage=temp_storage, d_in=d_in, d_out=d_out, num_items=num_items, op=op, h_init=h_init)
+   reducer(temp_storage=temp_storage, d_in=d_in, d_out=d_out, num_items=num_items)
 
-The object-based API splits the algorithm invocation into three phases,
+Use the same array data types and iterator kinds in all three steps.
+For example, if you create a reduction object with ``int32`` input, use ``int32``
+input in each call. The array size can change.
 
-1. Constructing an algorithm object
-2. Determining the amount of temporary memory needed by the computation
-3. Performing the computation
+.. _cuda.compute.reuse_arguments:
 
-It is important that the type of arguments passed during construction (step 1) match
-those passed during invocation (step 2 and 3). Otherwise you may see unexpected errors
-or silent bugs.
+Reuse operators and initializers
+++++++++++++++++++++++++++++++++
 
-- Data types of arrays/iterators must match. If you pass an array of `int32` data type
-  as the `d_in=` argument during construction of a reducer object, you must pass
-  an array of dtype `int32` when invoking it. The array can be of a different size.
+When you call an algorithm object, you can omit arguments such as ``op``,
+``comp``, ``h_init``, and ``init_value`` where the algorithm supports reuse.
 
-- Bytecode instructions of functions must match. If you pass a function/lambda for
-  the operator during construction, you must pass a function with the same bytecode
-  instructions during invocation. This means you _can_ pass a different function
-  referencing different global/closures, but the operations within the functions
-  must be the same.
+* If you omit an argument, the object uses the value passed to ``make_*`` or
+  the last value you supplied in a call to the object.
+* If you pass an argument, the object uses that value for this call and for
+  later calls that omit it. You can supply a value when you get the temporary
+  storage size or run the algorithm.
+
+Each ``make_*`` call for these algorithms gives you a separate object.
+When you set an argument on one object, the arguments of other objects stay the same.
+
+Use the same operator code and state layout when you supply an operator again.
+For example, you can use a different captured array with the same data type
+and number of dimensions. Create a new algorithm object to change the operator
+code or state layout.
+
+Use the same data type when you supply an initializer again. Create a new
+algorithm object to switch between a host initializer, a device initializer,
+and no initializer.
+
+If a captured array changes address or shape, pass ``op`` or ``comp`` again.
+If a device initializer changes address, pass ``init_value`` again.
+Keep the old arrays alive until the GPU finishes all work that uses them.
 
 
 .. _cuda.compute.user_defined_operators:
@@ -134,17 +153,28 @@ Features and Restrictions
 +++++++++++++++++++++++++
 
 User-defined operations are just-in-time (JIT) compiled into device code using
-`Numba CUDA <https://nvidia.github.io/numba-cuda/>`_, so they inherit many
-of the same features and restrictions as Numba CUDA functions:
+`numba-cuda-mlir <https://nvidia.github.io/numba-cuda-mlir/>`_, which follows
+Numba CUDA's programming model, so they inherit many of the same features and
+restrictions:
 
-* `Python features <https://nvidia.github.io/numba-cuda/user/cudapysupported.html>`_
-  and `atomic operations <https://nvidia.github.io/numba-cuda/user/intrinsics.html>`_
-  supported by Numba CUDA are also supported within user-defined operators.
-* Nested functions must be decorated with ``@numba.cuda.jit``.
+* `Python features <https://nvidia.github.io/numba-cuda-mlir/latest/user/cudapysupported.html>`_
+  and `atomic operations <https://nvidia.github.io/numba-cuda-mlir/latest/user/intrinsics.html>`_
+  supported by numba-cuda-mlir are also supported within user-defined operators.
+* Nested functions must be decorated with ``@numba_cuda_mlir.cuda.jit``.
 * Variables captured in closures or globals follow
-  `Numba CUDA semantics <https://nvidia.github.io/numba-cuda/user/globals.html>`_:
+  `numba-cuda-mlir semantics <https://nvidia.github.io/numba-cuda-mlir/latest/user/globals.html>`_:
   scalars and host arrays are captured by value (as constants),
   while device arrays are captured by reference.
+* Indexing a :func:`gpu_struct <cuda.compute.gpu_struct>` with a value only
+  known at run time, such as a loop variable, gives a result of the type the
+  fields unify to, rather than the indexed field's own type. Indexing with a
+  constant, or accessing a field by name, gives the field's declared type.
+* A multi-dimensional device array captured as operator state must be
+  C-contiguous; a Fortran-ordered one is rejected with an error.
+* Storing a float into a captured array, or a ``cuda.local.array``, of boolean
+  type truncates the value instead of asking whether it is non-zero, so ``1.25``
+  is stored as false. Compare against zero yourself, or keep the types the same.
+  A value *returned* from an operator converts correctly.
 
 
 .. _cuda.compute.iterators:
@@ -278,8 +308,8 @@ Each algorithm computes a cache key from:
 * **Algorithm-specific parameters** — such as initial value dtype or determinism mode
 
 Note that array *contents* or *pointers* are not part of the cache key—only
-the array's dtype. This means you can reuse a cached algorithm across different
-arrays of the same type.
+the array's dtype. Calls with different arrays of the same type can use the same
+compiled build.
 
 .. _cuda.compute.multi_gpu:
 
@@ -300,24 +330,7 @@ does not select the device itself.
 Free-threaded Python
 ++++++++++++++++++++
 
-.. important::
-
-   Free-threaded Python support is currently validated with the
-   ``minimal-cu12`` and ``minimal-cu13`` extras, which do not install Numba or
-   Numba CUDA:
-
-   .. code-block:: bash
-
-      pip install cuda-cccl[minimal-cu13]  # or minimal-cu12
-
-   The full ``cu12`` and ``cu13`` extras and Python-callable operators that
-   require Numba CUDA are not currently
-   supported in free-threaded Python. Use built-in
-   :class:`OpKind <cuda.compute.op.OpKind>` operations or externally compiled
-   :class:`RawOp <cuda.compute.op.RawOp>` operations with the minimal
-   installation.
-
-Independent calls from multiple Python threads reuse compiled build results
+``cuda.compute`` supports free-threaded Python. Independent calls from multiple Python threads reuse compiled build results
 within the same process on any interpreter build. A free-threaded interpreter
 additionally runs those calls in parallel instead of interleaving them under
 the GIL.
@@ -363,12 +376,8 @@ the same cache key, even if defined at different source locations.
 Closure contents are recursively hashed:
 
 * **Scalars and host arrays** — hashed by value
-* **Device arrays** — hashed by pointer, shape, and dtype (not contents)
+* **Device arrays** — hashed by dtype and number of dimensions (not pointer, shape, or contents)
 * **Nested functions** — hashed by their own bytecode and closures
-
-Because device arrays captured in closures are hashed by pointer, changing the
-array's contents does not invalidate the cache—only reassigning the variable to
-a different array does.
 
 Memory considerations
 +++++++++++++++++++++
@@ -406,7 +415,8 @@ Use :func:`serialize <cuda.compute.algorithms.serialize>` on any object returned
 ``make_*`` factory to obtain a ``bytes`` blob, and
 :func:`deserialize <cuda.compute.algorithms.deserialize>` to reconstruct it. The blob stores
 the *compiled* build result, so :func:`deserialize <cuda.compute.algorithms.deserialize>`
-performs no JIT compilation—it neither invokes Numba nor recompiles device code.
+performs no JIT compilation—it neither invokes the JIT backend nor recompiles
+device code.
 In practice you would write the blob to a file and load it in a later run or on
 another machine.
 
@@ -415,24 +425,33 @@ another machine.
    :start-after: # example-begin
    :caption: Serializing a built algorithm and reconstructing it without recompiling.
 
-The same argument-matching rules described above for the object-based API apply
-to a deserialized algorithm: the dtypes, iterator kinds, and operator you pass
-when invoking it must match those used when it was originally built.
+Use the original array data types, iterator kinds, and operator code when you
+call a deserialized object.
+
+Pass ``device_id`` to ``deserialize`` to select a CUDA device for the object.
+
+.. code-block:: python
+
+   bound_executor = cuda.compute.deserialize(blob, device_id=0)
+   unbound_executor = bound_executor.clone(device_id=None)
+
+Use ``clone()`` to create a separate algorithm object that uses the same compiled
+code. Pass ``device_id`` by name to select the device for the copy. Set the selected
+device as the current CUDA device before each call. With ``device_id=None``,
+the object uses the current CUDA device at the time of each call.
+For ``deserialize()``, the default is ``device_id=None``.
+
+On the first call to a clone or a deserialized object, supply the initializer
+if the algorithm uses one. Supply ``op`` or ``comp`` if the operator has runtime
+state, such as a captured device array. The object raises ``ValueError`` if you
+omit an argument that needs its state set. After you set the state, you can
+:ref:`reuse it on later calls <cuda.compute.reuse_arguments>`.
 
 Blobs are versioned and self-describing, but they are not a long-term storage
 format: compatibility across ``cuda-cccl`` versions is not guaranteed, and
 loading a blob produced by a different version may be rejected with a clear
 error. Persist the inputs needed to rebuild (or re-serialize) rather than
 relying on old blobs surviving an upgrade.
-
-The same threading rules also apply: like any other reusable algorithm object,
-a deserialized algorithm must be used by one thread at a time unless access is
-externally serialized (see :ref:`Free-threaded Python <cuda.compute.free_threading>`).
-For concurrent use, call :func:`deserialize <cuda.compute.algorithms.deserialize>`
-in each thread — reconstruction performs no recompilation, so per-thread
-deserialization from one shared blob is cheap. (Currently each deserialized
-object loads its native build state independently; a future release may share
-that state behind the scenes.)
 
 .. _cuda.compute.ahead_of_time_compilation:
 
@@ -488,8 +507,9 @@ and contiguity); it holds no GPU memory.
 When building without a GPU you must pass ``compute_capability=`` explicitly:
 with no device to query, there is no architecture to default to. A proxy is a
 build-time placeholder only—supply the real device arrays and scalars when you
-invoke the (possibly deserialized) algorithm. Passing a proxy to a compiled
-algorithm's ``__call__`` raises ``RuntimeError``.
+invoke the (possibly deserialized) algorithm. If you use a proxy for the
+initializer, supply an actual initializer on the first call. Passing a proxy
+to a compiled algorithm's ``__call__`` raises ``RuntimeError``.
 
 .. _cuda.compute.externally_compiled_operators:
 
@@ -500,7 +520,8 @@ Externally Compiled Operators
 (LTO-IR) implementing custom operators.
 
 This is useful for users who wish to use a different compilation pipeline than the default
-used by ``cuda.compute`` (JIT compilation of Python callables using Numba CUDA).
+used by ``cuda.compute`` (JIT compilation of Python callables using
+numba-cuda-mlir).
 
 The example below shows how to compile a C++ device function
 to LTO-IR using `cuda.core <https://nvidia.github.io/cuda-python/cuda-core/latest/>`_,
@@ -534,7 +555,8 @@ to LTO-IR using `cuda.core <https://nvidia.github.io/cuda-python/cuda-core/lates
 
 If you wish to use ``cuda.compute`` solely with externally compiled operators
 (i.e., without native JIT support), you can install a
-minimal version of the `cuda-cccl` package that ships without Numba/Numba CUDA dependencies:
+minimal version of the `cuda-cccl` package that ships without the
+numba-cuda-mlir JIT backend:
 
 .. code-block:: bash
 

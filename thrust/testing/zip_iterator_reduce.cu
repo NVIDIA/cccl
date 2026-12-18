@@ -1,9 +1,13 @@
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/reduce.h>
 
-#include <unittest/unittest.h>
+#include <cuda/std/tuple>
 
-using namespace unittest;
+#include <cstddef>
+
+#include <unittest/unittest.h>
 
 template <typename Tuple>
 struct TuplePlus
@@ -42,8 +46,8 @@ struct TestZipIteratorReduce
       ::cuda::std::make_tuple<T, T>(0, 0),
       TuplePlus<Tuple>());
 
-    ASSERT_EQUAL(cuda::std::get<0>(h_result), cuda::std::get<0>(d_result));
-    ASSERT_EQUAL(cuda::std::get<1>(h_result), cuda::std::get<1>(d_result));
+    REQUIRE(cuda::std::get<0>(h_result) == cuda::std::get<0>(d_result));
+    REQUIRE(cuda::std::get<1>(h_result) == cuda::std::get<1>(d_result));
   }
 };
-VariableUnitTest<TestZipIteratorReduce, IntegralTypes> TestZipIteratorReduceInstance;
+DECLARE_GENERIC_SIZED_UNITTEST_WITH_TYPES(TestZipIteratorReduce, IntegralTypes);

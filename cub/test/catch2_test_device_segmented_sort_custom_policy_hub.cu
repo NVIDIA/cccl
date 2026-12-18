@@ -8,13 +8,29 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_radix_sort_downsweep.cuh>
+#include <cub/agent/agent_sub_warp_merge_sort.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_radix_rank.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/double_buffer.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_segmented_sort.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
+#include <cub/warp/warp_load.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
+
+#include <cuda/std/cstdint>
 
 #include <algorithm>
+#include <cstddef>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 using namespace cub;
 
@@ -60,7 +76,7 @@ CUB_TEST("DispatchSegmentedSort::Dispatch: custom policy hub", "[segmented][sort
   using offset_t                 = int;
   constexpr bool is_overwrite_ok = false;
 
-  c2h::host_vector<key_t> h_keys_in{7, 2, 5, 1, 4, 3, 9, 8, 6, 0};
+  const c2h::host_vector<key_t> h_keys_in{7, 2, 5, 1, 4, 3, 9, 8, 6, 0};
   c2h::host_vector<offset_t> h_offsets{0, 4, 7, 10};
 
   c2h::device_vector<key_t> d_keys_in = h_keys_in;
@@ -78,29 +94,33 @@ CUB_TEST("DispatchSegmentedSort::Dispatch: custom policy hub", "[segmented][sort
     DispatchSegmentedSort<SortOrder::Ascending, key_t, value_t, offset_t, const offset_t*, const offset_t*, policy_hub_t>;
 
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    d_keys,
-    d_values,
-    num_items,
-    num_segments,
-    thrust::raw_pointer_cast(d_offsets.data()),
-    thrust::raw_pointer_cast(d_offsets.data()) + 1,
-    is_overwrite_ok,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      d_keys,
+      d_values,
+      num_items,
+      num_segments,
+      thrust::raw_pointer_cast(d_offsets.data()),
+      thrust::raw_pointer_cast(d_offsets.data()) + 1,
+      is_overwrite_ok,
+      /* stream */ nullptr));
   c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    d_keys,
-    d_values,
-    num_items,
-    num_segments,
-    thrust::raw_pointer_cast(d_offsets.data()),
-    thrust::raw_pointer_cast(d_offsets.data()) + 1,
-    is_overwrite_ok,
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      d_keys,
+      d_values,
+      num_items,
+      num_segments,
+      thrust::raw_pointer_cast(d_offsets.data()),
+      thrust::raw_pointer_cast(d_offsets.data()) + 1,
+      is_overwrite_ok,
+      /* stream */ nullptr));
 
   c2h::host_vector<key_t> expected = h_keys_in;
   for (std::size_t seg = 0; seg < h_offsets.size() - 1; ++seg)

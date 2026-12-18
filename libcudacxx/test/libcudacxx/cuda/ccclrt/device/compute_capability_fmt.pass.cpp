@@ -14,6 +14,10 @@
 #  include <format>
 #endif // __cpp_lib_format >= 201907L
 
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
 #include "literal.h"
 
 #if __cpp_lib_format >= 201907L
@@ -34,6 +38,7 @@ void test()
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{90}) == TEST_STRLIT(C, "90"));
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{100}) == TEST_STRLIT(C, "100"));
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{103}) == TEST_STRLIT(C, "103"));
+  assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{107}) == TEST_STRLIT(C, "107"));
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{110}) == TEST_STRLIT(C, "110"));
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{120}) == TEST_STRLIT(C, "120"));
   assert(std::format(TEST_STRLIT(C, "{}"), cuda::compute_capability{121}) == TEST_STRLIT(C, "121"));

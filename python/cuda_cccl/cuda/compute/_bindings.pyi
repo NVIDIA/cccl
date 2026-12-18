@@ -4,10 +4,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ctypes
+import sys
 from enum import IntEnum
 from typing import Any, Optional
 
-from typing_extensions import Buffer
+if sys.version_info >= (3, 12):
+    from collections.abc import Buffer
+else:
+    from typing_extensions import Buffer
 
 class OpKind(IntEnum):
     _value_: int
@@ -51,6 +55,7 @@ class TypeEnum(IntEnum):
     FLOAT64 = ...
     STORAGE = ...
     BOOLEAN = ...
+    BFLOAT16 = ...
 
 class IteratorKind(IntEnum):
     _value_: int
@@ -128,11 +133,11 @@ class Value:
 
 class Pointer:
     def __init__(self, arg): ...
-
-def make_pointer_object(ptr: int | ctypes.c_void_p, owner: Any) -> Pointer: ...
+    def rebind(self, ptr: int) -> None: ...
 
 class IteratorState(Buffer):
     def __init__(self, arg): ...
+    def __buffer__(self, flags: int, /) -> memoryview: ...
     @property
     def size(self) -> int: ...
 
@@ -166,12 +171,16 @@ class Iterator:
     @property
     def value_type(self) -> TypeInfo: ...
     def as_bytes(self) -> bytes: ...
-    def is_kind_pointer(self) -> bool: ...
-    def is_kind_iterator(self) -> bool: ...
+    @property
+    def is_ptr_kind(self) -> bool: ...
+    def bind_pointer_state(self, ptr: int | ctypes.c_void_p) -> None: ...
     @property
     def host_advance_fn(self): ...
     @host_advance_fn.setter
     def host_advance_fn(self, value) -> None: ...
+
+def make_pointer_iterator(alignment: int, info: TypeInfo, state: int) -> Iterator: ...
+def make_null_pointer_iterator() -> Iterator: ...
 
 class CommonData:
     def __init__(
@@ -204,7 +213,8 @@ class DeviceReduceBuildResult:
         d_in: Iterator,
         d_out: Iterator,
         binary_op: Op,
-        h_init: Value,
+        init_type: TypeInfo,
+        init_kind: InitKind,
         determinism: Determinism,
         info: CommonData,
     ): ...
@@ -216,7 +226,7 @@ class DeviceReduceBuildResult:
         d_out: Iterator,
         num_items: int,
         binary_op: Op,
-        h_init: Value,
+        h_init: Value | None,
         stream,
     ) -> int: ...
     def compute_nondeterministic(
@@ -544,7 +554,7 @@ class DeviceHistogramBuildResult:
         h_num_output_levels: Value,
         h_lower_level: Value,
         h_upper_level: Value,
-        num_row_pixels: int,
+        num_row_items: int,
         num_rows: int,
         row_stride_samples: int,
         stream,

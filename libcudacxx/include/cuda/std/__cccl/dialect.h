@@ -14,7 +14,7 @@
 #include <cuda/std/__cccl/compiler.h>
 #include <cuda/std/__cccl/system_header.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 #endif // no system header
 
 #include <cuda/std/__cccl/builtin.h>
+#include <cuda/std/__cccl/cuda_capabilities.h>
 #include <cuda/std/__cccl/host_std_lib.h>
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -111,7 +112,11 @@
 
 // We need to treat host and device separately
 #if _CCCL_DEVICE_COMPILATION() && !_CCCL_CUDA_COMPILER(NVHPC)
-#  define _CCCL_GLOBAL_CONSTANT _CCCL_DEVICE constexpr
+#  if _CCCL_HAS_RDC()
+#    define _CCCL_GLOBAL_CONSTANT _CCCL_DEVICE inline constexpr
+#  else // ^^^ _CCCL_HAS_RDC() ^^^ / vvv !_CCCL_HAS_RDC() vvv
+#    define _CCCL_GLOBAL_CONSTANT _CCCL_DEVICE constexpr
+#  endif // ^^^ !_CCCL_HAS_RDC() ^^^
 #else // ^^^ _CCCL_DEVICE_COMPILATION() && !_CCCL_CUDA_COMPILER(NVHPC) ^^^ /
       // vvv !_CCCL_DEVICE_COMPILATION() || _CCCL_CUDA_COMPILER(NVHPC) vvv
 #  define _CCCL_GLOBAL_CONSTANT inline constexpr
@@ -139,6 +144,12 @@
 #else // ^^^ has static operator[] ^^^ / vvv no static operator[] vvv
 #  define _CCCL_HAS_STATIC_SUBSCRIPT_OPERATOR() 0
 #endif // ^^^ no static operator[] ^^^
+
+#if _CCCL_HAS_STATIC_SUBSCRIPT_OPERATOR()
+#  define _CCCL_STATIC_SUBSCRIPT_OPERATOR(...) static operator[](__VA_ARGS__)
+#else // ^^^ _CCCL_HAS_STATIC_SUBSCRIPT_OPERATOR() ^^^ / vvv !_CCCL_HAS_STATIC_SUBSCRIPT_OPERATOR() vvv
+#  define _CCCL_STATIC_SUBSCRIPT_OPERATOR(...) operator[](__VA_ARGS__) const
+#endif // ^^^ !_CCCL_HAS_STATIC_SUBSCRIPT_OPERATOR() ^^^
 
 // clang 16+, gcc 13+ and nvhpc 26.1 backport the static call operator back to c++17.
 #if __cpp_static_call_operator >= 202207L                          \
@@ -173,8 +184,9 @@
 #  define _CCCL_STATIC_CALL_OPERATOR(...) operator()(__VA_ARGS__) const
 #endif // ^^^ !_CCCL_HAS_STATIC_CALL_OPERATOR() ^^^
 
-// if consteval requires C++23, but most compilers support it even in C++20 mode while emitting some warnings. Those are
-// silenced in prologue/epilogue. nvcc is happy about using it in C++20 since 13.0, but only when compiling host code.
+// if consteval requires C++23, but most compilers support it even in C++20 mode while emitting some warnings. Users do
+// not see those, because CCCL headers are system headers. nvcc is happy about using it in C++20 since 13.0, but only
+// when compiling host code.
 // nvc++ requires libstdc++ at least 12 to support if consteval.
 #if _CCCL_STD_VER == 2020                                  \
   && (_CCCL_COMPILER(GCC, >=, 12) || _CCCL_COMPILER(CLANG) \

@@ -17,8 +17,10 @@
 #pragma once
 
 #include <cuda/__cccl_config>
+#include <cuda/std/optional>
+#include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,10 +33,31 @@
  * accesses on "data" depending on in/out dependencies
  */
 
-#include <cuda/experimental/__stf/internal/msir.cuh>
-#include <cuda/experimental/__stf/internal/task_dep.cuh> // task has-a task_dep_vector_untyped
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/throw_error.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
 
-#include <optional>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
+#include <cuda/experimental/__stf/internal/msir.cuh>
+#include <cuda/experimental/__stf/internal/reduction_base.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh> // task has-a task_dep_vector_untyped
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/unique_id.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <functional>
+#include <iterator>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -242,7 +265,8 @@ public:
     const data_place& dp = d.get_dplace();
     if (!dp.is_invalid() && dp.is_replicated() && d.get_access_mode() != access_mode::read)
     {
-      throw ::std::invalid_argument(
+      _CCCL_THROW_STD(
+        invalid_argument,
         "replicated data places only support read access (mutate the data at another place; the next replicated "
         "read re-broadcasts)");
     }
@@ -257,7 +281,7 @@ public:
     pimpl->deps.push_back(mv(first));
     if constexpr (sizeof...(Pack) > 0)
     {
-      add_deps(::std::forward<Pack>(pack)...);
+      add_deps(::cuda::std::forward<Pack>(pack)...);
     }
   }
 
@@ -336,7 +360,7 @@ public:
   template <typename T>
   void merge_event_list(T&& tail)
   {
-    pimpl->done_prereqs.merge(::std::forward<T>(tail));
+    pimpl->done_prereqs.merge(::cuda::std::forward<T>(tail));
   }
 
   /**
@@ -432,7 +456,7 @@ public:
   // Returns execution prereqs
   event_list acquire(backend_ctx_untyped& ctx);
 
-  void release(backend_ctx_untyped& ctx, event_list& done_prereqs);
+  void release(backend_ctx_untyped& ctx, event_list& done_prereqs) noexcept;
 
   // Returns the current state of the task
   phase get_task_phase() const
@@ -465,7 +489,7 @@ void dep_allocate(
   Data& d,
   access_mode mode,
   const data_place& dplace,
-  const ::std::optional<exec_place> eplace,
+  const ::cuda::std::optional<exec_place> eplace,
   instance_id_t instance_id,
   event_list& prereqs)
 {
@@ -731,7 +755,7 @@ private:
   reserved::per_data_instance_msi_state state;
 
   // This stores the last task which used this instance with a relaxed coherence mode (redux)
-  ::std::optional<task> last_task_relaxed;
+  ::cuda::std::optional<task> last_task_relaxed;
 
   // This generic pointer can be used to store some information in the
   // allocator which is passed to the deallocation routine.

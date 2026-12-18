@@ -10,7 +10,7 @@ Prerequisites
 
 Before installing cuda-cccl, ensure you have:
 
-* **Python 3.10 or later**
+* **Python 3.11 or later**
 * **CUDA Toolkit 12.x or 13.x**
 * **Compatible NVIDIA GPU** with Compute Capability 7.5 or higher
 * **Operating Systems:** Linux (tested on Ubuntu 20.04+) or Windows 10/11 (with WSL2 support)
@@ -42,17 +42,13 @@ These install the same dependencies except ``cuda-toolkit``; it is your
 responsibility to ensure a compatible CUDA toolkit is on ``PATH`` and
 ``LD_LIBRARY_PATH``.
 
-For a minimal install without Numba (useful when you supply your own
+For a minimal install without a JIT backend (useful when you supply your own
 :ref:`pre-compiled operators <cuda.compute.externally_compiled_operators>`), use:
 
 .. code-block:: bash
 
    pip install cuda-cccl[minimal-cu13]      # pip-installed CUDA toolkit
    pip install cuda-cccl[minimal-sysctk13]  # system CUDA toolkit
-
-Free-threaded Python support is currently validated with the ``minimal-cu12``
-and ``minimal-cu13`` extras. The full ``cu12`` and ``cu13`` extras depend on
-Numba CUDA and are not currently supported in free-threaded Python.
 
 Optional: Sequential Task Flow (``cuda-stf``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

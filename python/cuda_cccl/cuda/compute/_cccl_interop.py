@@ -35,15 +35,12 @@ from . import types
 from ._bindings import (
     CommonData,
     Iterator,
-    IteratorKind,
-    IteratorState,
-    Op,
     OpKind,
-    Pointer,
     TypeEnum,
     TypeInfo,
     Value,
-    make_pointer_object,
+    make_null_pointer_iterator,
+    make_pointer_iterator,
 )
 from ._caching import _PerCCBuildResults
 from ._utils.protocols import get_data_pointer, get_dtype, is_contiguous
@@ -65,6 +62,11 @@ _NUMPY_DTYPE_TO_ENUM = {
     np.dtype("float64"): TypeEnum.FLOAT64,
     np.dtype("bool"): TypeEnum.BOOLEAN,
 }
+
+# bfloat16 has a numpy dtype only when the optional ml_dtypes package is
+# installed (types.bfloat16.dtype is None otherwise).
+if types.bfloat16.dtype is not None:
+    _NUMPY_DTYPE_TO_ENUM[types.bfloat16.dtype] = TypeEnum.BFLOAT16
 
 
 @functools.lru_cache(maxsize=256)
@@ -92,7 +94,7 @@ def _is_well_known_op(op: OpKind) -> bool:
 
 
 def _device_array_to_cccl_iter(array: DeviceArrayLike) -> Iterator:
-    from ._proxy import ProxyArray
+    from ._proxy import PROXY_PLACEHOLDER_ADDRESS, ProxyArray
 
     if not is_contiguous(array):
         raise ValueError("Non-contiguous arrays are not supported.")
@@ -100,10 +102,16 @@ def _device_array_to_cccl_iter(array: DeviceArrayLike) -> Iterator:
 
     info = _type_info_from_dtype(dtype)
     state_info = _type_info_from_dtype(np.intp)
-    # A ProxyArray has no GPU allocation: leave the pointer NULL for build-time
-    # (ahead-of-time) compilation. The real pointer is bound at __call__ via
-    # set_cccl_iterator_state().
-    state = None if isinstance(array, ProxyArray) else get_data_pointer(array)
+    # A ProxyArray has no GPU allocation: bind a placeholder address for the
+    # build (see PROXY_PLACEHOLDER_ADDRESS for why it is not NULL). The real
+    # pointer is bound at __call__ via set_cccl_iterator_state().
+    state = (
+        PROXY_PLACEHOLDER_ADDRESS
+        if isinstance(array, ProxyArray)
+        else get_data_pointer(array)
+    )
+    return make_pointer_iterator(state_info.alignment, info, state)
+    """
     return Iterator(
         state_info.alignment,
         IteratorKind.POINTER,
@@ -115,12 +123,17 @@ def _device_array_to_cccl_iter(array: DeviceArrayLike) -> Iterator:
         # TODO: switch to use gpumemoryview once it's ready
         state=state,
     )
+    """
 
 
 def _none_to_cccl_iter() -> Iterator:
+    # makes NULL iterator of uint8
+    return make_null_pointer_iterator()
+    """
     # Any type could be used here, we just need to pass NULL.
     info = _type_info_from_dtype(np.uint8)
     return Iterator(info.alignment, IteratorKind.POINTER, Op(), Op(), info, state=None)
+    """
 
 
 class _IteratorIO(enum.Enum):
@@ -146,6 +159,15 @@ def to_cccl_output_iter(array_or_iterator) -> Iterator:
     return _to_cccl_iter(array_or_iterator, _IteratorIO.OUTPUT)
 
 
+def _ndarray_to_byte_view(array: np.ndarray) -> memoryview:
+    try:
+        return array.data.cast("B")
+    except ValueError:
+        # NumPy extension dtypes (e.g. ml_dtypes.bfloat16) do not support the
+        # buffer protocol; reinterpret the same memory as raw bytes instead.
+        return array.reshape(-1).view(np.uint8).data
+
+
 def to_cccl_value_state(array_or_struct: np.ndarray | GpuStruct) -> memoryview:
     from ._proxy import _PROXY_VALUE_DATA_ERROR, ProxyValue
 
@@ -155,8 +177,7 @@ def to_cccl_value_state(array_or_struct: np.ndarray | GpuStruct) -> memoryview:
         raise RuntimeError(_PROXY_VALUE_DATA_ERROR)
     if isinstance(array_or_struct, np.ndarray):
         assert array_or_struct.flags.contiguous
-        data = array_or_struct.data.cast("B")
-        return data
+        return _ndarray_to_byte_view(array_or_struct)
     else:
         # it's a GpuStruct, use the array underlying it
         return to_cccl_value_state(array_or_struct._data)
@@ -174,7 +195,7 @@ def to_cccl_value(array_or_struct: np.ndarray | GpuStruct) -> Value:
         return Value(info, zero_bytes)
     if isinstance(array_or_struct, np.ndarray):
         info = _type_info_from_dtype(array_or_struct.dtype)
-        return Value(info, array_or_struct.data.cast("B"))
+        return Value(info, _ndarray_to_byte_view(array_or_struct))
     else:
         # it's a GpuStruct, use the array underlying it
         return to_cccl_value(array_or_struct._data)
@@ -215,16 +236,18 @@ def get_value_type(
 
 
 def set_cccl_iterator_state(cccl_it: Iterator, input_it):
-    if cccl_it.is_kind_pointer():
-        ptr = get_data_pointer(input_it)
-        ptr_obj = make_pointer_object(ptr, input_it)
-        cccl_it.state = ptr_obj
+    """Bind the per-call state of ``input_it`` to the cached ``cccl_it``.
+
+    Only the pointer value (or state bytes) is bound; ``input_it`` itself is
+    not kept alive by ``cccl_it``. The caller holds ``input_it`` for the
+    duration of the call, which is all the launch needs, whereas ``cccl_it``
+    belongs to an algorithm object that lives in the process-wide wrapper
+    cache.
+    """
+    if cccl_it.is_ptr_kind:
+        cccl_it.bind_pointer_state(get_data_pointer(input_it))
     else:
-        state_ = input_it.state
-        if isinstance(state_, (IteratorState, Pointer)):
-            cccl_it.state = state_
-        else:
-            cccl_it.state = make_pointer_object(state_, input_it)
+        cccl_it.state = input_it.state
 
 
 @functools.lru_cache()
@@ -280,6 +303,27 @@ def _common_data_for_cc(cc):
     )
 
 
+def _ensure_pch_configured():
+    # Set up the PCH cache before the first build (see cuda.compute._pch).
+    try:
+        from ._pch import ensure_configured
+
+        ensure_configured()
+    except Exception:
+        pass
+
+
+def _evict_pch():
+    # Prune the PCH cache after a build that may have added to it. A failed
+    # prune must never fail a build that already succeeded.
+    try:
+        from ._pch import evict
+
+        evict()
+    except Exception:
+        pass
+
+
 def call_build(build_impl_fn: Callable, *args, cc=None, **kwargs):
     """Build (compile + load) via ``build_impl_fn``, supplying compute capability and paths.
 
@@ -288,6 +332,8 @@ def call_build(build_impl_fn: Callable, *args, cc=None, **kwargs):
     Returns the loaded build result.
     """
     global _check_sass
+
+    _ensure_pch_configured()
 
     common_data = _common_data_for_cc(cc)
     result = build_impl_fn(
@@ -301,6 +347,7 @@ def call_build(build_impl_fn: Callable, *args, cc=None, **kwargs):
         temp_cubin_file_name = _check_compile_result(cubin)
         os.unlink(temp_cubin_file_name)
 
+    _evict_pch()
     return result
 
 
@@ -313,10 +360,13 @@ def call_compile(build_impl_cls: Callable, *args, cc, **kwargs):
     result is *not* loaded; call ``.load()`` (once, on a matching device) before
     executing. ``cc`` is a ``(major, minor)`` pair and is required.
     """
+    _ensure_pch_configured()
     common_data = _common_data_for_cc(cc)
     # build_impl_cls is a Device<Algo>BuildResult class exposing a compile()
     # staticmethod; it's typed Callable here, so silence the attr check.
-    return build_impl_cls.compile(*args, common_data, **kwargs)  # type: ignore[attr-defined]
+    result = build_impl_cls.compile(*args, common_data, **kwargs)  # type: ignore[attr-defined]
+    _evict_pch()
+    return result
 
 
 def build_for_ccs(build_impl_cls: Callable, *args, compute_capability=None, **kwargs):
@@ -433,8 +483,8 @@ def resolve_build_result(build_results: dict, bound_result=None):
 
     ``bound_result`` is a default-build wrapper's construction-time binding
     (see cache_build_results): already the loaded result for the wrapper's
-    device, returned without any device query. Deserialized wrappers have no
-    binding and resolve per call.
+    device, returned without any device query. Deserialized wrappers resolve
+    per call unless explicitly bound with ``clone(device_id=...)``.
     """
     if bound_result is not None:
         return bound_result

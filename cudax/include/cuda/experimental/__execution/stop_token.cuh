@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,13 +21,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__atomic/order.h>
 #include <cuda/std/__concepts/boolean_testable.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/equality_comparable.h>
-#include <cuda/std/__thread/threading_support.h>
+#include <cuda/std/__thread/yield.h>
 #include <cuda/std/__tuple_dir/ignore.h>
-#include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/atomic>
+#include <cuda/std/cstdint>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
 #include <cuda/experimental/__execution/thread.cuh>
@@ -61,7 +62,7 @@ struct __inplace_stop_callback_base
   }
 
 protected:
-  using __execute_fn_t _CCCL_NODEBUG_ALIAS = void(__inplace_stop_callback_base*) noexcept;
+  using __execute_fn_t _CCCL_NODEBUG = void(__inplace_stop_callback_base*) noexcept;
 
   _CCCL_HOST_DEVICE_API constexpr explicit __inplace_stop_callback_base(
     const inplace_stop_source* __source, __execute_fn_t* __execute) noexcept
@@ -118,7 +119,7 @@ private:
 
 public:
   template <class>
-  using callback_type _CCCL_NODEBUG_ALIAS = __callback_type;
+  using callback_type _CCCL_NODEBUG = __callback_type;
 
   _CCCL_HOST_DEVICE_API static constexpr auto stop_requested() noexcept -> bool
   {
@@ -191,7 +192,7 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT inplace_stop_token
 {
 public:
   template <class _Fun>
-  using callback_type _CCCL_NODEBUG_ALIAS = inplace_stop_callback<_Fun>;
+  using callback_type _CCCL_NODEBUG = inplace_stop_callback<_Fun>;
 
   _CCCL_HIDE_FROM_ABI inplace_stop_token() = default;
 
@@ -479,7 +480,7 @@ struct __on_stop_request
 };
 
 template <class _Token, class _Callback>
-using stop_callback_for_t _CCCL_NODEBUG_ALIAS = typename _Token::template callback_type<_Callback>;
+using stop_callback_for_t _CCCL_NODEBUG = typename _Token::template callback_type<_Callback>;
 
 namespace __detail
 {

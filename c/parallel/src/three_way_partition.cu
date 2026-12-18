@@ -21,6 +21,7 @@
 #include <exception>
 #include <format>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <type_traits> // std::is_same_v
@@ -138,7 +139,7 @@ CUresult cccl_device_three_way_partition_compile(
   const char* thrust_path,
   const char* libcudacxx_path,
   const char* ctk_path,
-  cccl_build_config* config)
+  const cccl_build_config* config)
 try
 {
   const char* name = "device_three_way_partition";
@@ -397,7 +398,7 @@ CUresult cccl_device_three_way_partition_build_ex(
   const char* thrust_path,
   const char* libcudacxx_path,
   const char* ctk_path,
-  cccl_build_config* config)
+  const cccl_build_config* config)
 {
   CUresult result = cccl_device_three_way_partition_compile(
     build_ptr,

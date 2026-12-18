@@ -8,14 +8,27 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_adjacent_difference.cuh>
+#include <cub/agent/agent_adjacent_difference.cuh>
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/device/dispatch/dispatch_adjacent_difference.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/util_device.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/functional>
 #include <cuda/std/numeric>
 
+#include <cstddef>
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 using namespace cub;
 
@@ -55,23 +68,27 @@ CUB_TEST("DispatchAdjacentDifference::Dispatch: custom policy hub", "[device][ad
   using dispatch_t =
     DispatchAdjacentDifference<value_t*, value_t*, difference_op_t, offset_t, MayAlias::No, ReadOption::Left, policy_hub_t>;
   size_t temp_size = 0;
-  dispatch_t::Dispatch(
-    nullptr,
-    temp_size,
-    thrust::raw_pointer_cast(in_items.data()),
-    thrust::raw_pointer_cast(out_items.data()),
-    num_items,
-    difference_op_t{},
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      nullptr,
+      temp_size,
+      thrust::raw_pointer_cast(in_items.data()),
+      thrust::raw_pointer_cast(out_items.data()),
+      num_items,
+      difference_op_t{},
+      /* stream */ nullptr));
   c2h::device_vector<std::uint8_t> temp_storage(temp_size, thrust::no_init);
-  dispatch_t::Dispatch(
-    thrust::raw_pointer_cast(temp_storage.data()),
-    temp_size,
-    thrust::raw_pointer_cast(in_items.data()),
-    thrust::raw_pointer_cast(out_items.data()),
-    num_items,
-    difference_op_t{},
-    /* stream */ nullptr);
+  REQUIRE(
+    cudaSuccess
+    == dispatch_t::Dispatch(
+      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_size,
+      thrust::raw_pointer_cast(in_items.data()),
+      thrust::raw_pointer_cast(out_items.data()),
+      num_items,
+      difference_op_t{},
+      /* stream */ nullptr));
 
   REQUIRE(out_items == expected);
 }

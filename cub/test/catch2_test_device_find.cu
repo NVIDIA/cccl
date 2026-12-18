@@ -5,15 +5,29 @@
 
 #include <cub/device/device_find.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/equal.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/cmath>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/algorithm>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/type_traits>
 
-#include "catch2_test_device_reduce.cuh"
+#include <cstddef>
+#include <cstdint>
+
+#include "catch2_large_problem_helper.cuh"
+#include "catch2_test_device_reduce.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -43,8 +57,33 @@ enum class gen_data_t
 template <typename OffsetT, typename InputIt, typename Predicate>
 auto compute_find_if_reference(InputIt first, InputIt last, Predicate predicate) -> OffsetT
 {
-  const auto it = std::find_if(first, last, predicate); // not thrust::find_if because it will rely on cub::FindIf
-  return static_cast<OffsetT>(std::distance(first, it));
+  const auto it = cuda::std::find_if(first, last, predicate); // not thrust::find_if because it will rely on cub::FindIf
+  return static_cast<OffsetT>(cuda::std::distance(first, it));
+}
+
+CUB_TEST("Device find_if handles empty input", "[device][find_if]", CUB_SMALL)
+{
+  auto input     = cuda::make_counting_iterator(0);
+  auto predicate = cuda::equal_to_value<int>{0};
+  c2h::device_vector<int> output(1, -1);
+
+  SECTION("contiguous output")
+  {
+    find_if(input, thrust::raw_pointer_cast(output.data()), predicate, 0);
+    REQUIRE(output[0] == 0);
+  }
+  SECTION("contiguous input")
+  {
+    c2h::device_vector<int> device_input(1, 0);
+    find_if(device_input.begin(), thrust::raw_pointer_cast(output.data()), predicate, 0);
+    REQUIRE(output[0] == 0);
+  }
+  SECTION("transformed output")
+  {
+    auto transformed = cuda::make_transform_output_iterator(output.begin(), cuda::std::negate{});
+    find_if(input, transformed, predicate, 0);
+    REQUIRE(output[0] == 0);
+  }
 }
 
 CUB_TEST("Device find_if works", "[device][find_if]", CUB_SMALL, value_types, offset_types)
@@ -87,7 +126,7 @@ CUB_TEST("Device find_if works", "[device][find_if]", CUB_SMALL, value_types, of
     else
     {
       // omit the largest value from the random values so we have a value to that does not occur
-      c2h::gen(C2H_SEED(1), in_items, input_t{0}, static_cast<input_t>(::cuda::std::numeric_limits<input_t>::max() - 1));
+      c2h::gen(C2H_SEED(1), in_items, input_t{0}, static_cast<input_t>(cuda::std::numeric_limits<input_t>::max() - 1));
     }
   }
   else
@@ -111,7 +150,7 @@ CUB_TEST("Device find_if works", "[device][find_if]", CUB_SMALL, value_types, of
   else
   {
     // max value is neither in the random input and nor in the constant
-    val_to_find = ::cuda::std::numeric_limits<input_t>::max();
+    val_to_find = cuda::std::numeric_limits<input_t>::max();
   }
 
   auto predicate = predice_t{val_to_find};
@@ -168,7 +207,7 @@ CUB_TEST("Device find_if works with non primitive iterator", "[device][find_if]"
   constexpr offset_t min_items = 1;
   constexpr offset_t max_items = 10000000; // 10M items for reasonable test time
 
-  input_t val_to_find = static_cast<input_t>(GENERATE_COPY(take(1, random(min_items, max_items))));
+  const input_t val_to_find = static_cast<input_t>(GENERATE_COPY(take(1, random(min_items, max_items))));
   // Generate the input sizes to test for
   const offset_t num_items = GENERATE_COPY(
     take(1, random(min_items, max_items)),
@@ -191,7 +230,7 @@ CUB_TEST("Device find_if works with non primitive iterator", "[device][find_if]"
   }
 
   { // transform_iterator of counting_iterator input and thrust device_ptr output
-    auto t_it = cuda::make_transform_iterator(c_it, ::cuda::std::negate{});
+    auto t_it = cuda::make_transform_iterator(c_it, cuda::std::negate{});
     c2h::device_vector<offset_t> out_result(1, thrust::no_init);
     auto predicate = cuda::equal_to_value<input_t>{-val_to_find};
     find_if(t_it, out_result.data(), predicate, num_items);
@@ -201,7 +240,7 @@ CUB_TEST("Device find_if works with non primitive iterator", "[device][find_if]"
   { // counting_iterator input and transform_output_iterator output
     c2h::device_vector<offset_t> out_result(1, thrust::no_init);
     auto predicate = cuda::equal_to_value<input_t>{val_to_find};
-    auto out_it    = cuda::make_transform_output_iterator(out_result.begin(), ::cuda::std::negate{});
+    auto out_it    = cuda::make_transform_output_iterator(out_result.begin(), cuda::std::negate{});
     find_if(c_it, out_it, predicate, num_items);
     REQUIRE(-expected_if_found == out_result[0]);
   }
@@ -236,7 +275,7 @@ struct index_to_value
 {
   __host__ __device__ NotDefaultConstructible operator()(int i)
   {
-    return NotDefaultConstructible{static_cast<int>(i)};
+    return NotDefaultConstructible{i};
   }
 };
 
@@ -284,7 +323,7 @@ struct std_lower_bound_t
   template <typename RangeIteratorT, typename T, typename CompareOpT>
   RangeIteratorT operator()(RangeIteratorT first, RangeIteratorT last, const T& value, CompareOpT comp) const
   {
-    return std::lower_bound(first, last, value, comp);
+    return cuda::std::lower_bound(first, last, value, comp);
   }
 } std_lower_bound;
 
@@ -293,7 +332,7 @@ struct std_upper_bound_t
   template <typename RangeIteratorT, typename T, typename CompareOpT>
   RangeIteratorT operator()(RangeIteratorT first, RangeIteratorT last, const T& value, CompareOpT comp) const
   {
-    return std::upper_bound(first, last, value, comp);
+    return cuda::std::upper_bound(first, last, value, comp);
   }
 } std_upper_bound;
 
@@ -321,7 +360,7 @@ void test_vectorized(Variant variant, HostVariant host_variant, std::size_t num_
   c2h::host_vector<Value> target_values_h = target_values_d;
   c2h::host_vector<Value> values_h        = values_d;
 
-  c2h::host_vector<Result> offsets_h = offsets_d;
+  const c2h::host_vector<Result> offsets_h = offsets_d;
 
   c2h::host_vector<std::ptrdiff_t> offsets_ref(offsets_h.size(), thrust::default_init);
 
@@ -346,38 +385,93 @@ CUB_TEST("DeviceFind::UpperBound works", "[find][device][binary-search]", CUB_SM
   test_vectorized<value_type>(upper_bound, std_upper_bound);
 }
 
+// The large tests compute the range and the searched values from the index, so the expected offsets are known and
+// the device can check them. A host reference needs a host copy of the range and one host search per searched value.
+
+// Item `i` of the sorted range: the values 0 to 127 in runs of equal length
+struct index_to_sorted_value_op
+{
+  std::int64_t num_items;
+
+  __host__ __device__ auto operator()(std::int64_t i) const -> char
+  {
+    return static_cast<char>(i * 128 / num_items);
+  }
+};
+
+// Searched value `i`: the values 0 to 127, repeated
+struct index_to_searched_value_op
+{
+  __host__ __device__ auto operator()(std::int64_t i) const -> char
+  {
+    return static_cast<char>(i % 128);
+  }
+};
+
+// Bound of searched value `i`: the number of range items below it (lower bound) or not above it (upper bound)
+struct index_to_expected_bound_op
+{
+  std::int64_t num_items;
+  bool is_upper;
+
+  __host__ __device__ auto operator()(std::int64_t i) const -> std::ptrdiff_t
+  {
+    const std::int64_t num_values = (i % 128) + (is_upper ? 1 : 0);
+    return static_cast<std::ptrdiff_t>(cuda::ceil_div(num_values * num_items, 128));
+  }
+};
+
+template <typename Variant>
+void test_large(Variant variant, std::int64_t num_items, bool is_upper)
+{
+  CAPTURE(num_items);
+
+  const auto values_it = detail::make_counting_transform_iterator(std::int64_t{0}, index_to_sorted_value_op{num_items});
+  const auto target_values_it = detail::make_counting_transform_iterator(std::int64_t{0}, index_to_searched_value_op{});
+  const c2h::device_vector<char> values_d(values_it, values_it + num_items);
+  const c2h::device_vector<char> target_values_d(target_values_it, target_values_it + (num_items / 100));
+
+  c2h::device_vector<std::ptrdiff_t> offsets_d(target_values_d.size(), thrust::no_init);
+  variant(thrust::raw_pointer_cast(values_d.data()),
+          static_cast<std::size_t>(num_items),
+          thrust::raw_pointer_cast(target_values_d.data()),
+          target_values_d.size(),
+          thrust::raw_pointer_cast(offsets_d.data()),
+          cuda::std::less<char>{});
+
+  const auto expected_offsets =
+    detail::make_counting_transform_iterator(std::int64_t{0}, index_to_expected_bound_op{num_items, is_upper});
+  CHECK(thrust::equal(c2h::device_policy, offsets_d.begin(), offsets_d.end(), expected_offsets));
+}
+
 // this test exceeds 4GiB of memory and the range of 32-bit integers
 CUB_TEST("DeviceFind::LowerBound really large input",
-         "[find][device][binary-search][skip-cs-rangecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         "[find][device][binary-search][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
          CUB_LARGE)
 {
   try
   {
-    using value_type = char;
-    const auto size  = std::int64_t{1} << GENERATE(30, 31, 32, 33);
-    test_vectorized<value_type>(lower_bound, std_lower_bound, size);
+    constexpr bool is_upper = false;
+    test_large(lower_bound, std::int64_t{1} << GENERATE(30, 31, 32, 33), is_upper);
   }
-  catch (const std::bad_alloc&)
+  catch (...)
   {
-    // allocation failure is not a test failure, so we can run tests on smaller GPUs
-    SUCCEED("allocation failure is not a test failure");
+    c2h::skip_if_allocation_failure();
   }
 }
 
 // this test exceeds 4GiB of memory and the range of 32-bit integers
 CUB_TEST("DeviceFind::UpperBound really large input",
-         "[find][device][binary-search][skip-cs-rangecheck][skip-cs-initcheck][skip-cs-synccheck]",
+         "[find][device][binary-search][skip-cs-racecheck][skip-cs-initcheck][skip-cs-synccheck]",
          CUB_LARGE)
 {
   try
   {
-    using value_type = char;
-    const auto size  = std::int64_t{1} << GENERATE(30, 31, 32, 33);
-    test_vectorized<value_type>(upper_bound, std_upper_bound, size);
+    constexpr bool is_upper = true;
+    test_large(upper_bound, std::int64_t{1} << GENERATE(30, 31, 32, 33), is_upper);
   }
-  catch (const std::bad_alloc&)
+  catch (...)
   {
-    // allocation failure is not a test failure, so we can run tests on smaller GPUs
-    SUCCEED("allocation failure is not a test failure");
+    c2h::skip_if_allocation_failure();
   }
 }

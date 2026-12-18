@@ -8,11 +8,28 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__container/uninitialized_async_buffer.h>
+#include <cuda/algorithm>
+#include <cuda/memory_pool>
+#include <cuda/memory_resource>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/stream>
+
+#include <cuda/experimental/container.cuh>
+
+#include <cstddef>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "common.cuh"
 
 C2H_TEST("1d Copy", "[data_manipulation]")
 {
-  cuda::stream _stream{cuda::device_ref{0}};
+  const cuda::stream _stream{cuda::device_ref{0}};
 
   SECTION("Device resource")
   {
@@ -133,7 +150,7 @@ void test_mdspan_copy_bytes(
 
 C2H_TEST("Mdspan copy", "[data_manipulation]")
 {
-  cuda::stream stream{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
 
   SECTION("Different extents")
   {
@@ -141,7 +158,7 @@ C2H_TEST("Mdspan copy", "[data_manipulation]")
     test_mdspan_copy_bytes(stream, static_extents, static_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, static_extents);
 
-    auto dynamic_extents = cuda::std::dextents<size_t, 2>(3, 4);
+    auto dynamic_extents = cuda::std::dims<2>(3, 4);
     test_mdspan_copy_bytes(stream, dynamic_extents, dynamic_extents);
     test_mdspan_copy_bytes(stream, static_extents, dynamic_extents);
     test_mdspan_copy_bytes<cuda::std::layout_left>(stream, static_extents, dynamic_extents);
@@ -171,7 +188,7 @@ C2H_TEST("Mdspan copy", "[data_manipulation]")
 
 C2H_TEST("Non exhaustive mdspan copy_bytes", "[data_manipulation]")
 {
-  cuda::stream stream{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
   {
     auto fake_strided_mdspan = create_fake_strided_mdspan();
 

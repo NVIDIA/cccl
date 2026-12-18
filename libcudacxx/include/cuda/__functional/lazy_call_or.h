@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -65,7 +65,7 @@ _CCCL_GLOBAL_CONSTANT auto __lazy_call_or = __lazy_call_or_ns::__fn{};
 } // namespace __cpo
 
 template <class _Fn, class _FallbackCallable, class... _Args>
-using __lazy_call_result_or_t _CCCL_NODEBUG_ALIAS =
+using __lazy_call_result_or_t _CCCL_NODEBUG =
   ::cuda::std::__call_result_t<__lazy_call_or_ns::__fn, _Fn, _FallbackCallable, _Args...>;
 
 _CCCL_END_NAMESPACE_CUDA
