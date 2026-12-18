@@ -12,8 +12,9 @@ inputs:
     description: "Additional environmental parameters for the command."
     required: false
   image:
-    description: "The Docker image to use."
-    required: true
+    description: "The Docker image to use. Empty: the command runs on the runner."
+    required: false
+    default: ''
   runner:
     description: "The GitHub Actions runner name."
     required: true
@@ -91,7 +92,7 @@ runs:
         echo "::endgroup::"
 
     - name: Get AWS credentials for sccache bucket
-      if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+      if: ${{ inputs.image != '' && contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
       uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b  # v6
       with:
         role-to-assume: arn:aws:iam::279114543810:role/gha-oidc-NVIDIA
@@ -99,6 +100,7 @@ runs:
         role-duration-seconds: 43200 # 12 hours
 
     - name: Prepare AWS credentials file for container
+      if: ${{ inputs.image != '' }}
       shell: bash --noprofile --norc -euo pipefail {0}
       env:
         AWS_ACCESS_KEY_ID: "${{ env.AWS_ACCESS_KEY_ID }}"
@@ -165,6 +167,7 @@ runs:
         echo "MOUNT_REPO=C:/${{ github.event.repository.name }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
     - name: Fetch ${{ inputs.image }}
+      if: ${{ inputs.image != '' }}
       shell: bash --noprofile --norc -euo pipefail {0}
       run: |
         echo "::group::Pulling Docker image ${{ inputs.image }}"
@@ -178,6 +181,20 @@ runs:
         GH_TOKEN: ${{ github.token }}
         ENABLE_GPU: ${{ inputs.gpu_count != '0' && '--device class/5B45201D-F2F2-4F3B-85BB-30FF1F953599' || '' }}
       run: |
+        if [[ -z "${{ inputs.image }}" ]]; then
+          cd "${{ github.event.repository.name }}"
+          export COMMAND='& ${{inputs.command}}'
+
+          exit_code=0
+          echo "::group::>>>>> Executing command: $COMMAND <<<<<"
+          powershell -Command 'Invoke-Expression $env:COMMAND; exit $LASTEXITCODE' || exit_code=$?
+          echo "::endgroup::"
+
+          ci/upload_job_result_artifacts.sh "$JOB_ID" "$exit_code"
+          printf 'ARTIFACTS=%s\n' "$(ci/util/artifacts/upload/print_matrix.sh)" >> "$GITHUB_OUTPUT"
+          exit "$exit_code"
+        fi
+
         cat <<'EOF' > "${{steps.paths.outputs.HOST_REPO}}/ci.ps1"
         $ErrorActionPreference = 'Stop'
 

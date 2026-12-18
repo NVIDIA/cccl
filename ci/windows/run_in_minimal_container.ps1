@@ -30,16 +30,12 @@ $image = if ($env:CCCL_MINIMAL_CONTAINER_IMAGE) {
     'mcr.microsoft.com/windows/servercore:ltsc2022'
 }
 
+# Any fixed path works; this matches the devcontainer's.
+$containerWorkspace = 'C:/cccl'
 # The host daemon resolves the bind-mount source, so it must be a host path.
-# The CI action sets both of these for exactly this purpose.
-$hostWorkspace = $env:HOST_WORKSPACE
-$containerWorkspace = $env:CONTAINER_WORKSPACE
-if (-not $hostWorkspace) {
-    throw "HOST_WORKSPACE is not set; required to bind-mount the workspace into a sibling container."
-}
-if (-not $containerWorkspace) {
-    throw "CONTAINER_WORKSPACE is not set; required to bind-mount the workspace into a sibling container."
-}
+# The devcontainer sets HOST_WORKSPACE for exactly this purpose; on the host
+# itself, the repository's path already is one.
+$hostWorkspace = if ($env:HOST_WORKSPACE) { $env:HOST_WORKSPACE } else { "$(Get-RepoRoot)" }
 
 if ([System.IO.Path]::IsPathRooted($Script)) {
     throw "Script '$Script' must be a path relative to the repo root."
