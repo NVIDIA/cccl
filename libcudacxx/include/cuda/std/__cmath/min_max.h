@@ -149,7 +149,7 @@ template <class _Tp>
     NV_PROVIDES_SM_80, (return __hmax(__x, __y);), NV_IS_DEVICE, (return ::cuda::std::__fmax_bf16_pre_sm80(__x, __y);))
 
 #  if _CCCL_CTK_AT_LEAST(12, 2)
-  NV_IF_TARGET(NV_IS_HOST, (return __hmax(__x, __y);))
+  NV_IF_TARGET(NV_IS_HOST, (return __hmax(__x, __y);)) // NOLINT(cccl-avoid-adl)
 #  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
   NV_IF_TARGET(
     NV_IS_HOST,
@@ -310,7 +310,7 @@ template <class _Tp>
     NV_PROVIDES_SM_80, (return __hmin(__x, __y);), NV_IS_DEVICE, (return ::cuda::std::__fmin_bf16_pre_sm80(__x, __y);))
 
 #  if _CCCL_CTK_AT_LEAST(12, 2)
-  NV_IF_TARGET(NV_IS_HOST, (return __hmin(__x, __y);))
+  NV_IF_TARGET(NV_IS_HOST, (return __hmin(__x, __y);)) // NOLINT(cccl-avoid-adl)
 #  else // ^^^ _CCCL_CTK_AT_LEAST(12, 2) ^^^ / vvv !_CCCL_CTK_AT_LEAST(12, 2) vvv
   NV_IF_TARGET(
     NV_IS_HOST,
