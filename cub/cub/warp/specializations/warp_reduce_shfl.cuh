@@ -86,13 +86,22 @@ template <typename ReductionOp, typename T>
   }
 }
 
+// Whether Op is an operator like cuda::std::plus<U> or cuda::minimum<U> for a type U other than T. Such an operator
+// converts its arguments to U, which can change the value of an item and of the identity of T.
+template <typename Op, typename T>
+inline constexpr bool is_operator_of_other_type_v = false;
+
+template <template <typename> class Op, typename U, typename T>
+inline constexpr bool is_operator_of_other_type_v<Op<U>, T> =
+  !::cuda::std::is_void_v<U> && !::cuda::std::is_same_v<U, T>;
+
 // Whether the lanes without a valid item can contribute warp_reduce_identity to a reduction
 template <typename ReductionOp, typename T>
 [[nodiscard]] _CCCL_API constexpr bool warp_reduce_has_identity() noexcept
 {
-  if constexpr (is_cuda_minimum_maximum_v<ReductionOp> && !is_cuda_minimum_maximum_v<ReductionOp, T>)
+  if constexpr (is_operator_of_other_type_v<ReductionOp, T>)
   {
-    // cuda::minimum<U> and cuda::maximum<U> convert the identity of T to U, which can change its value
+    // Reducing a valid item with the identity must not convert either of them
     return false;
   }
   else if constexpr (is_cuda_minimum_maximum_v<ReductionOp, T> && ::cuda::is_floating_point_v<T>)
