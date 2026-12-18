@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,7 +13,8 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/util_ptx.cuh>
+#include <cub/detail/warp_mask.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__warp/warp_shuffle.h>
@@ -46,11 +47,20 @@ class WarpAllReduce
                 "LogicalWarpThreads must be a power of two in [1, 32]");
 
 public:
-  //! Sum one value from each logical lane and return the sum in every lane.
+  //! @brief Sums one value per lane of the logical warp.
+  //!
+  //! All lanes in the logical warp must participate. When `SyncPhysicalWarp` is true,
+  //! all 32 lanes of the physical warp must execute the same call.
+  //!
+  //! @param[in] value
+  //!   This lane's input. All inputs and intermediate sums must be finite.
+  //!
+  //! @return The logical warp's sum in every participating lane.
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T value) const noexcept
   {
     const unsigned mask =
-      SyncPhysicalWarp ? 0xffffffffu : cub::WarpMask<LogicalWarpThreads>(detail::logical_warp_id<LogicalWarpThreads>());
+      SyncPhysicalWarp ? 0xffffffffu
+                       : _CUB::WarpMask<LogicalWarpThreads>(_CUB::detail::logical_warp_id<LogicalWarpThreads>());
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int offset = 1; offset < LogicalWarpThreads; offset *= 2)
     {
