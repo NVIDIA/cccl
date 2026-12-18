@@ -419,3 +419,14 @@ CUB_TEST_CASE("Vectorized block store works with non-default-constructible types
   }
 }
 #endif
+
+CUB_TEST_CASE("BlockStore::TempStorage can be the value type of a device vector", "[store][block]", CUB_SMALL)
+{
+  // constructing the vector launches kernels templated on TempStorage, and nvcc rejects private types as template
+  // arguments of kernels, so TempStorage must only name public types
+  c2h::device_vector<cub::BlockStore<int, 64, 2, cub::BLOCK_STORE_DIRECT>::TempStorage> storage_0(1);
+  c2h::device_vector<cub::BlockStore<int, 64, 2, cub::BLOCK_STORE_TRANSPOSE>::TempStorage> storage_1(1);
+  c2h::device_vector<cub::BlockStore<int, 64, 2, cub::BLOCK_STORE_WARP_TRANSPOSE>::TempStorage> storage_2(1);
+  c2h::device_vector<cub::BlockStore<int, 64, 2, cub::BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED>::TempStorage> storage_3(1);
+  SUCCEED();
+}
