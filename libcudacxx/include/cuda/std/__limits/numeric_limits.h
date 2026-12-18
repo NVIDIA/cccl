@@ -534,11 +534,10 @@ public:
   static constexpr float_round_style round_style = round_to_nearest;
 };
 
+#if _CCCL_HAS_LONG_DOUBLE()
 template <>
 class __numeric_limits_impl<long double, __numeric_limits_type::__floating_point>
 {
-#if _CCCL_HAS_LONG_DOUBLE()
-
 public:
   using type = long double;
 
@@ -611,8 +610,8 @@ public:
   static constexpr bool traps                    = false;
   static constexpr bool tinyness_before          = false;
   static constexpr float_round_style round_style = round_to_nearest;
-#endif // _CCCL_HAS_LONG_DOUBLE()
 };
+#endif // _CCCL_HAS_LONG_DOUBLE()
 
 template <class _Tp>
 class numeric_limits : public __numeric_limits_impl<_Tp>
