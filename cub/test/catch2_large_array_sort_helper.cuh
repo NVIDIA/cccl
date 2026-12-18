@@ -36,7 +36,7 @@ namespace detail
 {
 struct disabled_timer
 {
-  void print_elapsed_seconds_and_reset(const char*) const noexcept {}
+  void print_elapsed_seconds_and_reset(const char*) noexcept {}
 };
 
 // #define DEBUG_TIMING
