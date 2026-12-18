@@ -68,15 +68,10 @@ export CUDAHOSTCXX
 # When CCCL_PYTHON_USE_V2 is set (=1/true/on), build the wheel against the
 # HostJIT-based cccl.c.parallel.v2 library instead of the default v1.
 if [[ "${CCCL_PYTHON_USE_V2:-}" =~ ^(1|true|TRUE|on|ON)$ ]]; then
-  # HostJIT links the static LLVM, Clang and LLD libraries of conda-forge. The
-  # environment is in the workspace, so the second wheel build finds it there.
-  readonly pixi_version=0.87.0
-  curl -fsSL "https://github.com/prefix-dev/pixi/releases/download/v${pixi_version}/pixi-$(uname -m)-unknown-linux-musl.tar.gz" \
-    | tar -xz -C /usr/local/bin
-  readonly libnvcc_dir=/workspace/c/parallel.v2/src/hostjit/libnvcc
-  pixi install --locked --manifest-path "${libnvcc_dir}/pixi.toml"
+  # HostJIT links the static LLVM, Clang and LLD libraries of conda-forge.
+  libnvcc_llvm_root=$(/workspace/ci/util/install_libnvcc_llvm.sh)
 
-  export CMAKE_ARGS="${CMAKE_ARGS:-} -DCCCL_PYTHON_USE_V2=ON -DLIBNVCC_LLVM_ROOT=${libnvcc_dir}/.pixi/envs/default"
+  export CMAKE_ARGS="${CMAKE_ARGS:-} -DCCCL_PYTHON_USE_V2=ON -DLIBNVCC_LLVM_ROOT=${libnvcc_llvm_root}"
   echo "Building wheel with CCCL v2 backend: CMAKE_ARGS=${CMAKE_ARGS}"
 
   # FindCUDAToolkit learned about CUDA::nvfatbin only in CMake 3.27. The base
