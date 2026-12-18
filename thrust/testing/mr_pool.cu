@@ -322,6 +322,24 @@ void test_pool_caching_oversized()
   REQUIRE(a11.ptr == a10.ptr);
   pool.do_deallocate(a11, 2048, THRUST_MR_DEFAULT_ALIGNMENT);
 
+  // make sure that a cached block can be reused for a request with a smaller alignment, and deallocated with the
+  // alignment of that request
+  upstream.id_to_allocate         = 9;
+  const tracked_pointer<void> a12 = pool.do_allocate(2048, 4096);
+  REQUIRE(a12.id == 9u);
+  pool.do_deallocate(a12, 2048, 4096);
+  const tracked_pointer<void> a13 = pool.do_allocate(2048, 2048);
+  REQUIRE(a13.id == 9u);
+  pool.do_deallocate(a13, 2048, 2048);
+
+  // make sure that oversized blocks whose size is not a multiple of the descriptor's alignment work, the descriptor
+  // stored after the block must still be aligned
+  upstream.id_to_allocate         = 10;
+  const tracked_pointer<void> a14 = pool.do_allocate(2048 + 1, 32);
+  REQUIRE(a14.id == 10u);
+  std::memset(thrust::raw_pointer_cast(a14), 0xff, 2048 + 1);
+  pool.do_deallocate(a14, 2048 + 1, 32);
+
   // original minimized reproducer from NVIDIA/cccl#585:
   {
     upstream.id_to_allocate = -1u;
