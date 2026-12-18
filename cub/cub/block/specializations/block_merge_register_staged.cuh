@@ -47,9 +47,9 @@ class block_merge_register_staged
       return 0;
     }
 
-    using warp_reduce_t                = _CUB::WarpReduce<int>;
+    using warp_reduce_t _CCCL_NODEBUG         = _CUB::WarpReduce<int>;
     using warp_storage_t _CCCL_NODEBUG = warp_reduce_t::TempStorage;
-    constexpr int storage_warps        = layout_t::warps > 0 ? layout_t::warps : 1;
+    constexpr int storage_warps        = ::cuda::max(layout_t::warps, 1);
     __shared__ warp_storage_t warp_storage[storage_warps];
     const int warp_id = linear_tid / warp_threads;
 

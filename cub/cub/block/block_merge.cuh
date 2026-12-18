@@ -111,7 +111,7 @@ struct block_merge_layout
                  "Thread and live count must be within the tile");
 
     const int begin = tid * ItemsPerThread;
-    const int end   = ::cuda::min(begin + ItemsPerThread, total);
+    const int end   = (::cuda::min)(begin + ItemsPerThread, total);
 
     return {begin, ::cuda::max(begin, end)};
   }
@@ -191,7 +191,6 @@ struct block_merge_layout
     if (count <= items * threads)
     {
       const int begin = ::cuda::min(items * lane, count);
-
       return {begin, ::cuda::min(begin + items, count)};
     }
 
@@ -337,7 +336,7 @@ struct block_merge_policy
 //!
 //! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes input
 //! and offsets and synchronizes any writes performed by the block before calling the collective. Offsets contain
-//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted by the
+//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted accordingly the 
 //! comparator, the valid key count fits in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys, and ``1 <=
 //! num_runs <= MaxRuns``.
 //!
@@ -464,7 +463,7 @@ class BlockMerge
   template <typename InputT>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* prepare_input(InputT* keys, const int total)
   {
-    static_assert(::cuda::std::is_same_v<::cuda::std::remove_const_t<InputT>, KeyT>);
+    static_assert(::cuda::std::is_same_v<::cuda::std::remove_cv_t<InputT>, KeyT>);
     // Keep shared and global paths separate so pointer-space assumptions only apply to the matching loads.
     if (keys != nullptr && ::cuda::device::is_address_from(keys, ::cuda::device::address_space::shared))
     {

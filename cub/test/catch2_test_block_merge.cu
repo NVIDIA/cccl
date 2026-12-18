@@ -586,7 +586,7 @@ CUB_TEST("BlockMerge layout accepts representable large capacities", "[block][me
   constexpr int items   = (max_int - 1) / 256;
   c2h::device_vector<cub::detail::block_merge_window> actual(256);
   large_pair_window<256, items><<<1, 256>>>(thrust::raw_pointer_cast(actual.data()));
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
   c2h::host_vector<cub::detail::block_merge_window> windows = actual;
   for (int lane = 0; lane < 256; ++lane)
