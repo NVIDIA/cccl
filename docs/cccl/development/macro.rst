@@ -91,7 +91,7 @@ file. Use ``_CCCL_CUDA_COMPILATION()`` to check for the compilation of a CUDA so
 ----
 
 Host Architecture Macros
--------------------
+------------------------
 
 The following macros are used to check the host architecture. They comply with the compiler supported by the CUDA toolkit. Compilers outside the CUDA toolkit may define such macros in a different way.
 
