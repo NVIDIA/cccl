@@ -592,8 +592,9 @@ function carries whichever sign its evaluation happens to leave. The exceptions 
 are the operations that act on the sign bit itself (unary negation, ``fabs``, ``copysign``,
 construction from a built-in ``-0.0``), the rounding functions ``ceil``, ``floor``, ``trunc``,
 ``round``, ``rint``, ``nearbyint`` and the fraction of ``modf``, whose zero result carries the sign
-of the argument on the host and the device alike, and ``fmax`` and ``fmin``, which order ``-0``
-below ``+0``. For ``fp32mp2`` they also include ``sin``,
+of the argument on the host and the device alike, ``fmax`` and ``fmin``, which order ``-0``
+below ``+0``, and ``nextafter``, which returns ``y`` when it equals ``x`` and gives a zero result
+the sign of ``x``. For ``fp32mp2`` they also include ``sin``,
 ``tan`` and the sine of ``sincos``, ``sinpi`` and the sine of ``sincospi``, ``expm1``, ``log1p``,
 ``sinh``, ``tanh``, ``asinh``, ``atanh``, ``erf`` and ``erfinv``, which return a zero argument
 unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
@@ -651,7 +652,20 @@ hardware where FP64 is rationed:
   ``erfcx`` have a more accurate and slower kernel in ``fp32mp2_high``, with about half the error
   of the other levels for ``|x| >= 1/2``, and so does ``normcdf``)
 - **Rounding, magnitude and scaling** — ``ceil``, ``floor``, ``trunc``, ``round``, ``fabs``,
-  ``ldexp``, ``scalbn``
+  ``ldexp``, ``scalbn``, and ``nextafter``, exact on the limbs of both types. It returns the
+  value next to ``x`` toward ``y`` among the values that a normalized pair can hold. The step
+  moves the low limb to the limb next to it, so ``nextafter(1, 2)`` is ``(1, d)`` with ``d`` the
+  ``denorm_min`` of the limb type, ``2^-149`` for ``fp32mp2`` and ``2^-1074`` for ``fp64mp2``.
+  That is far below ``epsilon()``, the spacing at 1 of the numbers of ``digits`` significand
+  digits that ``numeric_limits`` describes, and below the rounding error of the arithmetic. Use
+  ``nextafter`` for the adjacent value, as in a strict bound, and a multiple of ``epsilon()``
+  for a perturbation at the working precision. ``max()`` is the value next to the infinity.
+  With ``--use_fast_math`` the device reads a subnormal ``float`` as zero. The result is then
+  the adjacent value for normalized ``fp32mp2`` operands only: a pair that is not normalized,
+  which ``fp32mp2_low`` can hold, is brought to that form in ``float`` arithmetic, where a
+  subnormal limb is lost, so the step from ``(0, d)`` toward 1 returns ``d``, the value of that
+  pair. And the step from an ``fp32mp2`` whose low limb is zero is lost in the next comparison
+  or arithmetic operation
 - **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
   ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
   reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to
@@ -670,22 +684,21 @@ hardware where FP64 is rationed:
   of ``2e-13`` at ``-0.25`` that grows to ``4%`` at ``-8``, and return ``+inf`` below ``-94``
 
 In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
-``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
-classification predicates — are written directly on the two float limbs, with no FP64 arithmetic:
-an exact operation is exact however it is written, and the limb pair is the cheapest place to
-write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an infinity and a value
-outside the integer type to the ``double`` function of the platform, so that the argument keeps
-the value the platform reports for it; where ``long`` has 32 bits, ``lrint`` and ``lround`` round
-the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``, ``lrint`` and ``llrint``
-round to the nearest integer with ties to even, and do not follow a rounding direction that a host
-program sets with ``fesetround``. Like the rest of the pair arithmetic, they are exact only where
-the limb arithmetic rounds to nearest, which device code always does; see
-:ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>`.
+``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``nextafter``,
+``remquo`` and the classification predicates — are written directly on the two float limbs, with
+no FP64 arithmetic: an exact operation is exact however it is written, and the limb pair is the
+cheapest place to write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an
+infinity and a value outside the integer type to the ``double`` function of the platform, so that
+the argument keeps the value the platform reports for it; where ``long`` has 32 bits, ``lrint``
+and ``lround`` round the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``,
+``lrint`` and ``llrint`` round to the nearest integer with ties to even, and do not follow a
+rounding direction that a host program sets with ``fesetround``. Like the rest of the pair
+arithmetic, they are exact only where the limb arithmetic rounds to nearest, which device code
+always does; see :ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>`.
 The remaining names are present with the same signatures, but implemented generically rather than
-through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``, ``j1``,
-``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``; for
-the transcendentals among them that means evaluation through the backend covered in the next
-section.
+through a dedicated float-float path: ``tgamma``, ``lgamma``, and the Bessel family ``j0``, ``j1``,
+``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, which evaluate through
+the backend covered in the next section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
 ``fpmp_signbit`` are always available, while the standard names ``isfinite``, ``isinf``, ``isnan``
