@@ -64,15 +64,216 @@ def normalize_histogram_algorithm(algorithm: Any) -> str:
     return algorithm
 
 
+def validate_histogram_ignore_oob(ignore_oob: Any) -> bool:
+    """Require a compile-time Python bool for out-of-bounds sample skipping."""
+
+    if not isinstance(ignore_oob, bool):
+        raise TypeError("histogram ignore_oob must be a bool")
+    return ignore_oob
+
+
+BLOCK_HISTOGRAM_COMPOSITE_TYPE = TypeDefinition(
+    name="BlockHistogramCompositeCoop",
+    code=r"""
+namespace cub {
+template <typename SampleT, int BlockDimX, int ItemsPerThread, int Bins,
+          BlockHistogramAlgorithm Algorithm>
+class BlockHistogramCompositeCoop
+{
+  static constexpr int tile_size = BlockDimX * ItemsPerThread;
+  using radix_sort_t = BlockRadixSort<SampleT, BlockDimX, ItemsPerThread>;
+  using discontinuity_t = BlockDiscontinuity<SampleT, BlockDimX>;
+
+  struct empty_storage_t
+  {};
+
+  union sort_storage_t
+  {
+    typename radix_sort_t::TempStorage sort;
+    struct
+    {
+      typename discontinuity_t::TempStorage flag;
+      unsigned int run_begin[Bins];
+      unsigned int run_end[Bins];
+    } discontinuities;
+  };
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool valid_bin(SampleT sample)
+  {
+    if constexpr (::cuda::std::is_signed_v<SampleT>)
+    {
+      if (sample < SampleT{0})
+      {
+        return false;
+      }
+    }
+    using unsigned_sample_t = ::cuda::std::make_unsigned_t<SampleT>;
+    return static_cast<unsigned long long>(static_cast<unsigned_sample_t>(sample))
+         < static_cast<unsigned long long>(Bins);
+  }
+
+  struct discontinuity_op
+  {
+    sort_storage_t& storage;
+
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(
+        const SampleT& a, const SampleT& b, int b_index) const
+    {
+      if (a != b)
+      {
+        if (valid_bin(b))
+        {
+          storage.discontinuities.run_begin[static_cast<int>(b)] =
+              static_cast<unsigned int>(b_index);
+        }
+        if (valid_bin(a))
+        {
+          storage.discontinuities.run_end[static_cast<int>(a)] =
+              static_cast<unsigned int>(b_index);
+        }
+        return true;
+      }
+      return false;
+    }
+  };
+
+public:
+  using TempStorage = ::cuda::std::conditional_t<
+      Algorithm == BLOCK_HISTO_SORT, sort_storage_t, empty_storage_t>;
+
+private:
+  TempStorage& storage;
+
+public:
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit BlockHistogramCompositeCoop(
+      TempStorage& temp_storage)
+      : storage(temp_storage) {}
+
+  template <typename CounterT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InitHistogram(CounterT histogram[Bins])
+  {
+    const int linear_tid = static_cast<int>(threadIdx.x);
+    int histo_offset = 0;
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (; histo_offset + BlockDimX <= Bins; histo_offset += BlockDimX)
+    {
+      histogram[histo_offset + linear_tid] = CounterT{0};
+    }
+    if ((Bins % BlockDimX != 0) && (histo_offset + linear_tid < Bins))
+    {
+      histogram[histo_offset + linear_tid] = CounterT{0};
+    }
+  }
+
+  template <typename CounterT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Composite(
+      SampleT (&samples)[ItemsPerThread], CounterT histogram[Bins])
+  {
+    if constexpr (Algorithm == BLOCK_HISTO_ATOMIC)
+    {
+      using atomic_counter_t = ::cuda::std::conditional_t<
+          sizeof(CounterT) == 8, unsigned long long, unsigned int>;
+      auto* const atomic_histogram = reinterpret_cast<atomic_counter_t*>(histogram);
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        if (valid_bin(samples[i]))
+        {
+#if !defined(__clang__)
+          atomicAdd_block(atomic_histogram + static_cast<int>(samples[i]), 1);
+#else
+          ::atomicAdd(atomic_histogram + static_cast<int>(samples[i]), 1);
+#endif
+        }
+      }
+    }
+    else
+    {
+      SampleT items[ItemsPerThread];
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < ItemsPerThread; ++i)
+      {
+        items[i] = samples[i];
+      }
+      const int linear_tid = static_cast<int>(threadIdx.x);
+      radix_sort_t(storage.sort).Sort(items);
+      __syncthreads();
+
+      int histo_offset = 0;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (; histo_offset + BlockDimX <= Bins; histo_offset += BlockDimX)
+      {
+        storage.discontinuities.run_begin[histo_offset + linear_tid] =
+            static_cast<unsigned int>(tile_size);
+        storage.discontinuities.run_end[histo_offset + linear_tid] =
+            static_cast<unsigned int>(tile_size);
+      }
+      if ((Bins % BlockDimX != 0) && (histo_offset + linear_tid < Bins))
+      {
+        storage.discontinuities.run_begin[histo_offset + linear_tid] =
+            static_cast<unsigned int>(tile_size);
+        storage.discontinuities.run_end[histo_offset + linear_tid] =
+            static_cast<unsigned int>(tile_size);
+      }
+      __syncthreads();
+
+      int flags[ItemsPerThread];
+      discontinuity_t(storage.discontinuities.flag).FlagHeads(
+          flags, items, discontinuity_op{storage});
+      if (linear_tid == 0 && valid_bin(items[0]))
+      {
+        storage.discontinuities.run_begin[static_cast<int>(items[0])] = 0u;
+      }
+      __syncthreads();
+
+      histo_offset = 0;
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (; histo_offset + BlockDimX <= Bins; histo_offset += BlockDimX)
+      {
+        const int bin = histo_offset + linear_tid;
+        const CounterT count = static_cast<CounterT>(
+            storage.discontinuities.run_end[bin]
+            - storage.discontinuities.run_begin[bin]);
+        histogram[bin] += count;
+      }
+      if ((Bins % BlockDimX != 0) && (histo_offset + linear_tid < Bins))
+      {
+        const int bin = histo_offset + linear_tid;
+        const CounterT count = static_cast<CounterT>(
+            storage.discontinuities.run_end[bin]
+            - storage.discontinuities.run_begin[bin]);
+        histogram[bin] += count;
+      }
+    }
+  }
+
+  template <typename CounterT>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Histogram(
+      SampleT (&samples)[ItemsPerThread], CounterT histogram[Bins])
+  {
+    InitHistogram(histogram);
+    __syncthreads();
+    Composite(samples, histogram);
+  }
+};
+} // namespace cub
+""".strip(),  # noqa: E501 - Embedded C++ source.
+)
+
+
 BLOCK_HISTOGRAM_TYPE = TypeDefinition(
     name="BlockHistogramCoop",
     code=r"""
 namespace cub {
 template <typename SampleT, int BlockDimX, int ItemsPerThread, int Bins,
-          int BinsPerThread, typename CounterT, BlockHistogramAlgorithm Algorithm>
+          int BinsPerThread, typename CounterT, BlockHistogramAlgorithm Algorithm,
+          bool IgnoreOob = false>
 class BlockHistogramCoop
 {
-  using histogram_t = BlockHistogram<SampleT, BlockDimX, ItemsPerThread, Bins, Algorithm>;
+  using histogram_t = ::cuda::std::conditional_t<
+      IgnoreOob,
+      BlockHistogramCompositeCoop<SampleT, BlockDimX, ItemsPerThread, Bins, Algorithm>,
+      BlockHistogram<SampleT, BlockDimX, ItemsPerThread, Bins, Algorithm>>;
   // CUDA's block atomicAdd supports unsigned 64-bit counters. A fresh
   // histogram contains at most BlockDimX * ItemsPerThread samples, which
   // the planner bounds by INT_MAX, so conversion to any exposed counter
@@ -151,15 +352,17 @@ def make_block_histogram_specialization(
     bins_per_thread: int = 1,
     counter_dtype: Any = INT32,
     algorithm: str = "atomic",
+    ignore_oob: bool = False,
 ) -> BlockHistogramSpecialization:
     """Validate histogram geometry and describe the specialized CUB adapter.
 
     Require a one-dimensional block and enough output slots to cover every
     bin. The samples per block (block size times items_per_thread) and output
     slots per block (block size times bins_per_thread) must fit a signed
-    32-bit integer. Also validate both dtypes and the algorithm name. The
-    input size bounds fresh bin counts, so the wrapper can safely convert
-    its unsigned internal counters to any exposed counter dtype.
+    32-bit integer. Also validate both dtypes, the algorithm name, and the
+    out-of-bounds filtering flag. The input size bounds fresh bin counts, so
+    the wrapper can safely convert its unsigned internal counters to any
+    exposed counter dtype.
 
     The Algorithm takes sample and counter arrays with independent dtypes and
     extents. Its shared storage contains both CUB scratch and intermediate bin
@@ -189,13 +392,17 @@ def make_block_histogram_specialization(
     sample_dtype = validate_histogram_dtype(sample_dtype)
     counter_dtype = validate_histogram_dtype(counter_dtype, counter=True)
     algorithm = normalize_histogram_algorithm(algorithm)
+    ignore_oob = validate_histogram_ignore_oob(ignore_oob)
     specialization = Algorithm(
         struct_name="BlockHistogramCoop",
         method_name="Histogram",
         c_name="block_histogram",
         includes=(
+            "cub/block/block_discontinuity.cuh",
             "cub/block/block_histogram.cuh",
+            "cub/block/block_radix_sort.cuh",
             "cuda/std/__type_traits/conditional.h",
+            "cuda/std/type_traits",
         ),
         template_parameters=tuple(
             TemplateParameter(name)
@@ -207,6 +414,7 @@ def make_block_histogram_specialization(
                 "BINS_PER_THREAD",
                 "CounterT",
                 "ALGORITHM",
+                "IGNORE_OOB",
             )
         ),
         parameters=(
@@ -226,7 +434,10 @@ def make_block_histogram_specialization(
                 ),
             ),
         ),
-        type_definitions=(BLOCK_HISTOGRAM_TYPE,),
+        type_definitions=(
+            BLOCK_HISTOGRAM_COMPOSITE_TYPE,
+            BLOCK_HISTOGRAM_TYPE,
+        ),
         template_arguments={
             "SampleT": sample_dtype,
             "BLOCK_DIM_X": block_dim[0],
@@ -237,11 +448,13 @@ def make_block_histogram_specialization(
             "ALGORITHM": "::cub::BLOCK_HISTO_ATOMIC"
             if algorithm == "atomic"
             else "::cub::BLOCK_HISTO_SORT",
+            "IGNORE_OOB": "true" if ignore_oob else "false",
         },
         metadata={
             "scope": "block",
             "primitive": "histogram",
             "algorithm": algorithm,
+            "ignore_oob": ignore_oob,
         },
     )
     return BlockHistogramSpecialization(
@@ -250,7 +463,14 @@ def make_block_histogram_specialization(
 
 
 def make_block_histogram_composite_specialization(
-    *, sample_dtype, block_dim, items_per_thread, bins, counter_dtype, algorithm
+    *,
+    sample_dtype,
+    block_dim,
+    items_per_thread,
+    bins,
+    counter_dtype,
+    algorithm,
+    ignore_oob: bool = False,
 ) -> Algorithm:
     """Describe a CUB Composite into caller-owned, contiguous shared bins."""
     block_dim, items_per_thread, bins = _normalize_histogram_geometry(
@@ -263,6 +483,7 @@ def make_block_histogram_composite_specialization(
     sample_dtype = validate_histogram_dtype(sample_dtype)
     counter_dtype = validate_histogram_dtype(counter_dtype, counter=True)
     algorithm = normalize_histogram_algorithm(algorithm)
+    ignore_oob = validate_histogram_ignore_oob(ignore_oob)
     if algorithm == "sort" and block_dim[0] * items_per_thread > 65535:
         raise ValueError(
             "histogram sort supports at most 65535 samples per block"
@@ -276,11 +497,24 @@ def make_block_histogram_composite_specialization(
         if algorithm == "atomic"
         else "::cub::BLOCK_HISTO_SORT",
     }
+    includes = (
+        (
+            "cub/block/block_discontinuity.cuh",
+            "cub/block/block_histogram.cuh",
+            "cub/block/block_radix_sort.cuh",
+            "cuda/std/__type_traits/conditional.h",
+            "cuda/std/type_traits",
+        )
+        if ignore_oob
+        else ("cub/block/block_histogram.cuh",)
+    )
     return Algorithm(
-        struct_name="BlockHistogram",
+        struct_name="BlockHistogramCompositeCoop"
+        if ignore_oob
+        else "BlockHistogram",
         method_name="Composite",
         c_name="block_histogram_composite",
-        includes=("cub/block/block_histogram.cuh",),
+        includes=includes,
         template_parameters=tuple(
             TemplateParameter(name) for name in arguments
         ),
@@ -301,10 +535,14 @@ def make_block_histogram_composite_specialization(
                 ),
             ),
         ),
+        type_definitions=(BLOCK_HISTOGRAM_COMPOSITE_TYPE,)
+        if ignore_oob
+        else (),
         template_arguments=arguments,
         metadata={
             "scope": "block",
             "primitive": "histogram_composite",
             "algorithm": algorithm,
+            "ignore_oob": ignore_oob,
         },
     )

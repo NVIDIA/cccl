@@ -124,7 +124,7 @@ def test_histogram_tiles_example(use_smem_allocator):
 
 
 def test_histogram_partial_tile_example():
-    """Count the first 200 samples of a tile through an extra bin.
+    """Count the first 200 samples of a tile while skipping sentinel padding.
 
     The source holds a whole tile of valid bin indices, so the host bincount
     fails if the kernel counts an item at or past the count.
@@ -141,12 +141,13 @@ def test_histogram_partial_tile_example():
         source: cute.Pointer, destination: cute.Pointer, count: cutlass.Int32
     ):
         block = coop.this_block()
-        # Items at or past the count load as 70, the index of the extra bin.
+        # Items at or past the count load as -1 and ignore_oob skips them.
         samples = coop.load(
-            block, source, items_per_thread=4, valid_items=count, oob_default=70
+            block, source, items_per_thread=4, valid_items=count, oob_default=-1
         )
-        counts = coop.histogram(block, samples, bins=71, bins_per_thread=2)
-        # Write the counts of bins 0 to 69 and leave the extra bin out.
+        counts = coop.histogram(
+            block, samples, bins=70, bins_per_thread=2, ignore_oob=True
+        )
         coop.store(
             block, destination, counts, algorithm="striped", valid_items=70
         )

@@ -28,9 +28,9 @@ To accumulate several tiles in shared memory, call
 :func:`~cuda.coop.cutlass.histogram_init` once before the loop, then call
 :func:`~cuda.coop.cutlass.histogram_composite` for each tile.
 
-``histogram`` counts every item of every thread and takes no
-``valid_items``, so zeros that fill a partial tile add to bin 0. To count a
-partial tile, fill it with the index of an extra bin, as in
+``histogram`` takes no ``valid_items``, so zeros that fill a partial tile
+add to bin 0. To count a partial tile or skip sentinel indices, fill those
+items with ``-1`` or ``bins`` and pass ``ignore_oob=True``, as in
 :ref:`this FAQ <coop-faq-histogram-padding>`.
 """
 
@@ -50,6 +50,7 @@ from typing import TypeVar
 from cuda.coop.cutlass._planning.block._common import normalize_positive_int
 from cuda.coop.cutlass._planning.block.histogram import (
     normalize_histogram_algorithm,
+    validate_histogram_ignore_oob,
 )
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cuda.coop.cutlass._typing import CompilerIntegerLike
@@ -92,6 +93,7 @@ def histogram(
     bins_per_thread: int = 1,
     counter_dtype: type[int | _Counter] | np.dtype | None = None,
     algorithm: Literal["atomic", "sort"] = "atomic",
+    ignore_oob: bool = False,
     temp_storage: TempStorage | None = None,
 ) -> ThreadData:
     """Count how many of a block's samples equal each bin index.
@@ -116,12 +118,14 @@ def histogram(
         sample type, such as ``1 << 40`` for ``Int32``, raises ``ValueError``
         when the kernel is compiled.
 
-        Each sample must be at least 0 and less than ``bins``. A Python or
-        NumPy integer outside this range raises ``ValueError`` when the
-        kernel is compiled. Nothing checks a value computed at run time. It
-        is still used as an index. With ``"atomic"`` it adds one to memory
-        outside the counters. With ``"sort"`` it can change the counts of
-        other bins or overwrite other memory.
+        With ``ignore_oob=False``, the default, each sample must be at
+        least 0 and less than ``bins``. A Python or NumPy integer outside
+        this range raises ``ValueError`` when the kernel is compiled.
+        Nothing checks a value computed at run time. It is still used as
+        an index. With ``"atomic"`` it adds one to memory outside the
+        counters. With ``"sort"`` it can change the counts of other bins or
+        overwrite other memory. With ``ignore_oob=True``, a sample below 0
+        or at least ``bins`` adds to no bin.
     bins : int
         The number of bins, a positive Python integer.
     bins_per_thread : int, optional
@@ -153,6 +157,11 @@ def histogram(
         that ``"sort"`` has consistent throughput for any distribution of
         the samples, and that ``"atomic"`` can slow down when many samples
         fall in the same bin. CUB's own default is ``"sort"``.
+    ignore_oob : bool, optional
+        A Python ``bool``. The default is ``False``. With ``True``, both
+        algorithms skip samples below 0 or at least ``bins`` and use
+        ``bins`` counters in shared memory. Any value other than ``True``
+        or ``False`` raises ``TypeError`` when the kernel is compiled.
     temp_storage : TempStorage, optional
         Both algorithms keep one counter per bin in shared memory. The
         ``"sort"`` algorithm also uses scratch to radix-sort the samples,
@@ -217,6 +226,7 @@ def histogram(
     bins = normalize_positive_int("bins", bins)
     bins_per_thread = normalize_positive_int("bins_per_thread", bins_per_thread)
     algorithm = normalize_histogram_algorithm(algorithm)
+    ignore_oob = validate_histogram_ignore_oob(ignore_oob)
     if temp_storage is not None:
         _validate_temp_storage("histogram", temp_storage)
     samples = _as_payload(samples, primitive="histogram", name="samples")
@@ -231,6 +241,7 @@ def histogram(
         bins_per_thread=bins_per_thread,
         counter_dtype=counter_dtype,
         algorithm=algorithm,
+        ignore_oob=ignore_oob,
         temp_storage=temp_storage,
     )
 
@@ -300,6 +311,7 @@ def histogram_composite(
     /,
     *,
     algorithm: Literal["atomic", "sort"] = "atomic",
+    ignore_oob: bool = False,
     temp_storage: TempStorage | None = None,
 ) -> None:
     """Add one block tile's samples to existing shared counters in place.
@@ -309,8 +321,8 @@ def histogram_composite(
     group : ThreadGroup
         Every thread in a one-dimensional block participates.
     samples : ThreadData, CuTe register tensor or TensorSSA
-        One bin index per item, from zero through the last bin. The sample
-        types and the algorithms follow :func:`~cuda.coop.cutlass.histogram`.
+        One bin index per item. The sample types, ``ignore_oob`` range
+        rules and algorithms follow :func:`~cuda.coop.cutlass.histogram`.
     counters : CuTe tensor
         A contiguous, naturally aligned shared tensor with one 32- or
         64-bit integer counter per bin. Its static length gives the bin
@@ -326,6 +338,10 @@ def histogram_composite(
         possible counter region is separate from scratch.
     algorithm : {"atomic", "sort"}, optional
         The counting algorithm. The default is ``"atomic"``.
+    ignore_oob : bool, optional
+        A Python ``bool``. The default is ``False``. With ``True``, both
+        algorithms skip samples below 0 or at least ``bins``, as in
+        :func:`~cuda.coop.cutlass.histogram`.
     temp_storage : TempStorage, optional
         Optional scratch for ``algorithm="sort"``, separate from the live
         counters. The default atomic algorithm increments the counters
@@ -361,6 +377,7 @@ def histogram_composite(
     """
     _require_block(group, "histogram_composite")
     algorithm = normalize_histogram_algorithm(algorithm)
+    ignore_oob = validate_histogram_ignore_oob(ignore_oob)
     if temp_storage is not None:
         _validate_temp_storage("histogram_composite", temp_storage)
     if temp_storage is not None and algorithm == "atomic":
@@ -384,6 +401,7 @@ def histogram_composite(
         counters=counters,
         bins=bins,
         algorithm=algorithm,
+        ignore_oob=ignore_oob,
         temp_storage=temp_storage,
     )
 

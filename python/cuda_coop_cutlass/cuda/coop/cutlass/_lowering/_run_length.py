@@ -4,12 +4,12 @@
 
 """Generate the C++ call for CUTLASS run-length decoding.
 
-The C++ adapter scans lengths to check padding and the total size before it
-builds the CUB decoder. Window calls return a new register payload. Bulk calls
-build the decoder table once, write every window to a checked global tensor,
-and return the total. Exact scratch means its size and alignment come from
-probing the real C++ TempStorage type at build time. The scan and decoder use
-that scratch in turn.
+The C++ adapter scans lengths to check bounds and compact interior zero-length
+runs before it builds the CUB decoder. Window calls return a new register
+payload. Bulk calls build the decoder table once, write every window to a
+checked global tensor, and return the total. Exact scratch means its size and
+alignment come from probing the real C++ TempStorage type at build time. The
+scan, optional compaction table, and decoder use that scratch in turn.
 """
 
 import hashlib

@@ -239,13 +239,13 @@ tiles.
 Can I zero-pad a partial Histogram tile?
 ----------------------------------------
 
-No. ``histogram`` counts every item of every thread, so each padded zero
-adds one to bin 0. Pad with the index of an extra bin, and leave that bin
-out when you store the counts.
+No. ``histogram`` takes no ``valid_items``, so each padded zero adds one to
+bin 0. Pad out-of-bounds items with ``-1`` or ``bins`` and pass
+``ignore_oob=True``.
 
-In this kernel ``load`` gives every item at or past ``count`` the value 70.
-``histogram`` counts those items in bin 70, the last of its 71 bins, and
-``store`` writes the counts of bins 0 to 69:
+In this kernel ``load`` gives every item at or past ``count`` the value
+``-1``. ``histogram`` skips those items with ``ignore_oob=True`` and counts
+the rest into 70 bins, and ``store`` writes the 70 counts:
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_histogram_documentation.py
    :language: python
@@ -254,7 +254,8 @@ In this kernel ``load`` gives every item at or past ``count`` the value 70.
    :dedent: 4
 
 Without ``oob_default`` the items at or past ``count`` would hold undefined
-values, and ``histogram`` would use them as bin indices.
+values, and ``histogram`` could count any that fell between 0 and 69.
+``histogram_composite`` takes ``ignore_oob=True`` with the same rule.
 :ref:`Histogram <coop-cutlass-histogram>` in the API reference has the
 rules for each argument and for the result.
 
@@ -339,10 +340,9 @@ glossary follows one stream through a window.
 How do I pad run inputs and recognize the end of decoded output?
 ----------------------------------------------------------------
 
-End the block's run lengths with zeros. With the runs taken thread by thread
-across the block, every positive length comes before every zero. The value
-paired with a zero length never appears in the output. A block whose lengths
-are all zero decodes to nothing.
+Give unused runs a length of zero. A zero length can appear anywhere in the
+block's runs, and the value paired with it never appears in the output. A
+block whose lengths are all zero decodes to nothing.
 
 :func:`~cuda.coop.cutlass.run_length_decode` puts zero in every item past
 the end of the stream. Zero can also be a run value, so compare an item's

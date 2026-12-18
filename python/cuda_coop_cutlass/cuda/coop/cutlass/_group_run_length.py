@@ -182,15 +182,14 @@ def run_length_decode(
 
         The runs of the block are in :term:`blocked` order. With ``r`` runs
         per thread, item ``i`` of the thread with rank ``t`` in the block
-        is run ``t * r + i``. In that order every positive length comes
-        before every zero. A run of length zero is padding. It lets a block
-        decode fewer runs than its payloads hold, and its value never
+        is run ``t * r + i``. A run of length zero can appear anywhere in
+        that order. It adds nothing to the stream, and its value never
         appears in the output. A block whose lengths are all zero has an
         empty stream. The lengths of a block add up to at most
         4,294,967,295.
 
-        A negative length, a positive length after a zero, and a sum above
-        that limit each trap on the device before anything is decoded.
+        A negative length and a sum above that limit each trap on the
+        device before anything is decoded.
     decoded_items_per_thread : int
         The number of items each thread receives, a positive Python
         integer. A value that is not a positive integer is rejected when
@@ -240,8 +239,9 @@ def run_length_decode(
     CUB's class is constructed from the runs once and then decodes window
     after window. Here every call is complete by itself, as the top of the
     :ref:`Run Length Decode <coop-cutlass-run-length>` section says. CUB
-    can also give each item's position within its run, which has no
-    counterpart here.
+    requires zero-length runs to follow all positive runs. Here a
+    zero-length run can appear anywhere. CUB can also give each item's
+    position within its run, which has no counterpart here.
 
     See Also
     --------

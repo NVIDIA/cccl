@@ -77,8 +77,9 @@ Terms
       reference and the :doc:`explorer <visualizations/reduce-batched>`.
 
    bin
-      A counter for one sample value. A sample with value ``b`` adds one to
-      bin ``b``, so every sample must be at least zero and less than ``bins``.
+      A counter for one sample value. A sample with value ``b`` from 0 to
+      ``bins - 1`` adds one to bin ``b``. With ``ignore_oob=True``, samples
+      outside that range add to no bin.
       :func:`~cuda.coop.cutlass.histogram` returns counters in :term:`striped`
       order. :func:`~cuda.coop.cutlass.histogram_composite` updates
       ``counters[b]`` in shared memory. See
@@ -99,9 +100,8 @@ Terms
       length 3 stands for ``7, 7, 7``.
       :func:`~cuda.coop.cutlass.run_length_decode` and
       :func:`~cuda.coop.cutlass.run_length_decode_into` turn a block's runs
-      back into the repeated values. In the run lengths of a block, taken
-      thread by thread, every positive length comes before every zero, and
-      a zero is padding. See
+      back into the repeated values. A run of length zero can appear anywhere
+      in the block's runs and adds nothing to the stream. See
       :ref:`Run Length Decode <coop-cutlass-run-length>` in the API
       reference and the :doc:`explorer <visualizations/run-length-decode>`.
 

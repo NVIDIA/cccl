@@ -5,14 +5,17 @@
 """Describe checked window and whole-stream CUB run-length decoding.
 
 The C++ driver first scans run lengths into offsets. Along with each prefix,
-it tracks invalid lengths, overflow and a positive length after zero padding.
-Only a valid stream reaches CUB decoding. Window calls prepare that table for
-one returned tile; bulk calls prepare it once and keep it for all windows.
+it tracks invalid lengths, overflow, and active positive-length run positions.
+When a zero-length run precedes a positive run, it compacts positive runs ahead
+of trailing zero padding before building CUB's decoder. Window calls prepare
+that table for one returned tile; bulk calls prepare it once and keep it for
+all windows.
 
-The scan and decoder share a scratch union, with a barrier between their
-lifetimes. Bulk decoding checks destination capacities before writing and
-masks its final window. This module describes that driver and its wrapper
-arguments; compilation and GPU execution belong to the provider.
+The scan, optional compaction table, and decoder share a scratch union, with
+barriers between their lifetimes. Bulk decoding checks destination capacities
+before writing and masks its final window. This module describes that driver
+and its wrapper arguments; compilation and GPU execution belong to the
+provider.
 """
 
 from __future__ import annotations
@@ -38,10 +41,12 @@ from .._types import (
 )
 from ._common import normalize_block_dim, normalize_positive_int
 
-# The scan combines counts with validation flags. Saturating at one past the
-# allowed total keeps the scan arithmetic safe while preserving an overflow
-# signal. has_zero lets a later positive count reveal invalid interior padding.
-# Reserve enough wide-integer range for one decode window beyond a valid total.
+# The scan combines counts with validation and compaction metadata. Saturating
+# at one past the allowed total keeps the scan arithmetic safe while preserving
+# an overflow signal. active counts positive-length runs, and interior_zero
+# detects when positive runs follow zero-length runs and must be compacted
+# before CUB decoding. Reserve enough wide-integer range for one decode window
+# beyond a valid total.
 BLOCK_RUN_LENGTH_DECODE_DRIVER = TypeDefinition(
     name="BlockRunLengthDecodeCoop",
     code=r"""
@@ -51,6 +56,7 @@ template <typename ItemT, typename LengthT, typename OffsetT, typename ControlT,
 class BlockRunLengthDecodeCoop
 {
   using wide_t = unsigned long long;
+  static constexpr unsigned int block_runs = static_cast<unsigned int>(BlockThreads) * RunsPerThread;
   static constexpr wide_t window_size = wide_t{BlockThreads} * DecodedItemsPerThread;
   static constexpr wide_t wide_limit = ::cuda::std::numeric_limits<wide_t>::max() - window_size;
   static constexpr wide_t output_limit = ::cuda::std::numeric_limits<OffsetT>::max();
@@ -60,18 +66,32 @@ class BlockRunLengthDecodeCoop
   struct run_state
   {
     wide_t count;
+    unsigned int active;
     bool has_zero;
+    bool interior_zero;
     bool invalid;
   };
 
   struct append_runs
   {
-    _CCCL_DEVICE_API run_state operator()(const run_state& a, const run_state& b) const
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE run_state operator()(const run_state& a, const run_state& b) const
     {
       const wide_t count = b.count > overflow - a.count ? overflow : a.count + b.count;
-      return {count, a.has_zero || b.has_zero,
-              a.invalid || b.invalid || (a.has_zero && b.count != 0)};
+      return {count, a.active + b.active, a.has_zero || b.has_zero,
+              a.interior_zero || b.interior_zero || (a.has_zero && b.active != 0u),
+              a.invalid || b.invalid};
     }
+  };
+
+  struct compact_table
+  {
+    ItemT values[block_runs];
+    wide_t offsets[block_runs];
+  };
+
+  struct alignas(compact_table) raw_compact_table
+  {
+    unsigned char bytes[sizeof(compact_table)];
   };
 
   using scan_t = ::cub::BlockScan<run_state, BlockThreads>;
@@ -82,6 +102,7 @@ public:
   union TempStorage
   {
     typename scan_t::TempStorage scan;
+    raw_compact_table compact;
     typename decoder_t::TempStorage decode;
   };
 
@@ -89,7 +110,7 @@ private:
   TempStorage& storage;
 
   template <typename T>
-  _CCCL_DEVICE_API static bool negative(T value)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool negative(T value)
   {
     if constexpr (::cuda::std::is_signed_v<T>)
     {
@@ -98,43 +119,95 @@ private:
     return false;
   }
 
-  _CCCL_DEVICE_API wide_t prepare(LengthT (&lengths)[RunsPerThread], wide_t (&offsets)[RunsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE run_state scan_lengths(
+      LengthT (&lengths)[RunsPerThread], run_state (&prefix)[RunsPerThread])
   {
     run_state input[RunsPerThread];
-    run_state prefix[RunsPerThread];
+    _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < RunsPerThread; ++i)
     {
-      const wide_t count = static_cast<wide_t>(lengths[i]);
-      input[i] = {count > max_total ? overflow : count, count == 0,
-                  negative(lengths[i]) || count > max_total};
+      const bool is_negative = negative(lengths[i]);
+      const wide_t count = is_negative ? wide_t{0} : static_cast<wide_t>(lengths[i]);
+      const bool is_invalid = is_negative || count > max_total;
+      input[i] = {count > max_total ? overflow : count,
+                  (!is_negative && count != 0) ? 1u : 0u,
+                  !is_negative && count == 0,
+                  false,
+                  is_invalid};
     }
     run_state total;
-    scan_t(storage.scan).ExclusiveScan(input, prefix, run_state{0, false, false}, append_runs{}, total);
+    scan_t(storage.scan).ExclusiveScan(
+        input, prefix, run_state{0, 0u, false, false, false}, append_runs{}, total);
     if (total.invalid || total.count > max_total)
     {
       asm volatile("trap;");
     }
-    for (int i = 0; i < RunsPerThread; ++i)
-    {
-      offsets[i] = prefix[i].count;
-    }
     // The scan and prepared decoder occupy the same allocation, successively.
     __syncthreads();
-    return total.count;
+    return total;
+  }
+
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void prepare_runs(
+      ItemT (&values)[RunsPerThread],
+      LengthT (&lengths)[RunsPerThread],
+      const run_state (&prefix)[RunsPerThread],
+      const run_state& total,
+      ItemT (&prepared_values)[RunsPerThread],
+      wide_t (&offsets)[RunsPerThread])
+  {
+    if (!total.interior_zero)
+    {
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (int i = 0; i < RunsPerThread; ++i)
+      {
+        prepared_values[i] = values[i];
+        offsets[i] = prefix[i].count;
+      }
+      return;
+    }
+    auto& table = *reinterpret_cast<compact_table*>(storage.compact.bytes);
+    const unsigned int thread_base = static_cast<unsigned int>(threadIdx.x) * RunsPerThread;
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < RunsPerThread; ++i)
+    {
+      if (lengths[i] != 0)
+      {
+        const unsigned int dst = prefix[i].active;
+        table.values[dst] = values[i];
+        table.offsets[dst] = prefix[i].count;
+      }
+      const unsigned int slot = thread_base + static_cast<unsigned int>(i);
+      if (slot >= total.active)
+      {
+        table.values[slot] = ItemT{};
+        table.offsets[slot] = total.count;
+      }
+    }
+    __syncthreads();
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (int i = 0; i < RunsPerThread; ++i)
+    {
+      const unsigned int slot = thread_base + static_cast<unsigned int>(i);
+      prepared_values[i] = table.values[slot];
+      offsets[i] = table.offsets[slot];
+    }
+    __syncthreads();
   }
 
   template <bool WriteOffsets>
-  _CCCL_DEVICE_API void into(ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
-                             ItemT* destination, long long capacity, ControlT destination_offset,
-                             OffsetT& result, OffsetT* relative_offsets, long long relative_capacity)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void into(
+      ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
+      ItemT* destination, long long capacity, ControlT destination_offset,
+      OffsetT& result, OffsetT* relative_offsets, long long relative_capacity)
   {
     if (negative(destination_offset) || capacity < 0)
     {
       asm volatile("trap;");
     }
     const wide_t start = static_cast<wide_t>(destination_offset);
-    wide_t offsets[RunsPerThread];
-    const wide_t total = prepare(lengths, offsets);
+    run_state prefix[RunsPerThread];
+    const run_state total_state = scan_lengths(lengths, prefix);
+    const wide_t total = total_state.count;
     // Validate both buffers before the first output write, without overflowing start + total.
     if (start > static_cast<wide_t>(capacity) || total > static_cast<wide_t>(capacity) - start)
     {
@@ -153,13 +226,17 @@ private:
     {
       return;
     }
-    decoder_t decoder(storage.decode, values, offsets);
+    ItemT prepared_values[RunsPerThread];
+    wide_t offsets[RunsPerThread];
+    prepare_runs(values, lengths, prefix, total_state, prepared_values, offsets);
+    decoder_t decoder(storage.decode, prepared_values, offsets);
     // Prepared tables stay live through the loop; no other collective aliases them.
     for (wide_t base = 0; base < total; base += window_size)
     {
       ItemT decoded[DecodedItemsPerThread];
       wide_t relative[DecodedItemsPerThread];
       decoder.RunLengthDecode(decoded, relative, base);
+      _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < DecodedItemsPerThread; ++i)
       {
         const wide_t index = wide_t{threadIdx.x} * DecodedItemsPerThread + i;
@@ -176,20 +253,23 @@ private:
   }
 
 public:
-  _CCCL_DEVICE_API explicit BlockRunLengthDecodeCoop(TempStorage& value) : storage(value) {}
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE explicit BlockRunLengthDecodeCoop(TempStorage& value) : storage(value) {}
 
-  _CCCL_DEVICE_API void Window(ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
-                               ItemT (&decoded)[DecodedItemsPerThread], OffsetT (&result)[1],
-                               OffsetT (&relative)[DecodedItemsPerThread], ControlT window_offset)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Window(
+      ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
+      ItemT (&decoded)[DecodedItemsPerThread], OffsetT (&result)[1],
+      OffsetT (&relative)[DecodedItemsPerThread], ControlT window_offset)
   {
     if (negative(window_offset))
     {
       asm volatile("trap;");
     }
     const wide_t start = static_cast<wide_t>(window_offset);
-    wide_t offsets[RunsPerThread];
-    const wide_t total = prepare(lengths, offsets);
+    run_state prefix[RunsPerThread];
+    const run_state total_state = scan_lengths(lengths, prefix);
+    const wide_t total = total_state.count;
     result[0] = static_cast<OffsetT>(total);
+    _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < DecodedItemsPerThread; ++i)
     {
       decoded[i] = ItemT{};
@@ -200,9 +280,13 @@ public:
     {
       return;
     }
-    decoder_t decoder(storage.decode, values, offsets);
+    ItemT prepared_values[RunsPerThread];
+    wide_t offsets[RunsPerThread];
+    prepare_runs(values, lengths, prefix, total_state, prepared_values, offsets);
+    decoder_t decoder(storage.decode, prepared_values, offsets);
     wide_t wide_relative[DecodedItemsPerThread];
     decoder.RunLengthDecode(decoded, wide_relative, start);
+    _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < DecodedItemsPerThread; ++i)
     {
       const wide_t index = wide_t{threadIdx.x} * DecodedItemsPerThread + i;
@@ -217,17 +301,19 @@ public:
     }
   }
 
-  _CCCL_DEVICE_API void Into(ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
-                             ItemT* destination, long long capacity, ControlT destination_offset,
-                             OffsetT& result)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Into(
+      ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
+      ItemT* destination, long long capacity, ControlT destination_offset,
+      OffsetT& result)
   {
     into<false>(values, lengths, destination, capacity, destination_offset, result, nullptr, 0);
   }
 
-  _CCCL_DEVICE_API void IntoWithOffsets(ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
-                                        ItemT* destination, long long capacity,
-                                        OffsetT* relative_offsets, long long relative_capacity,
-                                        ControlT destination_offset, OffsetT& result)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void IntoWithOffsets(
+      ItemT (&values)[RunsPerThread], LengthT (&lengths)[RunsPerThread],
+      ItemT* destination, long long capacity,
+      OffsetT* relative_offsets, long long relative_capacity,
+      ControlT destination_offset, OffsetT& result)
   {
     into<true>(values, lengths, destination, capacity, destination_offset, result,
                relative_offsets, relative_capacity);

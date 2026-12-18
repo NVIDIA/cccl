@@ -79,6 +79,10 @@ def test_types_and_result(sample, counter, algorithm):
         {"bins_per_thread": 0},
         {"bins": True},
         {"algorithm": "other"},
+        {"ignore_oob": 1},
+        {"ignore_oob": "true"},
+        {"ignore_oob": None},
+        {"ignore_oob": np.bool_(True)},
         {"group": this_warp()},
         {"launch": LaunchFacts(exact_block_dim=(8, 8, 1))},
     ],
@@ -135,6 +139,8 @@ def test_output_and_algorithm_affect_identity():
         _request(),
         _request(counter_type=cutlass.Int32),
         _request(algorithm="sort"),
+        _request(ignore_oob=True),
+        _request(algorithm="sort", ignore_oob=True),
         _request(bins=64),
         _request(bins_per_thread=3),
     ]
@@ -199,10 +205,15 @@ def test_failed_storage_emission_restores_session(monkeypatch, composite):
 
 
 def _composite_request(
-    *, algorithm="atomic", items=3, counter=cutlass.Int32, temp_storage=None
+    *,
+    algorithm="atomic",
+    items=3,
+    counter=cutlass.Int32,
+    ignore_oob=False,
+    temp_storage=None,
 ):
     operation = _histogram.GroupHistogramCompositeSemantics(
-        cutlass.Uint8, items, 70, counter, algorithm
+        cutlass.Uint8, items, 70, counter, algorithm, ignore_oob
     )
     return _histogram._CubHistogramRequest(
         _histogram._plan_with_storage(
@@ -237,6 +248,39 @@ def test_composite_shared_counters(algorithm, counter):
     assert ".Histogram(" not in source
     assert "BlockHistogramCoop" not in source
     assert _request().symbol_name != request.symbol_name
+
+
+def test_composite_ignore_oob_deduplicates_with_fresh_histogram():
+    """Share one BlockHistogramCompositeCoop definition across mixed calls."""
+
+    unchecked = _composite_request(algorithm="atomic", ignore_oob=False)
+    checked_atomic = _composite_request(algorithm="atomic", ignore_oob=True)
+    checked_sort = _composite_request(algorithm="sort", ignore_oob=True)
+    fresh_checked = _request(algorithm="sort", ignore_oob=True)
+    assert (
+        len(
+            {
+                unchecked.symbol_name,
+                checked_atomic.symbol_name,
+                checked_sort.symbol_name,
+                fresh_checked.symbol_name,
+            }
+        )
+        == 4
+    )
+    assert (
+        "BlockHistogramCompositeCoop<"
+        in _histogram._scratch_probe(checked_atomic).size_expression
+    )
+    source = _rendering.render_bundle_source(
+        [unchecked, checked_atomic, checked_sort, fresh_checked]
+    )
+    assert source.count("class BlockHistogramCompositeCoop") == 1
+    assert source.count("class BlockHistogramCoop") == 1
+    assert source.index("class BlockHistogramCompositeCoop") < source.index(
+        "class BlockHistogramCoop"
+    )
+    assert "valid_bin(" in source
 
 
 def test_composite_sort_tile_limit():
