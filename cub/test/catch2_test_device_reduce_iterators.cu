@@ -6,6 +6,7 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/iterator/iterator_adaptor.h>
+#include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/iterator_traversal_tags.h>
 #include <thrust/iterator/transform_iterator.h>
