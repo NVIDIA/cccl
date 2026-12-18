@@ -326,6 +326,38 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
   require_deterministic_sum(h_input, d_output, init_value);
 }
 
+CUB_TEST("Deterministic Device reduce works with float and double on gpu with large magnitudes",
+         "[reduce][deterministic]",
+         CUB_SMALL,
+         float_type_list)
+{
+  using type = typename c2h::get<0, TestType>;
+
+  const int num_items = 1 << 10;
+
+  // The accumulator scales the partial sums of the four bins with the largest magnitudes of `double` when it converts
+  // them, and each of those bins takes a different path there. A bin is 40 binary digits wide.
+  const int bin = GENERATE(0, 1, 2, 3);
+  CAPTURE(bin);
+
+  // The largest magnitude of a bin whose sum over all items does not overflow
+  const type max_abs = cuda::std::ldexp(cuda::std::numeric_limits<type>::max(), -12 - (40 * bin));
+
+  // Only negative values, because their sum always sets the carry of the first bin
+  c2h::device_vector<type> d_input(num_items);
+  c2h::gen(C2H_SEED(2), d_input, -max_abs, type{});
+
+  c2h::device_vector<type> d_output(1);
+
+  const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  auto error =
+    cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
+  REQUIRE(error == cudaSuccess);
+
+  const c2h::host_vector<type> h_input = d_input;
+  require_deterministic_sum(h_input, d_output);
+}
+
 using test_types =
   c2h::type_list<float,
                  double,
