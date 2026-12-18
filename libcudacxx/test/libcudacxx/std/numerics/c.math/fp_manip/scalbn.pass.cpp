@@ -192,6 +192,25 @@ TEST_FUNC constexpr void test_signatures()
 #endif // _CCCL_HAS_LONG_DOUBLE()
 }
 
+struct converts_to_double
+{
+  TEST_FUNC constexpr operator double() const
+  {
+    return 3.0;
+  }
+};
+
+// the functions are overloaded for the floating point types, so an argument that converts to one of them is accepted
+TEST_FUNC constexpr void test_implicit_conversion()
+{
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::ldexp(converts_to_double{}, int{})), double>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::scalbn(converts_to_double{}, int{})), double>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::scalbln(converts_to_double{}, long{})), double>);
+  assert(cuda::std::ldexp(converts_to_double{}, 2) == 12.0);
+  assert(cuda::std::scalbn(converts_to_double{}, -1) == 1.5);
+  assert(cuda::std::scalbln(converts_to_double{}, 1L) == 6.0);
+}
+
 template <class T>
 TEST_FUNC constexpr void test_type()
 {
@@ -210,6 +229,7 @@ TEST_FUNC constexpr bool test()
 #endif // _CCCL_HAS_LONG_DOUBLE()
   test_signatures<int>();
   test_signatures<unsigned short>();
+  test_implicit_conversion();
 
   return true;
 }

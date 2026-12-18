@@ -327,9 +327,9 @@ template <class _Tp>
 
 // scalbn
 
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(is_floating_point_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr _Tp scalbn(_Tp __x, int __exp) noexcept
+//! @brief Implements @c scalbn, which is overloaded and not a template so that its argument is converted implicitly.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __scalbn_impl(_Tp __x, int __exp) noexcept
 {
   _CCCL_IF_CONSTEVAL_DEFAULT
   { // clang does not accept arithmetic on a NaN in a constant expression
@@ -356,12 +356,27 @@ _CCCL_REQUIRES(is_floating_point_v<_Tp>)
   return __x * __factor * __factor * ::cuda::std::__constexpr_exp2<_Tp>(__last);
 }
 
+[[nodiscard]] _CCCL_API constexpr float scalbn(float __x, int __y) noexcept
+{
+  return ::cuda::std::__scalbn_impl(__x, __y);
+}
+
 [[nodiscard]] _CCCL_API constexpr float scalbnf(float __x, int __y) noexcept
 {
   return ::cuda::std::scalbn(__x, __y);
 }
 
+[[nodiscard]] _CCCL_API constexpr double scalbn(double __x, int __y) noexcept
+{
+  return ::cuda::std::__scalbn_impl(__x, __y);
+}
+
 #if _CCCL_HAS_LONG_DOUBLE()
+[[nodiscard]] _CCCL_API constexpr long double scalbn(long double __x, int __y) noexcept
+{
+  return ::cuda::std::__scalbn_impl(__x, __y);
+}
+
 [[nodiscard]] _CCCL_API constexpr long double scalbnl(long double __x, int __y) noexcept
 {
   return ::cuda::std::scalbn(__x, __y);
@@ -661,13 +676,18 @@ template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>
 
 // scalbln
 
-_CCCL_TEMPLATE(class _Tp)
-_CCCL_REQUIRES(is_floating_point_v<_Tp>)
-[[nodiscard]] _CCCL_API constexpr _Tp scalbln(_Tp __x, long __y) noexcept
+//! @brief Implements @c scalbln, which is overloaded for the same reason as @c scalbn.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __scalbln_impl(_Tp __x, long __y) noexcept
 { // an exponent beyond the range of int has the same effect as the limit of that range
-  return ::cuda::std::scalbn(
+  return ::cuda::std::__scalbn_impl(
     __x,
     static_cast<int>(::cuda::std::clamp(__y, long{(numeric_limits<int>::min)()}, long{(numeric_limits<int>::max)()})));
+}
+
+[[nodiscard]] _CCCL_API constexpr float scalbln(float __x, long __y) noexcept
+{
+  return ::cuda::std::__scalbln_impl(__x, __y);
 }
 
 [[nodiscard]] _CCCL_API constexpr float scalblnf(float __x, long __y) noexcept
@@ -675,7 +695,17 @@ _CCCL_REQUIRES(is_floating_point_v<_Tp>)
   return ::cuda::std::scalbln(__x, __y);
 }
 
+[[nodiscard]] _CCCL_API constexpr double scalbln(double __x, long __y) noexcept
+{
+  return ::cuda::std::__scalbln_impl(__x, __y);
+}
+
 #if _CCCL_HAS_LONG_DOUBLE()
+[[nodiscard]] _CCCL_API constexpr long double scalbln(long double __x, long __y) noexcept
+{
+  return ::cuda::std::__scalbln_impl(__x, __y);
+}
+
 [[nodiscard]] _CCCL_API constexpr long double scalblnl(long double __x, long __y) noexcept
 {
   return ::cuda::std::scalbln(__x, __y);
