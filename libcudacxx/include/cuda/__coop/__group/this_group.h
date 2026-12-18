@@ -81,7 +81,8 @@ struct __this_mapping_result
     return 1;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i)
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t
+  static_unit_count([[maybe_unused]] ::cuda::std::size_t __i)
   {
     _CCCL_ASSERT(__i < static_group_count(), "__i out of range");
     return 1;
