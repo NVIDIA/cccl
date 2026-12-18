@@ -151,12 +151,12 @@ struct warp_reduce_batched_wspro
         }
       }
 
+      const auto first_batch_idx  = ToBlocked ? logical_lane_id * max_out_per_thread : logical_lane_id;
+      constexpr auto batch_stride = ToBlocked ? 1 : LogicalWarpThreads;
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < max_out_per_thread; ++i)
       {
-        const auto batch_idx =
-          ToBlocked ? (logical_lane_id * max_out_per_thread) + i : (i * LogicalWarpThreads) + logical_lane_id;
-        if (batch_idx < Batches)
+        if (first_batch_idx < Batches - (i * batch_stride))
         {
           outputs[i] = intermediate_outputs[i];
         }

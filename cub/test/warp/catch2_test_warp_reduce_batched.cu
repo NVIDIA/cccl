@@ -78,7 +78,7 @@ struct assignment_counter_accessor
 
 __global__ void warp_reduce_batched_copy_count_kernel(int* counts, bool to_blocked)
 {
-  using warp_reduce_batched_t = cub::WarpReduceBatched<int, 3, warp_size, false>;
+  using warp_reduce_batched_t _CCCL_NODEBUG = cub::WarpReduceBatched<int, 3, warp_size, false>;
   __shared__ warp_reduce_batched_t::TempStorage temp_storage[block_size / warp_size];
   const int tid             = static_cast<int>(threadIdx.x);
   const int logical_warp_id = tid / warp_size;
