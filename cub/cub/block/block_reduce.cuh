@@ -296,12 +296,11 @@ CUB_NAMESPACE_BEGIN
 //! @tparam BlockDimZ
 //!   **[optional]** The thread block length in threads along the Z dimension (default: 1)
 //!
-// WarpAggregateThreshold: minimum number of warps required to use the parallel
-// warp-0 reduction path. Only applies when Algorithm is BLOCK_REDUCE_WARP_REDUCTIONS
-// or BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC.
-//   -1 (default): only use parallel path when HW redux is available.
-//    0: always use sequential path.
-//   >0: use parallel path when warps >= threshold.
+// WarpAggregateThreshold controls how BLOCK_REDUCE_WARP_REDUCTIONS combines warp aggregates.
+// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC also uses this threshold when it does not use atomics.
+// With -1 (default) or 0, thread 0 combines the warp aggregates sequentially.
+// A positive value sets the minimum number of warps for parallel reduction in warp 0.
+// Blocks with fewer than 32 threads always use the sequential path.
 template <typename T,
           int BlockDimX,
           BlockReduceAlgorithm Algorithm = BLOCK_REDUCE_WARP_REDUCTIONS,
