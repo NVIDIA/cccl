@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -889,3 +890,57 @@ def test_tile_configure_validates_toolkit_selection(tmp_path):
     )
     assert typo_result.returncode != 0
     assert "CUDAToolkit_ROOT" in _collapse_ws(typo_result.stderr)
+
+
+def _cmake_version(cmake_bin: str) -> tuple[int, int] | None:
+    result = subprocess.run(
+        [cmake_bin, "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return None
+    match = re.search(r"cmake version (\d+)\.(\d+)", result.stdout, re.I)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def test_package_input_check_script_sets_policy_floor(tmp_path):
+    raw_candidates = {_cmake_executable()}
+    system_cmake = Path("/usr/bin/cmake")
+    if system_cmake.is_file() and os.access(system_cmake, os.X_OK):
+        raw_candidates.add(str(system_cmake))
+
+    cmake_3x_candidates: list[str] = []
+    for candidate in sorted(raw_candidates):
+        ver = _cmake_version(candidate)
+        if ver is not None and (3, 21) <= ver < (4, 0):
+            cmake_3x_candidates.append(candidate)
+
+    if not cmake_3x_candidates:
+        pytest.skip(
+            "requires CMake 3.21..3.x to exercise unset CMP0057 in script mode"
+        )
+
+    check_module = REPO_ROOT / "tile/cpp/cmake/check-package-inputs.cmake"
+    install_script = tmp_path / "sim_cmake_install.cmake"
+    # Generated cmake_install.cmake scripts in CMake 3.x run with no policy
+    # floor set before executing install(CODE) blocks, and including the check
+    # module must not leak policy changes into subsequent install rules.
+    install_script.write_text(
+        f"""set(CCCL_SOURCE_DIR [[{REPO_ROOT.as_posix()}]])
+set(SKBUILD_STATE [[editable]])
+include([[{check_module.as_posix()}]])
+cmake_policy(GET CMP0057 _leaked_cmp0057)
+if (NOT "${{_leaked_cmp0057}}" STREQUAL "")
+  message(FATAL_ERROR "CMP0057 leaked into caller: ${{_leaked_cmp0057}}")
+endif()
+cuda_coop_tile_check_native_inputs()
+cuda_coop_tile_check_header_inputs()
+""",
+        encoding="utf-8",
+    )
+    for cmake_bin in cmake_3x_candidates:
+        subprocess.run([cmake_bin, "-P", str(install_script)], check=True)
