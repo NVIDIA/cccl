@@ -109,13 +109,24 @@ set_target_properties(
     VISIBILITY_INLINES_HIDDEN YES
 )
 
+set(_translator_env_sep)
+if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+  set(_translator_env_sep "--")
+elseif (CUDA_COOP_TILE_INTERFACE_TRANSLATOR MATCHES "=")
+  message(
+    FATAL_ERROR
+    "CUDA_COOP_TILE_INTERFACE_TRANSLATOR path contains '=', which requires CMake 3.24 or newer: ${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
+  )
+endif()
 set(_interface "${CMAKE_CURRENT_BINARY_DIR}/cuda_coop_tile.tilebc")
 add_custom_command(
   OUTPUT "${_interface}"
   COMMAND
-    "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}" --mlir-to-cudatilebc
-    --no-implicit-module --preview=simt --bytecode-version=13.5
-    "${_tilelib_dir}/interface/cuda_coop_tile.mlir" -o "${_interface}"
+    "${CMAKE_COMMAND}" -E env PYTHONPATH= PYTHONNOUSERSITE=
+    ${_translator_env_sep} "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
+    --mlir-to-cudatilebc --no-implicit-module --preview=simt
+    --bytecode-version=13.5 "${_tilelib_dir}/interface/cuda_coop_tile.mlir" -o
+    "${_interface}"
   DEPENDS
     "${_tilelib_dir}/interface/cuda_coop_tile.mlir"
     "${CUDA_COOP_TILE_INTERFACE_TRANSLATOR}"
@@ -266,6 +277,22 @@ install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install-provider-manifest.cmake")
 
 if (CUDA_COOP_TILE_BUILD_TESTS)
   enable_language(CUDA)
+  if (
+    DEFINED CMAKE_CUDA_COMPILER_TOOLKIT_ROOT
+    AND NOT "${CMAKE_CUDA_COMPILER_TOOLKIT_ROOT}" STREQUAL ""
+  )
+    file(REAL_PATH "${CUDAToolkit_BIN_DIR}" _tile_ctk_bin)
+    file(
+      REAL_PATH "${CMAKE_CUDA_COMPILER_TOOLKIT_ROOT}/bin"
+      _tile_cuda_lang_bin
+    )
+    if (NOT _tile_ctk_bin STREQUAL _tile_cuda_lang_bin)
+      message(
+        FATAL_ERROR
+        "Enabled CUDA compiler toolkit (${CMAKE_CUDA_COMPILER_TOOLKIT_ROOT}/bin) disagrees with CUDAToolkit (${CUDAToolkit_BIN_DIR}). Set CMAKE_CUDA_COMPILER or CUDACXX to match the selected CUDA 13.5 toolkit."
+      )
+    endif()
+  endif()
   enable_testing()
   add_subdirectory(test)
 endif()
