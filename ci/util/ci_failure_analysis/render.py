@@ -25,6 +25,9 @@ WWW_LINK = re.compile(r"(?i)\bwww\.")
 
 # Input validation and shared data.
 
+# The causes, in the order that a report lists their groups.
+CAUSES = ("changes", "already_failing", "intermittent")
+
 
 class ValidationError(ValueError):
     pass
@@ -146,6 +149,7 @@ def load_analysis_context(analysis_file):
         "missing_log_job_count",
         "unlisted_failed_job_count",
         "analysis_skipped",
+        "is_pull_request",
     }
     missing = sorted(expected_fields - set(context))
     if missing:
@@ -179,6 +183,10 @@ def load_analysis_context(analysis_file):
         schema = load_json(Path(__file__).with_name("model-output.schema.json"))
         validate_schema(analysis, schema)
         validate_group_job_references(analysis, jobs)
+        analysis["groups"].sort(key=lambda group: CAUSES.index(group["cause"]))
+    is_pull_request = context["is_pull_request"]
+    if not isinstance(is_pull_request, bool):
+        raise ValidationError("is_pull_request must be a boolean")
 
     run = context["run"]
     validate_run(run)
@@ -189,7 +197,12 @@ def load_analysis_context(analysis_file):
         missing_log_job_count,
         analysis_skipped,
         unlisted_failed_job_count,
+        is_pull_request,
     )
+
+
+def has_other_causes(analysis):
+    return any(group["cause"] != "changes" for group in analysis["groups"])
 
 
 def validate_repository(repository):
@@ -243,6 +256,21 @@ def missing_logs_notice(
 
 
 # GitHub report.
+
+# The label and the author's next step for each cause that is not the PR's changes.
+OTHER_CAUSES = {
+    "already_failing": (
+        "Broken base branch",
+        "A re-run cannot pass. Update the branch when the base branch has the fix.",
+    ),
+    "intermittent": ("Intermittent failure", "A re-run can pass."),
+}
+# The heading of each cause in the report of a nightly or weekly run.
+SCHEDULED_HEADINGS = {
+    "changes": "New",
+    "already_failing": "Still failing",
+    "intermittent": "Intermittent",
+}
 
 
 def sanitize_html(value, limit=1200):
@@ -330,12 +358,25 @@ def render_github_group(index, group, jobs, repository, run_id, include_all_jobs
     return lines
 
 
+def render_github_cause_heading(cause, previous_cause, is_pull_request):
+    if not is_pull_request:
+        return [f"#### {SCHEDULED_HEADINGS[cause]}", ""]
+    if cause == "changes":
+        return []
+    label, next_step = OTHER_CAUSES[cause]
+    lines = [f"**{label}.** {next_step}", ""]
+    if previous_cause not in OTHER_CAUSES:
+        lines[:0] = ["#### Not caused by this PR's changes", ""]
+    return lines
+
+
 def render_github_report(
     analysis,
     jobs,
     repository,
     run_id,
     include_all_jobs,
+    is_pull_request,
     missing_log_job_count=0,
     analysis_skipped=False,
     unlisted_failed_job_count=0,
@@ -346,7 +387,15 @@ def render_github_report(
     )
     if notice:
         lines.extend([notice, ""])
+    headed = has_other_causes(analysis)
+    previous_cause = None
     for index, group in enumerate(analysis["groups"], start=1):
+        cause = group["cause"]
+        if headed and cause != previous_cause:
+            lines.extend(
+                render_github_cause_heading(cause, previous_cause, is_pull_request)
+            )
+        previous_cause = cause
         lines.extend(
             render_github_group(
                 index,
@@ -479,7 +528,15 @@ def render_slack_thread(
     )
     if notice:
         overview_lines.extend([notice, ""])
+    headed = has_other_causes(analysis)
+    previous_cause = None
     for index, group in enumerate(analysis["groups"], start=1):
+        cause = group["cause"]
+        if headed and cause != previous_cause:
+            if previous_cause:
+                overview_lines.append("")
+            overview_lines.append(f"*{SCHEDULED_HEADINGS[cause]}*")
+        previous_cause = cause
         job_ids = group["job_ids"]
         job_label = "job" if len(job_ids) == 1 else "jobs"
         overview_lines.append(
@@ -543,6 +600,7 @@ def main():
         missing_log_job_count,
         analysis_skipped,
         unlisted_failed_job_count,
+        is_pull_request,
     ) = load_analysis_context(args.analysis_file)
     run_id = str(run["id"])
 
@@ -554,6 +612,7 @@ def main():
             args.repository,
             run_id,
             include_all_jobs,
+            is_pull_request,
             missing_log_job_count,
             analysis_skipped,
             unlisted_failed_job_count,
