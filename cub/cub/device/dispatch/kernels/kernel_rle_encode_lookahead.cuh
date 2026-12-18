@@ -759,15 +759,15 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
       ptx::mbarrier_init(&full[slot_id], 1);
       ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
       ptx::mbarrier_init(&prefixed[slot_id], 1);
-      ptx::mbarrier_init(&empty[slot_id], store_warps + 1); // store warps + the bookkeeper
+      ptx::mbarrier_init(&empty[slot_id], (store_warps + 1) * detail::warp_threads); // store warps + bookkeeper (all lanes)
       for (int cw = 0; cw < compute_warps; ++cw)
       {
-        ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], 1); // that compute warp's lane0
+        ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], detail::warp_threads); // all lanes of compute warp
       }
     }
     for (int p = 0; p < max_pos_ring_stages; ++p)
     {
-      ptx::mbarrier_init(&pos_buf_free[p], store_warps);
+      ptx::mbarrier_init(&pos_buf_free[p], store_warps * detail::warp_threads);
     }
 
     ptx::mbarrier_init(&clc_bar, 1); // 1 arrival
@@ -856,12 +856,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const int tile_id = tile_id_buf[slot_id];
           if (tile_id >= num_tiles)
           {
+            // STORE waits computed + its warp-tile's staged_warp_tile, so arrive both
             if (lane_id == 0)
             {
-              // STORE waits computed + its warp-tile's staged_warp_tile, so arrive both
               ptx::mbarrier_arrive(&computed[slot_id]);
-              ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]);
             }
+            ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]);
             break;
           }
           // slot is ready!
@@ -940,11 +940,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             _CUB::detail::rle::encode::stage_head_positions<items_per_thread>(
               my_flags, pos_dst, warp_tile_offset, lane_id);
           } // stage flags
-          __syncwarp();
-          if (lane_id == 0)
-          {
-            ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]); // this warp-tile's positions ready
-          }
+          ptx::mbarrier_arrive(&staged_warp_tile[slot_id][compute_warp_id]); // this warp-tile's positions ready
         }
       }
       // if you are poll
@@ -1009,10 +1005,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const int tile_id = tile_id_buf[slot_id];
           if (tile_id >= num_tiles)
           {
-            if (lane_id == 0)
-            {
-              ptx::mbarrier_arrive(&empty[slot_id]);
-            }
+            ptx::mbarrier_arrive(&empty[slot_id]);
             break;
           }
           // lane i: run-count sum over warp-tiles [0, i) = where warp-tile i's runs begin within the tile
@@ -1057,13 +1050,9 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
               buf_run_length[it] = run.next_head_pos - run.head_pos_in_warp_tile;
             }
 
-            __syncwarp();
-            if (lane_id == 0)
+            if (pos_ring_stages < key_ring_stages)
             {
-              if (pos_ring_stages < key_ring_stages)
-              {
-                ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
-              }
+              ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
             }
 
             // wait for prefixed (3/3)
@@ -1086,11 +1075,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 d_counts[global_run_idx] = buf_run_length[it];
               }
             }
-            __syncwarp();
-            if (lane_id == 0)
-            {
-              ptx::mbarrier_arrive(&empty[slot_id]);
-            }
+            ptx::mbarrier_arrive(&empty[slot_id]);
             continue;
           } // reg buf
           // if not reg buffed, we do the normal things, i.e. prefixed wait, then staged_warp_tile, then drain
@@ -1166,16 +1151,12 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             }
             // ^^^ regressed case ^^^
           }
-          __syncwarp();
-          if (lane_id == 0)
+          if (pos_ring_stages < key_ring_stages)
           {
-            if (pos_ring_stages < key_ring_stages)
-            {
-              ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
-            }
-            // store done, load may proceed!
-            ptx::mbarrier_arrive(&empty[slot_id]);
+            ptx::mbarrier_arrive(&pos_buf_free[pos_ring.slot]);
           }
+          // store done, load may proceed!
+          ptx::mbarrier_arrive(&empty[slot_id]);
         }
       }
       // if you are the bookkeeper
@@ -1189,10 +1170,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
           const int tile_id = tile_id_buf[slot_id];
           if (tile_id >= num_tiles)
           {
-            if (lane_id == 0)
-            {
-              ptx::mbarrier_arrive(&empty[slot_id]);
-            }
+            ptx::mbarrier_arrive(&empty[slot_id]);
             break;
           }
           const int tile_len = static_cast<int>(
@@ -1261,8 +1239,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
             {
               *d_num_runs = (NumRunsT) (curr_prefix_run_count + tile_total_runs);
             }
-            ptx::mbarrier_arrive(&empty[slot_id]); // bookkeeping done, slot may recycle
           }
+          ptx::mbarrier_arrive(&empty[slot_id]); // bookkeeping done, slot may recycle
         }
       }
     });
