@@ -40,7 +40,7 @@ public:
 
 private:
   storage_t& temp_storage;
-  const unsigned linear_tid;
+  const int linear_tid;
 
   // Only the first merge round writes into raw scratch; all subsequent destinations already contain live keys.
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
@@ -70,8 +70,8 @@ private:
   {
     const int log_threads = layout_t::pair_thread_log(log_runs, round);
     const int threads     = 1 << log_threads;
-    const int pair_id     = static_cast<int>(linear_tid / threads);
-    const int lane        = static_cast<int>(linear_tid % threads);
+    const int pair_id     = linear_tid / threads;
+    const int lane        = linear_tid % threads;
     const auto pair       = layout_t::pair_bounds(offsets, runs, pair_id, span);
     const auto window     = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
     const int count       = window.end - window.begin;
@@ -131,10 +131,12 @@ private:
   }
 
 public:
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_ping_pong(storage_t& temp_storage, const unsigned tid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_ping_pong(storage_t& temp_storage, const int tid)
       : temp_storage{temp_storage}
       , linear_tid{tid}
-  {}
+  {
+    _CCCL_ASSUME(linear_tid >= 0);
+  }
 
   template <typename CompareOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE const key_t*

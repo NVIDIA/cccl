@@ -612,20 +612,22 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
                                            cub::detail::block_merge_register_staged<policy>>;
   __shared__ int keys[641];
   __shared__ typename backend::storage_t storage;
-  for (int index = static_cast<int>(threadIdx.x); index < 640; index += 128)
+
+  const int tid = threadIdx.x;
+  for (int index = tid; index < 640; index += 128)
   {
     keys[index] = input[index];
   }
-  if (threadIdx.x == 0)
+  if (tid == 0)
   {
     keys[640] = 0;
   }
   ::__syncthreads();
-  backend merge{storage, threadIdx.x};
+  backend merge{storage, tid};
   if (shared_output)
   {
     const int* result = merge.merge_to_shared(keys, offsets, runs, cuda::std::less<>{});
-    for (int index = static_cast<int>(threadIdx.x); index < 640; index += 128)
+    for (int index = tid; index < 640; index += 128)
     {
       output[index] = result[index];
     }
@@ -636,7 +638,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
     merge.merge(keys, offsets, runs, items, cuda::std::less<>{});
     for (int item = 0; item < 5; ++item)
     {
-      output[(threadIdx.x * 5) + item] = items[item];
+      output[(tid * 5) + item] = items[item];
     }
   }
 }
@@ -677,8 +679,9 @@ CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block
 _CCCL_KERNEL_ATTRIBUTES void
 check_run_order(const int* keys, const int* offsets, int* results, int runs, int total, bool descending)
 {
-  using policy         = cub::detail::block_merge_policy<int, 32, 2>;
-  results[threadIdx.x] = policy::is_sorted(keys, offsets, runs, total, threadIdx.x, merge_order{descending});
+  using policy  = cub::detail::block_merge_policy<int, 32, 2>;
+  const int tid = threadIdx.x;
+  results[tid]  = policy::is_sorted(keys, offsets, runs, total, tid, merge_order{descending});
 }
 
 CUB_TEST("BlockMerge validates order within each run", "[block][merge][preconditions]", CUB_SMALL)

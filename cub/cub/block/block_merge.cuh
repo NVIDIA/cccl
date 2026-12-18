@@ -105,12 +105,12 @@ struct block_merge_layout
   static constexpr int log_warps   = ::cuda::ilog2(warps > 0 ? warps : 1);
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_window
-  thread_window(const unsigned tid, const int total)
+  thread_window(const int tid, const int total)
   {
-    _CCCL_ASSERT(tid < BlockThreads && total >= 0 && total <= tile_size,
+    _CCCL_ASSERT(tid >= 0 && tid < BlockThreads && total >= 0 && total <= tile_size,
                  "Thread and live count must be within the tile");
 
-    const int begin = static_cast<int>(tid * ItemsPerThread);
+    const int begin = tid * ItemsPerThread;
     const int end   = ::cuda::min(begin + ItemsPerThread, total);
 
     return {begin, ::cuda::max(begin, end)};
@@ -285,8 +285,8 @@ struct block_merge_policy
   using cursor_t _CCCL_NODEBUG = _CUB::detail::block_merge_cursor<KeyT, CompareOp>;
 
   template <typename CompareOp>
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool is_sorted(
-    const KeyT* keys, const int* offsets, const int runs, const int total, const unsigned tid, CompareOp compare_op)
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool
+  is_sorted(const KeyT* keys, const int* offsets, const int runs, const int total, const int tid, CompareOp compare_op)
   {
     const auto window = layout_t::thread_window(tid, total);
     for (int index = window.begin; index < window.end; ++index)
@@ -306,9 +306,9 @@ struct block_merge_policy
 
   template <int Items>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
-  load(const KeyT* keys, const unsigned tid, const int total, KeyT (&out)[Items])
+  load(const KeyT* keys, const int tid, const int total, KeyT (&out)[Items])
   {
-    _CUB::LoadDirectBlocked(static_cast<int>(tid), keys, out, total, KeyT{});
+    _CUB::LoadDirectBlocked(tid, keys, out, total, KeyT{});
   }
 
   template <int Items>
@@ -413,7 +413,7 @@ class BlockMerge
 
   // Shared storage reference and linear thread ID.
   temp_storage_t& temp_storage;
-  const unsigned linear_tid = _CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
+  const int linear_tid = _CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ);
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static temp_storage_t& private_storage()
   {
@@ -440,12 +440,12 @@ class BlockMerge
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE KeyT* stage_input(const KeyT* keys, const int total)
   {
     KeyT items[ItemsPerThread];
-    _CUB::LoadDirectStriped<block_threads>(static_cast<int>(linear_tid), keys, items, total, KeyT{});
+    _CUB::LoadDirectStriped<block_threads>(linear_tid, keys, items, total, KeyT{});
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int item = 0; item < ItemsPerThread; ++item)
     {
-      const int rank = static_cast<int>(linear_tid) + (item * block_threads);
+      const int rank = linear_tid + (item * block_threads);
       if (rank < total)
       {
         _CUB::detail::uninitialized_copy_single(temp_storage.input.keys + rank, items[item]);

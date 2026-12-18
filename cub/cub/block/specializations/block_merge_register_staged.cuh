@@ -37,7 +37,7 @@ class block_merge_register_staged
 
   static constexpr int items_per_thread = MergePolicy::items_per_thread;
   static constexpr int pair_capacity    = items_per_thread + 2;
-  const unsigned linear_tid;
+  const int linear_tid;
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned
   pair_fit_mask(const int* offsets, const int runs, const int effective, const int log_runs)
@@ -51,7 +51,7 @@ class block_merge_register_staged
     using warp_storage_t _CCCL_NODEBUG = warp_reduce_t::TempStorage;
     constexpr int storage_warps        = layout_t::warps > 0 ? layout_t::warps : 1;
     __shared__ warp_storage_t warp_storage[storage_warps];
-    const unsigned warp_id = linear_tid / warp_threads;
+    const int warp_id = linear_tid / warp_threads;
 
     const int lane   = _CUB::detail::logical_lane_id();
     const int offset = offsets[::cuda::min(lane, runs)];
@@ -89,8 +89,8 @@ class block_merge_register_staged
   {
     const int log_threads = layout_t::pair_thread_log(log_runs, round);
     const int threads     = 1 << log_threads;
-    const int pair_id     = static_cast<int>(linear_tid / threads);
-    const int lane        = static_cast<int>(linear_tid % threads);
+    const int pair_id     = linear_tid / threads;
+    const int lane        = linear_tid % threads;
     const auto pair       = layout_t::pair_bounds(offsets, runs, pair_id, span);
     const auto window     = layout_t::pair_window(pair.end - pair.begin, log_threads, lane);
     const int count       = window.end - window.begin;
@@ -147,9 +147,11 @@ class block_merge_register_staged
 public:
   using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<1>;
 
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_register_staged(storage_t&, const unsigned tid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_register_staged(storage_t&, const int tid)
       : linear_tid{tid}
-  {}
+  {
+    _CCCL_ASSUME(linear_tid >= 0);
+  }
 
   template <typename CompareOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
