@@ -2,6 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+# Generated cmake_install.cmake scripts in CMake 3.x do not set a policy floor
+# before running install(CODE) blocks, so scope CMake 3.21+ policies (such as
+# CMP0057 for IN_LIST) strictly to the functions defined in this module.
+cmake_policy(PUSH)
+cmake_policy(VERSION 3.21...3.31)
+
 set(
   _cuda_coop_tile_sdk_files
   LinkageProviderAPI.h
@@ -209,3 +215,5 @@ function(cuda_coop_tile_install_input_check)
   )
   set(cuda_coop_tile_install_check_registered TRUE PARENT_SCOPE)
 endfunction()
+
+cmake_policy(POP)
