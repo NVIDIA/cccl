@@ -31,9 +31,9 @@ Terms
 
          <span id="term-collective"></span>
 
-      One of the package's functions that the threads of a
-      :term:`thread group` call together, such as ``load``, ``reduce`` or
-      ``exclusive_sum``. Every thread of the group makes the call. See
+      A function called inside a kernel with a :term:`thread group`. An
+      individual thread can call ``sum`` on its own items. For a collective,
+      such as a block load or a warp scan, every group member calls it. See
       :ref:`Participation <coop-concepts-participation>` and
       :ref:`the top of the API reference <cuda_coop-module>`.
 
@@ -190,9 +190,9 @@ Terms
       :ref:`TempStorage <coop-temp-storage>`.
 
    thread group
-      The threads that make a call together. The first argument of every
-      :term:`primitive` names them: ``this_block()``, ``this_warp()`` or
-      ``this_warp().group_by(n)``. See
+      The threads that participate in a call. The first argument of a
+      :term:`primitive` names the group. A sum can take ``this_thread()``,
+      ``this_block()``, ``this_warp()`` or ``this_warp().group_by(n)``. See
       :ref:`Thread groups <coop-thread-groups>`.
 
    lane
@@ -208,8 +208,9 @@ Terms
 
    rank
       A thread's position in its :term:`thread group`, counted from 0.
-      ``group.rank()`` returns it. ``reduce`` and ``sum`` leave their result
-      in the thread with rank 0. ``radix_rank_keys`` and the ``ranks`` of
+      ``group.rank()`` returns it. Rank 0 holds the result of a block or
+      warp reduction. With ``this_thread()``, each caller holds its own sum.
+      ``radix_rank_keys`` and the ``ranks`` of
       ``exchange`` use the word for a position among the items of a
       :term:`tile`. See :ref:`Thread groups <coop-thread-groups>`.
 

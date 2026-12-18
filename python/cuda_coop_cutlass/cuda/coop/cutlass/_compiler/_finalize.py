@@ -80,7 +80,7 @@ def _trace_finalize_hook(dsl, module, function_name):
 
     The matching session supplies deduplicated wrapper requests and every
     recorded scratch use. Compile first to learn exact C++ layouts, then plan
-    and insert allocations. Mark the provider calls convergent, then attach
+    and insert allocations. Mark cooperative calls convergent, then attach
     the provider and device-operator paths to the GPU modules on Linux.
     On Windows, record them in the traced module's device-link plan.
     Other trace sessions remain separate, including nested compilations.
