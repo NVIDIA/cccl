@@ -48,14 +48,17 @@ Runtime environment variables
    provider bundle. Set this to ``common`` to use a shared header prefix
    across operations. The first provider cache miss compiles the broader
    header set. Set this to ``off`` to use per-bundle headers and disable PCH.
+   Values are case-insensitive. An empty or whitespace-only value selects
+   ``auto``. An unrecognized value raises ``ValueError`` during compilation.
 
    With either ``auto`` or ``common``, NVRTC 12.8 or later can create a PCH
    on a provider cache miss. Later misses in the same process can reuse it
    when the header prefix, target and compiler options match. Earlier
    NVRTC versions compile the selected headers directly on each miss.
    PCH files are stored in a temporary directory that is removed on normal
-   process exit. If PCH creation exhausts the NVRTC heap, subsequent misses
-   for that header set use ordinary compilation.
+   process exit. The process disables PCH for that header set if NVRTC
+   compiles the provider but fails to create the PCH, or if compilation
+   with PCH fails and a retry without it succeeds.
 
 ``CUDA_COOP_CUTLASS_SOURCE_DUMP_DIR``
    Writes generated CUDA source to this directory for compiler diagnostics.
