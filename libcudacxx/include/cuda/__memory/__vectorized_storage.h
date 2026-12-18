@@ -40,8 +40,10 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
+inline constexpr size_t __max_vector_size_pre_sm100 = 16;
+
 // 32-byte accesses are supported since PTX ISA 9.0, and only for global memory on sm_100 and newer
-inline constexpr size_t __max_memory_access_width = (__cccl_ptx_isa >= 900ULL) ? 32ull : 16ull;
+inline constexpr size_t __max_memory_access_width = (__cccl_ptx_isa >= 900ULL) ? 32ull : __max_vector_size_pre_sm100;
 
 //! Uninitialized storage of `_NumVectors` vectors of `_WordsPerVector` words, aligned for the widest vector access that
 //! evenly divides it, at most to `_MaxMemoryAccessWidth` but at least to `_MinAlignment`
