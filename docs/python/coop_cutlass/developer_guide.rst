@@ -571,6 +571,8 @@ provider calls.
        ``_headers/_toolkit.py``
    * - Compiler validation and launch facts
      - ``_compiler/_runtime.py``, ``_compiler/_launch.py``
+   * - Runtime readiness, target selection, and cache identity
+     - ``_environment.py`` and ``_environment.pyi``
    * - User-facing values and groups
      - ``_thread_data.py``, ``_thread_group.py``, ``_temp_storage.py``,
        and their ``.pyi`` files
@@ -690,7 +692,7 @@ that diagram.
   ``_group_reduce_batched``, ``_group_scan``, ``_group_exchange``,
   ``_group_shuffle``, ``_group_merge_sort``, ``_group_radix_sort``,
   ``_group_topk``, ``_group_neighbors``, ``_group_histogram``,
-  ``_group_run_length`` and ``_device_operator``. ``api.rst`` renders each
+  ``_group_run_length``, ``_environment`` and ``_device_operator``. ``api.rst`` renders each
   under its section heading with the options ``:no-members:``,
   ``:no-special-members:`` and ``:no-index:``, followed by
   ``.. currentmodule:: cuda.coop.cutlass``. Notes for maintainers go in an

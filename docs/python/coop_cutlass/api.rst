@@ -285,6 +285,23 @@ Run Length Decode
 .. autofunction:: run_length_decode
 .. autofunction:: run_length_decode_into
 
+.. _coop-cutlass-environment:
+
+Runtime availability and caching
+--------------------------------
+
+.. automodule:: cuda.coop.cutlass._environment
+   :no-members:
+   :no-special-members:
+   :no-index:
+
+.. currentmodule:: cuda.coop.cutlass
+
+.. autofunction:: is_available
+.. autofunction:: availability_reason
+.. autofunction:: resolve_target_arch
+.. autofunction:: cache_fingerprint
+
 .. _coop-cutlass-device-operators:
 
 Compiled device operators

@@ -125,5 +125,11 @@ current account. The compiler process checks the reported path against the
 toolkit selected by the headers before loading that DLL itself.
 
 Keep headers and the toolkit installation unchanged while compilation is in
-progress. Recompile kernels after changing those inputs. Follow the
+progress. Recompile kernels after changing those inputs. For optional
+integrations and application disk caches of compiled CuTe kernels, see
+:func:`~cuda.coop.cutlass.is_available`,
+:func:`~cuda.coop.cutlass.availability_reason`,
+:func:`~cuda.coop.cutlass.resolve_target_arch` and
+:func:`~cuda.coop.cutlass.cache_fingerprint` under
+:ref:`Runtime availability and caching <coop-cutlass-environment>`. Follow the
 compilation path in the :doc:`Developer Guide <developer_guide>`.
