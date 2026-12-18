@@ -52,12 +52,13 @@ template <bool _IsMax, class _Tp>
 [[nodiscard]] _CCCL_API constexpr _Tp __fmax_fmin_int(const _Tp __x, const _Tp __y) noexcept
 {
   // A floating-point NaN check can prevent constant folding with -ftz=true.
+  // Keep the ternary in __pick_y to avoid a branch on SM 120 with CUDA 12.9 and 13.0.
   const auto __x_bits     = ::cuda::std::__fp_get_storage(__x);
   const auto __y_bits     = ::cuda::std::__fp_get_storage(__y);
   const bool __x_nan      = ::cuda::std::__isnan_storage(__x);
   const bool __y_nan      = ::cuda::std::__isnan_storage(__y);
   const bool __x_lt_y     = ::cuda::std::__fp_to_comparable_int(__x) < ::cuda::std::__fp_to_comparable_int(__y);
-  const bool __pick_y     = !__y_nan && (__x_nan || (__x_lt_y == _IsMax));
+  const bool __pick_y     = __x_nan ? !__y_nan : (!__y_nan && __x_lt_y == _IsMax);
   const auto __result     = __pick_y ? __y_bits : __x_bits;
   const auto __quiet_bits = ::cuda::std::__fp_get_storage(::cuda::std::numeric_limits<_Tp>::quiet_NaN());
   return ::cuda::std::__fp_from_storage<_Tp>((__x_nan && __y_nan) ? __quiet_bits : __result);
