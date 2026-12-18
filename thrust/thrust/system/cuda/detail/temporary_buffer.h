@@ -17,12 +17,36 @@
 #include <thrust/system/cuda/error.h>
 #include <thrust/system/detail/bad_alloc.h>
 
+#include <cuda/__device/attributes.h>
+#include <cuda/__memory_pool/device_memory_pool.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__utility/pair.h>
 
 THRUST_NAMESPACE_BEGIN
 namespace cuda_cub
 {
+namespace detail
+{
+// cudaMallocAsync allocates from the device's current memory pool, which is the default pool unless the user
+// replaced it. The default pool's release threshold is 0 unless someone set it, so every synchronization returns
+// the freed temporary storage to the driver and the next allocation has to map it again. libcu++ raises a zero
+// threshold when it hands out the default pool; ask it for the pool once so par_nosync gets the same policy.
+_CCCL_HOST_API inline void apply_default_memory_pool_policy()
+{
+  int device{};
+  if (cudaGetDevice(&device) != cudaSuccess)
+  {
+    static_cast<void>(cudaGetLastError());
+    return;
+  }
+  const ::cuda::device_ref dev{device};
+  if (::cuda::device_attributes::memory_pools_supported(dev))
+  {
+    static_cast<void>(::cuda::device_default_memory_pool(dev));
+  }
+}
+} // namespace detail
+
 // If par_nosync does not have a user provided allocator attached, these
 // overloads should be selected.
 
@@ -30,6 +54,7 @@ template <typename T>
 _CCCL_HOST_API ::cuda::std::pair<T*, ::cuda::std::ptrdiff_t>
 get_temporary_buffer(par_nosync_t&, ::cuda::std::ptrdiff_t n)
 {
+  detail::apply_default_memory_pool_policy();
   void* ptr;
   cudaError_t status = cudaMallocAsync(&ptr, sizeof(T) * n, nullptr);
 
@@ -76,6 +101,7 @@ template <typename T>
 _CCCL_HOST_API ::cuda::std::pair<T*, ::cuda::std::ptrdiff_t>
 get_temporary_buffer(execute_on_stream_nosync& system, ::cuda::std::ptrdiff_t n)
 {
+  detail::apply_default_memory_pool_policy();
   void* ptr;
   cudaError_t status = cudaMallocAsync(&ptr, sizeof(T) * n, get_stream(system));
 
