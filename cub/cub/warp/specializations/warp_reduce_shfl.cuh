@@ -86,6 +86,42 @@ template <typename ReductionOp, typename T>
   }
 }
 
+// Whether the lanes without a valid item can contribute warp_reduce_identity to a reduction
+template <typename ReductionOp, typename T>
+[[nodiscard]] _CCCL_API constexpr bool warp_reduce_has_identity() noexcept
+{
+  if constexpr (is_cuda_minimum_maximum_v<ReductionOp> && !is_cuda_minimum_maximum_v<ReductionOp, T>)
+  {
+    // cuda::minimum<U> and cuda::maximum<U> convert the identity of T to U, which can change its value
+    return false;
+  }
+  else if constexpr (is_cuda_minimum_maximum_v<ReductionOp, T> && ::cuda::is_floating_point_v<T>)
+  {
+    // cuda::identity_element is wrong for types without infinity (NVIDIA/cccl#13341), but NaN is an identity as well
+    return ::cuda::std::numeric_limits<T>::has_quiet_NaN || ::cuda::std::numeric_limits<T>::has_infinity;
+  }
+  else
+  {
+    return ::cuda::has_identity_element_v<ReductionOp, T>;
+  }
+}
+
+// Which lanes of a logical warp take part in a reduction
+enum class warp_reduce_lanes
+{
+  // All lanes execute the reduction and contribute a valid item.
+  all_valid,
+  // All lanes execute the reduction, but only the first valid_items lanes contribute a valid item.
+  all_active,
+  // Only the first valid_items lanes contribute a valid item, and the other lanes may not exist. This is the case for
+  // the last warp of a thread block whose size is not a multiple of the warp size. For example, BlockReduce with 100
+  // threads reduces 4 warps of 32 lanes, but only 4 threads execute in the last warp.
+  some_active,
+};
+
+template <warp_reduce_lanes Lanes>
+using warp_reduce_lanes_t = ::cuda::std::integral_constant<warp_reduce_lanes, Lanes>;
+
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
 template <typename T, int LogicalWarpThreads>
 struct WarpReduceShfl
@@ -299,15 +335,17 @@ struct WarpReduceShfl
     });
   }
 
-  // If AllLanesValid is true, every lane in the logical warp contributes its input.
-  // Otherwise, only the first valid_items lanes contribute their inputs.
-  template <bool AllLanesValid, typename ReductionOp>
+  // Lanes: Which lanes of the logical warp execute the reduction and contribute a valid item
+  template <warp_reduce_lanes Lanes, typename ReductionOp>
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(
     const T input,
     [[maybe_unused]] const int valid_items,
     [[maybe_unused]] ReductionOp reduction_op,
-    ::cuda::std::bool_constant<AllLanesValid>)
+    warp_reduce_lanes_t<Lanes>)
   {
+    [[maybe_unused]] constexpr bool AllLanesValid  = Lanes == warp_reduce_lanes::all_valid;
+    [[maybe_unused]] constexpr bool AllLanesActive = Lanes != warp_reduce_lanes::some_active;
+
     if constexpr (LogicalWarpThreads == 1)
     {
       return input;
@@ -325,21 +363,27 @@ struct WarpReduceShfl
       }
       else
       {
-        constexpr bool has_identity = ::cuda::has_identity_element_v<ReductionOp, T>;
-        T reduce_value              = input;
-        if constexpr (is_full_warp && (AllLanesValid || has_identity) && is_warp_redux_op_supported<ReductionOp, T>)
+        constexpr bool has_identity = _CUB::detail::warp_reduce_has_identity<ReductionOp, T>();
+        constexpr bool use_redux =
+          is_full_warp && (AllLanesValid || has_identity) && is_warp_redux_op_supported<ReductionOp, T>;
+        // All logical lanes being valid does not fill the shuffle width for a non-power-of-two group. Lanes without a
+        // valid item can reduce the identity instead, but only if they are active.
+        constexpr bool use_full_shuffle =
+          is_power_of_two && ::cuda::is_trivially_copyable_v<T> && (AllLanesValid || (AllLanesActive && has_identity));
+
+        T reduce_value = input;
+        if constexpr (!AllLanesValid && (use_redux || use_full_shuffle))
         {
-          if constexpr (!AllLanesValid)
-          {
-            reduce_value = lane_id <= last_lane ? input : _CUB::detail::warp_reduce_identity<ReductionOp, T>();
-          }
+          reduce_value = lane_id <= last_lane ? input : _CUB::detail::warp_reduce_identity<ReductionOp, T>();
+        }
+        if constexpr (use_redux)
+        {
           if (const auto output = _CUB::detail::warp_redux(reduce_value, member_mask, reduction_op))
           {
             return *output;
           }
         }
-        // All logical lanes being valid does not fill the shuffle width for a non-power-of-two group.
-        if constexpr (is_power_of_two && AllLanesValid && ::cuda::is_trivially_copyable_v<T>)
+        if constexpr (use_full_shuffle)
         {
           FullShuffleReduce(reduce_value, reduction_op);
         }

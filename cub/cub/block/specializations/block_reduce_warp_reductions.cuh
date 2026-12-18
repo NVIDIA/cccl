@@ -214,8 +214,9 @@ struct BlockReduceWarpReductions
         constexpr int logical_lanes = ::cuda::next_power_of_two(warps);
         WarpReduceShfl<T, logical_lanes> warp_reduce{};
 
-        constexpr bool all_lanes_valid = FullTile && (warps == logical_lanes);
-        warp_aggregate = warp_reduce.Reduce(val, num_warps, reduction_op, bool_constant_v<all_lanes_valid>);
+        constexpr auto lanes =
+          FullTile && (warps == logical_lanes) ? warp_reduce_lanes::all_valid : warp_reduce_lanes::some_active;
+        warp_aggregate = warp_reduce.Reduce(val, num_warps, reduction_op, warp_reduce_lanes_t<lanes>{});
       }
       return warp_aggregate;
     }
@@ -276,7 +277,10 @@ struct BlockReduceWarpReductions
     {
       const int warp_num_valid =
         (warp_offset + logical_warp_size <= num_valid) ? logical_warp_size : num_valid - warp_offset;
-      input = warp_reduce.Reduce(input, reduction_op, warp_num_valid);
+      // The last warp is incomplete if the block size is not a multiple of the warp size, so its lanes without a
+      // valid item may not exist.
+      input = WarpReduceShfl<T, logical_warp_size>{}.Reduce(
+        input, warp_num_valid, reduction_op, warp_reduce_lanes_t<warp_reduce_lanes::some_active>{});
     }
 
     // Update outputs and block_aggregate with warp-wide aggregates from lane-0s

@@ -183,7 +183,8 @@ struct BlockReduceRaking
       }
       else
       {
-        partial = warp_reduce.Reduce(partial, reduction_op, num_valid);
+        partial = WarpReduceShfl<T, RAKING_THREADS>{}.Reduce(
+          partial, num_valid, reduction_op, warp_reduce_lanes_t<warp_reduce_lanes::some_active>{});
       }
     }
     else
@@ -216,7 +217,8 @@ struct BlockReduceRaking
         {
           const int valid_raking_threads =
             IsFullTile ? RAKING_THREADS : (num_valid + SEGMENT_LENGTH - 1) / SEGMENT_LENGTH;
-          partial = warp_reduce.Reduce(partial, reduction_op, valid_raking_threads);
+          partial = WarpReduceShfl<T, RAKING_THREADS>{}.Reduce(
+            partial, valid_raking_threads, reduction_op, warp_reduce_lanes_t<warp_reduce_lanes::some_active>{});
         }
       }
     }
