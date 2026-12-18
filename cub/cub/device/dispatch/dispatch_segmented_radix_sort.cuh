@@ -356,12 +356,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedRadixSort"
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       if (invocation_index + 1 < num_invocations)
       {
         begin_offsets_current_it += num_current_segments;
@@ -827,10 +821,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_passes(
                     current_bit,
                     pass_bits,
                     decomposer)))
-      {
-        return err;
-      }
-      if (const auto err = CubDebug(::cudaPeekAtLastError()))
       {
         return err;
       }
