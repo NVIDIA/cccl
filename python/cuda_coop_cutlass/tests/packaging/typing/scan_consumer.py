@@ -88,6 +88,16 @@ def check_cutlass_scan_surface(scalar: Uint32) -> None:
         Uint32,
     )
     assert_type(
+        coop.scan(
+            logical,
+            scalar,
+            scan_op="max",
+            initial_value=np.uint32(0),
+            aggregate_output=aggregate,
+        ),
+        Uint32,
+    )
+    assert_type(
         coop.exclusive_scan(
             logical, scalar, valid_items=7, aggregate_output=aggregate
         ),

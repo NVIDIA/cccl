@@ -131,7 +131,9 @@ class _WarpSeededScanOptions(TypedDict, Generic[_ItemT], total=False):
 class _WarpSeededScanModeOptions(_WarpSeededScanOptions[_ItemT], total=False):
     mode: Literal["exclusive"]
 
-@overload
+# Mypy 2.5 limits overlap checks for large overload sets. Mypy 2.4
+# checks every pair and reports the suppression as unused.
+@overload  # type: ignore[performance-limit, unused-ignore]
 def scan(
     group: BlockGroup,
     value: _RegisterPayload,
@@ -981,7 +983,7 @@ def inclusive_sum(
     valid_items: ValidItems | None = None,
     aggregate_output: ThreadData[_ScalarT] | None = None,
 ) -> _ScalarT: ...
-@overload
+@overload  # type: ignore[performance-limit, unused-ignore]
 def exclusive_scan(
     group: BlockGroup,
     value: _RegisterPayload,
