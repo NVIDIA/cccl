@@ -64,7 +64,7 @@
       <text x="855.2" y="540.8" text-anchor="middle" font-size="11.5px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
       <text x="44.0" y="543.0" font-size="15px" font-weight="bold" fill="#172b3a">5. Materialize scratch, mark convergent, record link inputs</text>
       <text x="44.0" y="565.0" font-size="13.2px" font-weight="normal" fill="#33475b">Allocate shared memory via SmemAllocator at kernel entry and replace placeholder operands.</text>
-      <text x="44.0" y="584.5" font-size="13.2px" font-weight="normal" fill="#33475b">Rewrite provider calls as convergent llvm.call ops and record the LTO-IR inputs before hashing.</text>
+      <text x="44.0" y="584.5" font-size="13.2px" font-weight="normal" fill="#33475b">Rewrite group calls as convergent llvm.call ops and record the LTO-IR inputs before hashing.</text>
     </g>
     <line x1="480.0" y1="607.0" x2="480.0" y2="625.5" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="475.5,625.5 484.5,625.5 480.0,632.5" fill="#44556b"/>

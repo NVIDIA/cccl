@@ -79,7 +79,7 @@ using InternalWarpExchangeImpl =
  * each thread owns 4 items.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+ * #include <cub/warp/warp_exchange.cuh>
  *
  * __global__ void ExampleKernel(int *d_data, ...)
  * {
@@ -156,7 +156,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -218,7 +218,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -278,7 +278,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -340,7 +340,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {

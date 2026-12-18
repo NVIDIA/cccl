@@ -25,6 +25,7 @@
 #include <thrust/system/detail/generic/select_system.h>
 
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_comparable.h>
@@ -174,7 +175,7 @@ public:
   // NOLINTNEXTLINE(misc-unconventional-assign-operator): proxy reference, see above
   _CCCL_HOST_DEVICE_API const derived_type& operator=(value_type const& rhs) const
   {
-    assign_from(&rhs);
+    assign_from(::cuda::std::addressof(rhs));
     return derived();
   }
 
