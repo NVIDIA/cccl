@@ -152,7 +152,7 @@ private:
     cudaStream_t stream,
     TuningEnvT)
   {
-    using default_policy_selector_t = detail::merge_sort::policy_selector_from_types<KeyIteratorT>;
+    using default_policy_selector_t = detail::merge_sort::policy_selector_from_types<KeyIteratorT, ValueIteratorT>;
     using policy_selector_t =
       detail::policy_selector_from_tuning_env_t<TuningEnvT, MergeSortPolicy, default_policy_selector_t>;
     return _CUB::detail::merge_sort::dispatch(

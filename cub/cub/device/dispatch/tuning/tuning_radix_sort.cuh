@@ -813,8 +813,8 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // ipt_15.tpb_384 1.093598  1.000000  1.088111  1.183369
     if (value_size == 1 && offset_size == 8) return onesweep_tuning_values{384, 15};
 
-    // ipt_15.tpb_576 1.040476  1.000333  1.037060  1.084850
-    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{576, 15};
+    // ipt_17.tpb_512  1.023832  1.000000  1.021627  1.052589 (retuned after the guarded store changed, was {576, 15})
+    if (value_size == 2 && offset_size == 8) return onesweep_tuning_values{512, 17};
 
     // ipt_18.tpb_512 1.096819  0.953488  1.082026  1.209533
     if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{512, 18};
@@ -900,8 +900,8 @@ get_sm100_tuning(int key_size, int value_size, int offset_size, type_t key_type)
     // ipt_21.tpb_256 1.220607  1.000239  1.196400  1.390471
     if (value_size == 4 && offset_size == 8) return onesweep_tuning_values{256, 21};
 
-    // ipt_22.tpb_352 1.208726  1.025035  1.189955  1.320080
-    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{352, 22};
+    // ipt_20.tpb_384  1.307558  1.015339  1.276459  1.509122 (retuned after the guarded store changed, was {352, 22})
+    if (value_size == 8 && offset_size == 8) return onesweep_tuning_values{384, 20};
 
     // if (value_size == 16 && offset_size == 8) // same as previous tuning
 
