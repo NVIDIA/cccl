@@ -8,6 +8,7 @@ CUDA Experimental
    :maxdepth: 1
 
    Overview <self>
+   algorithm
    container
    graph
    places
@@ -20,6 +21,7 @@ CUDA Experimental
 However, any feature within this library has important use cases and we encourage users to experiment with them.
 
 Specifically, ``cudax`` provides:
+   - :ref:`range algorithms <cudax-algorithm>`
    - :ref:`asynchronous host from/to device byte-wise mdspan copy <cudax-copy-bytes>`
    - :ref:`mdspan byte fill <cudax-fill-bytes>`
    - :ref:`uninitialized storage <libcudacxx-containers-uninitialized-async-buffer>`
