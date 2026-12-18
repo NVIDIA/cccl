@@ -15,7 +15,6 @@
 #include <cub/detail/iket_support.cuh>
 #include <cub/detail/warpspeed/allocators/smem_allocator.cuh>
 #include <cub/detail/warpspeed/constant_assert.cuh>
-#include <cub/detail/warpspeed/squad/squad_desc.cuh>
 #include <cub/detail/warpspeed/sync_handler.cuh>
 #include <cub/util_namespace.cuh>
 
@@ -67,12 +66,9 @@ struct SmemResourceRaw
     }
   }
 
-  template <int NumSquads>
   _CCCL_HOST_DEVICE_API constexpr void
-  addPhase(SyncHandler& syncHandler, ::cuda::std::uint64_t* ptrBarrier, const SquadDesc (&squads)[NumSquads])
+  addPhase(SyncHandler& syncHandler, ::cuda::std::uint64_t* ptrBarrier, int numOwningThreads)
   {
-    const int numOwningThreads = _CUB::detail::warpspeed::squadCountThreads(squads);
-
     const int curPhase = mNumPhases;
     mNumPhases++;
 
@@ -80,9 +76,8 @@ struct SmemResourceRaw
     mPtrBar[curPhase] = ptrBarrier;
   }
 
-  template <int NumSquads>
   _CCCL_HOST_DEVICE_API constexpr void
-  addPhase(SyncHandler& syncHandler, SmemAllocator& smemAllocator, const SquadDesc (&squads)[NumSquads])
+  addPhase(SyncHandler& syncHandler, SmemAllocator& smemAllocator, int numOwningThreads)
   {
     void* ptrBar_raw = smemAllocator.alloc(mStageCount * sizeof(::cuda::std::uint64_t), alignof(::cuda::std::uint64_t));
     // we don't need the pointer during constant evaluation (and casting is not allowed)
@@ -91,21 +86,7 @@ struct SmemResourceRaw
     {
       ptrBar = static_cast<::cuda::std::uint64_t*>(ptrBar_raw);
     }
-    addPhase(syncHandler, ptrBar, squads);
-  }
-
-  _CCCL_HOST_DEVICE_API void
-  addPhase(SyncHandler& syncHandler, ::cuda::std::uint64_t* ptrBarrier, const SquadDesc& squad)
-  {
-    const SquadDesc squads[] = {squad};
-    addPhase(syncHandler, ptrBarrier, squads);
-  }
-
-  _CCCL_HOST_DEVICE_API constexpr void
-  addPhase(SyncHandler& syncHandler, SmemAllocator& smemAllocator, const SquadDesc& squad)
-  {
-    const SquadDesc squads[] = {squad};
-    addPhase(syncHandler, smemAllocator, squads);
+    addPhase(syncHandler, ptrBar, numOwningThreads);
   }
 
   _CCCL_DEVICE_API void incrementStage()

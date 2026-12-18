@@ -53,7 +53,7 @@ _CCCL_REQUIRES(__is_hierarchy_level_v<_QUnit> _CCCL_AND group<_Group> _CCCL_AND
       if constexpr (::cuda::std::is_same_v<_QUnit, thread_level> && !::cuda::std::is_same_v<_GroupUnit, thread_level>)
       {
         // Only groups made up of warps or larger units can elect a lane with a full warp mask.
-        return warp.is_root_rank(__group) && ::cuda::ptx::elect_sync(~0u);
+        return ::cuda::ptx::elect_sync(~0u) && warp.is_root_rank(__group);
       }
       else
       {
