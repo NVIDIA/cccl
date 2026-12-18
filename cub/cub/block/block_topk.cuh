@@ -14,19 +14,41 @@
 #endif // no system header
 
 #include <cub/block/specializations/block_topk_air.cuh>
+#include <cub/block/specializations/block_topk_warp_select.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/util_namespace.cuh>
+
+#include <cuda/std/__type_traits/conditional.h>
 
 CUB_NAMESPACE_BEGIN
 
 namespace detail
 {
+//! @brief Algorithm used for block-level top-k selection.
+enum class block_topk_algorithm
+{
+  //! Select the cutoff by radix histogramming.
+  air,
+  //! Sort runs within warps and merge candidates to find the cutoff. Supports minimum and maximum selection
+  //! on full or partial tiles of radix keys. Optional payloads must be trivially copyable and assignable from an
+  //! rvalue. The selected items occupy the leading blocked slots in unspecified order. Equivalent keys may be chosen in
+  //! any order.
+  warp_select
+};
+
 // TODO (elstehle): Add documentation
-template <typename KeyT, int BlockDimX, int ItemsPerThread, typename ValueT = NullType>
+template <typename KeyT,
+          int BlockDimX,
+          int ItemsPerThread,
+          typename ValueT                = NullType,
+          block_topk_algorithm Algorithm = block_topk_algorithm::air>
 class block_topk
 {
-  using internal_block_topk_t = block_topk_air<KeyT, BlockDimX, ItemsPerThread, ValueT>;
+  using internal_block_topk_t =
+    ::cuda::std::conditional_t<Algorithm == block_topk_algorithm::air,
+                               block_topk_air<KeyT, BlockDimX, ItemsPerThread, ValueT>,
+                               block_topk_warp_select<KeyT, BlockDimX, ItemsPerThread, ValueT>>;
 
 public:
   struct TempStorage
