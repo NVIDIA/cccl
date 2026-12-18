@@ -10,9 +10,11 @@
 
 #include <cuda/__complex_>
 #include <cuda/functional>
+#include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/complex>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 #include <cuda/type_traits>
 
@@ -77,20 +79,24 @@ TEST_FUNC constexpr bool test_identity_absorbing_elements()
   using U   = cuda::std::remove_cv_t<C>;
   using T   = typename U::value_type;
   auto zero = cuda::identity_element<cuda::std::plus<OpArg>, C>();
-  if (zero.real() != T{0} || zero.imag() != T{0})
-  {
-    return false;
-  }
   if constexpr (cuda::std::is_integral_v<T>)
   {
     auto one       = cuda::identity_element<cuda::std::multiplies<OpArg>, C>();
     auto absorbing = cuda::absorbing_element<cuda::std::multiplies<OpArg>, C>();
-    return one.real() == T{1} && one.imag() == T{0} && absorbing.real() == T{0} && absorbing.imag() == T{0};
+    return zero.real() == T{0} && zero.imag() == T{0} && one.real() == T{1} && one.imag() == T{0}
+        && absorbing.real() == T{0} && absorbing.imag() == T{0};
+  }
+  else if constexpr (cuda::std::__is_nvfp16_v<T>)
+  {
+    // Both 16-bit formats encode negative zero as 0x8000. Their comparison operators are not constexpr.
+    return cuda::std::bit_cast<cuda::std::uint16_t>(zero.real()) == 0x8000
+        && cuda::std::bit_cast<cuda::std::uint16_t>(zero.imag()) == 0x8000;
   }
   else
   {
     static_assert(cuda::is_floating_point_v<T>);
-    return cuda::std::signbit(zero.real()) && cuda::std::signbit(zero.imag());
+    return zero.real() == T{0} && zero.imag() == T{0} && cuda::std::signbit(zero.real())
+        && cuda::std::signbit(zero.imag());
   }
 }
 
@@ -105,8 +111,7 @@ TEST_FUNC void test_operators()
   constexpr bool constexpr_signbit =
     _CCCL_HAS_CONSTEXPR_BIT_CAST()
     && !(_CCCL_COMPILER(CLANG) && cuda::std::__fp_format_of_v<T> == cuda::std::__fp_format::__fp80_x86);
-  // Complex values with half or bfloat16 components require runtime construction.
-  if constexpr (cuda::std::is_integral_v<T> || (!cuda::std::__is_nvfp16_v<T> && constexpr_signbit))
+  if constexpr (cuda::std::is_integral_v<T> || constexpr_signbit)
   {
     static_assert(test_identity_absorbing_elements<C, OpArg>());
   }

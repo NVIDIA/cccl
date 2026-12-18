@@ -353,7 +353,6 @@ Each pair gives the real part first and the imaginary part second.
      - None
 
 The two negative zeros in the additive identity preserve the sign of zero in each component.
-For half and bfloat16 components, the complex identity can require construction at run time.
 
 .. note::
 

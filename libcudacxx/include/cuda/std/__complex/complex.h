@@ -82,19 +82,27 @@ struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts
 template <class _Tp>
 struct _LIBCUDACXX_COMPLEX_ALIGNAS __complex_parts<_Tp, true>
 {
-  _Tp __re_;
-  _Tp __im_;
+  _Tp __re_{};
+  _Tp __im_{};
 
   _CCCL_API constexpr __complex_parts(const _Tp& __re, const _Tp& __im) noexcept
       : __re_(__re)
       , __im_(__im)
   {}
 
-  //! @brief Loads both parts together, like the copy constructor of `__half2`
-  _CCCL_API __complex_parts(const __complex_parts& __other) noexcept
+  _CCCL_API constexpr __complex_parts(const __complex_parts& __other) noexcept
   {
-    *reinterpret_cast<::cuda::std::uint32_t*>(this) =
-      *reinterpret_cast<const ::cuda::std::uint32_t*>(::cuda::std::addressof(__other));
+    _CCCL_IF_CONSTEVAL
+    {
+      __re_ = __other.__re_;
+      __im_ = __other.__im_;
+    }
+    else
+    {
+      // Load both parts together, like the copy constructor of __half2.
+      *reinterpret_cast<::cuda::std::uint32_t*>(this) =
+        *reinterpret_cast<const ::cuda::std::uint32_t*>(::cuda::std::addressof(__other));
+    }
   }
 
   _CCCL_HIDE_FROM_ABI __complex_parts& operator=(const __complex_parts&) noexcept = default;
