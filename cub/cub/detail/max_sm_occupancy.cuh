@@ -79,7 +79,7 @@ MaxPotentialDynamicSmemBytes(int& max_dyn_smem_bytes, KernelPtr kernel_ptr) noex
  * The code snippet below illustrates the use of the MaxSmOccupancy function.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/util_device.cuh>
+ * #include <cub/util_device.cuh>
  *
  * template <typename T>
  * __global__ void ExampleKernel()

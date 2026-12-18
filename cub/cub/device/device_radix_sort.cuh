@@ -352,8 +352,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -1125,8 +1124,7 @@ public:
   //! @endrst
   //!
   //! @code
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers for
   //! // sorting data
@@ -1816,8 +1814,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -2383,8 +2380,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3188,8 +3184,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3848,8 +3843,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4456,8 +4450,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4960,8 +4953,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data

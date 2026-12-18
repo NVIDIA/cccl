@@ -141,7 +141,7 @@ CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::exit()") _CCCL_DEVICE_API _CCCL_FORCEINL
  * predecessor of its predecessor.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/util_ptx.cuh>
+ * #include <cub/util_ptx.cuh>
  *
  * __global__ void ExampleKernel(...)
  * {
@@ -221,7 +221,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE T ShuffleUp(T input, int src_offset, int firs
  * successor of its successor.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/util_ptx.cuh>
+ * #include <cub/util_ptx.cuh>
  *
  * __global__ void ExampleKernel(...)
  * {
@@ -304,7 +304,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE T ShuffleDown(T input, int src_offset, int la
  *
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/util_ptx.cuh>
+ * #include <cub/util_ptx.cuh>
  *
  * __global__ void ExampleKernel(...)
  * {

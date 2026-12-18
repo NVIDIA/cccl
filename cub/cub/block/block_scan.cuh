@@ -787,7 +787,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.
@@ -961,7 +961,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1381,7 +1381,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.
@@ -1739,7 +1739,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -2007,7 +2007,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -2168,7 +2168,9 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_load.cuh>
+  //!    #include <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.

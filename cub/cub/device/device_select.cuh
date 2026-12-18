@@ -124,7 +124,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>  // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input,
   //!    // flags, and output
@@ -635,7 +635,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>  // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input,
   //!    // flags, and output
@@ -755,7 +755,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan
@@ -894,7 +894,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan
@@ -2076,7 +2076,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2204,7 +2204,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2523,7 +2523,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2689,7 +2689,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
