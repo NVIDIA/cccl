@@ -60,7 +60,10 @@ struct stream_registry_factory_t;
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/device_and_stream.h>
-#include <c2h/device_policy.h>
+
+#if TEST_LAUNCH != 1
+#  include <c2h/device_policy.h>
+#endif // TEST_LAUNCH != 1
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceReduce::Sum, device_reduce_sum);
