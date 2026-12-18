@@ -142,13 +142,14 @@ class BlockExchange
   static constexpr bool INSERT_PADDING = ItemsPerThread > 4 && ::cuda::is_power_of_two(ItemsPerThread);
   static constexpr int PADDING_ITEMS   = INSERT_PADDING ? (TIME_SLICED_ITEMS >> LOG_SMEM_BANKS) : 0;
 
-  /// Shared memory storage layout type
+public:
+  /// Shared memory storage layout type. Public, since nvcc names it in the host stub of a kernel taking a
+  /// `TempStorage` parameter
   struct alignas(16) _TempStorage
   {
     T buff[TIME_SLICED_ITEMS + PADDING_ITEMS];
   };
 
-public:
   /// @smemstorage{BlockExchange}
   using TempStorage = Uninitialized<_TempStorage>;
 
