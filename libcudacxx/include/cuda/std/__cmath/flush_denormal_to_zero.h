@@ -8,8 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef _CUDA_STD___CMATH_FLUSH_SUBNORMAL_TO_ZERO_H
-#define _CUDA_STD___CMATH_FLUSH_SUBNORMAL_TO_ZERO_H
+#ifndef _CUDA_STD___CMATH_FLUSH_DENORMAL_TO_ZERO_H
+#define _CUDA_STD___CMATH_FLUSH_DENORMAL_TO_ZERO_H
 
 #include <cuda/std/detail/__config>
 
@@ -29,9 +29,9 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 #if _CCCL_CUDA_COMPILATION()
-[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API float __flush_subnormal_to_zero(float __x) noexcept
+[[nodiscard]] _CCCL_TRIVIAL_DEVICE_API float __flush_denormal_to_zero(float __x) noexcept
 {
-  // Preserve the sign when flushing a subnormal to zero.
+  // Preserve the sign when flushing a denormal to zero.
   const auto __bits = ::cuda::std::__fp_get_storage(__x);
   return (__bits & __fp_exp_mask_of_v<float>) == 0
          ? ::cuda::std::__fp_from_storage<float>(__bits & __fp_sign_mask_of_v<float>)
@@ -43,4 +43,4 @@ _CCCL_END_NAMESPACE_CUDA_STD
 
 #include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CUDA_STD___CMATH_FLUSH_SUBNORMAL_TO_ZERO_H
+#endif // _CUDA_STD___CMATH_FLUSH_DENORMAL_TO_ZERO_H

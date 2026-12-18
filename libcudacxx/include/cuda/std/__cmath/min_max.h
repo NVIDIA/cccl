@@ -22,7 +22,7 @@
 #endif // no system header
 
 #include <cuda/__type_traits/is_floating_point.h>
-#include <cuda/std/__cmath/flush_subnormal_to_zero.h>
+#include <cuda/std/__cmath/flush_denormal_to_zero.h>
 #include <cuda/std/__cmath/is_ftz_enabled.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/signbit.h>
@@ -99,7 +99,7 @@ __fmax_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
   if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
   {
     const float __result = ::cuda::std::__fmax_fmin_int<true>(__x, __y);
-    return __ftz ? ::cuda::std::__flush_subnormal_to_zero(__result) : __result;
+    return __ftz ? ::cuda::std::__flush_denormal_to_zero(__result) : __result;
   }
 
   float __result;
@@ -129,7 +129,7 @@ __fmax_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
 }
 
 #  if _CCCL_HAS_NVBF16()
-// Before SM80, __hmax requires many instructions. Disable FTZ to preserve bfloat16 subnormals.
+// Before SM80, __hmax requires many instructions. Disable FTZ to preserve bfloat16 denormals.
 // max.f32 returns an input or the canonical NaN, so the upper 16 bits contain the exact bfloat16 result.
 template <class _Tp>
 [[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmax_bf16_pre_sm80(const _Tp __x, const _Tp __y) noexcept
@@ -260,7 +260,7 @@ __fmin_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
   if (_CCCL_IS_CONSTANT_P(__x) && _CCCL_IS_CONSTANT_P(__y))
   {
     const float __result = ::cuda::std::__fmax_fmin_int<false>(__x, __y);
-    return __ftz ? ::cuda::std::__flush_subnormal_to_zero(__result) : __result;
+    return __ftz ? ::cuda::std::__flush_denormal_to_zero(__result) : __result;
   }
 
   float __result;
@@ -290,7 +290,7 @@ __fmin_device(const float __x, const float __y, const bool __ftz = ::cuda::std::
 }
 
 #  if _CCCL_HAS_NVBF16()
-// Before SM80, __hmin requires many instructions. Disable FTZ to preserve bfloat16 subnormals.
+// Before SM80, __hmin requires many instructions. Disable FTZ to preserve bfloat16 denormals.
 // min.f32 returns an input or the canonical NaN, so the upper 16 bits contain the exact bfloat16 result.
 template <class _Tp>
 [[nodiscard]] _CCCL_TRIVIAL_DEVICE_API _Tp __fmin_bf16_pre_sm80(const _Tp __x, const _Tp __y) noexcept
