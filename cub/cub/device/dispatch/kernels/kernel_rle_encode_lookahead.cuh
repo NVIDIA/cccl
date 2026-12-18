@@ -320,6 +320,12 @@ compute_head_flags(const KeyT* key_buf, int warp_tile_offset, int tile_len, int 
 {
   static_assert(ItemsPerThread <= 32, "one lane per iter requires ItemsPerThread<=32");
   unsigned my_flags = 0;
+
+  // For 16-byte keys, hoist the lane check out of the predecessor address calculation.
+  // Testing loc directly uses fewer registers for narrower keys.
+  constexpr bool use_self_pred = sizeof(KeyT) == 16;
+  const bool owns_first        = tile_id == 0 && warp_tile_offset + lane_id == 0;
+
   // Limit how many pairs of wide keys have to stay in registers at once.
   constexpr int unroll_factor = sizeof(KeyT) > 4 ? (ItemsPerThread + 1) / 2 : ItemsPerThread;
   _CCCL_PRAGMA_UNROLL(unroll_factor)
@@ -329,8 +335,8 @@ compute_head_flags(const KeyT* key_buf, int warp_tile_offset, int tile_len, int 
     const int loc = warp_tile_offset + iter * detail::warp_threads + lane_id;
     // Skip the first comparison and all tail loads. For 16-byte keys, loading the first key as its own
     // predecessor keeps the loads vectorized even when operator== short-circuits.
-    bool head = tile_id == 0 && loc == 0;
-    if (loc < tile_len && (sizeof(KeyT) == 16 || !head))
+    bool head = use_self_pred ? (owns_first && iter == 0) : (tile_id == 0 && loc == 0);
+    if (loc < tile_len && (use_self_pred || !head))
     {
       const KeyT key  = key_buf[loc];
       const KeyT pred = key_buf[head ? 0 : loc - 1];
