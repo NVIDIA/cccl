@@ -129,7 +129,7 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
     }
     else
     {
-      return ::cuda::__coop::__bounded_rank<static_group_count()>(__group_rank_);
+      return ::cuda::__coop::__bounded_rank<_StaticGroupCount>(__group_rank_);
     }
   }
 
@@ -186,7 +186,7 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
     }
     else
     {
-      return ::cuda::__coop::__bounded_rank<static_unit_count()>(__unit_rank_);
+      return ::cuda::__coop::__bounded_rank<_StaticUnitCount>(__unit_rank_);
     }
   }
 
@@ -277,7 +277,7 @@ struct __mapping_result<__static_unit_counts<_StaticUnitCounts...>,
     }
     else
     {
-      return ::cuda::__coop::__bounded_rank<static_group_count()>(__group_rank_);
+      return ::cuda::__coop::__bounded_rank<_StaticGroupCount>(__group_rank_);
     }
   }
 
@@ -331,7 +331,9 @@ struct __mapping_result<__static_unit_counts<_StaticUnitCounts...>,
     {
       _CCCL_ASSERT(is_valid(), "getting unit rank of thread that is not part of the group is UB");
     }
-    return ::cuda::__coop::__bounded_rank<static_unit_count()>(__unit_rank_);
+
+    constexpr auto __static_unit_count = static_unit_count();
+    return ::cuda::__coop::__bounded_rank<__static_unit_count>(__unit_rank_);
   }
 
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::device::lane_mask lane_mask() const
