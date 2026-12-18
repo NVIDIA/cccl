@@ -46,6 +46,16 @@ public:
   TEST_FUNC NonTriviallyCopyable(const NonTriviallyCopyable&) {} // NOLINT
 };
 
+// not trivially copyable for the language, but the user opted in by specializing the trait
+class OptedInTriviallyCopyable
+{
+public:
+  TEST_FUNC OptedInTriviallyCopyable(const OptedInTriviallyCopyable&) {} // NOLINT
+};
+
+template <>
+inline constexpr bool cuda::is_trivially_copyable_v<OptedInTriviallyCopyable> = true;
+
 template <class T>
 TEST_FUNC void test_is_trivially_copyable_compositions()
 {
@@ -72,6 +82,20 @@ TEST_FUNC void test_composite_types()
 
   // non-trivially copyable types
   static_assert(!cuda::is_trivially_copyable_v<NonTriviallyCopyable>);
+  static_assert(!cuda::is_trivially_copyable_v<NonTriviallyCopyable[4]>);
+  static_assert(!cuda::is_trivially_copyable_v<cuda::std::array<NonTriviallyCopyable, 4>>);
+  static_assert(!cuda::is_trivially_copyable_v<cuda::std::pair<int, NonTriviallyCopyable>>);
+  static_assert(!cuda::is_trivially_copyable_v<cuda::std::tuple<int, NonTriviallyCopyable>>);
+  static_assert(!cuda::is_trivially_copyable_v<TriviallyCopyableWrapper<NonTriviallyCopyable>>);
+
+  // compositions of a type that opted in by specializing cuda::is_trivially_copyable_v
+  test_is_trivially_copyable<OptedInTriviallyCopyable>();
+  test_is_trivially_copyable<OptedInTriviallyCopyable[4]>();
+  test_is_trivially_copyable<cuda::std::array<OptedInTriviallyCopyable, 4>>();
+  test_is_trivially_copyable<cuda::std::pair<int, OptedInTriviallyCopyable>>();
+  test_is_trivially_copyable<cuda::std::tuple<int, OptedInTriviallyCopyable>>();
+  test_is_trivially_copyable<cuda::std::tuple<cuda::std::pair<OptedInTriviallyCopyable, int>, float>>();
+  test_is_trivially_copyable<TriviallyCopyableWrapper<OptedInTriviallyCopyable>>();
 }
 
 TEST_FUNC void test_extended_fp_types()
