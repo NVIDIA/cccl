@@ -759,7 +759,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
       ptx::mbarrier_init(&full[slot_id], 1);
       ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
       ptx::mbarrier_init(&prefixed[slot_id], 1);
-      ptx::mbarrier_init(&empty[slot_id], (store_warps + 1) * detail::warp_threads); // store warps + bookkeeper (all lanes)
+      ptx::mbarrier_init(&empty[slot_id], (store_warps + 1) * detail::warp_threads); // store warps + bookkeeper (all
+                                                                                     // lanes)
       for (int cw = 0; cw < compute_warps; ++cw)
       {
         ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], detail::warp_threads); // all lanes of compute warp
