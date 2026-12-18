@@ -131,10 +131,10 @@ template <class _Tp>
   // Factors needed to determine if over-/underflow might happen. Between the thresholds, the sum of the three squares
   // cannot overflow and the largest square is a normal number. Above them, the arguments are scaled down. Below them,
   // they are scaled up so far that even the square of the smallest subnormal is a normal number.
-  constexpr int __exp             = ::cuda::std::numeric_limits<_Tp>::max_exponent / 2;
-  const _Tp __overflow_threshold  = ::cuda::std::ldexp(_Tp(1), __exp - 2);
-  const _Tp __underflow_threshold = ::cuda::std::ldexp(_Tp(1), -(__exp - 2));
-  constexpr int __underflow_exp   = __exp + ::cuda::std::numeric_limits<_Tp>::digits;
+  constexpr int __exp                 = ::cuda::std::numeric_limits<_Tp>::max_exponent / 2;
+  constexpr _Tp __overflow_threshold  = ::cuda::std::ldexp(_Tp(1), __exp - 2);
+  constexpr _Tp __underflow_threshold = ::cuda::std::ldexp(_Tp(1), -(__exp - 2));
+  constexpr int __underflow_exp       = __exp + ::cuda::std::numeric_limits<_Tp>::digits;
 
   // Scale arguments depending on their size
   const _Tp __max_abs =

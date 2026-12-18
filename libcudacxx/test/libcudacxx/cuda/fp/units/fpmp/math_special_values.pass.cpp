@@ -366,7 +366,7 @@ TEST_HOST_DEVICE_FUNC void test_low_hyperbolic_top()
 {
   using nl         = cuda::std::numeric_limits<F>;
   const F maxn     = (cuda::std::numeric_limits<F>::max)();
-  const F ulp      = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits);
+  constexpr F ulp  = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits);
   const T top[]    = {T(maxn, F(0.5) * ulp), T(maxn, maxn * F(0x1p-18f))};
   const T top_last = T(maxn);
   for (int i = 0; i < 2; ++i)
@@ -1053,11 +1053,11 @@ TEST_HOST_DEVICE_FUNC void test_integer_rounding_fp64mp2()
 template <class T, class F>
 TEST_HOST_DEVICE_FUNC void test_low_limb_sum_overflows()
 {
-  using nl           = cuda::std::numeric_limits<F>;
-  const F maxn       = (cuda::std::numeric_limits<F>::max)();
-  const F half_ulp   = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits - 1);
-  const T top[]      = {T(maxn, half_ulp), T(maxn, maxn * F(0x1p-18f))};
-  const int top_size = 2;
+  using nl             = cuda::std::numeric_limits<F>;
+  const F maxn         = (cuda::std::numeric_limits<F>::max)();
+  constexpr F half_ulp = cuda::std::ldexp(F(1), nl::max_exponent - nl::digits - 1);
+  const T top[]        = {T(maxn, half_ulp), T(maxn, maxn * F(0x1p-18f))};
+  const int top_size   = 2;
   for (int i = 0; i < top_size; ++i)
   {
     const T x = top[i];

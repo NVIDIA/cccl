@@ -248,10 +248,12 @@ TEST_HOST_DEVICE_FUNC void test_ldexp(T val)
     const T max           = T(cuda::std::numeric_limits<T>::max());
     const T inf           = T(cuda::std::numeric_limits<T>::infinity());
     const T nan           = T(cuda::std::numeric_limits<T>::quiet_NaN());
-    const T pos_zero_max  = cuda::std::ldexp(T(0.0), int_max);
-    const T pos_zero_min  = cuda::std::ldexp(T(0.0), int_min);
-    const T neg_zero_max  = cuda::std::ldexp(T(-0.0), int_max);
-    const T neg_zero_min  = cuda::std::ldexp(T(-0.0), int_min);
+    // not constexpr: ldexp is not constexpr for the extended floating point types
+    // not const: nvcc 12.0 crashes when it folds the initializer of a const variable that calls a constexpr ldexp
+    T pos_zero_max = cuda::std::ldexp(T(0.0), int_max);
+    T pos_zero_min = cuda::std::ldexp(T(0.0), int_min);
+    T neg_zero_max = cuda::std::ldexp(T(-0.0), int_max);
+    T neg_zero_min = cuda::std::ldexp(T(-0.0), int_min);
     assert(eq(pos_zero_max, T(0.0)) && !cuda::std::signbit(pos_zero_max));
     assert(eq(pos_zero_min, T(0.0)) && !cuda::std::signbit(pos_zero_min));
     assert(eq(neg_zero_max, T(0.0)) && cuda::std::signbit(neg_zero_max));

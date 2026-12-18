@@ -26,7 +26,7 @@ TEST_FUNC void test()
   constexpr int half_exponent = lim::max_exponent / 2;
 
   // Just below the overflow threshold the sum of three squares used to overflow
-  const T big = cuda::std::ldexp(T(0.75), half_exponent);
+  constexpr T big = cuda::std::ldexp(T(0.75), half_exponent);
   assert(cuda::std::hypot(big, T(0), T(0)) == big);
   assert(cuda::std::isfinite(cuda::std::hypot(big, big, big)));
   assert(cuda::std::isfinite(cuda::std::hypot(big, -big, T(0))));
@@ -35,7 +35,7 @@ TEST_FUNC void test()
   assert(cuda::std::hypot(T(2) * k, T(3) * k, T(6) * k) == T(7) * k);
 
   // Just above the underflow threshold the squares used to be subnormal
-  const T small = cuda::std::ldexp(T(1.5), -half_exponent);
+  constexpr T small = cuda::std::ldexp(T(1.5), -half_exponent);
   assert(cuda::std::hypot(small, T(0), T(0)) == small);
   assert(cuda::std::hypot(T(3) * small, T(4) * small, T(0)) == T(5) * small);
 
