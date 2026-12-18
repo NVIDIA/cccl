@@ -83,7 +83,13 @@ test_clamp_bf16(__nv_bfloat16* out, const __nv_bfloat16* v, const __nv_bfloat16*
 ; SMXX: ret;
 
 ; SMXX-LABEL: .visible .entry {{.*}}test_clamp_f64{{.*}}(
-; SMXX-COUNT-3: {{.*}}ld.global.{{[bfu]}}64 {{.*}}
+; On SM100, the load of the lower bound can occur before or after min.f64.
+; SMXX-COUNT-2: {{.*}}ld.global.{{[bfu]}}64 {{.*}}
+; SM100-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
+; SMXX-DAG: {{.*}}ld.global.{{[bfu]}}64 {{.*}}
+; SM100-DAG: {{.*}}min.f64 [[F64_MIN:%[a-z]+[0-9]+]], {{.*}}
+; SM100-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
+; SM100: {{.*}}max.f64 {{%[a-z]+[0-9]+}}, [[F64_MIN]], {{%[a-z]+[0-9]+}};
 ; SM80-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
 ; SM80: {{.*}}min.f64 [[F64_MIN:%[a-z]+[0-9]+]], {{.*}}
 ; SM80-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
@@ -92,10 +98,6 @@ test_clamp_bf16(__nv_bfloat16* out, const __nv_bfloat16* v, const __nv_bfloat16*
 ; SM90: {{.*}}min.f64 [[F64_MIN:%[a-z]+[0-9]+]], {{.*}}
 ; SM90-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
 ; SM90: {{.*}}max.f64 {{%[a-z]+[0-9]+}}, [[F64_MIN]], {{%[a-z]+[0-9]+}};
-; SM100-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
-; SM100: {{.*}}min.f64 [[F64_MIN:%[a-z]+[0-9]+]], {{.*}}
-; SM100-NOT: {{[[:space:]]bra[[:space:].]|setp|selp}}
-; SM100: {{.*}}max.f64 {{%[a-z]+[0-9]+}}, [[F64_MIN]], {{%[a-z]+[0-9]+}};
 ; SMXX-NOT: {{[[:space:]]bra[[:space:].]|ld\.global}}
 ; SMXX: ret;
 
