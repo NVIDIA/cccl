@@ -668,7 +668,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 "poll_items_per_thread must be in [3, 32] so the fold windows cover the dense cap and the int "
                 "open-length accumulator cannot overflow");
 
-  static_assert(_CUB::detail::rle::encode::num_total_threads(policy) <= 1024, "a CTA is capped at 1024 threads");
+  constexpr int block_threads = _CUB::detail::rle::encode::num_total_threads(policy);
+  static_assert(block_threads <= 1024, "a CTA is capped at 1024 threads");
   static_assert(policy.decode_items_per_thread() * int{sizeof(KeyT) + sizeof(int)} <= 64,
                 "reg-buf rounds must fit the 64B/lane register budget");
   static_assert(
@@ -752,24 +753,26 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
          & unsigned{detail::bulk_copy_min_align - 1})
       : 0u;
   const int skip_elems = static_cast<int>(base_skip / sizeof(KeyT));
+
+  // Assign one thread to each ring slot before dispatching the squads.
+  for (int slot_id = tid; slot_id < max_key_ring_stages; slot_id += block_threads)
+  {
+    ptx::mbarrier_init(&full[slot_id], 1);
+    ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
+    ptx::mbarrier_init(&prefixed[slot_id], 1);
+    ptx::mbarrier_init(&empty[slot_id], store_warps + 1); // store warps + the bookkeeper
+    for (int cw = 0; cw < compute_warps; ++cw)
+    {
+      ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], 1); // that compute warp's lane0
+    }
+  }
+  for (int p = tid; p < max_pos_ring_stages; p += block_threads)
+  {
+    ptx::mbarrier_init(&pos_buf_free[p], store_warps);
+  }
+
   if (tid == 0)
   {
-    for (int slot_id = 0; slot_id < max_key_ring_stages; ++slot_id)
-    {
-      ptx::mbarrier_init(&full[slot_id], 1);
-      ptx::mbarrier_init(&computed[slot_id], compute_warps); // every compute warp arrives
-      ptx::mbarrier_init(&prefixed[slot_id], 1);
-      ptx::mbarrier_init(&empty[slot_id], store_warps + 1); // store warps + the bookkeeper
-      for (int cw = 0; cw < compute_warps; ++cw)
-      {
-        ptx::mbarrier_init(&staged_warp_tile[slot_id][cw], 1); // that compute warp's lane0
-      }
-    }
-    for (int p = 0; p < max_pos_ring_stages; ++p)
-    {
-      ptx::mbarrier_init(&pos_buf_free[p], store_warps);
-    }
-
     ptx::mbarrier_init(&clc_bar, 1); // 1 arrival
   }
   // normal smem writes (e.g. mbarrier_init) go through the generic proxy
