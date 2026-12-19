@@ -413,7 +413,7 @@ struct policy_selector
     -> ::cuda::std::optional<bulk_copy_tuning>
   {
     // the value type size shared by all inputs and the output, or 0 if they differ
-    int common_value_type_size = output.value_type_size;
+    int common_value_type_size = output.unwrapped_value_type_size();
     for (const auto& input : inputs)
     {
       if (input.value_type_size != common_value_type_size)
@@ -430,7 +430,7 @@ struct policy_selector
         // bif_-8.tpb_128.unrl_4.svsp_4  1.017  1.008  1.051  1.082  1.085
         auto async           = TransformAsyncCopyPolicy{128};
         async.unroll_factor  = 4;
-        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+        async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.unwrapped_value_type_size());
         return bulk_copy_tuning{_CUB::detail::transform::cc_to_min_bytes_in_flight(cc), async};
       }
     }
@@ -465,7 +465,7 @@ struct policy_selector
     const bool no_input_streams = InputCount == 0;
 
     bool can_memcpy_contiguous_inputs           = true;
-    bool all_value_types_have_power_of_two_size = ::cuda::is_power_of_two(output.value_type_size);
+    bool all_value_types_have_power_of_two_size = ::cuda::is_power_of_two(output.unwrapped_value_type_size());
     for (const auto& input : inputs)
     {
       // the vectorized kernel supports mixing contiguous and non-contiguous iterators. It loads the elements in memory
@@ -499,12 +499,12 @@ struct policy_selector
       prefetch.prefetch_byte_stride = 32;
 #endif // __cccl_ptx_isa >= 940
       const auto vectorized = _CUB::detail::transform::tuned_vectorized_policy(
-        cc, (::cuda::std::max) (1, output.value_type_size), no_input_streams);
+        cc, (::cuda::std::max) (1, output.unwrapped_value_type_size()), no_input_streams);
 
       // GCC 7 cannot constant-evaluate the policy when this conditional is inlined into the braced initializer
       const int default_async_block_size = (cc < ::cuda::compute_capability{10, 0}) ? 256 : 128;
       auto async                         = TransformAsyncCopyPolicy{default_async_block_size};
-      async.store_vec_size               = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.value_type_size);
+      async.store_vec_size = _CUB::detail::transform::auto_ublkcp_store_vec_size(output.unwrapped_value_type_size());
 
       // try to pick a bulk copy tuning, and override the async copy policy
       const auto tuned_bulk_copy = find_bulk_copy_tuning(cc);
@@ -540,7 +540,7 @@ struct policy_selector
 
       // on Hopper, the vectorized kernel performs better for 1 and 2 byte values, except for BabelStream mul (1 input)
       bool vector_kernel_is_faster =
-        (cc == ::cuda::compute_capability{9, 0} && output.value_type_size < 4 && InputCount > 1);
+        (cc == ::cuda::compute_capability{9, 0} && output.unwrapped_value_type_size() < 4 && InputCount > 1);
       for (const auto& input : inputs)
       {
         vector_kernel_is_faster &= input.value_type_size < 4;
@@ -572,7 +572,7 @@ struct policy_selector
       const int threads_per_block = 256;
       const auto prefetch         = TransformPrefetchPolicy{threads_per_block};
       const auto vectorized       = _CUB::detail::transform::tuned_vectorized_policy(
-        cc, (::cuda::std::max) (1, output.value_type_size), no_input_streams);
+        cc, (::cuda::std::max) (1, output.unwrapped_value_type_size()), no_input_streams);
       const auto async = TransformAsyncCopyPolicy{threads_per_block};
 
       // We cannot use the architecture-specific amount of SMEM here instead of max_smem_per_block, because this is not
@@ -584,7 +584,7 @@ struct policy_selector
         > int{max_smem_per_block};
 
       // on Ampere, the vectorized kernel performs better for 1, 2 and 4 byte values
-      bool use_vector_kernel_on_ampere = output.value_type_size <= 4 && inputs.size() > 1;
+      bool use_vector_kernel_on_ampere = output.unwrapped_value_type_size() <= 4 && inputs.size() > 1;
       for (const auto& input : inputs)
       {
         use_vector_kernel_on_ampere &= input.value_type_size <= 4;
@@ -615,7 +615,7 @@ struct policy_selector
         : TransformAlgorithm::vectorized,
       TransformPrefetchPolicy{256},
       _CUB::detail::transform::tuned_vectorized_policy(
-        ::cuda::compute_capability{6, 0}, (::cuda::std::max) (1, output.value_type_size), no_input_streams),
+        ::cuda::compute_capability{6, 0}, (::cuda::std::max) (1, output.unwrapped_value_type_size()), no_input_streams),
       TransformAsyncCopyPolicy{}, // never used
     };
   }

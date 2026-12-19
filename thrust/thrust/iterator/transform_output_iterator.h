@@ -22,6 +22,9 @@
 #include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/iterator/iterator_facade.h>
 
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
+#include <cuda/std/__concepts/concept_macros.h>
+
 THRUST_NAMESPACE_BEGIN
 
 template <typename UnaryFunction, typename OutputIterator>
@@ -152,6 +155,13 @@ public:
   {}
 
   //! \cond
+  _CCCL_TEMPLATE(class T)
+  _CCCL_REQUIRES(::cuda::__iter_can_rebind<OutputIterator, T>)
+  // NOLINTNEXTLINE(readability-identifier-naming): libcu++ calls this by name
+  _CCCL_HOST_DEVICE_API void __rebind(T* ptr)
+  {
+    ::cuda::__rebind_iterator_adaptor(this->base_reference(), ptr);
+  }
 
 private:
   _CCCL_HOST_DEVICE_API typename super_t::reference dereference() const
