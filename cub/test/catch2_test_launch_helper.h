@@ -559,7 +559,9 @@ void launch_env(ActionT action, Args... args)
 
     cuda::std::apply(
       [action](auto... inner_args) {
-        REQUIRE(cudaErrorMemoryAllocation == action(inner_args...));
+        // throwing_memory_resource throws an arbitrary exception (const char*) that temporary_storage maps to
+        // cudaErrorUnknown.
+        REQUIRE(cudaErrorUnknown == action(inner_args...));
       },
       fixed_args);
   }
