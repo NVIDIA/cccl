@@ -23,7 +23,10 @@
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
-#include <cstdint>
+#include <atomic>
+#include <chrono>
+#include <future>
+#include <thread>
 #include <vector>
 
 #include <testing.cuh>
@@ -352,21 +355,6 @@ C2H_CCCLRT_TEST("make_buffer with legacy resource", "[container][buffer]")
 
 namespace
 {
-__global__ void buffer_copy_spin_ns(uint64_t duration_ns)
-{
-  uint64_t start = 0;
-  asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(start));
-  for (;;)
-  {
-    uint64_t now = 0;
-    asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(now));
-    if (now - start >= duration_ns)
-    {
-      break;
-    }
-  }
-}
-
 __global__ void buffer_copy_fill_kernel(int* ptr, size_t n, int val)
 {
   const size_t idx = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
@@ -382,25 +370,134 @@ C2H_CCCLRT_TEST("cuda::buffer copies preserve stream ordering", "[container][buf
   const cuda::stream stream{cuda::device_ref{0}};
   auto device_mr = cuda::device_default_memory_pool(cuda::device_ref{0});
 
-  constexpr uint64_t spin_duration_ns = 20'000'000ULL;
-  constexpr int old_val               = 0x11111111;
-  constexpr int new_val               = 0x22222222;
+  constexpr int old_val       = 0x11111111;
+  constexpr int new_val       = 0x22222222;
+  constexpr auto gate_timeout = std::chrono::seconds{2};
 
   // Test both <= 128 KiB and > 128 KiB copy sizes to cover both overlap-flag branches.
   const size_t count = GENERATE(size_t{16}, size_t{40000});
+
+  // Warm up the pool so allocations during the test hit cached pool memory.
   {
+    const cuda::device_buffer<int> warmup{stream, device_mr, count, cuda::no_init};
+    stream.sync();
+  }
+
+  SECTION("Device buffer copy constructor and make_buffer")
+  {
+    cuda::device_buffer<int> dev_src{stream, device_mr, count, cuda::no_init};
+    std::vector<int> host_out_ctor(count, 0);
+    std::vector<int> host_out_make(count, 0);
+
+    const unsigned int blocks = static_cast<unsigned int>((count + 255) / 256);
+    {
+      const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+      buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, old_val);
+      CHECK(cudaGetLastError() == cudaSuccess);
+    }
+
+    std::promise<void> gate;
+    auto fut = gate.get_future().share();
+    std::atomic<bool> woke_by_signal{false};
+
+    cuda::host_launch(stream, [fut, gate_timeout, &woke_by_signal] {
+      woke_by_signal.store(fut.wait_for(gate_timeout) == std::future_status::ready, std::memory_order_relaxed);
+    });
+
+    {
+      const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+      buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, new_val);
+      CHECK(cudaGetLastError() == cudaSuccess);
+    }
+
+    const cuda::device_buffer<int> copied_ctor{dev_src};
+    const auto copied_make = cuda::make_buffer(stream, device_mr, dev_src);
+    gate.set_value();
+
+    cuda::copy_bytes(stream, copied_ctor, host_out_ctor);
+    cuda::copy_bytes(stream, copied_make, host_out_make);
+    stream.sync();
+
+    CHECK(woke_by_signal.load(std::memory_order_relaxed));
+    CHECK(host_out_ctor.front() == new_val);
+    CHECK(host_out_ctor.back() == new_val);
+    CHECK(host_out_make.front() == new_val);
+    CHECK(host_out_make.back() == new_val);
+  }
+
+#if _CCCL_CTK_AT_LEAST(12, 9)
+  if (cuda::__is_host_memory_pool_supported())
+  {
+    SECTION("Pinned host buffer to device buffer")
+    {
+      auto pin_src = cuda::make_pinned_buffer<int>(stream, count, old_val);
+      std::vector<int> host_out(count, 0);
+      stream.sync();
+
+      std::promise<void> gate;
+      auto fut = gate.get_future().share();
+      std::atomic<bool> woke_by_signal{false};
+
+      cuda::host_launch(stream, [fut, gate_timeout, &woke_by_signal, &pin_src, count, new_val] {
+        woke_by_signal.store(fut.wait_for(gate_timeout) == std::future_status::ready, std::memory_order_relaxed);
+        std::fill(pin_src.data(), pin_src.data() + count, new_val);
+      });
+
+      const cuda::device_buffer<int> dev_copy{stream, device_mr, pin_src};
+      gate.set_value();
+
+      cuda::copy_bytes(stream, dev_copy, host_out);
+      stream.sync();
+
+      CHECK(woke_by_signal.load(std::memory_order_relaxed));
+      CHECK(host_out.front() == new_val);
+      CHECK(host_out.back() == new_val);
+    }
+  }
+#endif // _CCCL_CTK_AT_LEAST(12, 9)
+
+#if _CCCL_CTK_AT_LEAST(13, 0)
+  if (test::cuda_driver_version() >= 13000)
+  {
+    if (cuda::__is_host_memory_pool_supported())
+    {
+      SECTION("Pinned and pageable sources to pinned buffer stay async and stream-ordered")
+      {
+        auto pinned_mr = cuda::pinned_default_memory_pool();
+        auto pin_src   = cuda::make_pinned_buffer<int>(stream, count, old_val);
+        std::vector<int> page_src(count, old_val);
+        stream.sync();
+
+        std::promise<void> gate;
+        auto fut = gate.get_future().share();
+        std::atomic<bool> woke_by_signal{false};
+
+        cuda::host_launch(stream, [fut, gate_timeout, &woke_by_signal, &pin_src, &page_src, count, new_val] {
+          woke_by_signal.store(fut.wait_for(gate_timeout) == std::future_status::ready, std::memory_order_relaxed);
+          std::fill(pin_src.data(), pin_src.data() + count, new_val);
+          std::fill(page_src.begin(), page_src.end(), new_val);
+        });
+
+        const auto pin_from_pin  = cuda::make_buffer(stream, pinned_mr, pin_src);
+        const auto pin_from_page = cuda::make_pinned_buffer<int>(stream, page_src);
+        gate.set_value();
+        stream.sync();
+
+        CHECK(woke_by_signal.load(std::memory_order_relaxed));
+        CHECK(pin_from_pin.get_unsynchronized(0) == new_val);
+        CHECK(pin_from_pin.get_unsynchronized(count - 1) == new_val);
+        CHECK(pin_from_page.get_unsynchronized(0) == new_val);
+        CHECK(pin_from_page.get_unsynchronized(count - 1) == new_val);
+      }
+    }
+
     SECTION("Pageable host range to device buffer")
     {
       std::vector<int> host_src(count, old_val);
       std::vector<int> host_out(count, 0);
 
-      {
-        const cuda::__ensure_current_context guard{cuda::device_ref{0}};
-        buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
-        CHECK(cudaGetLastError() == cudaSuccess);
-      }
-
       cuda::host_launch(stream, [&host_src, new_val] {
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
         std::fill(host_src.begin(), host_src.end(), new_val);
       });
 
@@ -411,66 +508,8 @@ C2H_CCCLRT_TEST("cuda::buffer copies preserve stream ordering", "[container][buf
       CHECK(host_out.front() == new_val);
       CHECK(host_out.back() == new_val);
     }
-
-    SECTION("Device buffer copy constructor and make_buffer")
-    {
-      cuda::device_buffer<int> dev_src{stream, device_mr, count, cuda::no_init};
-      std::vector<int> host_out_ctor(count, 0);
-      std::vector<int> host_out_make(count, 0);
-
-      {
-        const cuda::__ensure_current_context guard{cuda::device_ref{0}};
-        const unsigned int blocks = static_cast<unsigned int>((count + 255) / 256);
-        buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, old_val);
-        buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
-        buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, new_val);
-        CHECK(cudaGetLastError() == cudaSuccess);
-      }
-
-      const cuda::device_buffer<int> copied_ctor{dev_src};
-      const auto copied_make = cuda::make_buffer(stream, device_mr, dev_src);
-      cuda::copy_bytes(stream, copied_ctor, host_out_ctor);
-      cuda::copy_bytes(stream, copied_make, host_out_make);
-      stream.sync();
-
-      CHECK(host_out_ctor.front() == new_val);
-      CHECK(host_out_ctor.back() == new_val);
-      CHECK(host_out_make.front() == new_val);
-      CHECK(host_out_make.back() == new_val);
-    }
-
-#if _CCCL_CTK_AT_LEAST(12, 9)
-    if (cuda::__is_host_memory_pool_supported())
-    {
-      SECTION("Pinned host buffer to device and pinned buffers")
-      {
-        auto pinned_mr = cuda::pinned_default_memory_pool();
-        auto pin_src   = cuda::make_pinned_buffer<int>(stream, count, old_val);
-        std::vector<int> host_out(count, 0);
-
-        {
-          const cuda::__ensure_current_context guard{cuda::device_ref{0}};
-          buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
-          CHECK(cudaGetLastError() == cudaSuccess);
-        }
-
-        cuda::host_launch(stream, [&pin_src, count, new_val] {
-          std::fill(pin_src.data(), pin_src.data() + count, new_val);
-        });
-
-        const cuda::device_buffer<int> dev_copy{stream, device_mr, pin_src};
-        const auto pin_copy = cuda::make_buffer(stream, pinned_mr, pin_src);
-        cuda::copy_bytes(stream, dev_copy, host_out);
-        stream.sync();
-
-        CHECK(host_out.front() == new_val);
-        CHECK(host_out.back() == new_val);
-        CHECK(pin_copy.get_unsynchronized(0) == new_val);
-        CHECK(pin_copy.get_unsynchronized(count - 1) == new_val);
-      }
-    }
-#endif // _CCCL_CTK_AT_LEAST(12, 9)
   }
+#endif // _CCCL_CTK_AT_LEAST(13, 0)
 }
 
 C2H_CCCLRT_TEST("cuda::buffer copies work on default, legacy, and per-thread streams", "[container][buffer]")
