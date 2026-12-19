@@ -431,7 +431,7 @@ def get_all_matrix_job_tags_sorted():
     ]
 
     # Always last, derived:
-    sorted_noise_tags = ["origin"]
+    sorted_noise_tags = ["shard", "origin"]
 
     # In between?
     sorted_tags = set(sorted_important_tags + sorted_noise_tags)
@@ -523,11 +523,17 @@ def generate_dispatch_job_name(matrix_job, job_type):
         else ""
     )
 
+    shard_str = (
+        f" shard {matrix_job['shard']} of {matrix_job['num_shards']}"
+        if "shard" in matrix_job
+        else ""
+    )
+
     config_tag = f"CTK{ctk} {host_compiler['name']}{host_compiler['version']}{std_str}{py_str}{ctk_mode_str}"
 
     extra_info = (
-        f":{cuda_compile_arch}{cmake_options}{extra_args}"
-        if cuda_compile_arch or cmake_options or extra_args
+        f":{cuda_compile_arch}{cmake_options}{extra_args}{shard_str}"
+        if cuda_compile_arch or cmake_options or extra_args or shard_str
         else ""
     )
 
@@ -654,6 +660,9 @@ def generate_dispatch_job_command(matrix_job, job_type):
         command += f' -cuda "{device_compiler["exe"]}"'
     if cmake_options:
         command += f' -cmake-options "{cmake_options}"'
+    if "shard" in matrix_job:
+        command += f' -num-shards "{matrix_job["num_shards"]}"'
+        command += f' -shard "{matrix_job["shard"]}"'
     if py_version:
         command += f' -py-version "{py_version}"'
     if py_ctk_mode:
@@ -683,12 +692,18 @@ def generate_dispatch_job_origin(matrix_job, job_type):
     # Replace the unexploded 'jobs' tag with the current single job type:
     origin_job["jobs"] = [job_info["id"]]
 
+    if not job_info["gpu"]:
+        del origin_job["gpu"]
+
+    # The matrix entry that runs only this job. The run-job action prints it for the override matrix.
+    # 'shard' is not a matrix tag: the entry runs each shard of the job.
+    origin["override_entry"] = {
+        tag: value for tag, value in origin_job.items() if tag != "shard"
+    }
+
     # The origin tags are used to build the execution summary for the CI PR comment.
     # Use the human readable job label for the execution summary:
     origin_job["job_name"] = job_info["name"]
-
-    if not job_info["gpu"]:
-        del origin_job["gpu"]
 
     # Replace some of the clunkier tags with a summary-friendly version:
     if "cxx" in origin_job:
@@ -725,7 +740,7 @@ def generate_dispatch_job_json(matrix_job, job_type):
         gpu = get_gpu(matrix_job["gpu"])
         gpu_count = gpu["gpu_count"]
 
-    return {
+    job_json = {
         "cuda": generate_dispatch_job_ctk_version(matrix_job, job_type),
         "host": generate_dispatch_job_host_compiler(matrix_job, job_type),
         "name": generate_dispatch_job_name(matrix_job, job_type),
@@ -737,6 +752,19 @@ def generate_dispatch_job_json(matrix_job, job_type):
         "os": "windows" if is_windows(matrix_job) else "linux",
         "gpu_count": gpu_count,
     }
+
+    # The same job without shards. finalize_workflow_dispatch_groups uses and removes it.
+    if "shard" in matrix_job:
+        unsharded_matrix_job = {
+            tag: value
+            for tag, value in matrix_job.items()
+            if tag not in ("shard", "num_shards")
+        }
+        job_json["unsharded"] = generate_dispatch_job_json(
+            unsharded_matrix_job, job_type
+        )
+
+    return job_json
 
 
 # Create a single build producer, and a separate consumer for each test_job_type:
@@ -1010,6 +1038,23 @@ def finalize_workflow_dispatch_groups(workflow_dispatch_groups_orig):
                         + f"as it appears as a consumer in '{group_name}'",
                         file=sys.stderr,
                     )
+
+        # The shards of a job do all of its work. Remove a standalone copy of the job without shards.
+        shard_jobs = [job for job in unique_standalone_jobs if "unsharded" in job]
+        for two_stage_job in two_stage_jobs:
+            for job in two_stage_job["producers"] + two_stage_job["consumers"]:
+                if "unsharded" in job:
+                    shard_jobs.append(job)
+        for job in shard_jobs:
+            unsharded_job = job.pop("unsharded")
+            if remove_dispatch_job_from_container(
+                unsharded_job, unique_standalone_jobs
+            ):
+                print(
+                    f"Removing standalone job '{unsharded_job['name']}' "
+                    + f"as its shards are in '{group_name}'",
+                    file=sys.stderr,
+                )
         standalone_jobs = list(unique_standalone_jobs)
         group_json["standalone"] = standalone_jobs
 
@@ -1286,6 +1331,19 @@ def set_derived_tags(matrix_job):
                 matrix_job["std"] = stds[0]
             else:
                 matrix_job["std"] = [min(stds), max(stds)]
+
+    # One job for each shard:
+    if "num_shards" in matrix_job:
+        num_shards = matrix_job["num_shards"]
+        if type(num_shards) is not int or num_shards < 1:
+            raise Exception(
+                error_message_with_matrix_job(
+                    matrix_job,
+                    f"'num_shards' must be an integer of 1 or more, got {num_shards!r}.",
+                )
+            )
+        if num_shards > 1:
+            matrix_job["shard"] = list(range(1, num_shards + 1))
 
     # Add all deps before applying project job maps:
     for job in matrix_job["jobs"]:

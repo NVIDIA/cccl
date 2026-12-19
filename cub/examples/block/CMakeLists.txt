@@ -4,6 +4,7 @@ file(
   CONFIGURE_DEPENDS
   example_*.cu
 )
+cccl_shard_list(example_srcs)
 
 foreach (example_src IN LISTS example_srcs)
   get_filename_component(example_name "${example_src}" NAME_WE)
