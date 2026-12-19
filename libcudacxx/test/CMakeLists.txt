@@ -102,7 +102,7 @@ set(
   LIBCUDACXX_CODEGEN_FILECHECK_TESTS
   ""
   CACHE STRING
-  "Semicolon-separated libcu++ FileCheck codegen suites to enable (all, atomics-ptx, atomics-sass, cmath-ptx, simd-ptx, simd-sass, warp-sass)."
+  "Semicolon-separated libcu++ FileCheck codegen suites to enable (all, atomics-ptx, atomics-sass, cmath-ptx, simd-ptx, simd-sass, warp-sass, work-stealing-sass)."
 )
 set(
   libcudacxx_codegen_filecheck_valid_suites
@@ -113,6 +113,7 @@ set(
   simd-ptx
   simd-sass
   warp-sass
+  work-stealing-sass
 )
 foreach (suite IN LISTS LIBCUDACXX_CODEGEN_FILECHECK_TESTS)
   if (NOT suite IN_LIST libcudacxx_codegen_filecheck_valid_suites)
@@ -162,6 +163,12 @@ if (LIBCUDACXX_CODEGEN_FILECHECK_TESTS)
   )
     set(libcudacxx_codegen_filecheck_warp_sass ON)
   endif()
+  if (
+    all IN_LIST LIBCUDACXX_CODEGEN_FILECHECK_TESTS
+    OR work-stealing-sass IN_LIST LIBCUDACXX_CODEGEN_FILECHECK_TESTS
+  )
+    set(libcudacxx_codegen_filecheck_work_stealing_sass ON)
+  endif()
 
   if (
     libcudacxx_codegen_filecheck_atomics_ptx
@@ -180,6 +187,9 @@ if (LIBCUDACXX_CODEGEN_FILECHECK_TESTS)
   endif()
   if (libcudacxx_codegen_filecheck_warp_sass)
     add_subdirectory(warp_codegen)
+  endif()
+  if (libcudacxx_codegen_filecheck_work_stealing_sass)
+    add_subdirectory(work_stealing_codegen)
   endif()
 endif()
 add_subdirectory(debugging)
