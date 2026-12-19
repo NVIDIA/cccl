@@ -30,7 +30,8 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_void.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/complex>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -41,22 +42,37 @@ namespace linalg
 {
 _CCCL_BEGIN_NAMESPACE_CPO(__conj_if_needed)
 
-// Need newline for concept emulation :_(
+// [linalg.helpers.concepts]:
+#if _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
+// A deleted declaration suppresses ADL on these compilers.
 template <class _Type>
-_CCCL_CONCEPT _HasConj = _CCCL_REQUIRES_EXPR((_Type), _Type __a)(static_cast<void>(::cuda::std::conj(__a)));
+_CCCL_HOST_DEVICE void conj(const _Type&);
+#else // ^^^ _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC) ^^^ / vvv deleted declaration vvv
+template <class _Type>
+_CCCL_HOST_DEVICE void conj(const _Type&) = delete;
+#endif // _CCCL_COMPILER(GCC, <, 12) || _CCCL_COMPILER(MSVC)
+
+template <class _Type>
+using __adl_conj_t _CCCL_NODEBUG = decltype(conj(::cuda::std::declval<const _Type&>())); // NOLINT(cccl-avoid-adl)
+
+// The declaration above returns void, so a void result means that no conj was found by ADL.
+template <class _Type>
+_CCCL_CONCEPT __has_adl_conj =
+  _CCCL_REQUIRES_EXPR((_Type))(typename(__adl_conj_t<_Type>), requires(!is_void_v<__adl_conj_t<_Type>>));
 
 struct __fn
 {
   template <class _Type>
   _CCCL_API constexpr auto _CCCL_STATIC_CALL_OPERATOR(const _Type& __t)
   {
-    if constexpr (is_arithmetic_v<_Type> || !_HasConj<_Type>)
+    if constexpr (__has_adl_conj<_Type>)
     {
-      return __t;
+      using ::cuda::std::conj;
+      return conj(__t);
     }
     else
     {
-      return ::cuda::std::conj(__t);
+      return __t;
     }
   }
 };
