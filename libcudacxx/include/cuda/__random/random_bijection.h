@@ -23,6 +23,7 @@
 
 #include <cuda/__fwd/random.h>
 #include <cuda/__random/feistel_bijection.h> // IWYU pragma: keep
+#include <cuda/__random/quadratic_bijection.h> // IWYU pragma: keep
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_integral.h>
