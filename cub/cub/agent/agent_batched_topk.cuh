@@ -24,7 +24,6 @@
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/segmented_params.cuh>
-#include <cub/detail/topk_helpers.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
@@ -151,8 +150,11 @@ struct agent_batched_topk_worker_per_segment
   // -------------------------------------------------------------------------
   // Shared Memory Storage
   // -------------------------------------------------------------------------
-  using rank_t       = typename Traits<key_t>::UnsignedBits;
-  using arg_reduce_t = BlockReduce<KeyValuePair<int, rank_t>, threads_per_block>;
+  using bits_t = typename Traits<key_t>::UnsignedBits;
+  // A narrower rank still takes a full word next to the index. Widen once before the warp shuffles.
+  using rank_t         = ::cuda::std::conditional_t<(sizeof(bits_t) < sizeof(unsigned)), unsigned, bits_t>;
+  using candidate_t    = KeyValuePair<int, rank_t>;
+  using block_reduce_t = BlockReduce<candidate_t, threads_per_block>;
 
   // The epilogue only runs if there may be large segments. Otherwise it must not add to the shared memory of the block.
   template <typename StorageT>
@@ -162,7 +164,7 @@ struct agent_batched_topk_worker_per_segment
   {
     union
     {
-      typename arg_reduce_t::TempStorage arg_reduce;
+      typename block_reduce_t::TempStorage reduce;
       typename block_load_keys_t::TempStorage load_keys;
       typename block_load_vals_t::TempStorage load_vals;
       typename block_topk_t::TempStorage topk;
@@ -227,36 +229,54 @@ struct agent_batched_topk_worker_per_segment
       , d_large_segments_tile_offsets(d_large_segments_tile_offsets)
   {}
 
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SelectOne(int segment_id, int size, detail::topk::select direction)
+  template <typename Op>
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void dispatch_direction(int segment_id, Op op)
   {
-    auto keys = d_key_segments_it[segment_id];
-    // The maximal index keeps an inactive lane behind any real item with the same rank.
-    KeyValuePair<int, rank_t> best{
-      (::cuda::std::numeric_limits<int>::max)(), (::cuda::std::numeric_limits<rank_t>::max)()};
-    for (int idx = static_cast<int>(threadIdx.x); idx < size; idx += threads_per_block)
-    {
-      const key_t key = keys[idx];
-      rank_t rank     = detail::topk::twiddle_in_bits<key_t, true>(::cuda::std::bit_cast<rank_t>(key));
-      if (direction == detail::topk::select::max)
-      {
-        rank = static_cast<rank_t>(~rank);
-      }
-      best = ArgMin{}(best, KeyValuePair<int, rank_t>{idx, rank});
-    }
-
-    const auto winner = arg_reduce_t(temp_storage.arg_reduce).Reduce(best, ArgMin{});
-    if (threadIdx.x == 0)
-    {
-      // Load the original bits, including the sign of a zero selected by its normalized rank.
-      const key_t key                      = keys[winner.key];
-      d_key_segments_out_it[segment_id][0] = key;
-      if constexpr (!is_keys_only)
-      {
-        const value_t value                    = d_value_segments_it[segment_id][winner.key];
-        d_value_segments_out_it[segment_id][0] = value;
-      }
-    }
+    const bool is_successful_dispatch = _CUB::detail::params::dispatch_discrete(select_directions, segment_id, op);
+    _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
   }
+
+  struct select_one_op
+  {
+    agent_batched_topk_worker_per_segment& worker;
+    int segment_id;
+    int segment_size;
+
+    template <typename DirectionTag>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(DirectionTag) const
+    {
+      constexpr bool select_max = DirectionTag::value == detail::topk::select::max;
+      constexpr auto select     = ::cuda::std::conditional_t<select_max, ArgMax, ArgMin>{};
+      // Unspecified ties let either zero win. Use a reversible radix order to retain the selected sign and NaN payload.
+      const auto rank = [](key_t key) -> rank_t {
+        return Traits<key_t>::TwiddleIn(::cuda::std::bit_cast<bits_t>(key));
+      };
+
+      // BlockTopK needs a blocked tile. A reduction only needs the live stripes and the winning payload.
+      auto keys     = worker.d_key_segments_it[segment_id];
+      const int tid = static_cast<int>(threadIdx.x);
+      key_t key[1]{};
+      BlockLoad<key_t, threads_per_block, 1, BLOCK_LOAD_STRIPED>{}.Load(keys, key, segment_size);
+      // Inactive threads follow every real input, so ArgMin/ArgMax always break a tie in favor of a real key.
+      constexpr rank_t padding = select_max ? rank_t{0} : (::cuda::std::numeric_limits<rank_t>::max)();
+      candidate_t best{tid, tid < segment_size ? rank(key[0]) : padding};
+      for (int idx = tid + threads_per_block; idx < segment_size; idx += threads_per_block)
+      {
+        best = select(best, candidate_t{idx, rank(keys[idx])});
+      }
+      const auto winner = block_reduce_t(worker.temp_storage.reduce).Reduce(best, select);
+      if (threadIdx.x == 0)
+      {
+        worker.d_key_segments_out_it[segment_id][0] =
+          ::cuda::std::bit_cast<key_t>(Traits<key_t>::TwiddleOut(static_cast<bits_t>(winner.value)));
+        if constexpr (!is_keys_only)
+        {
+          const value_t value                           = worker.d_value_segments_it[segment_id][winner.key];
+          worker.d_value_segments_out_it[segment_id][0] = value;
+        }
+      }
+    }
+  };
 
   template <bool IsFullTile, typename SegmentSizeT>
   struct small_segment_topk_op
@@ -340,18 +360,10 @@ struct agent_batched_topk_worker_per_segment
       // participation, so bailing out would drop this block from the retirement count and stall the epilogue scan.
       if (k == 1)
       {
-        SelectOne(segment_id, static_cast<int>(segment_size), select_directions.get_param(segment_id));
+        dispatch_direction(segment_id, select_one_op{*this, segment_id, static_cast<int>(segment_size)});
       }
       else if (k != 0)
       {
-        const auto direction = select_directions.get_param(segment_id);
-
-        // Determine padding key based on direction
-        const key_t padding_key =
-          (direction == detail::topk::select::max)
-            ? ::cuda::std::numeric_limits<key_t>::lowest()
-            : (::cuda::std::numeric_limits<key_t>::max)();
-
         // Dereference iterator-of-iterators to get the segment specific iterator
         auto block_keys_in = d_key_segments_it[segment_id];
 
@@ -393,12 +405,9 @@ struct agent_batched_topk_worker_per_segment
         __syncthreads();
 
         // Perform Block Top-K
-        const bool is_successful_dispatch = _CUB::detail::params::dispatch_discrete(
-          select_directions,
-          segment_id,
-          small_segment_topk_op<is_full_tile, decltype(segment_size)>{
-            temp_storage, thread_keys, thread_values, k, segment_size});
-        _CCCL_ASSERT(is_successful_dispatch, "Error: Unsupported select direction");
+        dispatch_direction(segment_id,
+                           small_segment_topk_op<is_full_tile, decltype(segment_size)>{
+                             temp_storage, thread_keys, thread_values, k, segment_size});
 
         __syncthreads();
 
