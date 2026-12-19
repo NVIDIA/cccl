@@ -727,7 +727,7 @@ private:
       {
         __ensure_writable(ctx_offset);
       }
-      else if (m == access_mode::read)
+      else if (m == access_mode::read && ctx_offset != st.data_root_offset)
       {
         // An explicit read also fixes the grant on an existing implicit import.
         st.get_data_node(parent_offset).__promotable_ = false;

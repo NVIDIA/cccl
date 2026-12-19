@@ -173,8 +173,30 @@ void shared_read()
   ctx.finalize();
 }
 
+void explicit_read_at_data_root()
+{
+  stackable_ctx ctx;
+  int result = 0;
+  auto y     = ctx.logical_data(make_slice(&result, 1));
+  {
+    auto scope = ctx.graph_scope();
+    auto x     = ctx.logical_data_no_export(y.shape());
+    ctx.parallel_for(x.shape(), x.write())->*[] __device__(size_t i, auto out) {
+      out(i) = 7;
+    };
+    // This level owns x. There is no incoming grant to fix.
+    x.push(access_mode::read);
+    ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t i, auto in, auto out) {
+      out(i) = in(i);
+    };
+  }
+  ctx.finalize();
+  EXPECT(result == 7);
+}
+
 int main()
 {
+  explicit_read_at_data_root();
   nested_promotion();
   descendant_write();
   fixed_ancestor();
