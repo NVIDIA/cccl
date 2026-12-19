@@ -25,6 +25,9 @@ struct MyInt
 struct CommutativeAssociative
 {};
 
+struct PseudoAssociative
+{};
+
 struct NonCommutative
 {};
 
@@ -37,6 +40,9 @@ inline constexpr bool cuda::is_associative_v<CommutativeAssociative, MyInt> = tr
 
 template <>
 inline constexpr bool cuda::is_associative_v<NonCommutative, MyInt> = false;
+
+template <>
+inline constexpr bool cuda::is_pseudo_associative_v<PseudoAssociative, MyInt> = true;
 
 template <>
 inline constexpr bool cuda::is_commutative_v<CommutativeAssociative, MyInt> = true;
@@ -61,6 +67,11 @@ TEST_FUNC constexpr bool test()
 {
   static_assert(cuda::is_associative_v<CommutativeAssociative, MyInt>);
   static_assert(!cuda::is_associative_v<NonCommutative, MyInt>);
+
+  static_assert(cuda::is_pseudo_associative_v<PseudoAssociative, MyInt>);
+  static_assert(!cuda::is_associative_v<PseudoAssociative, MyInt>);
+  static_assert(!cuda::is_pseudo_associative_v<PseudoAssociative, float>);
+  static_assert(!cuda::is_pseudo_associative_v<cuda::std::plus<>, MyInt>);
 
   static_assert(cuda::is_commutative_v<CommutativeAssociative, MyInt>);
   static_assert(!cuda::is_commutative_v<CommutativeAssociative, int>);
