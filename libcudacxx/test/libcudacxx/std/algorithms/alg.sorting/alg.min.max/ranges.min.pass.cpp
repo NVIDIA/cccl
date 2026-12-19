@@ -30,6 +30,7 @@
 #include <nv/target>
 
 #include "almost_satisfies_types.h"
+#include "host_device_types.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -314,12 +315,34 @@ TEST_FUNC constexpr bool test()
   return true;
 }
 
+#if !TEST_CUDA_COMPILER(NVRTC)
+// The projection returns a type with a host-only destructor, so a call from host code must not need the
+// callables to be usable on the device.
+void test_host_only_callables()
+{
+  int a[]           = {1, 2, 3};
+  const auto negate = [](int x) {
+    return host_only_type{-x};
+  };
+  const auto less = [](const host_only_type& x, const host_only_type& y) {
+    return x < y;
+  };
+  assert(cuda::std::ranges::min(1, 2, less, negate) == 2);
+  assert(cuda::std::ranges::min({1, 2, 3}, less, negate) == 3);
+  assert(cuda::std::ranges::min(a, less, negate) == 3);
+}
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
 int main(int, char**)
 {
   test();
 #if !TEST_COMPILER(GCC, <, 10)
   static_assert(test());
 #endif // !TEST_COMPILER(GCC, <, 10)
+
+#if !TEST_CUDA_COMPILER(NVRTC)
+  NV_IF_TARGET(NV_IS_HOST, (test_host_only_callables();))
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

@@ -37,6 +37,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 _CCCL_BEGIN_NAMESPACE_CPO(__find_if)
 struct __fn
 {
+  _CCCL_EXEC_CHECK_DISABLE
   template <class _Ip, class _Sp, class _Pred, class _Proj>
   _CCCL_API static constexpr _Ip __find_if_impl(_Ip __first, _Sp __last, _Pred& __pred, _Proj& __proj)
   {
