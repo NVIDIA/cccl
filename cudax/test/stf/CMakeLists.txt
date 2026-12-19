@@ -211,6 +211,7 @@ set(
   places/locality_domain_grid_pfor.cu
   places/managed_from_shape.cu
   reductions/reduce_sum.cu
+  reductions/reduce_two_places.cu
   reductions/successive_reductions_pfor.cu
   reductions/sum_multiple_places.cu
   reductions/write_back_after_redux.cu
