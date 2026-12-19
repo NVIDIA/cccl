@@ -82,6 +82,31 @@ inline constexpr bool __is_buffer_byte_type_v =
                              char,
                              unsigned char>;
 
+_CCCL_HOST_API inline void __buffer_memcpy_async(
+  void* __dst, const void* __src, ::cuda::std::size_t __bytes, stream_ref __stream, bool __ephemeral = false)
+{
+  if (__bytes == 0)
+  {
+    return;
+  }
+
+#  if _CCCL_CTK_AT_LEAST(13, 0)
+  constexpr ::cuda::std::size_t __prefer_overlap_threshold = 128 * 1024;
+  ::CUmemcpyAttributes __attributes{};
+  __attributes.srcAccessOrder =
+    __ephemeral ? ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL : ::CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+  __attributes.flags =
+    __bytes <= __prefer_overlap_threshold ? ::CU_MEMCPY_FLAG_PREFER_OVERLAP_WITH_COMPUTE : ::CU_MEMCPY_FLAG_DEFAULT;
+  ::cuda::__driver::__memcpyAsyncWithAttributes(__dst, __src, __bytes, __stream.get(), __attributes);
+#  else // ^^^ _CCCL_CTK_AT_LEAST(13, 0) ^^^ / vvv _CCCL_CTK_BELOW(13, 0) vvv
+  ::cuda::__driver::__memcpyAsync(__dst, __src, __bytes, __stream.get());
+  if (__ephemeral)
+  {
+    __stream.sync();
+  }
+#  endif // ^^^ _CCCL_CTK_BELOW(13, 0) ^^^
+}
+
 _CCCL_BEGIN_NAMESPACE_ABI_VER4_BUMP
 template <class _Tp, class... _Properties>
 class buffer;
@@ -211,23 +236,8 @@ private:
 
     static_assert(::cuda::std::contiguous_iterator<_Iter>, "Non contiguous iterators are not supported");
     const ::cuda::__ensure_current_context __guard(__buf_.stream());
-#  if _CCCL_CTK_AT_LEAST(13, 0)
-    // Batched copies do not support the legacy default stream.
-    if (__ephemeral && __buf_.stream().get() != nullptr && __buf_.stream().get() != cudaStreamLegacy)
-    {
-      ::CUmemcpyAttributes __attributes{};
-      __attributes.srcAccessOrder = ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL;
-      ::cuda::__driver::__memcpyAsyncWithAttributes(
-        __dest, ::cuda::std::to_address(__first), sizeof(_Tp) * __count, __buf_.stream().get(), __attributes);
-      return;
-    }
-#  endif // _CCCL_CTK_AT_LEAST(13, 0)
-    ::cuda::__driver::__memcpyAsync(
-      __dest, ::cuda::std::to_address(__first), sizeof(_Tp) * __count, __buf_.stream().get());
-    if (__ephemeral)
-    {
-      __buf_.stream().sync();
-    }
+    ::cuda::__buffer_memcpy_async(
+      __dest, ::cuda::std::to_address(__first), sizeof(_Tp) * __count, __buf_.stream(), __ephemeral);
   }
 
   //! @brief Converts a buffer of \p _Tp into a buffer of \p _Up that owns the
@@ -1016,13 +1026,15 @@ template <typename _BufferTo, typename _BufferFrom>
 _CCCL_HOST_API void __copy_cross_buffers(
   stream_ref __stream, _BufferTo& __to, const _BufferFrom& __from, typename _BufferFrom::size_type __count)
 {
+  if (__count == 0)
+  {
+    return;
+  }
+
   const ::cuda::__ensure_current_context __guard(__stream);
   __stream.wait(__from.stream());
-  ::cuda::__driver::__memcpyAsync(
-    __to.__unwrapped_begin(),
-    __from.__unwrapped_begin(),
-    sizeof(typename _BufferTo::value_type) * __count,
-    __stream.get());
+  ::cuda::__buffer_memcpy_async(
+    __to.__unwrapped_begin(), __from.__unwrapped_begin(), sizeof(typename _BufferTo::value_type) * __count, __stream);
 }
 
 template <typename _BufferTo, typename _BufferFrom>

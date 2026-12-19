@@ -10,8 +10,10 @@
 
 #include <cuda/__memory_resource/shared_resource.h>
 #include <cuda/__runtime/ensure_current_context.h>
+#include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/launch>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/__type_traits/type_set.h>
@@ -20,6 +22,9 @@
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+
+#include <cstdint>
+#include <vector>
 
 #include <testing.cuh>
 
@@ -343,4 +348,195 @@ C2H_CCCLRT_TEST("make_buffer with legacy resource", "[container][buffer]")
   const cuda::buffer<int, cuda::mr::host_accessible> input{stream, resource, {1, 42, 1337, 0, 12, -1}};
   auto buf = cuda::make_buffer(input.stream(), resource, input);
   CHECK(equal_range(buf));
+}
+
+namespace
+{
+__global__ void buffer_copy_spin_ns(uint64_t duration_ns)
+{
+  uint64_t start = 0;
+  asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(start));
+  for (;;)
+  {
+    uint64_t now = 0;
+    asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(now));
+    if (now - start >= duration_ns)
+    {
+      break;
+    }
+  }
+}
+
+__global__ void buffer_copy_fill_kernel(int* ptr, size_t n, int val)
+{
+  const size_t idx = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (idx < n)
+  {
+    ptr[idx] = val;
+  }
+}
+} // namespace
+
+C2H_CCCLRT_TEST("cuda::buffer copies preserve stream ordering", "[container][buffer]")
+{
+  const cuda::stream stream{cuda::device_ref{0}};
+  auto device_mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+
+  constexpr uint64_t spin_duration_ns = 20'000'000ULL;
+  constexpr int old_val               = 0x11111111;
+  constexpr int new_val               = 0x22222222;
+
+  // Test both <= 128 KiB and > 128 KiB copy sizes to cover both overlap-flag branches.
+  const size_t count = GENERATE(size_t{16}, size_t{40000});
+  {
+    SECTION("Pageable host range to device buffer")
+    {
+      std::vector<int> host_src(count, old_val);
+      std::vector<int> host_out(count, 0);
+
+      {
+        const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+        buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
+        CHECK(cudaGetLastError() == cudaSuccess);
+      }
+
+      cuda::host_launch(stream, [&host_src, new_val] {
+        std::fill(host_src.begin(), host_src.end(), new_val);
+      });
+
+      const cuda::device_buffer<int> dev_buf{stream, device_mr, host_src};
+      cuda::copy_bytes(stream, dev_buf, host_out);
+      stream.sync();
+
+      CHECK(host_out.front() == new_val);
+      CHECK(host_out.back() == new_val);
+    }
+
+    SECTION("Device buffer copy constructor and make_buffer")
+    {
+      cuda::device_buffer<int> dev_src{stream, device_mr, count, cuda::no_init};
+      std::vector<int> host_out_ctor(count, 0);
+      std::vector<int> host_out_make(count, 0);
+
+      {
+        const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+        const unsigned int blocks = static_cast<unsigned int>((count + 255) / 256);
+        buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, old_val);
+        buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
+        buffer_copy_fill_kernel<<<blocks, 256, 0, stream.get()>>>(dev_src.data(), count, new_val);
+        CHECK(cudaGetLastError() == cudaSuccess);
+      }
+
+      const cuda::device_buffer<int> copied_ctor{dev_src};
+      const auto copied_make = cuda::make_buffer(stream, device_mr, dev_src);
+      cuda::copy_bytes(stream, copied_ctor, host_out_ctor);
+      cuda::copy_bytes(stream, copied_make, host_out_make);
+      stream.sync();
+
+      CHECK(host_out_ctor.front() == new_val);
+      CHECK(host_out_ctor.back() == new_val);
+      CHECK(host_out_make.front() == new_val);
+      CHECK(host_out_make.back() == new_val);
+    }
+
+#if _CCCL_CTK_AT_LEAST(12, 9)
+    if (cuda::__is_host_memory_pool_supported())
+    {
+      SECTION("Pinned host buffer to device and pinned buffers")
+      {
+        auto pinned_mr = cuda::pinned_default_memory_pool();
+        auto pin_src   = cuda::make_pinned_buffer<int>(stream, count, old_val);
+        std::vector<int> host_out(count, 0);
+
+        {
+          const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+          buffer_copy_spin_ns<<<1, 1, 0, stream.get()>>>(spin_duration_ns);
+          CHECK(cudaGetLastError() == cudaSuccess);
+        }
+
+        cuda::host_launch(stream, [&pin_src, count, new_val] {
+          std::fill(pin_src.data(), pin_src.data() + count, new_val);
+        });
+
+        const cuda::device_buffer<int> dev_copy{stream, device_mr, pin_src};
+        const auto pin_copy = cuda::make_buffer(stream, pinned_mr, pin_src);
+        cuda::copy_bytes(stream, dev_copy, host_out);
+        stream.sync();
+
+        CHECK(host_out.front() == new_val);
+        CHECK(host_out.back() == new_val);
+        CHECK(pin_copy.get_unsynchronized(0) == new_val);
+        CHECK(pin_copy.get_unsynchronized(count - 1) == new_val);
+      }
+    }
+#endif // _CCCL_CTK_AT_LEAST(12, 9)
+  }
+}
+
+C2H_CCCLRT_TEST("cuda::buffer copies work on default, legacy, and per-thread streams", "[container][buffer]")
+{
+  const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+  auto device_mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
+
+  for (const cudaStream_t raw_stream : {cudaStream_t{nullptr}, cudaStreamLegacy, cudaStreamPerThread})
+  {
+    const cuda::stream_ref stream{raw_stream};
+
+    const cuda::device_buffer<int> from_range{stream, device_mr, input};
+    CHECK(equal_range(from_range));
+
+    const cuda::device_buffer<int> from_copy{from_range};
+    CHECK(equal_range(from_copy));
+
+    const auto from_make = cuda::make_buffer(stream, device_mr, from_range);
+    CHECK(equal_range(from_make));
+
+    const cuda::device_buffer<int> empty_src{stream, device_mr};
+    const auto empty_copy = cuda::make_buffer(stream, device_mr, empty_src);
+    CHECK(empty_copy.empty());
+    CHECK(empty_copy.data() == nullptr);
+  }
+}
+
+C2H_CCCLRT_TEST("cuda::buffer copies succeed during CUDA stream capture", "[container][buffer]")
+{
+  const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
+  auto device_mr = cuda::device_default_memory_pool(cuda::device_ref{0});
+  const cuda::std::array<int, 6> input{1, 42, 1337, 0, 12, -1};
+
+  const cuda::device_buffer<int> src{stream, device_mr, input};
+  cuda::device_buffer<int> dst_from_make{stream, device_mr, input.size(), cuda::no_init};
+  cuda::device_buffer<int> dst_from_ctor{stream, device_mr, input.size(), cuda::no_init};
+  stream.sync();
+
+  for (const cudaStreamCaptureMode mode : {cudaStreamCaptureModeGlobal, cudaStreamCaptureModeThreadLocal})
+  {
+    cuda::fill_bytes(stream, dst_from_make, 0);
+    cuda::fill_bytes(stream, dst_from_ctor, 0);
+    stream.sync();
+
+    REQUIRE(cudaStreamBeginCapture(stream.get(), mode) == cudaSuccess);
+    {
+      const auto captured_make = cuda::make_buffer(stream, device_mr, src);
+      const cuda::device_buffer<int> captured_ctor{captured_make};
+      cuda::copy_bytes(stream, captured_make, dst_from_make);
+      cuda::copy_bytes(stream, captured_ctor, dst_from_ctor);
+    }
+    cudaGraph_t graph = nullptr;
+    REQUIRE(cudaStreamEndCapture(stream.get(), &graph) == cudaSuccess);
+    REQUIRE(graph != nullptr);
+
+    cudaGraphExec_t exec = nullptr;
+    REQUIRE(cudaGraphInstantiate(&exec, graph, 0) == cudaSuccess);
+    REQUIRE(cudaGraphLaunch(exec, stream.get()) == cudaSuccess);
+    stream.sync();
+
+    CHECK(cudaGraphExecDestroy(exec) == cudaSuccess);
+    CHECK(cudaGraphDestroy(graph) == cudaSuccess);
+
+    CHECK(equal_range(dst_from_make));
+    CHECK(equal_range(dst_from_ctor));
+  }
 }
