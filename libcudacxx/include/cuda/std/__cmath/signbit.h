@@ -47,6 +47,12 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
   }
   else
   {
+#if _CCCL_COMPILER(GCC) && !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+    if constexpr (is_floating_point_v<_Tp>)
+    {
+      return __builtin_signbit(__x);
+    }
+#endif // _CCCL_COMPILER(GCC) && !_CCCL_HAS_CONSTEXPR_BIT_CAST()
 #if _CCCL_CUDA_COMPILER(NVRTC, <, 12, 3)
     // Before NVRTC 12.3, bit_cast cannot read the sign of a NaN during constant evaluation.
     _CCCL_IF_CONSTEVAL

@@ -44,7 +44,8 @@ Floating-Point Behavior
 
 For floating-point types (and extended floating-point types), ``cuda::maximum`` uses ``cuda::std::fmax`` and ``cuda::minimum`` uses ``cuda::std::fmin`` instead of the comparison operator, following the ``std::fmax``/``std::fmin`` specification for handling special values such as ``NaN``.
 
-This also makes ``cuda::maximum`` and ``cuda::minimum`` commutative for floating-point types, unlike a plain comparison-based approach.
+Both operations are commutative for floating-point types.
+For ``-0.0`` and ``+0.0`` in either order, ``cuda::maximum`` returns ``+0.0`` and ``cuda::minimum`` returns ``-0.0``.
 
 Example
 -------

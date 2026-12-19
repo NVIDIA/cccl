@@ -79,9 +79,13 @@ TEST_FUNC constexpr T make_value(float value)
 template <class T>
 TEST_FUNC constexpr bool is_equal(T lhs, T rhs)
 {
-  if constexpr (cuda::std::is_integral_v<T> || cuda::std::is_floating_point_v<T>)
+  if constexpr (cuda::std::is_integral_v<T>)
   {
     return lhs == rhs;
+  }
+  else if constexpr (cuda::std::is_floating_point_v<T>)
+  {
+    return lhs == rhs && cuda::std::signbit(lhs) == cuda::std::signbit(rhs);
   }
   else
   {
@@ -114,6 +118,16 @@ TEST_FUNC constexpr void test_type(float val)
     assert(is_equal(cuda::min(one, minus_one), minus_one));
     assert(is_equal(cuda::max(minus_one, one), one));
     assert(is_equal(cuda::max(one, minus_one), one));
+
+    if constexpr (!cuda::std::is_integral_v<T>)
+    {
+      const T zero  = make_value<T>(val - val);
+      const T nzero = make_value<T>(-(val - val));
+      assert(is_equal(cuda::min(zero, nzero), nzero));
+      assert(is_equal(cuda::min(nzero, zero), nzero));
+      assert(is_equal(cuda::max(zero, nzero), zero));
+      assert(is_equal(cuda::max(nzero, zero), zero));
+    }
   }
 
   const T lowest  = cuda::std::numeric_limits<T>::lowest();
@@ -128,9 +142,13 @@ TEST_FUNC constexpr void test_type(float val)
     const T inf       = cuda::std::numeric_limits<T>::infinity();
     const T minus_inf = make_value<T>(-cuda::std::numeric_limits<float>::infinity());
     assert(is_equal(cuda::min(inf, one), one));
+    assert(is_equal(cuda::min(one, inf), one));
     assert(is_equal(cuda::max(inf, one), inf));
+    assert(is_equal(cuda::max(one, inf), inf));
     assert(is_equal(cuda::min(minus_inf, one), minus_inf));
+    assert(is_equal(cuda::min(one, minus_inf), minus_inf));
     assert(is_equal(cuda::max(minus_inf, one), one));
+    assert(is_equal(cuda::max(one, minus_inf), one));
   }
 
   // NaN is only returned if both values are NaN
