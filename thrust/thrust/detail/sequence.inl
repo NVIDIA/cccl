@@ -31,6 +31,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/sequence.h>
 #  include <thrust/system/cuda/detail/sequence.h>
+#  include <thrust/system/hpx/detail/sequence.h>
 #  include <thrust/system/omp/detail/sequence.h>
 #  include <thrust/system/tbb/detail/sequence.h>
 #endif

@@ -27,6 +27,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/per_device_resource.h>
 #  include <thrust/system/cuda/detail/per_device_resource.h>
+#  include <thrust/system/hpx/detail/per_device_resource.h>
 #  include <thrust/system/omp/detail/per_device_resource.h>
 #  include <thrust/system/tbb/detail/per_device_resource.h>
 #endif

@@ -36,6 +36,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/transform.h>
 #  include <thrust/system/cuda/detail/transform.h>
+#  include <thrust/system/hpx/detail/transform.h>
 #  include <thrust/system/omp/detail/transform.h>
 #  include <thrust/system/tbb/detail/transform.h>
 #endif

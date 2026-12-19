@@ -40,6 +40,8 @@
 #  include <thrust/system/cpp/detail/reduce_by_key.h>
 #  include <thrust/system/cuda/detail/reduce.h>
 #  include <thrust/system/cuda/detail/reduce_by_key.h>
+#  include <thrust/system/hpx/detail/reduce.h>
+#  include <thrust/system/hpx/detail/reduce_by_key.h>
 #  include <thrust/system/omp/detail/reduce.h>
 #  include <thrust/system/omp/detail/reduce_by_key.h>
 #  include <thrust/system/tbb/detail/reduce.h>

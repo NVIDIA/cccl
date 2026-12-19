@@ -33,6 +33,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/fill.h>
 #  include <thrust/system/cuda/detail/fill.h>
+#  include <thrust/system/hpx/detail/fill.h>
 #  include <thrust/system/omp/detail/fill.h>
 #  include <thrust/system/tbb/detail/fill.h>
 #endif
