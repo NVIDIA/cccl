@@ -25,6 +25,13 @@
 template <class T>
 TEST_FUNC constexpr bool is_zero(T val, bool negative)
 {
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  // signbit needs a constexpr bit_cast, so only the value can be checked in a constant expression
+  if (TEST_IS_CONSTANT_EVALUATED())
+  {
+    return val == T(0);
+  }
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
   return val == T(0) && cuda::std::signbit(val) == negative;
 }
 
