@@ -42,7 +42,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>  // or equivalently <cub/warp/warp_merge_sort.cuh>
+//!    #include <cub/warp/warp_merge_sort.cuh>
 //!
 //!    struct CustomLess
 //!    {

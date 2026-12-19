@@ -17,7 +17,7 @@
 #include <thrust/detail/allocator_aware_execution_policy.h>
 #include <thrust/detail/execution_policy.h>
 #include <thrust/detail/seq.h>
-#include <thrust/system/cuda/detail/util.h>
+#include <thrust/system/cuda/detail/default_stream.h>
 #include <thrust/version.h>
 
 THRUST_NAMESPACE_BEGIN

@@ -318,23 +318,11 @@ public:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     const OffsetT num_partitions              = num_tiles + 1;
     constexpr int threads_per_partition_block = 256;
     const int partition_grid_size = static_cast<int>(::cuda::ceil_div(num_partitions, threads_per_partition_block));
 
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -366,12 +354,6 @@ public:
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Merge
       if (const auto error = CubDebug(
             launcher_factory(
@@ -392,12 +374,6 @@ public:
       }
 
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -593,20 +569,12 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     {
       return error;
     }
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
 
     const OffsetT num_partitions              = num_tiles + 1;
     constexpr int threads_per_partition_block = 256;
     const int partition_grid_size = static_cast<int>(::cuda::ceil_div(num_partitions, threads_per_partition_block));
 
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
-    {
-      return error;
-    }
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }
@@ -638,10 +606,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       {
         return error;
       }
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
       if (const auto error = CubDebug(
             launcher_factory(static_cast<int>(num_tiles),
                              active_policy.threads_per_block,
@@ -663,10 +627,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
         return error;
       }
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
-      {
-        return error;
-      }
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }

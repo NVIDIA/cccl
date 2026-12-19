@@ -55,7 +55,7 @@ enum CacheStoreModifier // NOLINT(cppcoreguidelines-use-enum-class)
 //!
 //! @par Example
 //! @code
-//! #include <cub/cub.cuh>   // or equivalently <cub/thread/thread_store.cuh>
+//! #include <cub/thread/thread_store.cuh>
 //!
 //! // 32-bit store using cache-global modifier:
 //! int *d_out;

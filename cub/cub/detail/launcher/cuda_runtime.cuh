@@ -64,7 +64,7 @@ struct TripleChevronFactory
     }
   }
 
-  CUB_RUNTIME_FUNCTION THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron operator()(
+  [[nodiscard]] CUB_RUNTIME_FUNCTION THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron operator()(
     dim3 grid,
     dim3 block,
     ::cuda::std::size_t shared_mem,

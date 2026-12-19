@@ -207,7 +207,8 @@ C2H_TEST(
 #if TEST_MAPPED_TYPE == 0 && TEST_PROBING == 0
 struct constant_hash
 {
-  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(int) const noexcept
+  template <class Key>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API cuda::std::uint32_t operator()(Key) const noexcept
   {
     return 0;
   }
@@ -238,11 +239,42 @@ struct erased_assign
     const auto found = ref.find(group, 0);
     if (group.thread_rank() == 0)
     {
-      result[0] = found == ref.end() ? -1 : found->second;
+      result[0] = found == ref.end() ? -1 : static_cast<int>(found->second);
     }
     group.sync();
     ref.insert_or_assign(group, typename Ref::value_type{0, 19});
     group.sync();
+
+    // insert and insert_and_find find the key past the erased slots as well, and reuse an erased
+    // slot for a key that is not stored.
+    const auto insert = [&](typename Ref::value_type value) {
+      if constexpr (Ref::cg_size == 1)
+      {
+        return ref.insert(value);
+      }
+      else
+      {
+        return ref.insert(group, value);
+      }
+    };
+    const auto insert_and_find = [&](typename Ref::value_type value) {
+      if constexpr (Ref::cg_size == 1)
+      {
+        return ref.insert_and_find(value);
+      }
+      else
+      {
+        return ref.insert_and_find(group, value);
+      }
+    };
+    bool consistent     = !insert({0, 23});
+    const auto existing = insert_and_find({0, 23});
+    consistent          = consistent && !existing.second && existing.first->second == 19;
+    consistent          = consistent && insert({1, 23});
+    const auto added    = insert_and_find({2, 29});
+    consistent          = consistent && added.second && added.first->second == 29;
+    group.sync();
+
     if (group.thread_rank() == 0)
     {
       int count = 0;
@@ -252,10 +284,10 @@ struct erased_assign
         if (slot.first == 0)
         {
           ++count;
-          value = slot.second;
+          value = static_cast<int>(slot.second);
         }
       }
-      result[1] = count == 1 ? value : -1;
+      result[1] = count == 1 && consistent ? value : -1;
     }
   }
 };
@@ -264,18 +296,20 @@ using scopes  = c2h::type_list<cuda::std::integral_constant<cuda::thread_scope, 
                                cuda::std::integral_constant<cuda::thread_scope, cuda::thread_scope_block>>;
 using extents = c2h::type_list<cuda::std::false_type, cuda::std::true_type>;
 
-C2H_TEST("fixed_capacity_map insert_or_assign erased slots", "[container][erased]", cg_sizes, scopes, extents)
+C2H_TEST("fixed_capacity_map insert_or_assign erased slots", "[container][erased]", key_types, cg_sizes, scopes, extents)
 {
-  [[maybe_unused]] constexpr int cg_size        = c2h::get<0, TestType>::value;
-  [[maybe_unused]] constexpr auto scope         = c2h::get<1, TestType>::value;
-  [[maybe_unused]] constexpr bool static_extent = c2h::get<2, TestType>::value;
+  // The mapped type is the key type: 8-byte slots are written atomically, 16-byte slots in two steps.
+  using key_type                                = c2h::get<0, TestType>;
+  [[maybe_unused]] constexpr int cg_size        = c2h::get<1, TestType>::value;
+  [[maybe_unused]] constexpr auto scope         = c2h::get<2, TestType>::value;
+  [[maybe_unused]] constexpr bool static_extent = c2h::get<3, TestType>::value;
   using probing                                 = cudax::cuco::linear_probing<cg_size, constant_hash>;
   constexpr auto capacity                       = cudax::cuco::make_valid_capacity<probing, 1>(8);
   using ref_type                                = cudax::cuco::fixed_capacity_map_ref<
-    int,
-    int,
+    key_type,
+    key_type,
     scope,
-    cuda::std::equal_to<int>,
+    cuda::std::equal_to<key_type>,
     probing,
     1,
     static_extent ? capacity : cuda::std::dynamic_extent>;
@@ -285,9 +319,9 @@ C2H_TEST("fixed_capacity_map insert_or_assign erased slots", "[container][erased
   auto slots  = cuda::make_buffer<pair_type>(stream, mr, capacity, pair_type{-2, -1});
   auto result = cuda::make_buffer<int>(stream, mr, 2, -1);
   const ref_type ref{
-    cudax::cuco::empty_key{-1},
-    cudax::cuco::empty_value{-1},
-    cudax::cuco::erased_key{-2},
+    cudax::cuco::empty_key{key_type{-1}},
+    cudax::cuco::empty_value{key_type{-1}},
+    cudax::cuco::erased_key{key_type{-2}},
     {},
     {},
     typename ref_type::storage_span_type{slots.data(), capacity}};
