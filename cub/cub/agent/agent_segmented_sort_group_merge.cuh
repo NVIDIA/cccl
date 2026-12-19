@@ -29,8 +29,8 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/integer_sequence.h>
 
 CUB_NAMESPACE_BEGIN
@@ -106,12 +106,18 @@ struct agent_group_merge
   static_assert(policy.min_items_per_thread >= 9 && policy.max_items_per_thread <= 15,
                 "GroupMerge groups support IPT 9..15");
 
-  // Dynamic shared memory for key exchange/merging, including one prefetch slot per group.
+  // Dynamic shared memory for key exchange/merging in the first bin_count bins, including one prefetch slot per group.
+  // A block group indexes its storage by the items per thread of the bin it sorts, so a prefix of the first thread row
+  // needs less than the whole kernel. The warp layout always reserves the largest items per thread.
   template <typename Key>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes() noexcept
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr size_t scratch_bytes(int bin_count = expansion::size) noexcept
   {
+    const int items_per_thread =
+      is_warp || bin_count >= expansion::ipt_choices
+        ? policy.max_items_per_thread
+        : policy.min_items_per_thread + bin_count - 1;
     return sizeof(Key)
-         * ((policy.threads_per_block * policy.max_items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
+         * ((policy.threads_per_block * items_per_thread) + (is_warp ? policy.threads_per_block / 32 : 1));
   }
 
   // Synchronize the scheduling group: one full warp or the whole block.
@@ -155,8 +161,9 @@ struct agent_group_merge
 
     const bool active               = segment_idx != ~0u;
     const unsigned input_segment_id = active ? bins.segment_ids[segment_idx] : 0;
-    const auto begin =
-      active ? begins[input_segment_id] : ::cuda::std::remove_cvref_t<decltype(begins[input_segment_id])>{};
+    // Read the offset by value: begins may yield a proxy reference.
+    using offset_t         = ::cuda::std::iter_value_t<BeginIterator>;
+    const offset_t begin   = active ? static_cast<offset_t>(begins[input_segment_id]) : offset_t{};
     const int segment_size = active ? static_cast<int>(ends[input_segment_id] - begin) : 0;
 
     Key keys[ItemsPerThread];
