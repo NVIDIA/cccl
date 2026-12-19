@@ -7,10 +7,14 @@
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/memory.h>
 
+#include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <cstring>
+#include <vector>
 
 #include <cuda_runtime_api.h>
 
@@ -581,4 +585,347 @@ CUB_TEST("Warp sort on custom key-value pairs works",
   sort_values_for_equal_keys(h_keys_in_out.begin(), h_values_in_out.begin(), valid_items, params::total_warps);
   sort_values_for_equal_keys(h_keys_out.begin(), h_values_out.begin(), valid_items, params::total_warps);
   REQUIRE(h_values_in_out == h_values_out);
+}
+
+template <typename KeyT>
+auto sorted_representations(const KeyT* keys, int size)
+{
+  using representation = std::array<unsigned char, sizeof(KeyT)>;
+  std::vector<representation> result(size);
+  for (int i = 0; i < size; ++i)
+  {
+    std::memcpy(result[i].data(), keys + i, sizeof(KeyT));
+  }
+  std::sort(result.begin(), result.end());
+  return result;
+}
+
+template <typename CompareOp>
+struct sort_keys_full_with_op_t
+{
+  CompareOp compare_op;
+
+  template <int ItemsPerThread, typename KeyT, typename WarpSortT>
+  __device__ void operator()(const WarpSortT& warp_sort, KeyT (&thread_data)[ItemsPerThread], int /*valid_items*/) const
+  {
+    warp_sort.Sort(thread_data, compare_op);
+  }
+};
+
+template <typename CompareOp>
+struct sort_keys_partial_with_op_t
+{
+  CompareOp compare_op;
+
+  template <int ItemsPerThread, typename KeyT, typename WarpSortT>
+  __device__ void operator()(const WarpSortT& warp_sort, KeyT (&thread_data)[ItemsPerThread], int valid_items) const
+  {
+    warp_sort.Sort(thread_data, compare_op, valid_items);
+  }
+};
+
+template <typename CompareOp>
+struct sort_pairs_full_with_op_t
+{
+  CompareOp compare_op;
+
+  template <int ItemsPerThread, typename KeyT, typename ValueT, typename WarpSortT>
+  __device__ void operator()(const WarpSortT& warp_sort,
+                             KeyT (&keys)[ItemsPerThread],
+                             ValueT (&values)[ItemsPerThread],
+                             int /*valid_items*/) const
+  {
+    warp_sort.Sort(keys, values, compare_op);
+  }
+};
+
+template <typename CompareOp>
+struct sort_pairs_partial_with_op_t
+{
+  CompareOp compare_op;
+
+  template <int ItemsPerThread, typename KeyT, typename ValueT, typename WarpSortT>
+  __device__ void operator()(
+    const WarpSortT& warp_sort, KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int valid_items) const
+  {
+    warp_sort.Sort(keys, values, compare_op, valid_items);
+  }
+};
+
+struct low_byte_less_t
+{
+  __host__ __device__ bool operator()(std::uint32_t lhs, std::uint32_t rhs) const
+  {
+    return (lhs & 0xFFu) < (rhs & 0xFFu);
+  }
+};
+
+template <int ItemsPerThread, int LogicalWarpThreads, int TotalWarps, typename KeyT, typename CompareOp>
+void check_bitonic_keys_with_op(c2h::device_vector<KeyT>& d_in, int valid_items, CompareOp compare_op, bool partial)
+{
+  c2h::device_vector<KeyT> d_out(d_in.size());
+  if (partial)
+  {
+    warp_bitonic_sort<ItemsPerThread, LogicalWarpThreads, TotalWarps>(
+      d_in, d_out, valid_items, sort_keys_partial_with_op_t<CompareOp>{compare_op}, 1);
+  }
+  else
+  {
+    warp_bitonic_sort<ItemsPerThread, LogicalWarpThreads, TotalWarps>(
+      d_in, d_out, valid_items, sort_keys_full_with_op_t<CompareOp>{compare_op}, 1);
+  }
+
+  const c2h::host_vector<KeyT> h_in(d_in);
+  const c2h::host_vector<KeyT> h_out(d_out);
+  for (int w = 0; w < TotalWarps; ++w)
+  {
+    const auto* actual   = thrust::raw_pointer_cast(h_out.data()) + (w * valid_items);
+    const auto* expected = thrust::raw_pointer_cast(h_in.data()) + (w * valid_items);
+    REQUIRE(std::is_sorted(actual, actual + valid_items, compare_op));
+    REQUIRE(sorted_representations(actual, valid_items) == sorted_representations(expected, valid_items));
+  }
+}
+
+using std_comp_key_types        = c2h::type_list<bool, std::int16_t, std::int32_t, std::uint32_t, std::uint64_t, float>;
+using std_comp_items_per_thread = c2h::enum_type_list<int, 1, 4>;
+
+CUB_TEST("Warp sort keys-only works with standard comparators",
+         "[sort][warp]",
+         CUB_SMALL,
+         std_comp_key_types,
+         logical_warp_threads_list,
+         std_comp_items_per_thread)
+{
+  using key_type                     = c2h::get<0, TestType>;
+  constexpr int logical_warp_threads = c2h::get<1, TestType>::value;
+  constexpr int items_per_thread     = c2h::get<2, TestType>::value;
+  constexpr int total_warps          = num_logical_warps<logical_warp_threads>();
+  constexpr int max_valid_items      = items_per_thread * logical_warp_threads;
+  const int valid_items              = GENERATE_COPY(0, 1, max_valid_items / 2, max_valid_items - 1, max_valid_items);
+  const bool partial                 = (valid_items != max_valid_items) || GENERATE(false, true);
+  const int total_items              = total_warps * valid_items;
+  CAPTURE(logical_warp_threads, items_per_thread, valid_items, partial);
+
+  c2h::device_vector<key_type> d_in(total_items);
+  if constexpr (cuda::std::is_same_v<key_type, bool>)
+  {
+    c2h::host_vector<bool> h_in(total_items);
+    for (int i = 0; i < total_items; ++i)
+    {
+      h_in[i] = ((i * 7 + 3) % 3) != 0;
+    }
+    d_in = h_in;
+  }
+  else
+  {
+    c2h::gen(C2H_SEED(1), d_in);
+  }
+
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, cuda::std::less<>{}, partial);
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, cuda::std::greater<>{}, partial);
+
+  if constexpr (cuda::std::is_same_v<key_type, std::int32_t> || cuda::std::is_same_v<key_type, std::uint32_t>)
+  {
+    check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+      d_in, valid_items, cuda::std::less<key_type>{}, partial);
+    check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+      d_in, valid_items, cuda::std::greater<key_type>{}, partial);
+  }
+
+  if constexpr (cuda::std::is_same_v<key_type, float>)
+  {
+    // Verify bit-exact preservation of +0.0f and -0.0f under standard comparators.
+    c2h::host_vector<float> h_zeros(total_items);
+    for (int i = 0; i < total_items; ++i)
+    {
+      h_zeros[i] = (i % 2 == 0) ? 0.0f : -0.0f;
+    }
+    c2h::device_vector<float> d_zeros(h_zeros);
+    check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+      d_zeros, valid_items, cuda::std::less<>{}, partial);
+    check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+      d_zeros, valid_items, cuda::std::greater<>{}, partial);
+  }
+}
+
+CUB_TEST("Warp sort key-value pairs preserves duplicate-key values with standard comparators",
+         "[sort][warp]",
+         CUB_SMALL,
+         c2h::type_list<std::int32_t, std::uint32_t>,
+         logical_warp_threads_list,
+         std_comp_items_per_thread)
+{
+  using key_type                     = c2h::get<0, TestType>;
+  constexpr int logical_warp_threads = c2h::get<1, TestType>::value;
+  constexpr int items_per_thread     = c2h::get<2, TestType>::value;
+  constexpr int total_warps          = num_logical_warps<logical_warp_threads>();
+  constexpr int max_valid_items      = items_per_thread * logical_warp_threads;
+  const int valid_items              = GENERATE_COPY(max_valid_items, max_valid_items / 2);
+  const bool partial                 = valid_items != max_valid_items;
+  const int total_items              = total_warps * valid_items;
+
+  c2h::host_vector<key_type> h_keys_in(total_items);
+  c2h::host_vector<std::int32_t> h_values_in(total_items);
+  for (int i = 0; i < total_items; ++i)
+  {
+    h_keys_in[i]   = static_cast<key_type>(i % 3);
+    h_values_in[i] = i;
+  }
+
+  c2h::device_vector<key_type> d_keys_in(h_keys_in);
+  c2h::device_vector<std::int32_t> d_values_in(h_values_in);
+  c2h::device_vector<key_type> d_keys_out(total_items);
+  c2h::device_vector<std::int32_t> d_values_out(total_items);
+
+  auto check_pairs = [&](auto compare_op) {
+    if (partial)
+    {
+      warp_bitonic_sort<items_per_thread, logical_warp_threads, total_warps>(
+        d_keys_in,
+        d_keys_out,
+        d_values_in,
+        d_values_out,
+        valid_items,
+        sort_pairs_partial_with_op_t<decltype(compare_op)>{compare_op},
+        1);
+    }
+    else
+    {
+      warp_bitonic_sort<items_per_thread, logical_warp_threads, total_warps>(
+        d_keys_in,
+        d_keys_out,
+        d_values_in,
+        d_values_out,
+        valid_items,
+        sort_pairs_full_with_op_t<decltype(compare_op)>{compare_op},
+        1);
+    }
+
+    auto ref_keys   = h_keys_in;
+    auto ref_values = h_values_in;
+    for (int w = 0; w < total_warps; ++w)
+    {
+      auto begin =
+        thrust::make_zip_iterator(ref_keys.begin() + (w * valid_items), ref_values.begin() + (w * valid_items));
+      std::sort(begin, begin + valid_items, [&](const auto& a, const auto& b) {
+        return compare_op(cuda::std::get<0>(a), cuda::std::get<0>(b));
+      });
+    }
+
+    const c2h::host_vector<key_type> h_keys_out(d_keys_out);
+    c2h::host_vector<std::int32_t> h_values_out(d_values_out);
+    REQUIRE(ref_keys == h_keys_out);
+    sort_values_for_equal_keys(ref_keys.begin(), ref_values.begin(), valid_items, total_warps);
+    sort_values_for_equal_keys(h_keys_out.begin(), h_values_out.begin(), valid_items, total_warps);
+    REQUIRE(ref_values == h_values_out);
+  };
+
+  check_pairs(cuda::std::less<>{});
+  check_pairs(cuda::std::greater<>{});
+}
+
+CUB_TEST("Warp sort preserves equivalence classes for custom and mismatched comparators",
+         "[sort][warp]",
+         CUB_SMALL,
+         logical_warp_threads_list,
+         std_comp_items_per_thread)
+{
+  constexpr int logical_warp_threads = c2h::get<0, TestType>::value;
+  constexpr int items_per_thread     = c2h::get<1, TestType>::value;
+  constexpr int total_warps          = num_logical_warps<logical_warp_threads>();
+  constexpr int max_valid_items      = items_per_thread * logical_warp_threads;
+  const int valid_items              = GENERATE_COPY(max_valid_items, max_valid_items / 2);
+  const bool partial                 = valid_items != max_valid_items;
+  const int total_items              = total_warps * valid_items;
+
+  c2h::host_vector<std::uint32_t> h_in(total_items);
+  for (int i = 0; i < total_items; ++i)
+  {
+    const std::uint32_t rank    = static_cast<std::uint32_t>(i % (valid_items > 0 ? valid_items : 1));
+    const std::uint32_t sign    = (rank & 1u) ? 0x80000000u : 0x00000000u;
+    const std::uint32_t payload = (rank & 0x7FFFFFu) << 8;
+    const std::uint32_t low     = (static_cast<std::uint32_t>(valid_items) - 1u - rank) % 4u;
+    h_in[i]                     = sign | payload | low;
+  }
+  c2h::device_vector<std::uint32_t> d_in(h_in);
+
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, low_byte_less_t{}, partial);
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, cuda::std::less<std::int32_t>{}, partial);
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, cuda::std::greater<std::int32_t>{}, partial);
+  check_bitonic_keys_with_op<items_per_thread, logical_warp_threads, total_warps>(
+    d_in, valid_items, cuda::std::less<std::uint8_t>{}, partial);
+}
+
+template <int ItemsPerThread, int LogicalWarpThreads, int TotalWarps, typename KeyT, typename CompareOp>
+__global__ void reverse_partial_network_kernel(const KeyT* in, KeyT* out, int valid_items, CompareOp compare_op)
+{
+  const int tid     = static_cast<int>(threadIdx.x);
+  const int warp_id = tid / LogicalWarpThreads;
+  const int lane    = tid % LogicalWarpThreads;
+  if (warp_id >= TotalWarps)
+  {
+    return;
+  }
+
+  KeyT keys[ItemsPerThread];
+  const int warp_offset = valid_items * warp_id;
+  for (int i = 0; i < ItemsPerThread; ++i)
+  {
+    const int idx = (i * LogicalWarpThreads) + lane;
+    keys[i]       = (idx < valid_items) ? in[warp_offset + idx] : KeyT{};
+  }
+
+  cub::detail::WarpBitonicSortNetwork<KeyT, ItemsPerThread, LogicalWarpThreads>{}.template Sort<CompareOp, true>(
+    keys, nullptr, compare_op, valid_items);
+
+  for (int i = 0; i < ItemsPerThread; ++i)
+  {
+    const int idx = (i * LogicalWarpThreads) + lane;
+    if (idx < valid_items)
+    {
+      out[warp_offset + idx] = keys[i];
+    }
+  }
+}
+
+CUB_TEST("Warp bitonic sort network reverse partial sort works",
+         "[sort][warp]",
+         CUB_SMALL,
+         logical_warp_threads_list,
+         std_comp_items_per_thread)
+{
+  constexpr int logical_warp_threads = c2h::get<0, TestType>::value;
+  constexpr int items_per_thread     = c2h::get<1, TestType>::value;
+  constexpr int total_warps          = num_logical_warps<logical_warp_threads>();
+  constexpr int max_valid_items      = items_per_thread * logical_warp_threads;
+  const int valid_items              = GENERATE_COPY(0, 1, max_valid_items / 2, max_valid_items - 1, max_valid_items);
+  const int total_items              = total_warps * valid_items;
+
+  c2h::device_vector<std::uint32_t> d_in(total_items);
+  c2h::device_vector<std::uint32_t> d_out(total_items);
+  c2h::gen(C2H_SEED(1), d_in);
+
+  auto check_reverse = [&](auto compare_op) {
+    reverse_partial_network_kernel<items_per_thread, logical_warp_threads, total_warps><<<1, block_threads>>>(
+      thrust::raw_pointer_cast(d_in.data()), thrust::raw_pointer_cast(d_out.data()), valid_items, compare_op);
+    REQUIRE(cudaSuccess == cudaPeekAtLastError());
+    REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+    c2h::host_vector<std::uint32_t> h_ref(d_in);
+    const c2h::host_vector<std::uint32_t> h_out(d_out);
+    for (int w = 0; w < total_warps; ++w)
+    {
+      auto begin = h_ref.begin() + (w * valid_items);
+      std::sort(begin, begin + valid_items, std::greater<std::uint32_t>{});
+    }
+    REQUIRE(h_ref == h_out);
+  };
+
+  check_reverse(cuda::std::less<>{});
+  check_reverse(CustomLess{});
 }
