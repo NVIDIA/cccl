@@ -344,3 +344,58 @@ C2H_CCCLRT_TEST("Non exhaustive mdspan copy_bytes", "[algorithm]")
     }
   }
 }
+
+C2H_CCCLRT_TEST("copy_bytes works on default, legacy, and per-thread streams", "[algorithm]")
+{
+  const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+  std::vector<int> host_src(buffer_size, 0x12345678);
+  std::vector<int> host_dst(buffer_size, 0);
+
+  for (const cudaStream_t raw_stream : {cudaStream_t{nullptr}, cudaStreamLegacy, cudaStreamPerThread})
+  {
+    const cuda::stream_ref stream{raw_stream};
+    std::fill(host_dst.begin(), host_dst.end(), 0);
+    auto dev_buf = cuda::make_device_buffer<int>(stream, cuda::device_ref{0}, buffer_size, cuda::no_init);
+
+    cuda::copy_bytes(stream, host_src, dev_buf);
+    cuda::copy_bytes(stream, dev_buf, host_dst);
+    stream.sync();
+
+    CHECK(host_dst.front() == 0x12345678);
+    CHECK(host_dst.back() == 0x12345678);
+  }
+}
+
+C2H_CCCLRT_TEST("copy_bytes succeeds during CUDA stream capture", "[algorithm]")
+{
+  const cuda::__ensure_current_context guard{cuda::device_ref{0}};
+  const cuda::stream stream{cuda::device_ref{0}};
+  auto src = cuda::make_device_buffer<int>(stream, cuda::device_ref{0}, buffer_size, cuda::no_init);
+  auto dst = cuda::make_device_buffer<int>(stream, cuda::device_ref{0}, buffer_size, cuda::no_init);
+  cuda::fill_bytes(stream, src, fill_byte);
+  stream.sync();
+
+  for (const cudaStreamCaptureMode mode : {cudaStreamCaptureModeGlobal, cudaStreamCaptureModeThreadLocal})
+  {
+    cuda::fill_bytes(stream, dst, 0);
+    stream.sync();
+
+    REQUIRE(cudaStreamBeginCapture(stream.get(), mode) == cudaSuccess);
+    cuda::copy_bytes(stream, src, dst);
+    cudaGraph_t graph = nullptr;
+    REQUIRE(cudaStreamEndCapture(stream.get(), &graph) == cudaSuccess);
+    REQUIRE(graph != nullptr);
+
+    cudaGraphExec_t exec = nullptr;
+    REQUIRE(cudaGraphInstantiate(&exec, graph, 0) == cudaSuccess);
+    REQUIRE(cudaGraphLaunch(exec, stream.get()) == cudaSuccess);
+    stream.sync();
+
+    CHECK(cudaGraphExecDestroy(exec) == cudaSuccess);
+    CHECK(cudaGraphDestroy(graph) == cudaSuccess);
+
+    std::vector<int> host_out(buffer_size, 0);
+    cuda::copy_bytes(stream, dst, host_out);
+    check_result_and_erase(stream, host_out);
+  }
+}
