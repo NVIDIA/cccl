@@ -44,6 +44,7 @@ A common convention are tests for the single-phase environment API overloads,
 which are placed in a file with suffix ``_env.cu``.
 Similarly, ``_api.cu`` files contain tests for API examples in the documentation.
 Tests with a ``_fail.cu`` suffix usually test for an expected (compilation) failure.
+These are checked when their target is built, and have no CTest test.
 
 Test Structure
 *************************************

@@ -25,8 +25,8 @@ set(
 
 ## cudax_add_stf_static_assert_test
 #
-# Adds an EXCLUDE_FROM_ALL build target for `source` and a ctest that
-# triggers the compilation and checks for "static assertion" in the output.
+# Adds a build target for `source` that passes if the compilation output
+# contains "static assertion".
 #
 # target_name_var: Variable name to overwrite with the name of the test
 #   target. Useful for adding target information after creation.
@@ -36,15 +36,10 @@ set(
 function(cudax_stf_add_static_assert_test target_name_var source)
   get_filename_component(filename ${source} NAME_WE)
 
-  set(test_target cudax.tests.stf.error.${filename})
+  set(test_target cudax.test.stf.error.${filename})
 
-  # These TUs fail to compile on purpose; there is nothing for clang-tidy to check.
-  cccl_add_executable(
-    ${test_target}
-    SOURCES ${source}
-    NO_METATARGETS
-    NO_CLANG_TIDY
-  )
+  add_library(${test_target} OBJECT ${source})
+  cccl_configure_target(${test_target})
   cudax_stf_configure_target(${test_target} ${ARGN})
   target_link_libraries(${test_target} PRIVATE cudax.compiler_interface)
   cccl_add_xfail_compile_target_test(

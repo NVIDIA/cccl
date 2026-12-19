@@ -22,12 +22,8 @@ foreach (src IN LISTS test_srcs)
   string(PREPEND test_name "coop.")
   if (test_name MATCHES "_fail$")
     set(test_target "cudax.test.${test_name}")
-    cccl_add_executable(
-      ${test_target}
-      SOURCES "${src}"
-      NO_METATARGETS
-      NO_CLANG_TIDY
-    )
+    add_library(${test_target} OBJECT "${src}")
+    cccl_configure_target(${test_target})
     target_link_libraries(${test_target} PRIVATE cudax.compiler_interface)
     cccl_add_xfail_compile_target_test(
       ${test_target}

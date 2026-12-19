@@ -26,8 +26,8 @@ Split a list of test sources into the ones that are expected to compile and the 
 are expected to fail to compile.
 
 A source is expected to fail to compile if its file name ends in ``_fail``. The two kinds
-need different registration, because a fail test is not a Catch2 test and must not be built
-as part of ``all``. So pass the first result to :command:`cudax_add_multi_gpu_test` and the
+need different registration, because a fail test is not a Catch2 test.
+So pass the first result to :command:`cudax_add_multi_gpu_test` and the
 second to :command:`cudax_add_multi_gpu_fail_test`.
 
 Arguments
@@ -66,13 +66,12 @@ endfunction()
 cudax_add_multi_gpu_fail_test
 -----------------------------
 
-Add a multi-GPU test that is expected to fail to compile, and register it with ctest. Use
+Add a multi-GPU test that is expected to fail to compile. Use
 this for sources that follow the ``_fail.cu`` naming convention.
 
-The created target is excluded from ``all``, because building it is the failure the test
-looks for. The test itself builds the target and passes only if the compiler output matches
-the expected error. So the source must declare the error it expects with a comment of the
-form:
+Building the created target is the test. The build step passes only if the compiler output
+matches the expected error. So the source must declare the error it expects with a comment of
+the form:
 
 .. code-block:: c++
 
@@ -102,14 +101,8 @@ function(cudax_add_multi_gpu_fail_test sub_prefix target_name_var source)
 
   set(test_target "cudax.test.multi_gpu.${sub_prefix}.error.${filename}")
 
-  # The test never links or runs, so it needs no Catch2 main. NO_METATARGETS keeps it out of
-  # the aggregate build targets, since it is expected to fail to compile.
-  cccl_add_executable(
-    ${test_target}
-    SOURCES "${source}"
-    NO_METATARGETS
-    NO_CLANG_TIDY
-  )
+  add_library(${test_target} OBJECT "${source}")
+  cccl_configure_target(${test_target})
   target_include_directories(
     ${test_target}
     PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/include"
