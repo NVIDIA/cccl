@@ -36,6 +36,7 @@
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_signed.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
@@ -50,6 +51,26 @@ using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its d
 
 namespace detail::histogram
 {
+// Whether the integer `value` keeps its numeric value when converted to the integral type `To`
+template <typename To, typename From>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr bool is_representable_as(From value) noexcept
+{
+  const auto converted          = static_cast<To>(value);
+  const bool survives_roundtrip = static_cast<From>(converted) == value;
+  if constexpr (::cuda::std::is_signed_v<From> && !::cuda::std::is_signed_v<To>)
+  {
+    return value >= 0 && survives_roundtrip;
+  }
+  else if constexpr (!::cuda::std::is_signed_v<From> && ::cuda::std::is_signed_v<To>)
+  {
+    return converted >= 0 && survives_roundtrip;
+  }
+  else
+  {
+    return survives_roundtrip;
+  }
+}
+
 template <typename LevelT, typename OffsetT, typename SampleT>
 struct Transforms
 {
@@ -87,6 +108,12 @@ struct Transforms
                                    LevelIteratorT>;
 
       const WrappedLevelIteratorT wrapped_levels(d_levels);
+
+      // A sample that LevelT cannot represent lies outside of all levels, but converting it may wrap it into a bin.
+      if constexpr (::cuda::std::is_integral_v<Sample> && ::cuda::std::is_integral_v<LevelT>)
+      {
+        valid = valid && _CUB::detail::histogram::is_representable_as<LevelT>(sample);
+      }
 
       const int num_bins = num_output_levels - 1;
       if (valid)
@@ -364,6 +391,13 @@ struct Transforms
     template <CacheLoadModifier LoadModifier, typename Sample>
     _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void BinSelect(Sample sample, int& bin, bool valid) const
     {
+      // CommonT can be unsigned while the sample is signed, e.g. for int samples and unsigned levels. A negative sample
+      // is then below the lower level, but converting it would wrap it to a large value that may lie inside the levels.
+      if constexpr (::cuda::std::is_integral_v<Sample> && ::cuda::std::is_integral_v<CommonT>)
+      {
+        valid = valid && _CUB::detail::histogram::is_representable_as<CommonT>(sample);
+      }
+
       const CommonT common_sample = static_cast<CommonT>(sample);
 
       if (valid && this->SampleIsValid(common_sample, m_max, m_min))
