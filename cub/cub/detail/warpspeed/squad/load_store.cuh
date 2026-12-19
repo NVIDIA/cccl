@@ -24,11 +24,11 @@
 #include <cuda/__ptx/instructions/cp_async_bulk_commit_group.h>
 #include <cuda/__ptx/instructions/cp_async_bulk_wait_group.h>
 #include <cuda/__ptx/instructions/fence.h>
-#include <cuda/__ptx/instructions/prmt.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/byte.h>
-#include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__cstring/memcpy.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/cstdint>
 
@@ -188,29 +188,13 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void threadStoreSmemWords(OutputT* smemItems,
   constexpr int item_bytes = 2 * ElemPerThread;
   constexpr int num_words  = ElemPerThread / 2;
 
-  // item i in the low bytes of a register, whose other bytes do not matter
-  const auto bits = [&](int i) -> ::cuda::std::uint32_t {
-    if (i >= ElemPerThread)
-    {
-      return 0;
-    }
-    if constexpr (::cuda::std::is_integral_v<AccumT> && ::cuda::std::is_integral_v<OutputT>)
-    { // the conversion to OutputT would only drop the upper bytes
-      return static_cast<::cuda::std::uint32_t>(inReg[i]);
-    }
-    else
-    {
-      const OutputT item = inReg[i];
-      return ::cuda::std::bit_cast<::cuda::std::uint16_t>(item);
-    }
-  };
-
-  // the items as words, followed by zeros
+  // Pack pairs without zero-extending each item. Leave unused bytes zero for the funnel shift.
   ::cuda::std::uint32_t items[num_words + 1] = {};
-  for (int w = 0; w * 2 < ElemPerThread; ++w)
+  auto* packed_bytes                         = reinterpret_cast<unsigned char*>(items);
+  for (int i = 0; i < ElemPerThread; ++i)
   {
-    // a byte permute joins the low bytes of two registers
-    items[w] = ::cuda::ptx::prmt(bits(2 * w), bits((2 * w) + 1), 0x5410u);
+    const OutputT item = inReg[i];
+    ::cuda::std::memcpy(packed_bytes + (i * sizeof(OutputT)), ::cuda::std::addressof(item), sizeof(OutputT));
   }
 
   // the first whole word starts with the first or the second item
