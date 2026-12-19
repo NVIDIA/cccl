@@ -1005,6 +1005,10 @@ private:
 public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void ConsumeTile(BufferOffsetT tile_id)
   {
+    // Let the multi-block BLEV kernel launch early, so its launch latency is hidden behind this kernel. It waits for
+    // this kernel to complete before reading the BLEV buffers.
+    _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+
     // Offset into this tile's buffers
     BufferOffsetT buffer_offset = tile_id * BUFFERS_PER_BLOCK;
 
@@ -1046,6 +1050,10 @@ public:
       size_class_histogram.add(i, buffer_count);
       buffer_count += size_class_agg.get(i);
     }
+
+    // Loading and classifying the buffer sizes above overlaps with InitTileStateKernel. Wait for it before touching the
+    // lookback tile states.
+    _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
     // Signal the number of BLEV buffers we're planning to write out
     BufferOffsetT buffer_exclusive_prefix = 0;
@@ -1103,11 +1111,6 @@ public:
 
     // Ensure we can repurpose the temporary storage required by EnqueueBLEVBuffers
     __syncthreads();
-
-    // Start loading the next BLEV task early while this task finishes
-    // copying the rest of its data.
-
-    _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
     // Copy warp-level buffers
     BatchMemcpyWLEVBuffers(

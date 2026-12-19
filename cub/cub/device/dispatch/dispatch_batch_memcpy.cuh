@@ -244,8 +244,6 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().lookback.sm
     const BLevBufferOffsetTileState blev_buffer_scan_state,
     const BLevBlockOffsetTileState blev_block_scan_state)
 {
-  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
-
   static constexpr BatchedCopySmallBufferPolicy policy =
     _CUB::detail::current_policy<PolicySelector>().lookback.small_buffer;
 
@@ -490,9 +488,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
 
   const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_buffers, max_num_buffers_per_invocation);
 
-  // PDL speeds up small tasks on newer chips, but it is turned off for huge jobs
-  // to prevent a fast new task from accidentally overwriting data that an older
-  // task is still reading.
+  // Only enable PDL for single-invocation problems; multi-invocation problems are large enough that launch latency is
+  // negligible.
   const bool use_pdl = num_invocations == 1 && cc >= ::cuda::compute_capability{9, 0};
 
   for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
