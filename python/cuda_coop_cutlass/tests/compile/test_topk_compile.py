@@ -20,7 +20,10 @@ from cutlass.base_dsl.compiler import GPUArch
 from cutlass.cute.runtime import make_ptr
 
 import cuda.coop.cutlass as coop
-from cuda.coop.cutlass._compiler._types import ALL_PROVIDER_TYPES
+from cuda.coop.cutlass._compiler._types import (
+    ALL_PROVIDER_TYPES,
+    INTEGER_VALUE_TYPES,
+)
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.compile]
 
@@ -30,7 +33,10 @@ def _compile(
     mode="min",
     pairs=False,
     dtype=cutlass.Int32,
+    value_dtype=cutlass.Float64,
     partial=False,
+    sorted_flag=False,
+    tie_break="any",
     block=64,
     bad=None,
     static_k=None,
@@ -52,11 +58,11 @@ def _compile(
     ):
         keys = coop.ThreadData(items_per_thread, dtype=dtype)
         values = coop.ThreadData(
-            items_per_thread=1 if bad == "extent" else 2, dtype=cutlass.Float64
+            items_per_thread=1 if bad == "extent" else 2, dtype=value_dtype
         )
         keys[0], keys[1] = dtype(7), dtype(3)
         for item in cutlass.range_constexpr(values.items_per_thread):
-            values[item] = cutlass.Float64(item)
+            values[item] = value_dtype(item)
         group = coop.this_warp() if bad == "group" else coop.this_block()
         k = count if static_k is None else static_k
         valid = count if partial else None
@@ -74,9 +80,23 @@ def _compile(
             keys = cute.make_rmem_tensor(2, dtype)
             keys.fill(dtype(3))
         if cutlass.const_expr(pairs):
-            result, _ = operation(group, keys, values, k=k, valid_items=valid)
+            result, _ = operation(
+                group,
+                keys,
+                values,
+                k=k,
+                valid_items=valid,
+                sorted=sorted_flag,
+                tie_break=tie_break,
+            )
         else:
-            result = operation(group, keys, k=k, valid_items=valid)
+            result = operation(
+                group,
+                keys,
+                k=k,
+                valid_items=valid,
+                sorted=sorted_flag,
+            )
         output = cute.make_tensor(memory, cute.make_layout(128))
         output[0] = cutlass.Int32(result[0])
 
@@ -89,7 +109,7 @@ def _compile(
         kernel(memory, count, items_per_thread).launch(grid=1, block=block)
 
     pointer = make_ptr(
-        cutlass.Int32, 0, cute.AddressSpace.gmem, assumed_align=16
+        cutlass.Int32, 0, cutlass.AddressSpace.gmem, assumed_align=16
     )
     return cute.compile[(GPUArch("sm_80"),)](
         launch, pointer, cutlass.Int64(17), 2
@@ -146,3 +166,72 @@ def test_multidimensional_block_rejected():
 
 def test_register_conversion():
     assert _compile(bad="register") is not None
+
+
+@pytest.mark.parametrize("mode", ("min", "max"))
+@pytest.mark.parametrize("pairs", (False, True))
+@pytest.mark.parametrize("partial", (False, True))
+def test_sorted_entrypoints(mode, pairs, partial):
+    assert (
+        _compile(mode=mode, pairs=pairs, partial=partial, sorted_flag=True)
+        is not None
+    )
+
+
+@pytest.mark.parametrize("dtype", tuple(ALL_PROVIDER_TYPES))
+@pytest.mark.parametrize("sorted_flag", (False, True))
+def test_lowest_index_key_types(dtype, sorted_flag):
+    assert (
+        _compile(
+            dtype=dtype,
+            value_dtype=cutlass.Int32,
+            pairs=True,
+            partial=True,
+            sorted_flag=sorted_flag,
+            tie_break="lowest_index",
+        )
+        is not None
+    )
+
+
+@pytest.mark.parametrize("value_dtype", tuple(INTEGER_VALUE_TYPES))
+def test_lowest_index_value_types(value_dtype):
+    assert (
+        _compile(
+            dtype=cutlass.Float32,
+            value_dtype=value_dtype,
+            pairs=True,
+            sorted_flag=True,
+            tie_break="lowest_index",
+        )
+        is not None
+    )
+
+
+@pytest.mark.parametrize("block", (48, 192))
+@pytest.mark.parametrize("sorted_flag", (True, False))
+def test_non_power_of_two_ordered_blocks(block, sorted_flag):
+    assert (
+        _compile(
+            dtype=cutlass.BFloat16,
+            value_dtype=cutlass.Int32,
+            pairs=True,
+            block=block,
+            sorted_flag=sorted_flag,
+            tie_break="lowest_index",
+        )
+        is not None
+    )
+
+
+def test_invalid_ordering_profiles():
+    with pytest.raises((TypeError, DSLRuntimeError), match="integer values"):
+        _compile(
+            pairs=True,
+            value_dtype=cutlass.Float32,
+            tie_break="lowest_index",
+        )
+    with pytest.raises((TypeError, DSLRuntimeError), match="bool"):
+        _compile(sorted_flag=1)
+    with pytest.raises((ValueError, DSLRuntimeError), match="tie_break"):
+        _compile(pairs=True, tie_break="first")

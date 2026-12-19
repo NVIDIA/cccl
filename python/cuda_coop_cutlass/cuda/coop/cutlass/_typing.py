@@ -19,7 +19,6 @@ from typing import (
     Protocol,
     TypeAlias,
     TypeVar,
-    Union,
 )
 
 from ._compiler._runtime import validate_cutlass_runtime
@@ -41,7 +40,7 @@ else:
         numpy = None
 
 # Sphinx mocks both classes while importing the API for documentation.
-_RegisterPayload: TypeAlias = Union[_cute.Tensor, _cute.TensorSSA]
+_RegisterPayload: TypeAlias = _cute.Tensor | _cute.TensorSSA
 
 BlockLoadStoreAlgorithm: TypeAlias = Literal[
     "direct",
@@ -129,6 +128,8 @@ BlockExchangeMode: TypeAlias = (
 ArrayShuffleMode: TypeAlias = Literal["down", "up"]
 
 ScalarShuffleMode: TypeAlias = Literal["offset", "rotate"]
+
+TopKTieBreak: TypeAlias = Literal["any", "lowest_index"]
 
 
 class WritableArrayLike(Protocol):
