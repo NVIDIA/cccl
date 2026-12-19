@@ -20,6 +20,7 @@
 
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/block/block_discontinuity.cuh>
+#include <cub/block/block_exchange.cuh>
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_raking_layout.cuh>
 #include <cub/block/block_scan.cuh>
@@ -39,6 +40,7 @@
 
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/cstdint>
 CUB_NAMESPACE_BEGIN
 
 /******************************************************************************
@@ -254,6 +256,22 @@ struct AgentReduceByKey
   using KeyExchangeT   = KeyOutputT[TILE_ITEMS + 1];
   using ValueExchangeT = AccumT[TILE_ITEMS + 1];
 
+  // A pair of int64_t and float has four bytes of trailing padding. Keep the two
+  // arrays separate during compaction to reduce shared memory per tile.
+  static constexpr bool split_exchange =
+    AgentReduceByKeyPolicyT::LOAD_ALGORITHM == BLOCK_LOAD_WARP_TRANSPOSE
+    && ::cuda::std::is_same_v<KeyInputT, ::cuda::std::int64_t> && ::cuda::std::is_same_v<KeyOutputT, KeyInputT>
+    && ::cuda::std::is_same_v<ValueInputT, float> && ::cuda::std::is_same_v<AccumT, float>
+    && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>
+    && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>;
+
+  struct SplitExchange
+  {
+    KeyExchangeT keys;
+    ValueExchangeT values;
+  };
+  using ExchangeT = ::cuda::std::conditional_t<split_exchange, SplitExchange, KeyValuePairT[TILE_ITEMS + 1]>;
+
   // Shared memory type for this thread block
   union _TempStorage
   {
@@ -277,7 +295,7 @@ struct AgentReduceByKey
 
     // Smem needed for compacting key value pairs(allows non POD items in this
     // union)
-    Uninitialized<KeyValuePairT[TILE_ITEMS + 1]> raw_exchange;
+    Uninitialized<ExchangeT> raw_exchange;
   };
 
   // Alias wrapper allowing storage to be unioned
@@ -440,7 +458,17 @@ struct AgentReduceByKey
     {
       if (segment_flags[ITEM])
       {
-        temp_storage.raw_exchange.Alias()[segment_indices[ITEM] - num_tile_segments_prefix] = scatter_items[ITEM];
+        const auto index = segment_indices[ITEM] - num_tile_segments_prefix;
+        auto& exchange   = temp_storage.raw_exchange.Alias();
+        if constexpr (split_exchange)
+        {
+          exchange.keys[index]   = scatter_items[ITEM].key;
+          exchange.values[index] = scatter_items[ITEM].value;
+        }
+        else
+        {
+          exchange[index] = scatter_items[ITEM];
+        }
       }
     }
 
@@ -448,7 +476,17 @@ struct AgentReduceByKey
 
     for (int item = static_cast<int>(threadIdx.x); item < num_tile_segments; item += BLOCK_THREADS)
     {
-      const KeyValuePairT pair                          = temp_storage.raw_exchange.Alias()[item];
+      const auto& exchange = temp_storage.raw_exchange.Alias();
+      const auto pair      = [&]() -> KeyValuePairT {
+        if constexpr (split_exchange)
+        {
+          return {exchange.keys[item], exchange.values[item]};
+        }
+        else
+        {
+          return exchange[item];
+        }
+      }();
       d_unique_out[num_tile_segments_prefix + item]     = pair.key; // NOLINT(bugprone-misplaced-widening-cast)
       d_aggregates_out[num_tile_segments_prefix + item] = pair.value; // NOLINT(bugprone-misplaced-widening-cast)
     }
@@ -523,6 +561,13 @@ struct AgentReduceByKey
     // Zipped key value pairs for scattering
     KeyValuePairT scatter_items[ITEMS_PER_THREAD];
 
+    // Issue full-tile value reads before the key transpose. Reuse the same
+    // shared storage for both transposes, separated by the existing barrier.
+    if constexpr (split_exchange && !IsLastTile)
+    {
+      _CUB::LoadDirectWarpStriped(threadIdx.x, d_values_in + tile_offset, values);
+    }
+
     // Load keys
     if (IsLastTile)
     {
@@ -562,6 +607,11 @@ struct AgentReduceByKey
       // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
       BlockLoadValuesT(temp_storage.load_values)
         .Load(d_values_in + tile_offset, values, num_remaining, *(d_values_in + tile_offset));
+    }
+    else if constexpr (split_exchange && !IsLastTile)
+    {
+      using Exchange = BlockExchange<AccumT, BLOCK_THREADS, ITEMS_PER_THREAD>;
+      Exchange(temp_storage.load_values.Alias()).WarpStripedToBlocked(values, values);
     }
     else
     {
