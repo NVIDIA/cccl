@@ -90,10 +90,7 @@ _CCCL_FORCEINLINE unsigned int BFE(UnsignedBits source, unsigned int bit_start, 
 CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::shfl_sync_up()") _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
 SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
 {
-  asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
-               : "=r"(word)
-               : "r"(word), "r"(src_offset), "r"(flags), "r"(member_mask));
-  return word;
+  return ::cuda::ptx::shfl_sync_up(word, static_cast<unsigned>(src_offset), static_cast<unsigned>(flags), member_mask);
 }
 
 /**
@@ -103,10 +100,8 @@ SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_m
 CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::shfl_sync_down()") _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
 SHFL_DOWN_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
 {
-  asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
-               : "=r"(word)
-               : "r"(word), "r"(src_offset), "r"(flags), "r"(member_mask));
-  return word;
+  return ::cuda::ptx::shfl_sync_down(
+    word, static_cast<unsigned>(src_offset), static_cast<unsigned>(flags), member_mask);
 }
 
 #endif // _CCCL_DOXYGEN_INVOKED

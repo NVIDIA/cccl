@@ -124,7 +124,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .s32 r0;"
       "  .reg .pred p;"
       "  shfl.sync.up.b32 r0|p, %1, %2, %3, %5;"
@@ -160,7 +160,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .u32 r0;"
       "  .reg .pred p;"
       "  shfl.sync.up.b32 r0|p, %1, %2, %3, %5;"
@@ -196,7 +196,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .f32 r0;"
       "  .reg .pred p;"
       "  shfl.sync.up.b32 r0|p, %1, %2, %3, %5;"
@@ -232,7 +232,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .u64 r0;"
       "  .reg .u32 lo;"
       "  .reg .u32 hi;"
@@ -273,7 +273,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .s64 r0;"
       "  .reg .u32 lo;"
       "  .reg .u32 hi;"
@@ -314,7 +314,7 @@ struct WarpScanShfl
 
     // Use predicate set from SHFL to guard against invalid peers
     asm volatile(
-      "{"
+      "{" // NOLINT(cccl-prefer-cuda-ptx)
       "  .reg .u32 lo;"
       "  .reg .u32 hi;"
       "  .reg .pred p;"
