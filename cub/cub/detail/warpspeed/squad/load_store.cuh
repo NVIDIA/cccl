@@ -14,11 +14,11 @@
 
 #include <cub/detail/iket_support.cuh>
 #include <cub/detail/warpspeed/resource/smem_ref.cuh>
-#include <cub/detail/warpspeed/squad/squad.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__async_copy>
-#include <cuda/__memcpy_async/elect_one.h>
+#include <cuda/__coop/__group/this_group.h>
+#include <cuda/__hierarchy/hierarchy_levels.h>
 #include <cuda/__memory/aligned_ptr.h>
 #include <cuda/__memory/is_aligned.h>
 #include <cuda/__ptx/instructions/cp_async_bulk_commit_group.h>
@@ -43,72 +43,76 @@ _CCCL_IKET_CREATE_PUSH_POP_RANGE(StoreBulk);
 
 #if __cccl_ptx_isa >= 860
 
-template <typename ResourceTp, typename Tp>
+template <class Squad, typename ResourceTp, typename Tp>
 _CCCL_DEVICE_API void squadLoadBulk(
-  Squad squad, SmemRef<ResourceTp>& refDestSmem, ::cuda::device::__aligned_ptr<Tp> ptrGmem, ::cuda::std::uint32_t bytes)
+  [[maybe_unused]] const Squad& squad,
+  bool elected,
+  SmemRef<ResourceTp>& refDestSmem,
+  ::cuda::device::__aligned_ptr<Tp> ptrGmem,
+  ::cuda::std::uint32_t bytes)
 {
   _CCCL_IKET_RANGE_PUSH(LoadBulk);
   ::cuda::std::byte* ptrSmem = refDestSmem.data().inout;
   _CCCL_ASSERT(::cuda::is_aligned(ptrSmem, 16), "");
   ::cuda::std::uint64_t* ptrBar = refDestSmem.ptrCurBarrierRelease();
 
+  ::cuda::std::uint32_t copied = 0;
   if constexpr (alignof(Tp) >= 16)
   {
     // for alignments larger than 16, we can just bulk copy, even just a single element
     _CCCL_ASSERT(ptrGmem.__head_padding_ == 0, "");
-    if (squad.isLeaderThread())
+    if (elected)
     {
       ::cuda::device::__bulk_load(ptrSmem, ptrGmem.data(), bytes, ptrBar);
+      copied = bytes;
     }
-    refDestSmem.squadIncreaseTxCount(squad, bytes);
   }
   else
   {
     // for alignments smaller than 16, we can overcopy but need to declare the ignored bytes left and right
 #  if __cccl_ptx_isa >= 920
-    ::cuda::std::uint32_t copied = 0;
-    if (squad.isLeaderThread())
+    if (elected)
     {
       copied = ::cuda::device::__bulk_load_unaligned_ignore_oob(
         ptrSmem, ptrGmem.__ptr_, bytes, ptrGmem.__head_padding_, ptrBar);
     }
-    refDestSmem.squadIncreaseTxCount(squad, copied);
 #  else // __cccl_ptx_isa >= 920
     // if we don't have cp_async_bulk_ignore_oob, we have to undercopy and copy head and tail elements manually,
     // which takes one thread per alignof(Tp) bytes of the up to 16 head or tail bytes
-    _CCCL_ASSERT(static_cast<int>(16 / alignof(Tp)) <= squad.threadCount(), "");
-    ::cuda::std::uint32_t copied = 0;
+    _CCCL_ASSERT(static_cast<int>(16 / alignof(Tp)) <= ::cuda::gpu_thread.count_as<int>(squad), "");
     ::cuda::device::__bulk_load_unaligned_precise<16, alignof(Tp)>(
       ptrSmem + ptrGmem.__head_padding_,
       ptrGmem.data(),
       bytes,
       ptrGmem.__head_padding_,
       ptrBar,
-      squad.threadRank(),
-      squad.isLeaderThread(),
+      ::cuda::gpu_thread.rank_as<int>(squad),
+      elected,
       copied);
-    refDestSmem.squadIncreaseTxCount(squad, copied);
 #  endif // __cccl_ptx_isa >= 920
   }
+  refDestSmem.increaseTxCount(static_cast<int>(copied));
   _CCCL_IKET_RANGE_POP();
 }
 
-template <typename OutputT>
+template <class Squad, typename OutputT>
 _CCCL_DEVICE_API void squadStoreBulkSync(
-  Squad squad,
+  const Squad& squad,
+  bool elected,
   ::cuda::device::__aligned_ptr<OutputT> ptrGmem,
   ::cuda::std::uint32_t bytes,
   const ::cuda::std::byte* srcSmem)
 {
-  if (squad.isLeaderWarp())
+  if (::cuda::warp.is_root_rank(squad))
   {
     _CCCL_IKET_RANGE_PUSH(StoreBulk);
     // Make the generic-proxy writes to shared memory visible to the async proxy. Executed by the full warp to avoid
     // BSSY/BSYNC around the elected copies.
     ::cuda::ptx::fence_proxy_async(::cuda::ptx::space_shared);
     // both pointers point to the data, which starts ptrGmem.__head_padding_ bytes after a 16-byte boundary
+    const ::cuda::__coop::this_warp warp{squad};
     ::cuda::device::__bulk_store_unaligned(
-      const_cast<OutputT*>(ptrGmem.data()), srcSmem, bytes, squad.threadRank(), ::cuda::device::__warp_elect_one());
+      const_cast<OutputT*>(ptrGmem.data()), srcSmem, bytes, ::cuda::gpu_thread.rank_as<int>(warp), elected);
     // wait for the stores to have completed reading from shared memory
     ::cuda::ptx::cp_async_bulk_commit_group();
     ::cuda::ptx::cp_async_bulk_wait_group_read(::cuda::ptx::n32_t<0>{});
@@ -131,8 +135,8 @@ inline constexpr bool is_1_or_2b_word_item =
 //! @brief Loads the items of a thread in a blocked arrangement from shared memory
 //! @tparam LoadAs4BWords Whether items of 1 or 2 bytes are loaded as 4 byte words. Necessary to load several items per
 //! access
-template <bool LoadAs4BWords, typename InputT, typename AccumT, int ElemPerThread>
-_CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread], const InputT* smemBuf)
+template <bool LoadAs4BWords, class Squad, typename InputT, typename AccumT, int ElemPerThread>
+_CCCL_DEVICE_API void squadLoadSmem(const Squad& squad, AccumT (&outReg)[ElemPerThread], const InputT* smemBuf)
 {
   _CCCL_IKET_RANGE_PUSH(LoadSmem);
   if constexpr (LoadAs4BWords && is_1_or_2b_word_item<InputT>)
@@ -143,7 +147,7 @@ _CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread]
     using item_bits_t            = ::cuda::std::__make_nbit_uint_t<item_size * 8>;
 
     // the items of a thread start at any item of a word
-    const auto* smem_items = smemBuf + (squad.threadRank() * ElemPerThread);
+    const auto* smem_items = smemBuf + (::cuda::gpu_thread.rank_as<int>(squad) * ElemPerThread);
     const auto* smem_bytes = reinterpret_cast<const unsigned char*>(smem_items);
     const auto offset =
       static_cast<::cuda::std::uint32_t>(reinterpret_cast<::cuda::std::uintptr_t>(smem_bytes) & (4 - item_size));
@@ -174,7 +178,7 @@ _CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread]
   {
     for (int i = 0; i < ElemPerThread; ++i)
     {
-      const int elem_idx = (squad.threadRank() * ElemPerThread) + i;
+      const int elem_idx = (::cuda::gpu_thread.rank_as<int>(squad) * ElemPerThread) + i;
       outReg[i]          = smemBuf[elem_idx];
     }
   }
@@ -230,33 +234,34 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void threadStoreSmemWords(OutputT* smemItems,
 }
 
 //! @brief Stores the items of a thread in a blocked arrangement to shared memory
-template <typename OutputT, typename AccumT, int ElemPerThread>
-_CCCL_DEVICE_API void squadStoreSmem(Squad squad, OutputT* smemBuf, const AccumT (&inReg)[ElemPerThread])
+template <class Squad, typename OutputT, typename AccumT, int ElemPerThread>
+_CCCL_DEVICE_API void squadStoreSmem(const Squad& squad, OutputT* smemBuf, const AccumT (&inReg)[ElemPerThread])
 {
   _CCCL_IKET_RANGE_PUSH(StoreSmem);
   if constexpr (is_2b_word_item<OutputT>)
   {
-    _CUB::detail::warpspeed::threadStoreSmemWords(smemBuf + (squad.threadRank() * ElemPerThread), inReg);
+    _CUB::detail::warpspeed::threadStoreSmemWords(
+      smemBuf + (::cuda::gpu_thread.rank_as<int>(squad) * ElemPerThread), inReg);
   }
   else
   {
     for (int i = 0; i < ElemPerThread; ++i)
     {
-      const int elem_idx = (squad.threadRank() * ElemPerThread) + i;
+      const int elem_idx = (::cuda::gpu_thread.rank_as<int>(squad) * ElemPerThread) + i;
       smemBuf[elem_idx]  = inReg[i];
     }
   }
   _CCCL_IKET_RANGE_POP();
 }
 
-template <typename OutputT, typename AccumT, int ElemPerThread>
-_CCCL_DEVICE_API void
-squadStoreSmemPartial(Squad squad, OutputT* smemBuf, const AccumT (&inReg)[ElemPerThread], int beginIndex, int endIndex)
+template <class Squad, typename OutputT, typename AccumT, int ElemPerThread>
+_CCCL_DEVICE_API void squadStoreSmemPartial(
+  const Squad& squad, OutputT* smemBuf, const AccumT (&inReg)[ElemPerThread], int beginIndex, int endIndex)
 {
   _CCCL_IKET_RANGE_PUSH(StoreSmem);
   for (int i = 0; i < ElemPerThread; ++i)
   {
-    const int elem_idx = (squad.threadRank() * ElemPerThread) + i;
+    const int elem_idx = (::cuda::gpu_thread.rank_as<int>(squad) * ElemPerThread) + i;
     if (beginIndex <= elem_idx && elem_idx < endIndex)
     {
       smemBuf[elem_idx - beginIndex] = inReg[i];

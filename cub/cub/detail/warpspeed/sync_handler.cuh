@@ -13,9 +13,10 @@
 #endif // no system header
 
 #include <cub/detail/warpspeed/constant_assert.cuh>
-#include <cub/detail/warpspeed/special_registers.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__coop/__group/tags.h>
+#include <cuda/__hierarchy/hierarchy_levels.h>
 #include <cuda/__ptx/instructions/mbarrier_init.h>
 #include <cuda/__ptx/ptx_helper_functions.h>
 #include <cuda/std/__type_traits/is_constant_evaluated.h>
@@ -27,11 +28,6 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::warpspeed
 {
-// SkipSync is a tag type that is used to indicate that a SyncHandler.blockInit
-// should forgo syncing.
-struct SkipSync
-{};
-
 struct SyncHandler
 {
   // reducing these values to the actually used number of resources and phases does not improve performance
@@ -116,15 +112,15 @@ struct SyncHandler
     mNumPhases[resourceHandle]++;
   }
 
-  // clusterInitSync can only be called on device.
-  template <int NumThreads>
-  _CCCL_DEVICE_API void clusterInitSync(SpecialRegisters sr, SkipSync)
+  template <class Block>
+  _CCCL_DEVICE_API void initBarriers(const Block& block)
   {
     _WS_CONSTANT_ASSERT(!mHasInitialized, "Cannot initialize SyncHandler twice.");
     mHasInitialized = true;
 
     // Neighboring lanes initialize neighboring logical barriers, including those in different phases.
-    for (int index = static_cast<int>(sr.threadIdxX); index < mBarrierCount; index += NumThreads)
+    for (int index = ::cuda::gpu_thread.rank_as<int>(block); index < mBarrierCount;
+         index += ::cuda::gpu_thread.count_as<int>(block))
     {
       // The last phase starting at or before index owns this barrier.
       phase_barriers phase = mPhases[0];
@@ -139,16 +135,14 @@ struct SyncHandler
       auto* barrier = ::cuda::ptx::__from_ptr_smem<::cuda::std::uint64_t>(phase.smem_base + barrier_byte_offset(index));
       ::cuda::ptx::mbarrier_init(barrier, phase.owning_threads);
     }
-  }
 
-  template <int NumThreads>
-  _CCCL_DEVICE_API void clusterInitSync(SpecialRegisters sr)
-  {
-    NV_IF_TARGET(NV_PROVIDES_SM_90, ({
-                   clusterInitSync<NumThreads>(sr, SkipSync{});
-                   __cluster_barrier_arrive_relaxed();
-                   __cluster_barrier_wait();
-                 }))
+    // All phase barriers are block-local. Rendezvous before the warps split into squads.
+    NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                      ({
+                        __cluster_barrier_arrive_relaxed();
+                        __cluster_barrier_wait();
+                      }),
+                      (block.sync(::cuda::__coop::aligned);))
   }
 };
 } // namespace detail::warpspeed
