@@ -40,9 +40,9 @@
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/monitor.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <mutex>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -108,38 +108,34 @@ class async_resources_handle
 
       const auto key = ::std::pair(src, dst);
 
-      // This cache is shared by all tasks submitted in the context, including
-      // tasks submitted concurrently from different user threads. Guard the
-      // map against concurrent lookups/insertions which would otherwise race
-      // (e.g. a rehash triggered by a new stream pair corrupting buckets being
-      // traversed by another thread).
-      const ::std::scoped_lock guard(mtx);
-
-      if (auto i = interactions.find(key); i != interactions.end())
-      {
-        // If there is already an entry, potentially update it
-        int& last_event_id = i->second;
-        if (last_event_id >= event_id)
+      return interactions->*[&](interactions_t& m) {
+        if (auto i = m.find(key); i != m.end())
         {
-          // We can skip this synchronization because it was already enforced
-          return true;
+          // If there is already an entry, potentially update it
+          int& last_event_id = i->second;
+          if (last_event_id >= event_id)
+          {
+            // We can skip this synchronization because it was already enforced
+            return true;
+          }
+          last_event_id = event_id;
+          return false;
         }
-        last_event_id = event_id;
+        // These two streams did not interact yet, we need to create a new entry
+        m[key] = event_id;
         return false;
-      }
-      // These two streams did not interact yet, we need to create a new entry
-      interactions[key] = event_id;
-      return false;
+      };
     }
 
   private:
-    // For each pair of stream IDs (from cuStreamGetId), we keep the last event id
-    ::std::unordered_map<::std::pair<unsigned long long, unsigned long long>,
-                         int,
-                         cuda::experimental::stf::hash<::std::pair<unsigned long long, unsigned long long>>>
-      interactions;
-
-    ::std::mutex mtx;
+    // For each pair of stream IDs (from cuStreamGetId), we keep the last event id.
+    // This cache is shared by all tasks submitted in the context, including
+    // tasks submitted concurrently from different user threads.
+    using interactions_t =
+      ::std::unordered_map<::std::pair<unsigned long long, unsigned long long>,
+                           int,
+                           cuda::experimental::stf::hash<::std::pair<unsigned long long, unsigned long long>>>;
+    monitor<interactions_t> interactions;
   };
 
   // We use a pimpl idiom
