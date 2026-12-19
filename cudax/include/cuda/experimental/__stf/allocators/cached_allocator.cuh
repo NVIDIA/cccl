@@ -66,7 +66,9 @@ public:
   /**
    * @brief Allocates a memory block.
    *
-   * Attempts to allocate a memory block from the internal cache if available.
+   * Reuse exact matches. If the root refuses a miss, return unused blocks
+   * at this place up to the requested size (rounded up to whole blocks)
+   * and retry once. The caller can still reclaim live instances on failure.
    *
    * @param ctx The backend context (unused in this implementation).
    * @param memory_node Memory location where the allocation should happen.
@@ -93,7 +95,37 @@ public:
       }
     }
 
-    // That is a miss, we need to allocate data using the root allocator
+    const auto requested = s;
+    void* result         = root_allocator.allocate(ctx, memory_node, s, prereqs);
+    if (s >= 0)
+    {
+      return result;
+    }
+
+    // An exact-size cache can strand capacity in other size classes.
+    // Only return blocks on an explicit refusal and only at this place.
+    auto it = free_cache.find(memory_node);
+    if (it == free_cache.end() || it->second.empty())
+    {
+      return result;
+    }
+
+    auto& cache     = it->second;
+    size_t released = 0;
+    while (!cache.empty() && released < static_cast<size_t>(requested))
+    {
+      auto block  = cache.begin();
+      auto& entry = block->second;
+      root_allocator.deallocate(ctx, memory_node, entry.prereq, entry.ptr, block->first);
+      released += block->first;
+      // The root can replace the last users with the completion of an
+      // asynchronous free. Carry that completion into the retry.
+      auto done = mv(entry.prereq);
+      cache.erase(block);
+      prereqs.merge(mv(done));
+    }
+
+    s = requested;
     return root_allocator.allocate(ctx, memory_node, s, prereqs);
   }
 
