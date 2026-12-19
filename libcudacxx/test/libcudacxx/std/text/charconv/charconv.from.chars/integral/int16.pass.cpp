@@ -12,14 +12,12 @@
 // error: calling a __host__ __device__ function from a __host__ __device__ __tile__ function is not allowed
 
 #include <cuda/std/array>
-#include <cuda/std/cassert>
-#include <cuda/std/charconv>
-#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/cstring>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 #include <cuda/utility>
 
+#include "test_from_chars.h"
 #include "test_macros.h"
 
 constexpr int first_base = 2;
@@ -1136,109 +1134,6 @@ TEST_HOST_DEVICE_FUNC constexpr cuda::std::array<TestItem, 24> get_test_items<36
 }
 
 template <class T>
-TEST_HOST_DEVICE_FUNC constexpr void test_from_chars(
-  const char* data,
-  cuda::std::ptrdiff_t size,
-  int base,
-  cuda::std::ptrdiff_t exp_ptr_offset,
-  cuda::std::errc exp_errc,
-  T exp_val = {})
-{
-  constexpr cuda::std::size_t buff_size = 150;
-  constexpr auto init_val               = static_cast<T>(-23);
-
-  char buff[buff_size]{};
-  cuda::std::strncpy(buff, data, size);
-
-  {
-    T value(init_val);
-    const auto result = cuda::std::from_chars(buff, buff + size, value, base);
-
-    // Check if the result matches the expected result
-    assert(result.ptr == buff + exp_ptr_offset);
-    assert(result.ec == exp_errc);
-
-    // Check if the value matches the expected value
-    assert((exp_errc == cuda::std::errc{}) ? (value == exp_val) : (value == init_val));
-  }
-
-  // If the base is greater than 10, we need to handle case sensitivity for letters
-  if (base > 10)
-  {
-    for (cuda::std::ptrdiff_t i = 0; i < size; ++i)
-    {
-      if (buff[i] >= 'a' && buff[i] <= 'z')
-      {
-        buff[i] -= 'a' - 'A'; // Convert lowercase to uppercase
-      }
-    }
-
-    T value(init_val);
-    const auto result = cuda::std::from_chars(buff, buff + size, value, base);
-
-    // Check if the result matches the expected result
-    assert(result.ptr == buff + exp_ptr_offset);
-    assert(result.ec == exp_errc);
-
-    // Check if the value matches the expected value
-    assert((exp_errc == cuda::std::errc{}) ? (value == exp_val) : (value == init_val));
-  }
-}
-
-template <class T>
-TEST_HOST_DEVICE_FUNC constexpr void test_from_chars(const TestItem& item, int base, bool overflow = false)
-{
-  static_assert(
-    cuda::std::is_same_v<
-      cuda::std::from_chars_result,
-      decltype(cuda::std::from_chars(
-        cuda::std::declval<const char*>(), cuda::std::declval<const char*>(), cuda::std::declval<T&>(), int{}))>);
-  static_assert(noexcept(cuda::std::from_chars(
-    cuda::std::declval<const char*>(), cuda::std::declval<const char*>(), cuda::std::declval<T&>(), int{})));
-
-  const auto ref_val = static_cast<T>(item.val);
-  const char* str    = (cuda::std::is_signed_v<T>) ? item.str_signed : item.str_unsigned;
-  const auto len     = cuda::std::strlen(str);
-
-  constexpr cuda::std::size_t buff_size = 150;
-  char buff[buff_size]{};
-
-  const auto success_errc = (overflow) ? cuda::std::errc::result_out_of_range : cuda::std::errc{};
-
-  // 1. Test the original string
-  cuda::std::strncpy(buff, str, len);
-  test_from_chars<T>(buff, len, base, len, success_errc, ref_val);
-
-  // 2. Test a string that has invalid characters at the end
-  cuda::std::strncpy(buff, str, len);
-  buff[len] = '9' + 1;
-  test_from_chars<T>(buff, len + 1, base, len, success_errc, ref_val);
-
-  // 3. Test a string that has invalid characters at the beginning
-  buff[0] = '9' + 1;
-  cuda::std::strncpy(buff + 1, str, len);
-  test_from_chars<T>(buff, len + 1, base, 0, cuda::std::errc::invalid_argument);
-
-  // 3. Test a string that has white characters at the beginning
-  buff[0] = ' ';
-  cuda::std::strncpy(buff + 1, str, len);
-  test_from_chars<T>(buff, len + 1, base, 0, cuda::std::errc::invalid_argument);
-
-  // 5. Test a string that has '+' at the beginning
-  buff[0] = '+';
-  cuda::std::strncpy(buff + 1, str, len);
-  test_from_chars<T>(buff, len + 1, base, 0, cuda::std::errc::invalid_argument);
-
-  // 6. Test a string that has '-' at the beginning (unsigned only)
-  if constexpr (cuda::std::is_unsigned_v<T>)
-  {
-    buff[0] = '-';
-    cuda::std::strncpy(buff + 1, str, len);
-    test_from_chars<T>(buff, len + 1, base, 0, cuda::std::errc::invalid_argument);
-  }
-}
-
-template <class T>
 TEST_HOST_DEVICE_FUNC constexpr void test_overflow()
 {
   constexpr int base = 10;
@@ -1276,19 +1171,25 @@ TEST_HOST_DEVICE_FUNC constexpr void test_overflow()
   }
 }
 
-template <int Base>
-TEST_HOST_DEVICE_FUNC constexpr bool test_base()
+template <int... Is>
+TEST_HOST_DEVICE_FUNC constexpr auto get_all_test_items(cuda::std::integer_sequence<int, Is...>)
 {
-  constexpr auto items = get_test_items<Base>();
+  return cuda::std::array{get_test_items<first_base + Is>()...};
+}
 
-  for (const auto& item : items)
+TEST_GLOBAL_VARIABLE constexpr auto test_items =
+  get_all_test_items(cuda::std::make_integer_sequence<int, last_base - first_base + 1>{});
+
+TEST_HOST_DEVICE_FUNC constexpr bool test_base(int base)
+{
+  for (const auto& item : test_items[base - first_base])
   {
-    test_from_chars<cuda::std::int16_t>(item, Base);
-    test_from_chars<cuda::std::uint16_t>(item, Base);
+    test_from_chars<cuda::std::int16_t>(item, base);
+    test_from_chars<cuda::std::uint16_t>(item, base);
   }
 
   // Test overflow cases (base 10 only)
-  if constexpr (Base == 10)
+  if (base == 10)
   {
     test_overflow<cuda::std::int16_t>();
     test_overflow<cuda::std::uint16_t>();
@@ -1302,13 +1203,19 @@ struct TestBaseInvoker
   template <int Base>
   TEST_HOST_DEVICE_FUNC constexpr void operator()(cuda::std::integral_constant<int, Base>) const
   {
-    test_base<Base>();
-    static_assert(test_base<Base>());
+    static_assert(test_base(Base));
   }
 };
 
 TEST_HOST_DEVICE_FUNC constexpr void test()
 {
+  // Use one runtime loop to avoid generating a separate device code path per base.
+  for (int base = first_base; base <= last_base; ++base)
+  {
+    test_base(base);
+  }
+
+  // Evaluate each base separately to stay within the compiler's constexpr step limit.
   cuda::static_for<int, first_base, last_base + 1>(TestBaseInvoker{});
 }
 
