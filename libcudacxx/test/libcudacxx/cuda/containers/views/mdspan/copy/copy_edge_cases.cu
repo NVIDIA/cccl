@@ -165,6 +165,76 @@ TEST_CASE("copy d2d contiguous scaled_accessor", "[copy][d2d][1d][accessor]")
   REQUIRE(result == h_expected);
 }
 
+struct doubled_accessor : cuda::std::default_accessor<const int>
+{
+  using reference     = int;
+  using offset_policy = doubled_accessor;
+
+  __host__ __device__ int access(const int* ptr, size_t i) const
+  {
+    return 2 * ptr[i];
+  }
+};
+
+struct even_accessor
+{
+  using element_type     = int;
+  using reference        = int&;
+  using data_handle_type = int*;
+  using offset_policy    = even_accessor;
+
+  __host__ __device__ int& access(int* ptr, size_t i) const
+  {
+    return ptr[2 * i];
+  }
+
+  __host__ __device__ int* offset(int* ptr, size_t i) const
+  {
+    return ptr + 2 * i;
+  }
+};
+
+TEST_CASE("copy d2d preserves custom accessor values and offsets", "[copy][d2d][accessor]")
+{
+  using extents_t = cuda::std::dextents<int, 2>;
+  const int rows  = GENERATE(1, 3);
+  const int cols  = GENERATE(1, 4);
+  const extents_t ext(rows, cols);
+  const auto input = make_iota<int>(2 * rows * cols + 2);
+  thrust::device_vector<int> src(input);
+  thrust::device_vector<int> dst(rows * cols, 0);
+  auto* ptr = thrust::raw_pointer_cast(src.data());
+  const cuda::device_mdspan<int, extents_t> out(thrust::raw_pointer_cast(dst.data()), ext);
+  thrust::host_vector<int> expected(rows * cols);
+  SECTION("derived default accessor")
+  {
+    using src_extents = cuda::std::dextents<int, 3>;
+    using view        = cuda::device_mdspan<const int, src_extents, cuda::std::layout_right, doubled_accessor>;
+    cuda::copy(view(ptr + 1, src_extents(rows, 1, cols)), out, copy_stream);
+    for (int i = 0; i < rows * cols; ++i)
+    {
+      expected[i] = 2 * input[i + 1];
+    }
+  }
+  SECTION("negative stride and non-additive offset")
+  {
+    using view       = cuda::device_mdspan<int, extents_t, cuda::layout_stride_relaxed, even_accessor>;
+    using mapping    = view::mapping_type;
+    const int offset = (rows - 1) * cols + 1;
+    cuda::copy(view(ptr, mapping(ext, mapping::strides_type{-cols, 1}, offset)), out, copy_stream);
+    for (int i = 0; i < rows; ++i)
+    {
+      for (int j = 0; j < cols; ++j)
+      {
+        expected[i * cols + j] = input[2 * (offset - i * cols + j)];
+      }
+    }
+  }
+  copy_stream.sync();
+  const thrust::host_vector<int> result(dst);
+  REQUIRE(result == expected);
+}
+
 /***********************************************************************************************************************
  * Large element type (64 bytes)
  **********************************************************************************************************************/

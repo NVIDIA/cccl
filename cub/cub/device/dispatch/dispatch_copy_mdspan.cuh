@@ -34,8 +34,10 @@
 #include <cuda/std/__functional/identity.h>
 #include <cuda/std/__fwd/mdspan.h>
 #include <cuda/std/__host_stdlib/stdexcept>
+#include <cuda/std/__mdspan/default_accessor.h>
 #include <cuda/std/__mdspan/layout_right.h>
 #include <cuda/std/__mdspan/mdspan.h>
+#include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
 
@@ -84,10 +86,16 @@ template <class MDSpanIn, class MDSpanOut, class Env>
 [[nodiscard]] CUB_RUNTIME_FUNCTION ::cudaError_t
 __copy_with_cub(MDSpanIn __mdspan_in, MDSpanOut __mdspan_out, const Env& __env)
 {
-  if (__mdspan_in.is_exhaustive() && __mdspan_out.is_exhaustive()
-      && _CUB::detail::have_same_strides(__mdspan_in.mapping(), __mdspan_out.mapping()))
+  using in_accessor  = ::cuda::std::default_accessor<typename MDSpanIn::element_type>;
+  using out_accessor = ::cuda::std::default_accessor<typename MDSpanOut::element_type>;
+  if constexpr (::cuda::std::is_same_v<typename MDSpanIn::accessor_type, in_accessor>
+                && ::cuda::std::is_same_v<typename MDSpanOut::accessor_type, out_accessor>)
   {
-    return _CUB::detail::copy_mdspan::__transform_copy(__mdspan_in, __mdspan_out, __env);
+    if (__mdspan_in.is_exhaustive() && __mdspan_out.is_exhaustive()
+        && _CUB::detail::have_same_strides(__mdspan_in.mapping(), __mdspan_out.mapping()))
+    {
+      return _CUB::detail::copy_mdspan::__transform_copy(__mdspan_in, __mdspan_out, __env);
+    }
   }
   using extents_t = typename MDSpanIn::extents_type;
   const ::cuda::std::layout_right::mapping<extents_t> mapping{__mdspan_in.extents()};
