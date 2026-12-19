@@ -9,6 +9,8 @@
 #include <cuda/std/utility>
 
 #include <cstddef>
+#include <iterator>
+#include <numeric>
 #include <ostream>
 
 #include <unittest/unittest.h>
@@ -268,7 +270,7 @@ struct compose_op_t
 {
   _CCCL_HOST_DEVICE affine_map_t operator()(const affine_map_t& lhs, const affine_map_t& rhs) const
   {
-    return affine_map_t{lhs.a * rhs.a, lhs.b * rhs.a + rhs.b};
+    return affine_map_t{lhs.a * rhs.a, (lhs.b * rhs.a) + rhs.b};
   }
 };
 
@@ -278,24 +280,28 @@ TEST_CASE("TestReduceByKeyWithNonCommutativeOp", "[reduce_by_key]")
   // cross an interval boundary back together, so use segments that end before, cross and span whole intervals.
   const size_t segment_sizes[] = {1, 2, 9996, 3, 25000, 7, 10000, 4990, 1};
 
-  thrust::host_vector<int> h_keys;
-  thrust::host_vector<affine_map_t> h_vals;
-  thrust::host_vector<int> h_keys_expected;
-  thrust::host_vector<affine_map_t> h_vals_expected;
-  int key = 0;
+  const size_t num_segments = std::size(segment_sizes);
+  const size_t num_values   = std::accumulate(std::begin(segment_sizes), std::end(segment_sizes), size_t{0});
+
+  thrust::host_vector<int> h_keys(num_values);
+  thrust::host_vector<affine_map_t> h_vals(num_values);
+  thrust::host_vector<int> h_keys_expected(num_segments);
+  thrust::host_vector<affine_map_t> h_vals_expected(num_segments);
+  size_t pos = 0;
+  int key    = 0;
   for (const size_t segment_size : segment_sizes)
   {
     affine_map_t composed{1, 0};
-    for (size_t i = 0; i < segment_size; ++i)
+    for (size_t i = 0; i < segment_size; ++i, ++pos)
     {
-      const auto idx = static_cast<unsigned int>(h_vals.size());
-      const affine_map_t val{2 * idx + 3, idx};
-      composed = compose_op_t{}(composed, val);
-      h_keys.push_back(key);
-      h_vals.push_back(val);
+      const auto idx = static_cast<unsigned int>(pos);
+      const affine_map_t val{(2 * idx) + 3, idx};
+      composed    = compose_op_t{}(composed, val);
+      h_keys[pos] = key;
+      h_vals[pos] = val;
     }
-    h_keys_expected.push_back(key);
-    h_vals_expected.push_back(composed);
+    h_keys_expected[key] = key;
+    h_vals_expected[key] = composed;
     ++key;
   }
 
