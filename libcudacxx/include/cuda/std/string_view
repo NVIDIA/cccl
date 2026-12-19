@@ -28,7 +28,7 @@
 #include <cuda/std/__functional/hash.h>
 #include <cuda/std/__functional/unary_function.h>
 #include <cuda/std/__fwd/allocator.h>
-#include <cuda/std/__fwd/char_traits.h>
+#include <cuda/std/__fwd/char_traits.h> // IWYU pragma: export
 #include <cuda/std/__fwd/string.h>
 #include <cuda/std/__fwd/string_view.h> // IWYU pragma: export
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -58,6 +58,7 @@
 #include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/__utility/ctad_support.h>
 #include <cuda/std/__utility/declval.h>
+#include <cuda/std/__utility/move.h>
 #include <cuda/std/limits>
 #include <cuda/std/version>
 
@@ -865,6 +866,88 @@ basic_string_view(::std::basic_string_view<_CharT, ::std::char_traits<_CharT>>) 
 template <class _CharT, class _Traits>
 basic_string_view(::std::basic_string_view<_CharT, _Traits>) -> basic_string_view<_CharT, _Traits>;
 #endif // __cpp_lib_string_view >= 201606L
+
+// operator +
+
+#if _CCCL_HOSTED()
+template <class _String, class _Lhs, class _Rhs>
+[[nodiscard]] _CCCL_HOST_API constexpr _String
+__concat_string_view(const _Lhs& __lhs, const _Rhs& __rhs, const typename _String::allocator_type& __alloc)
+{
+  using _AllocTraits = ::std::allocator_traits<typename _String::allocator_type>;
+  _String __ret{_AllocTraits::select_on_container_copy_construction(__alloc)};
+  __ret.reserve(__lhs.size() + __rhs.size());
+  __ret.append(__lhs.data(), __lhs.size());
+  __ret.append(__rhs.data(), __rhs.size());
+  return __ret;
+}
+
+template <class _CharT, class _Traits, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, _Traits, _Allocator>
+operator+(const ::std::basic_string<_CharT, _Traits, _Allocator>& __lhs,
+          type_identity_t<basic_string_view<_CharT, _Traits>> __rhs)
+{
+  using _String = ::std::basic_string<_CharT, _Traits, _Allocator>;
+  return ::cuda::std::__concat_string_view<_String>(__lhs, __rhs, __lhs.get_allocator());
+}
+template <class _CharT, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>
+operator+(const ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>& __lhs,
+          type_identity_t<basic_string_view<_CharT, char_traits<_CharT>>> __rhs)
+{
+  using _String = ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>;
+  return ::cuda::std::__concat_string_view<_String>(__lhs, __rhs, __lhs.get_allocator());
+}
+
+template <class _CharT, class _Traits, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, _Traits, _Allocator> operator+(
+  ::std::basic_string<_CharT, _Traits, _Allocator>&& __lhs, type_identity_t<basic_string_view<_CharT, _Traits>> __rhs)
+{
+  __lhs.append(__rhs.data(), __rhs.size());
+  return ::cuda::std::move(__lhs);
+}
+template <class _CharT, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>
+operator+(::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>&& __lhs,
+          type_identity_t<basic_string_view<_CharT, char_traits<_CharT>>> __rhs)
+{
+  __lhs.append(__rhs.data(), __rhs.size());
+  return ::cuda::std::move(__lhs);
+}
+
+template <class _CharT, class _Traits, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, _Traits, _Allocator>
+operator+(type_identity_t<basic_string_view<_CharT, _Traits>> __lhs,
+          const ::std::basic_string<_CharT, _Traits, _Allocator>& __rhs)
+{
+  using _String = ::std::basic_string<_CharT, _Traits, _Allocator>;
+  return ::cuda::std::__concat_string_view<_String>(__lhs, __rhs, __rhs.get_allocator());
+}
+template <class _CharT, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>
+operator+(type_identity_t<basic_string_view<_CharT, char_traits<_CharT>>> __lhs,
+          const ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>& __rhs)
+{
+  using _String = ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>;
+  return ::cuda::std::__concat_string_view<_String>(__lhs, __rhs, __rhs.get_allocator());
+}
+
+template <class _CharT, class _Traits, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, _Traits, _Allocator> operator+(
+  type_identity_t<basic_string_view<_CharT, _Traits>> __lhs, ::std::basic_string<_CharT, _Traits, _Allocator>&& __rhs)
+{
+  __rhs.insert(0, __lhs.data(), __lhs.size());
+  return ::cuda::std::move(__rhs);
+}
+template <class _CharT, class _Allocator>
+[[nodiscard]] _CCCL_HOST_API constexpr ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>
+operator+(type_identity_t<basic_string_view<_CharT, char_traits<_CharT>>> __lhs,
+          ::std::basic_string<_CharT, ::std::char_traits<_CharT>, _Allocator>&& __rhs)
+{
+  __rhs.insert(0, __lhs.data(), __lhs.size());
+  return ::cuda::std::move(__rhs);
+}
+#endif // _CCCL_HOSTED()
 
 // operator <<
 
