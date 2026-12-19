@@ -34,6 +34,7 @@
  */
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/cassert>
@@ -52,6 +53,8 @@
 #include <cuda/experimental/__stf/utility/unique_id.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <iterator>
 #include <string>
@@ -539,7 +542,17 @@ void dep_allocate(
       // We failed to allocate so we try to reclaim
       size_t reclaimed_s = 0;
       size_t needed      = -s;
-      reclaim_memory(ctx, dplace, needed, reclaimed_s, prereqs);
+      _CCCL_TRY
+      {
+        reclaim_memory(ctx, dplace, needed, reclaimed_s, prereqs);
+      }
+      _CCCL_CATCH_ALL
+      {
+        // Acquisition already holds dependency locks and pins. An exception
+        // would skip task release, and there is no rollback.
+        ::std::fprintf(stderr, "CUDASTF: exception during memory reclaim for %zu bytes. Aborting.\n", needed);
+        ::std::abort();
+      }
     }
 
     // After allocating a reduction instance, we need to initialize it
