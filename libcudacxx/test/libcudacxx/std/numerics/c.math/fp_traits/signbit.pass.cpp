@@ -102,14 +102,17 @@ TEST_FUNC constexpr void test_type(float val)
 
 TEST_FUNC constexpr bool test(float val)
 {
-#if _CCCL_HAS_CONSTEXPR_BIT_CAST() || TEST_CUDA_COMPILER(NVRTC)
   static_assert(!cuda::std::signbit(0.0f));
   static_assert(cuda::std::signbit(-0.0f));
   static_assert(!cuda::std::signbit(0.0));
   static_assert(cuda::std::signbit(-0.0));
   static_assert(!cuda::std::signbit(1.0f));
   static_assert(cuda::std::signbit(-1.0));
-#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST() || TEST_CUDA_COMPILER(NVRTC)
+  // the sign of a NaN is not a constant expression before nvcc 12.3 without a constexpr bit_cast, and before NVRTC 12.3
+#if !TEST_CUDA_COMPILER(NVRTC, <, 12, 3) && (_CCCL_HAS_CONSTEXPR_BIT_CAST() || !TEST_CUDA_COMPILER(NVCC, <, 12, 3))
+  static_assert(!cuda::std::signbit(cuda::std::numeric_limits<float>::quiet_NaN()));
+  static_assert(cuda::std::signbit(-cuda::std::numeric_limits<double>::quiet_NaN()));
+#endif // !NVRTC < 12.3 && (_CCCL_HAS_CONSTEXPR_BIT_CAST() || !nvcc < 12.3)
 
   test_type<float>(val);
   test_type<double>(val);

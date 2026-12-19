@@ -71,12 +71,12 @@ TEST_FUNC void test_wide_components()
 {
   // components that differ by more than the exponent range of the scaled dividend are both kept
   constexpr int e               = cuda::std::numeric_limits<T>::max_exponent - 24;
-  const T big                   = cuda::std::ldexp(T(1), e);
-  const T small                 = cuda::std::ldexp(T(1), -e);
+  constexpr T big               = cuda::std::ldexp(T(1), e);
+  constexpr T small             = cuda::std::ldexp(T(1), -e);
   const cuda::std::complex<T> q = cuda::std::complex<T>(big, small) / cuda::std::complex<T>(T(1), T(0));
   assert(q.real() == big);
   assert(q.imag() == small);
-  const T huge                  = cuda::std::ldexp(T(1), cuda::std::numeric_limits<T>::max_exponent - 1);
+  constexpr T huge              = cuda::std::ldexp(T(1), cuda::std::numeric_limits<T>::max_exponent - 1);
   const cuda::std::complex<T> r = cuda::std::complex<T>(huge, small) / cuda::std::complex<T>(T(1), T(0));
   assert(r.real() == huge);
   assert(r.imag() == small);
