@@ -209,7 +209,7 @@ private:
 /*
 Implementation for `logical_data_untyped`, which uses the pimpl idiom. This
 class cannot be nested inside `logical_data_untyped_impl` because it is used in
-`task_state`, which holds a map of `logical_data_untyped_impl &`.
+`task_state`, which refers to the implementation type.
 
 We currently use shared_from_this() when reconstructing a logical data after a
 reduction mode.
@@ -226,11 +226,6 @@ public:
     assert(this->dinterface);
 
     refcnt.store(0);
-
-    // This will automatically create a weak_ptr from the shared_ptr
-    ctx.get_state().logical_data_ids_mutex.lock();
-    ctx.get_state().logical_data_ids.emplace(get_unique_id(), *this);
-    ctx.get_state().logical_data_ids_mutex.unlock();
 
     // It is possible that there is no valid copy (e.g. with temporary accesses)
     if (memory_node.is_invalid())
@@ -267,12 +262,6 @@ public:
       {
         dinterface->unpin_host_memory(instance_id);
         inst.automatically_pinned = false;
-        // The object is not constructed: the context must not keep a reference to it
-        {
-          auto& ctx_st = this->ctx.get_state();
-          ::std::scoped_lock guard(ctx_st.logical_data_ids_mutex);
-          ctx_st.logical_data_ids.erase(get_unique_id());
-        }
         _CCCL_THROW(::std::logic_error,
                     "host memory that is not registered cannot be given to a context that finalizes "
                     "asynchronously and records its copies in a CUDA graph: register it first (e.g. "
@@ -455,6 +444,7 @@ public:
     enable_write_back = flag;
   }
 
+  bool registered = false;
   bool was_erased = false;
 
   // Get the index of the first available instance_id
@@ -666,6 +656,40 @@ public:
     return h;
   }
 
+  bool can_reclaim(instance_id_t id, const data_place& place) const
+  {
+    const auto& inst = get_data_instance(id);
+    if (!inst.get_used() || !inst.is_allocated() || !inst.reclaimable || inst.get_dplace() != place)
+    {
+      return false;
+    }
+
+    // Invalid scratch can be discarded even during a reduction. Evicting a
+    // shared copy would also update the states of the pending contributions.
+    using status    = reserved::msir_state_id;
+    const auto mode = inst.get_msir();
+    if (mode == status::invalid)
+    {
+      return true;
+    }
+    if (state.current_mode == access_mode::relaxed || mode == status::reduction)
+    {
+      return false;
+    }
+    if (mode == status::shared)
+    {
+      return true;
+    }
+
+    // A shape-only datum can have no reference to receive the write-back.
+    if (mode != status::modified || reference_instance_id == instance_id_t::invalid || reference_instance_id == id)
+    {
+      return false;
+    }
+    const auto& ref = get_data_instance(reference_instance_id);
+    return ref.get_used() && ref.is_allocated() && !ref.reclaimable;
+  }
+
   void reclaim_update_state(const data_place& memory_node, instance_id_t instance_id, event_list& prereqs)
   {
     auto& current_instance = get_data_instance(instance_id);
@@ -684,9 +708,8 @@ public:
         break;
 
       case reserved::msir_state_id::modified: {
-        // Host becomes the only valid copy
-        // XXX @@@@TODO@@@ ! reclaims assumes that 0 == host we need a reference copy
-        auto& ref_instance = get_data_instance(instance_id_t(0));
+        // The reference becomes the only valid copy.
+        auto& ref_instance = get_data_instance(reference_instance_id);
         ref_instance.set_msir(reserved::msir_state_id::modified);
         current_instance.set_msir(reserved::msir_state_id::invalid);
 
@@ -1052,7 +1075,13 @@ public:
    */
   logical_data_untyped(backend_ctx_untyped ctx, ::std::shared_ptr<data_interface> backend, const data_place& memory_node)
       : pimpl(::std::make_shared<reserved::logical_data_untyped_impl>(mv(ctx), mv(backend), memory_node))
-  {}
+  {
+    // Publish only after construction, when the weak pointer can be locked.
+    auto& st = pimpl->ctx.get_state();
+    ::std::scoped_lock guard(st.logical_data_ids_mutex);
+    st.logical_data_ids.emplace(pimpl->get_unique_id(), pimpl);
+    pimpl->registered = true;
+  }
   ///@}
 
   ///@{ @name Symbol getter/setter
@@ -1954,7 +1983,7 @@ inline void reserved::logical_data_untyped_impl::erase() noexcept
     // This SHOULD be in the table because that piece of data was created
     // in this context and cannot already have been destroyed.
     auto erased = ctx_st.logical_data_ids.erase(get_unique_id());
-    EXPECT(erased == 1UL, "ERROR: prematurely destroyed data");
+    EXPECT(erased == static_cast<size_t>(registered), "ERROR: prematurely destroyed data");
 
     if (ctx_st.logical_data_stats_enabled)
     {
@@ -2256,25 +2285,35 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
   frozen_flag = false;
 }
 
+inline auto backend_ctx_untyped::impl::logical_data_snapshot() const -> ::std::vector<::std::shared_ptr<data_impl>>
+{
+  ::std::vector<::std::shared_ptr<data_impl>> result;
+  ::std::scoped_lock guard(logical_data_ids_mutex);
+  result.reserve(logical_data_ids.size());
+  for (const auto& entry : logical_data_ids)
+  {
+    if (auto data = entry.second.lock())
+    {
+      result.push_back(mv(data));
+    }
+  }
+  return result;
+}
+
 inline void backend_ctx_untyped::impl::erase_all_logical_data()
 {
-  /* Since we modify the map while iterating on it, we will copy it */
-  logical_data_ids_mutex.lock();
-  auto logical_data_ids_cpy = logical_data_ids;
-  logical_data_ids_mutex.unlock();
-
-  /* Erase all logical data created in this context */
-  for (auto p : logical_data_ids_cpy)
+  // Erase changes the registry and may drop other references.
+  for (const auto& data : logical_data_snapshot())
   {
-    auto& d = p.second;
-    d.erase();
+    data->erase();
   }
 }
 
 inline void backend_ctx_untyped::impl::print_logical_data_summary() const
 {
+  const auto live = logical_data_snapshot();
+  // Keep the statistics stable and drop the mutex before releasing the snapshot.
   ::std::scoped_lock guard(logical_data_ids_mutex);
-
   fprintf(stderr, "Context current logical data summary\n");
   fprintf(stderr, "====================================\n");
 
@@ -2283,12 +2322,12 @@ inline void backend_ctx_untyped::impl::print_logical_data_summary() const
   // Map to aggregate counts based on (symbol, footprint)
   ::std::map<::std::string, ::std::map<size_t, size_t>> data_summary;
 
-  for (const auto& [id, data_impl] : logical_data_ids)
+  for (const auto& data : live)
   {
-    size_t footprint = data_impl.dinterface->data_footprint();
+    size_t footprint = data->dinterface->data_footprint();
     total_footprint += footprint;
 
-    ::std::string symbol = data_impl.get_symbol();
+    ::std::string symbol = data->get_symbol();
     data_summary[symbol][footprint]++;
   }
 
@@ -2594,8 +2633,6 @@ using token = logical_data<void_interface>;
 inline void reclaim_memory(
   backend_ctx_untyped& ctx, const data_place& place, size_t requested_s, size_t& reclaimed_s, event_list& prereqs)
 {
-  const auto memory_node = to_index(place);
-
   auto& ctx_state = ctx.get_state();
 
   reclaimed_s = 0;
@@ -2627,33 +2664,42 @@ inline void reclaim_memory(
   // Go through all entries
   // Pass 0 : only locally invalid instances
   // Pass 1 : only shared instances
-  // Pass 2 : all instances
+  // Pass 2 : only modified instances (all eligible instances in naive mode)
   // We stop as soon as we have reclaimed enough memory
+
+  // A task may already hold other data locks. Never wait for a victim
+  // lock or hold the registry mutex while inspecting or freeing storage.
+  // Keep queued slots stable through sorting and eviction. Destroy the
+  // locks before releasing the owning handles.
+  const auto data = ctx_state.logical_data_snapshot();
+  ::std::vector<::std::unique_lock<::std::mutex>> locks(data.size());
   size_t eligible_data_size = 0;
   for (int pass = first_pass; (reclaimed_s < requested_s) && (eligible_data_size < requested_s) && (pass <= 2); pass++)
   {
-    // Get the table of all logical data ids used in this context (the parent of the task)
-    ::std::scoped_lock guard(ctx_state.logical_data_ids_mutex);
-    auto& logical_data_ids = ctx_state.logical_data_ids;
-    for (auto& e : logical_data_ids)
+    for (size_t k = 0; k < data.size(); ++k)
     {
-      auto& d = e.second;
-
-      // fprintf(stderr, "Trying to reclaim logical data (id %d)\n", e.first);
-
-      if (d.has_ref())
+      auto& d                   = *data[k];
+      auto& lock                = locks[k];
+      const bool already_queued = lock.owns_lock();
+      if (!already_queued)
       {
-        // Ignore logical data which are currently being used (e.g. those being acquired)
-        continue;
+        // Skip our own dependencies before trying a non-recursive mutex.
+        if (d.has_ref())
+        {
+          continue;
+        }
+        lock = ::std::unique_lock(d.get_mutex(), ::std::try_to_lock);
+        if (!lock)
+        {
+          continue;
+        }
+        if (d.has_ref() || d.frozen_flag || d.was_erased)
+        {
+          lock.unlock();
+          continue;
+        }
       }
-
-      // Do not try to reclaim memory from a frozen logical data (XXX we might restrict this for write-only or rw
-      // frozen data)
-      if (d.frozen_flag)
-      {
-        continue;
-      }
-
+      const auto queued = eligible_data.size();
       // We go through all data instances
 
       size_t ninstances = d.get_data_instance_count();
@@ -2661,74 +2707,38 @@ inline void reclaim_memory(
       {
         auto& inst = d.get_data_instance(i);
 
-        // Some data instances are not eligible for reclaiming (e.g. memory allocated by users)
-        if (!inst.reclaimable)
+        if (!d.can_reclaim(i, place))
         {
           continue;
         }
 
-        // Only reclaim allocated memory
-        if (!inst.is_allocated())
+        // The queue spans passes. Admit each slot in exactly one pass.
+        using status          = reserved::msir_state_id;
+        const auto mode       = inst.get_msir();
+        const int victim_pass = mode == status::invalid ? 0 : (mode == status::shared ? 1 : 2);
+        if (first_pass == 0 && pass != victim_pass)
         {
           continue;
         }
-
-        // Only reclaim on the requested data place
-        if (to_index(inst.get_dplace()) != memory_node)
+        if (pass != 0)
         {
+          eligible_data.emplace_back(&inst, &d, i, inst.max_prereq_id());
+          eligible_data_size += inst.allocated_size;
           continue;
         }
 
-        assert(inst.get_used());
-
-        bool eligible      = true;
-        auto current_state = inst.get_msir();
-
-        switch (pass)
+        const auto bytes = inst.allocated_size;
+        prereqs.merge(d.do_reclaim(place, i));
+        reclaimed_s += bytes;
+        if (reclaimed_s >= requested_s)
         {
-          case 0:
-            // Only process locally invalid instances
-            if (current_state != reserved::msir_state_id::invalid)
-            {
-              eligible = false;
-            }
-            break;
-          case 1:
-            // Only process instances which will not require a write back (ie. exclude
-            // reserved::msir_state_id::modified)
-            if (current_state == reserved::msir_state_id::modified)
-            {
-              eligible = false;
-            }
-            break;
-          default:
-            // no-op
-            break;
-        }
-
-        // If this data instance meets all criteria, do reclaim it
-        if (eligible)
-        {
-          if (pass == 2 || pass == 1)
-          {
-            // In this case, we do not try to reclaim it
-            // immediately, but we put it in a vector which will be
-            // sorted after in order to implement a LRU policy
-            eligible_data.emplace_back(&inst, &d, instance_id_t(i), inst.max_prereq_id());
-            eligible_data_size += inst.allocated_size;
-            continue;
-          }
-          // This does not consumes prereqs, but produces new ones
-          prereqs.merge(d.do_reclaim(place, i));
-
-          reclaimed_s += inst.allocated_size;
-          // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
-          if (reclaimed_s >= requested_s)
-          {
-            return;
-          }
+          return;
         }
       } // end loop over of data instances
+      if (!already_queued && eligible_data.size() == queued)
+      {
+        lock.unlock();
+      }
     } // end loop over logical data ids
   } // end loop pass
 
@@ -2743,8 +2753,14 @@ inline void reclaim_memory(
 
   for (auto& [inst, d, i, _] : eligible_data)
   {
+    // A previous eviction may have promoted this shared copy to modified.
+    if (!d->can_reclaim(i, place))
+    {
+      continue;
+    }
+    const auto bytes = inst->allocated_size;
     prereqs.merge(d->do_reclaim(place, i));
-    reclaimed_s += inst->allocated_size;
+    reclaimed_s += bytes;
     // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
 
     // Stop when we have reclaimed enough memory
