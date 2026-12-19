@@ -139,8 +139,8 @@ public:
   //! add_deps() may later introduce additional dependencies on the same logical
   //! data with a different access mode (e.g. read initially, then write via
   //! add_deps). The data must be imported (pushed/frozen) with the *combined*
-  //! mode (rw in that example), but once data is frozen with a given mode it
-  //! cannot be upgraded.
+  //! mode (rw in that example). In particular, importing a write argument
+  //! first could discard the value needed by a read argument of the same task.
   //!
   //! deferred_task_builder therefore collects all dependencies first, combines
   //! access modes per logical data, validates and auto-pushes with the correct
@@ -385,8 +385,8 @@ public:
         return nullptr;
       }
 
-      ctx_node_base(ctx_node_base&&) noexcept            = default;
-      ctx_node_base& operator=(ctx_node_base&&) noexcept = default;
+      ctx_node_base(ctx_node_base&&)            = delete;
+      ctx_node_base& operator=(ctx_node_base&&) = delete;
 
       // To avoid prematurely destroying data created in a nested context, we
       // need to hold a reference to them. Since we do not store types the
@@ -409,10 +409,20 @@ public:
         retained_data.push_back(mv(data_impl));
       }
 
-      // Ensure we know this data has been imported in the local context
+      // Siblings can import or promote different data through this same node.
+      // Their per-datum locks are independent and the context tree is locked
+      // shared. Serialize just the appends here. Pop takes the tree lock
+      // exclusively before consuming either collection.
+      void __merge_prereqs(event_list&& __events)
+      {
+        ::std::lock_guard<::std::mutex> __guard(__import_mutex_);
+        ctx_prereqs.merge(mv(__events));
+      }
+
       void track_pushed_data(::std::shared_ptr<stackable_logical_data_impl_state_base> data_impl)
       {
         _CCCL_ASSERT(data_impl, "invalid value");
+        ::std::lock_guard<::std::mutex> __guard(__import_mutex_);
         pushed_data.push_back(mv(data_impl));
       }
 
@@ -434,6 +444,9 @@ public:
       // Collection of events to start the context (based on the freeze
       // operations to get data imported into the context)
       event_list ctx_prereqs;
+
+    private:
+      ::std::mutex __import_mutex_;
 
     protected:
       // If we want to keep the state of some logical data implementations until this node is popped

@@ -84,10 +84,24 @@ private:
     {
       auto result = ld.template get_frozen<T>(freeze_fake_task, mv(place_), m);
 
+      __record_get(result.second);
+      return mv(result);
+    }
+
+    event_list __promote_read()
+    {
+      auto __extra = ld.__promote_frozen_read(freeze_fake_task);
+      m            = access_mode::rw;
+      __record_get(__extra);
+      return __extra;
+    }
+
+    void __record_get(const event_list& __events)
+    {
       auto& dot = bctx.get_dot();
       if (dot->is_tracing_prereqs())
       {
-        for (auto& e : result.second)
+        for (auto& e : __events)
         {
           int freeze_fake_task_id = freeze_fake_task.get_unique_id();
           dot->add_edge(e->unique_prereq_id, freeze_fake_task_id, reserved::edge_type::prereqs);
@@ -97,9 +111,7 @@ private:
       /* Use the ID of the fake task to identify "get" events. This makes
        * it possible to automatically synchronize with these events when calling
        * fence. */
-      bctx.get_state().add_pending_freeze(freeze_fake_task, result.second);
-
-      return mv(result);
+      bctx.get_state().add_pending_freeze(freeze_fake_task, __events);
     }
 
     template <typename T>
@@ -249,6 +261,14 @@ public:
   }
 
 private:
+  template <typename>
+  friend class stackable_logical_data;
+
+  event_list __promote_read()
+  {
+    return pimpl->__promote_read();
+  }
+
   ::std::shared_ptr<impl> pimpl = nullptr;
 };
 
