@@ -1,0 +1,493 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Check runtime readiness, target selection and cache fingerprinting on CPU."""
+
+from __future__ import annotations
+
+import re
+import shutil
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import cuda.coop.cutlass as coop
+from cuda.coop.cutlass import _environment
+from cuda.coop.cutlass._compiler import _nvrtc
+from cuda.coop.cutlass._headers import CoopIncludePaths, HeaderResolutionError
+from cuda.coop.cutlass._headers._identity import (
+    IncludeDirsIdentity,
+    IncludeRootIdentity,
+)
+from cuda.coop.cutlass._headers._toolkit import ToolkitCompilerLibraries
+
+pytestmark = [pytest.mark.unit, pytest.mark.backend_cutlass]
+
+_ALL_NVRTC_ARCHS = (75, 80, 86, 87, 88, 89, 90, 100, 103, 107, 110, 120, 121)
+
+
+class _FakeDriver:
+    """Simulate CUDA Driver API queries without touching a GPU or libcuda."""
+
+    class CUresult:
+        CUDA_SUCCESS = 0
+        CUDA_ERROR_NO_DEVICE = 100
+
+    class CUdevice_attribute:
+        CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR = 75
+        CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR = 76
+
+    def __init__(
+        self,
+        devices: tuple[tuple[int, int], ...] = ((12, 0),),
+        *,
+        active_device: int | None = None,
+        init_error: int = 0,
+    ) -> None:
+        self.devices = devices
+        self.active_device = active_device
+        self.init_error = init_error
+        self.init_calls = 0
+        self.ctx_created = False
+        self.attribute_calls = 0
+
+    def cuInit(self, flags: int) -> tuple[int]:
+        del flags
+        self.init_calls += 1
+        return (self.init_error,)
+
+    def cuGetErrorName(self, code: int) -> tuple[int, bytes]:
+        names = {100: b"CUDA_ERROR_NO_DEVICE"}
+        return (0, names.get(code, f"ERR_{code}".encode("ascii")))
+
+    def cuDeviceGetCount(self) -> tuple[int, int]:
+        return (0, len(self.devices))
+
+    def cuCtxGetCurrent(self) -> tuple[int, int]:
+        return (0, 0 if self.active_device is None else 0x1234)
+
+    def cuCtxGetDevice(self) -> tuple[int, int]:
+        assert self.active_device is not None
+        return (0, self.active_device)
+
+    def cuDeviceGet(self, ordinal: int) -> tuple[int, int]:
+        return (0, ordinal)
+
+    def cuDeviceGetAttribute(self, attr: int, dev: int) -> tuple[int, int]:
+        self.attribute_calls += 1
+        major, minor = self.devices[dev]
+        attrs = self.CUdevice_attribute
+        if attr == attrs.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR:
+            return (0, major)
+        return (0, minor)
+
+
+@pytest.fixture
+def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """Stub driver, headers and compiler libraries for isolated host checks."""
+
+    _environment._clear_environment_caches()
+    monkeypatch.delenv("CUTE_DSL_ARCH", raising=False)
+    monkeypatch.delenv("CUDA_COOP_CUTLASS_CCCL_ROOT", raising=False)
+    monkeypatch.setattr(_environment, "_CAPTURED_DSL_ARCH_BY_ID", {})
+
+    cccl_dir = tmp_path / "cccl"
+    cuda_dir = tmp_path / "cuda" / "include"
+    cccl_dir.mkdir()
+    cuda_dir.mkdir(parents=True)
+    (cuda_dir / "cuda_runtime.h").write_text("// stub\n", encoding="utf-8")
+
+    driver = _FakeDriver()
+    dsl = SimpleNamespace(
+        envar=SimpleNamespace(_arch=None),
+        compile_options=SimpleNamespace(options={}),
+        _arch_checked=False,
+    )
+    dsl_cls = type("StubCuTeDSL", (), {})
+    runtime = SimpleNamespace(
+        dsl_type=dsl_cls,
+        compiler=SimpleNamespace(GPUArch=object()),
+    )
+
+    state = SimpleNamespace(
+        driver=driver,
+        dsl=dsl,
+        runtime=runtime,
+        dsl_version="4.9.0",
+        dsl_cuda_version=(13, 4),
+        nvrtc_version=(13, 4),
+        supported_archs=_ALL_NVRTC_ARCHS,
+        toolchain_calls=0,
+        cccl_digest="a" * 64,
+        paths=CoopIncludePaths(
+            cccl=(cccl_dir,),
+            cuda=(cuda_dir,),
+            origin="stub wheel header bundle",
+        ),
+        libraries=ToolkitCompilerLibraries(
+            toolkit_root=str(tmp_path / "cuda"),
+            nvrtc_path=str(tmp_path / "cuda" / "lib" / "libnvrtc.so.13"),
+            nvrtc_builtins_path=str(
+                tmp_path / "cuda" / "lib" / "libnvrtc-builtins.so.13.4"
+            ),
+            nvjitlink_path=str(
+                tmp_path / "cuda" / "lib" / "libnvJitLink.so.13"
+            ),
+            toolkit_version=(13, 4),
+            nvrtc_version=(13, 4),
+            nvjitlink_version=(13, 5),
+        ),
+    )
+
+    monkeypatch.setattr(_environment, "_load_cuda_driver", lambda: state.driver)
+    monkeypatch.setattr(
+        _environment._runtime,
+        "validate_cutlass_runtime",
+        lambda: state.runtime,
+    )
+    monkeypatch.setattr(
+        _environment,
+        "_existing_cute_dsl",
+        lambda dsl_type: state.dsl,
+    )
+    monkeypatch.setattr(
+        _environment,
+        "_query_dsl_versions",
+        lambda: (state.dsl_version, state.dsl_cuda_version),
+    )
+
+    def resolve_toolchain(dsl_cuda_version):
+        state.toolchain_calls += 1
+        if state.nvrtc_version[0] != 13 or state.nvrtc_version[1] < 1:
+            raise RuntimeError(
+                "cuda.coop.cutlass requires CUDA 13.1 or newer NVRTC, found "
+                f"{state.nvrtc_version[0]}.{state.nvrtc_version[1]}"
+            )
+        if (
+            dsl_cuda_version[0] != state.nvrtc_version[0]
+            or dsl_cuda_version[1] < state.nvrtc_version[1]
+        ):
+            raise RuntimeError(
+                f"NVRTC {state.nvrtc_version[0]}.{state.nvrtc_version[1]} is "
+                "newer than the CuTe DSL device linker "
+                f"{dsl_cuda_version[0]}.{dsl_cuda_version[1]}"
+            )
+        return (
+            state.paths,
+            state.libraries,
+            state.nvrtc_version,
+            state.supported_archs,
+        )
+
+    monkeypatch.setattr(
+        _environment, "_resolve_toolchain_libraries", resolve_toolchain
+    )
+    monkeypatch.setattr(
+        _nvrtc,
+        "include_dirs_identity",
+        lambda dirs: IncludeDirsIdentity(
+            roots=(
+                IncludeRootIdentity(
+                    path=dirs[0],
+                    method="recursive-content",
+                    digest=state.cccl_digest,
+                    duration_ns=1,
+                ),
+                IncludeRootIdentity(
+                    path=dirs[1],
+                    method="recursive-content",
+                    digest="b" * 64,
+                    duration_ns=1,
+                ),
+            ),
+            digest="c" * 64,
+            recursive_walks=2,
+            duration_ns=2,
+        ),
+    )
+    yield state
+    _environment._clear_environment_caches()
+
+
+@pytest.mark.parametrize("bad_device", [True, False, "0", "cuda:0", 1.5, ()])
+@pytest.mark.parametrize(
+    "helper",
+    [coop.is_available, coop.availability_reason, coop.resolve_target_arch],
+)
+def test_helpers_reject_non_integer_device(bad_device, helper):
+    with pytest.raises(TypeError, match="device must be an int or None"):
+        helper(bad_device)
+
+
+@pytest.mark.parametrize("bad_device", [-1, -4])
+@pytest.mark.parametrize(
+    "helper",
+    [coop.is_available, coop.availability_reason, coop.resolve_target_arch],
+)
+def test_helpers_reject_negative_device(bad_device, helper):
+    with pytest.raises(ValueError, match="device must be non-negative"):
+        helper(bad_device)
+
+
+def test_probe_is_memoized_per_device_and_follows_active_context(env_stub):
+    env_stub.driver = _FakeDriver(devices=((12, 0), (7, 5)))
+
+    assert coop.is_available() is True
+    assert coop.availability_reason() is None
+    assert coop.resolve_target_arch() == "sm_120a"
+    first_attr_calls = env_stub.driver.attribute_calls
+    first_toolchain_calls = env_stub.toolchain_calls
+
+    assert coop.is_available() is True
+    assert coop.is_available(0) is True
+    assert env_stub.driver.attribute_calls == first_attr_calls
+    assert env_stub.toolchain_calls == first_toolchain_calls
+    assert env_stub.driver.ctx_created is False
+
+    # Switching the active CUDA context makes device=None inspect device 1.
+    env_stub.driver.active_device = 1
+    assert coop.is_available() is False
+    reason = coop.availability_reason()
+    assert reason is not None
+    assert "SM 7.5" in reason
+    assert "8.0" in reason
+    # Pre-SM80 rejection skips loading the NVRTC/nvJitLink toolchain again.
+    assert env_stub.toolchain_calls == first_toolchain_calls
+
+    with pytest.raises(RuntimeError, match="SM 7.5"):
+        coop.resolve_target_arch(1)
+    assert coop.is_available(2) is False
+    assert "out of range" in (coop.availability_reason(2) or "")
+
+
+def test_no_gpu_skips_toolchain_load_and_memoizes_driver_failure(env_stub):
+    env_stub.driver = _FakeDriver(
+        devices=(),
+        init_error=_FakeDriver.CUresult.CUDA_ERROR_NO_DEVICE,
+    )
+    assert coop.is_available() is False
+    assert coop.is_available() is False
+    assert env_stub.driver.init_calls == 1
+    assert env_stub.toolchain_calls == 0
+    assert "CUDA_ERROR_NO_DEVICE" in (coop.availability_reason() or "")
+
+    _environment._reset_caches_after_fork()
+    assert coop.is_available() is False
+    assert env_stub.driver.init_calls == 2
+
+
+@pytest.mark.parametrize(
+    ("capability", "supported", "expected"),
+    [
+        ((8, 0), _ALL_NVRTC_ARCHS, "sm_80"),
+        ((8, 6), _ALL_NVRTC_ARCHS, "sm_86"),
+        ((8, 9), (80, 86, 87), "sm_87"),
+        ((8, 9), _ALL_NVRTC_ARCHS, "sm_89"),
+        ((9, 0), _ALL_NVRTC_ARCHS, "sm_90a"),
+        ((10, 0), _ALL_NVRTC_ARCHS, "sm_100a"),
+        ((10, 3), _ALL_NVRTC_ARCHS, "sm_103a"),
+        ((10, 7), _ALL_NVRTC_ARCHS, "sm_107a"),
+        ((10, 7), (80, 90, 100, 103, 120), "sm_103f"),
+        ((10, 7), (80, 90, 100, 120), "sm_100f"),
+        ((12, 0), _ALL_NVRTC_ARCHS, "sm_120a"),
+        ((12, 1), (80, 90, 100, 120), "sm_120f"),
+        ((12, 1), _ALL_NVRTC_ARCHS, "sm_121a"),
+    ],
+)
+def test_resolve_target_arch_normalizes_native_and_family_fallbacks(
+    env_stub, capability, supported, expected
+):
+    _environment._clear_environment_caches()
+    env_stub.driver = _FakeDriver(devices=(capability,))
+    env_stub.supported_archs = supported
+    assert coop.resolve_target_arch() == expected
+    assert coop.is_available() is True
+    assert coop.availability_reason() is None
+
+
+@pytest.mark.parametrize(
+    ("capability", "native_arch", "fallback_arch"),
+    [
+        ((8, 8), "sm_88", "sm_87"),
+        ((10, 9), "sm_109a", "sm_107f"),
+    ],
+)
+def test_unknown_future_minor_requires_pre_import_cute_dsl_arch_for_jit(
+    env_stub, monkeypatch, capability, native_arch, fallback_arch
+):
+    env_stub.driver = _FakeDriver(devices=(capability,))
+    env_stub.supported_archs = _ALL_NVRTC_ARCHS
+
+    # resolve_target_arch still reports the highest compatible family target.
+    assert coop.resolve_target_arch() == fallback_arch
+    assert coop.is_available() is False
+    reason = coop.availability_reason() or ""
+    assert native_arch in reason
+    assert f"CUTE_DSL_ARCH={fallback_arch}" in reason
+
+    # Once CuTeDSL has captured CUTE_DSL_ARCH at startup, JIT is ready.
+    monkeypatch.setenv("CUTE_DSL_ARCH", fallback_arch)
+    env_stub.dsl.envar._arch = fallback_arch
+    _environment._clear_environment_caches()
+    assert coop.resolve_target_arch() == fallback_arch
+    assert coop.is_available() is True
+    assert coop.availability_reason() is None
+
+
+def test_explicit_cute_dsl_arch_validates_compatibility(env_stub, monkeypatch):
+    env_stub.driver = _FakeDriver(devices=((10, 7),))
+    env_stub.supported_archs = (80, 90, 100, 103, 120)
+
+    monkeypatch.setenv("CUTE_DSL_ARCH", "sm_100f")
+    env_stub.dsl.envar._arch = "sm_100f"
+    assert coop.resolve_target_arch() == "sm_100f"
+    assert coop.is_available() is True
+
+    monkeypatch.setenv("CUTE_DSL_ARCH", "sm_80")
+    env_stub.dsl.envar._arch = "sm_80"
+    _environment._clear_environment_caches()
+    assert coop.is_available() is False
+    assert "cannot execute on CUDA device 0 (SM 10.7)" in (
+        coop.availability_reason() or ""
+    )
+    with pytest.raises(RuntimeError, match="cannot execute on CUDA device 0"):
+        coop.resolve_target_arch()
+
+    monkeypatch.setenv("CUTE_DSL_ARCH", "100f")
+    env_stub.dsl.envar._arch = "100f"
+    _environment._clear_environment_caches()
+    assert coop.is_available() is False
+    assert "not recognized by CuTe DSL" in (coop.availability_reason() or "")
+
+
+def test_toolchain_version_and_linker_mismatch_diagnostics(
+    env_stub, monkeypatch
+):
+    env_stub.nvrtc_version = (13, 5)
+    env_stub.dsl_cuda_version = (13, 4)
+    assert coop.is_available() is False
+    assert "NVRTC 13.5 is newer than the CuTe DSL device linker 13.4" in (
+        coop.availability_reason() or ""
+    )
+
+    _environment._clear_environment_caches()
+    monkeypatch.setattr(
+        _environment,
+        "_query_dsl_versions",
+        lambda: (_ for _ in ()).throw(
+            RuntimeError(
+                "CuTe DSL loaded its CUDA 12.9 runtime; "
+                "cuda.coop.cutlass requires CUDA 13"
+            )
+        ),
+    )
+    assert coop.is_available() is False
+    assert "CUDA 12.9" in (coop.availability_reason() or "")
+
+
+def test_query_dsl_versions_rejects_old_dsl_and_cu12_runtime(monkeypatch):
+    monkeypatch.setattr(
+        _environment.importlib.metadata,
+        "version",
+        lambda name: "4.8.0",
+    )
+    with pytest.raises(
+        RuntimeError, match="nvidia-cutlass-dsl>=4.9.0.dev1,<5, found 4.8.0"
+    ):
+        _environment._query_dsl_versions()
+
+    monkeypatch.setattr(
+        _environment.importlib.metadata,
+        "version",
+        lambda name: "4.9.0",
+    )
+    fake_cutlass = SimpleNamespace(
+        CUDA_VERSION=SimpleNamespace(major=12, minor=9)
+    )
+    real_import = _environment.importlib.import_module
+    monkeypatch.setattr(
+        _environment.importlib,
+        "import_module",
+        lambda name: fake_cutlass if name == "cutlass" else real_import(name),
+    )
+    with pytest.raises(RuntimeError, match="CUDA 12.9 runtime"):
+        _environment._query_dsl_versions()
+
+
+def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
+    env_stub, monkeypatch, tmp_path
+):
+    # Fingerprint works even when no GPU is present.
+    env_stub.driver = _FakeDriver(
+        devices=(),
+        init_error=_FakeDriver.CUresult.CUDA_ERROR_NO_DEVICE,
+    )
+    monkeypatch.setattr(
+        _environment.importlib.metadata,
+        "version",
+        lambda name: "0.2.0" if name == "cuda-coop-cutlass" else "4.9.0",
+    )
+    base = coop.cache_fingerprint()
+    assert re.fullmatch(r"[0-9a-f]{64}", base)
+    assert coop.cache_fingerprint() == base
+
+    # Relocating include directories with identical contents preserves digest.
+    relocated_cccl = tmp_path / "other_mount" / "cccl"
+    relocated_cuda = tmp_path / "other_mount" / "cuda" / "include"
+    relocated_cccl.mkdir(parents=True)
+    relocated_cuda.mkdir(parents=True)
+    shutil.copy2(
+        env_stub.paths.cuda[0] / "cuda_runtime.h",
+        relocated_cuda / "cuda_runtime.h",
+    )
+    env_stub.paths = CoopIncludePaths(
+        cccl=(relocated_cccl,),
+        cuda=(relocated_cuda,),
+        origin="relocated wheel header bundle",
+    )
+    coop.cache_fingerprint.cache_clear()
+    assert coop.cache_fingerprint() == base
+
+    # Changing any covered version or content digest produces a new SHA-256.
+    seen = {base}
+    mutations = [
+        lambda: monkeypatch.setattr(
+            _environment.importlib.metadata,
+            "version",
+            lambda name: "0.2.1" if name == "cuda-coop-cutlass" else "4.9.0",
+        ),
+        lambda: setattr(env_stub, "cccl_digest", "d" * 64),
+        lambda: setattr(env_stub, "dsl_version", "4.9.1"),
+        lambda: setattr(env_stub, "dsl_cuda_version", (13, 5)),
+        lambda: setattr(env_stub, "nvrtc_version", (13, 3)),
+        lambda: setattr(
+            env_stub,
+            "libraries",
+            replace(env_stub.libraries, nvjitlink_version=(13, 4)),
+        ),
+        lambda: monkeypatch.setattr(
+            _environment, "_package_python_digest", lambda: "e" * 64
+        ),
+    ]
+    for mutate in mutations:
+        mutate()
+        coop.cache_fingerprint.cache_clear()
+        updated = coop.cache_fingerprint()
+        assert re.fullmatch(r"[0-9a-f]{64}", updated)
+        assert updated not in seen
+        seen.add(updated)
+
+
+def test_invalid_cccl_root_reports_unavailable_and_fails_fingerprint(
+    monkeypatch, tmp_path
+):
+    bad_root = tmp_path / "not-a-cccl-bundle"
+    bad_root.mkdir()
+    monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(bad_root))
+    _environment._clear_environment_caches()
+
+    with pytest.raises(HeaderResolutionError):
+        coop.cache_fingerprint()

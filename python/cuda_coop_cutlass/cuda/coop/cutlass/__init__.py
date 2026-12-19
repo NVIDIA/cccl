@@ -65,6 +65,13 @@ The package includes ``.pyi`` stubs for type checkers.
 
 from ._compiler._runtime import validate_cutlass_runtime
 from ._device_operator import DeviceOperator, compile_operator
+from ._environment import (
+    _initialize_startup_dsl_capture,
+    availability_reason,
+    cache_fingerprint,
+    is_available,
+    resolve_target_arch,
+)
 from ._group_exchange import exchange
 from ._group_histogram import histogram, histogram_composite, histogram_init
 from ._group_load_store import load, store
@@ -112,7 +119,11 @@ from ._thread_group import (
 
 __all__ = [
     "DeviceOperator",
+    "availability_reason",
+    "cache_fingerprint",
     "compile_operator",
+    "is_available",
+    "resolve_target_arch",
     "reduce_batched",
     "run_length_decode",
     "run_length_decode_into",
@@ -162,5 +173,5 @@ def __dir__():
     return sorted(__all__)
 
 
-validate_cutlass_runtime()
-del validate_cutlass_runtime
+_initialize_startup_dsl_capture(validate_cutlass_runtime())
+del _initialize_startup_dsl_capture, validate_cutlass_runtime
