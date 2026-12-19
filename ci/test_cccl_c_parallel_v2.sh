@@ -27,6 +27,13 @@ if test -n "${CXX_STANDARD:+x}"; then
     CMAKE_OPTIONS+=("-DCMAKE_CXX_STANDARD=${CXX_STANDARD}" "-DCMAKE_CUDA_STANDARD=${CXX_STANDARD}")
 fi
 
+# libnvcc links the conda-forge LLVM libraries on the platform of its pixi.toml.
+# On other platforms it builds LLVM from source.
+if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+  libnvcc_llvm_root=$(util/install_libnvcc_llvm.sh)
+  CMAKE_OPTIONS+=("-DLIBNVCC_LLVM_ROOT=${libnvcc_llvm_root}")
+fi
+
 configure_and_build_preset "CCCL C Parallel Library v2 (HostJIT)" "$PRESET" "${CMAKE_OPTIONS[@]}"
 
 test_preset "CCCL C Parallel Library v2 (HostJIT)" "$PRESET"

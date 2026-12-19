@@ -26,101 +26,127 @@ if (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")
   )
 endif()
 
-if (DEFINED HOSTJIT_LLVM_VERSION AND NOT DEFINED LIBNVCC_LLVM_VERSION)
-  set(_libnvcc_llvm_version_default "${HOSTJIT_LLVM_VERSION}")
-else()
-  set(_libnvcc_llvm_version_default "llvmorg-22.1.1")
-endif()
 set(
-  LIBNVCC_LLVM_VERSION
-  "${_libnvcc_llvm_version_default}"
-  CACHE STRING
-  "LLVM release tag to fetch"
+  LIBNVCC_LLVM_ROOT
+  ""
+  CACHE PATH
+  "Environment of pixi.toml in this directory. If empty, LLVM is built from source."
 )
 
-# The release tarball, not a git clone: CMake's shallow clone fetches every branch and tag.
-string(REPLACE "llvmorg-" "" _libnvcc_llvm_release "${LIBNVCC_LLVM_VERSION}")
+if (LIBNVCC_LLVM_ROOT)
+  # Clang's static libraries in this tree name the shared libLLVM as their
+  # dependency. Link every archive by file instead: the linker takes the
+  # objects that libnvcc needs.
+  file(
+    GLOB _libnvcc_llvm_libs
+    "${LIBNVCC_LLVM_ROOT}/lib/libLLVM*.a"
+    "${LIBNVCC_LLVM_ROOT}/lib/libclang*.a"
+    "${LIBNVCC_LLVM_ROOT}/lib/liblld*.a"
+  )
+  set(
+    _libnvcc_llvm_libs
+    "$<LINK_GROUP:RESCAN,${_libnvcc_llvm_libs}>"
+    # conda-forge builds LLVM with zlib and zstd.
+    "${LIBNVCC_LLVM_ROOT}/lib/libz.a"
+    "${LIBNVCC_LLVM_ROOT}/lib/libzstd.a"
+  )
+  set(_libnvcc_llvm_include_dirs "${LIBNVCC_LLVM_ROOT}/include")
 
-# List options must be set before CPMAddPackage
-set(LLVM_ENABLE_PROJECTS "clang;lld" CACHE STRING "" FORCE)
-set(LLVM_TARGETS_TO_BUILD "X86;NVPTX" CACHE STRING "" FORCE)
+  # The linker must be as new as the assembler that made these archives. The
+  # GNU ld 2.40 of the wheel image changes their `push` of a GOT entry into a
+  # call. Link with the GNU ld of the same environment. Not with its LLD, which
+  # does not run the `.ctors` constructors of libnvfatbin_static.a.
+  set(_libnvcc_llvm_link_options "-B${LIBNVCC_LLVM_ROOT}/bin")
 
-CPMAddPackage(
-  NAME llvm_project
-  URL
-    https://github.com/llvm/llvm-project/releases/download/${LIBNVCC_LLVM_VERSION}/llvm-project-${_libnvcc_llvm_release}.src.tar.xz
-  SOURCE_SUBDIR llvm
-  EXCLUDE_FROM_ALL YES
-  OPTIONS
-    "LLVM_BUILD_LLVM_C_DYLIB OFF"
-    "LLVM_BUILD_TOOLS OFF"
-    "LLVM_BUILD_UTILS OFF"
-    "LLVM_BUILD_RUNTIME OFF"
-    "LLVM_BUILD_RUNTIMES OFF"
-    "LLVM_INCLUDE_BENCHMARKS OFF"
-    "LLVM_INCLUDE_DOCS OFF"
-    "LLVM_INCLUDE_EXAMPLES OFF"
-    "LLVM_INCLUDE_RUNTIMES OFF"
-    "LLVM_INCLUDE_TESTS OFF"
-    "LLVM_INCLUDE_TOOLS ON"
-    "LLVM_INCLUDE_UTILS OFF"
-    "LLVM_ENABLE_DIA_SDK OFF"
-    "LLVM_ENABLE_ZLIB OFF"
-    "LLVM_ENABLE_ZSTD OFF"
-    "LLVM_ENABLE_TERMINFO OFF"
-    "LLVM_ENABLE_BINDINGS OFF"
-    "CLANG_BUILD_TOOLS OFF"
-    "CLANG_ENABLE_ARCMT OFF"
-    "CLANG_ENABLE_STATIC_ANALYZER OFF"
-)
+  # conda-forge's LLD initializes every LLVM target, and that links every
+  # backend into libnvcc. libnvcc uses X86 and NVPTX only: give the
+  # initializers of the other targets an empty body.
+  file(
+    STRINGS "${LIBNVCC_LLVM_ROOT}/include/llvm/Config/Targets.def"
+    _libnvcc_unused_targets
+    REGEX "^LLVM_TARGET"
+  )
+  list(TRANSFORM _libnvcc_unused_targets REPLACE "LLVM_TARGET\\((.*)\\)" "\\1")
+  list(REMOVE_ITEM _libnvcc_unused_targets X86 NVPTX)
+  set(
+    _libnvcc_unused_targets_cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/unused_targets.cpp"
+  )
+  file(WRITE "${_libnvcc_unused_targets_cpp}" "")
+  set(
+    _libnvcc_initializers
+    TargetInfo
+    Target
+    TargetMC
+    AsmPrinter
+    AsmParser
+  )
+  foreach (_target IN LISTS _libnvcc_unused_targets)
+    foreach (_part IN LISTS _libnvcc_initializers)
+      file(
+        APPEND "${_libnvcc_unused_targets_cpp}"
+        "extern \"C\" __attribute__((visibility(\"hidden\"))) void LLVMInitialize${_target}${_part}() {}\n"
+      )
+    endforeach()
+  endforeach()
+  file(GLOB _libnvcc_clang_resource_dir "${LIBNVCC_LLVM_ROOT}/lib/clang/*")
+  set(_libnvcc_clang_headers_dir "${_libnvcc_clang_resource_dir}/include")
+else()
+  if (DEFINED HOSTJIT_LLVM_VERSION AND NOT DEFINED LIBNVCC_LLVM_VERSION)
+    set(_libnvcc_llvm_version_default "${HOSTJIT_LLVM_VERSION}")
+  else()
+    set(_libnvcc_llvm_version_default "llvmorg-22.1.1")
+  endif()
+  set(
+    LIBNVCC_LLVM_VERSION
+    "${_libnvcc_llvm_version_default}"
+    CACHE STRING
+    "LLVM release tag to fetch"
+  )
 
-# Ensure the clang resource directory exists
-file(
-  MAKE_DIRECTORY "${llvm_project_BINARY_DIR}/lib/clang/${LLVM_VERSION_MAJOR}"
-)
+  # The release tarball, not a git clone: CMake's shallow clone fetches every branch and tag.
+  string(REPLACE "llvmorg-" "" _libnvcc_llvm_release "${LIBNVCC_LLVM_VERSION}")
 
-add_library(libnvcc SHARED compiler.cpp)
+  # List options must be set before CPMAddPackage
+  set(LLVM_ENABLE_PROJECTS "clang;lld" CACHE STRING "" FORCE)
+  set(LLVM_TARGETS_TO_BUILD "X86;NVPTX" CACHE STRING "" FORCE)
 
-target_include_directories(
-  libnvcc
-  PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-  PRIVATE
-    ${llvm_project_SOURCE_DIR}/llvm/include
-    ${llvm_project_BINARY_DIR}/include
-    ${llvm_project_SOURCE_DIR}/clang/include
-    ${llvm_project_BINARY_DIR}/tools/clang/include
-    ${llvm_project_SOURCE_DIR}/lld/include
-    ${llvm_project_BINARY_DIR}/tools/lld/include
-)
+  CPMAddPackage(
+    NAME llvm_project
+    URL
+      https://github.com/llvm/llvm-project/releases/download/${LIBNVCC_LLVM_VERSION}/llvm-project-${_libnvcc_llvm_release}.src.tar.xz
+    SOURCE_SUBDIR llvm
+    EXCLUDE_FROM_ALL YES
+    OPTIONS
+      "LLVM_BUILD_LLVM_C_DYLIB OFF"
+      "LLVM_BUILD_TOOLS OFF"
+      "LLVM_BUILD_UTILS OFF"
+      "LLVM_BUILD_RUNTIME OFF"
+      "LLVM_BUILD_RUNTIMES OFF"
+      "LLVM_INCLUDE_BENCHMARKS OFF"
+      "LLVM_INCLUDE_DOCS OFF"
+      "LLVM_INCLUDE_EXAMPLES OFF"
+      "LLVM_INCLUDE_RUNTIMES OFF"
+      "LLVM_INCLUDE_TESTS OFF"
+      "LLVM_INCLUDE_TOOLS ON"
+      "LLVM_INCLUDE_UTILS OFF"
+      "LLVM_ENABLE_DIA_SDK OFF"
+      "LLVM_ENABLE_ZLIB OFF"
+      "LLVM_ENABLE_ZSTD OFF"
+      "LLVM_ENABLE_TERMINFO OFF"
+      "LLVM_ENABLE_BINDINGS OFF"
+      "CLANG_BUILD_TOOLS OFF"
+      "CLANG_ENABLE_ARCMT OFF"
+      "CLANG_ENABLE_STATIC_ANALYZER OFF"
+  )
 
-target_compile_definitions(
-  libnvcc
-  PRIVATE
-    CLANG_RESOURCE_DIR="${llvm_project_BINARY_DIR}/lib/clang/${LLVM_VERSION_MAJOR}"
-    CLANG_HEADERS_DIR="${llvm_project_SOURCE_DIR}/clang/lib/Headers"
-    HOSTJIT_INCLUDE_DIR="${_hostjit_include_dir}"
-)
+  # Ensure the clang resource directory exists
+  file(
+    MAKE_DIRECTORY "${llvm_project_BINARY_DIR}/lib/clang/${LLVM_VERSION_MAJOR}"
+  )
 
-# A toolkit is required because we need to call into nvfatbin/nvjitlink.
-# FIXME: Statically link against those libraries individually rather than
-# requiring a toolkit.
-if (NOT CUDAToolkit_FOUND)
-  message(FATAL_ERROR "libnvcc requires a CUDA toolkit")
-endif()
-
-target_include_directories(libnvcc PRIVATE ${CUDAToolkit_INCLUDE_DIRS})
-cmake_path(GET CUDAToolkit_BIN_DIR PARENT_PATH CUDA_TOOLKIT_ROOT_FROM_CMAKE)
-target_compile_definitions(
-  libnvcc
-  PRIVATE
-    CUDA_TOOLKIT_PATH="${CUDA_TOOLKIT_ROOT_FROM_CMAKE}"
-    CUDA_SDK_VERSION="${CUDAToolkit_VERSION_MAJOR}.0"
-)
-
-# Link against LLVM/Clang/LLD
-target_link_libraries(
-  libnvcc
-  PRIVATE
+  set(
+    _libnvcc_llvm_libs
     # LLVM
     LLVMCore
     LLVMSupport
@@ -153,7 +179,58 @@ target_link_libraries(
     # LLD
     $<IF:$<PLATFORM_ID:Windows>,lldCOFF,lldELF>
     lldCommon
+  )
+  set(
+    _libnvcc_llvm_include_dirs
+    ${llvm_project_SOURCE_DIR}/llvm/include
+    ${llvm_project_BINARY_DIR}/include
+    ${llvm_project_SOURCE_DIR}/clang/include
+    ${llvm_project_BINARY_DIR}/tools/clang/include
+    ${llvm_project_SOURCE_DIR}/lld/include
+    ${llvm_project_BINARY_DIR}/tools/lld/include
+  )
+  set(
+    _libnvcc_clang_resource_dir
+    "${llvm_project_BINARY_DIR}/lib/clang/${LLVM_VERSION_MAJOR}"
+  )
+  set(_libnvcc_clang_headers_dir "${llvm_project_SOURCE_DIR}/clang/lib/Headers")
+endif()
+
+add_library(libnvcc SHARED compiler.cpp ${_libnvcc_unused_targets_cpp})
+
+target_include_directories(
+  libnvcc
+  PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+  PRIVATE ${_libnvcc_llvm_include_dirs}
 )
+
+target_compile_definitions(
+  libnvcc
+  PRIVATE
+    CLANG_RESOURCE_DIR="${_libnvcc_clang_resource_dir}"
+    CLANG_HEADERS_DIR="${_libnvcc_clang_headers_dir}"
+    HOSTJIT_INCLUDE_DIR="${_hostjit_include_dir}"
+)
+
+# A toolkit is required because we need to call into nvfatbin/nvjitlink.
+# FIXME: Statically link against those libraries individually rather than
+# requiring a toolkit.
+if (NOT CUDAToolkit_FOUND)
+  message(FATAL_ERROR "libnvcc requires a CUDA toolkit")
+endif()
+
+target_include_directories(libnvcc PRIVATE ${CUDAToolkit_INCLUDE_DIRS})
+cmake_path(GET CUDAToolkit_BIN_DIR PARENT_PATH CUDA_TOOLKIT_ROOT_FROM_CMAKE)
+target_compile_definitions(
+  libnvcc
+  PRIVATE
+    CUDA_TOOLKIT_PATH="${CUDA_TOOLKIT_ROOT_FROM_CMAKE}"
+    CUDA_SDK_VERSION="${CUDAToolkit_VERSION_MAJOR}.0"
+)
+
+# Link against LLVM/Clang/LLD
+target_link_options(libnvcc PRIVATE ${_libnvcc_llvm_link_options})
+target_link_libraries(libnvcc PRIVATE ${_libnvcc_llvm_libs})
 
 if (CUDAToolkit_FOUND)
   target_link_libraries(libnvcc PRIVATE CUDA::cuda_driver)
@@ -270,12 +347,12 @@ install(
 # copies in cuda_minimal/ replace them.
 set(
   _clang_cuda_headers_needed
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_math_forward_declares.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_builtin_vars.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_cmath.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_intrinsics.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_complex_builtins.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__clang_cuda_texture_intrinsics.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_math_forward_declares.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_builtin_vars.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_cmath.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_intrinsics.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_complex_builtins.h"
+  "${_libnvcc_clang_headers_dir}/__clang_cuda_texture_intrinsics.h"
 )
 install(
   FILES ${_clang_cuda_headers_needed}
@@ -283,19 +360,16 @@ install(
 )
 
 # Clang builtin C headers needed by our stubs and CUDA toolkit headers.
-file(
-  GLOB _clang_stddef_headers
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__stddef_*.h"
-)
+file(GLOB _clang_stddef_headers "${_libnvcc_clang_headers_dir}/__stddef_*.h")
 set(
   _clang_c_headers
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/limits.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/stddef.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/stdint.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__stddef_header_macro.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/float.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/__float_header_macro.h"
-  "${llvm_project_SOURCE_DIR}/clang/lib/Headers/inttypes.h"
+  "${_libnvcc_clang_headers_dir}/limits.h"
+  "${_libnvcc_clang_headers_dir}/stddef.h"
+  "${_libnvcc_clang_headers_dir}/stdint.h"
+  "${_libnvcc_clang_headers_dir}/__stddef_header_macro.h"
+  "${_libnvcc_clang_headers_dir}/float.h"
+  "${_libnvcc_clang_headers_dir}/__float_header_macro.h"
+  "${_libnvcc_clang_headers_dir}/inttypes.h"
   ${_clang_stddef_headers}
 )
 install(
