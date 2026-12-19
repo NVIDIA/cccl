@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 310" role="img" aria-labelledby="title desc">
+  <title id="title">Up shuffle: previous item in blocked order</title>
+  <desc id="desc">Eight threads each start with two values. Output position p reads input p minus one. The first output is undefined, and the other fifteen contain input zero through fourteen.</desc>
+  <rect width="1000" height="310" rx="12" fill="#f7f9fc"/>
+  <g font-family="sans-serif" fill="#172b3a">
+    <text x="24" y="30" font-size="15" font-weight="bold">INPUT VALUES</text>
+    <text x="976" y="30" text-anchor="end" font-size="13.5" fill="#44556b">8 teaching threads · 2 items each</text>
+    <text x="70" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 0</text>
+    <text x="192" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 1</text>
+    <text x="314" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 2</text>
+    <text x="436" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 3</text>
+    <text x="558" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 4</text>
+    <text x="680" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 5</text>
+    <text x="802" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 6</text>
+    <text x="924" y="58" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 7</text>
+    <line x1="48.0" y1="108.0" x2="88.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="85.2,179.8 91.8,176.0 91.7,183.5" fill="#68798b"/>
+    <line x1="92.0" y1="108.0" x2="165.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="162.3,181.8 167.6,176.4 169.6,183.6" fill="#68798b"/>
+    <line x1="170.0" y1="108.0" x2="210.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="207.2,179.8 213.8,176.0 213.7,183.5" fill="#68798b"/>
+    <line x1="214.0" y1="108.0" x2="287.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="284.3,181.8 289.6,176.4 291.6,183.6" fill="#68798b"/>
+    <line x1="292.0" y1="108.0" x2="332.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="329.2,179.8 335.8,176.0 335.7,183.5" fill="#68798b"/>
+    <line x1="336.0" y1="108.0" x2="409.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="406.3,181.8 411.6,176.4 413.6,183.6" fill="#68798b"/>
+    <line x1="414.0" y1="108.0" x2="454.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="451.2,179.8 457.8,176.0 457.7,183.5" fill="#68798b"/>
+    <line x1="458.0" y1="108.0" x2="531.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="528.3,181.8 533.6,176.4 535.6,183.6" fill="#68798b"/>
+    <line x1="536.0" y1="108.0" x2="576.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="573.2,179.8 579.8,176.0 579.7,183.5" fill="#68798b"/>
+    <line x1="580.0" y1="108.0" x2="653.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="650.3,181.8 655.6,176.4 657.6,183.6" fill="#68798b"/>
+    <line x1="658.0" y1="108.0" x2="698.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="695.2,179.8 701.8,176.0 701.7,183.5" fill="#68798b"/>
+    <line x1="702.0" y1="108.0" x2="775.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="772.3,181.8 777.6,176.4 779.6,183.6" fill="#68798b"/>
+    <line x1="780.0" y1="108.0" x2="820.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="817.2,179.8 823.8,176.0 823.7,183.5" fill="#68798b"/>
+    <line x1="824.0" y1="108.0" x2="897.0" y2="179.1" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="894.3,181.8 899.6,176.4 901.6,183.6" fill="#68798b"/>
+    <line x1="902.0" y1="108.0" x2="942.5" y2="177.9" stroke="#68798b" stroke-width="1.4"/>
+    <polygon points="939.2,179.8 945.8,176.0 945.7,183.5" fill="#68798b"/>
+    <rect x="28.0" y="70" width="40" height="38" rx="5" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+    <text x="48.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">0</text>
+    <rect x="72.0" y="70" width="40" height="38" rx="5" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+    <text x="92.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">1</text>
+    <rect x="150.0" y="70" width="40" height="38" rx="5" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+    <text x="170.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">2</text>
+    <rect x="194.0" y="70" width="40" height="38" rx="5" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+    <text x="214.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">3</text>
+    <rect x="272.0" y="70" width="40" height="38" rx="5" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+    <text x="292.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">4</text>
+    <rect x="316.0" y="70" width="40" height="38" rx="5" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+    <text x="336.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">5</text>
+    <rect x="394.0" y="70" width="40" height="38" rx="5" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+    <text x="414.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">6</text>
+    <rect x="438.0" y="70" width="40" height="38" rx="5" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+    <text x="458.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">7</text>
+    <rect x="516.0" y="70" width="40" height="38" rx="5" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+    <text x="536.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">8</text>
+    <rect x="560.0" y="70" width="40" height="38" rx="5" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+    <text x="580.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">9</text>
+    <rect x="638.0" y="70" width="40" height="38" rx="5" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+    <text x="658.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">10</text>
+    <rect x="682.0" y="70" width="40" height="38" rx="5" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+    <text x="702.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">11</text>
+    <rect x="760.0" y="70" width="40" height="38" rx="5" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+    <text x="780.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">12</text>
+    <rect x="804.0" y="70" width="40" height="38" rx="5" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+    <text x="824.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">13</text>
+    <rect x="882.0" y="70" width="40" height="38" rx="5" fill="#e0e7ef" stroke="#68798b" stroke-width="1.2"/>
+    <text x="902.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">14</text>
+    <rect x="926.0" y="70" width="40" height="38" rx="5" fill="#e0e7ef" stroke="#68798b" stroke-width="1.2"/>
+    <text x="946.0" y="95" text-anchor="middle" font-size="17" font-weight="bold">15</text>
+    <rect x="28.0" y="185" width="40" height="38" rx="5" fill="#eceff2" stroke="#94a6b8" stroke-width="1.2" stroke-dasharray="3.5 2.5"/>
+    <text x="48.0" y="210" text-anchor="middle" font-size="17" font-weight="bold" fill="#6b7c8d">?</text>
+    <rect x="72.0" y="185" width="40" height="38" rx="5" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+    <text x="92.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">0</text>
+    <rect x="150.0" y="185" width="40" height="38" rx="5" fill="#e2f0cb" stroke="#68798b" stroke-width="1.2"/>
+    <text x="170.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">1</text>
+    <rect x="194.0" y="185" width="40" height="38" rx="5" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+    <text x="214.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">2</text>
+    <rect x="272.0" y="185" width="40" height="38" rx="5" fill="#d3eff6" stroke="#68798b" stroke-width="1.2"/>
+    <text x="292.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">3</text>
+    <rect x="316.0" y="185" width="40" height="38" rx="5" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+    <text x="336.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">4</text>
+    <rect x="394.0" y="185" width="40" height="38" rx="5" fill="#fff0c9" stroke="#68798b" stroke-width="1.2"/>
+    <text x="414.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">5</text>
+    <rect x="438.0" y="185" width="40" height="38" rx="5" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+    <text x="458.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">6</text>
+    <rect x="516.0" y="185" width="40" height="38" rx="5" fill="#f8d9e7" stroke="#68798b" stroke-width="1.2"/>
+    <text x="536.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">7</text>
+    <rect x="560.0" y="185" width="40" height="38" rx="5" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+    <text x="580.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">8</text>
+    <rect x="638.0" y="185" width="40" height="38" rx="5" fill="#e7dff4" stroke="#68798b" stroke-width="1.2"/>
+    <text x="658.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">9</text>
+    <rect x="682.0" y="185" width="40" height="38" rx="5" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+    <text x="702.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">10</text>
+    <rect x="760.0" y="185" width="40" height="38" rx="5" fill="#ffe3cf" stroke="#68798b" stroke-width="1.2"/>
+    <text x="780.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">11</text>
+    <rect x="804.0" y="185" width="40" height="38" rx="5" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+    <text x="824.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">12</text>
+    <rect x="882.0" y="185" width="40" height="38" rx="5" fill="#d0eee8" stroke="#68798b" stroke-width="1.2"/>
+    <text x="902.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">13</text>
+    <rect x="926.0" y="185" width="40" height="38" rx="5" fill="#e0e7ef" stroke="#68798b" stroke-width="1.2"/>
+    <text x="946.0" y="210" text-anchor="middle" font-size="17" font-weight="bold">14</text>
+    <text x="70" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 0</text>
+    <text x="192" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 1</text>
+    <text x="314" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 2</text>
+    <text x="436" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 3</text>
+    <text x="558" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 4</text>
+    <text x="680" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 5</text>
+    <text x="802" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 6</text>
+    <text x="924" y="245" text-anchor="middle" font-size="13.5" font-weight="bold">Thread 7</text>
+    <text x="24" y="286" font-size="15" font-weight="bold">OUTPUT: input[p - 1] (position 0 is undefined)</text>
+  </g>
+</svg>
