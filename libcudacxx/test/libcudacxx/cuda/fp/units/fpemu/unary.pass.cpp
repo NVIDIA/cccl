@@ -55,8 +55,8 @@ TEST_HOST_DEVICE_FUNC bool same(const T& __a, const T& __b)
 // return the old value, which is what a naive `return *this` would get wrong.
 //
 // __correctly_rounded selects the checks that only the correctly rounded modes
-// (def == high) have to satisfy. low is documented as half-mantissa accuracy over
-// the normal range and mid as 1-2 ULP, and they do differ where it is visible:
+// (def == high) have to satisfy. low is documented as roughly float accuracy (top 24
+// significand bits) over the normal range and mid as 1-2 ULP, and they do differ where it is visible:
 // packed low returns the smallest normal instead of zero for 1.0 - 1.0, and mid
 // perturbs 1.0 when a negligible operand is subtracted from it.
 template <class T>

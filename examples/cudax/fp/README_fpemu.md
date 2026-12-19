@@ -97,7 +97,7 @@ Selected per type, and available for both representations (`fp64emu_high`, `fp64
 |---|---|---|---|
 | `fp64emu_high` | `fpemu_accuracy::high` | Correctly rounded | Full IEEE-754: infinities, NaNs, subnormals |
 | `fp64emu_mid` | `fpemu_accuracy::mid` | 1–2 ULP error | Normal range only |
-| `fp64emu_low` | `fpemu_accuracy::low` | Up to half the mantissa bits lost | Normal range only |
+| `fp64emu_low` | `fpemu_accuracy::low` | About `float` precision: the top 24 of the 53 significand bits | Normal range only |
 | `fp64emu` | `fpemu_accuracy::def` | The default selector, equal to `high` | Full IEEE-754 |
 
 Note that the default is the IEEE-correct level, so the type is safe to reach for without

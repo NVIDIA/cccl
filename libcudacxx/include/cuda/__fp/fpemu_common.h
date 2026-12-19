@@ -81,7 +81,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 //! Named fpemu_accuracy, so callers write e.g. fpemu<double, fpemu_accuracy::high>.
 //! - high: Correctly rounded with full IEEE-754 range (infinities, NaNs, subnormals)
 //! - mid:  High accuracy (1-2 ULP) with normal range
-//! - low:  Low accuracy (up to half mantissa) with normal range
+//! - low:  About float precision (top 24 of 53 significand bits) with normal range
 //! - def:  Default selector; equals high so the default is IEEE-correct.
 enum struct fpemu_accuracy
 {

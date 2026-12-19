@@ -95,13 +95,20 @@ Selected per type, and available for both representations — ``fp64emu_high``, 
 
    * - ``fp64emu_low``
      - ``fpemu_accuracy::low``
-     - Up to half the mantissa bits lost
+     - About ``float`` precision: the top 24 of the 53 significand bits
      - Normal range only
 
    * - ``fp64emu``
      - ``fpemu_accuracy::def``
      - The default selector, equal to ``high``
      - Full IEEE-754
+
+At ``low``, ``+``, ``-`` and ``*`` cut each operand to its top 24 significand bits before computing,
+so about 29 of the 53 bits are given up and the result carries roughly ``float`` precision. Over
+random normal-range operands the largest error seen for ``*`` was about 2\ :sup:`30.7` ulp (a
+relative error of about 2\ :sup:`-22`). That is an observed maximum, not a guarantee, and it does not
+hold near the top of the exponent range, where a product just below the overflow threshold can round
+up to infinity. A sum or difference has no bound on its relative error when the operands cancel.
 
 The default is the IEEE-correct level, so the type is safe to reach for without knowing this table;
 the lower levels are opt-in. This is the opposite of the ``fpmp`` convention, where the default is
@@ -114,7 +121,7 @@ reduces the precision the core produces without discarding the range handling at
 
 What stepping down does **not** cost is exponent range, and that is what makes ``low`` more useful
 than its precision alone suggests. The format is still binary64, so a ``low`` value reaches to
-about ±10\ :sup:`308` where a ``float`` stops at ±10\ :sup:`38`, while its arithmetic works on the
+about ±10\ :sup:`308` where a ``float`` stops at ±10\ :sup:`38`, while its ``+``, ``-`` and ``*`` work on the
 top 24 bits of the significand — ``float``'s width. That combination, ``float`` precision over
 ``double``'s range, is what the level is for: a power series, say, whose terms are perfectly well
 served by 24 bits of significand but whose intermediate products or factorials leave ``float``'s
