@@ -118,39 +118,86 @@ def test_invalid_counter_tensor_or_scratch(invalid, composite, error, match):
 
 @pytest.mark.parametrize("primitive", ("histogram", "histogram_composite"))
 @pytest.mark.parametrize(
-    "value,dtype,error,match",
+    "value,dtype,ignore_oob,error,match",
     [
         (
             -1,
             None,
+            False,
             ValueError,
             r"sample 0=-1 must be at least 0 and less than bins=8",
         ),
         (
             8,
             None,
+            False,
             ValueError,
             r"sample 0=8 must be at least 0 and less than bins=8",
         ),
-        (1 << 40, None, ValueError, "not representable in Int32"),
-        (300, cutlass.Uint8, ValueError, "not representable in Uint8"),
-        (7, None, None, None),
-        (0, cutlass.Uint8, None, None),
+        (-1, None, True, None, None),
+        (8, None, True, None, None),
+        (1 << 40, None, False, ValueError, "not representable in Int32"),
+        (1 << 40, None, True, ValueError, "not representable in Int32"),
+        (300, cutlass.Uint8, False, ValueError, "not representable in Uint8"),
+        (300, cutlass.Uint8, True, ValueError, "not representable in Uint8"),
+        (7, None, False, None, None),
+        (0, cutlass.Uint8, False, None, None),
     ],
 )
-def test_host_sample_range(primitive, value, dtype, error, match):
+def test_host_sample_range(primitive, value, dtype, ignore_oob, error, match):
     @cute.kernel
     def kernel(source: cute.Pointer):
         block = coop.this_block()
         samples = coop.ThreadData.from_values(value, dtype=dtype)
         if cutlass.const_expr(primitive == "histogram"):
-            coop.histogram(block, samples, bins=8)
+            coop.histogram(block, samples, bins=8, ignore_oob=ignore_oob)
         else:
             counters = coop.histogram_init(block, bins=8)
-            coop.histogram_composite(block, samples, counters)
+            coop.histogram_composite(
+                block, samples, counters, ignore_oob=ignore_oob
+            )
 
     if error is None:
         _compile(kernel)
     else:
         with pytest.raises(error, match=match):
             _compile(kernel)
+
+
+@pytest.mark.parametrize("primitive", ("histogram", "histogram_composite"))
+@pytest.mark.parametrize("algorithm", ("atomic", "sort"))
+def test_ignore_oob_compiles_both_algorithms(primitive, algorithm):
+    @cute.kernel
+    def kernel(source: cute.Pointer):
+        block = coop.this_block()
+        samples = coop.ThreadData.from_values(cutlass.Int32(-1))
+        if cutlass.const_expr(primitive == "histogram"):
+            coop.histogram(
+                block, samples, bins=8, algorithm=algorithm, ignore_oob=True
+            )
+        else:
+            counters = coop.histogram_init(block, bins=8)
+            coop.histogram_composite(
+                block, samples, counters, algorithm=algorithm, ignore_oob=True
+            )
+
+    _compile(kernel)
+
+
+@pytest.mark.parametrize("primitive", ("histogram", "histogram_composite"))
+@pytest.mark.parametrize("bad_flag", (1, "true", None))
+def test_ignore_oob_requires_bool(primitive, bad_flag):
+    @cute.kernel
+    def kernel(source: cute.Pointer):
+        block = coop.this_block()
+        samples = coop.ThreadData.from_values(cutlass.Int32(0))
+        if cutlass.const_expr(primitive == "histogram"):
+            coop.histogram(block, samples, bins=8, ignore_oob=bad_flag)
+        else:
+            counters = coop.histogram_init(block, bins=8)
+            coop.histogram_composite(
+                block, samples, counters, ignore_oob=bad_flag
+            )
+
+    with pytest.raises(TypeError, match="ignore_oob must be a bool"):
+        _compile(kernel)

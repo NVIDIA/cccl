@@ -58,6 +58,7 @@ def _make_histogram_plan(
     bins_per_thread,
     counter_type,
     algorithm,
+    ignore_oob=False,
     temp_storage=None,
 ):
     """Plan sample/counter types, bin coverage, and exact scratch.
@@ -68,7 +69,13 @@ def _make_histogram_plan(
     """
 
     operation = GroupHistogramSemantics(
-        sample_type, items, bins, bins_per_thread, counter_type, algorithm
+        sample_type,
+        items,
+        bins,
+        bins_per_thread,
+        counter_type,
+        algorithm,
+        ignore_oob,
     )
     return _plan_with_storage(group, launch, operation, temp_storage)
 
@@ -170,10 +177,19 @@ class _CubHistogramRequest:
             expected.update(
                 BINS_PER_THREAD=self.operation.bins_per_thread,
                 CounterT=self.operation.counter_dtype,
+                IGNORE_OOB="true" if self.operation.ignore_oob else "false",
+            )
+            expected_struct = "BlockHistogramCoop"
+        else:
+            expected_struct = (
+                "BlockHistogramCompositeCoop"
+                if self.operation.ignore_oob
+                else "BlockHistogram"
             )
         method = "Composite" if self.composite else "Histogram"
         if (
-            self.implementation.method_name != method
+            self.implementation.struct_name != expected_struct
+            or self.implementation.method_name != method
             or self.implementation.template_arguments != expected
         ):
             raise ValueError("histogram implementation does not match its plan")
@@ -334,12 +350,15 @@ def _scratch_probe(request):
 
 
 _HEADERS = (
+    "cub/block/block_discontinuity.cuh",
     "cub/block/block_histogram.cuh",
+    "cub/block/block_radix_sort.cuh",
     "cuda/std/__type_traits/conditional.h",
+    "cuda/std/type_traits",
 )
 for _kind, _headers in (
     ("cub_group_histogram", _HEADERS),
-    ("cub_group_histogram_composite", ("cub/block/block_histogram.cuh",)),
+    ("cub_group_histogram_composite", _HEADERS),
 ):
     _rendering.register_bundle_renderer(
         _kind,
@@ -352,10 +371,13 @@ for _kind, _headers in (
     )
 
 
-def _histogram_samples(samples, bins, primitive):
-    """Resolve the samples and reject a host integer outside ``[0, bins)``.
+def _histogram_samples(samples, bins, primitive, *, ignore_oob=False):
+    """Resolve the samples and reject an out-of-range host integer by default.
 
-    A traced value has no host number to check, so it stays unchecked.
+    When ``ignore_oob`` is false, a host integer must lie in ``[0, bins)``.
+    When ``ignore_oob`` is true, any host integer representable in the sample
+    dtype is accepted and filtered on the device. A traced value has no host
+    number to check, so it stays unchecked at compile time.
     """
 
     sample_type, values = _types.resolve_thread_data_value_type(
@@ -369,16 +391,18 @@ def _histogram_samples(samples, bins, primitive):
         _types.as_provider_scalar(value, sample_type, name="histogram sample")
         for value in values
     )
-    for index, value in enumerate(values):
-        if (
-            isinstance(value, Integral)
-            and not isinstance(value, bool)
-            and not 0 <= int(value) < bins
-        ):
-            raise ValueError(
-                f"cuda.coop.cutlass.{primitive} sample {index}={int(value)} "
-                f"must be at least 0 and less than bins={bins}"
-            )
+    if not ignore_oob:
+        for index, value in enumerate(values):
+            if (
+                isinstance(value, Integral)
+                and not isinstance(value, bool)
+                and not 0 <= int(value) < bins
+            ):
+                raise ValueError(
+                    f"cuda.coop.cutlass.{primitive} sample "
+                    f"{index}={int(value)} must be at least 0 and less than "
+                    f"bins={bins}"
+                )
     return sample_type, converted
 
 
@@ -400,6 +424,7 @@ def provider_histogram(
     counter_dtype,
     algorithm,
     temp_storage,
+    ignore_oob=False,
 ):
     """Emit a fresh histogram with independently typed counters.
 
@@ -414,7 +439,9 @@ def provider_histogram(
     """
 
     counter_type = _counter_type(counter_dtype)
-    sample_type, values = _histogram_samples(samples, bins, "histogram")
+    sample_type, values = _histogram_samples(
+        samples, bins, "histogram", ignore_oob=ignore_oob
+    )
     request = _CubHistogramRequest(
         _make_histogram_plan(
             group=group,
@@ -425,6 +452,7 @@ def provider_histogram(
             bins_per_thread=bins_per_thread,
             counter_type=counter_type,
             algorithm=algorithm,
+            ignore_oob=ignore_oob,
             temp_storage=temp_storage,
         )
     )
@@ -485,18 +513,26 @@ def _emit_histogram_call(request, sample_type, values, temp_storage, counters):
 
 
 def provider_histogram_composite(
-    *, group, launch, samples, counters, bins, algorithm, temp_storage
+    *,
+    group,
+    launch,
+    samples,
+    counters,
+    bins,
+    algorithm,
+    temp_storage,
+    ignore_oob=False,
 ):
     """Add samples directly into the caller's shared counter array."""
 
     sample_type, values = _histogram_samples(
-        samples, bins, "histogram_composite"
+        samples, bins, "histogram_composite", ignore_oob=ignore_oob
     )
     counter_type = _resolve_type(
         counters.element_type, allowed=_COUNTERS, feature="counters"
     )
     operation = GroupHistogramCompositeSemantics(
-        sample_type, len(values), bins, counter_type, algorithm
+        sample_type, len(values), bins, counter_type, algorithm, ignore_oob
     )
     request = _CubHistogramRequest(
         _plan_with_storage(group, launch, operation, temp_storage)

@@ -123,6 +123,6 @@
 <text x="1011" y="419" font-size="15" text-anchor="middle" font-weight="normal">bin 7: 0</text>
 <text x="1011" y="455" font-size="15" text-anchor="middle" font-weight="normal">padding: 0</text>
 <text x="26" y="525" font-size="14" text-anchor="start" font-weight="normal">Local slot i belongs to bin thread_rank + i × block_size. Store with algorithm="striped".</text>
-<text x="26" y="550" font-size="14" text-anchor="start" font-weight="normal">Every input slot contributes. Extra output slots are zero; input padding would change the histogram.</text>
+<text x="26" y="550" font-size="14" text-anchor="start" font-weight="normal">Zero padding adds to bin 0. Extra output slots hold 0. Pass ignore_oob=True to skip sentinel samples.</text>
 </g>
 </svg>

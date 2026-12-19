@@ -51,8 +51,9 @@ block, thread by thread: with two runs per thread, thread ``t`` holds runs
 ``2t`` and ``2t + 1``. The second stage checks the lengths and adds them
 up, which gives the start of each run and the length of the stream.
 
-The next stage puts the value and the start of each run into a table in
-scratch, drawn as ``value@start``. :cpp:class:`cub::BlockRunLengthDecode`
+The next stage puts the value and the start of each positive-length run
+into a table in scratch, drawn as ``value@start``, compacting positive runs
+ahead of any zero-length runs when needed. :cpp:class:`cub::BlockRunLengthDecode`
 holds that table and finds each window in it from the window's offset. A
 position of the stream belongs to the last run with a positive length that
 starts at or before it. The explorer skips the table when there is nothing

@@ -45,6 +45,7 @@ def _run(
     blocks=2,
     capacity=512,
     empty=False,
+    zero_pattern="tail",
     rebuilt=False,
     inferred=False,
     sharing=None,
@@ -58,10 +59,11 @@ def _run(
 ):
     """Check each block with independent run and output extents.
 
-    The host expands positive lengths followed by trailing zero padding.
-    Window output is compared bitwise, including zero-filled positions beyond
-    the stream. Bulk output retains sentinels before and after the stream;
-    every thread must report the same total length.
+    The host expands non-negative run lengths, including leading, interior,
+    and trailing zero-length runs. Window output is compared bitwise,
+    including zero-filled positions beyond the stream. Bulk output retains
+    sentinels before and after the stream; every thread must report the same
+    total length.
 
     The kernel decodes the same inputs ``repeats`` times. Explicit barriers
     protect shared or exclusive scratch when automatic synchronization is
@@ -217,15 +219,35 @@ def _run(
     source = values_for(dtype, blocks * run_tile)
     counts = np.tile((np.arange(run_tile) % 9 + 1).astype(length_dtype), blocks)
     for block in range(blocks):
-        counts[block * run_tile + run_tile - 5 : (block + 1) * run_tile] = 0
+        base = block * run_tile
+        if zero_pattern == "tail":
+            counts[base + run_tile - 5 : base + run_tile] = 0
+        elif zero_pattern == "leading":
+            counts[base : base + min(5, run_tile - 1)] = 0
+        elif zero_pattern == "interior":
+            counts[base : base + run_tile : 2] = 0
+            if np.issubdtype(np.dtype(dtype), np.floating):
+                source[base : base + run_tile : 2] = np.nan
+        elif zero_pattern == "sparse_moe":
+            counts[base : base + run_tile] = 0
+            for active in (0, run_tile // 3, run_tile - 1):
+                counts[base + active] = (active % 5) + 1
+        elif zero_pattern == "last_only":
+            counts[base : base + run_tile - 1] = 0
+            counts[base + run_tile - 1] = 4
     if empty:
         counts.fill(0)
     if invalid == "negative":
         counts[0] = -1
-    elif invalid == "padding":
+    elif invalid == "negative-after-zero":
         counts[0] = 0
+        counts[1] = -1
     elif invalid == "overflow":
         counts[0] = 1 << 32
+    elif invalid == "sparse-overflow":
+        counts.fill(0)
+        counts[1] = 1 << 31
+        counts[run_tile - 1] = 1 << 31
     elif invalid == "wide-overflow":
         counts[0] = (1 << 64) - 1
     observed = np.full(blocks * output_size, 42, dtype=dtype)
@@ -389,4 +411,44 @@ def test_block_and_window_extents(bulk, threads, items_per_thread, decoded):
         threads=threads,
         items_per_thread=items_per_thread,
         decoded=decoded,
+    )
+
+
+@pytest.mark.parametrize("bulk", (False, True))
+@pytest.mark.parametrize(
+    "zero_pattern", ("leading", "interior", "sparse_moe", "last_only")
+)
+@pytest.mark.parametrize("items_per_thread,decoded", ((1, 4), (4, 1), (2, 3)))
+def test_zero_length_runs_anywhere(
+    bulk, zero_pattern, items_per_thread, decoded
+):
+    """Decode streams with leading, alternating, and sparse MoE zero runs."""
+
+    _run(
+        bulk=bulk,
+        zero_pattern=zero_pattern,
+        items_per_thread=items_per_thread,
+        decoded=decoded,
+        capacity=256 * items_per_thread,
+        offset=0 if zero_pattern == "last_only" else 3,
+        repeats=3,
+        sharing="shared",
+    )
+
+
+@pytest.mark.parametrize("bulk", (False, True))
+@pytest.mark.parametrize(
+    "dtype", (NUMPY_DTYPES[8], NUMPY_DTYPES[9], np.float32, np.float64)
+)
+def test_zero_length_runs_drop_nan_values(bulk, dtype):
+    """Ensure NaN values in zero-length runs never appear in decoded output."""
+
+    _run(
+        bulk=bulk,
+        dtype=dtype,
+        zero_pattern="interior",
+        offset=0,
+        threads=17,
+        items_per_thread=3,
+        decoded=4,
     )
