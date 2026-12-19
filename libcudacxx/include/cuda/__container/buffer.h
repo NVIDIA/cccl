@@ -83,7 +83,7 @@ inline constexpr bool __is_buffer_byte_type_v =
                              unsigned char>;
 
 _CCCL_HOST_API inline void __buffer_memcpy_async(
-  void* __dst, const void* __src, ::cuda::std::size_t __bytes, stream_ref __stream, bool __ephemeral = false)
+  void* __dst, const void* __src, ::cuda::std::size_t __bytes, stream_ref __stream, bool __ephemeral_src = false)
 {
   if (__bytes == 0)
   {
@@ -91,16 +91,17 @@ _CCCL_HOST_API inline void __buffer_memcpy_async(
   }
 
 #  if _CCCL_CTK_AT_LEAST(13, 0)
+  // Chooses between copy engine (<= 128 KiB) and kernel copies (> 128 KiB) based on hardware tests.
   constexpr ::cuda::std::size_t __prefer_overlap_threshold = 128 * 1024;
   ::CUmemcpyAttributes __attributes{};
   __attributes.srcAccessOrder =
-    __ephemeral ? ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL : ::CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+    __ephemeral_src ? ::CU_MEMCPY_SRC_ACCESS_ORDER_DURING_API_CALL : ::CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
   __attributes.flags =
     __bytes <= __prefer_overlap_threshold ? ::CU_MEMCPY_FLAG_PREFER_OVERLAP_WITH_COMPUTE : ::CU_MEMCPY_FLAG_DEFAULT;
   ::cuda::__driver::__memcpyAsyncWithAttributes(__dst, __src, __bytes, __stream.get(), __attributes);
 #  else // ^^^ _CCCL_CTK_AT_LEAST(13, 0) ^^^ / vvv _CCCL_CTK_BELOW(13, 0) vvv
   ::cuda::__driver::__memcpyAsync(__dst, __src, __bytes, __stream.get());
-  if (__ephemeral)
+  if (__ephemeral_src)
   {
     __stream.sync();
   }
@@ -222,12 +223,12 @@ private:
   //! @param __last Pointer to the end of the input segment.
   //! @param __dest Pointer to the start of the output segment.
   //! @param __count The number of elements to be copied.
-  //! @param __ephemeral Whether source accesses must complete before returning.
+  //! @param __ephemeral_src Whether source accesses must complete before returning.
   //! @note Unless the source is ephemeral, this function is asynchronous. The source memory must
   //! remain valid until the copy completes on the stream.
   template <class _Iter>
   _CCCL_HOST_API void __copy_cross(
-    _Iter __first, [[maybe_unused]] _Iter __last, pointer __dest, size_type __count, bool __ephemeral = false)
+    _Iter __first, [[maybe_unused]] _Iter __last, pointer __dest, size_type __count, bool __ephemeral_src = false)
   {
     if (__count == 0)
     {
@@ -237,7 +238,7 @@ private:
     static_assert(::cuda::std::contiguous_iterator<_Iter>, "Non contiguous iterators are not supported");
     const ::cuda::__ensure_current_context __guard(__buf_.stream());
     ::cuda::__buffer_memcpy_async(
-      __dest, ::cuda::std::to_address(__first), sizeof(_Tp) * __count, __buf_.stream(), __ephemeral);
+      __dest, ::cuda::std::to_address(__first), sizeof(_Tp) * __count, __buf_.stream(), __ephemeral_src);
   }
 
   //! @brief Converts a buffer of \p _Tp into a buffer of \p _Up that owns the
