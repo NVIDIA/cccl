@@ -10,6 +10,7 @@
 
 #include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 
 #include <cuda/devices>
@@ -122,6 +123,50 @@ struct cyclic_chunk_accessor
     return d_chunk[idx % chunk_size];
   }
 };
+
+CUB_TEST(
+  "Deterministic Device reduce accounts for a full last chunk", "[reduce][deterministic]", CUB_SMALL, float_type_list)
+{
+  using type                              = typename c2h::get<0, TestType>;
+  constexpr cuda::std::int64_t chunk_size = (cuda::std::numeric_limits<cuda::std::int32_t>::max)();
+  const auto num_items                    = chunk_size * GENERATE(1, 2);
+  const auto env                          = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  const cuda::constant_iterator<type> input{type{1}};
+  c2h::device_vector<type> output(1);
+  const auto storage_bytes = [&](cuda::std::int64_t size) {
+    size_t bytes = 0;
+    const auto status =
+      cub::DeviceReduce::Reduce(nullptr, bytes, input, output.begin(), size, cuda::std::plus<type>{}, type{}, env);
+    REQUIRE(status == cudaSuccess);
+    return bytes;
+  };
+
+  // Completing a chunk cannot decrease the number of first-pass partial sums.
+  CAPTURE(num_items);
+  const auto before = storage_bytes(num_items - 1);
+  const auto at     = storage_bytes(num_items);
+  const auto after  = storage_bytes(num_items + 1);
+  REQUIRE(before <= at);
+  REQUIRE(at <= after);
+}
+
+CUB_TEST("Deterministic Device reduce includes the full last chunk in the sum", "[reduce][deterministic]", CUB_SMALL)
+{
+  constexpr cuda::std::int64_t num_items = (cuda::std::numeric_limits<cuda::std::int32_t>::max)();
+  const auto env                         = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+  const cuda::constant_iterator<double> input{1.0};
+  c2h::device_vector<double> output(1);
+  size_t bytes   = 0;
+  const auto sum = [&](void* storage, cuda::std::int64_t n) {
+    return cub::DeviceReduce::Reduce(storage, bytes, input, output.begin(), n, cuda::std::plus<double>{}, 5.0, env);
+  };
+
+  // Size for one extra item so this numerical check is independent of the exact-boundary query.
+  REQUIRE(sum(nullptr, num_items + 1) == cudaSuccess);
+  c2h::device_vector<char> storage(bytes);
+  REQUIRE(sum(thrust::raw_pointer_cast(storage.data()), num_items) == cudaSuccess);
+  REQUIRE(output[0] == static_cast<double>(num_items) + 5.0);
+}
 
 using large_offset_type_list = c2h::type_list<double>;
 CUB_TEST("Deterministic Device reduce works with float and double on gpu with large offset types and num_items",

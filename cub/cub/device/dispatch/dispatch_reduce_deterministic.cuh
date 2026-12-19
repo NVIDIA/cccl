@@ -217,7 +217,8 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t invok
 
     partial_chunk_size                  = num_items % num_items_per_chunk;
     has_partial_chunk                   = partial_chunk_size != 0;
-    const int last_chunk_tile_grid_size = ::cuda::ceil_div(partial_chunk_size, reduce_config.tile_size);
+    const int last_chunk_num_items      = has_partial_chunk ? partial_chunk_size : num_items_per_chunk;
+    const int last_chunk_tile_grid_size = ::cuda::ceil_div(last_chunk_num_items, reduce_config.tile_size);
 
     last_chunk_grid_size = (::cuda::std::min) (max_blocks, last_chunk_tile_grid_size);
   }
