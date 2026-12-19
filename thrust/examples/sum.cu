@@ -1,9 +1,10 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/generate.h>
 #include <thrust/host_vector.h>
 #include <thrust/random.h>
 #include <thrust/reduce.h>
+
+#include <cuda/std/functional>
 
 #include <iostream>
 

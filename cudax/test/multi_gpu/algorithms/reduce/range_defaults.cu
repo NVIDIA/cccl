@@ -9,9 +9,11 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
+#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
 
@@ -20,7 +22,7 @@
 #include <numeric>
 #include <vector>
 
-#include <algorithm_common.h>
+#include <cuda.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 

@@ -8,17 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 #include <cuda/buffer>
-#include <cuda/memory_resource>
-#include <cuda/std/algorithm>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
-#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
+
+#include <testing.cuh>
 
 #include "helper.h"
-#include "types.h"
 
 C2H_CCCLRT_TEST("cuda::buffer swap", "[container][buffer]", test_types)
 {
@@ -32,10 +29,12 @@ C2H_CCCLRT_TEST("cuda::buffer swap", "[container][buffer]", test_types)
 
   const cuda::stream stream{cuda::device_ref{0}};
   Resource resource = extract_properties<Buffer>::get_resource();
+  // NOLINTBEGIN(cccl-simplify-type-traits)
   STATIC_REQUIRE(
     cuda::std::is_same_v<decltype(cuda::std::declval<Buffer&>().swap(cuda::std::declval<Buffer&>())), void>);
   STATIC_REQUIRE(
     cuda::std::is_same_v<decltype(swap(cuda::std::declval<Buffer&>(), cuda::std::declval<Buffer&>())), void>);
+  // NOLINTEND(cccl-simplify-type-traits)
   STATIC_REQUIRE(noexcept(cuda::std::declval<Buffer&>().swap(cuda::std::declval<Buffer&>())));
   STATIC_REQUIRE(noexcept(swap(cuda::std::declval<Buffer&>(), cuda::std::declval<Buffer&>())));
 

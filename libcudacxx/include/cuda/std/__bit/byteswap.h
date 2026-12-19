@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -93,26 +93,25 @@ template <class _Full>
 template <class _Tp>
 [[nodiscard]] _CCCL_DEVICE_API _Tp __byteswap_impl_device(_Tp __val) noexcept
 {
-#  if !_CCCL_TILE_COMPILATION() // nvbug6085423: error: "call to non-tile function not supported!"
-  if constexpr (sizeof(_Tp) == sizeof(uint16_t))
+  // nvbug6085423: error: "call to non-tile function not supported!"
+  _CCCL_CUDA_TARGET_IF(SIMT)
   {
-    return static_cast<uint16_t>(::__byte_perm(static_cast<uint32_t>(__val), 0u, 0x3201u));
+    if constexpr (sizeof(_Tp) == sizeof(uint16_t))
+    {
+      return static_cast<uint16_t>(::__byte_perm(static_cast<uint32_t>(__val), 0u, 0x3201u));
+    }
+    else if constexpr (sizeof(_Tp) == sizeof(uint32_t))
+    {
+      return ::__byte_perm(__val, 0u, 0x0123u);
+    }
+    else if constexpr (sizeof(_Tp) == sizeof(uint64_t))
+    {
+      const auto __lo = ::__byte_perm(static_cast<uint32_t>(__val >> 32), 0u, 0x0123u);
+      const auto __hi = ::__byte_perm(static_cast<uint32_t>(__val), 0u, 0x0123u);
+      return (static_cast<uint64_t>(__hi) << 32) | static_cast<uint64_t>(__lo);
+    }
   }
-  else if constexpr (sizeof(_Tp) == sizeof(uint32_t))
-  {
-    return ::__byte_perm(__val, 0u, 0x0123u);
-  }
-  else if constexpr (sizeof(_Tp) == sizeof(uint64_t))
-  {
-    const auto __lo = ::__byte_perm(static_cast<uint32_t>(__val >> 32), 0u, 0x0123u);
-    const auto __hi = ::__byte_perm(static_cast<uint32_t>(__val), 0u, 0x0123u);
-    return (static_cast<uint64_t>(__hi) << 32) | static_cast<uint64_t>(__lo);
-  }
-  else
-#  endif // !_CCCL_TILE_COMPILATION()
-  {
-    return ::cuda::std::__byteswap_impl_recursive(__val);
-  }
+  return ::cuda::std::__byteswap_impl_recursive(__val);
 }
 
 #endif // _CCCL_CUDA_COMPILATION()
@@ -128,7 +127,7 @@ template <class _Tp>
   for (size_t __i = 0; __i < sizeof(_Tp); ++__i)
   {
     __result <<= __shift;
-    __result |= _Tp(__val & _Tp(numeric_limits<uint8_t>::max()));
+    __result |= _Tp(__val & _Tp((numeric_limits<uint8_t>::max)()));
     __val >>= __shift;
   }
   return __result;
@@ -136,7 +135,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint16_t __byteswap_impl(uint16_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP16)
+#ifdef _CCCL_BUILTIN_BSWAP16
   return _CCCL_BUILTIN_BSWAP16(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP16 ^^^ / vvv !_CCCL_BUILTIN_BSWAP16 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -144,9 +143,10 @@ template <class _Tp>
 #  if _CCCL_COMPILER(MSVC)
     NV_IF_TARGET(NV_IS_HOST, return ::_byteswap_ushort(__val);)
 #  endif // _CCCL_COMPILER(MSVC)
-#  if !_CCCL_TILE_COMPILATION()
-    NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
-#  endif // !_CCCL_TILE_COMPILATION()
+    _CCCL_CUDA_TARGET_IF(SIMT)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
+    }
   }
   return ::cuda::std::__byteswap_impl_recursive(__val);
 #endif // !_CCCL_BUILTIN_BSWAP16
@@ -154,7 +154,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint32_t __byteswap_impl(uint32_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP32)
+#ifdef _CCCL_BUILTIN_BSWAP32
   return _CCCL_BUILTIN_BSWAP32(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP32 ^^^ / vvv !_CCCL_BUILTIN_BSWAP32 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -162,9 +162,10 @@ template <class _Tp>
 #  if _CCCL_COMPILER(MSVC)
     NV_IF_TARGET(NV_IS_HOST, return ::_byteswap_ulong(__val);)
 #  endif // _CCCL_COMPILER(MSVC)
-#  if !_CCCL_TILE_COMPILATION()
-    NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
-#  endif // !_CCCL_TILE_COMPILATION()
+    _CCCL_CUDA_TARGET_IF(SIMT)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
+    }
   }
   return ::cuda::std::__byteswap_impl_recursive(__val);
 #endif // !_CCCL_BUILTIN_BSWAP32
@@ -172,7 +173,7 @@ template <class _Tp>
 
 [[nodiscard]] _CCCL_API constexpr uint64_t __byteswap_impl(uint64_t __val) noexcept
 {
-#if defined(_CCCL_BUILTIN_BSWAP64)
+#ifdef _CCCL_BUILTIN_BSWAP64
   return _CCCL_BUILTIN_BSWAP64(__val);
 #else // ^^^ _CCCL_BUILTIN_BSWAP64 ^^^ / vvv !_CCCL_BUILTIN_BSWAP64 vvv
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -180,9 +181,10 @@ template <class _Tp>
 #  if _CCCL_COMPILER(MSVC)
     NV_IF_TARGET(NV_IS_HOST, return ::_byteswap_uint64(__val);)
 #  endif // _CCCL_COMPILER(MSVC)
-#  if !_CCCL_TILE_COMPILATION()
-    NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
-#  endif // !_CCCL_TILE_COMPILATION()
+    _CCCL_CUDA_TARGET_IF(SIMT)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, return ::cuda::std::__byteswap_impl_device(__val);)
+    }
   }
   return ::cuda::std::__byteswap_impl_recursive(__val);
 #endif // !_CCCL_BUILTIN_BSWAP64
@@ -191,7 +193,7 @@ template <class _Tp>
 #if _CCCL_HAS_INT128()
 [[nodiscard]] _CCCL_API constexpr __uint128_t __byteswap_impl(__uint128_t __val) noexcept
 {
-#  if defined(_CCCL_BUILTIN_BSWAP128)
+#  ifdef _CCCL_BUILTIN_BSWAP128
   // nvcc fails to use this builtin in constexpr context
 #    if _CCCL_CUDA_COMPILER(NVCC)
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
@@ -210,7 +212,7 @@ _CCCL_REQUIRES(is_integral_v<_Integer>)
 {
   if constexpr (sizeof(_Integer) > 1)
   {
-#if defined(_CCCL_BUILTIN_BSWAPG)
+#ifdef _CCCL_BUILTIN_BSWAPG
 #  if _CCCL_CUDA_COMPILER(NVCC)
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
 #  endif // _CCCL_CUDA_COMPILER(NVCC)

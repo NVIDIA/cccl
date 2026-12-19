@@ -9,7 +9,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,22 +18,20 @@
 #endif // no system header
 
 #include <thrust/detail/raw_reference_cast.h>
-#include <thrust/detail/static_assert.h>
 #include <thrust/detail/type_traits.h>
 #include <thrust/iterator/detail/tuple_of_iterator_references.h>
-#include <thrust/iterator/iterator_traits.h>
 
 #include <cuda/__functional/address_stability.h>
 #include <cuda/__iterator/discard_iterator.h>
 #include <cuda/__iterator/tabulate_output_iterator.h>
 #include <cuda/__iterator/transform_input_output_iterator.h>
 #include <cuda/__iterator/transform_output_iterator.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple_element.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_const.h>
 #include <cuda/std/__type_traits/is_reference.h>
-#include <cuda/std/tuple>
 
 THRUST_NAMESPACE_BEGIN
 
@@ -237,7 +235,7 @@ struct uninitialized_fill_functor
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_HOST_DEVICE_API void operator()(T& x)
   {
-    ::new (static_cast<void*>(&x)) T(exemplar);
+    ::new (static_cast<void*>(::cuda::std::addressof(x))) T(exemplar);
   } // end operator()()
 }; // end uninitialized_fill_functor
 

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -199,7 +199,7 @@ add_max(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
   }
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
-  return ::cuda::std::simd::max(__a + __b, __c);
+  return (::cuda::std::simd::max) (__a + __b, __c);
 }
 
 //! @brief Performs an element-wise addition followed by a minimum.
@@ -224,7 +224,7 @@ add_min(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
   }
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
-  return ::cuda::std::simd::min(__a + __b, __c);
+  return (::cuda::std::simd::min) (__a + __b, __c);
 }
 
 //! @brief Performs an element-wise addition followed by a maximum and ReLU.
@@ -251,7 +251,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::max(__a + __b, __c), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::max) (__a + __b, __c), __vec_t{_Tp{0}});
 }
 
 //! @brief Performs an element-wise addition followed by a minimum and ReLU.
@@ -278,7 +278,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::min(__a + __b, __c), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::min) (__a + __b, __c), __vec_t{_Tp{0}});
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

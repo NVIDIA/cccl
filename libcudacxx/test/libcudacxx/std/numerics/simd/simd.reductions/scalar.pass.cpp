@@ -13,13 +13,13 @@
 
 // [simd.reductions], scalar reduce, reduce_min, and reduce_max
 
-#include <cuda/simd>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 #include <cuda/std/concepts>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
@@ -92,7 +92,7 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   test_type<wchar_t>();
   test_type<char16_t>();
   test_type<char32_t>();
-#if defined(__cccl_lib_char8_t)
+#ifdef __cccl_lib_char8_t
   test_type<char8_t>();
 #endif // defined(__cccl_lib_char8_t)
 
@@ -104,10 +104,9 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   test_type<float>();
   test_type<double>();
   test_type<cuda::std::complex<float>>();
-#if !_CCCL_OS(WINDOWS)
-  // Windows lacks the int128 support required for 16-byte SIMD element representations.
+#if _CCCL_HAS_INT128() // complex<double> requires a 16-byte mask element.
   test_type<cuda::std::complex<double>>();
-#endif // !_CCCL_OS(WINDOWS)
+#endif // _CCCL_HAS_INT128()
 #if _CCCL_HAS_FLOAT128()
   test_type<__float128>();
 #endif // _CCCL_HAS_FLOAT128()

@@ -14,7 +14,10 @@
 
 // <cuda/std/barrier>
 
+#include <cuda/std/atomic>
 #include <cuda/std/barrier>
+
+#include <nv/target>
 
 #include "concurrent_agents.h"
 #include "cuda_space_selector.h"

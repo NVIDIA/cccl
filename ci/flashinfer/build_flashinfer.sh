@@ -32,9 +32,9 @@ echo "::group::Installing FlashInfer build dependencies..."
 python --version
 # The image may lag main's requirements; upstream setup preserves its CUDA/PyTorch environment.
 # shellcheck source=/dev/null
-source scripts/setup_test_env.sh
+source scripts/infra/setup_test_env.sh
 # shellcheck source=/dev/null
-source scripts/jit_cache_build_common.sh
+source scripts/infra/jit_cache_build_common.sh
 # Limit concurrent compiles by available memory to avoid exhausting the runner.
 compute_jit_cache_parallelism
 # Skip optional expert-parallel backends; they are separate from the AOT kernels.

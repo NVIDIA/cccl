@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__mdspan/__copy/abs_integer.h>
 #  include <cuda/__mdspan/__copy/types.h>
@@ -179,8 +179,8 @@ __may_overlap(const ::cuda::std::mdspan<_Tp1, _Extents1, _LayoutPolicy1, _Access
   }
   const auto* __a_begin = reinterpret_cast<const char*>(__a.data_handle());
   const auto* __b_begin = reinterpret_cast<const char*>(__b.data_handle());
-  const auto* __a_end   = __a_begin + __a.mapping().required_span_size() * sizeof(_Tp1);
-  const auto* __b_end   = __b_begin + __b.mapping().required_span_size() * sizeof(_Tp2);
+  const auto* __a_end   = __a_begin + (__a.mapping().required_span_size() * sizeof(_Tp1));
+  const auto* __b_end   = __b_begin + (__b.mapping().required_span_size() * sizeof(_Tp2));
   return ::cuda::ranges_overlap(__a_begin, __a_end, __b_begin, __b_end);
 }
 
@@ -188,5 +188,5 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // _CUDA___MDSPAN___COPY_TENSOR_COPY_UTILS_H

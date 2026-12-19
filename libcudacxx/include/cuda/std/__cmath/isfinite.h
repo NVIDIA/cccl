@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,18 +30,15 @@
 #include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_floating_point.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/is_same.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if _CCCL_CHECK_BUILTIN(builtin_isfinite) || _CCCL_COMPILER(GCC) || _CCCL_COMPILER(NVRTC, >, 12, 2)
+#if _CCCL_CHECK_BUILTIN(builtin_isfinite) || _CCCL_COMPILER(GCC) || _CCCL_CUDA_COMPILER(NVRTC, >, 12, 2)
 #  define _CCCL_BUILTIN_ISFINITE(...) __builtin_isfinite(__VA_ARGS__)
 #endif // _CCCL_CHECK_BUILTIN(isfinite)
-
-#if _CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
-#  undef _CCCL_BUILTIN_ISFINITE
-#endif // _CCCL_TILE_COMPILATION()
 
 template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isfinite_impl(_Tp __x) noexcept
@@ -50,27 +47,36 @@ template <class _Tp>
                 "Only floating-point types are supported");
   if constexpr (is_floating_point_v<_Tp>)
   {
-#if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      return ::isfinite(__x);
+      _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+      {
+        return ::isfinite(__x);
+      }
     }
-#endif // !_CCCL_TILE_COMPILATION()
   }
   return !::cuda::std::isnan(__x) && !::cuda::std::isinf(__x);
 }
 
 [[nodiscard]] _CCCL_API constexpr bool isfinite(float __x) noexcept
 {
-#if defined(_CCCL_BUILTIN_ISFINITE)
-  return _CCCL_BUILTIN_ISFINITE(__x);
-#else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isfinite(__x);
+    _CCCL_CUDA_TARGET_IF(TILE) // nvbug6077402: Cannot invoke non-tile function '__builtin_isfinite' from tile code
+    {
+      return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<float>) != __fp_exp_mask_of_v<float>;
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
+#ifdef _CCCL_BUILTIN_ISFINITE
+  return _CCCL_BUILTIN_ISFINITE(__x);
+#else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isfinite(__x);
+    }
+  }
 #  if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<float>) != __fp_exp_mask_of_v<float>;
 #  else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
@@ -82,15 +88,16 @@ template <class _Tp>
 [[nodiscard]] _CCCL_API constexpr bool __isfinite_storage(double __x) noexcept
 {
   auto __storage = ::cuda::std::__fp_get_storage(__x);
-#if !_CCCL_TILE_COMPILATION() // asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    // See __isinf_storage
-    NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
-                   asm("mov.b64 %0, %0;" : "+l"(__storage));
-                 }();))
+    _CCCL_CUDA_TARGET_IF(SIMT) // asm statement is unsupported in tile code
+    {
+      // See __isinf_storage
+      NV_IF_TARGET(NV_PROVIDES_SM_100, ([&] {
+                     asm("mov.b64 %0, %0;" : "+l"(__storage));
+                   }();))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return (__storage & __fp_exp_mask_of_v<double>) != __fp_exp_mask_of_v<double>;
 }
 
@@ -100,16 +107,21 @@ template <class _Tp>
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
     _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__isfinite_storage(__x);)
+    _CCCL_CUDA_TARGET_IF(TILE) // See isfinite(float)
+    {
+      return ::cuda::std::__isfinite_storage(__x);
+    }
   }
-#if defined(_CCCL_BUILTIN_ISFINITE)
+#ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
 #else // ^^^ _CCCL_BUILTIN_ISFINITE ^^^ / vvv !_CCCL_BUILTIN_ISFINITE vvv
-#  if !_CCCL_TILE_COMPILATION() // nvbug6077402: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    return ::isfinite(__x);
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: error: "call to non-tile function not supported!"
+    {
+      return ::isfinite(__x);
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
 #  if _CCCL_HAS_CONSTEXPR_BIT_CAST()
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<double>) != __fp_exp_mask_of_v<double>;
 #  else // ^^^ _CCCL_HAS_CONSTEXPR_BIT_CAST() ^^^ / vvv !_CCCL_HAS_CONSTEXPR_BIT_CAST() vvv
@@ -121,7 +133,7 @@ template <class _Tp>
 #if _CCCL_HAS_LONG_DOUBLE()
 [[nodiscard]] _CCCL_API constexpr bool isfinite(long double __x) noexcept
 {
-#  if defined(_CCCL_BUILTIN_ISFINITE)
+#  ifdef _CCCL_BUILTIN_ISFINITE
   return _CCCL_BUILTIN_ISFINITE(__x);
 #  else
   return ::cuda::std::__isfinite_impl(__x);
@@ -130,63 +142,81 @@ template <class _Tp>
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 #if _CCCL_HAS_NVFP16()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__half __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __half>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<__half>) != __fp_exp_mask_of_v<__half>;
 }
 #endif // _CCCL_HAS_NVFP16()
 
 #if _CCCL_HAS_NVBF16()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_bfloat16 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return (::cuda::std::__fp_get_storage(__x) & __fp_exp_mask_of_v<__nv_bfloat16>) != __fp_exp_mask_of_v<__nv_bfloat16>;
 }
 #endif // _CCCL_HAS_NVBF16()
 
 #if _CCCL_HAS_NVFP8_E4M3()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp8_e4m3 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e4m3>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return (__x.__x & __fp_exp_mant_mask_of_v<__nv_fp8_e4m3>) != __fp_exp_mant_mask_of_v<__nv_fp8_e4m3>;
 }
 #endif // _CCCL_HAS_NVFP8_E4M3()
 
 #if _CCCL_HAS_NVFP8_E5M2()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp8_e5m2 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e5m2>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return (__x.__x & __fp_exp_mask_of_v<__nv_fp8_e5m2>) != __fp_exp_mask_of_v<__nv_fp8_e5m2>;
 }
 #endif // _CCCL_HAS_NVFP8_E5M2()
 
 #if _CCCL_HAS_NVFP8_UE5M3()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp8_ue5m3 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_ue5m3>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return __x.__x != __fp_exp_mant_mask_of_v<__nv_fp8_ue5m3>;
 }
 #endif // _CCCL_HAS_NVFP8_UE5M3()
 
 #if _CCCL_HAS_NVFP8_E8M0()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp8_e8m0 __x) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp8_e8m0>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp __x) noexcept
 {
   return __x.__x != __fp_exp_mask_of_v<__nv_fp8_e8m0>;
 }
 #endif // _CCCL_HAS_NVFP8_E8M0()
 
 #if _CCCL_HAS_NVFP6_E2M3()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp6_e2m3) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp6_e2m3>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp) noexcept
 {
   return true;
 }
 #endif // _CCCL_HAS_NVFP6_E2M3()
 
 #if _CCCL_HAS_NVFP6_E3M2()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp6_e3m2) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp6_e3m2>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp) noexcept
 {
   return true;
 }
 #endif // _CCCL_HAS_NVFP6_E3M2()
 
 #if _CCCL_HAS_NVFP4_E2M1()
-[[nodiscard]] _CCCL_API constexpr bool isfinite(__nv_fp4_e2m1) noexcept
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(is_same_v<_Tp, __nv_fp4_e2m1>)
+[[nodiscard]] _CCCL_API constexpr bool isfinite(_Tp) noexcept
 {
   return true;
 }

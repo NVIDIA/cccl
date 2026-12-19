@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,8 +20,8 @@ namespace random::detail
 template <typename T, T A, T C, T M, bool = (M == 0)>
 struct static_mod
 {
-  static const T q = M / A;
-  static const T r = M % A;
+  static constexpr T q = M / A;
+  static constexpr T r = M % A;
 
   _CCCL_HOST_DEVICE_API T operator()(T x) const
   {

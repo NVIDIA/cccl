@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/detail/null_type.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/pow2.h>
@@ -26,7 +27,7 @@ CUB_NAMESPACE_BEGIN
 namespace detail
 {
 // RAPIDS cuDF needs to avoid unrolling some loops in sort to prevent compile time issues
-#if defined(CCCL_AVOID_SORT_UNROLL)
+#ifdef CCCL_AVOID_SORT_UNROLL
 inline constexpr bool sort_unroll_default = false;
 #else // ^^^ CCCL_AVOID_SORT_UNROLL ^^^ / vvv !CCCL_AVOID_SORT_UNROLL vvv
 inline constexpr bool sort_unroll_default = true;
@@ -47,7 +48,7 @@ template <bool Unroll, int ItemsPerThread>
 inline constexpr int sort_unroll_count = Unroll ? 65534 : 1;
 #else // ^^^ host GCC ^^^ / vvv other compilers vvv
 template <bool Unroll, int ItemsPerThread>
-inline constexpr int sort_unroll_count = Unroll ? ::cuda::std::numeric_limits<int>::max() : 1;
+inline constexpr int sort_unroll_count = Unroll ? (::cuda::std::numeric_limits<int>::max)() : 1;
 #endif // ^^^ other compilers ^^^
 
 template <typename KeyT, typename ValueT, typename CompareOp>
@@ -85,8 +86,8 @@ template <typename KeyT, typename ValueT, typename CompareOp, int ItemsPerThread
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void
 unstable_pairwise_sort(KeyT (&keys)[ItemsPerThread], ValueT (&items)[ItemsPerThread], CompareOp compare_op)
 {
-  constexpr int network_degree = cuda::ceil_ilog2(ItemsPerThread);
-  constexpr int network_size   = cuda::next_power_of_two(ItemsPerThread);
+  constexpr int network_degree = ::cuda::ceil_ilog2(ItemsPerThread);
+  constexpr int network_size   = ::cuda::next_power_of_two(ItemsPerThread);
 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int group_size = 1; group_size < network_size; group_size *= 2)

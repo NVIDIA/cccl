@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -165,7 +165,7 @@ template <class _CharT, class _SizeT, class _Traits, _SizeT _Npos>
 _CCCL_API constexpr _SizeT
 __cccl_str_rfind(const _CharT* __p, _SizeT __sz, const _CharT* __s, _SizeT __pos, _SizeT __n) noexcept
 {
-  __pos = ::cuda::std::min(__pos, __sz);
+  __pos = (::cuda::std::min) (__pos, __sz);
   if (__n < __sz - __pos)
   {
     __pos += __n;

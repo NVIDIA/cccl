@@ -17,8 +17,6 @@
 #include <cuda/std/functional>
 #include <cuda/std/tuple>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   {

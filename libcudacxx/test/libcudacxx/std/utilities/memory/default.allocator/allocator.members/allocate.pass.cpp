@@ -62,11 +62,11 @@ TEST_HOST_DEVICE_FUNC void test_aligned()
     globalMemCounter.last_new_size  = 0;
     globalMemCounter.last_new_align = 0;
     T* ap                           = a.allocate(3);
-#if !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
     DoNotOptimize(ap);
 #else
     [[maybe_unused]] const auto meow = reinterpret_cast<uintptr_t>(ap) + 2;
-#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
     // assert(globalMemCounter.checkOutstandingNewEq(1));
     assert(globalMemCounter.checkNewCalledEq(1));
     assert(globalMemCounter.checkAlignedNewCalledEq(ExpectAligned));
@@ -107,7 +107,7 @@ int main(int, char**)
   test_aligned<__STDCPP_DEFAULT_NEW_ALIGNMENT__ * 2>();
   test_aligned<__STDCPP_DEFAULT_NEW_ALIGNMENT__ * 4>();
 
-#if defined(_CCCL_HAS_CONSTEXPR_ALLOCATION)
+#ifdef _CCCL_HAS_CONSTEXPR_ALLOCATION
   static_assert(test_aligned_constexpr<1>());
   static_assert(test_aligned_constexpr<2>());
   static_assert(test_aligned_constexpr<4>());

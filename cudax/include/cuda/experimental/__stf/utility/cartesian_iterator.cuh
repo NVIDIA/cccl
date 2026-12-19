@@ -13,7 +13,7 @@
 #include <cuda/__cccl_config>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,13 +21,21 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
+#include <iterator>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/std/cassert>
+
+#  include <vector>
+#endif // UNITTESTED_FILE
+
 #ifdef UNITTESTED_FILE
 #  include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #endif
 
 #include <cuda/experimental/__stf/utility/unittest.cuh>
-
-#include <iostream>
 
 namespace cuda::experimental::stf::reserved
 {
@@ -315,8 +323,8 @@ UNITTEST("range")
     EXPECT(check[i] == 1);
   }
 
-  reserved::unit_test_range_func<<<1, 1>>>(n);
-  cuda_safe_call(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::reserved::reserved::unit_test_range_func<<<1, 1>>>(n);
+  ::cuda::experimental::stf::cuda_safe_call(::cudaDeviceSynchronize());
 };
 #endif // UNITTESTED_FILE
 
@@ -521,8 +529,8 @@ __global__ static void unit_test_strided_range_func(T n) // NOLINT(cccl-hide-fro
 UNITTEST("StridedRange CUDA")
 {
   const size_t n = 100;
-  unit_test_strided_range_func<<<4, 2>>>(n);
-  cuda_safe_call(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::reserved::unit_test_strided_range_func<<<4, 2>>>(n);
+  ::cuda::experimental::stf::cuda_safe_call(::cudaDeviceSynchronize());
 };
 #endif // UNITTESTED_FILE
 } // end namespace cuda::experimental::stf::reserved

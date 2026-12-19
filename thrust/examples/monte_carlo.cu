@@ -1,7 +1,8 @@
-#include <thrust/functional.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/random.h>
 #include <thrust/transform_reduce.h>
+
+#include <cuda/std/functional>
 
 #include <cmath>
 #include <iomanip>

@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,15 +17,17 @@
 #endif // no system header
 
 #include <cub/block/block_load.cuh>
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_exchange.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 
 #if __cpp_lib_format >= 201907L
 #  include <cuda/std/__concepts/same_as.h>
@@ -133,7 +135,9 @@ namespace detail
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HOSTED()
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, WarpLoadAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, WarpLoadAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -194,7 +198,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_load.cuh>
+//!    #include <cub/warp/warp_load.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -345,7 +349,7 @@ class WarpLoad
 
     template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT>
     _CCCL_DEVICE_API _CCCL_FORCEINLINE void
-    Load(CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT> block_itr, InputT (&items)[ItemsPerThread])
+    Load(detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT> block_itr, InputT (&items)[ItemsPerThread])
     {
       _CUB::LoadDirectBlockedVectorized<MODIFIER>(linear_tid, block_itr.ptr, items);
     }
@@ -481,7 +485,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_load.cuh>
+  //!    #include <cub/warp/warp_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -533,7 +537,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_load.cuh>
+  //!    #include <cub/warp/warp_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items, ...)
   //!    {
@@ -589,7 +593,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_load.cuh>
+  //!    #include <cub/warp/warp_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items, ...)
   //!    {

@@ -21,7 +21,7 @@
 #include <cuda/__cccl_config>
 #include <cuda/std/type_traits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,12 +29,31 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh>
 #include <cuda/experimental/__places/partitions/cyclic_shape.cuh>
 #include <cuda/experimental/__stf/internal/cooperative_group_system.cuh>
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
 #include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+
+#include <nv/target>
+
+#include <array>
+#include <tuple>
+
+#include <cooperative_groups.h>
+
+#ifdef UNITTESTED_FILE
+#  include <cuda/experimental/__stf/internal/execution_policy.cuh>
+#  include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+
+#  include <utility>
+#endif // UNITTESTED_FILE
 
 namespace cuda::experimental::stf
 {
@@ -90,7 +109,7 @@ public:
       , device_tmp(outer.device_tmp)
       , system_tmp(outer.system_tmp)
   {
-    for (size_t i : each(0, depth))
+    for (size_t i : ::cuda::experimental::stf::each(0, depth))
     {
       level_sizes[i] = outer.level_sizes[i + 1];
       mem_sizes[i]   = outer.mem_sizes[i + 1];
@@ -225,14 +244,14 @@ public:
                    size_t block_scope_size = launch_config[2];
                    if (target_size == block_scope_size)
                    {
-                     cooperative_groups::this_thread_block().sync();
+                     ::cooperative_groups::this_thread_block().sync();
                      return;
                    }
 
                    size_t device_scope_size = block_scope_size * launch_config[1];
                    if (target_size == device_scope_size)
                    {
-                     cooperative_groups::this_grid().sync();
+                     ::cooperative_groups::this_grid().sync();
                      return;
                    }
 
@@ -259,7 +278,7 @@ public:
   _CCCL_HOST_DEVICE_API auto apply_partition(const shape_t& s, const ::std::tuple<P, sub_partitions...>& t) const
   {
     auto s0         = P::apply(s, pos4(rank(0)), dim4(size(0)));
-    auto sans_first = make_tuple_indexwise<sizeof...(sub_partitions)>([&](auto index) {
+    auto sans_first = ::cuda::experimental::stf::make_tuple_indexwise<sizeof...(sub_partitions)>([&](auto index) {
       return ::std::get<index + 1>(t);
     });
     if constexpr (sizeof...(sub_partitions))
@@ -278,11 +297,11 @@ public:
   {
     if constexpr (depth == 1)
     {
-      return cyclic_partition::apply(s, pos4(rank(0)), dim4(size(0)));
+      return ::cuda::experimental::stf::cyclic_partition::apply(s, pos4(rank(0)), dim4(size(0)));
     }
     else
     {
-      auto s0 = blocked_partition::apply(s, pos4(rank(0)), dim4(size(0)));
+      auto s0 = ::cuda::experimental::places::blocked_partition::apply(s, pos4(rank(0)), dim4(size(0)));
       return inner().apply_partition(s0);
     }
   }
@@ -325,14 +344,14 @@ public:
                    {
                      // Use dynamic shared memory
                      extern __shared__ T dyn_buffer[];
-                     return make_slice(&dyn_buffer[0], nelems);
+                     return ::cuda::experimental::stf::make_slice(&dyn_buffer[0], nelems);
                    }
 
                    size_t device_scope_size = block_scope_size * launch_config[1];
                    if (target_size == device_scope_size)
                    {
                      // Use device memory
-                     return make_slice(static_cast<T*>(device_tmp), nelems);
+                     return ::cuda::experimental::stf::make_slice(static_cast<T*>(device_tmp), nelems);
                    }
 
                    size_t ndevs                   = launch_config[0];
@@ -340,13 +359,13 @@ public:
                    if (target_size == system_scope_size)
                    {
                      // Use system memory (managed memory)
-                     return make_slice(static_cast<T*>(system_tmp), nelems);
+                     return ::cuda::experimental::stf::make_slice(static_cast<T*>(system_tmp), nelems);
                    }
                  }))
 
     // Unsupported configuration : memory must be a scope boundaries
     assert(!"Unsupported configuration : memory must be a scope boundaries");
-    return make_slice(static_cast<T*>(nullptr), 0);
+    return ::cuda::experimental::stf::make_slice(static_cast<T*>(nullptr), 0);
   }
 
   _CCCL_HOST_API void set_device_tmp(void* addr)
@@ -439,9 +458,9 @@ UNITTEST("thread hierarchy indexing")
   static_assert(h.static_width(1) == 0);
 
   auto config = p.get_config();
-  reserved::unit_test_thread_hierarchy<<<config[1], config[2]>>>(h);
+  ::cuda::experimental::stf::reserved::unit_test_thread_hierarchy<<<config[1], config[2]>>>(h);
 
-  cuda_try(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::cuda_try(::cudaDeviceSynchronize());
 };
 
 namespace reserved
@@ -472,7 +491,7 @@ UNITTEST("thread hierarchy sync")
   auto config = p.get_config();
 
   void* args[] = {&h};
-  cuda_try(cudaLaunchCooperativeKernel(
+  ::cuda::experimental::stf::cuda_try(::cudaLaunchCooperativeKernel(
     reinterpret_cast<void*>(reserved::unit_test_thread_hierarchy_sync<true, size_t(0), true, size_t(1)>),
     config[1],
     config[2],
@@ -480,7 +499,7 @@ UNITTEST("thread hierarchy sync")
     0,
     0));
 
-  cuda_try(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::cuda_try(::cudaDeviceSynchronize());
 };
 
 namespace reserved
@@ -508,9 +527,10 @@ UNITTEST("thread hierarchy inner sync")
   auto h           = thread_hierarchy<false, size_t(0), true, size_t(0)>(dev_id, p);
 
   auto config = p.get_config();
-  reserved::unit_test_thread_hierarchy_inner_sync<false, size_t(0), true, size_t(0)><<<config[1], config[2]>>>(h);
+  ::cuda::experimental::stf::reserved::unit_test_thread_hierarchy_inner_sync<false, size_t(0), true, size_t(0)>
+    <<<config[1], config[2]>>>(h);
 
-  cuda_try(cudaDeviceSynchronize());
+  ::cuda::experimental::stf::cuda_try(::cudaDeviceSynchronize());
 };
 
 #  endif // !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()

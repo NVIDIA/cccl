@@ -1,15 +1,33 @@
+// These tests compare and assign across float and double on purpose. nvc++ reports the promotion at the position
+// of the header code it instantiates (e.g. the common_type that thrust::complex's mixed-type operator== uses),
+// so suppress it before any header is included.
+#ifdef __NVCOMPILER
+#  pragma diag_suppress arith_float_promotion
+#endif // __NVCOMPILER
+
 #include <thrust/complex.h>
+#include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/std/type_traits>
+
 #include <complex>
-#include <iostream>
 #include <sstream>
-#include <type_traits>
 #include <vector>
 
 #include <unittest/unittest.h>
 
 _CCCL_DIAG_SUPPRESS_MSVC(4244) // conversion from 'const T1' to 'const T', possible loss of data
+// These tests exercise implicit float -> double promotion on purpose.
+_CCCL_DIAG_SUPPRESS_CLANG("-Wdouble-promotion")
+_CCCL_DIAG_SUPPRESS_GCC("-Wdouble-promotion")
+
+// clang-cuda calls its device-only overload of `signbit` for `std::signbit` in host code when the host standard library
+// declares `std::signbit` as a constexpr function template, as libc++ does since C++23. The functions of `std::complex`
+// that call `std::signbit` then fail to compile or link, so they cannot provide the reference results.
+#if _CCCL_CUDA_COMPILER(CLANG) && _CCCL_HOST_STD_LIB(LIBCXX) && _CCCL_STD_VER >= 2023
+#  define TEST_NO_STD_COMPLEX_SIGNBIT
+#endif // clang-cuda && libc++ && C++23
 
 /*
    The following tests do not check for the numerical accuracy of the operations.
@@ -447,8 +465,14 @@ TEMPLATE_LIST_TEST_CASE("ComplexBasicArithmetic", "[complex]", FloatingPointType
   CHECK(thrust::conj(a) == std::conj(b));
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::conj(a))>);
 
+#ifndef TEST_NO_STD_COMPLEX_SIGNBIT
   require_almost_equal(thrust::polar(data[0], data[1]), std::polar(data[0], data[1]));
+#endif // !TEST_NO_STD_COMPLEX_SIGNBIT
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::polar(data[0], data[1]))>);
+
+  // theta defaults to zero
+  CHECK(thrust::polar(data[0]) == thrust::complex<T>(data[0], T(0)));
+  STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::polar(data[0]))>);
 
   // random_samples does not seem to produce infinities so proj(z) == z
   CHECK(thrust::proj(a) == a);
@@ -567,7 +591,9 @@ TEMPLATE_LIST_TEST_CASE("ComplexPowerFunctions", "[complex]", FloatingPointTypes
     require_almost_equal(thrust::pow(a_thrust, 4), std::pow(a_std, 4));
     STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::pow(a_thrust, 4))>);
 
+#ifndef TEST_NO_STD_COMPLEX_SIGNBIT
     require_almost_equal(thrust::sqrt(a_thrust), std::sqrt(a_std));
+#endif // !TEST_NO_STD_COMPLEX_SIGNBIT
     STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::sqrt(a_thrust))>);
   }
 
@@ -622,15 +648,19 @@ TEMPLATE_LIST_TEST_CASE("ComplexTrigonometricFunctions", "[complex]", FloatingPo
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::sinh(a))>);
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::tanh(a))>);
 
+#ifndef TEST_NO_STD_COMPLEX_SIGNBIT
   require_almost_equal(thrust::acos(a), std::acos(c));
   require_almost_equal(thrust::asin(a), std::asin(c));
+#endif // !TEST_NO_STD_COMPLEX_SIGNBIT
   require_almost_equal(thrust::atan(a), std::atan(c));
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::acos(a))>);
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::asin(a))>);
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::atan(a))>);
 
+#ifndef TEST_NO_STD_COMPLEX_SIGNBIT
   require_almost_equal(thrust::acosh(a), std::acosh(c));
   require_almost_equal(thrust::asinh(a), std::asinh(c));
+#endif // !TEST_NO_STD_COMPLEX_SIGNBIT
   require_almost_equal(thrust::atanh(a), std::atanh(c));
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::acosh(a))>);
   STATIC_REQUIRE(cuda::std::is_same_v<thrust::complex<T>, decltype(thrust::asinh(a))>);

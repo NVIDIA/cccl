@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,13 +21,13 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/comp.h>
+#include <cuda/std/__algorithm/in_out_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -45,7 +45,7 @@ struct __read_from_tmp_value_tag
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _BinaryPredicate, class _InputIterator, class _Sent, class _OutputIterator>
-constexpr _CCCL_API pair<_InputIterator, _OutputIterator> __unique_copy(
+constexpr _CCCL_API ::cuda::std::ranges::in_out_result<_InputIterator, _OutputIterator> __unique_copy(
   _InputIterator __first,
   _Sent __last,
   _OutputIterator __result,
@@ -67,12 +67,12 @@ constexpr _CCCL_API pair<_InputIterator, _OutputIterator> __unique_copy(
       }
     }
   }
-  return pair<_InputIterator, _OutputIterator>(::cuda::std::move(__first), ::cuda::std::move(__result));
+  return {::cuda::std::move(__first), ::cuda::std::move(__result)};
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _BinaryPredicate, class _ForwardIterator, class _Sent, class _OutputIterator>
-constexpr _CCCL_API pair<_ForwardIterator, _OutputIterator> __unique_copy(
+constexpr _CCCL_API ::cuda::std::ranges::in_out_result<_ForwardIterator, _OutputIterator> __unique_copy(
   _ForwardIterator __first,
   _Sent __last,
   _OutputIterator __result,
@@ -94,12 +94,12 @@ constexpr _CCCL_API pair<_ForwardIterator, _OutputIterator> __unique_copy(
       }
     }
   }
-  return pair<_ForwardIterator, _OutputIterator>(::cuda::std::move(__first), ::cuda::std::move(__result));
+  return {::cuda::std::move(__first), ::cuda::std::move(__result)};
 }
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _BinaryPredicate, class _InputIterator, class _Sent, class _InputAndOutputIterator>
-constexpr _CCCL_API pair<_InputIterator, _InputAndOutputIterator> __unique_copy(
+constexpr _CCCL_API ::cuda::std::ranges::in_out_result<_InputIterator, _InputAndOutputIterator> __unique_copy(
   _InputIterator __first,
   _Sent __last,
   _InputAndOutputIterator __result,
@@ -118,7 +118,7 @@ constexpr _CCCL_API pair<_InputIterator, _InputAndOutputIterator> __unique_copy(
     }
     ++__result;
   }
-  return pair<_InputIterator, _InputAndOutputIterator>(::cuda::std::move(__first), ::cuda::std::move(__result));
+  return {::cuda::std::move(__first), ::cuda::std::move(__result)};
 }
 
 _CCCL_EXEC_CHECK_DISABLE
@@ -135,7 +135,7 @@ unique_copy(_InputIterator __first, _InputIterator __last, _OutputIterator __res
                                 __unique_copy_tags::__read_from_tmp_value_tag>>;
   return ::cuda::std::__unique_copy<_ClassicAlgPolicy>(
            ::cuda::std::move(__first), ::cuda::std::move(__last), ::cuda::std::move(__result), __pred, __algo_tag())
-    .second;
+    .out;
 }
 
 _CCCL_EXEC_CHECK_DISABLE

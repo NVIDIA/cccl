@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,7 +27,9 @@
 #include <cub/detail/uninitialized.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__functional/minimum.h>
@@ -99,7 +101,7 @@ private:
   // or directly use the supplied input iterator type
   using wrapped_input_iterator_t =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
+                               detail::CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
                                InputIteratorT>;
 
   // Using cub::NullType means no initial value is provided
@@ -210,7 +212,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   scan_one_segment(OffsetT input_begin_idx, OffsetT input_end_idx, OffsetT output_begin_idx)
   {
-    const OffsetT segment_items = ::cuda::std::max(input_end_idx, input_begin_idx) - input_begin_idx;
+    const OffsetT segment_items = (::cuda::std::max) (input_end_idx, input_begin_idx) - input_begin_idx;
     const OffsetT n_chunks      = ::cuda::ceil_div(segment_items, tile_items);
 
     AccumT exclusive_prefix{};
@@ -218,7 +220,7 @@ public:
 
     for (OffsetT chunk_id = 0; chunk_id < n_chunks;)
     {
-      const OffsetT chunk_begin = input_begin_idx + chunk_id * tile_items;
+      const OffsetT chunk_begin = input_begin_idx + (chunk_id * tile_items);
       const OffsetT chunk_end   = (::cuda::std::min) (chunk_begin + tile_items, input_end_idx);
 
       // chunk_size <= TILE_ITEMS, casting to int is safe
@@ -256,12 +258,12 @@ public:
         block_store_t storer(temp_storage.reused.store);
         if (chunk_size == tile_items)
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values);
         }
         else
         {
-          storer.Store(d_out + output_begin_idx + chunk_id * tile_items, // NOLINT(bugprone-misplaced-widening-cast)
+          storer.Store(d_out + output_begin_idx + (chunk_id * tile_items), // NOLINT(bugprone-misplaced-widening-cast)
                        thread_values,
                        chunk_size);
         }
@@ -309,7 +311,7 @@ public:
         temp_storage.fixed_size_mask = 1u;
       }
 
-      n_segments               = ::cuda::std::min(n_segments, static_cast<int>(NumSegments));
+      n_segments               = (::cuda::std::min) (n_segments, static_cast<int>(NumSegments));
       const unsigned n_chunks  = ::cuda::ceil_div(n_segments, threads_per_block);
       OffsetT exclusive_prefix = 0;
       using plus_t             = ::cuda::std::plus<>;
@@ -323,7 +325,7 @@ public:
         // TODO: use BlockLoad to load
         const OffsetT input_segment_begin = (work_id < n_segments) ? input_begin_idx_it[work_id] : 0;
         const OffsetT input_segment_end   = (work_id < n_segments) ? input_end_idx_it[work_id] : 0;
-        const OffsetT segment_size = ::cuda::std::max(input_segment_end, input_segment_begin) - input_segment_begin;
+        const OffsetT segment_size = (::cuda::std::max) (input_segment_end, input_segment_begin) - input_segment_begin;
 
         block_offset_scan_t offset_scanner(temp_storage.reused.offset_scan);
 

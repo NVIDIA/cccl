@@ -12,7 +12,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,9 +20,17 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__stf/internal/cooperative_group_system.cuh>
 #include <cuda/experimental/__stf/internal/execution_policy.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <array>
+#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace cuda::experimental::places
@@ -67,7 +75,7 @@ public:
     _CCCL_HOST_API level(::std::pair<hw_scope, size_t> desc, size_t local_mem = 0)
         : local_mem(local_mem)
     {
-      level_desc.push_back(mv(desc));
+      level_desc.push_back(::cuda::experimental::stf::mv(desc));
     }
     _CCCL_HOST_API level(::std::initializer_list<::std::pair<hw_scope, size_t>> desc, size_t local_mem = 0)
         : level_desc(desc.begin(), desc.end())
@@ -137,7 +145,7 @@ public:
 
   _CCCL_HOST_API void add_level(level l)
   {
-    levels.push_back(mv(l));
+    levels.push_back(::cuda::experimental::stf::mv(l));
   }
 
   _CCCL_HOST_API void set_level_mem(int level, size_t size)

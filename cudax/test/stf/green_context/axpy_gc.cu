@@ -8,8 +8,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__places/exec/green_context.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <vector>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::stf;
 

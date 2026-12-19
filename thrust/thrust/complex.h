@@ -10,7 +10,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,17 +18,10 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/detail/type_traits.h>
-#include <thrust/type_traits/is_trivially_relocatable.h>
-
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__fwd/complex.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/common_type.h>
-#include <cuda/std/__type_traits/remove_reference.h>
-
-#if _CCCL_HOSTED()
-#  include <complex>
-#endif // _CCCL_HOSTED()
+#include <cuda/std/__type_traits/remove_reference.h> // IWYU pragma: keep
 
 #define THRUST_STD_COMPLEX_REAL(z) \
   reinterpret_cast<const typename ::cuda::std::remove_reference_t<decltype(z)>::value_type(&)[2]>(z)[0]
@@ -509,7 +502,7 @@ _CCCL_HOST_DEVICE_API complex<T> conj(const complex<T>& z);
  *     .. versionadded:: 2.2.0
  *  \endverbatim
  */
-template <typename T0, typename T1>
+template <typename T0, typename T1 = T0>
 _CCCL_HOST_DEVICE_API complex<::cuda::std::common_type_t<T0, T1>> polar(const T0& m, const T1& theta = T1());
 
 /*! Returns the projection of a \p complex on the Riemann sphere.
@@ -1153,7 +1146,7 @@ _CCCL_HOST_DEVICE_API bool operator!=(const complex<T0>& x, const T1& y);
 
 THRUST_NAMESPACE_END
 
-#include <thrust/detail/complex/complex.inl>
+#include <thrust/detail/complex/complex.inl> // IWYU pragma: export
 
 #undef THRUST_STD_COMPLEX_REAL
 #undef THRUST_STD_COMPLEX_IMAG

@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,8 @@
 #  include <cub/detail/null_type.cuh>
 #  include <cub/device/dispatch/dispatch_common.cuh>
 #  include <cub/device/dispatch/dispatch_select_if.cuh>
-#  include <cub/util_device.cuh>
+#  include <cub/util_debug.cuh>
+#  include <cub/util_temporary_storage.cuh>
 
 #  include <thrust/detail/raw_reference_cast.h>
 #  include <thrust/detail/temporary_array.h>

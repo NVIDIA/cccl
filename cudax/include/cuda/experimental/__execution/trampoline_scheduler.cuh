@@ -20,7 +20,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,6 +28,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__cstdlib/abs.h>
 #include <cuda/std/__tuple_dir/ignore.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -39,6 +41,7 @@
 #include <cuda/experimental/__execution/cpos.cuh>
 #include <cuda/experimental/__execution/env.cuh>
 #include <cuda/experimental/__execution/fwd.cuh>
+#include <cuda/experimental/__execution/queries.cuh>
 #include <cuda/experimental/__execution/stop_token.cuh>
 
 // include this last:
@@ -238,9 +241,9 @@ private:
     using sender_concept = sender_t;
     template <class _Env>
     using __completions_in_t =
-      ::cuda::std::_If<unstoppable_token<stop_token_of_t<_Env>>,
-                       completion_signatures<set_value_t()>,
-                       completion_signatures<set_value_t(), set_stopped_t()>>;
+      ::cuda::std::conditional_t<unstoppable_token<stop_token_of_t<_Env>>,
+                                 completion_signatures<set_value_t()>,
+                                 completion_signatures<set_value_t(), set_stopped_t()>>;
 
     _CCCL_HOST_API explicit __schedule_sender(size_t __max_size, size_t __max_depth) noexcept
         : __max_recursion_size_(__max_size)

@@ -24,7 +24,7 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/limits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -33,20 +33,30 @@
 #endif // no system header
 
 #include <cuda/std/__exception/exception_macros.h>
+#include <cuda/std/__exception/throw_error.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
 
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task.cuh> // scheduler uses task
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh> // heft_scheduler uses statistics_t
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unique_id.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdlib> // rand()
 #include <filesystem> // ::std::filesystem::exists
 #include <fstream> // ::std::ifstream
 #include <iostream>
-#include <limits> // ::cuda::std::numeric_limits<double>::max()
 #include <random> // random_scheduler uses rng
 #include <sstream> // ::std::stringstream
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace cuda::experimental::stf::reserved
@@ -189,7 +199,7 @@ public:
       task_cost = default_cost;
     }
 
-    double best_end = ::cuda::std::numeric_limits<double>::max();
+    double best_end = (::cuda::std::numeric_limits<double>::max)();
     int best_device = -1;
 
     for (int i = 0; i < num_devices; i++)
@@ -357,7 +367,7 @@ private:
     {
       const ::std::string& symbol = dep.get_symbol();
       const auto& info            = cache.at(symbol); // need to use at() to keep method const
-      double earliest             = ::cuda::std::numeric_limits<double>::max();
+      double earliest             = (::cuda::std::numeric_limits<double>::max)();
 
       bool found_one = false;
 
@@ -369,7 +379,7 @@ private:
         if (device_info.first != msi_state::invalid)
         {
           found_one = true;
-          earliest  = ::cuda::std::min(earliest, device_info.second + comm_cost);
+          earliest  = (::cuda::std::min) (earliest, device_info.second + comm_cost);
         }
       }
 
@@ -395,14 +405,14 @@ private:
       {
         case access_mode::read:
         case access_mode::rw:
-          data_available = ::cuda::std::max(data_available, msi.when_available(device_id, dep));
+          data_available = (::cuda::std::max) (data_available, msi.when_available(device_id, dep));
           break;
         default:
           break;
       }
     }
 
-    double possible_start = ::cuda::std::max(when_can_start, data_available);
+    double possible_start = (::cuda::std::max) (when_can_start, data_available);
     double end            = possible_start + task_cost;
 
     return end;
@@ -465,7 +475,7 @@ inline ::std::unique_ptr<scheduler> scheduler::make(const char* schedule_type)
     return ::std::make_unique<heft_scheduler>();
   }
 
-  _CCCL_THROW(::std::invalid_argument,
-              ::std::string("invalid CUDASTF_SCHEDULE value '").append(schedule_type_s).append("'"));
+  _CCCL_THROW_STD(invalid_argument,
+                  ::std::string("invalid CUDASTF_SCHEDULE value '").append(schedule_type_s).append("'").c_str());
 }
 } // namespace cuda::experimental::stf::reserved

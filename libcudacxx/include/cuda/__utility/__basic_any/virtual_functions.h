@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,7 +25,7 @@
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/is_member_function_pointer.h>
 #include <cuda/std/__type_traits/is_pointer.h>
-#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/__type_traits/maybe_const.h>
 #include <cuda/std/__type_traits/remove_pointer.h>
 #include <cuda/std/__type_traits/type_identity.h>
@@ -73,7 +73,7 @@ template <class _Tp, class _FnType, class _Ret, bool _IsConst, bool _IsNothrow, 
 {
   using __value_type _CCCL_NODEBUG = ::cuda::std::__maybe_const<_IsConst, _Tp>;
 
-  if constexpr (::cuda::std::is_same_v<_Tp, void>)
+  if constexpr (::cuda::std::is_void_v<_Tp>)
   {
     // This instantiation is created only during the computation of the vtable
     // type. It is never actually called.
@@ -100,7 +100,7 @@ template <class _Tp, auto _Fn, class _Ret, bool _IsConst, bool _IsNothrow, class
 __override_fn_([[maybe_unused]] ::cuda::std::__maybe_const<_IsConst, void>* __pv,
                [[maybe_unused]] _Args... __args) noexcept(_IsNothrow) -> _Ret
 {
-  return __override_fn_dispatch_impl<_Tp, decltype(_Fn), _Ret, _IsConst, _IsNothrow, _Args...>(
+  return ::cuda::__override_fn_dispatch_impl<_Tp, decltype(_Fn), _Ret, _IsConst, _IsNothrow, _Args...>(
     _Fn, __pv, static_cast<_Args&&>(__args)...);
 }
 
@@ -170,7 +170,7 @@ template <auto _Fn>
 struct __virtual_fn
 {
   using __function_t _CCCL_NODEBUG = decltype(__virtual_override_fn<decltype(_Fn)>);
-  using __result_t _CCCL_NODEBUG   = decltype(__get_virtual_result(__function_t{}));
+  using __result_t _CCCL_NODEBUG   = decltype(::cuda::__get_virtual_result(__function_t{}));
 
   static constexpr bool __const_fn   = decltype(::cuda::__is_virtual_const(__function_t{}))::value;
   static constexpr bool __nothrow_fn = noexcept(::cuda::__get_virtual_result(__function_t{}));

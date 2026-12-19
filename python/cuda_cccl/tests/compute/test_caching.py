@@ -193,13 +193,18 @@ def _make_opaque_op(bias):
 def test_operator_cache_identity_does_not_collide_after_operator_is_dropped(factory):
     from cuda.compute._caching import CachableFunction
 
+    batch_size = 512
+    n_batches = 4
+
     seen = {}
-    for bias in range(2000):
-        op = factory(bias)
-        key = CachableFunction(op)
-        assert key not in seen, f"key for bias {bias} collided with {seen[key]}"
-        seen[key] = bias
-        del op
+    for batch_id in range(n_batches):
+        for iter_id in range(batch_size):
+            bias = batch_id * batch_size + iter_id
+            op = factory(bias)
+            key = CachableFunction(op)
+            assert key not in seen, f"key for bias {bias} collided with {seen[key]}"
+            seen[key] = bias
+            del op
         gc.collect()
 
 

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,6 +24,7 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
@@ -48,56 +49,6 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::scan
 {
-// Occupancy-sized batch grids may fall below the 500-CTA cutoff, which replaces nanosleeps with fences.
-// Keep these adapters to avoid that regression until deferred tuning selects the appropriate delay policy.
-// Backoff policies already wait independently of grid size.
-template <typename DelayConstructorT>
-struct batch_delay_constructor_t : DelayConstructorT
-{
-  using DelayConstructorT::DelayConstructorT;
-};
-
-// Persistent scans must retain positive waits even when the resident grid has fewer than 500 CTAs.
-template <unsigned int Delay, unsigned int L2WriteLatency>
-struct batch_delay_constructor_t<fixed_delay_constructor_t<Delay, L2WriteLatency>>
-{
-  struct delay_t
-  {
-    _CCCL_DEVICE_API void operator()()
-    {
-      if constexpr (Delay > 0)
-      {
-        _CUB::detail::always_delay_or_prevent_hoisting<Delay>();
-      }
-      else
-      {
-        default_no_delay_t{}();
-      }
-    }
-  };
-
-  _CCCL_DEVICE_API batch_delay_constructor_t(unsigned int /* seed */)
-  {
-    if constexpr (L2WriteLatency > 0)
-    {
-      _CUB::detail::always_delay<L2WriteLatency>();
-    }
-  }
-
-  _CCCL_DEVICE_API delay_t operator()()
-  {
-    return {};
-  }
-};
-
-template <unsigned int L2WriteLatency>
-struct batch_delay_constructor_t<no_delay_constructor_t<L2WriteLatency>>
-    : batch_delay_constructor_t<fixed_delay_constructor_t<0, L2WriteLatency>>
-{
-  using base_type = batch_delay_constructor_t<fixed_delay_constructor_t<0, L2WriteLatency>>;
-  using base_type::base_type;
-};
-
 template <typename AccumT>
 struct scan_batch_state
 {
@@ -315,6 +266,10 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
   static constexpr ScanPolicy active_policy = _CUB::detail::current_policy<PolicySelector>();
   if constexpr (active_policy.algorithm == ScanAlgorithm::lookahead)
   {
+    if constexpr (IsDeferred)
+    {
+      _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+    }
     const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
     // the lookahead implementation copies tiles from and to raw pointers (the dispatch unwraps contiguous iterators)
     constexpr bool contiguous_iterators = THRUST_NS_QUALIFIER::is_contiguous_iterator_v<InputIteratorT>
@@ -333,7 +288,7 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
         auto scan_params = scanKernelParams<it_value_t<InputIteratorT>, it_value_t<OutputIteratorT>, AccumT>{
           d_in, d_out, tile_state.lookahead.tile_states, tile_state.lookahead.atomic_counter, num_items, num_stages};
         _CUB::detail::scan::
-          device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(
+          device_scan_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder, IsDeferred>(
             scan_params, scan_op, init_value);
       }));
 #else
@@ -435,7 +390,7 @@ struct batch_completion_op
   // Called by all threads; only thread 0 reads tile_inclusive.
   _CCCL_DEVICE_API void operator()(const AccumT& tile_inclusive)
   {
-    static_assert(tiles_per_batch <= ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max());
+    static_assert(tiles_per_batch <= (::cuda::std::numeric_limits<::cuda::std::uint32_t>::max)());
     // The final batch never reuses the tile state, so it needs no retirement tracking.
     if (((tile_idx / tiles_per_batch) + 1) * tiles_per_batch >= num_tiles)
     {
@@ -461,7 +416,7 @@ struct batch_completion_op
     }
 
     // The block completing the final look-back resets the tile state and publishes the next batch.
-    if (__syncthreads_or(reset_batch))
+    if (::__syncthreads_or(reset_batch))
     {
       const auto batch_idx = tile_idx / tiles_per_batch;
       for (::cuda::std::uint32_t tile = threadIdx.x; tile < tiles_per_batch; tile += blockDim.x)
@@ -505,10 +460,8 @@ __launch_bounds__(device_scan_launch_bounds<PolicySelector>, 1) _CCCL_KERNEL_ATT
   constexpr ScanLookbackPolicy policy = _CUB::detail::current_policy<PolicySelector>().lookback;
   constexpr int tiles_per_batch       = policy.tiles_per_batch;
   static_assert(tiles_per_batch > 0, "Lookback scan batch size must be positive");
-  // Occupancy-based grids caused sharp regressions when the delay helper switched to fences below 500 CTAs.
-  // Use batch-specific adapters to retain nanosleeps while leaving other users of the delay constructors unchanged.
-  using delay_constructor = batch_delay_constructor_t<
-    delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>>;
+  using delay_constructor =
+    delay_constructor_t<policy.lookback_delay.kind, policy.lookback_delay.delay, policy.lookback_delay.l2_write_latency>;
   using scan_policy_t =
     agent_scan_policy<0,
                       0,

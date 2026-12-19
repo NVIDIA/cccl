@@ -14,6 +14,11 @@
 // error: asm statement unsupported in tile mode
 
 #include <cuda/pipeline>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include <cooperative_groups.h>
 

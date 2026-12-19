@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,10 +22,7 @@
 #endif // no system header
 
 #include <cuda/std/__type_traits/conditional.h>
-#include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
-#include <cuda/std/__type_traits/is_valid_expansion.h>
 
-#include <cuda/experimental/__detail/utility.cuh>
 #include <cuda/experimental/__execution/domain.cuh>
 #include <cuda/experimental/__execution/env.cuh>
 #include <cuda/experimental/__execution/fwd.cuh>
@@ -47,7 +44,7 @@ template <class _Domain, class _OpTag>
 struct __transform_sender_t
 {
   template <class _Sndr, class _Env>
-  using __domain_for_t = ::cuda::std::_If< //
+  using __domain_for_t = ::cuda::std::conditional_t< //
     __has_transform_sender<_Domain, _OpTag, _Sndr, _Env>,
     _Domain,
     default_domain>;

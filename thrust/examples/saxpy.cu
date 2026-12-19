@@ -1,11 +1,9 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
+#include <thrust/fill.h>
 #include <thrust/host_vector.h>
 #include <thrust/transform.h>
 
-#include <algorithm>
-#include <iostream>
-#include <iterator>
+#include <cuda/std/functional>
 
 // This example illustrates how to implement the SAXPY
 // operation (Y[i] = a * X[i] + Y[i]) using Thrust.

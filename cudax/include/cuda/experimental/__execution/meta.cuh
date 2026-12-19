@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,12 +21,13 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_valid_expansion.h>
+#include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__type_traits/type_list_operations.h>
 
-#include <cuda/experimental/__detail/utility.cuh>
+#include <cuda/experimental/__detail/type_traits.cuh>
 #include <cuda/experimental/__execution/diagnostics.cuh>
 
 #if __cpp_lib_three_way_comparison >= 201907L
@@ -94,9 +95,9 @@ struct __type_try_quote<_Fn, _Default>
 {
   template <class... _Ts>
   using __call _CCCL_NODEBUG =
-    typename ::cuda::std::_If<__is_instantiable_with<_Fn, _Ts...>, //
-                              __type_try_quote<_Fn>,
-                              ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
+    typename ::cuda::std::conditional_t<__is_instantiable_with<_Fn, _Ts...>, //
+                                        __type_try_quote<_Fn>,
+                                        ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
 };
 
 template <class _Return>
@@ -153,15 +154,15 @@ struct __type_self_or
 
 template <template <class...> class _Fn, class _Default, class... _Ts>
 using __type_call_or_quote =
-  typename ::cuda::std::_If<__is_instantiable_with<_Fn, _Ts...>,
-                            ::cuda::std::__type_quote<_Fn>,
-                            ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
+  typename ::cuda::std::conditional_t<__is_instantiable_with<_Fn, _Ts...>,
+                                      ::cuda::std::__type_quote<_Fn>,
+                                      ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
 
 template <class _Fn, class _Default, class... _Ts>
 using __type_call_or =
-  typename ::cuda::std::_If<__is_instantiable_with<_Fn::template __call, _Ts...>,
-                            _Fn,
-                            ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
+  typename ::cuda::std::conditional_t<__is_instantiable_with<_Fn::template __call, _Ts...>,
+                                      _Fn,
+                                      ::cuda::std::__type_always<_Default>>::template __call<_Ts...>;
 } // namespace cuda::experimental::execution
 
 #include <cuda/experimental/__execution/epilogue.cuh>

@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,9 +13,11 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/detail/type_traits.h>
 #include <thrust/iterator/iterator_categories.h>
 #include <thrust/iterator/iterator_traversal_tags.h>
+
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 
 THRUST_NAMESPACE_BEGIN
 
@@ -43,9 +45,9 @@ template <typename CategoryOrTraversal>
 struct iterator_category_to_traversal
 {
   using type _CCCL_NODEBUG =
-    ::cuda::std::_If<::cuda::std::is_convertible_v<CategoryOrTraversal, incrementable_traversal_tag>,
-                     CategoryOrTraversal,
-                     decltype(cat_to_traversal_impl(CategoryOrTraversal{}))>;
+    ::cuda::std::conditional_t<::cuda::std::is_convertible_v<CategoryOrTraversal, incrementable_traversal_tag>,
+                               CategoryOrTraversal,
+                               decltype(cat_to_traversal_impl(CategoryOrTraversal{}))>;
 };
 
 template <typename CategoryOrTraversal>

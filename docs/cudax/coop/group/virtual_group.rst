@@ -11,15 +11,14 @@
   class virtual_group : public /*group-interface-for*/<virtual_group>
   {
   public:
-    using unit_type       = Unit;
-    using level_type      = typename ParentGroup::level_type;
+    using unit_level      = Unit;
+    using boundary_level     = typename ParentGroup::boundary_level;
     using hierarchy_type  = typename ParentGroup::hierarchy_type;
 
-    template <typename Mapping>
-      requires cuda::std::same_as</*mapping-result-of*/<Unit, ParentGroup, Mapping>, MappingResult>
-    __device__ explicit virtual_group(const Unit& unit,
-                                      const ParentGroup& parent_group,
-                                      Mapping&& mapping);
+    template <group Parent, typename Mapping>
+      requires cuda::std::same_as</*viewed-group*/<Parent>, ParentGroup>
+        && cuda::std::same_as</*mapping-result-of*/<Unit, Parent, Mapping>, MappingResult>
+    __device__ explicit virtual_group(const Unit& unit, const Parent& parent_group, Mapping&& mapping);
 
     virtual_group(const virtual_group&) = delete;
 
@@ -30,12 +29,12 @@
     virtual_group& operator=(virtual_group&&) = delete;
   };
 
-  template </*hierarchy-level-type*/ Unit, group ParentGroup, typename Mapping>
-    requires /*unit-same-as-or-below*/<Unit, typename ParentGroup::unit_type>
-  virtual_group(const Unit&, const ParentGroup&, Mapping&&)
+  template </*hierarchy-level-type*/ Unit, group Parent, typename Mapping>
+    requires /*unit-same-as-or-below*/<Unit, typename Parent::unit_level>
+  virtual_group(const Unit&, const Parent&, Mapping&&)
     -> virtual_group<Unit,
-                      ParentGroup,
-                      /*mapping-result-of*/<Unit, ParentGroup, Mapping>>;
+                     /*viewed-group*/<Parent>,
+                     /*mapping-result-of*/<Unit, Parent, Mapping>>;
 
   } // namespace cuda::experimental::coop
 

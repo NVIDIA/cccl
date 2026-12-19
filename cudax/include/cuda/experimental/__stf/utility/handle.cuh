@@ -14,13 +14,15 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cuda/std/cassert>
 
 #include <cuda/experimental/__stf/utility/traits.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
@@ -101,7 +103,7 @@ public:
   /// @brief Constructs a handle from another handle.
   template <typename T1, handle_flags f1>
   _CCCL_HOST_API handle(handle<T1, f1> rhs)
-      : impl(mv(rhs.impl))
+      : impl(::cuda::experimental::stf::mv(rhs.impl))
   {
     if constexpr ((f & handle_flags::non_null) != handle_flags::defaults)
     {
@@ -169,7 +171,7 @@ public:
       static_assert((f1 & handle_flags::non_null) != handle_flags::defaults,
                     "Cannot assign a non-nullable handle from a nullable one.");
     }
-    impl = mv(rhs.impl);
+    impl = ::cuda::experimental::stf::mv(rhs.impl);
     return *this;
   }
 
@@ -229,8 +231,8 @@ public:
   {
     if (auto p = wp.lock())
     {
-      handle h{mv(p)};
-      ::cuda::std::forward<Fun>(fun)(mv(h));
+      handle h{::cuda::experimental::stf::mv(p)};
+      ::cuda::std::forward<Fun>(fun)(::cuda::experimental::stf::mv(h));
       return true;
     }
     return false;

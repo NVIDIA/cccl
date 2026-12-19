@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,7 +24,6 @@
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_valid_expansion.h>
 
-#include <cuda/experimental/__detail/utility.cuh>
 #include <cuda/experimental/__execution/domain.cuh>
 
 #include <cuda/experimental/__execution/prologue.cuh>
@@ -45,8 +44,10 @@ private:
   //! @tparam _Domain The domain to check.
   //! @tparam _Args The arguments to validate against the domain.
   template <class _Domain, class... _Args>
-  using __apply_domain_t _CCCL_NODEBUG = ::cuda::std::
-    _If<::cuda::std::_IsValidExpansion<__apply_sender_result_t, _Domain, _Args...>::value, _Domain, default_domain>;
+  using __apply_domain_t _CCCL_NODEBUG =
+    ::cuda::std::conditional_t<::cuda::std::_IsValidExpansion<__apply_sender_result_t, _Domain, _Args...>::value,
+                               _Domain,
+                               default_domain>;
 
 public:
   //! Applies a sender to a domain, tag, and arguments.

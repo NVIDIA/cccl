@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,10 +30,22 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
+
 #if _CCCL_HAS_FLOAT128()
 #  if _CCCL_CHECK_BUILTIN(builtin_huge_valf128) || _CCCL_COMPILER(GCC, >=, 7)
 #    define _CCCL_BUILTIN_HUGE_VALF128() __builtin_huge_valf128()
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_BUILTIN_HUGE_VALF128() static_cast<__float128>(__INFINITY__)
 #  endif // ^^^ has _CCCL_BUILTIN_HUGE_VALF128 ^^^
 
@@ -47,7 +59,7 @@
 #if _CCCL_HAS_FLOAT128()
 #  if _CCCL_CHECK_BUILTIN(builtin_nanf128) || _CCCL_COMPILER(GCC, >=, 7)
 #    define _CCCL_BUILTIN_NANF128() __builtin_nanf128("")
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_BUILTIN_NANF128() static_cast<__float128>(__NAN__)
 #  endif // ^^^ has _CCCL_BUILTIN_NANF128 ^^^
 
@@ -807,7 +819,7 @@ public:
 
   [[nodiscard]] _CCCL_TRIVIAL_API static constexpr type infinity() noexcept
   {
-#  if defined(_CCCL_BUILTIN_HUGE_VALF128)
+#  ifdef _CCCL_BUILTIN_HUGE_VALF128
     return _CCCL_BUILTIN_HUGE_VALF128();
 #  else // ^^^ _CCCL_BUILTIN_HUGE_VALF128 ^^^ // vvv !_CCCL_BUILTIN_HUGE_VALF128 vvv
     return ::cuda::std::bit_cast<type>(__uint128_t{0x7fff'0000'0000'0000} << 64);
@@ -815,13 +827,13 @@ public:
   }
   [[nodiscard]] _CCCL_TRIVIAL_API static constexpr type quiet_NaN() noexcept
   {
-#  if defined(_CCCL_BUILTIN_NANF128)
+#  ifdef _CCCL_BUILTIN_NANF128
     return _CCCL_BUILTIN_NANF128();
 #  else // ^^^ _CCCL_BUILTIN_NANF128 ^^^ // vvv !_CCCL_BUILTIN_NANF128 vvv
     return ::cuda::std::bit_cast<type>(__uint128_t{0x7fff'8000'0000'0000} << 64);
 #  endif // ^^^ !_CCCL_BUILTIN_NANF128 ^^^
   }
-#  if defined(_CCCL_BUILTIN_NANSF128)
+#  ifdef _CCCL_BUILTIN_NANSF128
   [[nodiscard]] _CCCL_TRIVIAL_API static constexpr type signaling_NaN() noexcept
   {
     return _CCCL_BUILTIN_NANSF128();
@@ -848,6 +860,15 @@ public:
 #endif // _CCCL_HAS_FLOAT128()
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

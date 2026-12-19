@@ -20,7 +20,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,7 +28,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
 #include <cuda/experimental/__stf/utility/unittest.cuh>
+
+#include <functional>
+#include <tuple>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
 
 namespace cuda::experimental::stf
 {
@@ -135,9 +143,9 @@ _CCCL_HOST_API size_t hash_all(const Ts&... vals)
   {
     static_assert(sizeof...(Ts) != 0);
     size_t seed = 0;
-    each_in_pack(
+    ::cuda::experimental::stf::each_in_pack(
       [&](auto& val) {
-        hash_combine(seed, val);
+        ::cuda::experimental::stf::hash_combine(seed, val);
       },
       vals...);
     return seed;
@@ -167,7 +175,7 @@ struct hash<::std::pair<T1, T2>>
    */
   _CCCL_HOST_API size_t operator()(const ::std::pair<T1, T2>& p) const
   {
-    return cuda::experimental::stf::hash_all(p.first, p.second);
+    return ::cuda::experimental::stf::hash_all(p.first, p.second);
   }
 };
 

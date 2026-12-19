@@ -8,7 +8,7 @@
 
 #include <thrust/detail/config.h>
 
-#include <thrust/random.h>
+#include <thrust/random/uniform_int_distribution.h>
 
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__bit/integral.h>
@@ -34,16 +34,20 @@ public:
       , r_mask((std::uint64_t{1} << r_bits) - 1)
       , l_mask((std::uint64_t{1} << l_bits) - 1)
   {
-    thrust::uniform_int_distribution<std::uint32_t> dist; // NOLINT(misc-const-correctness)
+    // NOLINTNEXTLINE(misc-const-correctness)
+    thrust::uniform_int_distribution<std::uint32_t> dist{0, static_cast<std::uint32_t>(l_mask)};
     for (auto& k : key)
     {
       k = dist(g);
     }
+    const thrust::uniform_int_distribution<std::uint32_t>::param_type gate_params{0, 1};
+    gate = dist(g, gate_params);
   }
 
   _CCCL_HOST_DEVICE_API std::uint64_t size() const
   {
-    return 1ull << (l_bits + r_bits);
+    // Zero denotes the full 64-bit domain, whose cardinality is not representable.
+    return (std::uint64_t{1} << l_bits) << r_bits;
   }
 
   _CCCL_HOST_DEVICE_API std::uint64_t operator()(const std::uint64_t val) const
@@ -52,8 +56,11 @@ public:
     // We cannot use the above because thrust PRNG generators incorrectly implement URBG requirements.
     // Mitchell, Rory, et al. "Bandwidth-optimal random shuffling for GPUs." ACM Transactions on Parallel Computing 9.1
     // (2022): 1-20.
-    uint32_t L = static_cast<uint32_t>(val >> r_bits);
-    uint32_t R = static_cast<uint32_t>(val & r_mask);
+
+    // This gate flips the parity of the permutation. Without this the round function only generates even permutations
+    const uint64_t gated_val = val + gate;
+    uint32_t L               = static_cast<uint32_t>((gated_val >> r_bits) & l_mask);
+    uint32_t R               = static_cast<uint32_t>(gated_val & r_mask);
     for (const auto k : key)
     {
       constexpr uint64_t m0  = 0xD2B74407B1CE6E93;
@@ -62,7 +69,7 @@ public:
       const uint32_t B_k     = static_cast<uint32_t>(product);
       const uint32_t L_prime = F_k ^ R;
 
-      const uint32_t R_prime = (B_k << (r_bits - l_bits)) | R >> l_bits;
+      const uint32_t R_prime = (B_k << (r_bits - l_bits)) | (static_cast<uint64_t>(R) >> l_bits);
       L                      = L_prime & l_mask;
       R                      = R_prime & r_mask;
     }
@@ -84,6 +91,7 @@ private:
   std::uint64_t r_mask;
   std::uint64_t l_mask;
   std::uint32_t key[num_rounds];
+  std::uint32_t gate;
 };
 
 //! \brief Adaptor for a bijection to work with any size problem. It achieves this by iterating the bijection until

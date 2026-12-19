@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,7 +23,9 @@
 #endif // no system header
 
 #include <cuda/__memcpy_async/group_traits.h>
+#include <cuda/__memcpy_async/make_warp_uniform.h>
 #include <cuda/__ptx/instructions/elect_sync.h> // IWYU pragma: keep
+#include <cuda/__ptx/instructions/get_sreg.h> // IWYU pragma: keep
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -31,21 +33,33 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_DEVICE
 
+//! Elects a single leader thread from the calling warp. For SM90+ will use ptx::elect_sync(), otherwise just selects
+//! lane 0. If the returned value is used as condition for an if statement, the compiler will emit a uniform data path
+//! for the branch.
+//!
+//! @pre All threads of the warp must call this function together.
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __warp_elect_one() noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_PROVIDES_SM_90, (return ::cuda::ptx::elect_sync(0xFFFFFFFF);), (return ::cuda::ptx::get_sreg_laneid() == 0;));
+}
+
 //! Elects a single leader thread from a one dimensional thread block. For SM90+ will use ptx::elect_sync() etc.,
 //! otherwise just selects the thread with ID 0. If the returned value is used as condition for an if statement, the
 //! compiler will emit a uniform data path for the branch.
+//!
+//! @pre All threads of the block must call this function together.
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE bool __block_elect_one() noexcept
 {
   _CCCL_ASSERT(blockDim.y == 1 && blockDim.z == 1, "The block must by one dimensional");
 
-  NV_IF_ELSE_TARGET(
-    NV_PROVIDES_SM_90,
-    (const auto tid             = threadIdx.x; //
-     const auto warp_id         = tid / 32;
-     const auto uniform_warp_id = ::__shfl_sync(~0, warp_id, 0); // broadcast from lane 0
-     return uniform_warp_id == 0 && ::cuda::ptx::elect_sync(~0); // elect a leader thread among warp 0
-     ),
-    (return threadIdx.x == 0;));
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_90,
+                    ({
+                      const auto __uniform_warp_id = ::cuda::device::__make_warp_uniform(threadIdx.x / 32);
+                      // elect a leader thread among warp 0
+                      return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one();
+                    }),
+                    (return threadIdx.x == 0;));
 }
 
 template <typename _Group>
@@ -55,11 +69,10 @@ template <typename _Group>
                (
                  if constexpr (is_thread_block_group_v<_Group>) {
                    // cooperative groups maps a multidimensional thread id into the thread rank the same way as warps do
-                   const unsigned __tid             = __g.thread_rank();
-                   const unsigned __warp_id         = __tid / 32;
-                   const unsigned __uniform_warp_id = ::__shfl_sync(~0, __warp_id, 0); // broadcast from lane 0
-                   return __uniform_warp_id == 0 && ::cuda::ptx::elect_sync(~0); // elect a leader thread among warp 0
-                 } else if constexpr (is_warp_group_v<_Group>) { return ::cuda::ptx::elect_sync(~0); }));
+                   const unsigned __uniform_warp_id = ::cuda::device::__make_warp_uniform(__g.thread_rank() / 32u);
+                   // elect a leader thread among warp 0
+                   return __uniform_warp_id == 0 && ::cuda::device::__warp_elect_one();
+                 } else if constexpr (is_warp_group_v<_Group>) { return ::cuda::device::__warp_elect_one(); }));
 
   return __g.thread_rank() == 0;
 }

@@ -8,10 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/devices>
+#include <cuda/std/span>
+
 #include <cuda/experimental/graph.cuh>
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/memory_resource.cuh>
 #include <cuda/experimental/stream.cuh>
+
+#include <utility>
 
 #include <testing.cuh>
 #include <utility.cuh>

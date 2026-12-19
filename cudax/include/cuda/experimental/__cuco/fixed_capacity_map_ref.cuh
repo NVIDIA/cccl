@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,9 @@
 
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__type_traits/is_bitwise_comparable.h>
+#include <cuda/std/__atomic/scopes.h>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/span.h>
 #include <cuda/std/__mdspan/extents.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__utility/forward.h>
@@ -119,7 +122,7 @@ private:
   // the (already valid) `capacity_v`, so when `_Capacity` is static the slot count travels through
   // the storage's extent at compile time and the probing iterator's modular reduction folds to a
   // constant.
-  using __storage_ref_type = __open_addressing::__slot_storage_ref<value_type, _BucketSize, capacity_v>;
+  using __storage_ref_type _CCCL_NODEBUG = __open_addressing::__slot_storage_ref<value_type, _BucketSize, capacity_v>;
 
   //! @brief Returns the slot count of the given span, validating it for the dynamic case.
   //!
@@ -136,7 +139,7 @@ private:
     return __slots.size();
   }
 
-  using __impl_type = __open_addressing::
+  using __impl_type _CCCL_NODEBUG = __open_addressing::
     __open_addressing_ref_impl<_Key, _Scope, _KeyEqual, _ProbingScheme, __storage_ref_type, __allows_duplicates>;
 
   __impl_type __impl;
@@ -253,7 +256,7 @@ public:
   template <class _NewKeyEqual>
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto rebind_key_eq(const _NewKeyEqual& __predicate) const
   {
-    using __rebound_ref =
+    using __rebound_ref _CCCL_NODEBUG =
       fixed_capacity_map_ref<_Key, _Tp, _Scope, _NewKeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
 
     return ::cuda::experimental::cuco::detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
@@ -281,7 +284,7 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto rebind_hash_function(const _NewHash& __hash) const
   {
     const auto __probing_scheme = probing_scheme().rebind_hash_function(__hash);
-    using __rebound_ref =
+    using __rebound_ref _CCCL_NODEBUG =
       fixed_capacity_map_ref<_Key,
                              _Tp,
                              _Scope,
@@ -380,7 +383,7 @@ public:
       _CCCL_ASSERT(__slots.size() == capacity(), "destination storage size must equal the map capacity");
     }
     __impl.make_copy(__group, __slots.data());
-    using __copy_ref_type =
+    using __copy_ref_type _CCCL_NODEBUG =
       fixed_capacity_map_ref<_Key, _Tp, _NewScope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
     return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
            ? __copy_ref_type{empty_key<_Key>{empty_key_sentinel()},

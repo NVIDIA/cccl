@@ -241,7 +241,7 @@ template <class P>
   {
     return static_cast<stf_host_launch_handle>(opaque_bits);
   }
-  else if constexpr (::std::is_same_v<P, reserved::host_launch_deps>)
+  else if constexpr (::std::is_same_v<P, host_launch_deps>)
   {
     return static_cast<stf_host_launch_deps_handle>(opaque_bits);
   }
@@ -298,7 +298,7 @@ template <class Opaque>
   }
   else if constexpr (::std::is_same_v<Opaque*, stf_host_launch_deps_handle>)
   {
-    return static_cast<const reserved::host_launch_deps*>(opaque_bits);
+    return static_cast<const host_launch_deps*>(opaque_bits);
   }
   else if constexpr (::std::is_same_v<Opaque*, stf_exec_place_scope_handle>)
   {
@@ -1214,6 +1214,23 @@ stf_data_place_handle stf_data_place_composite_cute(stf_exec_place_handle grid, 
   };
 }
 
+void* stf_ctx_allocate(stf_ctx_handle ctx, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&]() -> void* {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    return from_opaque(ctx)->allocate(size, cached != 0, *from_opaque(where));
+  };
+}
+
+stf_error_t stf_ctx_deallocate(stf_ctx_handle ctx, void* ptr, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    from_opaque(ctx)->deallocate(ptr, size, cached != 0, *from_opaque(where));
+    return STF_SUCCESS;
+  };
+}
+
 stf_ctx_handle stf_ctx_create(void)
 {
   return stf_boundary->*[&] {
@@ -1347,7 +1364,7 @@ stf_error_t stf_ctx_wait(stf_ctx_handle ctx, stf_logical_data_handle ld, void* o
       auto builder = context_ptr->host_launch();
       builder.add_deps(task_dep_untyped(*ld_ptr, access_mode::read));
       builder.set_symbol("wait");
-      builder->*[dst, cap](reserved::host_launch_deps& deps) {
+      builder->*[dst, cap](host_launch_deps& deps) {
         auto data      = deps.get<slice<char>>(0);
         size_t copy_sz = ::std::min(cap, static_cast<size_t>(data.extent(0)));
         // The destination must not overlap the logical data range: in practice the
@@ -1797,7 +1814,7 @@ stf_error_t stf_host_launch_submit(stf_host_launch_handle h, stf_host_callback_f
     _CCCL_ASSERT(callback != nullptr, "callback must not be null");
 
     auto* scope_ptr = static_cast<context::host_launch_builder*>(static_cast<void*>(h));
-    (*scope_ptr)->*[callback](cuda::experimental::stf::reserved::host_launch_deps& deps) {
+    (*scope_ptr)->*[callback](cuda::experimental::stf::host_launch_deps& deps) {
       callback(to_opaque(&deps));
     };
     return STF_SUCCESS;
@@ -2430,6 +2447,34 @@ stf_logical_data_handle stf_stackable_logical_data_no_export_empty(stf_ctx_handl
   };
 }
 
+stf_error_t stf_stackable_set_scope_symbol(stf_ctx_handle ctx, const char* symbol)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr, "stackable context handle must not be null");
+    _CCCL_ASSERT(symbol != nullptr, "symbol must not be null");
+    auto* sctx = from_opaque_sctx(ctx);
+    sctx->get_node(sctx->get_head_offset())->ctx.get_dot()->set_ctx_symbol(::std::string(symbol));
+    return STF_SUCCESS;
+  };
+}
+
+void* stf_stackable_allocate(stf_ctx_handle ctx, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&]() -> void* {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    return from_opaque_sctx(ctx)->allocate(size, cached != 0, *from_opaque(where));
+  };
+}
+
+stf_error_t stf_stackable_deallocate(stf_ctx_handle ctx, void* ptr, size_t size, stf_data_place_handle where, int cached)
+{
+  return stf_boundary->*[&] {
+    _CCCL_ASSERT(ctx != nullptr && where != nullptr, "context and data place handles must not be null");
+    from_opaque_sctx(ctx)->deallocate(ptr, size, cached != 0, *from_opaque(where));
+    return STF_SUCCESS;
+  };
+}
+
 stf_logical_data_handle stf_stackable_token(stf_ctx_handle ctx)
 {
   return stf_boundary->*[&] {
@@ -2619,7 +2664,7 @@ stf_error_t stf_stackable_host_launch_submit(stf_host_launch_handle h, stf_host_
     _CCCL_ASSERT(callback != nullptr, "callback must not be null");
 
     auto* scope_ptr = static_cast<context::host_launch_builder*>(static_cast<void*>(h));
-    (*scope_ptr)->*[callback](reserved::host_launch_deps& deps) {
+    (*scope_ptr)->*[callback](host_launch_deps& deps) {
       callback(to_opaque(&deps));
     };
     return STF_SUCCESS;

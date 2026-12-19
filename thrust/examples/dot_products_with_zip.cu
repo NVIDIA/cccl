@@ -1,10 +1,12 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/random.h>
 #include <thrust/transform.h>
 
+#include <cuda/std/tuple>
+
+#include <cstddef>
 #include <iostream>
 
 // This example shows how thrust::zip_iterator can be used to create a

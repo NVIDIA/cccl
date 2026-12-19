@@ -1,6 +1,5 @@
 #include <thrust/device_vector.h>
 #include <thrust/extrema.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/transform_reduce.h>
 
@@ -8,7 +7,9 @@
 
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <limits>
+#include <string>
 
 // This example computes several statistical properties of a data
 // series in a single reduction.  The algorithm is described in detail here:

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -15,12 +15,17 @@
 
 #include <cub/agent/agent_reduce_by_key.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/non_void_value.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_streaming_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce_by_key.cuh>
 #include <cub/device/dispatch/tuning/tuning_rle_encode.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_vsmem.cuh>
 
 #include <cuda/__device/compute_capability.h>
@@ -282,7 +287,7 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
   if constexpr (sizeof(OffsetT) > sizeof(int))
   {
     // one CTA per tile: the x-grid limit caps the supported input size (>= 16 TiB of keys at the smallest tile)
-    if (num_tiles_wide > static_cast<OffsetT>(::cuda::std::numeric_limits<int>::max()))
+    if (num_tiles_wide > static_cast<OffsetT>((::cuda::std::numeric_limits<int>::max)()))
     {
       return CubDebug(cudaErrorInvalidValue);
     }
@@ -353,10 +358,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
@@ -382,10 +383,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
                   key_ring_stages,
                   pos_ring_stages,
                   keys_staged)))
-    {
-      return error;
-    }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }

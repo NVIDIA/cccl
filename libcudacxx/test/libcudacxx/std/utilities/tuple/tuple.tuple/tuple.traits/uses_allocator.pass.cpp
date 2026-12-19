@@ -16,8 +16,6 @@
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 struct A
 {};
 

@@ -1,5 +1,11 @@
+#include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
+#include <thrust/host_vector.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 #include <thrust/reverse.h>
+#include <thrust/system/cuda/execution_policy.h>
+
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

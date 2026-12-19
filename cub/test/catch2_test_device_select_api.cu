@@ -6,25 +6,35 @@
 #include <cub/device/device_select.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
 #include <thrust/memory.h>
 
-#include <cuda/functional>
+#include <cuda/std/cstdint>
 
 #include <cstddef>
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+// example-begin segmented-select-iseven
+struct is_even_t
+{
+  __host__ __device__ bool operator()(int flag) const
+  {
+    return flag % 2 == 0;
+  }
+};
+// example-end segmented-select-iseven
 
 CUB_TEST("cub::DeviceSelect::FlaggedIf works with int data elements", "[select][device]", CUB_SMALL)
 {
-  // example-begin segmented-select-flaggedif
+  // example-begin segmented-select-flaggedif-basic
   constexpr int num_items         = 8;
   c2h::device_vector<int> d_in    = {0, 1, 2, 3, 4, 5, 6, 7};
   c2h::device_vector<int> d_flags = {8, 6, 7, 5, 3, 0, 9, 3};
   c2h::device_vector<int> d_out(num_items);
   c2h::device_vector<int> d_num_selected_out(num_items);
-  const cuda::__is_even is_even{};
+  const is_even_t is_even{};
 
   // Determine temporary device storage requirements
   size_t temp_storage_bytes = 0;
@@ -61,7 +71,7 @@ CUB_TEST("cub::DeviceSelect::FlaggedIf works with int data elements", "[select][
   }
 
   const c2h::device_vector<int> expected{0, 1, 5};
-  // example-end segmented-select-flaggedif
+  // example-end segmented-select-flaggedif-basic
   REQUIRE(query_error == cudaSuccess);
   REQUIRE(error == cudaSuccess);
 
@@ -77,7 +87,7 @@ CUB_TEST("cub::DeviceSelect::FlaggedIf in-place works with int data elements", "
   c2h::device_vector<int> d_data  = {0, 1, 2, 3, 4, 5, 6, 7};
   c2h::device_vector<int> d_flags = {8, 6, 7, 5, 3, 0, 9, 3};
   c2h::device_vector<int> d_num_selected_out(num_items);
-  const cuda::__is_even is_even{};
+  const is_even_t is_even{};
 
   // Determine temporary device storage requirements
   size_t temp_storage_bytes = 0;
@@ -117,7 +127,7 @@ CUB_TEST("cub::DeviceSelect::FlaggedIf in-place works with int data elements", "
 
 CUB_TEST("cub::DeviceSelect::Unique in-place works with int data elements", "[select][device]", CUB_SMALL)
 {
-  // example-begin select-unique-inplace
+  // example-begin select-unique-inplace-basic
   constexpr int num_items                       = 8;
   thrust::device_vector<int> d_data             = {0, 2, 2, 9, 5, 5, 5, 8};
   thrust::device_vector<int> d_num_selected_out = {0};
@@ -150,7 +160,7 @@ CUB_TEST("cub::DeviceSelect::Unique in-place works with int data elements", "[se
   d_data.resize(d_num_selected_out[0]);
 
   const thrust::device_vector<int> expected{0, 2, 9, 5, 8};
-  // example-end select-unique-inplace
+  // example-end select-unique-inplace-basic
   REQUIRE(query_error == cudaSuccess);
   REQUIRE(error == cudaSuccess);
 
@@ -158,7 +168,7 @@ CUB_TEST("cub::DeviceSelect::Unique in-place works with int data elements", "[se
   REQUIRE(d_data == expected);
 }
 
-// example-begin select-unique-inplace-eqop-myequalityop
+// example-begin select-unique-inplace-myequalityop
 struct my_equality_op
 {
   __host__ __device__ bool operator()(int lhs, int rhs) const
@@ -166,7 +176,7 @@ struct my_equality_op
     return lhs == rhs;
   }
 };
-// example-end select-unique-inplace-eqop-myequalityop
+// example-end select-unique-inplace-myequalityop
 
 CUB_TEST("cub::DeviceSelect::Unique in-place with equality_op works with int data elements",
          "[select][device]",

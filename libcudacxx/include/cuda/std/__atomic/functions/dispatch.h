@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,6 +28,7 @@
 #include <cuda/std/__atomic/functions/generic.h>
 #include <cuda/std/__atomic/functions/host.h>
 #include <cuda/std/__atomic/order.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/copy_cv.h>
 #include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/cassert>
@@ -195,21 +196,21 @@ template <class _Backend, class _Fn, class _Sco, class... _Args>
     switch (::cuda::std::__atomic_order_to_int(__success))
     {
       case __ATOMIC_RELAXED:
-        return __cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_relaxed>(
+        return ::cuda::std::__cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_relaxed>(
           __backend, __fn, __failure_order, __scope, __args...);
       case __ATOMIC_CONSUME:
         [[fallthrough]];
       case __ATOMIC_ACQUIRE:
-        return __cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_acquire>(
+        return ::cuda::std::__cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_acquire>(
           __backend, __fn, __failure_order, __scope, __args...);
       case __ATOMIC_RELEASE:
-        return __cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_release>(
+        return ::cuda::std::__cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_release>(
           __backend, __fn, __failure_order, __scope, __args...);
       case __ATOMIC_ACQ_REL:
-        return __cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_acq_rel>(
+        return ::cuda::std::__cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_acq_rel>(
           __backend, __fn, __failure_order, __scope, __args...);
       case __ATOMIC_SEQ_CST:
-        return __cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_seq_cst>(
+        return ::cuda::std::__cuda_atomic_compare_exchange_failure_order_dispatch<__cuda_atomic_order_seq_cst>(
           __backend, __fn, __failure_order, __scope, __args...);
       default:
         _CCCL_ASSERT(false, "invalid compare-exchange success memory order");
@@ -240,7 +241,7 @@ _CCCL_HOST_DEVICE_API void __cuda_atomic_load_dispatch(
   using __proxy_pointee              = __copy_cv_t<_Type, __proxy_t>;
   using __proxy_tag                  = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   const __proxy_pointee* __ptr_proxy = reinterpret_cast<const __proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy             = reinterpret_cast<__proxy_t*>(&__dst);
+  __proxy_t* __dst_proxy             = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -287,7 +288,7 @@ __cuda_atomic_store_dispatch(_Backend __backend, _Type* __ptr, _Up __val, memory
   using __proxy_tag            = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
   __value_type __store         = __val;
-  const __proxy_t* __val_proxy = reinterpret_cast<__proxy_t*>(&__store);
+  const __proxy_t* __val_proxy = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__store));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -335,7 +336,7 @@ template <class _Backend, class _Type, class _Cas, class _Sco>
   using __proxy_tag            = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
   __proxy_t* __exp_proxy       = reinterpret_cast<__proxy_t*>(__exp);
-  const __proxy_t* __des_proxy = reinterpret_cast<__proxy_t*>(&__des);
+  const __proxy_t* __des_proxy = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__des));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -375,8 +376,9 @@ _CCCL_HOST_DEVICE_API void __cuda_atomic_exchange_dispatch(
   using __proxy_pointee _CCCL_NODEBUG = __copy_cv_t<_Type, __proxy_t>;
   using __proxy_tag _CCCL_NODEBUG     = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __proxy_pointee* __ptr_proxy        = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __old_proxy              = reinterpret_cast<__proxy_t*>(&__old);
-  __proxy_t* __new_proxy              = reinterpret_cast<__proxy_t*>(&__new); // NOLINT(misc-const-correctness)
+  __proxy_t* __old_proxy              = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__old));
+  // NOLINTNEXTLINE(misc-const-correctness)
+  __proxy_t* __new_proxy = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__new));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -429,8 +431,8 @@ __cuda_atomic_fetch_add_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_tag     = __cuda_atomic_deduce_arithmetic_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -441,7 +443,7 @@ __cuda_atomic_fetch_add_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_add<_Backend, __proxy_pointee> __bound_add{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_add, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_add, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -469,8 +471,8 @@ __cuda_atomic_fetch_and_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_tag     = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -481,7 +483,7 @@ __cuda_atomic_fetch_and_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_and<_Backend, __proxy_pointee> __bound_and{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_and, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_and, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -509,8 +511,8 @@ __cuda_atomic_fetch_max_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_tag     = __cuda_atomic_deduce_minmax_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -521,7 +523,7 @@ __cuda_atomic_fetch_max_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_max<_Backend, __proxy_pointee> __bound_max{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_max, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_max, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -549,8 +551,8 @@ __cuda_atomic_fetch_min_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_tag     = __cuda_atomic_deduce_minmax_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -561,7 +563,7 @@ __cuda_atomic_fetch_min_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_min<_Backend, __proxy_pointee> __bound_min{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_min, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_min, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -589,8 +591,8 @@ __cuda_atomic_fetch_or_dispatch(_Backend __backend, _Type* __ptr, _Up __op, memo
   using __proxy_tag     = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -601,7 +603,7 @@ __cuda_atomic_fetch_or_dispatch(_Backend __backend, _Type* __ptr, _Up __op, memo
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_or<_Backend, __proxy_pointee> __bound_or{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_or, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_or, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -629,8 +631,8 @@ __cuda_atomic_fetch_xor_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_tag     = __cuda_atomic_deduce_bitwise_tag_t<__value_type>;
   __value_type __dst{};
   __proxy_pointee* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(&__dst);
-  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(&__op);
+  __proxy_t* __dst_proxy       = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__dst));
+  const __proxy_t* __op_proxy  = reinterpret_cast<__proxy_t*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {
@@ -641,7 +643,7 @@ __cuda_atomic_fetch_xor_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   }
 #endif // _CCCL_CUDA_COMPILATION()
   __cuda_atomic_bind_fetch_xor<_Backend, __proxy_pointee> __bound_xor{__backend, __ptr_proxy, __dst_proxy, *__op_proxy};
-  __cuda_atomic_fetch_order_dispatch(__backend, __bound_xor, __order, __scope, __proxy_tag{});
+  ::cuda::std::__cuda_atomic_fetch_order_dispatch(__backend, __bound_xor, __order, __scope, __proxy_tag{});
   return __dst;
 }
 
@@ -674,8 +676,8 @@ __cuda_atomic_fetch_sub_dispatch(_Backend __backend, _Type* __ptr, _Up __op, mem
   using __proxy_operand = __cuda_atomic_deduce_arithmetic_tag_t<__value_type>;
   __value_type __dst{};
   auto* __ptr_proxy = reinterpret_cast<__proxy_pointee*>(__ptr);
-  auto* __dst_proxy = reinterpret_cast<__proxy_type*>(&__dst);
-  auto* __op_proxy  = reinterpret_cast<__proxy_type*>(&__op);
+  auto* __dst_proxy = reinterpret_cast<__proxy_type*>(::cuda::std::addressof(__dst));
+  auto* __op_proxy  = reinterpret_cast<__proxy_type*>(::cuda::std::addressof(__op));
 #if _CCCL_CUDA_COMPILATION()
   if constexpr (_Backend::__requires_local_memory_workaround)
   {

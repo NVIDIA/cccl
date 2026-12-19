@@ -10,11 +10,13 @@
 
 #include <thrust/device_vector.h>
 #include <thrust/sequence.h>
-#include <thrust/sort.h>
 
 #include <cuda/functional>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/stream>
+
+#include <cstddef>
+#include <vector>
 
 #include "nvbench_helper.cuh"
 

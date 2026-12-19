@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -150,7 +150,7 @@ __mod_pow(::cuda::std::uint64_t __b, ::cuda::std::uint64_t __e, ::cuda::std::uin
 //! @return The smallest prime in the search range, or zero if none exists
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::uint64_t
 __next_prime(::cuda::std::uint64_t __n,
-             ::cuda::std::uint64_t __upper_bound = ::cuda::std::numeric_limits<::cuda::std::uint64_t>::max()) noexcept
+             ::cuda::std::uint64_t __upper_bound = (::cuda::std::numeric_limits<::cuda::std::uint64_t>::max)()) noexcept
 {
   if (__upper_bound < 2 || __n > __upper_bound)
   {

@@ -12,15 +12,18 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <nv/target>
 
@@ -60,12 +63,14 @@
 // CUB_DEBUG_SYNC also enables CUB_DEBUG_LOG
 #ifdef CUB_DEBUG_SYNC
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  ifndef CUB_DEBUG_LOG
 #    define CUB_DEBUG_LOG
@@ -75,12 +80,14 @@
 // CUB_DEBUG_ALL = CUB_DEBUG_LOG + CUB_DEBUG_SYNC
 #ifdef CUB_DEBUG_ALL
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  ifndef CUB_DEBUG_LOG
 #    define CUB_DEBUG_LOG
@@ -118,14 +125,14 @@ Debug(cudaError_t error, [[maybe_unused]] const char* filename, [[maybe_unused]]
   #ifndef CUB_RDC_ENABLED
   #define CUB_TEMP_DEVICE_CODE
   #else
-  #define CUB_TEMP_DEVICE_CODE last_error = cudaGetLastError()
+  #define CUB_TEMP_DEVICE_CODE last_error = ::cudaGetLastError()
   #endif
 
   cudaError_t last_error = cudaSuccess; // NOLINT(misc-const-correctness)
 
   NV_IF_ELSE_TARGET(
     NV_IS_HOST,
-    (last_error = cudaGetLastError();),
+    (last_error = ::cudaGetLastError();),
     (CUB_TEMP_DEVICE_CODE;)
   );
 
@@ -181,7 +188,7 @@ Debug(cudaError_t error, [[maybe_unused]] const char* filename, [[maybe_unused]]
 /**
  * \brief Log macro for printf statements.
  */
-#if !defined(_CubLog)
+#ifndef _CubLog
 #  if _CCCL_HOSTJIT()
 #    define _CubLog(format, ...) (void(0))
 #  else // ^^^ _CCCL_HOSTJIT() ^^^ / vvv !_CCCL_HOSTJIT() vvv

@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,10 +20,12 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/detail/null_type.cuh>
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/constant.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_reduce_shfl.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
@@ -80,14 +82,14 @@ struct BlockReduceWarpReductions
   static constexpr int warps = ::cuda::ceil_div(threads_per_block, warp_threads);
 
   /// The logical warp size for warp reductions
-  static constexpr int logical_warp_size = ::cuda::std::min(threads_per_block, warp_threads);
+  static constexpr int logical_warp_size = (::cuda::std::min) (threads_per_block, warp_threads);
 
   /// Whether or not the logical warp size evenly divides the thread block size
   static constexpr bool even_warp_multiple = (threads_per_block % logical_warp_size == 0);
 
   static_assert(WarpAggregateThreshold >= -1, "WarpAggregateThreshold must be -1, 0, or positive");
 
-  using WarpReduceInternal = typename WarpReduce<T, logical_warp_size>::InternalWarpReduce;
+  using WarpReduceInternal _CCCL_NODEBUG = WarpReduce<T, logical_warp_size>;
 
   /// Shared memory storage layout type
   struct _TempStorage
@@ -205,16 +207,15 @@ struct BlockReduceWarpReductions
       if (warp_id == 0)
       {
         const int num_warps =
-          FullTile ? warps : ::cuda::std::min(::cuda::ceil_div(num_valid, logical_warp_size), +warps);
+          FullTile ? warps : (::cuda::std::min) (::cuda::ceil_div(num_valid, logical_warp_size), +warps);
 
         const T val = (lane_id < num_warps) ? temp_storage.warp_aggregates[lane_id] : T{};
 
         constexpr int logical_lanes = ::cuda::next_power_of_two(warps);
-        NullType dummy_storage;
-        WarpReduceShfl<T, logical_lanes> warp_reduce(dummy_storage);
+        WarpReduceShfl<T, logical_lanes> warp_reduce{};
 
         constexpr bool all_lanes_valid = FullTile && (warps == logical_lanes);
-        warp_aggregate                 = warp_reduce.template Reduce<all_lanes_valid>(val, num_warps, reduction_op);
+        warp_aggregate = warp_reduce.Reduce(val, num_warps, reduction_op, bool_constant_v<all_lanes_valid>);
       }
       return warp_aggregate;
     }
@@ -263,26 +264,31 @@ struct BlockReduceWarpReductions
   template <bool FullTile, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, int num_valid, ReductionOp reduction_op)
   {
-    const int warp_offset = warp_id * logical_warp_size;
-    const int warp_num_valid =
-      ((FullTile && even_warp_multiple) || (warp_offset + logical_warp_size <= num_valid))
-        ? logical_warp_size
-        : num_valid - warp_offset;
+    [[maybe_unused]] const int warp_offset = warp_id * logical_warp_size;
 
     // Warp reduction in every warp
-    const T warp_aggregate = WarpReduceInternal(temp_storage.warp_reduce[warp_id])
-                               .template Reduce<(FullTile && even_warp_multiple)>(input, warp_num_valid, reduction_op);
+    WarpReduceInternal warp_reduce(temp_storage.warp_reduce[warp_id]);
+    if constexpr (FullTile && even_warp_multiple)
+    {
+      input = warp_reduce.Reduce(input, reduction_op);
+    }
+    else
+    {
+      const int warp_num_valid =
+        (warp_offset + logical_warp_size <= num_valid) ? logical_warp_size : num_valid - warp_offset;
+      input = warp_reduce.Reduce(input, reduction_op, warp_num_valid);
+    }
 
     // Update outputs and block_aggregate with warp-wide aggregates from lane-0s
     // The atomic accumulation of warp aggregates is only valid for addition
     if constexpr (IsDeterministic || !::cuda::__is_cuda_std_plus_v<ReductionOp, T>)
     {
-      return ApplyWarpAggregates<FullTile>(reduction_op, warp_aggregate, num_valid);
+      return ApplyWarpAggregates<FullTile>(reduction_op, input, num_valid);
     }
     else
     {
       // Warps without valid items contribute the additive identity
-      const T add_value = (FullTile || warp_offset < num_valid) ? warp_aggregate : T{};
+      const T add_value = (FullTile || warp_offset < num_valid) ? input : T{};
       return ApplyWarpAggregatesNonDeterministic(reduction_op, add_value);
     }
   }

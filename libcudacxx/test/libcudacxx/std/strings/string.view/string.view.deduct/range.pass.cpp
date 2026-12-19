@@ -20,6 +20,7 @@
 
 #include "literal.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class CharT>
 TEST_FUNC constexpr void test_range_deduct()

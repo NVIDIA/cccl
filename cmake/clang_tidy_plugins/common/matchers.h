@@ -13,6 +13,8 @@
 
 namespace clang::tidy::cccl::util
 {
+using namespace ast_matchers; // NOLINT
+
 AST_MATCHER_P(Decl, isExpansionInHeaderFile, const FileExtensionsSet*, extensions) // NOLINT
 {
   const auto begin    = Node.getBeginLoc();
@@ -23,10 +25,22 @@ AST_MATCHER_P(Decl, isExpansionInHeaderFile, const FileExtensionsSet*, extension
       || (extensions->contains("") && !filename.empty() && llvm::sys::path::extension(filename).empty());
 }
 
-using file_matching_type = decltype(ast_matchers::isExpansionInFileMatching(""));
+using file_matching_type = decltype(isExpansionInFileMatching(""));
 
 AST_MATCHER_FUNCTION(file_matching_type, isExpansionInTestOrExampleFile)
 {
-  return ast_matchers::isExpansionInFileMatching(".*/(test|c2h|examples)/.*");
+  return isExpansionInFileMatching(".*/(test|c2h|examples)/.*");
+}
+
+template <class... MatcherT>
+[[nodiscard]] DeclarationMatcher namespaceMatches(StringRef regex, const MatcherT&... inner)
+{
+  return namespaceDecl(matchesName(regex), inner...);
+}
+
+template <class MatcherT>
+[[nodiscard]] DeclarationMatcher namespaceCudaStd(const MatcherT& InnerMatcher)
+{
+  return namespaceMatches("^::cuda::std($|::)", InnerMatcher);
 }
 } // namespace clang::tidy::cccl::util

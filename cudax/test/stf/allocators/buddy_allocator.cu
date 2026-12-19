@@ -10,6 +10,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <vector> // IWYU pragma: keep
+
 /**
  * @brief Ensure the buddy allocation is working properly on the different backends
  */

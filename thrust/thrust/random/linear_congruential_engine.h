@@ -9,7 +9,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,8 +19,7 @@
 #include <thrust/random/detail/linear_congruential_engine_discard.h>
 #include <thrust/random/detail/random_core_access.h>
 
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/cstdint>
 
 THRUST_NAMESPACE_BEGIN
@@ -118,31 +117,31 @@ public:
 
   /*! The multiplier used in the generation algorithm.
    */
-  static const result_type multiplier = A;
+  static constexpr result_type multiplier = A;
 
   /*! The increment used in the generation algorithm.
    */
-  static const result_type increment = C;
+  static constexpr result_type increment = C;
 
   /*! The modulus used in the generation algorithm.
    */
-  static const result_type modulus = M;
+  static constexpr result_type modulus = M;
 
   /*! The smallest value this \p linear_congruential_engine may potentially produce.
    */
 #ifndef _CCCL_DOXYGEN_INVOKED // Doxygen breaks on the ternary :shrug:
-  static const result_type min = C == 0u ? 1u : 0u;
+  static constexpr result_type min = C == 0u ? 1u : 0u;
 #else
-  static const result_type min = 0u;
+  static constexpr result_type min = 0u;
 #endif // _CCCL_DOXYGEN_INVOKED
 
   /*! The largest value this \p linear_congruential_engine may potentially produce.
    */
-  static const result_type max = M - 1u;
+  static constexpr result_type max = M - 1u;
 
   /*! The default seed of this \p linear_congruential_engine.
    */
-  static const result_type default_seed = 1u;
+  static constexpr result_type default_seed = 1u;
 
   // constructors and seeding functions
 

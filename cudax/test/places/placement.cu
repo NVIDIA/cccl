@@ -22,11 +22,18 @@
  */
 
 #include <cuda/experimental/__places/cute_partition.cuh>
+#include <cuda/experimental/__places/localized_array.cuh>
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh>
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cstddef>
 #include <cstdio>
 #include <limits>
+#include <stdexcept>
+#include <vector> // IWYU pragma: keep
+
+#include <cuda.h>
 
 using namespace cuda::experimental::places;
 

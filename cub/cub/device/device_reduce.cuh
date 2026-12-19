@@ -8,16 +8,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_reduce.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,6 +27,7 @@
 
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -38,6 +39,7 @@
 #include <cub/device/dispatch/dispatch_reduce_deterministic.cuh>
 #include <cub/device/dispatch/dispatch_streaming_reduce.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/checked_env.h>
 #include <cuda/__execution/determinism.h>
@@ -48,6 +50,7 @@
 #include <cuda/__functional/minimum.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/argument>
@@ -102,9 +105,8 @@ inline constexpr bool is_non_deterministic_v =
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! All algorithms in DeviceReduce that accept an environment (except ``ReduceByKey``) can be tuned by passing a custom
-//! :ref:`policy selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::ReducePolicy`, as shown in the
-//! example below:
+//! All algorithms in DeviceReduce (except ``ReduceByKey``) can be tuned by passing a custom :ref:`policy selector
+//! <cub-policy-selectors>` that returns a :cpp:struct:`cub::ReducePolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_reduce_env_api.cu
 //!      :language: c++
@@ -517,8 +519,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin
@@ -821,7 +822,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -933,8 +934,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1017,7 +1017,7 @@ public:
 #endif // CCCL_SUPPRESS_NUMERIC_LIMITS_CHECK_IN_CUB_DEVICE_REDUCE_MIN_MAX
 
     return __minmax_reduce(
-      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, ::cuda::minimum<>{}, limits_t::max(), env);
+      d_temp_storage, temp_storage_bytes, d_in, d_out, num_items, ::cuda::minimum<>{}, (limits_t::max) (), env);
   }
 
   //! @rst
@@ -1091,7 +1091,7 @@ public:
                   "CCCL_SUPPRESS_NUMERIC_LIMITS_CHECK_IN_CUB_DEVICE_REDUCE_MIN_MAX to suppress this check.");
 #endif // CCCL_SUPPRESS_NUMERIC_LIMITS_CHECK_IN_CUB_DEVICE_REDUCE_MIN_MAX
     return _CUB::detail::dispatch_with_env_validation(env, [&](auto, void* storage, size_t& bytes, cudaStream_t) {
-      return __minmax_reduce(storage, bytes, d_in, d_out, num_items, ::cuda::minimum<>{}, limits_t::max(), env);
+      return __minmax_reduce(storage, bytes, d_in, d_out, num_items, ::cuda::minimum<>{}, (limits_t::max) (), env);
     });
   }
 
@@ -1148,8 +1148,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-        return detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -1183,8 +1183,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-        return detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -1227,7 +1227,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1474,7 +1474,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1525,6 +1525,8 @@ public:
   //!   @rst
   //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
   //!   @endrst
+  //!
+  //! Deprecated [Since 2.8]
   template <typename InputIteratorT, typename OutputIteratorT>
   CCCL_DEPRECATED_BECAUSE("CUB has superseded this interface in favor of the ArgMin interface that takes two separate "
                           "iterators: one iterator to which the extremum is written and another iterator to which the "
@@ -1555,12 +1557,12 @@ public:
     using OutputValueT = typename OutputTupleT::Value;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     // Initial value
-    const init_value_t initial_value{AccumT(1, ::cuda::std::numeric_limits<InputValueT>::max())};
+    const init_value_t initial_value{AccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
 
     return _CUB::detail::reduce::dispatch<AccumT>(
       d_temp_storage,
@@ -1598,7 +1600,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1787,7 +1789,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1885,9 +1887,10 @@ public:
   //! @rst
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
+  //! @endrst
+  //!
   //! @overload
   //! @note Uses ``cuda::std::less`` as comparison operator
-  //! @endrst
   _CCCL_TEMPLATE(typename InputIteratorT,
                  typename ExtremumOutIteratorT,
                  typename IndexOutIteratorT,
@@ -1938,8 +1941,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1991,6 +1993,8 @@ public:
   //!   @rst
   //!   **[optional]** CUDA stream to launch kernels within. Default is stream\ :sub:`0`.
   //!   @endrst
+  //!
+  //! Deprecated [Since 2.8]
   template <typename InputIteratorT, typename OutputIteratorT>
   CCCL_DEPRECATED_BECAUSE("CUB has superseded this interface in favor of the ArgMax interface that takes two separate "
                           "iterators: one iterator to which the extremum is written and another iterator to which the "
@@ -2021,7 +2025,7 @@ public:
     using init_value_t = detail::reduce::empty_problem_init_t<AccumT>;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -2167,8 +2171,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::reduce::dispatch_streaming_arg_minmax<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_minmax<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -2632,8 +2636,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    thrust::device_vector<int> in = { 1, 2, 3, 4 };
   //!    thrust::device_vector<int> out(1);
@@ -2879,8 +2882,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin reduce-by-key-env
-  //!     :end-before: example-end reduce-by-key-env
+  //!     :start-after: example-begin reduce-by-key-env-determinism
+  //!     :end-before: example-end reduce-by-key-env-determinism
   //!
   //! @endrst
   //!
@@ -3005,8 +3008,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin

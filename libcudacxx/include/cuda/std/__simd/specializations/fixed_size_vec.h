@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -40,8 +40,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD
 template <typename _Tp, __simd_size_type _Np>
 struct __fixed_size_operations
 {
-  using _SimdStorage = __simd_storage<_Tp, __fixed_size<_Np>>;
-  using _MaskStorage = __mask_storage<sizeof(_Tp), __fixed_size<_Np>>;
+  using _SimdStorage _CCCL_NODEBUG = __simd_storage<_Tp, __fixed_size<_Np>>;
+  using _MaskStorage _CCCL_NODEBUG = __mask_storage<sizeof(_Tp), __fixed_size<_Np>>;
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _SimdStorage __broadcast(const _Tp __v) noexcept
   {
@@ -212,7 +212,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::min(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::min) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }
@@ -224,7 +224,7 @@ struct __fixed_size_operations
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < _Np; ++__i)
     {
-      __result.__data[__i] = ::cuda::std::max(__lhs.__data[__i], __rhs.__data[__i]);
+      __result.__data[__i] = (::cuda::std::max) (__lhs.__data[__i], __rhs.__data[__i]);
     }
     return __result;
   }

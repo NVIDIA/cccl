@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -16,12 +16,14 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/detail/type_size.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/__functional/operator_properties.h>
+#include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/is_signed.h>
 
 #if __cpp_lib_format >= 201907L
@@ -122,17 +124,43 @@ struct iterator_info
   int value_type_alignment;
   bool value_type_is_trivially_relocatable;
   bool is_contiguous;
+  // Iterators that adapt a contiguous iterator and can be rebuilt over other storage (e.g. a transform_iterator over a
+  // pointer) can be unwrapped to the memory they read from. The elements in memory have the unwrapped_* properties,
+  // which differ from the iterator's value type. Only valid if can_unwrap_to_contiguous.
+  bool can_unwrap_to_contiguous                 = false;
+  int unwrapped_value_size                      = 0;
+  int unwrapped_value_alignment                 = 0;
+  bool unwrapped_value_is_trivially_relocatable = false;
+
+  // Properties of the elements in memory, i.e. what gets copied by the bulk copy kernels.
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int unwrapped_value_type_size() const
+  {
+    return can_unwrap_to_contiguous ? unwrapped_value_size : value_type_size;
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int unwrapped_value_type_alignment() const
+  {
+    return can_unwrap_to_contiguous ? unwrapped_value_alignment : value_type_alignment;
+  }
 };
 
 template <typename It>
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_iterator_info() -> iterator_info
 {
   using vt = it_value_t<It>;
-  return iterator_info{
-    static_cast<int>(size_of<vt>),
-    static_cast<int>(align_of<vt>),
-    ::cuda::is_trivially_copyable_v<vt>,
-    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
+  iterator_info info{int{size_of<vt>},
+                     int{align_of<vt>},
+                     ::cuda::is_trivially_copyable_v<vt>,
+                     THRUST_NS_QUALIFIER::is_contiguous_iterator_v<It>};
+  if constexpr (::cuda::__iter_can_unwrap<It>)
+  {
+    using mt                                      = ::cuda::__unwrapped_iter_value_t<It>;
+    info.can_unwrap_to_contiguous                 = true;
+    info.unwrapped_value_size                     = int{size_of<mt>};
+    info.unwrapped_value_alignment                = int{align_of<mt>};
+    info.unwrapped_value_is_trivially_relocatable = ::cuda::is_trivially_copyable_v<mt>;
+  }
+  return info;
 }
 
 enum class primitive_key
@@ -202,7 +230,8 @@ enum class LookbackDelayAlgorithm
   exponential_backon_jitter_window,
   exponential_backon_jitter,
   exponential_backon,
-  __reduce_by_key //!< Internal
+  __reduce_by_key, //!< Internal
+  __fixed_delay_no_grid_threshold //!< Internal
 };
 
 namespace detail
@@ -229,13 +258,17 @@ namespace detail
       return "LookbackDelayAlgorithm::exponential_backon";
     case LookbackDelayAlgorithm::__reduce_by_key:
       return "LookbackDelayAlgorithm::__reduce_by_key";
+    case LookbackDelayAlgorithm::__fixed_delay_no_grid_threshold:
+      return "LookbackDelayAlgorithm::__fixed_delay_no_grid_threshold";
   }
   return "<unknown LookbackDelayAlgorithm>";
 }
 } // namespace detail
 
 #if _CCCL_HOSTED()
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, LookbackDelayAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, LookbackDelayAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -277,7 +310,9 @@ struct LookbackDelayPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const LookbackDelayPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const LookbackDelayPolicy& p)
   {
     return os << "LookbackDelayPolicy { .kind = " << p.kind << ", .delay = " << p.delay
               << ", .l2_write_latency = " << p.l2_write_latency << " }";

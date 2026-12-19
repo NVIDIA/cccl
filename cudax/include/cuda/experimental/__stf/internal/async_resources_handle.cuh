@@ -19,7 +19,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,20 +27,25 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/exec/green_context.cuh>
 #include <cuda/experimental/__places/exec_place_resources.cuh>
+#include <cuda/experimental/__places/stream_pool.cuh>
 #include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <atomic>
 #include <mutex>
 #include <unordered_map>
-
-#include <cuda.h>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -144,7 +149,7 @@ class async_resources_handle
     _CCCL_HOST_API impl()
     {
 #if _CCCL_CTK_AT_LEAST(12, 4)
-      const int ndevices = cuda_try<cudaGetDeviceCount>();
+      const int ndevices = ::cuda::experimental::stf::cuda_try<cudaGetDeviceCount>();
       _CCCL_ASSERT(ndevices > 0, "invalid device count");
       per_device_gc_helper.resize(ndevices, nullptr);
 #endif // _CCCL_CTK_AT_LEAST(12, 4)
@@ -232,11 +237,11 @@ public:
 
   _CCCL_HOST_API ::cuda::std::pair<::std::shared_ptr<cudaGraphExec_t>, bool> cached_graphs_query(cudaGraph_t g)
   {
-    const size_t nnodes = cuda_try<cudaGraphGetNodes>(g, nullptr);
+    const size_t nnodes = ::cuda::experimental::stf::cuda_try<cudaGraphGetNodes>(g, nullptr);
 #if _CCCL_CTK_AT_LEAST(13, 0)
     const size_t nedges = cuda_try<cudaGraphGetEdges>(g, nullptr, nullptr, nullptr);
 #else // _CCCL_CTK_AT_LEAST(13, 0)
-    const size_t nedges = cuda_try<cudaGraphGetEdges>(g, nullptr, nullptr);
+    const size_t nedges = ::cuda::experimental::stf::cuda_try<cudaGraphGetEdges>(g, nullptr, nullptr);
 #endif // _CCCL_CTK_AT_LEAST(13, 0)
 
     _CCCL_ASSERT(pimpl, "async_resources_handle is not initialized");
@@ -295,13 +300,13 @@ public:
   _CCCL_HOST_API void push_affinity(::std::vector<::std::shared_ptr<exec_place>> p) const
   {
     assert(pimpl);
-    pimpl->affinity.push(mv(p));
+    pimpl->affinity.push(::cuda::experimental::stf::mv(p));
   }
 
   _CCCL_HOST_API void push_affinity(::std::shared_ptr<exec_place> p) const
   {
     assert(pimpl);
-    pimpl->affinity.push(mv(p));
+    pimpl->affinity.push(::cuda::experimental::stf::mv(p));
   }
 
   _CCCL_HOST_API void pop_affinity() const

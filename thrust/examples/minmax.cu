@@ -1,10 +1,10 @@
 #include <thrust/device_vector.h>
 #include <thrust/extrema.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/random.h>
 #include <thrust/transform_reduce.h>
 
+#include <cstddef>
 #include <iostream>
 
 // compute minimum and maximum values in a single reduction

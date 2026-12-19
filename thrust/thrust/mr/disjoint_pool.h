@@ -10,7 +10,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,6 +28,7 @@
 #include <thrust/mr/pool_options.h>
 #include <thrust/mr/validator.h>
 
+#include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__memory/is_valid_alignment.h> // IWYU pragma: keep
 #include <cuda/std/__algorithm/max.h>
@@ -365,7 +366,7 @@ public:
 
   [[nodiscard]] _CCCL_HOST_API void_ptr do_allocate_impl(std::size_t bytes, std::size_t alignment)
   {
-    bytes = (std::max) (bytes, m_options.smallest_block_size); // NOLINT(readability-redundant-parentheses)
+    bytes = (std::max) (bytes, m_options.smallest_block_size);
     assert(::cuda::__is_valid_alignment(alignment));
 
     // an oversized and/or overaligned allocation requested; needs to be allocated separately
@@ -439,8 +440,11 @@ public:
       std::size_t n = bucket.previous_allocated_count;
       if (n == 0)
       {
-        n = (::cuda::std::max) (m_options.min_blocks_per_chunk, //
-                                m_options.min_bytes_per_chunk >> bytes_log2);
+        // round the number of blocks needed for min_bytes_per_chunk up, and always take at least one block, since
+        // min_blocks_per_chunk may be zero
+        n = (::cuda::std::max) ({m_options.min_blocks_per_chunk, //
+                                 ::cuda::ceil_div(m_options.min_bytes_per_chunk, bucket_size),
+                                 std::size_t{1}});
       }
       else
       {
@@ -476,7 +480,7 @@ public:
                                     std::size_t n,
                                     std::size_t alignment = THRUST_MR_DEFAULT_ALIGNMENT) override
   {
-    n = (std::max) (n, m_options.smallest_block_size); // NOLINT(readability-redundant-parentheses)
+    n = (std::max) (n, m_options.smallest_block_size);
     assert(::cuda::__is_valid_alignment(alignment));
 
     // verify that the pointer is at least as aligned as claimed

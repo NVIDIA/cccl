@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,6 +21,8 @@
 #  include <thrust/iterator/iterator_traits.h>
 #  include <thrust/system/cuda/detail/cross_system.h>
 #  include <thrust/system/cuda/detail/execution_policy.h>
+
+#  include <cuda/std/__memory/addressof.h>
 
 #  include <nv/target>
 
@@ -43,7 +45,7 @@ _CCCL_HOST_DEVICE_API thrust::detail::it_value_t<Pointer> get_value(execution_po
       thrust::detail::it_value_t<Pointer> result;
       host_system_tag host_tag;
       cross_system<host_system_tag, DerivedPolicy> systems(host_tag, exec);
-      assign_value(systems, &result, ptr);
+      assign_value(systems, ::cuda::std::addressof(result), ptr);
       return result;
     }
   };

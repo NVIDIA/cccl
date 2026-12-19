@@ -14,7 +14,7 @@
 #include <cuda/std/__cccl/compiler.h>
 #include <cuda/std/__cccl/system_header.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -184,8 +184,9 @@
 #  define _CCCL_STATIC_CALL_OPERATOR(...) operator()(__VA_ARGS__) const
 #endif // ^^^ !_CCCL_HAS_STATIC_CALL_OPERATOR() ^^^
 
-// if consteval requires C++23, but most compilers support it even in C++20 mode while emitting some warnings. Those are
-// silenced in prologue/epilogue. nvcc is happy about using it in C++20 since 13.0, but only when compiling host code.
+// if consteval requires C++23, but most compilers support it even in C++20 mode while emitting some warnings. Users do
+// not see those, because CCCL headers are system headers. nvcc is happy about using it in C++20 since 13.0, but only
+// when compiling host code.
 // nvc++ requires libstdc++ at least 12 to support if consteval.
 #if _CCCL_STD_VER == 2020                                  \
   && (_CCCL_COMPILER(GCC, >=, 12) || _CCCL_COMPILER(CLANG) \

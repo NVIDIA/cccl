@@ -1,12 +1,14 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 #include <thrust/reduce.h>
 
+#include <cuda/std/functional>
 #include <cuda/std/iterator>
 
+#include <cstddef>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 // this functor clamps a value to the range [lo, hi]

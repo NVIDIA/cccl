@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,16 +18,20 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_scan.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/chained_policy.cuh>
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/non_void_value.cuh>
 #include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/detail/warpspeed/allocators/smem_allocator.cuh>
 #include <cub/detail/warpspeed/resource/smem_resource_raw.cuh>
 #include <cub/detail/warpspeed/squad/squad_desc.cuh>
 #include <cub/detail/warpspeed/sync_handler.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
@@ -36,7 +40,7 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__functional/invoke.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
@@ -76,7 +80,9 @@ namespace detail
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HOSTED()
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, ScanAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, ScanAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -101,7 +107,8 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::scan
 {
-inline constexpr int lookback_default_tiles_per_batch = 65536;
+inline constexpr int lookback_default_tiles_per_batch  = 65536;
+inline constexpr int lookahead_default_tiles_per_batch = 65536;
 } // namespace detail::scan
 
 //! The tuning policy for the lookback scan algorithm in @ref DeviceScan.
@@ -132,7 +139,9 @@ struct ScanLookbackPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const ScanLookbackPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanLookbackPolicy& p)
   {
     return os
         << "ScanLookbackPolicy { .threads_per_block = " << p.threads_per_block << ", .items_per_thread = "
@@ -142,6 +151,30 @@ struct ScanLookbackPolicy
   }
 #endif // _CCCL_HOSTED()
 };
+
+//! How the items of a tile are loaded from shared memory to registers.
+enum class __smem_access
+{
+  items, //!< Each thread loads its items one by one
+  words, //!< Each thread loads 4 byte words and shifts its items into place. Only for items of 1 and 2 bytes
+};
+
+#if _CCCL_HOSTED()
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, __smem_access access)
+{
+  switch (access)
+  {
+    case __smem_access::items:
+      return os << "__smem_access::items";
+    case __smem_access::words:
+      return os << "__smem_access::words";
+    default:
+      return os << "<unknown __smem_access: " << static_cast<int>(access) << ">";
+  }
+}
+#endif // _CCCL_HOSTED()
 
 //! The tuning policy for the lookahead scan algorithm in @ref DeviceScan.
 // block_idx_stages is [[deprecated]] below, which also makes the compiler-generated copy/move constructors of this
@@ -167,6 +200,11 @@ struct ScanLookaheadPolicy
   CCCL_DEPRECATED_BECAUSE("block_idx_stages no longer has any effect and will be removed in CCCL 4.0") //
   int block_idx_stages = -1;
 
+  __smem_access __smem_load = __smem_access::items; // Internal for now: How input is loaded from shared memory
+  int tiles_per_batch = detail::scan::lookahead_default_tiles_per_batch; //!< Number of tiles in a deferred scan batch
+  int num_buffers     = 2; //!< Number of reusable deferred scan buffers (at least two)
+  int completed_tiles_per_flush = 8; //!< Number of tiles a block finishes before updating the batch completion count
+
   _CCCL_HOST_DEVICE_API constexpr int tile_size() const noexcept
   {
     return items_per_thread * reduce_and_scan_warps * cub::detail::warp_threads;
@@ -177,7 +215,9 @@ struct ScanLookaheadPolicy
   {
     return lhs.reduce_and_scan_warps == rhs.reduce_and_scan_warps && lhs.items_per_thread == rhs.items_per_thread
         && lhs.lookahead_items_per_thread == rhs.lookahead_items_per_thread
-        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages;
+        && lhs.lookahead_stages == rhs.lookahead_stages && lhs.block_idx_stages == rhs.block_idx_stages
+        && lhs.__smem_load == rhs.__smem_load && lhs.tiles_per_batch == rhs.tiles_per_batch
+        && lhs.num_buffers == rhs.num_buffers && lhs.completed_tiles_per_flush == rhs.completed_tiles_per_flush;
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr bool
@@ -187,12 +227,16 @@ struct ScanLookaheadPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const ScanLookaheadPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanLookaheadPolicy& p)
   {
     return os
         << "ScanLookaheadPolicy { .reduce_and_scan_warps = " << p.reduce_and_scan_warps << ", .items_per_thread = "
         << p.items_per_thread << ", .lookahead_items_per_thread = " << p.lookahead_items_per_thread
-        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages << " }";
+        << ", .lookahead_stages = " << p.lookahead_stages << ", .block_idx_stages = " << p.block_idx_stages
+        << ", .__smem_load = " << p.__smem_load << ", .tiles_per_batch = " << p.tiles_per_batch << ", .num_buffers = "
+        << p.num_buffers << ", .completed_tiles_per_flush = " << p.completed_tiles_per_flush << " }";
   }
 #endif // _CCCL_HOSTED()
 };
@@ -219,7 +263,9 @@ struct ScanPolicy
   }
 
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const ScanPolicy& p)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const ScanPolicy& p)
   {
     return os << "ScanPolicy { .algorithm = " << p.algorithm << ", .lookback = " << p.lookback
               << ", .lookahead = " << p.lookahead << " }";
@@ -737,6 +783,31 @@ template <typename T>
 concept scan_policy_selector = policy_selector<T, ScanPolicy>;
 #endif // _CCCL_HAS_CONCEPTS()
 
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto make_batched_delay_policy(LookbackDelayPolicy policy)
+  -> LookbackDelayPolicy
+{
+  if (policy.kind == LookbackDelayAlgorithm::fixed_delay || policy.kind == LookbackDelayAlgorithm::no_delay)
+  {
+    // Occupancy-sized grids may have fewer than 500 CTAs. Retain nanosleeps to avoid serious lookback regressions.
+    policy.delay = policy.kind == LookbackDelayAlgorithm::no_delay ? 0 : policy.delay;
+    policy.kind  = LookbackDelayAlgorithm::__fixed_delay_no_grid_threshold;
+  }
+  return policy;
+}
+
+// Only persistent batch grids need waits independent of grid size. Apply this after custom tuning so
+// single-grid scans retain their selected delay policy and custom batch policies preserve their wait behavior.
+template <typename PolicySelector>
+struct batch_policy_selector
+{
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
+  {
+    auto policy                    = PolicySelector{}(cc);
+    policy.lookback.lookback_delay = _CUB::detail::scan::make_batched_delay_policy(policy.lookback.lookback_delay);
+    return policy;
+  }
+};
+
 _CCCL_HOST_DEVICE_API constexpr auto make_mem_scaled_lookback_scan_policy(
   int nominal_4b_threads_per_block,
   int nominal_4b_items_per_thread,
@@ -868,7 +939,7 @@ _CCCL_HOST_DEVICE_API constexpr auto smem_for_stages(
   warpspeed::SyncHandler syncHandler{};
   warpspeed::SmemAllocator smemAllocator{};
 
-  const int align_inout = ::cuda::std::max({16, input_align, output_align});
+  const int align_inout = (::cuda::std::max) ({16, input_align, output_align});
   const int inout_bytes = (policy.tile_size() * input_size) + 16;
   // Match sizeof(InOutT): round up to the alignment so each stage matches SmemResource<InOutT>.
   const int inout_stride    = (inout_bytes + align_inout - 1) & ~(align_inout - 1);
@@ -876,7 +947,9 @@ _CCCL_HOST_DEVICE_API constexpr auto smem_for_stages(
   const int sum_thread_warp = (reduce_squad.threadCount() + reduce_squad.warpCount()) * accum_size;
 
   const int num_sum_exclusive_cta_stages =
-    policy.lookahead_stages > 0 ? policy.lookahead_stages : ::cuda::std::max(1, num_stages + policy.lookahead_stages);
+    policy.lookahead_stages > 0
+      ? policy.lookahead_stages
+      : (::cuda::std::max) (1, num_stages + policy.lookahead_stages);
 
   void* inout_base = smemAllocator.alloc(static_cast<::cuda::std::uint32_t>(inout_stride * num_stages), align_inout);
   void* next_block_idx_base =
@@ -906,6 +979,24 @@ _CCCL_HOST_DEVICE_API constexpr auto smem_for_stages(
   return static_cast<int>(smemAllocator.sizeBytes());
 }
 
+//! Returns the k-th smallest number of items per thread (k >= 1) for which the threads of a warp access shared memory
+//! with the fewest bank conflicts, when each thread owns a contiguous run of items of \p size bytes. Threads hit
+//! different banks if the items of a thread span an odd number of 4 byte words. This is possible if \p size is not a
+//! multiple of 8. Otherwise, an odd number of items keeps the number of threads per bank at its minimum.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr int bank_conflict_optimal_items(int size, int k) noexcept
+{
+  if (size % 2 == 1) // sizeof(InputT) is 1, 3, 5, 7, ... bytes
+  {
+    return (8 * k) - 4; // 1, 3, 5, ... bytes
+  }
+  if (size % 4 == 2) // sizeof(InputT) is 2, 6, 10, 14, 18 ... bytes
+  {
+    return (4 * k) - 2; // 2, 6, 10, ... bytes
+  }
+  // sizeof(InputT) is a multiple of 4
+  return (2 * k) - 1; // 4, 8, 12, ... bytes
+}
+
 // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct policy_selector
 {
@@ -925,8 +1016,6 @@ struct policy_selector
   bool output_trivially_copyable;
   bool output_default_constructible;
   bool accum_is_primitive_or_trivially_copy_constructible;
-  // TODO(griwes): remove this field before policy_selector is publicly exposed
-  bool benchmark_match;
   bool require_stable_reduction_order = false;
   bool is_deferred                    = false;
 
@@ -939,20 +1028,28 @@ struct policy_selector
     lookahead_policy.lookahead_items_per_thread = accum_size == 2 ? 3 : 4;
 
     // manual tuning based on cub.bench.scan.exclusive.sum.base
-    // 256 / sizeof(InputValueT) - 1 should minimize bank conflicts (and fits into 48KiB SMEM)
-    // 2-byte types and double needed special handling
-    lookahead_policy.items_per_thread = ::cuda::std::max((256 / (input_value_size == 2 ? 2 : accum_size)) - 1, 1);
-    // TODO(bgruber): the special handling of double below is a LOT faster on B200, but exceeds 48KiB SMEM
+    // TODO(bgruber): 64 - 1 items for double is a LOT faster on B200, but exceeds 48KiB SMEM:
     // clang-format off
-      // |   F64   |      I64      |     72576      |  12.301 us |       8.18% |  12.987 us |       5.75% |     0.686 us |   5.58% |   SAME   |
-      // |   F64   |      I64      |    1056384     |  16.775 us |       5.70% |  16.091 us |       6.14% |    -0.684 us |  -4.08% |   SAME   |
-      // |   F64   |      I64      |    16781184    |  66.970 us |       1.41% |  58.024 us |       3.17% |    -8.946 us | -13.36% |   FAST   |
-      // |   F64   |      I64      |   268442496    | 863.826 us |       0.23% | 676.465 us |       0.98% |  -187.360 us | -21.69% |   FAST   |
-      // |   F64   |      I64      |   1073745792   |   3.419 ms |       0.11% |   2.664 ms |       0.48% |  -755.409 us | -22.09% |   FAST   |
-      // |   F64   |      I64      |   4294975104   |  13.641 ms |       0.05% |  10.575 ms |       0.24% | -3065.815 us | -22.48% |   FAST   |
+    // |   F64   |      I64      |     72576      |  12.301 us |       8.18% |  12.987 us |       5.75% |     0.686 us |   5.58% |   SAME   |
+    // |   F64   |      I64      |    1056384     |  16.775 us |       5.70% |  16.091 us |       6.14% |    -0.684 us |  -4.08% |   SAME   |
+    // |   F64   |      I64      |    16781184    |  66.970 us |       1.41% |  58.024 us |       3.17% |    -8.946 us | -13.36% |   FAST   |
+    // |   F64   |      I64      |   268442496    | 863.826 us |       0.23% | 676.465 us |       0.98% |  -187.360 us | -21.69% |   FAST   |
+    // |   F64   |      I64      |   1073745792   |   3.419 ms |       0.11% |   2.664 ms |       0.48% |  -755.409 us | -22.09% |   FAST   |
+    // |   F64   |      I64      |   4294975104   |  13.641 ms |       0.05% |  10.575 ms |       0.24% | -3065.815 us | -22.48% |   FAST   |
     // clang-format on
-    // (256 / (sizeof(InputValueT) == 2 ? 2 : (::cuda::std::is_same_v<InputValueT, double> ? 4 : sizeof(AccumT))) -
-    // 1);
+    if (input_value_size == 2)
+    {
+      lookahead_policy.items_per_thread = 128 - 2;
+    }
+    else
+    {
+      // 256 / sizeof(InputValueT) items fit into 48KiB SMEM. We take the largest number of items up to that which
+      // minimizes bank conflicts.
+      const int step                    = _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 2)
+                                        - _CUB::detail::scan::bank_conflict_optimal_items(input_value_size, 1);
+      lookahead_policy.items_per_thread = _CUB::detail::scan::bank_conflict_optimal_items(
+        input_value_size, (::cuda::std::max) (256 / accum_size / step, 1));
+    }
 
     return lookahead_policy;
   }
@@ -968,7 +1065,7 @@ struct policy_selector
       }
       else
       {
-        policy.items_per_thread = ::cuda::std::min(policy.items_per_thread, input_value_size <= 2 ? 63 : 127);
+        policy.items_per_thread = (::cuda::std::min) (policy.items_per_thread, input_value_size <= 2 ? 63 : 127);
       }
     }
     return policy;
@@ -992,7 +1089,7 @@ struct policy_selector
             if (input_type == type_t::other)
             {
               // wrps_6.lbi_8.ipt_104.lbs_2.bis_2 ()  1.249803  1.041534  1.270719  1.566667
-              return ScanLookaheadPolicy{6, 104 - 1, 8, 2};
+              return ScanLookaheadPolicy{6, 104 - 2, 8, 2};
             }
             break;
           case 4:
@@ -1027,7 +1124,7 @@ struct policy_selector
         {
           case 1:
             // wrps_4.lbi_8.ipt_160 ()  1.264254  1.264254  1.264254  1.264254
-            return ScanLookaheadPolicy{4, 160 - 1, 8};
+            return ScanLookaheadPolicy{4, 160 - 4, 8};
             // TODO(gonidelis): we found this tuning but it regressed:
             // wrps_3.lbi_4.ipt_96 ()  1.454824  1.247212  1.450590  1.560418
             // return ScanLookaheadPolicy{3, 96 - 1, 4};
@@ -1043,7 +1140,7 @@ struct policy_selector
             //|   I16   |      I64      |      2^32      |   3.238 ms |       0.53% |   3.429 ms |       0.53% |   191.299 us |   5.91% |   SLOW   |
             // clang-format on
             // wrps_6.lbi_2.ipt_96 ()  1.167633  1.167633  1.167633  1.167633
-            return ScanLookaheadPolicy{6, 96 - 1, 2};
+            return ScanLookaheadPolicy{6, 96 - 2, 2};
           case 4:
             if (input_type == type_t::float32)
             {
@@ -1068,7 +1165,9 @@ struct policy_selector
             return ScanLookaheadPolicy{2, 88 - 1, 7, -2};
           case 16:
             // wrps_5.lbi_8.ipt_16 ()  1.159883  1.000000  1.143709  1.275821
-            return ScanLookaheadPolicy{5, 16 - 1, 8};
+            // retuned for larger tiles, which amortize the cost per tile of exchanging tile aggregates that do not fit
+            // into a 16 byte atomic: wrps_3.lbi_8.ipt_30
+            return ScanLookaheadPolicy{3, 30 - 1, 8};
             // TODO(bgruber): tune for more data types
           default:
             break;
@@ -1077,7 +1176,7 @@ struct policy_selector
 
       return get_sm100_fallback_lookahead_policy();
     }
-    if (cc >= ::cuda::compute_capability{9, 0} && require_stable_reduction_order)
+    if (cc >= ::cuda::compute_capability{9, 0} && (require_stable_reduction_order || is_deferred))
     {
       // TODO(srinivasyadav18): tune for Hopper, using Blackwell default tunings for now.
       return get_sm100_fallback_lookahead_policy();
@@ -1141,7 +1240,7 @@ struct policy_selector
 
     if (cc >= ::cuda::compute_capability{10, 0})
     {
-      if (benchmark_match && operation_t == op_kind_t::plus && primitive_accum_t == primitive_accum::yes)
+      if (operation_t == op_kind_t::plus && primitive_accum_t == primitive_accum::yes)
       {
         if (offset_size == 4)
         {
@@ -1359,7 +1458,7 @@ struct policy_selector
     if (cc >= ::cuda::compute_capability{8, 0})
     {
       // separate tunings for deferred lookback scan
-      if (is_deferred && benchmark_match && operation_t == op_kind_t::plus)
+      if (is_deferred && operation_t == op_kind_t::plus)
       {
         switch (accum_type)
         {
@@ -1511,8 +1610,8 @@ struct policy_selector
 
     if (cc >= ::cuda::compute_capability{7, 5})
     {
-      if (benchmark_match && operation_t == op_kind_t::plus && primitive_accum_t == primitive_accum::yes
-          && offset_size == 8 && input_value_size == 4)
+      if (operation_t == op_kind_t::plus && primitive_accum_t == primitive_accum::yes && offset_size == 8
+          && input_value_size == 4)
       {
         // ipt_7.tpb_128.ns_628.dcid_1.l2w_520.trp_1.ld_0
         return _CUB::detail::scan::make_mem_scaled_lookback_scan_policy(
@@ -1563,10 +1662,10 @@ struct policy_selector
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
-    // Deferred counts require lookback. For immediate counts, try lookahead first and fall back to lookback.
+    // Try lookahead first, then fall back to lookback.
     // For stable reduction order (fp + plus), lookahead can only be used on sm_90+. Older arches fall back to classic
     // lookback stable reduction order implementation below.
-    if (!is_deferred && (!require_stable_reduction_order || cc >= ::cuda::compute_capability{9, 0}))
+    if (!require_stable_reduction_order || cc >= ::cuda::compute_capability{9, 0})
     {
       auto lookahead_policy_opt = get_lookahead_policy(cc);
       if (lookahead_policy_opt && can_use_lookahead(cc, *lookahead_policy_opt))
@@ -1579,6 +1678,13 @@ struct policy_selector
         lookahead_policy_opt->reduce_and_scan_warps = 2;
 #endif // _CCCL_COMPILER(NVHPC)
 
+        // 2 byte items unpack from words at no extra cost. 1 byte items only do if the operator does not need them
+        // sign or zero extended.
+        if (input_value_size == 2 || (input_value_size == 1 && operation_t == op_kind_t::plus))
+        {
+          lookahead_policy_opt->__smem_load = __smem_access::words;
+        }
+
         return {ScanAlgorithm::lookahead, get_lookback_scan_policy(cc).lookback, *lookahead_policy_opt};
       }
     }
@@ -1590,25 +1696,6 @@ struct policy_selector
 #if _CCCL_HAS_CONCEPTS()
 static_assert(scan_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
-
-template <typename ScanOpT, typename InputValueT, typename OutputValueT, typename AccumT, typename = void>
-struct benchmark_match_for_policy_selector
-{
-  static constexpr bool value = false;
-};
-
-template <typename ScanOpT, typename InputValueT, typename OutputValueT, typename AccumT>
-struct benchmark_match_for_policy_selector<
-  ScanOpT,
-  InputValueT,
-  OutputValueT,
-  AccumT,
-  ::cuda::std::void_t<::cuda::std::__accumulator_t<ScanOpT, InputValueT, InputValueT>>>
-{
-  static constexpr bool value =
-    sizeof(AccumT) == sizeof(::cuda::std::__accumulator_t<ScanOpT, InputValueT, InputValueT>)
-    && sizeof(InputValueT) == sizeof(OutputValueT);
-};
 
 // stateless version which can be passed to kernels
 template <typename InputIteratorT,
@@ -1623,10 +1710,7 @@ struct policy_selector_from_types
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> ScanPolicy
   {
     using InputValueT  = it_value_t<InputIteratorT>;
-    using OutputValueT = it_value_t<OutputIteratorT>;
-
-    constexpr bool benchmark_match =
-      benchmark_match_for_policy_selector<ScanOpT, InputValueT, OutputValueT, AccumT>::value;
+    using OutputValueT = non_void_value_t<OutputIteratorT, AccumT>;
 
     constexpr bool accum_is_primitive_or_trivially_copy_constructible =
       is_primitive<AccumT>::value || ::cuda::std::is_trivially_copy_constructible_v<AccumT>;
@@ -1648,7 +1732,6 @@ struct policy_selector_from_types
       ::cuda::is_trivially_copyable_v<OutputValueT>,
       ::cuda::std::is_default_constructible_v<OutputValueT>,
       accum_is_primitive_or_trivially_copy_constructible,
-      benchmark_match,
       StableReductionOrder,
       IsDeferred};
     return policies(cc);

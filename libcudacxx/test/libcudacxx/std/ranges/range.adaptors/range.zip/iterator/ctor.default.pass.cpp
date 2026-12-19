@@ -9,10 +9,13 @@
 
 // iterator() = default;
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 
 struct PODIter
@@ -101,7 +104,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_ADDRESSOF)
+#ifdef _CCCL_BUILTIN_ADDRESSOF
   static_assert(test());
 #endif // defined(_CCCL_BUILTIN_ADDRESSOF)
 

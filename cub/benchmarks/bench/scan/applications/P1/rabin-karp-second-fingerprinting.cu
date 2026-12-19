@@ -1,18 +1,32 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/detail/choose_offset.cuh>
+#include <cub/detail/choose_offset.cuh> // IWYU pragma: keep
 #include <cub/device/device_scan.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/__iterator/transform_iterator.h>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/cmath>
+#include <cuda/std/__iterator/incrementable_traits.h>
+#include <cuda/std/__iterator/iterator_traits.h> // IWYU pragma: keep
+#include <cuda/std/__iterator/readable_traits.h>
+#include <cuda/std/array>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
 
+#include <cstddef>
 #include <iostream>
 
-#include <look_back_helper.cuh>
+#include <look_back_helper.cuh> // IWYU pragma: keep
 #include <nvbench_helper.cuh>
+
+#if !TUNE_BASE
+#  include <cuda/__execution/tune.h>
+#endif // !TUNE_BASE
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
 // %RANGE% TUNE_THREADS tpb 128:1024:32
@@ -37,6 +51,8 @@
 #    define TUNE_LOAD_MODIFIER cub::LOAD_CA
 #  endif // TUNE_LOAD
 #endif // !TUNE_BASE
+
+#include <cuda/std/iterator>
 
 #include "../../policy_selector.h"
 

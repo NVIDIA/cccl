@@ -29,10 +29,13 @@
  * is handled by the places machinery itself.
  */
 
+#include <cuda/experimental/__places/cute_partition.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

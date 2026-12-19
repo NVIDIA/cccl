@@ -20,7 +20,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -39,9 +39,7 @@
 #include <cuda/std/__tuple_dir/tuple_like.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
-#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_move_assignable.h>
-#include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -100,17 +98,12 @@ template <class _Mapping>
 _CCCL_CONCEPT __layout_mapping_alike = _CCCL_REQUIRES_EXPR((_Mapping))(
   requires(__is_mapping_of<typename _Mapping::layout_type, _Mapping>),
   requires(__is_cuda_std_extents_v<typename _Mapping::extents_type>),
-  requires(same_as<bool, decltype(_Mapping::is_always_strided())>),
-  requires(same_as<bool, decltype(_Mapping::is_always_exhaustive())>),
-  requires(same_as<bool, decltype(_Mapping::is_always_unique())>),
+  _Same_as(bool) _Mapping::is_always_strided(),
+  _Same_as(bool) _Mapping::is_always_exhaustive(),
+  _Same_as(bool) _Mapping::is_always_unique(),
   (bool_constant<_Mapping::is_always_strided()>::value),
   (bool_constant<_Mapping::is_always_exhaustive()>::value),
   (bool_constant<_Mapping::is_always_unique()>::value));
-
-template <class _IndexType, class... _Indices>
-_CCCL_CONCEPT __all_convertible_to_index_type =
-  (is_convertible_v<_Indices, _IndexType> && ... && true)
-  && (is_nothrow_constructible_v<_IndexType, _Indices> && ... && true);
 
 template <class _Extent, size_t _Size>
 _CCCL_CONCEPT __matches_dynamic_rank = (_Size == _Extent::rank_dynamic());

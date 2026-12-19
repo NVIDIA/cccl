@@ -13,8 +13,15 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/annotated_ptr>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 #include <cooperative_groups.h>
 
+#include "test_macros.h"
 #include "utils.h"
 
 // TODO: global-shared

@@ -154,19 +154,19 @@ struct ConstrainedUserDeclaredDefaultConstructor<true>
 _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4200) // nonstandard extension used: zero-sized array in struct/union
 
-#if !TEST_COMPILER(GCC) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#if !TEST_COMPILER(GCC) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
 struct StructWithFlexibleArrayMember
 {
   int arr[];
 };
-#endif // !TEST_COMPILER(GCC) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#endif // !TEST_COMPILER(GCC) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 struct StructWithZeroSizedArray
 {
   int arr[0];
 };
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 _CCCL_DIAG_POP
 
@@ -174,7 +174,7 @@ _CCCL_DIAG_POP
 template <typename T, bool Expected>
 TEST_FUNC constexpr void test_is_implicit_lifetime()
 {
-#if defined(_CCCL_BUILTIN_IS_IMPLICIT_LIFETIME)
+#ifdef _CCCL_BUILTIN_IS_IMPLICIT_LIFETIME
   assert(cuda::std::is_implicit_lifetime<T>::value == Expected);
   assert(cuda::std::is_implicit_lifetime_v<T> == Expected);
 #endif // defined(_CCCL_BUILTIN_IS_IMPLICIT_LIFETIME)
@@ -295,13 +295,13 @@ TEST_FUNC constexpr bool test()
   test_is_implicit_lifetime<ConstrainedUserProvidedDestructor<false>, true>();
 #endif // TEST_STD_VER >= 2020
 
-#if !TEST_COMPILER(GCC) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#if !TEST_COMPILER(GCC) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
   test_is_implicit_lifetime<StructWithFlexibleArrayMember, true>();
-#endif // !TEST_COMPILER(GCC) && !TEST_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
+#endif // !TEST_COMPILER(GCC) && !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(NVHPC)
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test_is_implicit_lifetime<StructWithZeroSizedArray, true>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   // C++ standard library types
 

@@ -8,7 +8,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #include <cuda/__iterator/contiguous_iterator_adaptor.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/pointer_traits.h>
 
@@ -79,7 +80,7 @@ struct pointer_traits<THRUST_NS_QUALIFIER::detail::normal_iterator<Pointer>>
 {
   using pointer         = THRUST_NS_QUALIFIER::detail::normal_iterator<Pointer>;
   using element_type    = Pointer;
-  using difference_type = ptrdiff_t;
+  using difference_type = typename pointer::difference_type;
 
   template <typename U>
   using rebind = typename THRUST_NS_QUALIFIER::detail::rebind_pointer<pointer, U>::type;
@@ -99,3 +100,14 @@ struct pointer_traits<THRUST_NS_QUALIFIER::detail::normal_iterator<Pointer>>
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+template <class Pointer>
+struct pointer_traits<THRUST_NS_QUALIFIER::detail::normal_iterator<Pointer>>
+    : ::cuda::std::pointer_traits<THRUST_NS_QUALIFIER::detail::normal_iterator<Pointer>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // _CCCL_HAS_HOST_STD_LIB()

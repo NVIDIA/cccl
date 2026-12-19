@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,7 +36,7 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
-#if !(defined _CCCL_FPMP_USE_LIB)
+#ifndef _CCCL_FPMP_USE_LIB
 
 /*
  * ====================================================================
@@ -48,116 +48,62 @@ _CCCL_BEGIN_NAMESPACE_CUDA
  * --------------------------------------------------------------------
  * Scaling ldexp(x, n) = x * 2^n (fp32mp2 and fp64mp2) - exact on the limb pair
  * --------------------------------------------------------------------
- * Replaces the legacy fp64 round-trip with an all-fp32 implementation:
- * the 2^n factor is built directly from its biased fp32 exponent via
- * bit-cast and multiplied into x.  No native double is ever touched,
- * so the routine runs at full fp32 throughput on GPUs where fp64 is
- * 1:32 or worse.
+ * Each limb is multiplied by 2^n, which is exact but for a subnormal product, so no pair
+ * arithmetic is needed and, for fp32mp2, no FP64 operation.
  *
- * Algorithm -- 3-piece split (vs. the 2-piece used by
- * __internal_fpmp2_ldexp2 for the bounded-n exp2/exp10 callers):
+ * Where 2^n is a normal number of the limb format (-126 <= n <= 127 for fp32mp2,
+ * -1022 <= n <= 1023 for fp64mp2) that is one multiplication per limb, and a result in the
+ * subnormal range is rounded once.  Any other n goes to the limb format's own ldexp, which
+ * splits the factor and rounds once as well.
  *
- *   2^n  =  2^k * 2^k * 2^(n - 2k),  k = n/3
+ * The special operands come out as IEEE-754 has it:
  *
- * Each factor's biased exponent is clamped to [1, 254] (fp32 normal
- * range), so every scale is finite and strictly positive.  This
- * keeps the mul chain IEEE-clean for the special inputs that show up
- * in `ldexp` corner cases:
- *
- *   ldexp(0,   n) ->  +-0    (0 * finite positive = +-0, never NaN)
- *   ldexp(+-inf, n) ->  +-inf    (inf * finite positive = inf)
- *   ldexp(NaN, n) ->  NaN  (NaN propagates)
- *   ldexp(x,   n) -> +-inf    when |n| is huge enough to overflow fp32
- *   ldexp(x,   n) -> +-0    when |n| is huge enough to underflow fp32
- *
- * Saturation: n is pre-clamped to +-300.  Even a denormal x (|x| >=
- * 2^-149) scaled by 2^300 overflows to +inf, and any finite x scaled by
- * 2^-300 underflows to +-0 -- so further-out n values would produce the
- * same result and saturating is exact, not lossy.
- *
- * The fp64mp2 branch (compile-time-selected when FpType == double)
- * forwards to `::cuda::std::ldexp(double, int)`; fp64 hardware handles this in
- * one instruction and there is no fp64 cost concern on machines that
- * have fp64mp2 enabled.
+ *   ldexp(+-0, n)   ->  +-0
+ *   ldexp(+-inf, n) ->  +-inf
+ *   ldexp(NaN, n)   ->  NaN
+ *   ldexp(x, n)     ->  +-inf  when the result overflows
+ *   ldexp(x, n)     ->  +-0    when it underflows
  * --------------------------------------------------------------------
  */
+// 2^n for an n in the normal exponent range of the limb format.
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType __fpmp_pow2(const int __n) noexcept
+{
+  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  {
+    return ::cuda::std::bit_cast<float>(static_cast<uint32_t>(__n + 127) << 23);
+  }
+  else
+  {
+    return ::cuda::std::bit_cast<double>(static_cast<uint64_t>(__n + 1023) << 52);
+  }
+}
+
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void
 __fpmp2_ldexp(const _FpType __x_hi, const _FpType __x_lo, int __n, _FpType* __res_hi, _FpType* __res_lo) noexcept
 {
-  if constexpr (__fpmp2_is_fp32_v<_FpType>)
+  constexpr int __e_min = __fpmp2_is_fp32_v<_FpType> ? -126 : -1022;
+  constexpr int __e_max = __fpmp2_is_fp32_v<_FpType> ? 127 : 1023;
+
+  _FpType __hi, __lo;
+  if (__n >= __e_min && __n <= __e_max)
   {
-    using __ffloat = fp32mp2_low;
-
-    /* Saturate |n| to +-300.  Any |n| larger than this is provably
-     * monotone in the final result (overflow or underflow) for
-     * every finite fp32 input, so clamping does not lose info. */
-    if (__n > 300)
-    {
-      __n = 300;
-    }
-    if (__n < -300)
-    {
-      __n = -300;
-    }
-
-    const int __k = __n / 3;
-    int __ek1     = 127 + __k;
-    int __ek2     = 127 + __k;
-    int __ek3     = 127 + (__n - 2 * __k);
-    if (__ek1 < 1)
-    {
-      __ek1 = 1;
-    }
-    if (__ek2 < 1)
-    {
-      __ek2 = 1;
-    }
-    if (__ek3 < 1)
-    {
-      __ek3 = 1;
-    }
-    if (__ek1 > 254)
-    {
-      __ek1 = 254;
-    }
-    if (__ek2 > 254)
-    {
-      __ek2 = 254;
-    }
-    if (__ek3 > 254)
-    {
-      __ek3 = 254;
-    }
-    const float __s1 = ::cuda::std::bit_cast<float>(static_cast<unsigned>(__ek1) << 23);
-    const float __s2 = ::cuda::std::bit_cast<float>(static_cast<unsigned>(__ek2) << 23);
-    const float __s3 = ::cuda::std::bit_cast<float>(static_cast<unsigned>(__ek3) << 23);
-
-    const __ffloat __result = __ffloat(__x_hi, __x_lo) * __s1 * __s2 * __s3;
-
-    *__res_hi = __result.hi();
-    *__res_lo = __result.lo();
+    const _FpType __s = ::cuda::__fpmp_pow2<_FpType>(__n);
+    __hi              = ::cuda::__fpmp_mul_rn(__x_hi, __s);
+    __lo              = ::cuda::__fpmp_mul_rn(__x_lo, __s);
   }
   else
   {
-    /* fp64mp2 path: scale each limb by the same power of two.  That is exact for
-     * both of them, so the pair keeps its low limb; the double round-trip this
-     * replaces discarded lo for every fp64mp2 value, ldexp(1 + 2^-70, 4) coming
-     * back as exactly 16. */
-    *__res_hi = ::cuda::std::ldexp(__x_hi, __n);
-    *__res_lo = ::cuda::std::ldexp(__x_lo, __n);
+    __hi = ::cuda::std::ldexp(__x_hi, __n);
+    __lo = ::cuda::std::ldexp(__x_lo, __n);
   }
 
-  /* Overflow, for either element type: the low limb is meaningless once the high
-   * one is infinite, and leaving it as it comes out (inf - inf = NaN from the
-   * fp32mp2 scaling, or a still-finite value from the fp64mp2 one, since lo is
-   * about 2^-53 of hi) makes hi + lo NaN instead of the infinity this is
-   * documented to return.  Collapse to (+-inf, 0), which is what a conversion
-   * from an overflowing scalar produces. */
-  if (::cuda::std::isinf(*__res_hi))
-  {
-    *__res_lo = _FpType(0);
-  }
+  /* Overflow: the low limb is meaningless once the high one is infinite, and it can
+   * still be finite, since lo is about one part in 2^24 (2^53) of hi.  Collapse to
+   * (+-inf, 0), which is what a conversion from an overflowing scalar produces. */
+  *__res_hi = __hi;
+  *__res_lo = ::cuda::std::isinf(__hi) ? _FpType(0) : __lo;
 }
 
 /*
@@ -172,9 +118,8 @@ __fpmp2_ldexp(const _FpType __x_hi, const _FpType __x_lo, int __n, _FpType* __re
  * --------------------------------------------------------------------
  * For IEEE 754 binary formats (FLT_RADIX == 2 -- true on every
  * platform we target) `scalbn(x, n)` is bit-identical to
- * `ldexp(x, n)`, so we simply forward to the dedicated fp32mp2
- * ldexp implementation above and avoid duplicating the 3-piece
- * bit-cast scaling logic.  No fp64 round-trip is required.
+ * `ldexp(x, n)`, so we simply forward to the ldexp implementation
+ * above.  No fp64 round-trip is required.
  * --------------------------------------------------------------------
  */
 template <typename _FpType>
@@ -240,8 +185,6 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
   *__res_lo         = __flip ? -__x_lo : __x_lo;
 }
 
-/* nextafter has no dedicated fp32mp2 kernel: the fallback macro composes it over
- * double, and the fp64mp2 body follows. */
 /*
  * ====================================================================
  * nextafter(x, y) - next representable value toward y
@@ -250,31 +193,167 @@ _CCCL_FPMP_CORE_API void __fpmp2_copysign(
 
 /*
  * --------------------------------------------------------------------
- * Next representable nextafter(x, y) (fp32mp2) - double fallback
+ * Next representable nextafter(x, y) (fp32mp2 and fp64mp2) - exact on the limb pair
+ * --------------------------------------------------------------------
+ * The value next to x toward y among the values of the normalized pairs. A normalized pair
+ * (hi, lo) has hi = RN(hi + lo): hi is the limb nearest the value, the even one of the two at a
+ * midpoint. Each value has one such pair, and lo is any limb that leaves hi the nearest one.
+ * Between two adjacent limbs the values therefore lie as the limbs lie on either side of zero,
+ * mirrored at the midpoint: next to a limb they are denorm_min of the limb type apart, and at the
+ * midpoint 2^-p of half the gap (p = 24 for fp32mp2, 53 for fp64mp2).
+ *
+ * The step moves the low limb to the limb next to it, which is one unit of the integer of its
+ * bits, so nextafter(1, 2) is (1, denorm_min). It is not a step of epsilon(): numeric_limits
+ * describes the numbers of 2p digits, which are 2^(1-2p) apart at 1, and a pair holds far more
+ * values than those.
+ *
+ * The low limb is at most half the gap between hi and the next limb on its side, and equal to
+ * it only under an even hi. Two steps therefore change the high limb:
+ *
+ *   - a low limb that grows to half the gap under an odd hi has reached the midpoint, which is
+ *     held by the other pair: the next limb, and the low limb with the other sign;
+ *   - a low limb that is half the gap and is to grow starts from that other pair, where it
+ *     shrinks.
+ *
+ * Where half the gap is below denorm_min, for a subnormal hi and in the binade above, the low
+ * limb is zero and the step is to the next limb.
+ *
+ * Every step is made on the bits of the limbs, and x is compared with y on them, so the kernel
+ * has no floating-point operation that could round, or flush a subnormal limb with
+ * --use_fast_math on the device. The result has the right bits there too, but the arithmetic
+ * and the comparisons of fp32mp2 then read a subnormal low limb as zero: under that flag
+ * nextafter(1, 2) compares equal to 1.
+ *
+ * The operands are normalized pairs, with a zero low limb under a high limb that is not finite.
+ * nextafter in fpmp_math.h brings its operands to that form (__fpmp2_normalized_arg).
+ *
+ * The special operands:
+ *
+ *   nextafter(NaN, y), nextafter(x, NaN)  ->  NaN
+ *   nextafter(x, y) with x == y           ->  y, so nextafter(+0, -0) is -0
+ *   nextafter(+-0, y)                     ->  +-denorm_min, with the sign of y
+ *   nextafter(+-inf, y)                   ->  +-max()
+ *   nextafter(+-max(), +-inf)             ->  +-inf
+ *   a zero result                         ->  the sign of x
  * --------------------------------------------------------------------
  */
-_CCCL_FPMP_MATH_FALLBACK_2A(nextafter)
-
-/*
- * --------------------------------------------------------------------
- * Next representable nextafter(x, y) (fp64mp2) - double fallback
- * --------------------------------------------------------------------
- */
-_CCCL_FPMP_CORE_API void __internal_fpmp2_nextafter(
-  const double __x_hi,
-  const double __x_lo,
-  const double __y_hi,
-  const double __y_lo,
-  double* __res_hi,
-  double* __res_lo) noexcept
+/* A limb that is not a NaN as an integer that orders as the limbs do, with both zeros at 0. */
+template <typename _FpType>
+_CCCL_FPMP_CORE_API __fpmp_limb_key_t<_FpType> __fpmp2_nextafter_key(const _FpType __x) noexcept
 {
-  ::cuda::__fpmp2_from_double(
-    ::cuda::std::nextafter(::cuda::__fpmp2_to_double(__x_hi, __x_lo), ::cuda::__fpmp2_to_double(__y_hi, __y_lo)),
-    __res_hi,
-    __res_lo);
+  using __bits_t            = __fpmp_limb_bits_t<_FpType>;
+  using __key_t             = __fpmp_limb_key_t<_FpType>;
+  constexpr __bits_t __sign = __bits_t(1) << (sizeof(_FpType) * 8 - 1);
+  const __bits_t __bits     = ::cuda::std::bit_cast<__bits_t>(__x);
+  const __key_t __mag       = static_cast<__key_t>(__bits & ~__sign);
+  return (__bits & __sign) != 0 ? -__mag : __mag;
 }
 
-_CCCL_FPMP_MATH_DISPATCH_2A(nextafter)
+template <typename _FpType>
+_CCCL_FPMP_CORE_API void __fpmp2_nextafter(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __y_hi,
+  const _FpType __y_lo,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  using __limits            = ::cuda::std::numeric_limits<_FpType>;
+  using __bits_t            = __fpmp_limb_bits_t<_FpType>;
+  using __key_t             = __fpmp_limb_key_t<_FpType>;
+  constexpr int __p         = __limits::digits; // 24, 53
+  constexpr __bits_t __sign = __bits_t(1) << (sizeof(_FpType) * 8 - 1);
+  constexpr __bits_t __frac = (__bits_t(1) << (__p - 1)) - 1;
+  constexpr __bits_t __inf  = ~(__sign | __frac); // the bits of +inf; a NaN is above them
+
+  const __bits_t __x_hi_bits = ::cuda::std::bit_cast<__bits_t>(__x_hi);
+  const __bits_t __x_lo_bits = ::cuda::std::bit_cast<__bits_t>(__x_lo);
+  const __bits_t __hi_sign   = __x_hi_bits & __sign;
+
+  // The magnitudes of the limbs of x.
+  __bits_t __hi = __x_hi_bits & ~__sign;
+  __bits_t __lo = __x_lo_bits & ~__sign;
+
+  if (__hi > __inf || (::cuda::std::bit_cast<__bits_t>(__y_hi) & ~__sign) > __inf)
+  {
+    *__res_hi = __x_hi + __y_hi;
+    *__res_lo = _FpType(0);
+    return;
+  }
+  const __key_t __x_hi_key = ::cuda::__fpmp2_nextafter_key(__x_hi);
+  const __key_t __x_lo_key = ::cuda::__fpmp2_nextafter_key(__x_lo);
+  const __key_t __y_hi_key = ::cuda::__fpmp2_nextafter_key(__y_hi);
+  const __key_t __y_lo_key = ::cuda::__fpmp2_nextafter_key(__y_lo);
+  if (__x_hi_key == __y_hi_key && __x_lo_key == __y_lo_key)
+  {
+    *__res_hi = __y_hi;
+    *__res_lo = __y_lo;
+    return;
+  }
+  const bool __up = __x_hi_key < __y_hi_key || (__x_hi_key == __y_hi_key && __x_lo_key < __y_lo_key);
+  if (__hi == 0)
+  {
+    *__res_hi = __up ? __limits::denorm_min() : -__limits::denorm_min();
+    *__res_lo = _FpType(0);
+    return;
+  }
+  if (__hi == __inf)
+  {
+    // numeric_limits<fpmp2>::max(): the largest limb and the largest low limb below half its ulp
+    const _FpType __max_hi = (::cuda::std::numeric_limits<_FpType>::max)();
+    const _FpType __max_lo = __max_hi * ::cuda::__fpmp_pow2<_FpType>(-(__p + 1));
+    *__res_hi              = __hi_sign != 0 ? -__max_hi : __max_hi;
+    *__res_lo              = __hi_sign != 0 ? -__max_lo : __max_lo;
+    return;
+  }
+
+  /* The side of |hi| that |x| lies on, toward zero or away from it: the side of the low limb, and
+   * for a zero low limb the side of the step. The low limb grows where the step goes to that
+   * side. */
+  const bool __away = __up != (__hi_sign != 0);
+  bool __inward     = __lo != 0 ? ((__x_lo_bits ^ __x_hi_bits) & __sign) != 0 : !__away;
+  const bool __grow = __inward != __away;
+
+  /* The limb next to |hi| on that side, and half the gap between the two, which is
+   * 2^k * denorm_min: half an ulp of hi, and a quarter of it below a power of two. */
+  const __bits_t __next = __inward ? __hi - 1 : __hi + 1;
+  const int __k         = static_cast<int>(__hi >> (__p - 1)) - 2 - (((__hi & __frac) == 0 && __inward) ? 1 : 0);
+  if (__k < 0)
+  {
+    // The limbs are denorm_min apart here, and the low limb is zero.
+    __hi = __next;
+  }
+  else
+  {
+    const __bits_t __half = __k < __p - 1 ? __bits_t(1) << __k : static_cast<__bits_t>(__k - __p + 2) << (__p - 1);
+    if (!__grow)
+    {
+      __lo -= 1;
+    }
+    else if (__lo == __half)
+    {
+      // From the midpoint on: the other pair of the midpoint, whose low limb shrinks.
+      __hi     = __next;
+      __lo     = __half - 1;
+      __inward = !__inward;
+    }
+    else
+    {
+      __lo += 1;
+      if (__lo == __half && (__hi & 1) != 0)
+      {
+        // Onto the midpoint, which the even limb holds.
+        __hi     = __next;
+        __inward = !__inward;
+      }
+    }
+  }
+
+  // Past max() the high limb is the infinity. A zero low limb is +0.
+  const __bits_t __lo_sign = __inward ? __hi_sign ^ __sign : __hi_sign;
+  *__res_hi                = ::cuda::std::bit_cast<_FpType>(__hi | __hi_sign);
+  *__res_lo = ::cuda::std::bit_cast<_FpType>((__hi == __inf || __lo == 0) ? __bits_t(0) : (__lo | __lo_sign));
+}
 
 /*
  * ====================================================================
@@ -386,15 +465,36 @@ __fpmp2_scalbln(const _FpType __x_hi, const _FpType __x_lo, long int __n, _FpTyp
  * range.  A single double cannot express the situation at all, which is why the
  * placeholder never had to think about it.
  *
- * For 0, infinity and NaN, frexp reports an exponent of 0 and returns hi unchanged,
- * and scaling lo by 2^0 leaves the pair as it was.
+ * For 0, frexp reports an exponent of 0, and scaling lo by 2^0 leaves the pair as it was.
+ * For infinity and NaN, frexp returns hi unchanged and the exponent it reports is
+ * unspecified.  The exponent is clamped before lo is scaled, so a zero lo stays zero.
  */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void
 __fpmp2_frexp(const _FpType __x_hi, const _FpType __x_lo, _FpType* __res_hi, _FpType* __res_lo, int* __nptr) noexcept
 {
+  constexpr int __e_min = __fpmp2_is_fp32_v<_FpType> ? -126 : -1022;
+  constexpr int __e_max = __fpmp2_is_fp32_v<_FpType> ? 127 : 1023;
+
   _FpType __m_hi = ::cuda::std::frexp(__x_hi, __nptr);
-  _FpType __m_lo = ::cuda::std::ldexp(__x_lo, -*__nptr);
+  /* lo * 2^k with k = -*nptr, rounded once.  k lies in [-128, 148] ([-1024, 1073]).
+   * One normal power of two, 2^k1, covers k unless hi is in the top two binades or below
+   * 2^-128 (2^-1024).  In those cases an extra factor 2^(k - k1) is applied first.  That
+   * factor is exact: it scales lo up, or down by at most two binades.  A lo that it takes
+   * into the subnormal range ends as zero either way.
+   *
+   * The exponent that the limb format's frexp stores for an infinity or a NaN is unspecified.
+   * Clamping it to twice the normal range keeps both factors finite.  The zero low limb of
+   * an infinity therefore stays zero. */
+  const int __e  = (*__nptr < -2 * __e_max) ? -2 * __e_max : ((*__nptr > -2 * __e_min) ? -2 * __e_min : *__nptr);
+  const int __k  = -__e; // negated after the clamp: -*__nptr overflows for INT_MIN
+  const int __k1 = (__k < __e_min) ? __e_min : ((__k > __e_max) ? __e_max : __k);
+  _FpType __m_lo = __x_lo;
+  if (__k != __k1)
+  {
+    __m_lo = ::cuda::__fpmp_mul_rn(__m_lo, ::cuda::__fpmp_pow2<_FpType>(__k - __k1));
+  }
+  __m_lo = ::cuda::__fpmp_mul_rn(__m_lo, ::cuda::__fpmp_pow2<_FpType>(__k1));
 
   if (::cuda::__fpmp_internal_fabs(__m_hi) == _FpType(0.5) && __m_lo != _FpType(0)
       && (::cuda::std::signbit(__m_hi) != ::cuda::std::signbit(__m_lo)))

@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,6 +19,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_exchange_shfl.cuh>
 #include <cub/warp/specializations/warp_exchange_smem.cuh>
 
@@ -36,9 +38,9 @@ namespace detail
 {
 template <typename InputT, int ItemsPerThread, int LogicalWarpThreads, WarpExchangeAlgorithm Algorithm>
 using InternalWarpExchangeImpl =
-  ::cuda::std::_If<Algorithm == WARP_EXCHANGE_SMEM,
-                   WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
-                   WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
+  ::cuda::std::conditional_t<Algorithm == WARP_EXCHANGE_SMEM,
+                             WarpExchangeSmem<InputT, ItemsPerThread, LogicalWarpThreads>,
+                             WarpExchangeShfl<InputT, ItemsPerThread, LogicalWarpThreads>>;
 } // namespace detail
 
 /**
@@ -77,7 +79,7 @@ using InternalWarpExchangeImpl =
  * each thread owns 4 items.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+ * #include <cub/warp/warp_exchange.cuh>
  *
  * __global__ void ExampleKernel(int *d_data, ...)
  * {
@@ -154,7 +156,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -216,7 +218,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -276,7 +278,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {
@@ -338,7 +340,7 @@ public:
    * where each thread owns 4 items.
    * @par
    * @code
-   * #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_exchange.cuh>
+   * #include <cub/warp/warp_exchange.cuh>
    *
    * __global__ void ExampleKernel(int *d_data, ...)
    * {

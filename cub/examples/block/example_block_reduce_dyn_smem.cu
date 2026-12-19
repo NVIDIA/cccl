@@ -12,14 +12,12 @@
 // Ensure printing of CUDA runtime errors to console (define before including cub.h)
 #define CUB_STDERR
 
-#include <cub/block/block_load.cuh>
 #include <cub/block/block_reduce.cuh>
-#include <cub/block/block_store.cuh>
 #include <cub/util_debug.cuh>
 
 #include <algorithm>
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 
@@ -141,7 +139,7 @@ void Test()
   auto block_reduce_temp_bytes = sizeof(typename cub::BlockReduce<int, BlockThreads>::TempStorage);
   // finally, we need to make sure that we can hold at least one integer
   // needed in the kernel to exchange data after reduction
-  auto smem_size = (std::max) (1 * sizeof(int), block_reduce_temp_bytes); // NOLINT(readability-redundant-parentheses)
+  auto smem_size = (std::max) (1 * sizeof(int), block_reduce_temp_bytes);
 
   // use default stream
   cudaStream_t stream = nullptr;

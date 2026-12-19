@@ -6,6 +6,7 @@
 #include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cstddef>
@@ -88,7 +89,7 @@ __launch_bounds__(threads_per_block) __global__ void load_kernel(T* input, cuda:
   for (cuda::std::size_t tile = blockIdx.x; tile < num_tiles; tile += gridDim.x)
   {
     T items[ItemsPerThread];
-    block_load_t{}.Load(cub::CacheModifiedInputIterator<Modifier, T>{input + tile * tile_items}, items);
+    block_load_t{}.Load(cub::detail::CacheModifiedInputIterator<Modifier, T>{input + tile * tile_items}, items);
     for (int i = 0; i < ItemsPerThread; ++i)
     {
       checksum ^= fold(items[i]);

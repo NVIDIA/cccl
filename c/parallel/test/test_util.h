@@ -28,7 +28,7 @@
 
 #include <nvrtc.h>
 
-#include <c2h/catch2_test_helper.h>
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 #include <cccl/c/types.h>
 
 inline std::string inspect_sass(const void* cubin, size_t cubin_size)

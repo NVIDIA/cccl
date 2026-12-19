@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -210,9 +210,9 @@ __isclose_integer_impl(const _Tp __lhs, const _Tp __rhs, const float __rel_tol, 
   const auto __rhs_abs             = ::cuda::uabs(__rhs);
   const auto __diff                = ::cuda::__safe_abs_diff(__lhs, __rhs);
   const auto __abs                 = static_cast<__unsigned_t>(__abs_tol);
-  const auto __max_abs             = ::cuda::std::max(__lhs_abs, __rhs_abs);
+  const auto __max_abs             = (::cuda::std::max) (__lhs_abs, __rhs_abs);
   const auto __rel_value           = ::cuda::__float_ratio{__rel_tol} * __max_abs;
-  return __diff <= ::cuda::std::max(__abs, __rel_value);
+  return __diff <= (::cuda::std::max) (__abs, __rel_value);
 }
 
 //----------------------------------------------------------------------------------------------------------------------

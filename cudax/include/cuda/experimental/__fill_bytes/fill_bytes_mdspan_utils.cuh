@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,10 +21,11 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__mdspan/__copy/types.h>
 #  include <cuda/std/__cstddef/types.h>
+#  include <cuda/std/__limits/numeric_limits.h>
 #  include <cuda/std/__type_traits/is_signed.h>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -48,7 +49,7 @@ __flip_negative_strides_single([[maybe_unused]] __raw_tensor<_ExtentT, _StrideT,
       {
         const auto __extent = static_cast<_StrideT>(__tensor.__extents[__i] - 1);
         __tensor.__data += __extent * __tensor.__strides[__i];
-        _CCCL_ASSERT(__tensor.__strides[__i] != ::cuda::std::numeric_limits<_StrideT>::min(),
+        _CCCL_ASSERT(__tensor.__strides[__i] != (::cuda::std::numeric_limits<_StrideT>::min)(),
                      "cudax::flip_negative_strides_single: stride is at min value");
         __tensor.__strides[__i] = -__tensor.__strides[__i];
       }
@@ -91,5 +92,5 @@ _CCCL_HOST_API void __coalesce_single(__raw_tensor<_ExtentT, _StrideT, _Tp, _Max
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // __CUDAX___FILL_BYTES_FILL_BYTES_MDSPAN_UTILS_H

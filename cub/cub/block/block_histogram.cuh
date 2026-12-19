@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,8 +22,9 @@
 
 #include <cub/block/specializations/block_histogram_atomic.cuh>
 #include <cub/block/specializations/block_histogram_sort.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -98,7 +99,7 @@ enum BlockHistogramAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+//!    #include <cub/block/block_histogram.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -171,9 +172,9 @@ class BlockHistogram
 
   /// Internal specialization.
   using InternalBlockHistogram =
-    ::cuda::std::_If<Algorithm == BLOCK_HISTO_SORT,
-                     detail::BlockHistogramSort<T, BlockDimX, ItemsPerThread, Bins, BlockDimY, BlockDimZ>,
-                     detail::BlockHistogramAtomic<Bins>>;
+    ::cuda::std::conditional_t<Algorithm == BLOCK_HISTO_SORT,
+                               detail::BlockHistogramSort<T, BlockDimX, ItemsPerThread, Bins, BlockDimY, BlockDimZ>,
+                               detail::BlockHistogramAtomic<Bins>>;
 
   /// Shared memory storage layout type for BlockHistogram
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockHistogram::TempStorage;
@@ -244,7 +245,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -307,7 +308,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -368,7 +369,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {

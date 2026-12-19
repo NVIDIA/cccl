@@ -7,16 +7,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_segmented_sort.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,6 +25,7 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/null_type.cuh>
@@ -32,7 +33,9 @@
 #include <cub/device/dispatch/dispatch_segmented_sort.cuh>
 #include <cub/util_namespace.cuh>
 
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_void.h>
 #include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
@@ -79,8 +82,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
-//!    // or equivalently <cub/device/device_segmented_sort.cuh>
+//!    #include <cub/device/device_segmented_sort.cuh>
 //!
 //!    // Declare, allocate, and initialize device-accessible pointers
 //!    // for sorting data
@@ -116,9 +118,8 @@ CUB_NAMESPACE_BEGIN
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! All algorithms in DeviceSegmentedSort that accept an environment can be tuned by passing a custom :ref:`policy
-//! selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::SegmentedSortPolicy`, as shown in the example
-//! below:
+//! All algorithms in DeviceSegmentedSort can be tuned by passing a custom :ref:`policy selector <cub-policy-selectors>`
+//! that returns a :cpp:struct:`cub::SegmentedSortPolicy`, as shown in the example below:
 //!
 //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_sort_keys_env_api.cu
 //!    :language: c++
@@ -129,8 +130,8 @@ CUB_NAMESPACE_BEGIN
 //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_sort_keys_env_api.cu
 //!    :language: c++
 //!    :dedent:
-//!    :start-after: example-begin sort-keys-custom-policy
-//!    :end-before: example-end sort-keys-custom-policy
+//!    :start-after: example-begin sort-keys-tuning
+//!    :end-before: example-end sort-keys-tuning
 //!
 //! @endrst
 struct DeviceSegmentedSort
@@ -283,7 +284,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible
   //!    // pointers for sorting data
@@ -530,8 +531,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -783,8 +783,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible
   //!    // pointers for sorting data
@@ -1046,8 +1045,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -1302,8 +1300,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1551,7 +1548,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -1811,8 +1808,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2078,7 +2074,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2414,8 +2410,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -2647,8 +2642,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t SortPairs(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -2713,8 +2708,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -2946,8 +2940,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t SortPairsDescending(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -3023,8 +3017,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -3258,8 +3251,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t SortPairs(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
@@ -3332,7 +3325,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // sorting data
@@ -3566,8 +3559,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t SortPairsDescending(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
@@ -3630,8 +3623,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -3863,8 +3855,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t StableSortPairs(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -3930,7 +3922,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -4162,8 +4154,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t StableSortPairsDescending(
     const KeyT* d_keys_in,
     KeyT* d_keys_out,
@@ -4240,8 +4232,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -4475,8 +4466,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t StableSortPairs(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,
@@ -4550,7 +4541,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_segmented_sort.cuh>
+  //!    #include <cub/device/device_segmented_sort.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for sorting data
@@ -4784,8 +4775,8 @@ public:
             typename ValueT,
             typename BeginOffsetIteratorT,
             typename EndOffsetIteratorT,
-            typename EnvT                                                      = ::cuda::std::execution::env<>,
-            ::cuda::std::enable_if_t<!::cuda::std::is_same_v<KeyT, void>, int> = 0>
+            typename EnvT                                                = ::cuda::std::execution::env<>,
+            ::cuda::std::enable_if_t<!::cuda::std::is_void_v<KeyT>, int> = 0>
   [[nodiscard]] CUB_RUNTIME_FUNCTION static cudaError_t StableSortPairsDescending(
     DoubleBuffer<KeyT>& d_keys,
     DoubleBuffer<ValueT>& d_values,

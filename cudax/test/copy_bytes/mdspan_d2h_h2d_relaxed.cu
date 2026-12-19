@@ -16,6 +16,8 @@
 
 #include <cuda/experimental/copy_bytes.cuh>
 
+#include <cstddef>
+
 #include "testing.cuh"
 
 static const cuda::stream stream{cuda::device_ref{0}};

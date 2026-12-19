@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,8 +19,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/iterator/detail/device_system_tag.h>
 #include <thrust/iterator/detail/iterator_facade_category.h> // IWYU pragma: keep
@@ -28,7 +30,7 @@
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__utility/declval.h>
@@ -39,9 +41,13 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access input wrapper for dereferencing array values using a PTX cache load
  *        modifier.
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - CacheModifiedInputIterator is a random-access input iterator that wraps a native
@@ -59,7 +65,7 @@ CUB_NAMESPACE_BEGIN
  * (i.e., load values through texture cache).
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/iterator/cache_modified_input_iterator.cuh>
+ * #include <cub/iterator/cache_modified_input_iterator.cuh>
  *
  * // Declare, allocate, and initialize a device array
  * double *d_in;            // e.g., [8.0, 6.0, 7.0, 5.0, 3.0, 0.0, 9.0]
@@ -215,20 +221,14 @@ public:
 
   /// ostream operator
 #if _CCCL_HOSTED()
-  _CCCL_HOST_API friend ::std::ostream& operator<<(::std::ostream& os, const self_type& /*itr*/)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& /*itr*/)
   {
     return os;
   }
 #endif // _CCCL_HOSTED()
 };
-
-namespace detail
-{
-template <typename Iterator>
-inline constexpr bool is_CacheModifiedInputIterator = false;
-
-template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT>
-inline constexpr bool is_CacheModifiedInputIterator<CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT>> = true;
 
 template <CacheLoadModifier LoadModifier, typename Iterator>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE auto try_make_cache_modified_iterator(Iterator it)
@@ -248,5 +248,12 @@ template <CacheLoadModifier LoadModifier, typename Iterator>
 using try_make_cache_modified_iterator_t =
   decltype(_CUB::detail::try_make_cache_modified_iterator<LoadModifier>(::cuda::std::declval<Iterator>()));
 } // namespace detail
+
+//! Deprecated [Since 3.7]
+template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
+using CacheModifiedInputIterator
+  CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
+                          "loads with the desired PTX instruction, e.g., using cuda::ptx::ld from <cuda/ptxs/ld.h>") =
+    detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

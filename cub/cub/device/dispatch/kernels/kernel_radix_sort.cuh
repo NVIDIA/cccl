@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -33,8 +33,9 @@
 #include <cub/grid/grid_even_share.cuh>
 #include <cub/grid/grid_mapping.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 
-#include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
@@ -111,8 +112,8 @@ __launch_bounds__(int(AltDigitBits ? _CUB::detail::current_policy<PolicySelector
                 "equal alt_downsweep.radix_bits");
 
   static constexpr int TILE_ITEMS =
-    ::cuda::std::max(active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
-                     active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
+    (::cuda::std::max) (active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
+                        active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
 
   using ActiveUpsweepPolicyT = detail::agent_radix_sort_upsweep_policy<
     active_upsweep_policy.threads_per_block,
@@ -280,8 +281,8 @@ __launch_bounds__(int(AltDigitBits ? _CUB::detail::current_policy<PolicySelector
                 "RadixSortPolicy: alt_downsweep.radix_bits must equal downsweep.radix_bits or be one less");
 
   static constexpr int TILE_ITEMS =
-    ::cuda::std::max(active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
-                     active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
+    (::cuda::std::max) (active_upsweep_policy.threads_per_block * active_upsweep_policy.items_per_thread,
+                        active_downsweep_policy.threads_per_block * active_downsweep_policy.items_per_thread);
 
   using ActiveDownsweepPolicyT = detail::agent_radix_sort_downsweep_policy<
     active_downsweep_policy.threads_per_block,
@@ -422,10 +423,6 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().single_tile.thr
   // Load values
   if (!KEYS_ONLY)
   {
-    // Register pressure work-around: moving num_items through shfl prevents compiler
-    // from reusing guards/addressing from prior guarded loads
-    num_items = ::cuda::device::warp_shuffle_idx(num_items, 0);
-
     BlockLoadValues(temp_storage.load_values).Load(d_values_in, values, num_items);
 
     __syncthreads();
@@ -506,7 +503,7 @@ _CCCL_KERNEL_ATTRIBUTES void DeviceRadixSortInitKernel(
 
   const size_t stride = static_cast<size_t>(blockDim.x) * gridDim.x;
   for (size_t idx = (static_cast<size_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
-       idx < ::cuda::std::max(num_items0, num_items1);
+       idx < (::cuda::std::max) (num_items0, num_items1);
        idx += stride)
   {
     if (idx < num_items0)

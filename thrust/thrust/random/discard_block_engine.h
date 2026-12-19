@@ -10,7 +10,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,8 +21,7 @@
 #include <thrust/random/detail/random_core_access.h>
 
 #include <cuda/std/__cstddef/types.h>
-#include <cuda/std/__host_stdlib/istream>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/cstdint>
 
 THRUST_NAMESPACE_BEGIN
@@ -87,19 +86,19 @@ public:
 
   /*! The length of the production cycle.
    */
-  static const size_t block_size = P;
+  static constexpr size_t block_size = P;
 
   /*! The number of used numbers per production cycle.
    */
-  static const size_t used_block = R;
+  static constexpr size_t used_block = R;
 
   /*! The smallest value this \p discard_block_engine may potentially produce.
    */
-  static const result_type min = base_type::min;
+  static constexpr result_type min = base_type::min;
 
   /*! The largest value this \p discard_block_engine may potentially produce.
    */
-  static const result_type max = base_type::max;
+  static constexpr result_type max = base_type::max;
 
   // constructors and seeding functions
 

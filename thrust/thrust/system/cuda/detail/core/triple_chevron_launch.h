@@ -4,7 +4,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,6 +13,10 @@
 #endif // no system header
 
 #include <thrust/system/cuda/config.h>
+
+#if !_CCCL_CUDA_COMPILER(NVRTC)
+#  include <cub/detail/check_streams_device_is_current.cuh>
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__cccl/assert.h>
@@ -73,10 +77,15 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   }
 #endif
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   template <class K, class... Args>
   cudaError_t _CCCL_HOST_API doit_host(K k, Args const&... args) const
   {
+    if (const auto error = CubDebug(cub::detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
 #  if _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()
     const bool has_cluster = cluster_dim.x != 0u;
 #  else // _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()
@@ -137,7 +146,7 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
     }
     return cudaPeekAtLastError();
   }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   template <class T>
   size_t _CCCL_DEVICE_API align_up(size_t offset) const

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -68,7 +68,7 @@ template <__fp_format _Fmt>
 }
 
 template <__fp_format _Fmt>
-using __fp_storage_t _CCCL_NODEBUG = decltype(__fp_storage_type_impl<_Fmt>());
+using __fp_storage_t _CCCL_NODEBUG = decltype(::cuda::std::__fp_storage_type_impl<_Fmt>());
 
 template <class _Tp>
 using __fp_storage_of_t _CCCL_NODEBUG = __fp_storage_t<__fp_format_of_v<_Tp>>;

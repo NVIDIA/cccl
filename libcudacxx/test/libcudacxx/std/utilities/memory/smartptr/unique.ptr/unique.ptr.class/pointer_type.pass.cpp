@@ -36,12 +36,12 @@ private:
 };
 #endif // !TEST_COMPILER(GCC) && !TEST_COMPILER(MSVC)
 
-#if !TEST_COMPILER(NVRTC) // A class static data member with non-const type is considered a host variable
+#if !TEST_CUDA_COMPILER(NVRTC) // A class static data member with non-const type is considered a host variable
 struct D3
 {
   static long pointer;
 };
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <bool IsArray>
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 void test_basic()
@@ -61,12 +61,12 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 void test_basic()
     static_assert(cuda::std::is_same<typename P::pointer, int*>::value);
   }
 #endif // !TEST_COMPILER(GCC) && !TEST_COMPILER(MSVC)
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   {
     using P = cuda::std::unique_ptr<VT, D3>;
     static_assert(cuda::std::is_same<typename P::pointer, int*>::value);
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX23 bool test()

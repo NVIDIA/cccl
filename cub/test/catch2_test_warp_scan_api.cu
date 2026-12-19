@@ -3,16 +3,18 @@
 
 #include <cub/warp/warp_scan.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/std/__algorithm/fill.h>
-#include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__numeric/inclusive_scan.h>
-#include <cuda/std/__numeric/iota.h>
+#include <cuda/functional>
+#include <cuda/std/algorithm>
+#include <cuda/std/cstdlib>
+#include <cuda/std/functional>
+#include <cuda/std/numeric>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 constexpr int num_warps = 4;
 
@@ -32,7 +34,7 @@ struct sum_op
   }
 };
 
-// example-begin inclusive-warp-scan-init-value
+// example-begin inclusive-warp-scan-init-value-basic
 __global__ void InclusiveWarpScanKernel(int* output)
 {
   // Specialize WarpScan for type int
@@ -59,7 +61,7 @@ __global__ void InclusiveWarpScanKernel(int* output)
   // warp #3 output: {3, 4, 5, 6, ..., 34}
   output[threadIdx.x] = thread_data;
 }
-// example-end inclusive-warp-scan-init-value
+// example-end inclusive-warp-scan-init-value-basic
 
 CUB_TEST("Warp array-based inclusive scan works with initial value", "[scan][warp]", CUB_SMALL)
 {
@@ -84,7 +86,7 @@ CUB_TEST("Warp array-based inclusive scan works with initial value", "[scan][war
   REQUIRE(expected == d_out);
 }
 
-// example-begin inclusive-warp-scan-init-value-aggregate
+// example-begin inclusive-warp-scan-init-value-aggregate-basic
 __global__ void InclusiveWarpScanKernelAggr(int* output, int* d_warp_aggregate)
 {
   // Specialize WarpScan for type int
@@ -114,7 +116,7 @@ __global__ void InclusiveWarpScanKernelAggr(int* output, int* d_warp_aggregate)
   output[threadIdx.x]       = thread_data;
   d_warp_aggregate[warp_id] = warp_aggregate;
 }
-// example-end inclusive-warp-scan-init-value-aggregate
+// example-end inclusive-warp-scan-init-value-aggregate-basic
 
 CUB_TEST("Warp array-based inclusive scan aggregate works with initial value", "[scan][warp]", CUB_SMALL)
 {

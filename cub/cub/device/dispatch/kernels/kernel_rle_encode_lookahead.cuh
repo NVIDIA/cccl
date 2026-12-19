@@ -3,15 +3,18 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/detail/bulk_copy.cuh>
+#include <cub/util_namespace.cuh>
 
 #if __cccl_ptx_isa >= 920
 #  include <cub/detail/warpspeed/special_registers.cuh>
@@ -54,8 +57,8 @@ namespace ptx = ::cuda::ptx;
 
 _CCCL_HOST_DEVICE_API constexpr int num_total_threads(const RleLookaheadPolicy& policy)
 {
-  const int num_total_warps =
-    1 /*load*/ + policy.compute_warps + 1 /*poll*/ + policy.compute_warps /*store*/ + 1 /*bookkeeper*/;
+  // Load, poll and bookkeeping use one warp each. Each compute warp has a corresponding store warp.
+  const int num_total_warps = 3 + (2 * policy.compute_warps);
   return num_total_warps * detail::warp_threads;
 }
 
@@ -659,7 +662,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 "the unstaged floor configuration must launch within the default shared memory limit on every device");
 
   static_assert(
-    policy.tile_size() <= 0xffff && policy.tile_size() - 1 <= ::cuda::std::numeric_limits<position_t>::max(),
+    policy.tile_size() <= 0xffff && policy.tile_size() - 1 <= (::cuda::std::numeric_limits<position_t>::max)(),
     "tile_size must fit the 16-bit state words and the staged position type");
   static_assert(policy.poll_items_per_thread >= 3 && policy.poll_items_per_thread <= 32,
                 "poll_items_per_thread must be in [3, 32] so the fold windows cover the dense cap and the int "
@@ -670,7 +673,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
                 "reg-buf rounds must fit the 64B/lane register budget");
   static_assert(
     (::cuda::std::is_same_v<OffT, ::cuda::std::int32_t> || ::cuda::std::is_same_v<OffT, ::cuda::std::int64_t>)
-      && policy.tile_size() <= ::cuda::std::numeric_limits<OffT>::max(),
+      && policy.tile_size() <= (::cuda::std::numeric_limits<OffT>::max)(),
     "OffT must be the internal signed 32/64-bit offset type, wide enough for one tile");
   constexpr int items_per_thread    = policy.items_per_thread;
   constexpr int compute_warps       = policy.compute_warps;
@@ -775,12 +778,13 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_rle_encode_lookahead_body(
   ptx::fence_proxy_async(ptx::space_shared);
   __syncthreads();
 
-  constexpr warpspeed::SquadDesc squadLoad{0, 1};
-  constexpr warpspeed::SquadDesc squadCompute{1, compute_warps};
-  constexpr warpspeed::SquadDesc squadPoll{2, 1};
-  constexpr warpspeed::SquadDesc squadStore{3, store_warps};
-  constexpr warpspeed::SquadDesc squadBookkeeper{4, 1};
-  constexpr warpspeed::SquadDesc squads[] = {squadLoad, squadCompute, squadPoll, squadStore, squadBookkeeper};
+  // Start the store squad at warp zero so its warp rank is the block warp index.
+  constexpr warpspeed::SquadDesc squadStore{0, store_warps};
+  constexpr warpspeed::SquadDesc squadLoad{1, 1};
+  constexpr warpspeed::SquadDesc squadBookkeeper{2, 1};
+  constexpr warpspeed::SquadDesc squadCompute{3, compute_warps};
+  constexpr warpspeed::SquadDesc squadPoll{4, 1};
+  constexpr warpspeed::SquadDesc squads[] = {squadStore, squadLoad, squadBookkeeper, squadCompute, squadPoll};
 
   _CUB::detail::warpspeed::squadDispatch(
     _CUB::detail::warpspeed::getSpecialRegisters(), squads, [&](warpspeed::Squad squad) _CCCL_FORCEINLINE_LAMBDA {

@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -161,9 +161,9 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> reduce
   OutputIterator2 values_output,
   BinaryPredicate binary_pred)
 {
-  using T = ::cuda::std::_If<thrust::detail::is_output_iterator<OutputIterator2>,
-                             thrust::detail::it_value_t<InputIterator2>,
-                             thrust::detail::it_value_t<OutputIterator2>>;
+  using T = ::cuda::std::conditional_t<thrust::detail::is_output_iterator<OutputIterator2>,
+                                       thrust::detail::it_value_t<InputIterator2>,
+                                       thrust::detail::it_value_t<OutputIterator2>>;
 
   // use plus<T> as default BinaryFunction
   return thrust::reduce_by_key(

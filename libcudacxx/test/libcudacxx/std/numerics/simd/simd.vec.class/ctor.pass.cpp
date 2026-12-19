@@ -11,7 +11,7 @@
 // UNSUPPORTED: force-tile
 // error: calling a host device function in tile mode
 
-// <cuda/std/__simd_>
+// <cuda/std/simd>
 
 // [simd.ctor], basic_vec constructors
 //
@@ -22,10 +22,10 @@
 // constexpr basic_vec(Range&&, flags<> = {});                                      // range
 // constexpr basic_vec(Range&&, const mask_type&, flags<> = {});                    // masked range
 
-#include <cuda/std/__simd_>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
@@ -328,15 +328,15 @@ TEST_HOST_DEVICE_FUNC constexpr void test_broadcast_constexpr_wrapper()
 template <typename T>
 inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable = false;
 
-#if TEST_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
+#if TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
 template <>
 inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable<__half> = true;
-#endif // TEST_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
+#endif // TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVFP16()
 
-#if TEST_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
+#if TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
 template <>
 inline constexpr bool nvrtc_cpp17_implicit_broadcast_is_unavailable<__nv_bfloat16> = true;
-#endif // TEST_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
+#endif // TEST_CUDA_COMPILER(NVRTC) && TEST_STD_VER == 2017 && _LIBCUDACXX_HAS_NVBF16()
 
 template <typename T, int N>
 TEST_HOST_DEVICE_FUNC constexpr void test_broadcast_explicit_implicit()

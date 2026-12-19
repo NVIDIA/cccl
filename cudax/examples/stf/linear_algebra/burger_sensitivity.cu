@@ -16,12 +16,15 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <random>
 #include <string>
-#include <type_traits>
 #include <vector>
 
-#include "cg_solver.cuh"
+#include <math.h> // NOLINT(modernize-deprecated-headers)
+
 #include "dot.cuh"
 #include "newton_solver.cuh"
 

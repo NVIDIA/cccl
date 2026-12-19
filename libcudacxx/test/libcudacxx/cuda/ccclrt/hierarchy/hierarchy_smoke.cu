@@ -12,12 +12,17 @@
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/std/cstddef>
+#include <cuda/std/span>
+#include <cuda/std/tuple>
+#include <cuda/std/type_traits>
 
-#include <iostream>
+#include <functional>
+#include <iostream> // IWYU pragma: keep
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
 
+#include "test_macros.h"
 #include "testing.cuh"
 
 namespace cg = cooperative_groups;
@@ -326,7 +331,7 @@ C2H_TEST("Dims queries indexing and ambient hierarchy", "[hierarchy]")
     cuda::make_hierarchy(cuda::block_dims<256>(), cuda::grid_dims<4>()),
     cuda::make_hierarchy(cuda::block_dims<16, 2, 4>(), cuda::grid_dims<2, 3, 4>()),
     cuda::make_hierarchy(cuda::block_dims(dim3(8, 4, 2)), cuda::grid_dims<4, 5, 6>()),
-#if defined(NDEBUG)
+#ifdef NDEBUG
     cuda::make_hierarchy(cuda::block_dims<32>(), cuda::grid_dims<(1 << 30) - 2>()),
 #endif
     cuda::make_hierarchy(cuda::block_dims<8, 2, 4>(), cuda::grid_dims(dim3(5, 4, 3))));

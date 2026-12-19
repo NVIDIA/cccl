@@ -17,7 +17,7 @@
 
 #  include <cuda/std/detail/__config>
 
-#  if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#  ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #    pragma GCC system_header
 #  elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #    pragma clang system_header
@@ -56,7 +56,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <class _Tp>
 struct is_bind_expression
-    : _If<is_same_v<_Tp, remove_cvref_t<_Tp>>, false_type, is_bind_expression<remove_cvref_t<_Tp>>>
+    : conditional_t<is_same_v<_Tp, remove_cvref_t<_Tp>>, false_type, is_bind_expression<remove_cvref_t<_Tp>>>
 {};
 
 template <class _Tp>
@@ -64,7 +64,7 @@ inline constexpr size_t is_bind_expression_v = is_bind_expression<_Tp>::value;
 
 template <class _Tp>
 struct is_placeholder
-    : _If<is_same_v<_Tp, remove_cvref_t<_Tp>>, integral_constant<int, 0>, is_placeholder<remove_cvref_t<_Tp>>>
+    : conditional_t<is_same_v<_Tp, remove_cvref_t<_Tp>>, integral_constant<int, 0>, is_placeholder<remove_cvref_t<_Tp>>>
 {};
 
 template <class _Tp>

@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,9 +17,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/util_arch.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/detail/warp_mask.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -76,6 +77,22 @@ struct warp_reduce_batched_wspro
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE warp_reduce_batched_wspro(TempStorage& /*temp_storage*/) {}
 
+  template <bool ToBlocked, typename InputT, typename ReductionOp>
+  struct reduction_tree_op
+  {
+    warp_reduce_batched_wspro& self;
+    ::cuda::std::array<T, max_out_per_thread>& intermediate_outputs;
+    const InputT& inputs;
+    ReductionOp& reduction_op;
+
+    template <typename OutIdx>
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(OutIdx out_idx) const
+    {
+      constexpr auto first_idx      = out_idx * LogicalWarpThreads;
+      intermediate_outputs[out_idx] = self.template RecurseReductionTree<ToBlocked, first_idx>(inputs, reduction_op);
+    }
+  };
+
   template <bool ToBlocked, typename InputT, typename OutputT, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Reduce(const InputT& inputs, OutputT& outputs, ReductionOp reduction_op)
   {
@@ -96,10 +113,8 @@ struct warp_reduce_batched_wspro
     // The reduction tree fills every entry before the output copy.
     ::cuda::std::array<T, max_out_per_thread> intermediate_outputs; // NOLINT(cppcoreguidelines-pro-type-member-init)
 
-    ::cuda::static_for<0, max_out_per_thread>([&](auto out_idx) {
-      constexpr auto first_idx      = out_idx * LogicalWarpThreads;
-      intermediate_outputs[out_idx] = RecurseReductionTree<ToBlocked, first_idx>(inputs, reduction_op);
-    });
+    ::cuda::static_for<0, max_out_per_thread>(
+      reduction_tree_op<ToBlocked, InputT, ReductionOp>{*this, intermediate_outputs, inputs, reduction_op});
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < max_out_per_thread; ++i)
@@ -120,10 +135,14 @@ struct warp_reduce_batched_wspro
 
       // Can't use the full member mask given SyncPhysicalWarp==true because it affects the result of the reduction.
       const auto reduce_mask = _CUB::WarpMask<LogicalWarpThreads>(logical_warp_id);
+
+      // With 4+ batches of float, half or bfloat16, WSPRO has higher throughput than converting each batch to integers
+      // for REDUX for Min/Max reduction. Keep native floating-point REDUX when available.
+      constexpr bool allow_fp_min_max_emulation = Batches < 4 || sizeof(T) > sizeof(float);
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < Batches; ++i)
       {
-        const auto result = _CUB::detail::warp_redux(inputs[i], reduce_mask, reduction_op);
+        const auto result = _CUB::detail::warp_redux<allow_fp_min_max_emulation>(inputs[i], reduce_mask, reduction_op);
         if (!result)
         {
           return false;
@@ -136,10 +155,15 @@ struct warp_reduce_batched_wspro
         }
       }
 
+      const auto first_batch_idx  = ToBlocked ? logical_lane_id * max_out_per_thread : logical_lane_id;
+      constexpr auto batch_stride = ToBlocked ? 1 : LogicalWarpThreads;
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < max_out_per_thread; ++i)
       {
-        outputs[i] = intermediate_outputs[i];
+        if (first_batch_idx < Batches - (i * batch_stride))
+        {
+          outputs[i] = intermediate_outputs[i];
+        }
       }
     }
     return true;

@@ -19,7 +19,9 @@
 //                                  iterator_t<maybe-const<Const, Views>>> && ...);`
 
 #include <cuda/std/array>
+#include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 
@@ -137,7 +139,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_ADDRESSOF)
+#ifdef _CCCL_BUILTIN_ADDRESSOF
   static_assert(test());
 #endif // defined(_CCCL_BUILTIN_ADDRESSOF)
 

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -38,14 +38,18 @@
 #include <cuda/std/__simd/flag.h>
 #include <cuda/std/__simd/iterator.h>
 #include <cuda/std/__simd/permute_dynamic.h>
+#include <cuda/std/__simd/specializations/fixed_size_cast.h>
 #include <cuda/std/__simd/specializations/fixed_size_float_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_integral_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/specializations/fixed_size_vec.h> // IWYU pragma: keep
 #include <cuda/std/__simd/type_traits.h>
 #include <cuda/std/__simd/utility.h>
 #include <cuda/std/__type_traits/enable_if.h>
+#include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/operations.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
+#include <cuda/std/__utility/forward.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -66,17 +70,18 @@ inline constexpr bool __is_cccl_complex_v = __is_cuda_std_complex_v<_Tp> || ::cu
 
 // workaround for MSVC warnings with conversion of complex types
 template <typename _To, typename _From>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _To __broadcast_cast(_From& __value) noexcept
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _To __broadcast_cast(_From&& __value) noexcept
 {
+  using _Unqualified _CCCL_NODEBUG = remove_cvref_t<_From>;
   if constexpr (__is_complex_vectorizable_v<_To>
-                && (is_arithmetic_v<_From> || __constexpr_wrapper_like<remove_cvref_t<_From>>) )
+                && (is_arithmetic_v<_Unqualified> || __constexpr_wrapper_like<_Unqualified>) )
   {
     using _Real _CCCL_NODEBUG = typename _To::value_type;
-    return _To{static_cast<_Real>(__value)};
+    return _To{static_cast<_Real>(::cuda::std::forward<_From>(__value))};
   }
   else
   {
-    return static_cast<_To>(__value);
+    return static_cast<_To>(::cuda::std::forward<_From>(__value));
   }
 }
 
@@ -197,7 +202,7 @@ private:
   }
 
   template <typename _Up, typename _AccumT, typename _Operation>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _AccumT __dot_impl(
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _AccumT __binary_reduce_impl(
     const basic_vec& __lhs,
     const basic_vec<_Up, _Abi>& __rhs,
     const _AccumT __init,
@@ -207,13 +212,13 @@ private:
   }
 
   template <typename _Up, typename _AccumT, typename _Operation>
-  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr _AccumT __simd_dot_impl(
+  [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr _AccumT __simd_binary_reduce_impl(
     const basic_vec& __lhs,
     const basic_vec<_Up, _Abi>& __rhs,
     const _AccumT __init,
     const _Operation& __operation) noexcept
   {
-    return basic_vec::__dot_impl(__lhs, __rhs, __init, __operation);
+    return basic_vec::__binary_reduce_impl(__lhs, __rhs, __init, __operation);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API friend constexpr basic_vec
@@ -261,7 +266,7 @@ public:
 
   static constexpr __simd_size_constant<__simd_size_v<value_type, abi_type>> size{};
 
-  static constexpr auto __usize = size_t{size};
+  static constexpr auto __usize = static_cast<size_t>(size);
   static constexpr auto __size  = __simd_size_type{size};
 
   _CCCL_HIDE_FROM_ABI basic_vec() noexcept = default;
@@ -274,18 +279,18 @@ public:
   _CCCL_TEMPLATE(typename _Up)
   _CCCL_REQUIRES(__is_value_ctor_implicit<_Up, value_type>)
   _CCCL_HOST_DEVICE_API constexpr basic_vec(_Up&& __v) noexcept
-      : __s_{_Impl::__broadcast(::cuda::std::simd::__broadcast_cast<value_type>(__v))}
+      : __s_{_Impl::__broadcast(::cuda::std::simd::__broadcast_cast<value_type>(::cuda::std::forward<_Up>(__v)))}
   {}
   // NOLINTEND(bugprone-forwarding-reference-overload)
 
   template <typename _Up>
-  static inline constexpr bool __can_implicitly_convert_v =
+  static constexpr bool __can_implicitly_convert_v =
     convertible_to<_Up, value_type> //
     && !__is_vec_ctor_explicit<_Up, value_type> //
     && !__is_complex_real_type_v<value_type, _Up>;
 
   template <typename _Up>
-  static inline constexpr bool __can_explicitly_convert_v =
+  static constexpr bool __can_explicitly_convert_v =
     __explicitly_convertible_to<_Up, value_type> //
     && !__can_implicitly_convert_v<_Up> //
     && !__is_complex_real_type_v<value_type, _Up>;
@@ -294,13 +299,8 @@ public:
   _CCCL_TEMPLATE(typename _Up, typename _UAbi)
   _CCCL_REQUIRES((__simd_size_v<_Up, _UAbi> == __size) _CCCL_AND(__can_explicitly_convert_v<_Up>))
   _CCCL_HOST_DEVICE_API constexpr explicit basic_vec(const basic_vec<_Up, _UAbi>& __v) noexcept
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (__simd_size_type __i = 0; __i < __size; ++__i)
-    {
-      __s_.__set(__i, static_cast<value_type>(__v[__i]));
-    }
-  }
+      : __s_{::cuda::std::simd::__cast<value_type>(__v.__s_)}
+  {}
 
   // [simd.ctor] converting constructor from basic_vec<U, UAbi> (implicit overload)
 
@@ -308,13 +308,8 @@ public:
   _CCCL_TEMPLATE(typename _Up, typename _UAbi)
   _CCCL_REQUIRES((__simd_size_v<_Up, _UAbi> == __size) _CCCL_AND(__can_implicitly_convert_v<_Up>))
   _CCCL_HOST_DEVICE_API constexpr basic_vec(const basic_vec<_Up, _UAbi>& __v) noexcept
-  {
-    _CCCL_PRAGMA_UNROLL_FULL()
-    for (__simd_size_type __i = 0; __i < __size; ++__i)
-    {
-      __s_.__set(__i, static_cast<value_type>(__v[__i]));
-    }
-  }
+      : __s_{::cuda::std::simd::__cast<value_type>(__v.__s_)}
+  {}
 
   // [simd.ctor] generator constructor
   // The generator constraint excludes copy and move construction.

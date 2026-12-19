@@ -8,16 +8,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_scan.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,6 +27,7 @@
 
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/future_value.cuh>
@@ -38,6 +39,7 @@
 #include <cub/device/dispatch/dispatch_scan.cuh>
 #include <cub/device/dispatch/dispatch_scan_by_key.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
 #include <cuda/__execution/determinism.h>
@@ -45,6 +47,7 @@
 #include <cuda/__execution/tune.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/__memory_resource/get_memory_resource.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/__stream/get_stream.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__functional/invoke.h>
@@ -55,25 +58,6 @@
 #include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
-
-namespace detail
-{
-template <typename T>
-inline constexpr bool is_single_value_wrapper_v = false;
-
-template <typename ArgT, typename StaticBoundsT>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::immediate<ArgT, StaticBoundsT>> = true;
-
-template <auto Value, typename T>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::constant<Value, T>> = true;
-
-template <typename ArgT, typename StaticBoundsT>
-inline constexpr bool is_single_value_wrapper_v<::cuda::args::deferred<ArgT, StaticBoundsT>> = true;
-
-// Classify argument roles here; validate the wrapped count type after selecting the overload.
-template <typename NumItemsT>
-inline constexpr bool is_num_items_v = ::cuda::std::is_integral_v<NumItemsT> || is_single_value_wrapper_v<NumItemsT>;
-} // namespace detail
 
 //! @rst
 //! DeviceScan provides device-wide, parallel operations for computing a
@@ -127,16 +111,12 @@ inline constexpr bool is_num_items_v = ::cuda::std::is_integral_v<NumItemsT> || 
 //!
 //! The problem size is read in stream order by the scan kernels. Work that produces the count in the same stream is
 //! ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source and
-//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative and
-//! ``[d_in, d_in + num_items)`` must be accessible. A temporary-storage query does not dereference the deferred
-//! source.
+//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative, and
+//! ``[d_in, d_in + num_items)`` and ``[d_out, d_out + num_items)`` must be accessible. A temporary-storage query does
+//! not dereference the deferred source.
 //!
 //! Scans with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph.
-//!
-//! A deferred problem size currently needs to run the decoupled look-back algorithm. Default tuning selects look-back
-//! automatically. A custom tuning policy must select look-back and provide valid look-back tuning parameters;
-//! selecting lookahead with a deferred problem size is rejected.
 //!
 //! The :ref:`determinism guarantees <cccl-determinism>` below apply unchanged to a deferred problem size. Note that
 //! reproducibility is promised across launches of the *same* configuration: for a non-associative operator such as
@@ -144,11 +124,10 @@ inline constexpr bool is_num_items_v = ::cuda::std::is_integral_v<NumItemsT> || 
 //! immediate problem size over the same values, because the two group the reduction differently.
 //!
 //! Since the problem size is not available to the host, temporary storage and grid dimensions are derived from the
-//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions; a
-//! bound tight enough to keep the worst case within a single batch of tiles lets CUB size the launch exactly, which
-//! makes a scan with a deferred problem size as cheap as one with an immediate problem size. Without such a bound,
-//! CUB falls back to a reusable-batch look-back that claims tiles from a persistent grid, which keeps temporary storage
-//! at a fixed size and costs a small constant overhead over a launch with an immediate problem size.
+//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions: the
+//! behavior is undefined if the problem size lies outside of them. When the bound is small enough, CUB sizes the
+//! temporary storage and the launch from that bound. Larger or unbounded problems are processed in batches that
+//! reuse a fixed amount of temporary storage, so the temporary storage does not grow with the bound.
 //!
 //! Determinism
 //! +++++++++++++++++++++++++++++++++++++++++++++
@@ -260,9 +239,9 @@ private:
     using accum_t =
       ::cuda::std::__accumulator_t<ScanOpT,
                                    cub::detail::it_value_t<InputIteratorT>,
-                                   ::cuda::std::_If<::cuda::std::is_same_v<InitValueT, NullType>,
-                                                    cub::detail::it_value_t<InputIteratorT>,
-                                                    typename InitValueT::value_type>>;
+                                   ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                              cub::detail::it_value_t<InputIteratorT>,
+                                                              typename InitValueT::value_type>>;
     using offset_t = detail::choose_offset_t<typename ::cuda::args::__traits<NumItemsT>::element_type>;
 
     static constexpr bool is_run_to_run_required =
@@ -362,11 +341,12 @@ private:
     cudaStream_t stream)
   {
     using offset_t = detail::choose_offset_t<NumItemsT>;
-    using accum_t  = ::cuda::std::__accumulator_t<
-      ScanOpT,
-      cub::detail::it_value_t<ValuesInputIteratorT>,
-      ::cuda::std::
-        _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>;
+    using accum_t =
+      ::cuda::std::__accumulator_t<ScanOpT,
+                                   cub::detail::it_value_t<ValuesInputIteratorT>,
+                                   ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                              cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                              InitValueT>>;
 
     using default_policy_selector_t =
       detail::scan_by_key::policy_selector_from_types<detail::it_value_t<KeysInputIteratorT>,
@@ -422,7 +402,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -607,7 +587,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -755,7 +735,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -991,7 +971,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1186,7 +1166,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1327,7 +1307,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1537,8 +1517,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-scan-future-env
-  //!     :end-before: example-end exclusive-scan-future-env
+  //!     :start-after: example-begin exclusive-scan-future-env-determinism
+  //!     :end-before: example-end exclusive-scan-future-env-determinism
   //!
   //! @endrst
   //!
@@ -1635,7 +1615,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1734,7 +1714,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1947,7 +1927,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2071,8 +2051,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin device-inclusive-scan
-  //!     :end-before: example-end device-inclusive-scan
+  //!     :start-after: example-begin device-inclusive-scan-basic
+  //!     :end-before: example-end device-inclusive-scan-basic
   //!
   //! @endrst
   //!
@@ -2169,7 +2149,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2347,8 +2327,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-env
-  //!     :end-before: example-end inclusive-scan-env
+  //!     :start-after: example-begin inclusive-scan-env-basic
+  //!     :end-before: example-end inclusive-scan-env-basic
   //!
   //! @endrst
   //!
@@ -2424,8 +2404,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-init-env
-  //!     :end-before: example-end inclusive-scan-init-env
+  //!     :start-after: example-begin inclusive-scan-init-env-basic
+  //!     :end-before: example-end inclusive-scan-init-env-basic
   //!
   //! @endrst
   //!
@@ -2533,7 +2513,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2635,7 +2615,7 @@ public:
   //!  **[inferred]** Random-access iterator type used to access the initial value on device
   //!
   //! @tparam InitValueBoundsT
-  //!  **[inferred]** Static bounds on `init_value`
+  //!  **[inferred]** Bounds type for `init_value`
   //!
   //! @tparam NumItemsT
   //!   **[inferred]** An integral type representing the number of input elements
@@ -2738,7 +2718,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -2878,7 +2858,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -3048,7 +3028,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -3184,7 +3164,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor

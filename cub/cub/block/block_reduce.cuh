@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,12 +21,13 @@
 #include <cub/block/specializations/block_reduce_raking.cuh>
 #include <cub/block/specializations/block_reduce_raking_commutative_only.cuh>
 #include <cub/block/specializations/block_reduce_warp_reductions.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/conditional.h>
 
 #if __cpp_lib_format >= 201907L
@@ -141,10 +142,11 @@ enum BlockReduceAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //!   #. Lane 0 of warp 0 stores its warp aggregate, while lane 0 of other warps use atomic
   //!      operations to accumulate their warp aggregates into a shared location, making the final
   //!      order non-deterministic.
-  //!   #. The final block-wide result is available to all threads.
   //!
   //! Atomic accumulation is only used with ``cuda::std::plus``. Other reduction operators combine the
   //! warp aggregates in order, as with ``BLOCK_REDUCE_WARP_REDUCTIONS``.
+  //!
+  //! For all reduction operators, the return value is defined only in thread\ :sub:`0`.
   //!
   //! Performance Considerations
   //! ++++++++++++++++++++++++++
@@ -177,7 +179,9 @@ namespace detail
 }
 } // namespace detail
 
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, BlockReduceAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, BlockReduceAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -250,7 +254,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+//!    #include <cub/block/block_reduce.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -292,12 +296,11 @@ CUB_NAMESPACE_BEGIN
 //! @tparam BlockDimZ
 //!   **[optional]** The thread block length in threads along the Z dimension (default: 1)
 //!
-// WarpAggregateThreshold: minimum number of warps required to use the parallel
-// warp-0 reduction path. Only applies when Algorithm is BLOCK_REDUCE_WARP_REDUCTIONS
-// or BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC.
-//   -1 (default): only use parallel path when HW redux is available.
-//    0: always use sequential path.
-//   >0: use parallel path when warps >= threshold.
+// WarpAggregateThreshold controls how BLOCK_REDUCE_WARP_REDUCTIONS combines warp aggregates.
+// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC also uses this threshold when it does not use atomics.
+// With -1 (default) or 0, thread 0 combines the warp aggregates sequentially.
+// A positive value sets the minimum number of warps for parallel reduction in warp 0.
+// Blocks with fewer than 32 threads always use the sequential path.
 template <typename T,
           int BlockDimX,
           BlockReduceAlgorithm Algorithm = BLOCK_REDUCE_WARP_REDUCTIONS,
@@ -317,14 +320,14 @@ class BlockReduce
   using Raking                = detail::BlockReduceRaking<T, BlockDimX, BlockDimY, BlockDimZ>;
 
   /// Internal specialization type
-  using InternalBlockReduce =
-    ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
-                     WarpReductions,
-                     ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
-                                      WarpReductionsNondeterministic,
-                                      ::cuda::std::_If<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
-                                                       RakingCommutativeOnly,
-                                                       Raking>>>; // BlockReduceRaking
+  using InternalBlockReduce = ::cuda::std::conditional_t<
+    Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
+    WarpReductions,
+    ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
+                               WarpReductionsNondeterministic,
+                               ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
+                                                          RakingCommutativeOnly,
+                                                          Raking>>>; // BlockReduceRaking
 
   /// Shared memory storage layout type for BlockReduce
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockReduce::TempStorage;
@@ -400,7 +403,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -454,7 +457,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -512,7 +515,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int num_valid, ...)
   //!    {
@@ -577,7 +580,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -624,7 +627,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -676,7 +679,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int num_valid, ...)
   //!    {

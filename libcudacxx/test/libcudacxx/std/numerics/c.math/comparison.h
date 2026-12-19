@@ -12,6 +12,7 @@
 
 #include <cuda/std/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <typename T>
@@ -70,6 +71,13 @@ TEST_FUNC bool is_about(long double x, long double y)
   return (cuda::std::abs((x - y) / (x + y)) < 1.e-14);
 }
 #endif // _CCCL_HAS_LONG_DOUBLE()
+
+#if _CCCL_HAS_FLOAT128()
+TEST_FUNC bool is_about(__float128 x, __float128 y)
+{
+  return (cuda::std::fabs((x - y) / (x + y)) < __float128(1.e-30));
+}
+#endif // _CCCL_HAS_FLOAT128()
 
 #if _LIBCUDACXX_HAS_NVFP16()
 TEST_FUNC bool is_about(__half x, __half y)

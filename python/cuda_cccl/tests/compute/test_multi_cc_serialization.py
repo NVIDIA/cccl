@@ -51,7 +51,6 @@ from cuda.compute._cccl_interop import (
     key_to_cc,
     normalize_compute_capabilities,
 )
-from cuda.compute._proxy import PROXY_PLACEHOLDER_ADDRESS
 from cuda.compute._target_cc import target_cc
 from cuda.compute.iterators import CountingIterator, TransformIterator
 from cuda.compute.types import from_numpy_dtype
@@ -138,6 +137,7 @@ def _make_bindable_transform(build_results):
     algorithm.op_cccl = Op()
     algorithm.build_results = build_results
     algorithm._bound_build_result = None
+    algorithm._after_deserialize()
     return algorithm
 
 
@@ -255,15 +255,17 @@ def test_clone_binding_controls_call_device_resolution(monkeypatch, clone_target
     array = SimpleNamespace(
         __cuda_array_interface__={"data": (0x2000, False)},
     )
+    n_iters = 2
     for executor in executors:
         queries_before = len(device_queries)
-        for _ in range(2):
+        calls_before = len(source.calls)
+        for _ in range(n_iters):
             executor(d_in=array, d_out=array, op=OpKind.PLUS, num_items=1)
-        expected_queries = 2 if executor._bound_build_result is None else 0
-        assert len(device_queries) - queries_before == expected_queries
-        assert executor.loaded_build_result is source
+        expected_queries = n_iters if executor._bound_build_result is None else 0
+        assert len(device_queries) == queries_before + expected_queries
+        assert len(source.calls) == calls_before + n_iters
         assert executor.d_in_cccl.state == 0x2000
-    assert len(source.calls) == 2 * len(executors)
+    assert len(source.calls) == n_iters * len(executors)
     assert source.load_count == 1
     assert source.serialize_count == 0
 
@@ -357,14 +359,19 @@ def test_clone_creates_independent_descriptors_with_reset_runtime_state(
     )
     assert first.init_kind == portable.init_kind
     assert first.op_cccl is not second.op_cccl
-    assert first.op_cccl.state == bytes(8)
+    assert first.op_cccl.state is not second.op_cccl.state
+    assert len(first.op_cccl.state) == len(second.op_cccl.state)
+    second.op_cccl.state = b"replaced"
     first.op_cccl.state = b"modified"
     assert portable.op_cccl.state == b"captured"
-    assert second.op_cccl.state == bytes(8)
+    assert second.op_cccl.state == b"replaced"
     if with_init:
         assert first.h_init_cccl is not second.h_init_cccl
+        assert first.h_init_cccl.state is not second.h_init_cccl.state
+        assert len(first.h_init_cccl.state) == len(second.h_init_cccl.state)
+        second.h_init_cccl.state[:] = b"data"
         first.h_init_cccl.state = np.asarray([7], dtype=np.int32).view(np.uint8)
-        assert bytes(second.h_init_cccl.state) == bytes(4)
+        assert bytes(second.h_init_cccl.state) == b"data"
         assert bytes(portable.h_init_cccl.state) == np.int32(5).tobytes()
     else:
         assert first.h_init_cccl is None
@@ -985,8 +992,8 @@ def test_proxy_compile_sorts_with_optional_values(with_values):
         op=OpKind.LESS,
         compute_capability=ccs[0],
     )
-    assert sorter.d_in_keys_cccl.state == PROXY_PLACEHOLDER_ADDRESS
-    assert (sorter.d_in_values_cccl.state == PROXY_PLACEHOLDER_ADDRESS) is with_values
+    assert set(sorter.build_results) == {ccs[0]}
+    assert not sorter.build_results[ccs[0]]._loaded
 
 
 def test_proxy_single_cc_compile_is_not_loaded():

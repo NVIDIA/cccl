@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__algorithm/fill.h>
+#include <cuda/__container/resizable_buffer.h>
+#include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/launch>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
@@ -11,13 +13,16 @@
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <limits>
 #include <new>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include <cuda_runtime_api.h>
@@ -28,8 +33,11 @@
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/env.cuh>
 #include <c2h/device_and_stream.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 namespace
 {
@@ -158,7 +166,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
   REQUIRE(result.expected_size == num_items);
   REQUIRE(result.total_mismatches == mismatch_count);
 
-  const auto first_count = (std::min) (mismatch_count, std::size_t{5}); // NOLINT(readability-redundant-parentheses)
+  const auto first_count = (std::min) (mismatch_count, std::size_t{5});
   REQUIRE(result.first_mismatches.size() == first_count);
   for (std::size_t i = 0; i < first_count; ++i)
   {
@@ -172,8 +180,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
   REQUIRE(result.last_mismatches.has_value() == (mismatch_count > 5));
   if (result.last_mismatches)
   {
-    const auto last_count =
-      (std::min) (mismatch_count - first_count, std::size_t{5}); // NOLINT(readability-redundant-parentheses)
+    const auto last_count = (std::min) (mismatch_count - first_count, std::size_t{5});
     REQUIRE(result.last_mismatches->size() == last_count);
     for (std::size_t i = 0; i < last_count; ++i)
     {
@@ -185,10 +192,7 @@ CUB_TEST("c2h comparison retains bounded mismatch details in order", "[c2h][comp
     }
   }
 
-  const auto good_count =
-    mismatch_count == 0
-      ? std::size_t{0}
-      : (std::min) (first_mismatch, std::size_t{3}); // NOLINT(readability-redundant-parentheses)
+  const auto good_count = mismatch_count == 0 ? std::size_t{0} : (std::min) (first_mismatch, std::size_t{3});
   REQUIRE(result.good_values.size() == good_count);
   for (std::size_t i = 0; i < good_count; ++i)
   {
@@ -543,6 +547,47 @@ CUB_TEST("c2h checked host memory resource creates writable host buffers", "[c2h
   resource.deallocate_sync(aligned_ptr, aligned_bytes, alignment);
 
   REQUIRE_THROWS_AS(resource.allocate_sync(1, 0), std::bad_alloc);
+}
+
+CUB_TEST("c2h count-and-value host buffers can be copied immediately", "[c2h][buffers][host_resource][copy]", CUB_SMALL)
+{
+  const auto stream     = c2h::make_current_device_stream();
+  const auto check_copy = [&](auto count, auto& fill_value, const auto& expected) {
+    using value_t = typename cuda::std::decay_t<decltype(expected)>::value_type;
+
+    // make device allocation before host launch
+    auto d_items = c2h::make_device_buffer<value_t>(stream, expected.size(), cuda::no_init);
+
+    // Give an immediate source read a chance to overlap any deferred fill.
+    cuda::host_launch(stream, [] {
+      std::this_thread::sleep_for(std::chrono::milliseconds{50});
+    });
+
+    // allocate host buffer and populate with requested value
+    const auto h_items = c2h::make_host_buffer<value_t>(stream, count, fill_value);
+
+    // copy into preallocated device buffer, allowing driver to read the host buffer
+    // out of stream order, and requiring it to finish reading before API call returns
+    cuda::copy_configuration config{};
+    config.src_access_order = cuda::source_access_order::during_api_call;
+    cuda::copy_bytes(stream, h_items, d_items, config);
+
+    REQUIRE_THAT(d_items, c2h::Equals(stream, expected));
+  };
+
+  SECTION("mutable fill value")
+  {
+    constexpr std::size_t num_items = 4096;
+    cuda::std::int32_t value        = 42;
+    check_copy(num_items, value, std::vector<cuda::std::int32_t>(num_items, value));
+  }
+
+  SECTION("converted count and fill value")
+  {
+    constexpr int num_items = 4096;
+    constexpr int value     = 7;
+    check_copy(num_items, value, std::vector<double>(num_items, value));
+  }
 }
 
 CUB_TEST("c2h host buffer initializer list constructs elements", "[c2h][buffers][host_resource]", CUB_SMALL)

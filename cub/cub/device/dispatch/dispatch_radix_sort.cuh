@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,17 +22,23 @@
 
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
+#include <cub/detail/has_uva.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_radix_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_radix_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/grid/grid_even_share.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_runs_on.cuh>
 #include <cub/util_temporary_storage.cuh>
 
@@ -309,12 +315,6 @@ private:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -348,7 +348,7 @@ public:
     int& current_bit,
     PassConfigT& pass_config)
   {
-    const int pass_bits = ::cuda::std::min(pass_config.radix_bits, end_bit - current_bit);
+    const int pass_bits = (::cuda::std::min) (pass_config.radix_bits, end_bit - current_bit);
 
     // Log upsweep_kernel configuration
     _CUB_LOG_KERNEL_LAUNCH(
@@ -382,12 +382,6 @@ public:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -400,12 +394,6 @@ public:
     // Invoke scan_kernel
     if (const auto error = CubDebug(launcher_factory(1, pass_config.scan_config.threads_per_block, 0, stream)
                                       .doit(pass_config.scan_kernel, d_spine, pass_spine_length)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -442,12 +430,6 @@ public:
                   pass_bits,
                   pass_config.even_share,
                   decomposer)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -549,7 +531,7 @@ public:
       max_downsweep_grid_size = (downsweep_config.sm_occupancy * sm_count) * detail::subscription_factor;
 
       even_share.DispatchInit(
-        num_items, max_downsweep_grid_size, ::cuda::std::max(downsweep_config.tile_size, upsweep_config.tile_size));
+        num_items, max_downsweep_grid_size, (::cuda::std::max) (downsweep_config.tile_size, upsweep_config.tile_size));
 
       return cudaSuccess;
     }
@@ -581,7 +563,7 @@ private:
     int num_passes                    = ::cuda::ceil_div(end_bit - begin_bit, RADIX_BITS);
     OffsetT num_portions              = static_cast<OffsetT>(::cuda::ceil_div(num_items, PORTION_SIZE));
     PortionOffsetT max_num_blocks     = ::cuda::ceil_div(
-      static_cast<int>(::cuda::std::min(num_items, static_cast<OffsetT>(PORTION_SIZE))), ONESWEEP_TILE_ITEMS);
+      static_cast<int>((::cuda::std::min) (num_items, static_cast<OffsetT>(PORTION_SIZE))), ONESWEEP_TILE_ITEMS);
 
     size_t value_size         = KEYS_ONLY ? 0 : kernel_source.ValueSize();
     size_t allocation_sizes[] = {
@@ -629,12 +611,12 @@ private:
     int device                     = -1;
     int num_sms                    = 0;
 
-    if (const auto error = CubDebug(cudaGetDevice(&device)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device)))
     {
       return error;
     }
 
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&num_sms, cudaDevAttrMultiProcessorCount, device)))
+    if (const auto error = CubDebug(::cudaDeviceGetAttribute(&num_sms, cudaDevAttrMultiProcessorCount, device)))
     {
       return error;
     }
@@ -681,7 +663,7 @@ private:
     // short init kernel's runtime in host-side launch setup work before the dependent histogram is submitted.
     {
       constexpr int init_startup_threads = 256;
-      const size_t num_init_items        = ::cuda::std::max(num_counter_items, num_bin_items);
+      const size_t num_init_items        = (::cuda::std::max) (num_counter_items, num_bin_items);
       const int init_startup_blocks =
         static_cast<int>(::cuda::ceil_div(num_init_items, static_cast<size_t>(init_startup_threads)));
 
@@ -726,11 +708,11 @@ private:
 
     for (int current_bit = begin_bit, pass = 0; current_bit < end_bit; current_bit += RADIX_BITS, ++pass)
     {
-      int num_bits = ::cuda::std::min(end_bit - current_bit, RADIX_BITS);
+      int num_bits = (::cuda::std::min) (end_bit - current_bit, RADIX_BITS);
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          ::cuda::std::min(num_items - portion * PORTION_SIZE, static_cast<OffsetT>(PORTION_SIZE)));
+          (::cuda::std::min) (num_items - (portion * PORTION_SIZE), static_cast<OffsetT>(PORTION_SIZE)));
 
         PortionOffsetT num_blocks       = ::cuda::ceil_div(portion_num_items, ONESWEEP_TILE_ITEMS);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * RADIX_DIGITS;
@@ -752,7 +734,7 @@ private:
         else
         {
           if (const auto error =
-                CubDebug(cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
+                CubDebug(::cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
           {
             return error;
           }
@@ -780,9 +762,9 @@ private:
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * RADIX_DIGITS : nullptr,
-                  d_bins + (portion * num_passes + pass) * RADIX_DIGITS,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * RADIX_DIGITS) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * RADIX_DIGITS),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * PORTION_SIZE),
                   d_values.Alternate(),
@@ -879,14 +861,15 @@ private:
   {
     // Get device ordinal
     int device_ordinal;
-    if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
     {
       return error;
     }
 
     // Get SM count
     int sm_count;
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
+    if (const auto error =
+          CubDebug(::cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device_ordinal)))
     {
       return error;
     }
@@ -926,7 +909,7 @@ private:
 
     // Get maximum spine length
     const int max_grid_size =
-      ::cuda::std::max(pass_config.max_downsweep_grid_size, alt_pass_config.max_downsweep_grid_size);
+      (::cuda::std::max) (pass_config.max_downsweep_grid_size, alt_pass_config.max_downsweep_grid_size);
     const int spine_length = (max_grid_size * pass_config.radix_digits) + pass_config.scan_config.tile_size;
 
     // Temporary storage allocation requirements
@@ -961,7 +944,7 @@ private:
     int num_passes               = ::cuda::ceil_div(num_bits, pass_config.radix_bits);
     const bool is_num_passes_odd = num_passes & 1;
     const int max_alt_passes     = (num_passes * pass_config.radix_bits) - num_bits;
-    const int alt_end_bit        = ::cuda::std::min(end_bit, begin_bit + (max_alt_passes * alt_pass_config.radix_bits));
+    const int alt_end_bit = (::cuda::std::min) (end_bit, begin_bit + (max_alt_passes * alt_pass_config.radix_bits));
 
     // Alias the temporary storage allocations
     OffsetT* d_spine = static_cast<OffsetT*>(allocations[0]);
@@ -1044,7 +1027,7 @@ public:
 #else // CUB_DEBUG_LOG
     _CUB::detail::log("Invoking async copy of %lld keys on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-    if (const auto error = CubDebug(cudaMemcpyAsync(
+    if (const auto error = CubDebug(::cudaMemcpyAsync(
           d_keys.Alternate(), d_keys.Current(), num_items * kernel_source.KeySize(), cudaMemcpyDefault, stream)))
     {
       return error;
@@ -1065,7 +1048,7 @@ public:
       _CUB::detail::log(
         "Invoking async copy of %lld values on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-      if (const auto error = CubDebug(cudaMemcpyAsync(
+      if (const auto error = CubDebug(::cudaMemcpyAsync(
             d_values.Alternate(), d_values.Current(), num_items * kernel_source.ValueSize(), cudaMemcpyDefault, stream)))
       {
         return error;
@@ -1306,7 +1289,7 @@ struct pass_config
       (downsweep_config.sm_occupancy * static_cast<int>(device_descr.__max_sm_count())) * detail::subscription_factor;
 
     even_share.DispatchInit(
-      num_items, max_downsweep_grid_size, ::cuda::std::max(downsweep_config.tile_size, upsweep_config.tile_size));
+      num_items, max_downsweep_grid_size, (::cuda::std::max) (downsweep_config.tile_size, upsweep_config.tile_size));
 
     return cudaSuccess;
   }
@@ -1377,12 +1360,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -1412,7 +1389,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 #else // CUB_DEBUG_LOG
     _CUB::detail::log("Invoking async copy of %lld keys on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-    if (const auto error = CubDebug(cudaMemcpyAsync(
+    if (const auto error = CubDebug(::cudaMemcpyAsync(
           d_keys.Alternate(), d_keys.Current(), num_items * kernel_source.KeySize(), cudaMemcpyDefault, stream)))
     {
       return error;
@@ -1433,7 +1410,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       _CUB::detail::log(
         "Invoking async copy of %lld values on stream %lld\n", (long long) num_items, (long long) stream);
 #endif // CUB_DEBUG_LOG
-      if (const auto error = CubDebug(cudaMemcpyAsync(
+      if (const auto error = CubDebug(::cudaMemcpyAsync(
             d_values.Alternate(), d_values.Current(), num_items * kernel_source.ValueSize(), cudaMemcpyDefault, stream)))
       {
         return error;
@@ -1460,7 +1437,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     int& current_bit,
     PassConfigT& pass_config)
   {
-    const int pass_bits = ::cuda::std::min(pass_config.radix_bits, end_bit - current_bit);
+    const int pass_bits = (::cuda::std::min) (pass_config.radix_bits, end_bit - current_bit);
 
     // Log upsweep_kernel configuration
     _CUB_LOG_KERNEL_LAUNCH(
@@ -1494,12 +1471,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -1512,12 +1483,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     // Invoke scan_kernel
     if (const auto error = CubDebug(launcher_factory(1, pass_config.scan_config.threads_per_block, 0, stream)
                                       .doit(pass_config.scan_kernel, d_spine, pass_spine_length)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1554,12 +1519,6 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                   pass_bits,
                   pass_config.even_share,
                   decomposer)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -1621,7 +1580,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     }
 
     // Get maximum spine length
-    const int max_grid_size = ::cuda::std::max(pc.max_downsweep_grid_size, alt_pc.max_downsweep_grid_size);
+    const int max_grid_size = (::cuda::std::max) (pc.max_downsweep_grid_size, alt_pc.max_downsweep_grid_size);
     const int spine_length  = (max_grid_size * pc.radix_digits) + pc.scan_config.tile_size;
 
     // Temporary storage allocation requirements
@@ -1656,7 +1615,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     int num_passes               = ::cuda::ceil_div(num_bits, pc.radix_bits);
     const bool is_num_passes_odd = num_passes & 1;
     const int max_alt_passes     = (num_passes * pc.radix_bits) - num_bits;
-    const int alt_end_bit        = ::cuda::std::min(end_bit, begin_bit + (max_alt_passes * alt_pc.radix_bits));
+    const int alt_end_bit        = (::cuda::std::min) (end_bit, begin_bit + (max_alt_passes * alt_pc.radix_bits));
 
     // Alias the temporary storage allocations
     OffsetT* d_spine = static_cast<OffsetT*>(allocations[0]);
@@ -1739,7 +1698,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     const int num_passes                = ::cuda::ceil_div(end_bit - begin_bit, radix_bits);
     OffsetT num_portions                = static_cast<OffsetT>(::cuda::ceil_div(num_items, portion_size));
     const PortionOffsetT max_num_blocks = ::cuda::ceil_div(
-      static_cast<int>(::cuda::std::min(num_items, static_cast<OffsetT>(portion_size))), onesweep_tile_items);
+      static_cast<int>((::cuda::std::min) (num_items, static_cast<OffsetT>(portion_size))), onesweep_tile_items);
 
     const size_t value_size         = keys_only ? 0 : kernel_source.ValueSize();
     const size_t allocation_sizes[] = {
@@ -1823,7 +1782,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
     // short init kernel's runtime in host-side launch setup work before the dependent histogram is submitted.
     {
       constexpr int init_startup_threads = 256;
-      const size_t num_init_items        = ::cuda::std::max(num_counter_items, num_bin_items);
+      const size_t num_init_items        = (::cuda::std::max) (num_counter_items, num_bin_items);
       const int init_startup_blocks =
         static_cast<int>(::cuda::ceil_div(num_init_items, static_cast<size_t>(init_startup_threads)));
 
@@ -1868,11 +1827,11 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
 
     for (int current_bit = begin_bit, pass = 0; current_bit < end_bit; current_bit += radix_bits, ++pass)
     {
-      const int num_bits = ::cuda::std::min(end_bit - current_bit, radix_bits);
+      const int num_bits = (::cuda::std::min) (end_bit - current_bit, radix_bits);
       for (OffsetT portion = 0; portion < num_portions; ++portion)
       {
         const PortionOffsetT portion_num_items = static_cast<PortionOffsetT>(
-          ::cuda::std::min(num_items - portion * portion_size, static_cast<OffsetT>(portion_size)));
+          (::cuda::std::min) (num_items - (portion * portion_size), static_cast<OffsetT>(portion_size)));
 
         const PortionOffsetT num_blocks = ::cuda::ceil_div(portion_num_items, onesweep_tile_items);
         const size_t num_lookback_items = static_cast<size_t>(num_blocks) * radix_digits;
@@ -1894,7 +1853,7 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
         else
         {
           if (const auto error =
-                CubDebug(cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
+                CubDebug(::cudaMemsetAsync(d_lookback, 0, num_lookback_items * sizeof(AtomicOffsetT), stream)))
           {
             return error;
           }
@@ -1922,9 +1881,9 @@ struct dispatch_impl // NOLINT(cppcoreguidelines-pro-type-member-init)
                 .doit(
                   onesweep_kernel,
                   d_lookback,
-                  d_ctrs + portion * num_passes + pass,
-                  portion < num_portions - 1 ? d_bins + ((portion + 1) * num_passes + pass) * radix_digits : nullptr,
-                  d_bins + (portion * num_passes + pass) * radix_digits,
+                  d_ctrs + (portion * num_passes) + pass,
+                  portion < num_portions - 1 ? d_bins + ((((portion + 1) * num_passes) + pass) * radix_digits) : nullptr,
+                  d_bins + (((portion * num_passes) + pass) * radix_digits),
                   d_keys.Alternate(),
                   kernel_source.AdvanceKeys(d_keys.Current(), portion * portion_size),
                   d_values.Alternate(),

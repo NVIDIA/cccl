@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,17 +18,19 @@
 #endif // no system header
 
 #include <cub/block/block_exchange.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cub_vector.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/unit_word.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/std/__algorithm/max.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__memory/pointer_traits.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -182,7 +184,7 @@ StoreDirectBlockedVectorized(int linear_tid, T* block_ptr, T (&items)[ItemsPerTh
   using vector_t = typename CubVector<device_word_t, vector_size>::Type;
 
   // The staging array is accessed as vectors and as T, so it needs the stricter of the two alignments
-  constexpr auto staging_alignment = ::cuda::std::max(alignof(vector_t), alignof(T));
+  constexpr auto staging_alignment = (::cuda::std::max) (alignof(vector_t), alignof(T));
 
   // Add the alignment check to ensure the vectorized storing can proceed.
   if (::cuda::std::is_sufficiently_aligned<staging_alignment>(block_ptr))
@@ -577,7 +579,9 @@ namespace detail
 }
 } // namespace detail
 
-_CCCL_HOST_API inline ::std::ostream& operator<<(::std::ostream& os, BlockStoreAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, BlockStoreAlgorithm algo)
 {
   return os << _CUB::detail::to_string(algo);
 }
@@ -646,7 +650,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+//!    #include <cub/block/block_store.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -714,6 +718,12 @@ class BlockStore
                   || (BLOCK_THREADS % detail::warp_threads == 0),
                 "Threads per block must be a multiple of warp_threads for this BlockStoreAlgorithm");
 
+  //! @brief Storage of the transposing algorithms; local to `temp_storage_helper()` it would inherit hidden visibility
+  struct transpose_temp_storage : block_exchange::TempStorage
+  {
+    volatile int valid_items; // Temporary storage for partially-full block guard
+  };
+
   _CCCL_HOST_DEVICE_API static constexpr auto temp_storage_helper()
   {
     if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
@@ -724,11 +734,7 @@ class BlockStore
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
                        || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
-      struct _TempStorage : block_exchange::TempStorage
-      {
-        volatile int valid_items; // Temporary storage for partially-full block guard
-      };
-      return _TempStorage{};
+      return transpose_temp_storage{};
     }
   }
 
@@ -804,7 +810,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -890,7 +896,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items, ...)
   //!    {

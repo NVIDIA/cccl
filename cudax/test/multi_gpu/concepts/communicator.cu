@@ -8,6 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
+#include <cuda/stream>
+
 #include <cuda/experimental/mgmn/concepts>
 
 #include <testing.cuh>

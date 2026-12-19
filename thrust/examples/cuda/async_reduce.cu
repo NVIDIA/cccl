@@ -1,12 +1,12 @@
-#include <thrust/detail/config.h>
-
 #include <thrust/device_vector.h>
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/__runtime/api_wrapper.h>
+#include <cuda/std/functional>
 
 #include <cassert>
+#include <cstddef>
 #include <future>
 
 // This example demonstrates two ways to achieve algorithm invocations that are asynchronous with

@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h> // IWYU pragma: export
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,12 +24,14 @@ THRUST_DEVICE_SYSTEM_OMP, or THRUST_DEVICE_SYSTEM_TBB. Define THRUST_IGNORE_CUDA
 
 #ifdef THRUST_DEBUG_SYNC
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  define THRUST_DEBUG_SYNC_FLAG true
 #  define CUB_DEBUG_SYNC

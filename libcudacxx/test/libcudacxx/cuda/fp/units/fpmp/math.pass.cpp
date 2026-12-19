@@ -34,6 +34,8 @@
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 // Comparison helpers, shared by the portable checks and the device-only kernels.

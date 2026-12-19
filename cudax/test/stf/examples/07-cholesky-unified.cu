@@ -11,6 +11,19 @@
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/nvtx.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
+
+#include <cusolverDn.h>
+
+#include <cublas_v2.h>
+
 #define TILED
 
 using namespace cuda::experimental::stf;

@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -15,16 +15,20 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/non_void_value.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -50,6 +54,16 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::segmented_reduce
 {
+// The kernels compute the global segment id as `blockIdx.x * segments_per_block + sid_within_block` in 32-bit
+// arithmetic. Limiting the number of segments per kernel invocation to a multiple of segments_per_block guarantees
+// that this id never exceeds INT32_MAX, also when segments_per_block is not a power of two.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::int64_t segments_per_invocation_limit(int segments_per_block)
+{
+  constexpr auto max_segments =
+    static_cast<::cuda::std::int64_t>((::cuda::std::numeric_limits<::cuda::std::int32_t>::max)());
+  return (max_segments / segments_per_block) * segments_per_block;
+}
+
 template <typename PolicySelector,
           typename InputIteratorT,
           typename OutputIteratorT,
@@ -300,14 +314,14 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
     }
 
     const auto num_segments_per_invocation =
-      static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<::cuda::std::int32_t>::max());
+      static_cast<::cuda::std::int64_t>((::cuda::std::numeric_limits<::cuda::std::int32_t>::max)());
     const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation);
 
     for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
     {
       const auto current_seg_offset = invocation_index * num_segments_per_invocation;
       const auto num_current_segments =
-        ::cuda::std::min(num_segments_per_invocation, num_segments - current_seg_offset);
+        (::cuda::std::min) (num_segments_per_invocation, num_segments - current_seg_offset);
 
       // Log device_reduce_sweep_kernel configuration
       _CUB_LOG_KERNEL_LAUNCH(
@@ -336,12 +350,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
                     reduction_op,
                     init,
                     0)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
       {
         return error;
       }
@@ -598,13 +606,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   }
 
   const auto num_segments_per_invocation =
-    static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<::cuda::std::int32_t>::max());
+    _CUB::detail::segmented_reduce::segments_per_invocation_limit(segments_per_block);
   const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation);
 
   for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
   {
-    const auto current_seg_offset   = invocation_index * num_segments_per_invocation;
-    const auto num_current_segments = ::cuda::std::min(num_segments_per_invocation, num_segments - current_seg_offset);
+    const auto current_seg_offset = invocation_index * num_segments_per_invocation;
+    const auto num_current_segments =
+      (::cuda::std::min) (num_segments_per_invocation, num_segments - current_seg_offset);
 
     // Log device_reduce_sweep_kernel configuration
     _CUB_LOG_KERNEL_LAUNCH(
@@ -633,12 +642,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
                   reduction_op,
                   init,
                   max_segment_size)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -791,15 +794,15 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       return cudaSuccess;
     }
 
-    constexpr auto num_segments_per_invocation =
-      static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<::cuda::std::int32_t>::max());
+    const auto num_segments_per_invocation =
+      _CUB::detail::segmented_reduce::segments_per_invocation_limit(segments_per_block);
     const ::cuda::std::int64_t num_invocations = ::cuda::ceil_div(num_segments, num_segments_per_invocation);
 
     for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
     {
       const auto current_seg_offset = invocation_index * num_segments_per_invocation;
       const auto num_current_segments =
-        ::cuda::std::min(num_segments_per_invocation, num_segments - current_seg_offset);
+        (::cuda::std::min) (num_segments_per_invocation, num_segments - current_seg_offset);
       const auto num_current_blocks = ::cuda::ceil_div(num_current_segments, segments_per_block);
 
       if (const auto error = CubDebug(
@@ -824,11 +827,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
       d_out += num_segments_per_invocation;
 
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
@@ -841,11 +839,26 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
   // Two-phase: segment spans multiple tiles
   const auto tiles_per_segment = static_cast<int>(::cuda::ceil_div(segment_size, tile_size));
 
+  // The final reduction pass reduces tiles_per_segment partial results per segment
+  const int final_segment_size = tiles_per_segment;
+  int final_segments_per_block = 1;
+
+  if (final_segment_size <= active_policy.small_reduce.items_per_tile())
+  {
+    final_segments_per_block = active_policy.small_reduce.segments_per_block();
+  }
+  else if (final_segment_size <= active_policy.medium_reduce.items_per_tile())
+  {
+    final_segments_per_block = active_policy.medium_reduce.segments_per_block();
+  }
+
   const auto max_tiles_per_invocation =
-    static_cast<::cuda::std::int64_t>(::cuda::std::numeric_limits<::cuda::std::int32_t>::max());
-  const auto max_segments_per_invocation = max_tiles_per_invocation / tiles_per_segment;
+    static_cast<::cuda::std::int64_t>((::cuda::std::numeric_limits<::cuda::std::int32_t>::max)());
+  // Rounded down to a multiple of final_segments_per_block so that the segment id in the final pass fits into an int
+  const auto max_segments_per_invocation =
+    (max_tiles_per_invocation / tiles_per_segment / final_segments_per_block) * final_segments_per_block;
   const auto num_invocations             = ::cuda::ceil_div(num_segments, max_segments_per_invocation);
-  const auto num_segments_per_invocation = ::cuda::std::min(max_segments_per_invocation, num_segments);
+  const auto num_segments_per_invocation = (::cuda::std::min) (max_segments_per_invocation, num_segments);
   const auto tiles_per_invocation        = num_segments_per_invocation * tiles_per_segment;
 
   // Temporary storage allocation requirements
@@ -867,9 +880,10 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
 
   for (::cuda::std::int64_t invocation_index = 0; invocation_index < num_invocations; invocation_index++)
   {
-    const auto current_seg_offset   = invocation_index * num_segments_per_invocation;
-    const auto num_current_segments = ::cuda::std::min(num_segments_per_invocation, num_segments - current_seg_offset);
-    const auto num_current_blocks   = static_cast<::cuda::std::int32_t>(num_current_segments * tiles_per_segment);
+    const auto current_seg_offset = invocation_index * num_segments_per_invocation;
+    const auto num_current_segments =
+      (::cuda::std::min) (num_segments_per_invocation, num_segments - current_seg_offset);
+    const auto num_current_blocks = static_cast<::cuda::std::int32_t>(num_current_segments * tiles_per_segment);
 
     // Phase 1: partial reductions
     if (const auto error = CubDebug(
@@ -888,29 +902,12 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
 
     // Phase 2: final reduction of partial results
-    const int final_segment_size = tiles_per_segment;
-    int final_segments_per_block = 1;
-
-    if (final_segment_size <= active_policy.small_reduce.items_per_tile())
-    {
-      final_segments_per_block = active_policy.small_reduce.segments_per_block();
-    }
-    else if (final_segment_size <= active_policy.medium_reduce.items_per_tile())
-    {
-      final_segments_per_block = active_policy.medium_reduce.segments_per_block();
-    }
-
     const auto final_num_current_blocks = ::cuda::ceil_div(num_current_segments, final_segments_per_block);
 
     if (const auto error = CubDebug(
@@ -934,11 +931,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
 
     d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
     d_out += num_segments_per_invocation;
-
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
 
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {

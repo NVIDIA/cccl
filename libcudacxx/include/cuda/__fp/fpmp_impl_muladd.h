@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -36,7 +36,7 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA
-#if !(defined _CCCL_FPMP_USE_LIB)
+#ifndef _CCCL_FPMP_USE_LIB
 /*
  * --------------------------------------------------------------------
  * Re-normalization operations
@@ -336,13 +336,15 @@ _CCCL_FPMP_CORE_API void __fpmp2_mul(
   *__res_hi            = ::cuda::__fpmp_fast_two_sum(__c_hi, ::cuda::__fpmp_add_rn(__c_lo, __s), __res_lo);
 } // __fpmp2_mul
 
-/* Compute fast fused multiply-add: x*y+z  (16 ops, no normalization)
-    Uses hardware FMA for the main term (single rounding), then recovers
-    the exact error via the Boldo-Muller EFT:
-      x_hi*y_hi = p + q  (exact, via two_mult_fma)
-      p + z_hi  = s + t  (exact, via two_sum)
-      => error  = (s - r_hi) + t + q
-    where (s - r_hi) is exact by the Boldo-Muller theorem.
+/* Compute fused multiply-add x*y+z, 13 operations, no normalization.
+    The main term is exact:
+      x_hi*y_hi = p + q  (two_mult_fma)
+      p + z_hi  = s + t  (two_sum)
+    so x_hi*y_hi + z_hi = s + (t + q), and s is the high limb. The cross terms and z_lo are
+    summed by three fmas, smallest term first, off the path of q and t, and join their sum
+    last. Rounding x_hi*y_hi + z_hi once with a hardware fma for the high limb would only
+    move up to an ulp of the product between the limbs, for three more operations. Where
+    p and z_hi cancel, s is zero and the low limb carries the whole result.
 */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_low_fma(
@@ -355,30 +357,22 @@ _CCCL_FPMP_CORE_API void __fpmp2_low_fma(
   _FpType* __res_hi,
   _FpType* __res_lo) noexcept
 {
-  _FpType __r_hi = ::cuda::__fpmp_fma_rn(__x_hi, __y_hi, __z_hi);
+  _FpType __q, __t;
+  const _FpType __p = ::cuda::__fpmp_two_mult_fma(__x_hi, __y_hi, &__q);
+  const _FpType __s = ::cuda::__fpmp_two_sum(__p, __z_hi, &__t);
 
-  _FpType __q;
-  _FpType __p = ::cuda::__fpmp_two_mult_fma(__x_hi, __y_hi, &__q);
-  _FpType __t;
-  _FpType __s    = ::cuda::__fpmp_two_sum(__p, __z_hi, &__t);
-  _FpType __r_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_sub_rn(__s, __r_hi), ::cuda::__fpmp_add_rn(__t, __q));
+  _FpType __r_lo = ::cuda::__fpmp_fma_rn(__x_lo, __y_lo, __z_lo);
+  __r_lo         = ::cuda::__fpmp_fma_rn(__x_hi, __y_lo, __r_lo);
+  __r_lo         = ::cuda::__fpmp_fma_rn(__x_lo, __y_hi, __r_lo);
 
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_hi, __y_lo, __r_lo);
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_lo, __y_hi, __r_lo);
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_lo, __y_lo, __r_lo);
-  __r_lo = ::cuda::__fpmp_add_rn(__r_lo, __z_lo);
-
-  *__res_hi = __r_hi;
-  *__res_lo = __r_lo;
+  *__res_hi = __s;
+  *__res_lo = ::cuda::__fpmp_add_rn(__r_lo, ::cuda::__fpmp_add_rn(__q, __t));
 } // __fpmp2_low_fma
 
-/* Compute high-accuracy fused multiply-add: x*y+z
-    Uses hardware FMA for the main term (single rounding), then recovers
-    the exact error via the Boldo-Muller EFT:
-      x_hi*y_hi = p + q  (exact, via two_mult_fma)
-      p + z_hi  = s + t  (exact, via two_sum)
-      => error  = (s - r_hi) + t + q
-    where (s - r_hi) is exact by the Boldo-Muller theorem.
+/* Compute fused multiply-add x*y+z, 16 operations: __fpmp2_low_fma with the closing
+    normalization, so that both return the same value. Against the 19 operations of the form
+    that takes the high limb from a hardware fma, the largest error is lower by a few percent
+    and the mean error by one to three percent.
 */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_fma(
@@ -391,32 +385,24 @@ _CCCL_FPMP_CORE_API void __fpmp2_fma(
   _FpType* __res_hi,
   _FpType* __res_lo) noexcept
 {
-  // Hardware FMA: x_hi*y_hi + z_hi with single rounding (optimal)
-  _FpType __r_hi = ::cuda::__fpmp_fma_rn(__x_hi, __y_hi, __z_hi);
-
-  // Exact error recovery for the main FMA
-  _FpType __q;
-  _FpType __p = ::cuda::__fpmp_two_mult_fma(__x_hi, __y_hi, &__q);
-  _FpType __t;
-  _FpType __s    = ::cuda::__fpmp_two_sum(__p, __z_hi, &__t);
-  _FpType __r_lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_sub_rn(__s, __r_hi), ::cuda::__fpmp_add_rn(__t, __q));
-
-  // Cross terms and remaining contributions
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_hi, __y_lo, __r_lo);
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_lo, __y_hi, __r_lo);
-  __r_lo = ::cuda::__fpmp_fma_rn(__x_lo, __y_lo, __r_lo);
-  __r_lo = ::cuda::__fpmp_add_rn(__r_lo, __z_lo);
+  _FpType __r_hi, __r_lo;
+  ::cuda::__fpmp2_low_fma(__x_hi, __x_lo, __y_hi, __y_lo, __z_hi, __z_lo, &__r_hi, &__r_lo);
 
   // Normalize
   *__res_hi = ::cuda::__fpmp_fast_two_sum(__r_hi, __r_lo, __res_lo);
 } // __fpmp2_fma
 
 /* Compute accurate fused multiply-add: x*y+z
-    Same EFT-based main term as __fpmp2_fma, but cross terms are
-    computed exactly via two_mult_fma and accumulated with two_sum
-    error tracking. This avoids precision loss when cross terms are
-    of similar magnitude to r_lo (e.g. catastrophic cancellation in
-    the main term).
+    Uses hardware FMA for the high limb (single rounding), then recovers
+    its error via the Boldo-Muller EFT:
+      x_hi*y_hi = p + q  (exact, via two_mult_fma)
+      p + z_hi  = s + t  (exact, via two_sum)
+      => error  = (s - r_hi) + t + q
+    where (s - r_hi) is exact by the Boldo-Muller theorem. Unlike
+    __fpmp2_fma, the cross terms are computed exactly via two_mult_fma
+    and accumulated with two_sum error tracking. This avoids precision
+    loss when cross terms are of similar magnitude to r_lo (e.g.
+    catastrophic cancellation in the main term).
 */
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_high_fma(
@@ -464,7 +450,8 @@ _CCCL_FPMP_CORE_API void __fpmp2_high_fma(
  * Fused multiply-add with rounding operations
  * --------------------------------------------------------------------
  */
-// multiply-add with rounding (default: fast mul + default add)
+// multiply-add at the default level: the fma kernel, which sums the terms of a fast product
+// followed by the default addition in as many operations and a better order
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_mad(
   const _FpType __x_hi,
@@ -476,12 +463,11 @@ _CCCL_FPMP_CORE_API void __fpmp2_mad(
   _FpType* __res_hi,
   _FpType* __res_lo) noexcept
 {
-  _FpType __t_hi, __t_lo;
-  ::cuda::__fpmp2_low_mul(__x_hi, __x_lo, __y_hi, __y_lo, &__t_hi, &__t_lo);
-  ::cuda::__fpmp2_add(__t_hi, __t_lo, __z_hi, __z_lo, __res_hi, __res_lo);
+  ::cuda::__fpmp2_fma(__x_hi, __x_lo, __y_hi, __y_lo, __z_hi, __z_lo, __res_hi, __res_lo);
 }
 
-// multiply-add fast (fast mul + fast add)
+// multiply-add fast: the fast fma kernel, as many operations as a fast product followed by a
+// fast addition
 template <typename _FpType>
 _CCCL_FPMP_CORE_API void __fpmp2_low_mad(
   const _FpType __x_hi,
@@ -493,9 +479,7 @@ _CCCL_FPMP_CORE_API void __fpmp2_low_mad(
   _FpType* __res_hi,
   _FpType* __res_lo) noexcept
 {
-  _FpType __t_hi, __t_lo;
-  ::cuda::__fpmp2_low_mul(__x_hi, __x_lo, __y_hi, __y_lo, &__t_hi, &__t_lo);
-  ::cuda::__fpmp2_low_add(__t_hi, __t_lo, __z_hi, __z_lo, __res_hi, __res_lo);
+  ::cuda::__fpmp2_low_fma(__x_hi, __x_lo, __y_hi, __y_lo, __z_hi, __z_lo, __res_hi, __res_lo);
 }
 
 // multiply-add accurate (default mul + accurate add)
@@ -1532,6 +1516,53 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_limb(
   *__res_lo = __lo;
 }
 
+// x + m * y for a scalar m whose products with the limbs of y are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two. The pair addition of each level, operation
+// for operation, with the multiplier folded into its 2Sums and, at low and mid, into the sum
+// of the low limbs: the product is never formed and costs nothing. The result is that of the
+// addition at that level for the operands x and (m * y_hi, m * y_lo), bit for bit. With
+// m == 1 that is x + y, with m == -1 it is x - y, and with m == 0 it is x, which mid and
+// high renormalize. The very top of the range is excepted: the 2Sum here overflows an
+// intermediate where m * y_hi is the largest finite number in magnitude, and the one of the
+// addition where x_hi is, so for such operands one result is not finite where the other is.
+template <fpmp2_accuracy _Acc, typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_scaled(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __y_hi,
+  const _FpType __y_lo,
+  const _FpType __m,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  _FpType __s_lo;
+  const _FpType __s_hi = ::cuda::__fpmp_two_sum_scaled(__x_hi, __y_hi, __m, &__s_lo);
+  if constexpr (_Acc == fpmp2_accuracy::high)
+  {
+    // As in __internal_nv_fpmp2_add_fpan: a second 2Sum for the low limbs, then two
+    // normalizations, each after one addition.
+    _FpType __t_lo;
+    const _FpType __t_hi = ::cuda::__fpmp_two_sum_scaled(__x_lo, __y_lo, __m, &__t_lo);
+    _FpType __v_lo;
+    const _FpType __v_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, ::cuda::__fpmp_add_rn(__s_lo, __t_hi), &__v_lo);
+    *__res_hi            = ::cuda::__fpmp_fast_two_sum(__v_hi, ::cuda::__fpmp_add_rn(__t_lo, __v_lo), __res_lo);
+  }
+  else
+  {
+    // As in __fpmp2_low_add and __fpmp2_add: the low limbs in one rounded sum.
+    const _FpType __lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_fma_rn(__y_lo, __m, __x_lo), __s_lo);
+    if constexpr (_Acc == fpmp2_accuracy::low)
+    {
+      *__res_hi = __s_hi;
+      *__res_lo = __lo;
+    }
+    else
+    {
+      *__res_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, __lo, __res_lo);
+    }
+  }
+}
+
 // x * c, 6 operations. With x_hi and c scaled into [1, 2), |x_lo * c + residual| < 4u, so
 // the one fma rounds by at most 2u^2: relative error below 2u^2 to first order. low skips
 // the renormalization; mid and high are the same code. (Algorithm 7 of Joldes, Muller &
@@ -1553,6 +1584,25 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_mul_limb(
   {
     *__res_hi = ::cuda::__fpmp_fast_two_sum(__p_hi, __lo, __res_lo);
   }
+}
+
+// x * m for a scalar m whose products with the limbs of x are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two: the two products and nothing else, 2
+// operations at every level where the product above takes 3 at low and 6 otherwise. Nothing
+// is rounded and nothing is renormalized. For those multipliers the limbs keep the relation
+// they have: a normalized pair stays normalized, and one whose hi is hi + lo rounded, as
+// after any operation at mid or high, gets the bits of the product above at every level. Any
+// other pair is left as it is, where that product renormalizes it at mid and high: one with
+// overlapping limbs, and a normalized one on the half-ulp tie that rounds away from hi. A
+// multiplier that is not a power of two can have exact products too, as 1.5 has with limbs
+// that are short enough, and can then leave the limbs of a normalized pair overlapping by
+// less than a bit.
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_scale_exact(
+  const _FpType __x_hi, const _FpType __x_lo, const _FpType __m, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  *__res_hi = ::cuda::__fpmp_mul_rn(__x_hi, __m);
+  *__res_lo = ::cuda::__fpmp_mul_rn(__x_lo, __m);
 }
 
 // Pair product at high accuracy, 9 operations: x_lo * y_lo and the cross terms, smallest

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -96,7 +96,7 @@ struct __zv_functors
     [[nodiscard]] _CCCL_API static constexpr auto __get_min(_Sizes&&... __tuple_sizes) noexcept
     {
       using __size_type = make_unsigned_t<common_type_t<_Sizes...>>;
-      return ::cuda::std::ranges::min({static_cast<__size_type>(__tuple_sizes)...});
+      return (::cuda::std::ranges::min) ({static_cast<__size_type>(__tuple_sizes)...});
     }
 
     template <class... _Types>

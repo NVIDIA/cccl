@@ -18,7 +18,7 @@
 #include <cuda/__cccl_config>
 #include <cuda/std/type_traits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,9 +26,23 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/graph/graph_data_interface.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/data_interface.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 namespace cuda::experimental::stf
 {
@@ -253,18 +267,15 @@ public:
   }
 
   /// @brief Implementation of interface primitive
-  void unpin_host_memory(instance_id_t /*instance_id*/) override
+  void unpin_host_memory(instance_id_t instance_id) override
   {
-    // no-op ... we unfortunately cannot unpin memory safely yet because
-    // the graph may be executed a long time after this unpinning occurs.
-    /// assert(memory_node.is_host());
+    unpin(this->instance(instance_id));
+  }
 
-    /// const auto& common = this->common;
-    /// const auto& per_inst = this->instance(instance_id);
-
-    /// slice<T, dimensions> s = slice<T, dimensions>(common, per_inst);
-
-    /// unpin(s);
+  /// @brief The copies are graph nodes: the memory is in use until the graph has run
+  bool unpin_host_memory_is_deferred() const override
+  {
+    return true;
   }
 };
 

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,12 +14,11 @@
 #endif // no system header
 
 #include <cub/block/block_scan.cuh>
-#include <cub/detail/log2.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_math.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
+#include <cuda/__cmath/ilog.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/cstdint>
 
@@ -273,10 +272,12 @@ private:
     OffsetT lower_bound = 0;
     OffsetT upper_bound = num_items;
 
+    constexpr int log2_max_num_items = ::cuda::ceil_ilog2(MaxNumItems);
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int i = 0; i <= Log2<MaxNumItems>::VALUE; i++)
+    for (int i = 0; i <= log2_max_num_items; i++)
     {
-      OffsetT mid = _CUB::MidPoint<OffsetT>(lower_bound, upper_bound);
+      // The search bounds are nonnegative and ordered, so their difference fits in OffsetT.
+      OffsetT mid = lower_bound + ((upper_bound - lower_bound) / 2);
       mid         = (::cuda::std::min) (mid, num_items - 1);
 
       if (val < input[mid])
@@ -363,7 +364,7 @@ public:
     DecodedOffsetT from_decoded_offset = 0)
   {
     // The (global) offset of the first item decoded by this thread
-    DecodedOffsetT thread_decoded_offset = from_decoded_offset + linear_tid * DecodedItemsPerThread;
+    DecodedOffsetT thread_decoded_offset = from_decoded_offset + (linear_tid * DecodedItemsPerThread);
 
     // The run that the first decoded item of this thread belongs to
     // If this thread's <thread_decoded_offset> is already beyond the total decoded size, it will be assigned to the
