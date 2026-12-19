@@ -46,6 +46,7 @@
 #include <cuda/std/__type_traits/reference_constructs_from_temporary.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/sfinae_traits.h>
+#include <cuda/std/__type_traits/type_identity.h>
 #include <cuda/std/__type_traits/type_list.h>
 #include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/integer_sequence.h>
@@ -67,7 +68,7 @@ struct __tuple_constraints;
 
 template <class... _Types, size_t... _Indices>
 [[nodiscard]] _CCCL_TRIVIAL_API _CCCL_CONSTEVAL auto __tuple_get_constraints(__tuple_indices<_Indices...>) noexcept
-  -> __tuple_constraints<__type_at_c<_Indices, __type_list<_Types...>>...>;
+  -> __tuple_constraints<__type_index_c<_Indices, _Types...>...>;
 
 template <class... _Types>
 struct __tuple_constraints
@@ -263,6 +264,14 @@ struct __tuple_constraints
     // NOLINTEND(bugprone-branch-clone)
   }
 
+  // Called on the constraints for the supplied elements. Match that prefix and deduce the omitted types.
+  template <class... _Tail>
+  [[nodiscard]] _CCCL_TRIVIAL_API static _CCCL_CONSTEVAL bool
+  __can_default_construct_tail(type_identity<_Types>..., type_identity<_Tail>...) noexcept
+  {
+    return (is_default_constructible_v<_Tail> && ...);
+  }
+
   template <class... _UTypes>
   [[nodiscard]] _CCCL_TRIVIAL_API static _CCCL_CONSTEVAL __select_constructor
   __select_variadic_constructible_less_rank() noexcept
@@ -295,19 +304,13 @@ struct __tuple_constraints
       {
         return __select_constructor::__invalid;
       }
+      else if constexpr (__arg_constraints::__can_default_construct_tail(type_identity<_Types>{}...))
+      {
+        return __select_constructor::__explicit;
+      }
       else
       {
-        using __defaulted_constraints = decltype(::cuda::std::__tuple_get_constraints<_Types...>(
-          __make_tuple_indices_t<sizeof...(_Types), sizeof...(_UTypes)>{}));
-        if constexpr (__defaulted_constraints::__select_default_constructible() == __select_constructor::__implicit
-                      || __defaulted_constraints::__select_default_constructible() == __select_constructor::__explicit)
-        {
-          return __select_constructor::__explicit;
-        }
-        else
-        {
-          return __select_constructor::__invalid;
-        }
+        return __select_constructor::__invalid;
       }
     }
     // NOLINTEND(bugprone-branch-clone)

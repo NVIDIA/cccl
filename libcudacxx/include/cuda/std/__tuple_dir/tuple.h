@@ -238,7 +238,7 @@ public:
               __tuple_constraints<_Tp...>::template __select_variadic_constructible_less_rank<_UTypes...>(),
             enable_if_t<_ConstructorConstraint<_Constraints>::__can_construct_explicitly, int> = 0>
   _CCCL_API explicit constexpr tuple(_UTypes&&... __u)
-      : __base_(__tuple_variadic_constructor_tag{}, ::cuda::std::forward<_UTypes>(__u)...)
+      : __base_(__make_tuple_indices_t<sizeof...(_UTypes)>{}, ::cuda::std::forward<_UTypes>(__u)...)
   {}
 
   // Horrible hack to make tuple_of_iterator_references work
