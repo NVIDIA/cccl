@@ -152,7 +152,7 @@ public:
   }
 
   _CCCL_TEMPLATE(class _HierarchyLike)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
   _CCCL_DEVICE_API __this_group_base(const _HierarchyLike&) {}
 
   // Groups can't be copied, moved nor assigned.
@@ -317,7 +317,11 @@ class this_thread : public __this_group_base<thread_level, _Hierarchy>
   using __base_type _CCCL_NODEBUG = __this_group_base<thread_level, _Hierarchy>;
 
 public:
-  using __base_type::__base_type;
+  _CCCL_TEMPLATE(class _HierarchyLike)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
+  _CCCL_DEVICE_API this_thread(const _HierarchyLike& __hier_like)
+      : __base_type{__hier_like}
+  {}
 };
 
 _CCCL_TEMPLATE(class _Hierarchy)
@@ -330,7 +334,11 @@ class this_warp : public __this_group_base<warp_level, _Hierarchy>
   using __base_type _CCCL_NODEBUG = __this_group_base<warp_level, _Hierarchy>;
 
 public:
-  using __base_type::__base_type;
+  _CCCL_TEMPLATE(class _HierarchyLike)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
+  _CCCL_DEVICE_API this_warp(const _HierarchyLike& __hier_like)
+      : __base_type{__hier_like}
+  {}
 };
 
 _CCCL_TEMPLATE(class _Hierarchy)
@@ -343,7 +351,11 @@ class this_block : public __this_group_base<block_level, _Hierarchy>
   using __base_type _CCCL_NODEBUG = __this_group_base<block_level, _Hierarchy>;
 
 public:
-  using __base_type::__base_type;
+  _CCCL_TEMPLATE(class _HierarchyLike)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
+  _CCCL_DEVICE_API this_block(const _HierarchyLike& __hier_like)
+      : __base_type{__hier_like}
+  {}
 };
 
 _CCCL_TEMPLATE(class _Hierarchy)
@@ -356,7 +368,11 @@ class this_cluster : public __this_group_base<cluster_level, _Hierarchy>
   using __base_type _CCCL_NODEBUG = __this_group_base<cluster_level, _Hierarchy>;
 
 public:
-  using __base_type::__base_type;
+  _CCCL_TEMPLATE(class _HierarchyLike)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
+  _CCCL_DEVICE_API this_cluster(const _HierarchyLike& __hier_like)
+      : __base_type{__hier_like}
+  {}
 };
 
 _CCCL_TEMPLATE(class _Hierarchy)
@@ -369,7 +385,11 @@ class this_grid : public __this_group_base<grid_level, _Hierarchy>
   using __base_type _CCCL_NODEBUG = __this_group_base<grid_level, _Hierarchy>;
 
 public:
-  using __base_type::__base_type;
+  _CCCL_TEMPLATE(class _HierarchyLike)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
+  _CCCL_DEVICE_API this_grid(const _HierarchyLike& __hier_like)
+      : __base_type{__hier_like}
+  {}
 };
 
 _CCCL_TEMPLATE(class _Hierarchy)
