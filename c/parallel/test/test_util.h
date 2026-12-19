@@ -22,6 +22,7 @@
 #include <numeric>
 #include <random>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -31,14 +32,14 @@
 #include <c2h/catch2_test_helper.h> // IWYU pragma: export
 #include <cccl/c/types.h>
 
-inline std::string inspect_sass(const void* cubin, size_t cubin_size)
+inline std::string inspect_sass(const void* cubin, size_t cubin_size, std::string_view stem = "temp_file")
 {
   namespace fs = std::filesystem;
 
   const fs::path temp_dir = fs::temp_directory_path();
 
-  const fs::path temp_in_filename  = temp_dir / "temp_in_file.cubin";
-  const fs::path temp_out_filename = temp_dir / "temp_out_file.sass";
+  const fs::path temp_in_filename  = temp_dir / std::format("{}.cubin", stem);
+  const fs::path temp_out_filename = temp_dir / std::format("{}.sass", stem);
 
   std::ofstream temp_in_file(temp_in_filename, std::ios::binary);
   if (!temp_in_file)
@@ -49,10 +50,8 @@ inline std::string inspect_sass(const void* cubin, size_t cubin_size)
   temp_in_file.write(static_cast<const char*>(cubin), static_cast<std::streamsize>(cubin_size));
   temp_in_file.close();
 
-  std::string command = "nvdisasm -gi ";
-  command += temp_in_filename.string();
-  command += " > ";
-  command += temp_out_filename.string();
+  const std::string command =
+    std::format("nvdisasm -gi \"{}\" > \"{}\"", temp_in_filename.string(), temp_out_filename.string());
 
   const int exec_code = std::system(command.c_str());
 

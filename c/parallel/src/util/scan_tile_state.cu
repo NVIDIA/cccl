@@ -21,6 +21,7 @@ _CCCL_DIAG_SUPPRESS_GCC("-Walloc-zero")
 #include <regex>
 
 #include "scan_tile_state.h"
+#include <util/types.h>
 
 // TODO: NVRTC doesn't currently support extracting basic type
 // information (e.g., type sizes and alignments) from compiled
@@ -58,13 +59,14 @@ std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
         #include <cuda_bf16.h>
         #include <cuda_fp16.h>
         struct __align__({1}) storage_t {{
-           char data[{0}];
+           {0};
         }};
         __device__ size_t description_bytes_per_tile = cub::ScanTileState<{2}>::description_bytes_per_tile;
         __device__ size_t payload_bytes_per_tile = cub::ScanTileState<{2}>::payload_bytes_per_tile;
         )XXX";
 
-  const std::string ptx_src = std::format(ptx_src_template, accum_t.size, accum_t.alignment, accum_cpp);
+  const std::string ptx_src =
+    std::format(ptx_src_template, make_storage_member(accum_t.size, accum_t.alignment), accum_t.alignment, accum_cpp);
   auto compile_result =
     begin_linking_nvrtc_program(num_ptx_lto_args, ptx_lopts)
       ->add_program(nvrtc_translation_unit{ptx_src.c_str(), "tile_state_info"})

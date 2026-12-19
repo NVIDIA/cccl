@@ -14,7 +14,9 @@
 
 #include <cuda/std/cstdint>
 
+#include <cstddef>
 #include <cstring>
+#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -25,6 +27,32 @@
 
 #include "errors.h"
 #include <cccl/c/types.h>
+
+// Keep opaque values in registers as words. Both the size and the caller's
+// alignment must support the word's width, including for offset pointers.
+inline std::string make_storage_member(std::size_t size, std::size_t alignment)
+{
+  if (size == 0)
+  {
+    return "unsigned char data[1]";
+  }
+  if (alignment != 0)
+  {
+    if (size % 8 == 0 && alignment % 8 == 0)
+    {
+      return std::format("unsigned long long data[{}]", size / 8);
+    }
+    if (size % 4 == 0 && alignment % 4 == 0)
+    {
+      return std::format("unsigned int data[{}]", size / 4);
+    }
+    if (size % 2 == 0 && alignment % 2 == 0)
+    {
+      return std::format("unsigned short data[{}]", size / 2);
+    }
+  }
+  return std::format("unsigned char data[{}]", size);
+}
 
 struct storage_t;
 struct input_storage_t;

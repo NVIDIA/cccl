@@ -48,7 +48,7 @@ struct __align__({1}) input_iterator_state_t {{;
       result += diff;
       return result;
   }}
-  char data[{2}];
+  {2};
 }};
 
 using for_each_iterator_t = input_iterator_state_t;
@@ -64,7 +64,7 @@ using for_each_iterator_t = input_iterator_state_t;
              stateful_iterator,
              offset_t, // 0 - type
              iter.alignment, // 1 - iter alignment
-             iter.size, // 2 - iter size
+             make_storage_member(iter.size, iter.alignment), // 2 - iterator state
              input_it_value_t, // 3 - iter value type
              iter.dereference.name, // 4 - deref
              iter.advance.name // 5 - advance name
@@ -93,7 +93,7 @@ extern "C" __device__ void _USER_OP(_USER_OP_INPUT_T*);
 
 #ifdef _STATEFUL_USER_OP
 struct __align__({3}) user_op_t {{
-  char data[{4}];
+  {4};
 #else
 struct user_op_t {{
 #endif
@@ -116,7 +116,7 @@ struct user_op_t {{
     user_op.name, // 1 - user op function name
     value_t, // 2 - user op input type
     user_op.alignment, // 3 - state alignment
-    user_op.size // 4 - state size
+    make_storage_member(user_op.size, user_op.alignment) // 4 - operator state
   );
 }
 
@@ -135,7 +135,7 @@ std::string get_for_kernel(cccl_op_t user_op, cccl_iterator_t iter)
 #include <cuda_fp16.h>
 
 struct __align__({2}) storage_t {{
-  char data[{3}];
+  {3};
 }};
 
 // Iterator wrapper
@@ -160,7 +160,7 @@ using device_for_policy_selector = cub::detail::for_each::policy_selector;
     get_for_kernel_iterator(iter), // 0 - Iterator definition
     get_for_kernel_user_op(user_op, iter), // 1 - User op wrapper definition,
     storage_align, // 2 - User datatype alignment
-    storage_size // 3 - User datatype size
+    make_storage_member(storage_size, storage_align) // 3 - User datatype storage
   );
 }
 
