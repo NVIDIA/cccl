@@ -185,6 +185,7 @@ private:
         reduction_op,
         initial_value,
         0, // max_segment_size
+        false, // offsets_csr: the public API cannot be told
         stream,
         policy_selector_t{});
     }
