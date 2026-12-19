@@ -4138,12 +4138,13 @@ cdef class stackable_logical_data:
         return object.__hash__(self)
 
     def set_read_only(self):
-        """Mark this logical data as read-only (enables concurrent reads across scopes)."""
+        """Require read-only access in the owning scope and all nested scopes.
+
+        Subsequent write-capable tasks and explicit pushes fail even for an
+        existing import. New imports use fixed read grants at every level.
+        """
         _check(stf_stackable_logical_data_set_read_only(self._ld), "stf_stackable_logical_data_set_read_only")
-        # STF-level read-only data may never be written again; reflect that
-        # in the Python-side flag so write()/rw()/push(WRITE|RW) fail with a
-        # clear error instead of tripping a (release-mode compiled-out)
-        # C++ assertion later.
+        # Reject write-capable descriptors as soon as Python constructs them.
         self._readonly = True
 
     def push(self, mode, data_place dplace=None):
@@ -4156,7 +4157,9 @@ cdef class stackable_logical_data:
         later reads use the new value and the import stays write-only.
 
         Use ``ld.push(AccessMode.READ)`` to require read-only access in this
-        scope. Explicit read imports and shared reads cannot be promoted.
+        scope and its descendants. This fails if the current scope already
+        has a writable import. Use ``ld.read()`` for an ordinary read task
+        after a write. Shared reads cannot be promoted.
 
         Parameters
         ----------

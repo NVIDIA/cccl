@@ -2542,7 +2542,10 @@ stf_stackable_deallocate(stf_ctx_handle ctx, void* ptr, size_t size, stf_data_pl
 //! \brief Set the symbolic name of stackable logical data (debug / DOT output).
 stf_error_t stf_stackable_logical_data_set_symbol(stf_logical_data_handle ld, const char* symbol);
 
-//! \brief Mark stackable logical data as read-only (enables concurrent reads across scopes).
+//! \brief Require read-only access in every scope, including the owning scope.
+//!
+//! Subsequent write-capable tasks and explicit pushes fail even if the data
+//! was already imported. New imports use fixed read grants at every level.
 stf_error_t stf_stackable_logical_data_set_read_only(stf_logical_data_handle ld);
 
 //! \brief Explicitly import (push) a stackable logical data into the current
@@ -2555,8 +2558,10 @@ stf_error_t stf_stackable_logical_data_set_read_only(stf_logical_data_handle ld)
 //! value, so later reads leave that import write-only.
 //!
 //! Use \c stf_stackable_logical_data_push() to request a fixed grant.
-//! Explicit \c STF_READ imports and reads shared across scopes cannot be
-//! promoted.
+//! An explicit \c STF_READ prevents writes in this scope and its descendants.
+//! It fails if the current scope already has a writable import. Ordinary read
+//! tasks can still consume a previously written value. Shared reads cannot
+//! be promoted.
 //!
 //! Must be called while a stackable scope is open on \c ctx (i.e. after
 //! \c stf_stackable_push_graph() / \c stf_stackable_push_while() /

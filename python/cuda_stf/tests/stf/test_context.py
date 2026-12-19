@@ -256,6 +256,22 @@ def test_stackable_set_read_only_blocks_write_deps():
     ctx.finalize()
 
 
+def test_stackable_explicit_read_scope():
+    ctx = stf.stackable_context()
+    ld = ctx.logical_data(np.zeros(8, dtype=np.float64))
+    with ctx.graph_scope():
+        ld.push(stf.AccessMode.READ)
+        with ctx.graph_scope(), ctx.graph_scope():
+            ld.push(stf.AccessMode.READ)
+            with pytest.raises(stf.STFError, match="cannot promote"):
+                ld.push(stf.AccessMode.RW)
+    with ctx.graph_scope():
+        ld.push(stf.AccessMode.RW)
+        with pytest.raises(stf.STFError, match="writable import"):
+            ld.push(stf.AccessMode.READ)
+    ctx.finalize()
+
+
 @pytest.mark.parametrize("context_type", [stf.context, stf.stackable_context])
 def test_logical_data_pins_buffer_protocol_export(context_type):
     # The Py_buffer export must stay active for the logical data's lifetime:

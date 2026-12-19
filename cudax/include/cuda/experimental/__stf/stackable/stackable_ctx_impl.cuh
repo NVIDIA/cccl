@@ -139,8 +139,8 @@ public:
   //! add_deps() may later introduce additional dependencies on the same logical
   //! data with a different access mode (e.g. read initially, then write via
   //! add_deps). The data must be imported (pushed/frozen) with the *combined*
-  //! mode (rw in that example), but once data is frozen with a given mode it
-  //! cannot be upgraded.
+  //! mode (rw in that example). In particular, importing a write argument
+  //! first could discard the value needed by a read argument of the same task.
   //!
   //! deferred_task_builder therefore collects all dependencies first, combines
   //! access modes per logical data, validates and auto-pushes with the correct

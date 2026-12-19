@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <stdexcept>
 
 using namespace cuda::experimental::stf;
@@ -22,6 +23,20 @@ void check_mode(const stackable_logical_data<T>& x, int parent, access_mode expe
   const auto frozen = x.get_ld(parent).is_frozen();
   EXPECT(frozen.first);
   EXPECT(frozen.second == expected);
+}
+
+template <typename F>
+void expect_rejected(F f)
+{
+  try
+  {
+    f();
+  }
+  catch (const ::std::logic_error&)
+  {
+    return;
+  }
+  EXPECT(false, "expected read-only access violation");
 }
 
 void nested_promotion()
@@ -127,16 +142,9 @@ void fixed_ancestor()
     auto inner       = ctx.graph_scope();
     const int child  = ctx.get_head_offset();
     x.validate_access(child, ctx, access_mode::read);
-    bool caught = false;
-    try
-    {
+    expect_rejected([&] {
       x.validate_access(child, ctx, access_mode::write);
-    }
-    catch (const ::std::logic_error&)
-    {
-      caught = true;
-    }
-    EXPECT(caught);
+    });
     check_mode(x, root, access_mode::read);
     check_mode(x, parent, access_mode::read);
   }
@@ -158,19 +166,128 @@ void shared_read()
 
   // The sibling's completion is still pending on the shared freeze.
   ctx.set_head_offset(first);
-  bool caught = false;
-  try
-  {
+  expect_rejected([&] {
     x.validate_access(first, ctx, access_mode::rw);
-  }
-  catch (const ::std::logic_error&)
-  {
-    caught = true;
-  }
-  EXPECT(caught);
+  });
   check_mode(x, root, access_mode::read);
   ctx.pop();
   ctx.finalize();
+}
+
+void declared_read_only()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  auto x         = ctx.token();
+  auto alias     = x;
+  alias.set_read_only();
+  EXPECT(x.is_read_only());
+  expect_rejected([&] {
+    x.push(access_mode::rw);
+  });
+  expect_rejected([&] {
+    x.validate_access(root, ctx, access_mode::write);
+  });
+  {
+    auto outer       = ctx.graph_scope();
+    const int parent = ctx.get_head_offset();
+    auto inner       = ctx.graph_scope();
+    const int child  = ctx.get_head_offset();
+    // Reject the entire request before creating even the outer import.
+    expect_rejected([&] {
+      x.push(access_mode::write);
+    });
+    EXPECT(!x.get_ld(root).is_frozen().first);
+    x.validate_access(child, ctx, access_mode::read);
+    for (auto mode : {access_mode::write, access_mode::rw, access_mode::reduce, access_mode::reduce_no_init})
+    {
+      expect_rejected([&] {
+        x.push(mode);
+      });
+      expect_rejected([&] {
+        x.validate_access(child, ctx, mode);
+      });
+    }
+    // A read imported under the declaration never opted into promotion.
+    alias.set_read_only(false);
+    expect_rejected([&] {
+      x.push(access_mode::rw);
+    });
+    check_mode(x, root, access_mode::read);
+    check_mode(x, parent, access_mode::read);
+  }
+  {
+    auto scope = ctx.graph_scope();
+    x.push(access_mode::write);
+    check_mode(x, root, access_mode::write);
+    x.set_read_only();
+    expect_rejected([&] {
+      alias.push(access_mode::rw);
+    });
+  }
+  ctx.finalize();
+}
+
+void late_declarations()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int value      = 7;
+  int observed   = 0;
+  auto x         = ctx.logical_data(make_slice(&value, 1));
+  auto y         = ctx.logical_data(make_slice(&observed, 1));
+  {
+    auto outer       = ctx.graph_scope();
+    const int parent = ctx.get_head_offset();
+    x.validate_access(parent, ctx, access_mode::read);
+    {
+      auto inner      = ctx.graph_scope();
+      const int child = ctx.get_head_offset();
+      ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t i, auto in, auto out) {
+        out(i) = in(i);
+      };
+      x.set_read_only();
+      expect_rejected([&] {
+        x.push(access_mode::rw);
+      });
+      expect_rejected([&] {
+        x.validate_access(child, ctx, access_mode::write);
+      });
+      check_mode(x, root, access_mode::read);
+      check_mode(x, parent, access_mode::read);
+    }
+    x.set_read_only(false);
+    x.push(access_mode::read);
+    x.push(access_mode::read);
+    expect_rejected([&] {
+      x.push(access_mode::write);
+    });
+    auto middle       = ctx.graph_scope();
+    const int skipped = ctx.get_head_offset();
+    auto inner        = ctx.graph_scope();
+    x.push(access_mode::read);
+    expect_rejected([&] {
+      x.validate_access(ctx.get_head_offset(), ctx, access_mode::rw);
+    });
+    check_mode(x, parent, access_mode::read);
+    check_mode(x, skipped, access_mode::read);
+  }
+  // A scoped promise ends at pop. A new writable grant permits read tasks,
+  // but cannot be retroactively declared read-only.
+  {
+    auto scope = ctx.graph_scope();
+    ctx.parallel_for(x.shape(), x.rw())->*[] __device__(size_t i, auto inout) {
+      inout(i)++;
+    };
+    x.validate_access(ctx.get_head_offset(), ctx, access_mode::read);
+    expect_rejected([&] {
+      x.push(access_mode::read);
+    });
+    check_mode(x, root, access_mode::rw);
+  }
+  ctx.finalize();
+  EXPECT(observed == 7);
+  EXPECT(value == 8);
 }
 
 void explicit_read_at_data_root()
@@ -186,6 +303,15 @@ void explicit_read_at_data_root()
     };
     // This level owns x. There is no incoming grant to fix.
     x.push(access_mode::read);
+    expect_rejected([&] {
+      x.push(access_mode::write);
+    });
+    {
+      auto child = ctx.graph_scope();
+      expect_rejected([&] {
+        x.validate_access(ctx.get_head_offset(), ctx, access_mode::rw);
+      });
+    }
     ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t i, auto in, auto out) {
       out(i) = in(i);
     };
@@ -196,6 +322,8 @@ void explicit_read_at_data_root()
 
 int main()
 {
+  declared_read_only();
+  late_declarations();
   explicit_read_at_data_root();
   nested_promotion();
   descendant_write();
