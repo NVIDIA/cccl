@@ -14,12 +14,15 @@
 #endif // no system header
 #include <thrust/detail/execution_policy.h>
 #include <thrust/detail/internal_functional.h>
+#include <thrust/detail/raw_reference_cast.h>
 #include <thrust/fill.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/system/detail/generic/uninitialized_fill.h>
 
+#include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/integral_constant.h>
-#include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
+#include <cuda/std/__type_traits/is_trivially_assignable.h>
+#include <cuda/std/__type_traits/is_trivially_constructible.h>
 
 THRUST_NAMESPACE_BEGIN
 namespace system::detail::generic
@@ -81,7 +84,12 @@ _CCCL_HOST_DEVICE_API void uninitialized_fill(
 {
   using ValueType = thrust::detail::it_value_t<ForwardIterator>;
 
-  using ValueTypeHasTrivialCopyConstructor = ::cuda::std::is_trivially_copy_constructible<ValueType>;
+  using OutputReference = thrust::detail::raw_reference_t<::cuda::std::iter_reference_t<ForwardIterator>>;
+
+  // fill assigns into the raw storage, which is only equivalent to constructing the elements if both are trivial
+  using ValueTypeHasTrivialCopyConstructor =
+    ::cuda::std::bool_constant<(::cuda::std::is_trivially_constructible_v<ValueType, const T&>
+                                && ::cuda::std::is_trivially_assignable_v<OutputReference, const T&>)>;
 
   thrust::system::detail::generic::detail::uninitialized_fill(
     exec, first, last, x, ValueTypeHasTrivialCopyConstructor());
@@ -93,7 +101,12 @@ uninitialized_fill_n(thrust::execution_policy<DerivedPolicy>& exec, ForwardItera
 {
   using ValueType = thrust::detail::it_value_t<ForwardIterator>;
 
-  using ValueTypeHasTrivialCopyConstructor = ::cuda::std::is_trivially_copy_constructible<ValueType>;
+  using OutputReference = thrust::detail::raw_reference_t<::cuda::std::iter_reference_t<ForwardIterator>>;
+
+  // fill assigns into the raw storage, which is only equivalent to constructing the elements if both are trivial
+  using ValueTypeHasTrivialCopyConstructor =
+    ::cuda::std::bool_constant<(::cuda::std::is_trivially_constructible_v<ValueType, const T&>
+                                && ::cuda::std::is_trivially_assignable_v<OutputReference, const T&>)>;
 
   return thrust::system::detail::generic::detail::uninitialized_fill_n(
     exec, first, n, x, ValueTypeHasTrivialCopyConstructor());
