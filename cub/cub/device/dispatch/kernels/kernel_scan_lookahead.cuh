@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/agent/single_pass_scan_operators.cuh>
+#include <cub/detail/atomic.cuh>
 #include <cub/detail/deferred_parameter.cuh>
 #include <cub/detail/iket_support.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -107,7 +108,7 @@ struct scan_batch_kernel_params
   const InputT* ptrIn;
   OutputT* ptrOut;
   warpspeed::tile_state_t<AccumT>* ptrTileStates;
-  warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batchState;
+  warpspeed::deferred_lookahead_batch_state<AccumT, NumBuffers>* batchState;
   ::cuda::std::size_t numElem;
   int numStages;
 };
@@ -202,7 +203,7 @@ _CCCL_DEVICE_API inline void squadGetNextBlockIdxBatch(
   if (squad.isLeaderThread())
   {
     // Reuse the CLC result slot by packing the 64-bit ticket into its low and high 32-bit fields.
-    const auto next_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(next_tile_idx, ::cuda::std::uint64_t{1});
+    const auto next_tile = _CUB::detail::atomic_fetch_add_relaxed(next_tile_idx, ::cuda::std::uint64_t{1});
     refDestSmem.data().x = static_cast<::cuda::std::uint32_t>(next_tile);
     refDestSmem.data().y = static_cast<::cuda::std::uint32_t>(next_tile >> 32);
   }
@@ -352,6 +353,9 @@ struct lookahead_scan_closure
   static constexpr int tile_size                  = policy.tile_size();
   static constexpr int lookahead_items_per_thread = policy.lookahead_items_per_thread;
 
+  // Delay between two polls of the state of a deferred batch
+  static constexpr int batch_wait_delay_ns = 64; // TODO: make this tuning parameter
+
   // We might try to instantiate the kernel with huge types which would lead to a small tile size. Ensure its never 0
   static constexpr int elemPerThread = policy.items_per_thread;
   static_assert(elemPerThread * squadReduce.threadCount() == tile_size, "Invalid tuning policy");
@@ -380,10 +384,9 @@ struct lookahead_scan_closure
       return;
     }
     // Load, reduce, and lookahead wait until this ring slot belongs to the required batch.
-    const auto required_batch         = global_tile_idx / policy.tiles_per_batch;
-    auto& buffer                      = params.batchState->buffers[required_batch % policy.num_buffers];
-    constexpr int batch_wait_delay_ns = 64; // TODO: make this tuning parameter
-    while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.batch_idx) != required_batch)
+    const auto required_batch = global_tile_idx / policy.deferred_tiles_per_batch;
+    auto& buffer              = params.batchState->buffers[required_batch % policy.deferred_num_buffers];
+    while (_CUB::detail::atomic_load_acquire(&buffer.batch_idx) != required_batch)
     {
       _CUB::detail::always_delay<batch_wait_delay_ns>();
     }
@@ -391,7 +394,7 @@ struct lookahead_scan_closure
     // Slice is intentional, see SquadDesc::operator==().
     if (squad == squadLookahead && required_batch != 0) // NOLINT(cppcoreguidelines-slicing)
     {
-      while (_CUB::detail::warpspeed::atomic_load_acquire(&buffer.incoming_prefix_ready) == 0)
+      while (_CUB::detail::atomic_load_acquire(&buffer.incoming_prefix_ready) == 0)
       {
         _CUB::detail::always_delay<batch_wait_delay_ns>();
       }
@@ -484,8 +487,8 @@ struct lookahead_scan_closure
 
       if (!is_first_tile)
       {
-        const auto batch         = global_tile_idx / policy.tiles_per_batch;
-        const int batch_tile_idx = static_cast<int>(global_tile_idx % policy.tiles_per_batch);
+        const auto batch         = global_tile_idx / policy.deferred_tiles_per_batch;
+        const int batch_tile_idx = static_cast<int>(global_tile_idx % policy.deferred_tiles_per_batch);
         // On this CTA's first lookahead in a new batch, reset local progress and load any incoming prefix.
         // Later tiles in the same batch reuse the cached position and prefix.
         if (previous_batch != batch)
@@ -494,7 +497,7 @@ struct lookahead_scan_closure
           previous_batch = batch;
           if (batch != 0)
           {
-            AggrExclusiveCtaPrev = params.batchState->buffers[batch % policy.num_buffers].incoming_prefix;
+            AggrExclusiveCtaPrev = params.batchState->buffers[batch % policy.deferred_num_buffers].incoming_prefix;
           }
         }
         // Batch 0 starts from tile aggregates; later batches must preserve their incoming prefix when accumulating.
@@ -539,7 +542,7 @@ struct lookahead_scan_closure
     }
 
     // The batch tail publishes the next batch's prefix in input order, independently of reader completion order.
-    const auto batch_tile_idx = global_tile_idx % policy.tiles_per_batch;
+    const auto batch_tile_idx = global_tile_idx % policy.deferred_tiles_per_batch;
     const auto total_tiles    = ::cuda::ceil_div(params.numElem, static_cast<::cuda::std::size_t>(tile_size));
     const bool is_batch_tail  = batch_tile_idx + 1 == static_cast<::cuda::std::uint64_t>(num_tiles);
     if (is_batch_tail && global_tile_idx + 1 < total_tiles && squad.isLeaderThread())
@@ -554,16 +557,16 @@ struct lookahead_scan_closure
         {
           break;
         }
-        _CUB::detail::always_delay<64>();
+        _CUB::detail::always_delay<batch_wait_delay_ns>();
       }
       // Wait for the next slot's reuse cleanup before writing its prefix, then publish readiness with release.
-      const auto next_batch = (global_tile_idx / policy.tiles_per_batch) + 1;
-      auto& next_buffer     = params.batchState->buffers[next_batch % policy.num_buffers];
-      while (_CUB::detail::warpspeed::atomic_load_acquire(&next_buffer.batch_idx) != next_batch)
+      const auto next_batch = (global_tile_idx / policy.deferred_tiles_per_batch) + 1;
+      auto& next_buffer     = params.batchState->buffers[next_batch % policy.deferred_num_buffers];
+      while (_CUB::detail::atomic_load_acquire(&next_buffer.batch_idx) != next_batch)
       {
-        _CUB::detail::always_delay<64>();
+        _CUB::detail::always_delay<batch_wait_delay_ns>();
       }
-      if constexpr (policy.tiles_per_batch == 1)
+      if constexpr (policy.deferred_tiles_per_batch == 1)
       {
         // The first tile has no preceding prefix; its aggregate already includes the initial value.
         next_buffer.incoming_prefix = is_first_tile ? aggregate.value : scan_op(regAggrExclusiveCta, aggregate.value);
@@ -572,7 +575,7 @@ struct lookahead_scan_closure
       {
         next_buffer.incoming_prefix = scan_op(regAggrExclusiveCta, aggregate.value);
       }
-      _CUB::detail::warpspeed::atomic_store_release(&next_buffer.incoming_prefix_ready, ::cuda::std::uint32_t{1});
+      _CUB::detail::atomic_store_release(&next_buffer.incoming_prefix_ready, ::cuda::std::uint32_t{1});
     }
   }
 
@@ -705,18 +708,19 @@ struct lookahead_scan_closure
     bool flush_completions) const
   {
     static_assert(squadLookahead.warpCount() == 1);
-    const auto batch          = global_tile_idx / policy.tiles_per_batch;
+    const auto batch          = global_tile_idx / policy.deferred_tiles_per_batch;
     const auto num_tiles      = ::cuda::ceil_div(params.numElem, static_cast<::cuda::std::size_t>(tile_size));
-    const auto next_batch_idx = batch + policy.num_buffers;
+    const auto next_batch_idx = batch + policy.deferred_num_buffers;
     // Batch completion cleanup is only needed when another batch will reuse this buffer.
-    if (next_batch_idx * policy.tiles_per_batch >= num_tiles)
+    if (next_batch_idx * policy.deferred_tiles_per_batch >= num_tiles)
     {
       return;
     }
 
     // Combine this squad's completed lookaheads into one global update; flush before leaving the batch or kernel.
     ++pending_lookaheads;
-    if (pending_lookaheads < static_cast<::cuda::std::uint32_t>(policy.completed_tiles_per_flush) && !flush_completions)
+    if (pending_lookaheads < static_cast<::cuda::std::uint32_t>(policy.deferred_completed_tiles_per_flush)
+        && !flush_completions)
     {
       return;
     }
@@ -726,16 +730,16 @@ struct lookahead_scan_closure
 
     const auto completed_tiles = pending_lookaheads;
     pending_lookaheads         = 0;
-    const auto slot            = batch % policy.num_buffers;
+    const auto slot            = batch % policy.deferred_num_buffers;
     auto& buffer               = params.batchState->buffers[slot];
     // The update that accounts for all batch tiles elects the final reader group to recycle this slot.
     // Scan and store may still be running, but no longer need these global tile states.
     bool is_last_reader = false;
     if (squad.isLeaderThread())
     {
-      is_last_reader = _CUB::detail::warpspeed::atomic_fetch_add_acq_rel(&buffer.lookaheads_completed, completed_tiles)
-                       + completed_tiles
-                    == static_cast<::cuda::std::uint32_t>(batch_tiles);
+      is_last_reader =
+        _CUB::detail::atomic_fetch_add_acq_rel(&buffer.lookaheads_completed, completed_tiles) + completed_tiles
+        == static_cast<::cuda::std::uint32_t>(batch_tiles);
     }
     // All lanes in the final reader squad continue to clear the buffer; all other squads return.
     if (!::__any_sync(0xffffffffu, is_last_reader))
@@ -745,17 +749,17 @@ struct lookahead_scan_closure
 
     // Share the leader's acquire with the clearing lanes, then gather their stores before release-publication.
     ::__syncwarp();
-    for (auto tile = static_cast<::cuda::std::uint32_t>(squad.threadRank()); tile < policy.tiles_per_batch;
+    for (auto tile = static_cast<::cuda::std::uint32_t>(squad.threadRank()); tile < policy.deferred_tiles_per_batch;
          tile += static_cast<::cuda::std::uint32_t>(squadLookahead.threadCount()))
     {
-      _CUB::detail::warpspeed::resetTileState(params.ptrTileStates + ((slot * policy.tiles_per_batch) + tile));
+      _CUB::detail::warpspeed::resetTileState(params.ptrTileStates + ((slot * policy.deferred_tiles_per_batch) + tile));
     }
     ::__syncwarp();
     if (squad.isLeaderThread())
     {
-      _CUB::detail::warpspeed::atomic_store_relaxed(&buffer.lookaheads_completed, ::cuda::std::uint32_t{0});
-      _CUB::detail::warpspeed::atomic_store_relaxed(&buffer.incoming_prefix_ready, ::cuda::std::uint32_t{0});
-      _CUB::detail::warpspeed::atomic_store_release(&buffer.batch_idx, next_batch_idx);
+      _CUB::detail::atomic_store_relaxed(&buffer.lookaheads_completed, ::cuda::std::uint32_t{0});
+      _CUB::detail::atomic_store_relaxed(&buffer.incoming_prefix_ready, ::cuda::std::uint32_t{0});
+      _CUB::detail::atomic_store_release(&buffer.batch_idx, next_batch_idx);
     }
   }
 
@@ -1070,8 +1074,8 @@ struct lookahead_scan_closure
         __shared__ ::cuda::std::uint64_t s_first_tile;
         if (specialRegisters.threadIdxX == 0)
         {
-          s_first_tile = _CUB::detail::warpspeed::atomic_fetch_add_relaxed(
-            &params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
+          s_first_tile =
+            _CUB::detail::atomic_fetch_add_relaxed(&params.batchState->next_tile_idx, ::cuda::std::uint64_t{1});
         }
         // Each squad runs its own copy of this code, so the threads of the block do not wait at the same instruction.
         // __syncthreads() requires that; __barrier_sync(0) is the same block-wide barrier without that requirement.
@@ -1121,7 +1125,7 @@ struct lookahead_scan_closure
     {
       if constexpr (IsDeferred)
       {
-        const auto batch = static_cast<::cuda::std::uint64_t>(idxTile) / policy.tiles_per_batch;
+        const auto batch = static_cast<::cuda::std::uint64_t>(idxTile) / policy.deferred_tiles_per_batch;
         if (batch != ready_batch)
         {
           // Each squad acquires readiness once per batch. Buffer reuse waits for all lookahead readers.
@@ -1155,12 +1159,13 @@ struct lookahead_scan_closure
       if constexpr (IsDeferred)
       {
         // Map the global input tile to its batch-local state and ring slot; the final batch may contain fewer tiles.
-        const auto batch_begin = global_tile_idx / policy.tiles_per_batch * policy.tiles_per_batch;
+        const auto batch_begin = global_tile_idx / policy.deferred_tiles_per_batch * policy.deferred_tiles_per_batch;
         batch_tile_idx         = static_cast<int>(global_tile_idx - batch_begin);
-        const auto slot        = global_tile_idx / policy.tiles_per_batch % policy.num_buffers;
-        tile_states += slot * policy.tiles_per_batch;
-        batch_tiles = static_cast<int>((::cuda::std::min) (static_cast<::cuda::std::uint64_t>(policy.tiles_per_batch),
-                                                           static_cast<::cuda::std::uint64_t>(numTiles) - batch_begin));
+        const auto slot        = global_tile_idx / policy.deferred_tiles_per_batch % policy.deferred_num_buffers;
+        tile_states += slot * policy.deferred_tiles_per_batch;
+        batch_tiles = static_cast<int>(
+          (::cuda::std::min) (static_cast<::cuda::std::uint64_t>(policy.deferred_tiles_per_batch),
+                              static_cast<::cuda::std::uint64_t>(numTiles) - batch_begin));
       }
 
       const ::cuda::std::size_t idxTileBase = global_tile_idx * ::cuda::std::size_t(tile_size);
@@ -1257,8 +1262,8 @@ struct lookahead_scan_closure
           // Flush before a batch transition or exit, so readiness waits cannot hold unpublished completions.
           const bool flush_completions =
             !nextIdxTileValid
-            || static_cast<::cuda::std::uint64_t>(next_tile) / policy.tiles_per_batch
-                 != global_tile_idx / policy.tiles_per_batch;
+            || static_cast<::cuda::std::uint64_t>(next_tile) / policy.deferred_tiles_per_batch
+                 != global_tile_idx / policy.deferred_tiles_per_batch;
           complete_batch_lookahead(squad, global_tile_idx, batch_tiles, pending_lookaheads, flush_completions);
         }
         else
@@ -1498,7 +1503,8 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_lookahead_body(
 
 template <typename PolicySelector, typename AccumT, int NumBuffers>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_batch_lookahead_body(
-  warpspeed::tile_state_t<AccumT>* tile_states, warpspeed::lookahead_batch_state<AccumT, NumBuffers>* batch_state)
+  warpspeed::tile_state_t<AccumT>* tile_states,
+  warpspeed::deferred_lookahead_batch_state<AccumT, NumBuffers>* batch_state)
 {
   constexpr auto policy = _CUB::detail::current_policy<PolicySelector>().lookahead;
   const auto index      = static_cast<::cuda::std::uint32_t>((blockDim.x * blockIdx.x) + threadIdx.x);
@@ -1506,7 +1512,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_batch_lookahead_body(
   {
     batch_state->next_tile_idx = 0;
   }
-  if (index < policy.num_buffers)
+  if (index < policy.deferred_num_buffers)
   {
     // Each slot initially belongs to its matching batch; only batch 0 can start lookahead without an incoming prefix.
     auto& buffer                 = batch_state->buffers[index];
@@ -1514,7 +1520,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void device_scan_init_batch_lookahead_body(
     buffer.lookaheads_completed  = 0;
     buffer.incoming_prefix_ready = index == 0 ? 1 : 0;
   }
-  if (index < policy.num_buffers * policy.tiles_per_batch)
+  if (index < policy.deferred_num_buffers * policy.deferred_tiles_per_batch)
   {
     _CUB::detail::scan::zero_tile_state(tile_states + index);
   }
@@ -1544,9 +1550,9 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(128) void DeviceScanLookaheadBatchInit
   static constexpr ScanPolicy active_policy = _CUB::detail::current_policy<PolicySelector>();
   if constexpr (active_policy.algorithm == ScanAlgorithm::lookahead)
   {
-    auto* batch_state =
-      static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
-        batch_storage);
+    auto* batch_state = static_cast<
+      _CUB::detail::warpspeed::deferred_lookahead_batch_state<AccumT, active_policy.lookahead.deferred_num_buffers>*>(
+      batch_storage);
     _CUB::detail::scan::device_scan_init_batch_lookahead_body<PolicySelector>(tile_states, batch_state);
   }
   else
@@ -1616,14 +1622,14 @@ __launch_bounds__(device_scan_lookahead_batch_launch_bounds<PolicySelector>, 1)
 #  endif
     NV_IF_TARGET(
       NV_PROVIDES_SM_90, ({
-        auto* batch_state =
-          static_cast<_CUB::detail::warpspeed::lookahead_batch_state<AccumT, active_policy.lookahead.num_buffers>*>(
-            batch_storage);
+        auto* batch_state = static_cast<
+          _CUB::detail::warpspeed::deferred_lookahead_batch_state<AccumT, active_policy.lookahead.deferred_num_buffers>*>(
+          batch_storage);
         auto scan_params =
           scan_batch_kernel_params<it_value_t<InputIteratorT>,
                                    it_value_t<OutputIteratorT>,
                                    AccumT,
-                                   active_policy.lookahead.num_buffers>{
+                                   active_policy.lookahead.deferred_num_buffers>{
             d_in, d_out, tile_states, batch_state, static_cast<::cuda::std::size_t>(num_items), num_stages};
         _CUB::detail::scan::
           device_scan_batch_lookahead_body<PolicySelector, ForceInclusive, RealInitValueT, StableReductionOrder>(

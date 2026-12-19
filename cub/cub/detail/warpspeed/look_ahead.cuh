@@ -69,7 +69,7 @@ enum class scan_state : ::cuda::std::uint32_t
 
 // One ring buffer slot, with its current batch, finished lookahead count, and the prefix of all earlier batches.
 template <typename AccumT>
-struct lookahead_buffer_state
+struct deferred_lookahead_buffer_state
 {
   ::cuda::std::uint64_t batch_idx;
   ::cuda::std::uint32_t lookaheads_completed;
@@ -80,10 +80,10 @@ struct lookahead_buffer_state
 // Tickets are handed out monotonically. Each buffer can be recycled after every lookahead reader has finished,
 // independently of output stores that only use CTA-local resources.
 template <typename AccumT, int NumBuffers>
-struct lookahead_batch_state
+struct deferred_lookahead_batch_state
 {
   ::cuda::std::uint64_t next_tile_idx;
-  lookahead_buffer_state<AccumT> buffers[NumBuffers];
+  deferred_lookahead_buffer_state<AccumT> buffers[NumBuffers];
 };
 
 template <typename AccumT>
@@ -99,60 +99,6 @@ template <typename AccumT,
           ::cuda::std::size_t Alignment = ::cuda::next_power_of_two(sizeof(tile_state_unaligned_t<AccumT>))>
 struct alignas(Alignment) tile_state_t : tile_state_unaligned_t<AccumT>
 {};
-
-// Device-scope atomic operations on plain integers in global memory. They use the compiler built-ins where available,
-// because those compile a lot faster than <cuda/atomic>.
-template <typename T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_load_acquire(T* ptr) noexcept
-{
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  T res;
-  __nv_atomic_load(ptr, &res, __NV_ATOMIC_ACQUIRE, __NV_THREAD_SCOPE_DEVICE);
-  return res;
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.load(::cuda::std::memory_order_acquire);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-}
-
-template <typename T>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void atomic_store_relaxed(T* ptr, T val) noexcept
-{
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  __nv_atomic_store(ptr, &val, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.store(val, ::cuda::std::memory_order_relaxed);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-}
-
-template <typename T>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void atomic_store_release(T* ptr, T val) noexcept
-{
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  __nv_atomic_store(ptr, &val, __NV_ATOMIC_RELEASE, __NV_THREAD_SCOPE_DEVICE);
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.store(val, ::cuda::std::memory_order_release);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-}
-
-template <typename T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_fetch_add_relaxed(T* ptr, T val) noexcept
-{
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  return __nv_atomic_fetch_add(ptr, val, __NV_ATOMIC_RELAXED, __NV_THREAD_SCOPE_DEVICE);
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.fetch_add(val, ::cuda::std::memory_order_relaxed);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-}
-
-template <typename T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T atomic_fetch_add_acq_rel(T* ptr, T val) noexcept
-{
-#if _CCCL_HAS_NV_ATOMIC_BUILTINS()
-  return __nv_atomic_fetch_add(ptr, val, __NV_ATOMIC_ACQ_REL, __NV_THREAD_SCOPE_DEVICE);
-#else // ^^^ _CCCL_HAS_NV_ATOMIC_BUILTINS() ^^^ / vvv !_CCCL_HAS_NV_ATOMIC_BUILTINS() vvv
-  return ::cuda::atomic_ref<T, ::cuda::std::thread_scope_device>{*ptr}.fetch_add(val, ::cuda::std::memory_order_acq_rel);
-#endif // !_CCCL_HAS_NV_ATOMIC_BUILTINS()
-}
 
 #if __cccl_ptx_isa >= 860
 
