@@ -49,6 +49,32 @@ CUB_NAMESPACE_BEGIN
 
 namespace detail::copy_mdspan
 {
+template <class Accessor>
+struct unwrap_accessor
+{
+  using type = Accessor;
+};
+
+template <class Accessor>
+struct unwrap_accessor<::cuda::device_accessor<Accessor>>
+{
+  using type = Accessor;
+};
+
+template <class Accessor>
+struct unwrap_accessor<::cuda::managed_accessor<Accessor>>
+{
+  using type = Accessor;
+};
+
+template <class T, class Extents, class Layout, class Accessor>
+_CCCL_HOST_API auto as_device_mdspan(const ::cuda::std::mdspan<T, Extents, Layout, Accessor>& view)
+{
+  // device_mdspan wraps its accessor policy in device_accessor.
+  using view_t = ::cuda::device_mdspan<T, Extents, Layout, typename unwrap_accessor<Accessor>::type>;
+  return view_t{view.data_handle(), view.mapping(), typename view_t::accessor_type{view.accessor()}};
+}
+
 template <typename MdspanIn, typename MdspanOut>
 struct copy_mdspan_t
 {
@@ -131,12 +157,8 @@ copy(::cuda::std::mdspan<TIn, EIn, LIn, AIn> mdspan_in,
         {
           return ::cudaSuccess;
         }
-        using mdspan_in_t    = ::cuda::device_mdspan<TIn, EIn, LIn, AIn>;
-        using mdspan_out_t   = ::cuda::device_mdspan<TOut, EOut, LOut, AOut>;
-        using accessor_in_t  = ::cuda::device_accessor<AIn>;
-        using accessor_out_t = ::cuda::device_accessor<AOut>;
-        const mdspan_in_t mdspan_in{input.data_handle(), input.mapping(), accessor_in_t{input.accessor()}};
-        const mdspan_out_t mdspan_out{output.data_handle(), output.mapping(), accessor_out_t{output.accessor()}};
+        const auto mdspan_in  = _CUB::detail::copy_mdspan::as_device_mdspan(input);
+        const auto mdspan_out = _CUB::detail::copy_mdspan::as_device_mdspan(output);
         const auto stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{::cudaStream_t{}}, environment);
         if (stream.get() == nullptr)
         {
