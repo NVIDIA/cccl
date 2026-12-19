@@ -66,7 +66,7 @@ that the function does not accept.
      -
    * - The four ``topk`` functions
      - CUB's block top-k
-     -
+     - ``cub::detail::WarpBitonicTopK``
    * - ``adjacent_difference``, ``discontinuity``
      - ``cub::BlockAdjacentDifference``, ``cub::BlockDiscontinuity``
      -
@@ -93,9 +93,9 @@ These rules hold for block and warp primitives:
   plain integer argument reaches the launch as a CuTe value, and the block
   size is then known only at run time.
 * A block can have one, two or three dimensions, and its threads are ranked
-  x first, then y, then z. The three histogram functions, the four
-  ``topk`` functions and
-  the two ``run_length_decode`` functions take one-dimensional blocks only.
+  x first, then y, then z. The three histogram functions and the two
+  ``run_length_decode`` functions require a one-dimensional block.
+  The four ``topk`` functions have the same requirement for block calls.
 * A warp group needs a block whose size is a multiple of 32, so that every
   warp is complete.
 * Each group works on its own :term:`tile`. Load and Store place the tiles

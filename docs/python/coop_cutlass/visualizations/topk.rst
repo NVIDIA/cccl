@@ -6,15 +6,60 @@
 TopK
 ====
 
-A top-k call selects the smallest or largest keys of a block's :term:`tile`
-and returns them in the first positions of the result, in no defined order.
-:func:`~cuda.coop.cutlass.topk_min_pairs` and
-:func:`~cuda.coop.cutlass.topk_max_pairs` also return the value that came
-with each selected key.
+TopK selects the smallest or largest keys of a group's :term:`tile`.
+The :ref:`warp explorer <coop-visualization-warp-topk>` shows sorted
+winners in striped order. The
+:ref:`block explorer <coop-visualization-block-topk>` shows winners in a
+blocked prefix with unspecified order.
 
-The explorer covers all four functions. It draws one block of eight teaching
-threads with one, two or four items each. Change ``k`` and ``valid_items``
-to see which positions of the result hold a selected key. With
+.. _coop-visualization-warp-topk:
+
+Warp TopK
+---------
+
+Each group of lanes selects its own winners. Read one item across the
+lanes in a group before moving to the next item in those lanes.
+
+.. coop-visualization:: warp-topk
+
+   .. only:: html
+
+      .. figure:: warp-topk.svg
+         :alt: Lanes 0 and 1 return the pairs 7:A, 6:F and 3:E.
+               Lanes 2 and 3 independently return 5:C, 4:H and 1:G.
+               Each group's third pair lands in its first lane.
+         :width: 408px
+
+         ``topk_max_pairs`` selects three of four pairs in each group of
+         two lanes. The letter is the value that travels with the key.
+
+   .. code-block:: text
+
+                          Group 0           Group 1
+      Lane                0       1         2       3
+      Input item 0       7:A     2:B       5:C     0:D
+      Input item 1       3:E     6:F       1:G     4:H
+
+      Output item 0      7:A     6:F       5:C     4:H
+      Output item 1      3:E      ?        1:G      ?
+
+In the default example, group 0 returns 7, 6 and 3. Its third winner
+goes to item 1 of lane 0. Group 1 places its third winner, 1, in item 1
+of lane 2. A question mark marks an unspecified output slot.
+
+Switch to one group of four lanes to select across all eight inputs.
+Change ``valid_items`` to select from a shorter striped prefix in each
+group. The :ref:`API reference <coop-cutlass-topk>` shows a kernel that
+selects 16 of 64 pairs per group.
+
+.. _coop-visualization-block-topk:
+
+Block TopK
+----------
+
+The block explorer draws eight teaching threads with one, two or four
+items each. Change ``k`` and ``valid_items`` to see which positions of the
+result hold a selected key. With
 ``Repeated keys`` or ``All keys equal``, several equal keys can compete for
 the last selected positions, and the explorer shows one of the selections
 that top-k may return.
@@ -50,7 +95,7 @@ that top-k may return.
       Selected positions 8,6   4,2   ?,?   ?,?   ?,?   ?,?    ?,?     ?,?
 
 Reading the stages
-------------------
+~~~~~~~~~~~~~~~~~~
 
 The input rows stay in view during playback. In blocked order, item ``i`` of
 thread ``t`` is at position ``t * items_per_thread + i`` of the tile.
@@ -82,7 +127,7 @@ selected keys. To get the selected keys in order, see
 :ref:`this FAQ <coop-faq-topk-order>`.
 
 Using TopK in a kernel
-----------------------
+~~~~~~~~~~~~~~~~~~~~~~
 
 This kernel selects the smallest keys and the largest pairs among the first
 ``valid_items`` positions of a tile. It passes the keys as a register tensor

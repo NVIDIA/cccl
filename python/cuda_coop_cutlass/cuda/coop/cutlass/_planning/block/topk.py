@@ -148,6 +148,29 @@ def _count_parameter(binding: ArgumentBinding, *, name: str, tile_size: int):
     return CxxFunction(str(int(value)), INT64, name=name)
 
 
+def _payload_parameters(value_dtype):
+    """Describe the key and optional value arrays passed in place to CUB."""
+
+    parameters = [
+        Array(
+            Dependency("KeyT"),
+            Dependency("ITEMS_PER_THREAD"),
+            name="keys",
+            is_inout=True,
+        ),
+    ]
+    if value_dtype is not None:
+        parameters.append(
+            Array(
+                Dependency("ValueT"),
+                Dependency("ITEMS_PER_THREAD"),
+                name="values",
+                is_inout=True,
+            )
+        )
+    return parameters
+
+
 @dataclass(frozen=True)
 class BlockTopKSpecialization:
     """Keep a specialized TopK algorithm with its normalized payload shape.
@@ -228,24 +251,7 @@ def make_block_topk_specialization(
     tile_size = block_dim[0] * items_per_thread
     if tile_size > (1 << 31) - 1:
         raise ValueError("topk tile size must fit a signed 32-bit integer")
-    parameters = [
-        TempStorageParameter(),
-        Array(
-            Dependency("KeyT"),
-            Dependency("ITEMS_PER_THREAD"),
-            name="keys",
-            is_inout=True,
-        ),
-    ]
-    if value_dtype is not None:
-        parameters.append(
-            Array(
-                Dependency("ValueT"),
-                Dependency("ITEMS_PER_THREAD"),
-                name="values",
-                is_inout=True,
-            )
-        )
+    parameters = [TempStorageParameter(), *_payload_parameters(value_dtype)]
     parameters.extend(
         (
             _count_parameter(k, name="k", tile_size=tile_size),
