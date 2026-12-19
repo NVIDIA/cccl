@@ -19,6 +19,7 @@ _EXPLORERS = {
     "reduce": "coop-collectives.js",
     "scan": "coop-collectives.js",
     "merge-sort": "coop-merge-sort.js",
+    "bitonic-sort": "coop-bitonic-sort.js",
     "radix": "coop-radix.js",
     "topk": "coop-topk.js",
     "adjacent-difference": "coop-neighbors.js",
@@ -30,6 +31,7 @@ _EXPLORERS = {
 
 _VISUALIZATION_TITLES = {
     "merge-sort": "Merge Sort",
+    "bitonic-sort": "Warp Bitonic Sort",
     "radix": "Radix Sort and Rank",
     "topk": "TopK",
     "adjacent-difference": "Adjacent Difference",
@@ -65,6 +67,8 @@ _API_VISUALIZATIONS = {
     "run_length_decode": "run-length-decode",
     "run_length_decode_into": "run-length-decode",
     "reduce_batched": "reduce-batched",
+    "bitonic_sort_keys": "bitonic-sort",
+    "bitonic_sort_pairs": "bitonic-sort",
     "merge_sort_keys": "merge-sort",
     "merge_sort_pairs": "merge-sort",
     "radix_sort_keys": "radix",
@@ -151,8 +155,8 @@ def setup(app):
     app.connect("autodoc-process-docstring", add_api_visualization_link)
     app.connect("html-page-context", add_visualization_assets)
     return {
-        "version": "10",
-        "env_version": 9,
+        "version": "11",
+        "env_version": 10,
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }
