@@ -67,7 +67,8 @@ the public headers, and an ``_internal`` project matching everything else.
 ``libcudacxx_public`` matches ``libcudacxx/include/``. ``libcudacxx_internal``
 matches ``libcudacxx/`` and excludes ``libcudacxx_public``'s files via
 ``exclude_project_files``. The same pattern holds for CUB, Thrust, cudax, and
-the C parallel library.
+the C parallel library. ``libcudacxx_internal`` also matches ``lib/fp/``: a
+libcu++ test builds that library from the libcu++ headers.
 
 The split exists to keep test and infrastructure churn from rebuilding the
 world. ``libcudacxx_internal`` lists ``libcudacxx_public`` as a full dependency,
