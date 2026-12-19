@@ -745,7 +745,7 @@ private:
     }
 
     __ensure_writable(__parent);
-    __st.sctx.get_node(__child)->ctx_prereqs.merge(__frozen.__promote_read());
+    __st.sctx.get_node(__child)->__merge_prereqs(__frozen.__promote_read());
     __st.mark_access(__child, access_mode::rw);
     __lender.__promotable_ = false;
   }
@@ -870,7 +870,7 @@ private:
     data_place seed                     = where.is_replicated() ? where.member(0) : where;
     ::std::pair<T, event_list> seed_res = frozen_ld.get(seed);
     logical_data<T> ld                  = to_ctx.logical_data(seed_res.first, seed);
-    to_node->ctx_prereqs.merge(::cuda::experimental::stf::mv(seed_res.second));
+    to_node->__merge_prereqs(::cuda::experimental::stf::mv(seed_res.second));
 
     if (where.is_replicated())
     {
@@ -895,7 +895,7 @@ private:
         ::std::pair<T, event_list> res = frozen_ld.get(member);
         ld.adopt_shared_instance(::cuda::experimental::stf::mv(res.first), member);
         done.push_back(::cuda::experimental::stf::mv(member));
-        to_node->ctx_prereqs.merge(::cuda::experimental::stf::mv(res.second));
+        to_node->__merge_prereqs(::cuda::experimental::stf::mv(res.second));
       }
     }
 

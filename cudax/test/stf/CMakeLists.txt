@@ -77,6 +77,7 @@ set(
   local_stf/stackable_read_only.cu
   local_stf/stackable_read_promotion.cu
   local_stf/stackable_threads.cu
+  local_stf/stackable_threads_promotion.cu
   local_stf/stackable_threads_task.cu
   local_stf/stackable_token.cu
   local_stf/stackable_while_token.cu
