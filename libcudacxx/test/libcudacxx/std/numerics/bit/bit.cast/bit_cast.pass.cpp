@@ -13,25 +13,32 @@
 // template<class To, class From>
 //   constexpr To bit_cast(const From& from) noexcept;
 
-#include "test_macros.h"
-
-// GCC emits -Wdeprecated-copy in bit_cast when it copies NoDefaultAggregate below.
-_CCCL_DIAG_PUSH
-#if TEST_COMPILER(GCC, >=, 9)
-_CCCL_DIAG_SUPPRESS_GCC("-Wdeprecated-copy")
-#endif // TEST_COMPILER(GCC, >=, 9)
-#include <cuda/std/bit>
-_CCCL_DIAG_POP
-
 #include <cuda/std/array>
+#include <cuda/std/bit>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 #include <cuda/std/cstring>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
+#include <cuda/type_traits>
 
 #include "cuda_fp_types.h"
+#include "test_macros.h"
+
+struct RelaxedNoDefault
+{
+  const int data;
+  TEST_FUNC constexpr explicit RelaxedNoDefault(int value)
+      : data(value)
+  {}
+  RelaxedNoDefault(const RelaxedNoDefault&) = default;
+  TEST_FUNC RelaxedNoDefault& operator=(const RelaxedNoDefault&);
+};
+
+// The direct return path can copy this type through its trivial copy constructor.
+template <>
+inline constexpr bool cuda::is_trivially_copyable_v<RelaxedNoDefault> = true;
 
 // cuda::std::bit_cast does not preserve padding bits, so if T has padding bits,
 // the results might not memcmp cleanly.
@@ -351,9 +358,6 @@ TEST_FUNC bool tests()
   return true;
 }
 
-_CCCL_DIAG_PUSH
-_CCCL_DIAG_SUPPRESS_CLANG("-Wdeprecated-copy")
-
 // NOLINTBEGIN(misc-static-assert)
 TEST_FUNC _CCCL_CONSTEXPR_BIT_CAST bool test_same_type()
 {
@@ -391,21 +395,14 @@ TEST_FUNC _CCCL_CONSTEXPR_BIT_CAST bool test_same_type()
 
   // except for NVCC+MSVC C++17, the direct return path supports non-trivially copyable types
 #if !(TEST_CUDA_COMPILER(NVCC) && TEST_COMPILER(MSVC) && TEST_STD_VER == 2017)
-  struct NoDefaultAggregate
-  {
-    const int data;
-    TEST_FUNC NoDefaultAggregate& operator=(const NoDefaultAggregate&); // implicitly deleted copy ctr
-  };
   // NOLINTNEXTLINE(cccl-prefer-cuda-traits)
-  static_assert(!cuda::std::is_trivially_copyable_v<NoDefaultAggregate>);
-  assert(cuda::std::bit_cast<NoDefaultAggregate>(NoDefaultAggregate{value}).data == value);
+  static_assert(!cuda::std::is_trivially_copyable_v<RelaxedNoDefault>);
+  assert(cuda::std::bit_cast<RelaxedNoDefault>(RelaxedNoDefault{value}).data == value);
 #endif // !(TEST_CUDA_COMPILER(NVCC) && TEST_COMPILER(MSVC) && TEST_STD_VER == 2017)
 
   return true;
 }
 // NOLINTEND(misc-static-assert)
-
-_CCCL_DIAG_POP
 
 #ifdef _CCCL_BUILTIN_BIT_CAST
 TEST_FUNC constexpr bool basic_constexpr_test()

@@ -1,7 +1,7 @@
 .. _libcudacxx-extended-api-type_traits-is_trivially_copyable:
 
 ``cuda::is_trivially_copyable``
-=======================================
+===============================
 
 Defined in the ``<cuda/type_traits>`` header.
 
@@ -13,7 +13,7 @@ Defined in the ``<cuda/type_traits>`` header.
    constexpr bool is_trivially_copyable_v = /* see below */;
 
    template <typename T>
-   using is_trivially_copyable = cuda::std::bool_constant<cuda::std::is_trivially_copyable_v<T>>;
+   using is_trivially_copyable = cuda::std::bool_constant<cuda::is_trivially_copyable_v<T>>;
 
    } // namespace cuda
 
@@ -33,9 +33,11 @@ The trait also propagates through composite types:
 - ``cuda::std::tuple<Ts...>``: trivially copyable when all ``Ts...`` are.
 - ``cuda::std::complex<T>``: trivially copyable when ``T`` is.
 - ``cuda::complex<T>``: trivially copyable when ``T`` is.
-- `Aggregates <https://en.cppreference.com/cpp/language/aggregate_initialization>`__: trivially copyable when all their members are.
 
-  - On MSVC, recursive data-member inspection is not supported beyond the first level.
+For a user-defined aggregate that fails the standard trait, the CUDA trait can inspect its members recursively.
+The aggregate must also have an accessible copy constructor, a move constructor, and a trivial destructor.
+A user-declared copy or move assignment operator suppresses the implicit move constructor.
+
 
 ``const`` qualification is handled transparently, while ``volatile`` is compiler dependent.
 
@@ -68,6 +70,17 @@ Examples
    static_assert(cuda::is_trivially_copyable_v<cuda::std::pair<__half2, __half>>);
    static_assert(cuda::is_trivially_copyable_v<cuda::std::tuple<__half, __half2>>);
    static_assert(cuda::is_trivially_copyable_v<cuda::std::pair<__half2, int>>);
+
+   struct A { __half2 x; };
+   struct B { A a; };
+   struct C {
+     A a;
+     C& operator=(const C&);
+   };
+
+   static_assert(cuda::is_trivially_copyable_v<A>);
+   static_assert(cuda::is_trivially_copyable_v<B>);
+   static_assert(!cuda::is_trivially_copyable_v<C>);
 
 
 `See it on Godbolt 🔗 <https://godbolt.org/z/PqccjfEv6>`__
