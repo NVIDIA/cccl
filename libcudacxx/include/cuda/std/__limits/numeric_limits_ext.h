@@ -266,9 +266,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x30u));
   }
 
-  static constexpr int min_exponent   = -6;
-  static constexpr int min_exponent10 = -2;
-  static constexpr int max_exponent   = 8;
+  static constexpr int min_exponent   = -5;
+  static constexpr int min_exponent10 = -1;
+  static constexpr int max_exponent   = 9;
   static constexpr int max_exponent10 = 2;
 
   static constexpr bool has_infinity                                       = false;
@@ -343,9 +343,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x38u));
   }
 
-  static constexpr int min_exponent   = -15;
-  static constexpr int min_exponent10 = -5;
-  static constexpr int max_exponent   = 15;
+  static constexpr int min_exponent   = -13;
+  static constexpr int min_exponent10 = -4;
+  static constexpr int max_exponent   = 16;
   static constexpr int max_exponent10 = 4;
 
   static constexpr bool has_infinity                                       = true;
@@ -497,9 +497,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x7fu));
   }
 
-  static constexpr int min_exponent   = -127;
-  static constexpr int min_exponent10 = -39;
-  static constexpr int max_exponent   = 127;
+  static constexpr int min_exponent   = -126;
+  static constexpr int min_exponent10 = -38;
+  static constexpr int max_exponent   = 128;
   static constexpr int max_exponent10 = 38;
 
   static constexpr bool has_infinity                                       = false;
@@ -574,9 +574,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x04u));
   }
 
-  static constexpr int min_exponent   = 0;
+  static constexpr int min_exponent   = 1;
   static constexpr int min_exponent10 = 0;
-  static constexpr int max_exponent   = 2;
+  static constexpr int max_exponent   = 3;
   static constexpr int max_exponent10 = 0;
 
   static constexpr bool has_infinity                                       = false;
@@ -651,9 +651,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x08u));
   }
 
-  static constexpr int min_exponent   = -2;
-  static constexpr int min_exponent10 = -1;
-  static constexpr int max_exponent   = 4;
+  static constexpr int min_exponent   = -1;
+  static constexpr int min_exponent10 = 0;
+  static constexpr int max_exponent   = 5;
   static constexpr int max_exponent10 = 1;
 
   static constexpr bool has_infinity                                       = false;
@@ -728,9 +728,9 @@ public:
     return ::cuda::std::__fp_from_storage<_Tp>(uint8_t(0x1u));
   }
 
-  static constexpr int min_exponent   = 0;
+  static constexpr int min_exponent   = 1;
   static constexpr int min_exponent10 = 0;
-  static constexpr int max_exponent   = 2;
+  static constexpr int max_exponent   = 3;
   static constexpr int max_exponent10 = 0;
 
   static constexpr bool has_infinity                                       = false;
