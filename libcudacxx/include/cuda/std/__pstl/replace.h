@@ -27,11 +27,14 @@
 #  include <cuda/__nvtx/nvtx.h>
 #  include <cuda/std/__algorithm/replace.h>
 #  include <cuda/std/__concepts/concept_macros.h>
+#  include <cuda/std/__functional/invoke.h>
 #  include <cuda/std/__iterator/iterator_traits.h>
 #  include <cuda/std/__iterator/readable_traits.h>
 #  include <cuda/std/__pstl/dispatch.h>
 #  include <cuda/std/__type_traits/always_false.h>
+#  include <cuda/std/__type_traits/common_type.h>
 #  include <cuda/std/__type_traits/is_comparable.h>
+#  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/__type_traits/is_execution_policy.h>
 #  include <cuda/std/__type_traits/is_nothrow_copy_constructible.h>
 #  include <cuda/std/__utility/move.h>
@@ -58,6 +61,38 @@ struct __replace_return_value
     noexcept(is_nothrow_copy_constructible_v<_Tp>)
   {
     return __new_value_;
+  }
+};
+
+// The output value type if T and the input value convert to it, else the common type (e.g. value_type void)
+template <class _OutputIterator,
+          class _InputValue,
+          class _Tp,
+          class _OutputValue = typename iterator_traits<_OutputIterator>::value_type,
+          bool = is_convertible_v<const _Tp&, _OutputValue> && is_convertible_v<const _InputValue&, _OutputValue>>
+struct __replace_copy_value
+{
+  using type = _OutputValue;
+};
+
+template <class _OutputIterator, class _InputValue, class _Tp, class _OutputValue>
+struct __replace_copy_value<_OutputIterator, _InputValue, _Tp, _OutputValue, false>
+{
+  using type = common_type_t<_Tp, _InputValue>;
+};
+
+template <class _OutputValue, class _Pred, class _Tp>
+struct __replace_copy_select
+{
+  _Pred __pred_;
+  _Tp __new_value_;
+
+  template <class _Up>
+  [[nodiscard]] _CCCL_DEVICE_API constexpr _OutputValue operator()(const _Up& __val) const
+  {
+    return ::cuda::std::invoke(__pred_, __val)
+           ? static_cast<_OutputValue>(__new_value_)
+           : static_cast<_OutputValue>(__val);
   }
 };
 

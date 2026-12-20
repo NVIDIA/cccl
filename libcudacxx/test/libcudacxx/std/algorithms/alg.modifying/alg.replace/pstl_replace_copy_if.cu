@@ -70,6 +70,18 @@ void test_replace_copy_if(const Policy& policy, c2h::device_vector<T>& output)
     CHECK(cuda::std::none_of(policy, output.begin(), output.end(), is_power_of_2<T>{}));
   }
 
+  { // elements that are not replaced are copied
+    cuda::std::fill(policy, output.begin(), output.end(), static_cast<T>(0));
+    cuda::std::replace_copy_if(
+      policy,
+      cuda::counting_iterator{static_cast<T>(0)},
+      cuda::counting_iterator{static_cast<T>(size)},
+      output.begin(),
+      is_power_of_2<T>{},
+      static_cast<T>(1337));
+    CHECK(cuda::std::equal(policy, output.begin() + 5, output.begin() + 8, cuda::counting_iterator{static_cast<T>(5)}));
+  }
+
   { // random access input
     c2h::device_vector<T> input(size, thrust::no_init);
     thrust::sequence(input.begin(), input.end(), static_cast<T>(0));
