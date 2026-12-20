@@ -678,7 +678,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
   if constexpr (!StableReductionOrder)
   {
     if (const auto error = CubDebug(launcher_factory.MemsetAsync(
-          _CUB::detail::reduce::get_device_ptr(&d_out), 0, kernel_source.InitSize(), stream)))
+          _CUB::detail::reduce::get_device_ptr(&d_out), 0, kernel_source.AccumSize(), stream)))
     {
       return error;
     }

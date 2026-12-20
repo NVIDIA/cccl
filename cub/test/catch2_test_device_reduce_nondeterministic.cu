@@ -305,6 +305,29 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
 }
 
+CUB_TEST("Nondeterministic Device reduce works with an init type narrower than the output type",
+         "[reduce][nondeterministic]",
+         CUB_SMALL,
+         float_type_list)
+{
+  using type = typename c2h::get<0, TestType>;
+
+  const int num_items = GENERATE_COPY(values({1, 2000, 1 << 20}));
+
+  c2h::device_vector<type> d_input(num_items, type{1});
+
+  // the previous content of the output must not leak into the result
+  c2h::device_vector<type> d_output(1, type{2});
+
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  REQUIRE(cudaSuccess
+          == cub::DeviceReduce::Reduce(
+            d_input.begin(), d_output.begin(), num_items, cuda::std::plus<>{}, std::int8_t{0}, env));
+
+  const c2h::host_vector<type> h_output = d_output;
+  REQUIRE(h_output[0] == static_cast<type>(num_items));
+}
+
 using test_types =
   c2h::type_list<int32_t,
                  unsigned int,
