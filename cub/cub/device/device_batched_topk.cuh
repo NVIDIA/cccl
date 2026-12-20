@@ -366,15 +366,16 @@ _CCCL_HOST_API cudaError_t dispatch_batched_topk(
 //!   the segment size through a 64-bit intermediate, so a wider integer type (e.g. ``__int128``) is rejected to avoid a
 //!   silent wrap. ``k`` itself has no algorithm-imposed maximum (see *Which form each parameter accepts* above).
 //! - **Uniform number of segments.** ``num_segments`` must be a single value (``constant``, ``immediate``, or a plain
-//!   integral) resolved on the host, and must not exceed ``2^31 - 1`` (it sizes the launch grid). A negative count is
-//!   treated as no work (an empty batch). A ``deferred`` (device-resident) count is not supported at this time.
+//!   integral) resolved on the host. A ``deferred`` (device-resident) count is not supported at this time. The count
+//!   must not exceed ``2^31 - 1`` (it sizes the launch grid). This limit is checked at run time: a larger count
+//!   returns ``cudaErrorInvalidValue``. A negative count is treated as no work (an empty batch).
 //! - **Stable-sorted output is unsupported.** ``cuda::execution::output_ordering::stable_sorted`` is not
 //!   implemented yet, while
 //!   ``cuda::execution::output_ordering::unsorted`` and ``cuda::execution::output_ordering::sorted`` are supported.
 //! - **Sorted output requires small k.** When requiring ``cuda::execution::output_ordering::sorted``, every segment's
 //!   output must be processable by a single thread block. The *statically-known maximum* output size (the minimum of
-//!   the upper bounds of the ``segment_sizes`` and ``k``annotations) must be small enough that such a block fits within
-//!   the shared-memory limit. Larger key/value types may need a tighter ``k`` or segment-size bound.
+//!   the upper bounds of the ``segment_sizes`` and ``k`` annotations) must be small enough that such a block fits
+//!   within the shared-memory limit. Larger key/value types may need a tighter ``k`` or segment-size bound.
 //! - **Determinism and tie-break requirements depend on the architecture.** The supported
 //!   ``determinism`` / ``tie_break`` requirements depend on the architecture -- see the *Current support* note below.
 //!   ``determinism`` and ``tie_break`` must always be specified together, or both omitted to take the default.
