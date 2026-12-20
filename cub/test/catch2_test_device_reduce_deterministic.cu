@@ -456,10 +456,8 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
   }
 }
 
-CUB_TEST("Deterministic Device reduce sum handles zeros and infinities",
-         "[reduce][deterministic]",
-         CUB_SMALL,
-         float_type_list)
+CUB_TEST(
+  "Deterministic Device reduce sum handles zeros and infinities", "[reduce][deterministic]", CUB_SMALL, float_type_list)
 {
   using type = typename c2h::get<0, TestType>;
 
