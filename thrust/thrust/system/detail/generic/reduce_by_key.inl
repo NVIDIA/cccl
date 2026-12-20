@@ -119,7 +119,7 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> reduce
   FlagType N = scanned_tail_flags[n - 1] + 1;
 
   // scatter the keys and accumulated values
-  thrust::scatter_if(exec, keys_first, keys_last, scanned_tail_flags.begin(), head_flags.begin(), keys_output);
+  thrust::scatter_if(exec, keys_first, keys_last, scanned_tail_flags.begin(), tail_flags.begin(), keys_output);
   thrust::scatter_if(
     exec, scanned_values.begin(), scanned_values.end(), scanned_tail_flags.begin(), tail_flags.begin(), values_output);
 
