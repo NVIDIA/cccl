@@ -1,187 +1,186 @@
-#include <thrust/reduce.h>
+#include <thrust/functional.h>
+#include <thrust/transform_reduce.h>
 
 #include "test_executor.h"
 #include <unittest/unittest.h>
 
 template <typename ExecutionPolicy>
-void TestReduce(ExecutionPolicy exec)
+void TestTransformReduce(ExecutionPolicy exec)
 {
   using Vector = thrust::device_vector<int>;
   using T      = typename Vector::value_type;
 
   Vector v{1, -2, 3};
 
-  // no initializer
-  CHECK(thrust::reduce(exec, v.begin(), v.end()) == 2);
+  CHECK(thrust::transform_reduce(exec, v.begin(), v.end(), thrust::negate<T>{}, T{0}, thrust::plus<T>{}) == -2);
 
-  // with initializer
-  CHECK(thrust::reduce(exec, v.begin(), v.end(), (T) 10) == 12);
+  CHECK(thrust::transform_reduce(exec, v.begin(), v.end(), thrust::negate<T>{}, T{10}, thrust::plus<T>{}) == 8);
 }
 
-void TestReducePar()
+void TestTransformReducePar()
 {
-  TestReduce(thrust::hpx::par);
+  TestTransformReduce(thrust::hpx::par);
 }
-TEST_CASE("TestReducePar", "[transform_reduce]")
+TEST_CASE("TestTransformReducePar", "[transform_reduce]")
 {
-  TestReducePar();
+  TestTransformReducePar();
 }
 
-void TestReduceParOnSequencedExecutor()
+void TestTransformReduceParOnSequencedExecutor()
 {
   hpx::execution::sequenced_executor exec{};
 
-  TestReduce(thrust::hpx::par.on(exec));
+  TestTransformReduce(thrust::hpx::par.on(exec));
 }
-TEST_CASE("TestReduceParOnSequencedExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParOnSequencedExecutor", "[transform_reduce]")
 {
-  TestReduceParOnSequencedExecutor();
+  TestTransformReduceParOnSequencedExecutor();
 }
 
-void TestReduceParOnTestSyncExecutor()
+void TestTransformReduceParOnTestSyncExecutor()
 {
   test_sync_executor exec{};
 
-  TestReduce(thrust::hpx::par.on(exec));
+  TestTransformReduce(thrust::hpx::par.on(exec));
 }
-TEST_CASE("TestReduceParOnTestSyncExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParOnTestSyncExecutor", "[transform_reduce]")
 {
-  TestReduceParOnTestSyncExecutor();
+  TestTransformReduceParOnTestSyncExecutor();
 }
 
-void TestReduceParWithAutoChunkSize()
+void TestTransformReduceParWithAutoChunkSize()
 {
   hpx::execution::experimental::auto_chunk_size acs{};
 
-  TestReduce(thrust::hpx::par.with(acs));
+  TestTransformReduce(thrust::hpx::par.with(acs));
 }
-TEST_CASE("TestReduceParWithAutoChunkSize", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParWithAutoChunkSize", "[transform_reduce]")
 {
-  TestReduceParWithAutoChunkSize();
+  TestTransformReduceParWithAutoChunkSize();
 }
 
-void TestReduceParUnseq()
+void TestTransformReduceParUnseq()
 {
-  TestReduce(thrust::hpx::par_unseq);
+  TestTransformReduce(thrust::hpx::par_unseq);
 }
-TEST_CASE("TestReduceParUnseq", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParUnseq", "[transform_reduce]")
 {
-  TestReduceParUnseq();
+  TestTransformReduceParUnseq();
 }
 
-void TestReduceParUnseqOnSequencedExecutor()
+void TestTransformReduceParUnseqOnSequencedExecutor()
 {
   hpx::execution::sequenced_executor exec{};
 
-  TestReduce(thrust::hpx::par_unseq.on(exec));
+  TestTransformReduce(thrust::hpx::par_unseq.on(exec));
 }
-TEST_CASE("TestReduceParUnseqOnSequencedExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParUnseqOnSequencedExecutor", "[transform_reduce]")
 {
-  TestReduceParUnseqOnSequencedExecutor();
+  TestTransformReduceParUnseqOnSequencedExecutor();
 }
 
-void TestReduceParUnseqOnTestSyncExecutor()
+void TestTransformReduceParUnseqOnTestSyncExecutor()
 {
   test_sync_executor exec{};
 
-  TestReduce(thrust::hpx::par_unseq.on(exec));
+  TestTransformReduce(thrust::hpx::par_unseq.on(exec));
 }
-TEST_CASE("TestReduceParUnseqOnTestSyncExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParUnseqOnTestSyncExecutor", "[transform_reduce]")
 {
-  TestReduceParUnseqOnTestSyncExecutor();
+  TestTransformReduceParUnseqOnTestSyncExecutor();
 }
 
-void TestReduceParUnseqWithAutoChunkSize()
+void TestTransformReduceParUnseqWithAutoChunkSize()
 {
   hpx::execution::experimental::auto_chunk_size acs{};
 
-  TestReduce(thrust::hpx::par_unseq.with(acs));
+  TestTransformReduce(thrust::hpx::par_unseq.with(acs));
 }
-TEST_CASE("TestReduceParUnseqWithAutoChunkSize", "[transform_reduce]")
+TEST_CASE("TestTransformReduceParUnseqWithAutoChunkSize", "[transform_reduce]")
 {
-  TestReduceParUnseqWithAutoChunkSize();
+  TestTransformReduceParUnseqWithAutoChunkSize();
 }
 
-void TestReduceSeq()
+void TestTransformReduceSeq()
 {
-  TestReduce(thrust::hpx::seq);
+  TestTransformReduce(thrust::hpx::seq);
 }
-TEST_CASE("TestReduceSeq", "[transform_reduce]")
+TEST_CASE("TestTransformReduceSeq", "[transform_reduce]")
 {
-  TestReduceSeq();
+  TestTransformReduceSeq();
 }
 
-void TestReduceSeqOnSequencedExecutor()
+void TestTransformReduceSeqOnSequencedExecutor()
 {
   hpx::execution::sequenced_executor exec{};
 
-  TestReduce(thrust::hpx::seq.on(exec));
+  TestTransformReduce(thrust::hpx::seq.on(exec));
 }
-TEST_CASE("TestReduceSeqOnSequencedExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceSeqOnSequencedExecutor", "[transform_reduce]")
 {
-  TestReduceSeqOnSequencedExecutor();
+  TestTransformReduceSeqOnSequencedExecutor();
 }
 
-void TestReduceSeqOnTestSyncExecutor()
+void TestTransformReduceSeqOnTestSyncExecutor()
 {
   test_sync_executor exec{};
 
-  TestReduce(thrust::hpx::seq.on(exec));
+  TestTransformReduce(thrust::hpx::seq.on(exec));
 }
-TEST_CASE("TestReduceSeqOnTestSyncExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceSeqOnTestSyncExecutor", "[transform_reduce]")
 {
-  TestReduceSeqOnTestSyncExecutor();
+  TestTransformReduceSeqOnTestSyncExecutor();
 }
 
-void TestReduceSeqWithAutoChunkSize()
+void TestTransformReduceSeqWithAutoChunkSize()
 {
   hpx::execution::experimental::auto_chunk_size acs{};
 
-  TestReduce(thrust::hpx::seq.with(acs));
+  TestTransformReduce(thrust::hpx::seq.with(acs));
 }
-TEST_CASE("TestReduceSeqWithAutoChunkSize", "[transform_reduce]")
+TEST_CASE("TestTransformReduceSeqWithAutoChunkSize", "[transform_reduce]")
 {
-  TestReduceSeqWithAutoChunkSize();
+  TestTransformReduceSeqWithAutoChunkSize();
 }
 
-void TestReduceUnseq()
+void TestTransformReduceUnseq()
 {
-  TestReduce(thrust::hpx::unseq);
+  TestTransformReduce(thrust::hpx::unseq);
 }
-TEST_CASE("TestReduceUnseq", "[transform_reduce]")
+TEST_CASE("TestTransformReduceUnseq", "[transform_reduce]")
 {
-  TestReduceUnseq();
+  TestTransformReduceUnseq();
 }
 
-void TestReduceUnseqOnSequencedExecutor()
+void TestTransformReduceUnseqOnSequencedExecutor()
 {
   hpx::execution::sequenced_executor exec{};
 
-  TestReduce(thrust::hpx::unseq.on(exec));
+  TestTransformReduce(thrust::hpx::unseq.on(exec));
 }
-TEST_CASE("TestReduceUnseqOnSequencedExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceUnseqOnSequencedExecutor", "[transform_reduce]")
 {
-  TestReduceUnseqOnSequencedExecutor();
+  TestTransformReduceUnseqOnSequencedExecutor();
 }
 
-void TestReduceUnseqOnTestSyncExecutor()
+void TestTransformReduceUnseqOnTestSyncExecutor()
 {
   test_sync_executor exec{};
 
-  TestReduce(thrust::hpx::unseq.on(exec));
+  TestTransformReduce(thrust::hpx::unseq.on(exec));
 }
-TEST_CASE("TestReduceUnseqOnTestSyncExecutor", "[transform_reduce]")
+TEST_CASE("TestTransformReduceUnseqOnTestSyncExecutor", "[transform_reduce]")
 {
-  TestReduceUnseqOnTestSyncExecutor();
+  TestTransformReduceUnseqOnTestSyncExecutor();
 }
 
-void TestReduceUnseqWithAutoChunkSize()
+void TestTransformReduceUnseqWithAutoChunkSize()
 {
   hpx::execution::experimental::auto_chunk_size acs{};
 
-  TestReduce(thrust::hpx::unseq.with(acs));
+  TestTransformReduce(thrust::hpx::unseq.with(acs));
 }
-TEST_CASE("TestReduceUnseqWithAutoChunkSize", "[transform_reduce]")
+TEST_CASE("TestTransformReduceUnseqWithAutoChunkSize", "[transform_reduce]")
 {
-  TestReduceUnseqWithAutoChunkSize();
+  TestTransformReduceUnseqWithAutoChunkSize();
 }
