@@ -15,12 +15,15 @@ _REFERENCE_CODES = (gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF)
 # GDB writes non-type template arguments as C literals, so extents<int, 3ul, 4ul>
 # breaks anything that parses the name.
 _INTEGER_SUFFIX_PATTERN = re.compile(r"\b(\d+)[uUlL]+\b")
+# GDB can spell a reference template argument as either int& or int &.
+_TEMPLATE_REFERENCE_SPACE_PATTERN = re.compile(r"\s+(?=&&?[,>])")
 
 
 def public_type_name(value_type: gdb.Type) -> str:
-    """Return a type name without CUDA ABI inline namespaces or integer suffixes."""
+    """Return a normalized public C++ type name."""
     name = _ABI_NAMESPACE_PATTERN.sub("", str(value_type))
-    return _INTEGER_SUFFIX_PATTERN.sub(r"\1", name)
+    name = _INTEGER_SUFFIX_PATTERN.sub(r"\1", name)
+    return _TEMPLATE_REFERENCE_SPACE_PATTERN.sub("", name)
 
 
 def template_name(value_type: gdb.Type | str) -> str:
