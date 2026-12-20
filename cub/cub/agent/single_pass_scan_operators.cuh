@@ -1003,7 +1003,8 @@ struct ScanTileState<T, false>
 template <typename ValueT,
           typename KeyT,
           // TODO(bgruber): remove the check for is_primitive<ValueT> in CCCL 4.0
-          bool SingleWord = (detail::is_primitive<ValueT>::value || ::cuda::is_trivially_copyable_v<ValueT>)
+          bool SingleWord = (detail::is_primitive<ValueT>::value
+                             || (::cuda::is_trivially_copyable_v<ValueT> && ::cuda::is_power_of_two(sizeof(ValueT))))
                          && (sizeof(ValueT) + sizeof(KeyT) < detail::largest_atomic_message_size)>
 struct ReduceByKeyScanTileState;
 
