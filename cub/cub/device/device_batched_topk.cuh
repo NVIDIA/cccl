@@ -343,8 +343,8 @@ _CCCL_HOST_API cudaError_t dispatch_batched_topk(
 //! Current constraints (initial API surface)
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! This is an initial, intentionally restricted API surface. The following constraints are enforced at compile time
-//! (a compile error is emitted if violated):
+//! This is an initial, intentionally restricted API surface. Unless stated otherwise, the following constraints are
+//! enforced at compile time (a compile error is emitted if violated):
 //!
 //! - **Host-only.** Unlike most CUB algorithms, ``DeviceBatchedTopK`` does not support CUDA dynamic parallelism: its
 //!   methods must be invoked from host code, not from device code.
