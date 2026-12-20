@@ -89,15 +89,8 @@ struct composite;
 template <typename Eval, typename SubExpr>
 struct composite<Eval, SubExpr>
 {
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_HIDE_FROM_ABI constexpr composite() = default;
-
-  // TODO(bgruber): drop ctor and use aggregate initialization in C++17
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API composite(const Eval& eval, const SubExpr& subexpr)
-      : m_eval(eval)
-      , m_subexpr(subexpr)
-  {}
+  Eval m_eval;
+  SubExpr m_subexpr;
 
   _CCCL_EXEC_CHECK_DISABLE
   template <typename... Ts>
@@ -106,25 +99,14 @@ struct composite<Eval, SubExpr>
   {
     return m_eval.eval(m_subexpr.eval(THRUST_FWD(args)...));
   }
-
-private:
-  Eval m_eval;
-  SubExpr m_subexpr;
 };
 
 template <typename Eval, typename SubExpr1, typename SubExpr2>
 struct composite<Eval, SubExpr1, SubExpr2>
 {
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_HIDE_FROM_ABI constexpr composite() = default;
-
-  // TODO(bgruber): drop ctor and use aggregate initialization in C++17
-  _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API composite(const Eval& eval, const SubExpr1& subexpr1, const SubExpr2& subexpr2)
-      : m_eval(eval)
-      , m_subexpr1(subexpr1)
-      , m_subexpr2(subexpr2)
-  {}
+  Eval m_eval;
+  SubExpr1 m_subexpr1;
+  SubExpr2 m_subexpr2;
 
   _CCCL_EXEC_CHECK_DISABLE
   template <typename... Ts>
@@ -135,11 +117,6 @@ struct composite<Eval, SubExpr1, SubExpr2>
     // NOLINTNEXTLINE(bugprone-use-after-move)
     return m_eval.eval(m_subexpr1.eval(THRUST_FWD(args)...), m_subexpr2.eval(THRUST_FWD(args)...));
   }
-
-private:
-  Eval m_eval;
-  SubExpr1 m_subexpr1;
-  SubExpr2 m_subexpr2;
 };
 
 template <typename Eval>
