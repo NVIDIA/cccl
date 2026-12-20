@@ -37,6 +37,7 @@
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_convertible.h>
+#include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivially_constructible.h>
@@ -178,6 +179,16 @@ _CCCL_HOST_API vector_base<T, Alloc>& vector_base<T, Alloc>::operator=(const vec
 template <typename T, typename Alloc>
 _CCCL_HOST_API vector_base<T, Alloc>& vector_base<T, Alloc>::operator=(vector_base&& v) noexcept
 {
+  if constexpr (!::cuda::std::allocator_traits<Alloc>::propagate_on_container_move_assignment::value
+                && ::cuda::std::is_copy_constructible_v<T>)
+  {
+    if (m_storage.get_allocator() != v.m_storage.get_allocator())
+    {
+      assign(v.begin(), v.end());
+      return *this;
+    }
+  }
+
   m_storage.destroy(begin(), end());
   m_storage = ::cuda::std::move(v.m_storage);
   m_size    = ::cuda::std::move(v.m_size);

@@ -17,7 +17,7 @@
 
 #include <unittest/unittest.h>
 
-template <typename BaseAlloc, bool PropagateOnSwap>
+template <typename BaseAlloc, bool PropagateOnSwap, bool PropagateOnMove = true>
 class stateful_allocator : public BaseAlloc
 {
   using base_traits = cuda::std::allocator_traits<BaseAlloc>;
@@ -106,18 +106,18 @@ public:
 
   using is_always_equal                        = ::cuda::std::false_type;
   using propagate_on_container_copy_assignment = ::cuda::std::true_type;
-  using propagate_on_container_move_assignment = ::cuda::std::true_type;
+  using propagate_on_container_move_assignment = cuda::std::bool_constant<PropagateOnMove>;
   using propagate_on_container_swap            = cuda::std::bool_constant<PropagateOnSwap>;
 
 private:
   int state;
 };
 
-template <typename BaseAlloc, bool PropagateOnSwap>
-int stateful_allocator<BaseAlloc, PropagateOnSwap>::last_allocated = 0;
+template <typename BaseAlloc, bool PropagateOnSwap, bool PropagateOnMove>
+int stateful_allocator<BaseAlloc, PropagateOnSwap, PropagateOnMove>::last_allocated = 0;
 
-template <typename BaseAlloc, bool PropagateOnSwap>
-int stateful_allocator<BaseAlloc, PropagateOnSwap>::last_deallocated = 0;
+template <typename BaseAlloc, bool PropagateOnSwap, bool PropagateOnMove>
+int stateful_allocator<BaseAlloc, PropagateOnSwap, PropagateOnMove>::last_deallocated = 0;
 
 using host_alloc   = stateful_allocator<std::allocator<int>, true>;
 using device_alloc = stateful_allocator<thrust::device_allocator<int>, true>;
@@ -130,6 +130,9 @@ using device_alloc_nsp = stateful_allocator<thrust::device_allocator<int>, false
 
 using host_vector_nsp   = thrust::host_vector<int, host_alloc_nsp>;
 using device_vector_nsp = thrust::device_vector<int, device_alloc_nsp>;
+
+using host_vector_npm   = thrust::host_vector<int, stateful_allocator<std::allocator<int>, true, false>>;
+using device_vector_npm = thrust::device_vector<int, stateful_allocator<thrust::device_allocator<int>, true, false>>;
 
 template <typename Vector>
 void test_vector_allocator_constructors()
@@ -243,6 +246,36 @@ TEST_CASE("TestVectorAllocatorPropagateOnMoveAssignmentHost", "[vector_allocator
 TEST_CASE("TestVectorAllocatorPropagateOnMoveAssignmentDevice", "[vector_allocators]")
 {
   test_vector_allocator_propagate_on_move_assignment<device_vector>();
+}
+
+template <typename Vector>
+void test_vector_allocator_no_propagate_on_move_assignment()
+{
+  using Alloc = typename Vector::allocator_type;
+  const Alloc alloc1(1);
+  const Alloc alloc2(2);
+
+  {
+    Vector v1(10, 17, alloc1);
+    Vector v2(15, alloc2);
+
+    v2 = std::move(v1);
+    REQUIRE(v2 == std::vector<int>(10, 17));
+    REQUIRE(v2.get_allocator() == alloc2);
+  }
+
+  // v1 keeps its storage and releases it through alloc1
+  REQUIRE(Alloc::last_deallocated == 1);
+}
+
+TEST_CASE("TestVectorAllocatorNoPropagateOnMoveAssignmentHost", "[vector_allocators]")
+{
+  test_vector_allocator_no_propagate_on_move_assignment<host_vector_npm>();
+}
+
+TEST_CASE("TestVectorAllocatorNoPropagateOnMoveAssignmentDevice", "[vector_allocators]")
+{
+  test_vector_allocator_no_propagate_on_move_assignment<device_vector_npm>();
 }
 
 template <typename Vector>
