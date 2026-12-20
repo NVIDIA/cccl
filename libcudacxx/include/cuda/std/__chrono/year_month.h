@@ -62,17 +62,8 @@ public:
   }
 
   // arithmetics
-  _CCCL_API constexpr year_month& operator+=(const months& __months) noexcept
-  {
-    __month_ += __months;
-    return *this;
-  }
-
-  _CCCL_API constexpr year_month& operator-=(const months& __months) noexcept
-  {
-    __month_ -= __months;
-    return *this;
-  }
+  _CCCL_API constexpr year_month& operator+=(const months& __months) noexcept;
+  _CCCL_API constexpr year_month& operator-=(const months& __months) noexcept;
 
   _CCCL_API constexpr year_month& operator+=(const years& __years) noexcept
   {
@@ -178,6 +169,18 @@ public:
 [[nodiscard]] _CCCL_API constexpr year_month operator-(const year_month& __lhs, const years& __rhs) noexcept
 {
   return __lhs + -__rhs;
+}
+
+_CCCL_API constexpr year_month& year_month::operator+=(const months& __months) noexcept
+{
+  *this = *this + __months;
+  return *this;
+}
+
+_CCCL_API constexpr year_month& year_month::operator-=(const months& __months) noexcept
+{
+  *this = *this - __months;
+  return *this;
 }
 } // namespace chrono
 
