@@ -8,6 +8,7 @@ struct stream_registry_factory_t;
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_batched_topk.cuh>
+#include <cub/device/dispatch/dispatch_batched_topk.cuh>
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 
 #include <thrust/device_vector.h>
@@ -25,6 +26,7 @@ struct stream_registry_factory_t;
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
 #include <sstream> // IWYU pragma: keep
@@ -114,6 +116,38 @@ CUB_TEST("cub::DeviceBatchedTopK::MaxKeys tuning can be modified", "[batched_top
 }
 
 #endif // TEST_LAUNCH != 1
+
+#if TEST_LAUNCH == 0
+// The tuned cluster policies are keyed on the static upper bound of `k`. An unbounded unsigned 64-bit `k` has a bound
+// that is not representable in `int64_t`. It must not turn into a negative bound, which selects the policy tuned for
+// the smallest `k`.
+CUB_TEST("cub::DeviceBatchedTopK does not take an unbounded unsigned 64-bit k for a small k",
+         "[batched_topk][device]",
+         CUB_SMALL)
+{
+  using namespace cub::detail::batched_topk;
+  using i64 = cuda::std::int64_t;
+  using u64 = cuda::std::uint64_t;
+
+  constexpr i64 i64_max = (cuda::std::numeric_limits<i64>::max)();
+  STATIC_REQUIRE(static_upper_bound_v<u64> == i64_max);
+  STATIC_REQUIRE(static_upper_bound_v<unsigned long long> == i64_max);
+  STATIC_REQUIRE(static_upper_bound_v<cuda::args::immediate<u64>> == i64_max);
+  STATIC_REQUIRE(static_upper_bound_v<cuda::args::deferred_sequence<const u64*>> == i64_max);
+
+  // Every other bound is kept
+  STATIC_REQUIRE(static_upper_bound_v<i64> == i64_max);
+  STATIC_REQUIRE(
+    static_upper_bound_v<cuda::std::uint32_t> == i64{(cuda::std::numeric_limits<cuda::std::uint32_t>::max)()});
+  STATIC_REQUIRE(static_upper_bound_v<cuda::args::constant<512>> == 512);
+  STATIC_REQUIRE(static_upper_bound_v<cuda::args::immediate<u64, cuda::args::static_bounds<u64{0}, u64{512}>>> == 512);
+
+  // A `k` that may reach the segment size keeps the default cluster policy, a small `k` gets a tuned one
+  constexpr i64 max_segment_size = 16 * 1024;
+  STATIC_REQUIRE(make_sm100_keys_cluster_policy(max_segment_size, static_upper_bound_v<u64>) == make_cluster_policy());
+  STATIC_REQUIRE(make_sm100_keys_cluster_policy(max_segment_size, 512) != make_cluster_policy());
+}
+#endif // TEST_LAUNCH == 0
 
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
 CUB_TEST("Test batched topk_policy properties", "[batched_topk][device]", CUB_SMALL)
