@@ -1010,7 +1010,6 @@ public:
       // will be used directly when calling cudaGraphAddKernelNode
       void* kernel2Args[] = {&arg_instances, &d_redux_buffer, const_cast<void*>(static_cast<const void*>(&blocks))};
 
-      size_t finalize_block_size = blocks;
       cudaKernelNodeParams kernel2_params;
       kernel2_params.func           = (void*) reserved::loop_redux_finalize<deps_tup_t, ops_and_inits>;
       kernel2_params.gridDim        = dim3(1);
