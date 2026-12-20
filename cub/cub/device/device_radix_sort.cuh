@@ -352,8 +352,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -638,8 +637,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-bits
-  //!     :end-before: example-end pairs-bits
+  //!     :start-after: example-begin pairs-bits-basic
+  //!     :end-before: example-end pairs-bits-basic
   //!
   //! @endrst
   //!
@@ -895,8 +894,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs
-  //!     :end-before: example-end pairs
+  //!     :start-after: example-begin pairs-basic
+  //!     :end-before: example-end pairs-basic
   //!
   //! @endrst
   //!
@@ -1125,8 +1124,7 @@ public:
   //! @endrst
   //!
   //! @code
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers for
   //! // sorting data
@@ -1816,8 +1814,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -2102,8 +2099,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending-bits
-  //!     :end-before: example-end pairs-descending-bits
+  //!     :start-after: example-begin pairs-descending-bits-basic
+  //!     :end-before: example-end pairs-descending-bits-basic
   //!
   //! @endrst
   //!
@@ -2250,8 +2247,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending
-  //!     :end-before: example-end pairs-descending
+  //!     :start-after: example-begin pairs-descending-basic
+  //!     :end-before: example-end pairs-descending-basic
   //!
   //! @endrst
   //!
@@ -2383,8 +2380,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3188,8 +3184,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3445,8 +3440,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-bits
-  //!     :end-before: example-end keys-bits
+  //!     :start-after: example-begin keys-bits-basic
+  //!     :end-before: example-end keys-bits-basic
   //!
   //! @endrst
   //!
@@ -3662,8 +3657,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys
-  //!     :end-before: example-end keys
+  //!     :start-after: example-begin keys-basic
+  //!     :end-before: example-end keys-basic
   //!
   //! @endrst
   //!
@@ -3848,8 +3843,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4456,8 +4450,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4712,8 +4705,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending-bits
-  //!     :end-before: example-end keys-descending-bits
+  //!     :start-after: example-begin keys-descending-bits-basic
+  //!     :end-before: example-end keys-descending-bits-basic
   //!
   //! @endrst
   //!
@@ -4845,8 +4838,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending
-  //!     :end-before: example-end keys-descending
+  //!     :start-after: example-begin keys-descending-basic
+  //!     :end-before: example-end keys-descending-basic
   //!
   //! @endrst
   //!
@@ -4960,8 +4953,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data

@@ -167,7 +167,8 @@ visualization pages draw what the primitives do:
      - :func:`~cuda.coop.cutlass.reduce`,
        :func:`~cuda.coop.cutlass.sum`,
        :func:`~cuda.coop.cutlass.reduce_batched`
-     - Combines the values of a group's threads into one result.
+     - Sums one thread's items, or combines a block's or warp's values
+       into one result.
        ``reduce_batched`` gives one result for each item of a
        :term:`lane`'s payload.
      - :doc:`Reduce <visualizations/reduce>`,

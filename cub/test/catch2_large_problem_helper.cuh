@@ -8,19 +8,33 @@
 #include <thrust/equal.h>
 #include <thrust/find.h>
 #include <thrust/functional.h>
-#include <thrust/memory.h>
 
+#include <cuda/algorithm>
+#include <cuda/buffer>
 #include <cuda/cmath>
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
+#include <cuda/std/bit>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+#include <cuda/stream>
 
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 namespace detail
 {
+// Returns an iterator whose item `i` is `fn(start + i)`
+template <typename Index, typename Fn>
+[[nodiscard]] auto make_counting_transform_iterator(Index start, Fn fn)
+{
+  return cuda::make_transform_iterator(cuda::make_counting_iterator(start), fn);
+}
+
 // Helper that concatenates two iterators into a single iterator
 template <typename FirstSegmentItT, typename SecondSegmentItT>
 struct concat_iterators_op
@@ -130,18 +144,30 @@ struct large_problem_test_helper
 {
   static constexpr auto bits_per_element = 8 * sizeof(cuda::std::uint32_t);
 
+  cuda::stream_ref stream;
   // Boolean flags to indicate whether the correct result has been written at each index
-  c2h::device_vector<cuda::std::uint32_t> correctness_flags;
+  cuda::device_buffer<std::uint32_t> correctness_flags;
   // Record of the writes that the algorithm must not perform
-  c2h::device_vector<unexpected_writes_t> unexpected_writes;
+  cuda::device_buffer<unexpected_writes_t> unexpected_writes;
   cuda::std::size_t num_elements;
 
   // Prepare the helper for a given number of output elements
-  large_problem_test_helper(cuda::std::size_t num_elements)
-      : num_elements(num_elements)
+  explicit large_problem_test_helper(std::size_t num_elements)
+      : large_problem_test_helper(c2h::default_stream_ref(), num_elements)
+  {}
+
+  large_problem_test_helper(cuda::stream_ref stream, std::size_t num_elements)
+      : stream(stream)
+      , correctness_flags(c2h::make_device_buffer<std::uint32_t>(
+          stream, c2h::current_device(), ::cuda::ceil_div(num_elements, bits_per_element), cuda::no_init))
+      , unexpected_writes(
+          c2h::make_device_buffer<unexpected_writes_t>(stream, c2h::current_device(), {unexpected_writes_t{}}))
+      , num_elements(num_elements)
   {
-    correctness_flags.resize(::cuda::ceil_div(num_elements, bits_per_element), 0);
-    unexpected_writes.resize(1, unexpected_writes_t{});
+    if (!correctness_flags.empty())
+    {
+      cuda::fill_bytes(stream, correctness_flags, 0);
+    }
   }
 
   // Prepares and returns a tabulate_output_iterator that checks whether the correct result has been written at each
@@ -151,54 +177,46 @@ struct large_problem_test_helper
   get_flagging_output_iterator(ExpectedValuesItT expected_it)
   {
     auto check_op = make_checking_write_op(
-      expected_it,
-      thrust::raw_pointer_cast(correctness_flags.data()),
-      thrust::raw_pointer_cast(unexpected_writes.data()),
-      static_cast<::cuda::std::int64_t>(num_elements));
+      expected_it, correctness_flags.data(), unexpected_writes.data(), static_cast<::cuda::std::int64_t>(num_elements));
     return cuda::make_tabulate_output_iterator(check_op);
   }
 
   // Checks whether all results have been written correctly
   void check_all_results_correct()
   {
-    const unexpected_writes_t unexpected = unexpected_writes[0];
+    const unexpected_writes_t unexpected = c2h::read_single(stream, unexpected_writes);
     {
       // A result written outside the expected output range indicates a bug in the algorithm under test
       INFO("Detected a result written outside the expected output range");
       REQUIRE(unexpected.out_of_range == 0);
     }
 
-    auto correctness_flags_end =
-      correctness_flags.cbegin() + static_cast<cuda::std::ptrdiff_t>(num_elements / bits_per_element);
+    const auto policy         = c2h::device_policy.on(stream.get());
+    const auto num_full_words = static_cast<cuda::std::ptrdiff_t>(num_elements / bits_per_element);
+    const auto* flags_begin   = correctness_flags.data();
+    const auto* flags_end     = num_full_words == 0 ? flags_begin : flags_begin + num_full_words;
     const bool all_correct =
-      thrust::equal(correctness_flags.cbegin(), correctness_flags_end, cuda::constant_iterator(0xFFFFFFFFU));
+      flags_begin == flags_end || thrust::equal(policy, flags_begin, flags_end, cuda::constant_iterator(0xFFFFFFFFU));
 
     if (!all_correct)
     {
       using thrust::placeholders::_1;
-      auto mismatch_it = thrust::find_if_not(correctness_flags.cbegin(), correctness_flags_end, _1 == 0xFFFFFFFFU);
+      auto mismatch_it = thrust::find_if_not(policy, flags_begin, flags_end, _1 == 0xFFFFFFFFU);
       // Sanity check: if thrust::equals previously "failed", then mismatch_it must not be the end iterator
-      REQUIRE(mismatch_it != correctness_flags_end);
-      cuda::std::uint32_t mismatch_value = *mismatch_it;
-      auto bit_index                     = 0;
-      // Find the first bit that is not set in the mismatch_value
-      for (cuda::std::uint32_t i = 0; i < bits_per_element; ++i)
-      {
-        if (((mismatch_value >> i) & 0x01u) == 0)
-        {
-          bit_index = static_cast<int>(i);
-          break;
-        }
-      }
-      const auto wrong_element_index = ((mismatch_it - correctness_flags.cbegin()) * bits_per_element) + bit_index;
-      FAIL("First wrong output index: " << wrong_element_index);
+      REQUIRE(mismatch_it != flags_end);
+      const auto mismatch_word       = static_cast<std::size_t>(mismatch_it - flags_begin);
+      const auto mismatch_value      = c2h::read_single(stream, correctness_flags.subspan(mismatch_word, 1));
+      const auto bit_index           = cuda::std::countr_zero(~mismatch_value);
+      const auto wrong_element_index = (mismatch_word * bits_per_element) + bit_index;
+      INFO("First wrong output index: " << wrong_element_index);
+      REQUIRE(all_correct);
     }
-    if (num_elements % bits_per_element != 0)
+    if (const auto tail_count = static_cast<cuda::std::uint32_t>(num_elements % bits_per_element); tail_count != 0)
     {
-      auto const last_element_flags = correctness_flags[num_elements / bits_per_element];
-      for (cuda::std::uint32_t i = 0; i < (num_elements % bits_per_element); ++i)
+      const auto last_element_flags = c2h::read_single(stream, correctness_flags.subspan(num_full_words, 1));
+      for (cuda::std::uint32_t i = 0; i < tail_count; ++i)
       {
-        const auto element_index = ((num_elements / bits_per_element) * bits_per_element) + i;
+        const auto element_index = (num_full_words * bits_per_element) + i;
         INFO("First wrong output index: " << element_index);
         REQUIRE(((last_element_flags >> i) & 0x01u) == 0x01u);
       }
