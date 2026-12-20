@@ -419,7 +419,7 @@ private:
     {
       while (__offset < __size)
       {
-        __h64 ^= (::cuda::std::to_integer<::cuda::std::uint32_t>(__bytes[__offset])) * __prime5;
+        __h64 ^= ::cuda::std::uint32_t{reinterpret_cast<const unsigned char*>(__bytes)[__offset]} * __prime5;
         __h64 = ::cuda::std::rotl(__h64, 11) * __prime1;
         ++__offset;
       }

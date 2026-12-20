@@ -11,6 +11,9 @@
 // UNSUPPORTED: force-tile
 // The hash algorithms are host/device functions. They load through memcpy, which is not tile code.
 
+// The tail bytes of a key must be hashed correctly in optimized host code.
+// ADDITIONAL_COMPILE_OPTIONS_HOST: -O2
+
 #include <cuda/functional>
 #include <cuda/std/cstdint>
 
@@ -38,6 +41,8 @@ TEST_HOST_DEVICE_FUNC void test()
   xxhash64_test(static_cast<__int128_t>(123456789), 7986913354431084250ull, 0);
 #endif
   xxhash64_test(large_key<32>(123456789), 2031761887105658523ull, 0);
+  xxhash64_test(static_cast<cuda::std::int16_t>(17), 0x4970c66ea62df8eaull, 0);
+  xxhash64_test(static_cast<cuda::std::int16_t>(1017), 0xdbe10d05fc65b970ull, 0);
 }
 
 int main(int, char**)
