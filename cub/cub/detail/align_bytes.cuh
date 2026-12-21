@@ -57,7 +57,7 @@ __CUB_ALIGN_BYTES(long long, 8)
 __CUB_ALIGN_BYTES(unsigned long long, 8)
 __CUB_ALIGN_BYTES(float2, 8)
 __CUB_ALIGN_BYTES(double, 8)
-#  ifdef _WIN32
+#  if _CCCL_OS(WINDOWS)
 __CUB_ALIGN_BYTES(long2, 8)
 __CUB_ALIGN_BYTES(ulong2, 8)
 #  else
