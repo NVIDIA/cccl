@@ -34,6 +34,11 @@ Runtime environment variables
    contents, compiler options, target, and toolkit, so the directory needs
    no clearing after an upgrade. Processes can share it. Each file is
    written under a lock, and its size and hash are checked before reuse.
+   A worker waits for the compiler holding that entry to release the lock,
+   with no time limit. The operating system releases the lock if that process
+   exits. Workers compiling other entries use independent locks.
+   On Windows, package versions that use different locking protocols keep
+   separate entries in the same directory.
    See the :doc:`Developer Guide <developer_guide>` for cache validation and
    file lifetime.
 
@@ -86,16 +91,19 @@ Build-time CMake variables
 
 ``CUDA_COOP_CUTLASS_INSTALL_HEADER_BUNDLE``
    Defaults to ``ON``. Installs the private CCCL header and CMake-package
-   bundle into the wheel.
+   bundle into the wheel. Source distributions always include the bundle
+   inputs and their source revision.
 
 ``CUDA_COOP_CUTLASS_ALLOW_DIRTY_HEADER_BUNDLE``
    Defaults to ``OFF``. Allows a Git-worktree bundle when selected inputs are
-   changed or ``git status`` cannot verify them, and records its source
-   revision as ``unknown``.
+   modified or Git cannot verify them, and records its source revision as
+   ``unknown``. Git cannot verify the contents behind tracked symbolic links
+   or inputs marked ``assume-unchanged`` or ``skip-worktree``.
 
 ``CUDA_COOP_CUTLASS_CCCL_SOURCE_REVISION``
-   Defaults to empty. Supplies the revision token recorded instead of deriving
-   it from Git. A dirty or unverifiable Git worktree still records ``unknown``.
+   Defaults to empty. In a Git checkout, an explicit value must match the
+   full ``HEAD`` commit. For source archives, it supplies the revision token
+   to record. Allowing a dirty or unverifiable checkout records ``unknown``.
 
 Compilation and headers
 -----------------------
@@ -108,6 +116,13 @@ NVRTC and nvJitLink are loaded from the CUDA installation that holds the
 selected CUDA headers. NVRTC must report the same version as those headers,
 and nvJitLink the same major version and a minor version at least as new.
 A mismatch raises an error before any CUB code is compiled.
+On Windows, the device linker also requires nvJitLink 13.5 or later in the
+CUDA 13 series to link the kernel LTO-IR emitted by CuTe DSL.
+
+Windows DLL discovery uses the installed CUDA toolkit and Python environment.
+Pathfinder locates a DLL by loading it in a helper process running under the
+current account. The compiler process checks the reported path against the
+toolkit selected by the headers before loading that DLL itself.
 
 Keep headers and the toolkit installation unchanged while compilation is in
 progress. Recompile kernels after changing those inputs. Follow the

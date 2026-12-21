@@ -43,6 +43,8 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <cmath>
+#include <cstddef>
+#include <exception>
 #include <unordered_set>
 #include <vector>
 

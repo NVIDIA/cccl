@@ -15,9 +15,16 @@
  *
  */
 
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <iostream>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 
 using namespace cuda::experimental::stf;
 
@@ -80,11 +87,11 @@ int main()
     axpy<<<16, 128, 0, s>>>(alpha, dX, dY);
   };
 
-  ctx.host_launch(lX.read(data_place::managed()), lY.read())->*[=](auto X, auto Y) {
+  ctx.host_launch(lX.read(data_place::managed()), lY.read())->*[=](auto hX, auto hY) {
     for (size_t i = 0; i < N; i++)
     {
-      EXPECT(fabs(Y(i) - (Y0(i) + (alpha * X0(i)))) < 0.0001);
-      EXPECT(fabs(X(i) - X0(i)) < 0.0001);
+      EXPECT(fabs(hY(i) - (Y0(i) + (alpha * X0(i)))) < 0.0001);
+      EXPECT(fabs(hX(i) - X0(i)) < 0.0001);
     }
   };
 

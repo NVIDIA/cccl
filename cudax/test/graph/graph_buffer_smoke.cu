@@ -8,7 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__cccl/cuda_toolkit.h>
+#include <cuda/buffer>
+#include <cuda/std/span>
+#include <cuda/std/utility>
+
+#include <cstddef>
 
 #if _CCCL_CTK_AT_LEAST(12, 2)
 

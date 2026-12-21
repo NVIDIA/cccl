@@ -12,7 +12,6 @@
 // template<class I1, class I2>
 // concept indirectly_swappable;
 
-#include <cuda/std/concepts>
 #include <cuda/std/iterator>
 
 #include "test_macros.h"

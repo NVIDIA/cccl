@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -27,6 +27,8 @@
 #include <cub/grid/grid_mapping.cuh>
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
@@ -320,7 +322,7 @@ struct AgentReduceImpl
     }
     // Reduce items within each thread stripe
     thread_aggregate =
-      IsFirstTile ? cub::ThreadReduce(items, reduction_op) : cub::ThreadReduce(items, reduction_op, thread_aggregate);
+      IsFirstTile ? _CUB::ThreadReduce(items, reduction_op) : _CUB::ThreadReduce(items, reduction_op, thread_aggregate);
   }
 
   /**
@@ -339,16 +341,19 @@ struct AgentReduceImpl
     // Read first item
     if (IsFirstTile && (thread_offset < valid_items))
     {
-      thread_aggregate = transform_op(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
+      _CUB::detail::load_transform_item(
+        d_in, block_offset + thread_offset, thread_aggregate, transform_op); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
 
-    // Continue reading items (block-striped)
+    using item_t = _CUB::detail::load_item_t<InputT, decltype(d_in[block_offset + thread_offset])>;
     while (thread_offset < valid_items)
     {
-      const InputT item(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
-
-      thread_aggregate = reduction_op(thread_aggregate, transform_op(item));
+      // Keep a borrowed value alive through the entire operation and pass a const lvalue even for a value load.
+      thread_aggregate = reduction_op(
+        thread_aggregate,
+        transform_op(static_cast<const InputT&>(
+          static_cast<item_t>(d_in[block_offset + thread_offset])))); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
   }

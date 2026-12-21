@@ -3,9 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
-#include <cub/util_namespace.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -16,16 +14,19 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_segmented_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_scan.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/compute_capability.h>
@@ -169,14 +170,14 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     switch (selector)
     {
       case worker::block: {
-        constexpr int workers_per_block = 1;
-        const auto max_segments         = active_policy.block.max_segments;
-        const auto threads_per_block    = active_policy.block.threads_per_block;
+        constexpr int block_workers  = 1;
+        const auto max_segments      = active_policy.block.max_segments;
+        const auto threads_per_block = active_policy.block.threads_per_block;
         _CCCL_ASSERT(active_policy.block.threads_per_block > 0, "Policy value for threads_per_block is not positive");
         _CCCL_ASSERT(active_policy.block.items_per_thread > 0, "Policy value for items_per_thread is not positive");
         _CCCL_ASSERT(max_segments > 0, "Policy value for max segments is not positive");
         _CCCL_ASSERT(num_segments_per_worker <= max_segments, "Number of segments per block exceeds maximum value");
-        return {workers_per_block, threads_per_block, (::cuda::std::min) (num_segments_per_worker, max_segments)};
+        return {block_workers, threads_per_block, (::cuda::std::min) (num_segments_per_worker, max_segments)};
       }
       default:
         _CCCL_UNREACHABLE();
@@ -233,11 +234,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
         break;
       default:
         _CCCL_UNREACHABLE();
-    }
-
-    if (const auto error = CubDebug(cudaPeekAtLastError()); cudaSuccess != error)
-    {
-      return error;
     }
 
     if (invocation_index + 1 < num_invocations)

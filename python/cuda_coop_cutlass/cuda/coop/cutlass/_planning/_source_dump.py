@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -87,7 +88,13 @@ def dump_source(
             source_file.write(contents)
             source_file.flush()
             os.fsync(source_file.fileno())
-        os.replace(temporary, destination)
+        try:
+            os.replace(temporary, destination)
+        except PermissionError:
+            # Windows denies MoveFileExW when a concurrent writer has just
+            # published the same content-addressed file.
+            if not (sys.platform == "win32" and destination.is_file()):
+                raise
     finally:
         Path(temporary).unlink(missing_ok=True)
     return destination

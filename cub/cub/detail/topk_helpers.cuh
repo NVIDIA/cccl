@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,6 +21,7 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__cmath/min_max.h>
@@ -86,7 +87,7 @@ struct key_prefix_storage_t<KeyT, false>
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = num_words - 1; i > 0; --i)
     {
-      words[i] = __funnelshift_l(words[i - 1], words[i], shift);
+      words[i] = ::__funnelshift_l(words[i - 1], words[i], shift);
     }
     words[0] = (words[0] << shift) | value;
   }
@@ -156,7 +157,7 @@ twiddle_in_bits(typename Traits<T>::UnsignedBits bits)
   }
   else
   {
-    return Traits<T>::TwiddleIn(bits);
+    return _CUB::detail::Traits<T>::TwiddleIn(bits);
   }
 }
 
@@ -221,7 +222,7 @@ struct extract_bin_op_t<T, SelectDirection, BitsPerPass, DecomposerT, NormalizeM
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int operator()(T key) const
   {
     bit_ordered_type ordered = key;
-    ordered                  = RadixSortTwiddle<is_descending, T>::In(ordered, decomposer);
+    ordered                  = _CUB::RadixSortTwiddle<is_descending, T>::In(ordered, decomposer);
     return static_cast<int>(digit_extractor.Digit(ordered));
   }
 };
@@ -297,7 +298,7 @@ struct identify_candidates_op_t<T, SelectDirection, BitsPerPass, DecomposerT, No
     }
 
     bit_ordered_type ordered = key;
-    ordered                  = RadixSortTwiddle<is_descending, T>::In(ordered, decomposer);
+    ordered                  = _CUB::RadixSortTwiddle<is_descending, T>::In(ordered, decomposer);
 
     // Build the key's prefix using the same funnel shift as set_kth_key_bits
     key_prefix_t key_prefix{};

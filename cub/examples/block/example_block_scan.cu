@@ -18,8 +18,12 @@
 #include <cub/block/block_store.cuh>
 #include <cub/util_debug.cuh>
 
+#include <cuda/functional>
+
+#include <climits>
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
+#include <ctime>
 
 #include "../../test/test_util.h"
 
@@ -229,10 +233,10 @@ void Test()
   CubDebugExit(cudaDeviceSynchronize());
 
   // Display timing results
-  const float avg_millis          = elapsed_millis / static_cast<float>(g_timing_iterations);
-  const float avg_items_per_sec   = float(TILE_SIZE * g_grid_size) / avg_millis / 1000.0f;
-  const float avg_clocks          = float(elapsed_clocks) / static_cast<float>(g_timing_iterations);
-  const float avg_clocks_per_item = avg_clocks / TILE_SIZE;
+  const double avg_millis          = static_cast<double>(elapsed_millis) / g_timing_iterations;
+  const double avg_items_per_sec   = double(TILE_SIZE * g_grid_size) / avg_millis / 1000.0;
+  const double avg_clocks          = double(elapsed_clocks) / g_timing_iterations;
+  const double avg_clocks_per_item = avg_clocks / TILE_SIZE;
 
   printf("\tAverage BlockScan::Sum clocks: %.3f\n", avg_clocks);
   printf("\tAverage BlockScan::Sum clocks per item: %.3f\n", avg_clocks_per_item);
@@ -261,7 +265,7 @@ void Test()
 // Documentation examples
 //---------------------------------------------------------------------
 
-// example-begin exclusive-sum-array
+// example-begin exclusive-sum-array-basic
 __global__ void ExclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -286,9 +290,9 @@ __global__ void ExclusiveSumArrayKernel(int* d_data)
     d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end exclusive-sum-array
+// example-end exclusive-sum-array-basic
 
-// example-begin exclusive-sum-single
+// example-begin exclusive-sum-single-basic
 __global__ void ExclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -306,7 +310,7 @@ __global__ void ExclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end exclusive-sum-single
+// example-end exclusive-sum-single-basic
 
 // example-begin exclusive-sum-aggregate
 __global__ void ExclusiveSumAggregateKernel(int* d_data)
@@ -411,7 +415,7 @@ __global__ void ExclusiveScanSingleKernel(int* d_data)
 }
 // example-end exclusive-scan-single
 
-// example-begin inclusive-scan-prefix-callback
+// example-begin inclusive-sum-prefix-callback
 __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
 {
   // Specialize BlockLoad, BlockStore, and BlockScan for a 1D block of 128 threads, 4 ints per thread
@@ -447,9 +451,9 @@ __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
     __syncthreads();
   }
 }
-// example-end inclusive-scan-prefix-callback
+// example-end inclusive-sum-prefix-callback
 
-// example-begin inclusive-sum-array
+// example-begin inclusive-sum-array-basic
 __global__ void InclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -474,9 +478,9 @@ __global__ void InclusiveSumArrayKernel(int* d_data)
     d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end inclusive-sum-array
+// example-end inclusive-sum-array-basic
 
-// example-begin inclusive-sum-single
+// example-begin inclusive-sum-single-basic
 __global__ void InclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -494,7 +498,7 @@ __global__ void InclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end inclusive-sum-single
+// example-end inclusive-sum-single-basic
 
 // example-begin exclusive-scan-array
 __global__ void ExclusiveScanArrayKernel(int* d_data)

@@ -3,22 +3,37 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/device_memory_resource.cuh>
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/device_vector.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/__functional/call_or.h>
 #include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
 #include <cuda/execution>
+#include <cuda/functional>
 #include <cuda/memory_resource>
-#include <cuda/std/__execution/env.h>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <iostream>
+
 #include "catch2_test_memory_resources.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_reduce.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 struct custom_stream_env
 {
@@ -673,7 +688,7 @@ CUB_TEST("cub::DeviceReduce::TransformReduce accepts stream", "[reduce][env]", C
 
 CUB_TEST("cub::DeviceReduce::ReduceByKey accepts run_to_run determinism requirements", "[reduce][env]", CUB_SMALL)
 {
-  // example-begin reduce-by-key-env
+  // example-begin reduce-by-key-env-determinism
   auto keys_in         = thrust::device_vector<int>{0, 2, 2, 9, 5, 5, 5, 8};
   auto values_in       = thrust::device_vector<int>{0, 7, 1, 6, 2, 5, 3, 4};
   auto unique_keys_out = thrust::device_vector<int>(5);
@@ -698,7 +713,7 @@ CUB_TEST("cub::DeviceReduce::ReduceByKey accepts run_to_run determinism requirem
 
   const thrust::device_vector<int> expected_keys{0, 2, 9, 5, 8};
   const thrust::device_vector<int> expected_aggregates{0, 1, 6, 2, 4};
-  // example-end reduce-by-key-env
+  // example-end reduce-by-key-env-determinism
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(num_runs_out[0] == 5);

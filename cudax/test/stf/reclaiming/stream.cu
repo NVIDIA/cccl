@@ -10,7 +10,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

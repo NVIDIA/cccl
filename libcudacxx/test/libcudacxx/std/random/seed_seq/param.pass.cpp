@@ -11,7 +11,9 @@
 // UNSUPPORTED: force-tile
 // error: dynamic allocation is not supported in tile mode
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/random>
 
 #include "test_macros.h"

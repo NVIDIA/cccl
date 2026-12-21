@@ -13,9 +13,7 @@
 #include <cuda/std/cassert>
 #include <cuda/stream>
 
-#include <atomic>
-#include <chrono>
-#include <thread>
+#include <nv/target>
 
 #include "test_macros.h"
 

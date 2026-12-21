@@ -8,16 +8,20 @@
 #include <cuda/__memory_resource/memory_resource_base.h>
 #include <cuda/__memory_resource/properties.h>
 #include <cuda/__memory_resource/resource.h>
+#include <cuda/__numeric/overflow_cast.h>
 #include <cuda/__runtime/api_wrapper.h>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/uninitialized_algorithms.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/initializer_list>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cstddef>
 
+#include <c2h/catch2_test_macros.h>
 #include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/current_device.cuh>
 
@@ -231,17 +235,30 @@ make_host_buffer(::cuda::stream_ref stream, ::cuda::device_ref device, ::cuda::s
   return result;
 }
 
-// Creates an initialized host buffer backed by the checked C2H memory resource.
+// Fills the checked host buffer on the calling thread so its data is ready for immediate use.
 //
 // Note: This overload supports streams whose device cannot be queried, including the legacy default stream.
 // Requires: device must refer to the current C2H test device.
 // Requires: stream must be valid for device. The legacy default stream is supported.
-template <typename T>
-[[nodiscard]] auto
-make_host_buffer(cuda::stream_ref stream, cuda::device_ref device, std::size_t num_items, const T& value)
+_CCCL_TEMPLATE(typename T = void,
+               typename Count,
+               typename Value   = T,
+               typename Element = ::cuda::std::conditional_t<::cuda::std::is_void_v<T>, ::cuda::std::decay_t<Value>, T>)
+_CCCL_REQUIRES(::cuda::std::is_integral_v<Count> _CCCL_AND ::cuda::std::is_convertible_v<Value&&, const Element&>
+                 _CCCL_AND(!::cuda::std::is_same_v<::cuda::std::decay_t<Value>, ::cuda::no_init_t>))
+[[nodiscard]] auto make_host_buffer(cuda::stream_ref stream, cuda::device_ref device, Count num_items, Value&& value)
 {
-  auto result = ::c2h::make_host_buffer<T>(stream, device, num_items, cuda::no_init);
-  ::cuda::std::uninitialized_fill_n(result.begin(), num_items, value);
+  if constexpr (::cuda::std::is_signed_v<Count>)
+  {
+    REQUIRE(num_items >= 0);
+  }
+  const Element& fill_value       = ::cuda::std::forward<Value>(value);
+  const auto normalized_num_items = +num_items; // operator+ normalizes values from short integral types to int
+  const auto cast_result          = cuda::overflow_cast<std::size_t>(normalized_num_items);
+  REQUIRE(!cast_result.overflow);
+  const auto n_elems = cast_result.value;
+  auto result        = ::c2h::make_host_buffer<Element>(stream, device, n_elems, cuda::no_init);
+  ::cuda::std::uninitialized_fill_n(result.begin(), n_elems, fill_value);
 
   return result;
 }

@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_select.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -26,11 +26,13 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/device/dispatch/dispatch_select_if.cuh>
 #include <cub/device/dispatch/dispatch_unique_by_key.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/require.h>
 #include <cuda/__nvtx/nvtx.h>
@@ -84,7 +86,7 @@ CUB_NAMESPACE_BEGIN
 //!      :start-after: example-begin select-if-tuning
 //!      :end-before: example-end select-if-tuning
 //!
-//! All *ByKey algorithms in DeviceSelect can be tuned by passing a custom :ref:`policy selector
+//! All \*ByKey algorithms in DeviceSelect can be tuned by passing a custom :ref:`policy selector
 //! <cub-policy-selectors>` that returns a :cpp:struct:`cub::UniqueByKeyPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_select_unique_by_key_api.cu
@@ -122,7 +124,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>  // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input,
   //!    // flags, and output
@@ -633,7 +635,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>  // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input,
   //!    // flags, and output
@@ -753,7 +755,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan
@@ -892,7 +894,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan
@@ -1037,8 +1039,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin segmented-select-flaggedif
-  //!     :end-before: example-end segmented-select-flaggedif
+  //!     :start-after: example-begin segmented-select-flaggedif-basic
+  //!     :end-before: example-end segmented-select-flaggedif-basic
   //!
   //! @endrst
   //!
@@ -2074,7 +2076,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2202,7 +2204,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2321,8 +2323,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin select-unique-inplace
-  //!     :end-before: example-end select-unique-inplace
+  //!     :start-after: example-begin select-unique-inplace-basic
+  //!     :end-before: example-end select-unique-inplace-basic
   //!
   //! @endrst
   //!
@@ -2409,8 +2411,8 @@ struct DeviceSelect
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin select-unique-inplace-eqop-myequalityop
-  //!     :end-before: example-end select-unique-inplace-eqop-myequalityop
+  //!     :start-after: example-begin select-unique-inplace-myequalityop
+  //!     :end-before: example-end select-unique-inplace-myequalityop
   //!
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_select_api.cu
   //!     :language: c++
@@ -2521,7 +2523,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2687,7 +2689,7 @@ struct DeviceSelect
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_select.cuh>
+  //!    #include <cub/device/device_select.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output

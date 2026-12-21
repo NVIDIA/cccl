@@ -72,7 +72,7 @@ inline constexpr bool is_shared_memory_accessor_v<__shared_memory_accessor<_Acce
   const auto __total_smem_size   = ::cuda::ptx::get_sreg_total_smem_size();
   const auto __dynamic_smem_size = ::cuda::ptx::get_sreg_dynamic_smem_size();
   const auto __static_smem_size  = __total_smem_size - __dynamic_smem_size;
-  const auto __max_smem_size     = ::max(__static_smem_size, __dynamic_smem_size);
+  const auto __max_smem_size     = (::max) (__static_smem_size, __dynamic_smem_size);
   return __max_smem_size;
 }
 #endif // _CCCL_CUDA_COMPILATION()

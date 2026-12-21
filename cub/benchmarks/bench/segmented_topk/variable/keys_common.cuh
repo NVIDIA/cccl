@@ -17,29 +17,43 @@
 #define CUB_DISABLE_TOPK_UNSUPPORTED_ARCH_ASSERT
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/device/device_batched_topk.cuh>
 #include <cub/device/device_topk.cuh>
 #include <cub/device/dispatch/dispatch_batched_topk.cuh>
+#include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/reduce.h>
 
+#include <cuda/__device/compute_capability.h>
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/output_ordering.h>
 #include <cuda/__execution/require.h>
 #include <cuda/__execution/tie_break.h>
 #include <cuda/__execution/tune.h>
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/argument>
 #include <cuda/iterator>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__execution/env.h>
+#include <cuda/std/cstdint>
 
 #include <algorithm>
+#include <cstddef>
 #include <vector>
 
 #include <nvbench_helper.cuh>
 
 #include "common.cuh"
+
+#if !TUNE_BASE
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_store.cuh>
+#endif // !TUNE_BASE
 
 #ifndef TUNE_BACKEND
 #  error "keys_common.cuh requires the includer to define TUNE_BACKEND (0 baseline/1 cluster/2 device/3 automatic)"
@@ -270,12 +284,15 @@ _CCCL_HOST_API void decode_style_variable_topk_keys(
     return;
   }
 
-  const auto num_segments                                     = static_cast<int>(state.get_int64("NumSegments"));
-  const thrust::device_vector<segment_size_t> d_segment_sizes = generate(
-    static_cast<std::size_t>(num_segments),
-    bit_entropy::_1_000,
-    static_cast<segment_size_t>(K),
-    static_cast<segment_size_t>(MaxSegmentSize));
+  const auto num_segments = static_cast<int>(state.get_int64("NumSegments"));
+  // Maximum-length segments exercise the multi-CTA paths even when variable lengths would collapse to one CTA.
+  const thrust::device_vector<segment_size_t> d_segment_sizes =
+    TUNE_BACKEND == 1 && state.get_string("SegmentSizes") == "maximum"
+      ? thrust::device_vector<segment_size_t>(num_segments, MaxSegmentSize)
+      : generate(static_cast<std::size_t>(num_segments),
+                 bit_entropy::_1_000,
+                 static_cast<segment_size_t>(K),
+                 static_cast<segment_size_t>(MaxSegmentSize));
   const auto input_elements  = thrust::reduce(d_segment_sizes.begin(), d_segment_sizes.end());
   const auto output_elements = static_cast<std::size_t>(num_segments) * K;
 
@@ -324,4 +341,7 @@ NVBENCH_BENCH_TYPES(decode_style_variable_topk_keys, NVBENCH_TYPE_AXES(key_type_
   .set_name("decode_style_variable_topk_keys")
   .set_type_axes_names({"KeyT{ct}", "MaxSegmentSize{ct}", "K{ct}"})
   .add_int64_axis("NumSegments", {1, 2, 4, 8, 16, 32})
+#if TUNE_BACKEND == 1
+  .add_string_axis("SegmentSizes", {"variable", "maximum"})
+#endif
   .add_string_axis("Pattern", valid_patterns);

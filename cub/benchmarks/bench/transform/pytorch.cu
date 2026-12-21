@@ -22,7 +22,21 @@
 #  error "Non-vectorized algorithms require vector size to be 1 since they ignore the parameters"
 #endif // !TUNE_BASE && TUNE_ALGORITHM != 1 && (TUNE_VEC_SIZE_POW2 != 1)
 
+#include <thrust/device_vector.h>
+
+#include <cuda/__cccl_config>
+#include <cuda/std/__cmath/error_functions.h>
+#include <cuda/std/__cmath/exponential_functions.h>
+#include <cuda/std/__functional/operations.h>
+#include <cuda/std/__tuple_dir/tuple.h>
+
+#include <cmath> // IWYU pragma: keep
+#include <new>
+
+#include <math.h> // NOLINT(modernize-deprecated-headers)
+
 #include "common.h"
+#include <nvbench/nvbench.cuh>
 
 #ifdef TUNE_T
 using element_types = nvbench::type_list<TUNE_T>;

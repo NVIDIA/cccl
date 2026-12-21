@@ -37,6 +37,9 @@ The ``_CCCL_COMPILER`` function-like macro can also be used to check the version
 the compiler's major version number. For example, when the compiler is ``gcc-9.1``, the macro
 ``_CCCL_COMPILER(GCC, >, 9)`` will be ``false`` even though ``9.1`` is greater than ``9``.
 
+*Note*: NVRTC has no host compiler, so every ``_CCCL_COMPILER(...)`` check is ``false`` when compiling with NVRTC. Use
+``_CCCL_CUDA_COMPILER(NVRTC)`` to detect it.
+
 **CUDA compiler macros**:
 
 +--------------------------------+-------------------------+
@@ -88,7 +91,7 @@ file. Use ``_CCCL_CUDA_COMPILATION()`` to check for the compilation of a CUDA so
 ----
 
 Host Architecture Macros
--------------------
+------------------------
 
 The following macros are used to check the host architecture. They comply with the compiler supported by the CUDA toolkit. Compilers outside the CUDA toolkit may define such macros in a different way.
 

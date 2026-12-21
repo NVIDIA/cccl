@@ -1,23 +1,30 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__algorithm/fill.h>
+#include <cuda/__container/resizable_buffer.h>
+#include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
+#include <cuda/launch>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+#include <cuda/std/memory>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+#include <cuda/utility>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <limits>
 #include <new>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include <cuda_runtime_api.h>
@@ -28,8 +35,11 @@
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/detail/checked_memory.cuh>
 #include <c2h/detail/env.cuh>
 #include <c2h/device_and_stream.h>
+#include <c2h/generator_common.h>
+#include <c2h/vector_generators.h>
 
 namespace
 {
@@ -61,6 +71,12 @@ static_assert(cuda::std::is_trivially_copyable_v<nontrivial_default_constructibl
 static_assert(!cuda::std::is_trivially_default_constructible_v<nontrivial_default_constructible_t>);
 static_assert(!cuda::std::is_copy_assignable_v<nontrivial_default_constructible_t>);
 static_assert(nontrivial_default_constructible_t{}.value == -1);
+
+template <typename CustomType>
+struct alignas(512) overaligned_policy
+{
+  cuda::std::int32_t tag{};
+};
 
 [[nodiscard]] std::size_t get_alloc_bytes()
 {
@@ -541,6 +557,47 @@ CUB_TEST("c2h checked host memory resource creates writable host buffers", "[c2h
   REQUIRE_THROWS_AS(resource.allocate_sync(1, 0), std::bad_alloc);
 }
 
+CUB_TEST("c2h count-and-value host buffers can be copied immediately", "[c2h][buffers][host_resource][copy]", CUB_SMALL)
+{
+  const auto stream     = c2h::make_current_device_stream();
+  const auto check_copy = [&](auto count, auto& fill_value, const auto& expected) {
+    using value_t = typename cuda::std::decay_t<decltype(expected)>::value_type;
+
+    // make device allocation before host launch
+    auto d_items = c2h::make_device_buffer<value_t>(stream, expected.size(), cuda::no_init);
+
+    // Give an immediate source read a chance to overlap any deferred fill.
+    cuda::host_launch(stream, [] {
+      std::this_thread::sleep_for(std::chrono::milliseconds{50});
+    });
+
+    // allocate host buffer and populate with requested value
+    const auto h_items = c2h::make_host_buffer<value_t>(stream, count, fill_value);
+
+    // copy into preallocated device buffer, allowing driver to read the host buffer
+    // out of stream order, and requiring it to finish reading before API call returns
+    cuda::copy_configuration config{};
+    config.src_access_order = cuda::source_access_order::during_api_call;
+    cuda::copy_bytes(stream, h_items, d_items, config);
+
+    REQUIRE_THAT(d_items, c2h::Equals(stream, expected));
+  };
+
+  SECTION("mutable fill value")
+  {
+    constexpr std::size_t num_items = 4096;
+    cuda::std::int32_t value        = 42;
+    check_copy(num_items, value, std::vector<cuda::std::int32_t>(num_items, value));
+  }
+
+  SECTION("converted count and fill value")
+  {
+    constexpr int num_items = 4096;
+    constexpr int value     = 7;
+    check_copy(num_items, value, std::vector<double>(num_items, value));
+  }
+}
+
 CUB_TEST("c2h host buffer initializer list constructs elements", "[c2h][buffers][host_resource]", CUB_SMALL)
 {
   const auto device = c2h::current_device();
@@ -563,6 +620,53 @@ CUB_TEST("c2h buffer generator handles zero items", "[c2h][buffers][generators]"
 
   REQUIRE(d_items.empty());
   REQUIRE(d_items.data() == nullptr);
+}
+
+CUB_TEST("c2h span generator writes only the requested subspan", "[c2h][buffers][generators]", CUB_SMALL)
+{
+  const auto stream = c2h::make_current_device_stream();
+  auto d_items      = c2h::make_device_buffer<cuda::std::int32_t>(stream, {1, 2, 3, 4, 5});
+  const auto middle = d_items.first(d_items.size()).subspan<1, 3>();
+
+  constexpr cuda::std::int32_t fill_value = -17;
+  c2h::gen(stream, c2h::seed_t{1234}, middle, fill_value, fill_value);
+
+  constexpr std::array<cuda::std::int32_t, 5> expected{1, fill_value, fill_value, fill_value, 5};
+  REQUIRE_THAT(d_items, c2h::Equals(stream, expected));
+}
+
+CUB_TEST("c2h span generator writes over-aligned custom type state", "[c2h][buffers][generators]", CUB_SMALL)
+{
+  using custom_type = c2h::custom_type_t<overaligned_policy>;
+  static_assert(alignof(custom_type) > cuda::mr::default_cuda_malloc_alignment);
+
+  const auto stream               = c2h::make_current_device_stream();
+  constexpr std::size_t num_items = 3;
+  constexpr auto items_bytes      = num_items * sizeof(custom_type);
+  // Reserve extra bytes to align the span within the checked device allocation.
+  auto storage =
+    c2h::make_device_buffer<cuda::std::byte>(stream, items_bytes + alignof(custom_type) - 1, cuda::no_init);
+  void* ptr     = storage.data();
+  auto space    = storage.size();
+  auto* aligned = static_cast<custom_type*>(cuda::std::align(alignof(custom_type), items_bytes, ptr, space));
+  REQUIRE(aligned != nullptr);
+  const cuda::std::span<custom_type> d_items{aligned, num_items};
+
+  constexpr cuda::std::uint8_t initial_byte = 0x5a;
+  cuda::fill_bytes(stream, d_items, initial_byte);
+  custom_type expected{};
+  expected.key = 13;
+  expected.val = 37;
+  c2h::gen(stream, c2h::seed_t{9012}, d_items, expected, expected);
+
+  std::array<custom_type, num_items> h_items{};
+  c2h::copy_to_host(stream, d_items, h_items);
+  for (const auto& item : h_items)
+  {
+    REQUIRE(item.key == expected.key);
+    REQUIRE(item.val == expected.val);
+    REQUIRE(item.tag == repeat_byte(initial_byte));
+  }
 }
 
 CUB_TEST("c2h buffer generator honors the requested range", "[c2h][buffers][generators]", CUB_SMALL)

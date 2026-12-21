@@ -40,8 +40,8 @@ Developer Guide
 
 CuTe compiles your kernel and its control flow. For each cooperative
 primitive, ``cuda.coop.cutlass`` generates a C++ device function that calls
-CUB. NVRTC compiles those functions to LTO-IR, which CuTe links into
-the kernel before it runs. The implementation calls these generated
+CUB. NVRTC compiles those functions to LTO-IR. The device linker can
+inline them into the kernel. The implementation calls these generated
 functions *providers*.
 
 During tracing, CuTe runs the kernel's Python code with symbolic values
@@ -115,8 +115,8 @@ same kernel.
 Compiler requirements
 ---------------------
 
-The CuTe compiler must support external NVIDIA LTO-IR linking and
-trace-finalization hooks that run after tracing and before module hashing.
+The CuTe compiler must supply kernel LTO-IR and trace-finalization hooks
+that run after tracing and before module hashing.
 It must provide access to the active compiler environment, exact block, grid,
 and cluster dimensions, launch flags, and the ``GPUArch`` compile option.
 ``_compiler/_runtime.py`` checks for the required Python interfaces
@@ -148,7 +148,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases.svg
          :alt: CUTLASS compilation phases, from tracing cooperative calls
                through provider collection, bundle compilation, scratch
-               materialization, convergent provider calls, and final linking.
+               materialization, convergent group calls, and final linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
@@ -158,7 +158,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases-mobile.svg
          :alt: CUTLASS compilation phases arranged vertically, from tracing
                through provider compilation, scratch materialization,
-               convergent provider calls, linking, and execution.
+               convergent group calls, linking, and execution.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
@@ -171,8 +171,8 @@ record carries information between steps.
          :alt: CUTLASS phases with concrete implementation names.
                BundleSession collects provider requests. The trace finalizer
                obtains a BundleCompilation, materializes
-               DeferredTempStoragePlan records, and marks provider calls
-               convergent before CuTe links the kernel.
+               DeferredTempStoragePlan records, and marks group calls
+               convergent before device linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
@@ -182,7 +182,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases-classes-mobile.svg
          :alt: Detailed CUTLASS phases in a vertical layout, including
                BundleSession, provider request records, bundle compilation,
-               deferred scratch plans, and convergent provider calls.
+               deferred scratch plans, and convergent group calls.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
@@ -197,9 +197,8 @@ before device linking.
 
 The next figure expands this boundary. It shows a nonempty session on a
 provider-cache miss, with deferred scratch. NVRTC compiles the provider
-bundle. CuTe compiles the enclosing kernel and arranges the final link.
-The figures show the device-LTO path that produces a cubin. CuTe supplies
-kernel LTO-IR and provider LTO-IR to nvJitLink.
+bundle. CuTe compiles the enclosing kernel to LTO-IR. nvJitLink combines
+that LTO-IR with the bundle and any device operators to produce a cubin.
 
 .. tab-set::
    :class: coop-cutlass-compiler-tabs
@@ -209,8 +208,8 @@ kernel LTO-IR and provider LTO-IR to nvJitLink.
       .. figure:: visualizations/cutlass-compiler-swimlane.svg
          :alt: Actor swimlanes show CuTe tracing, cuda.coop.cutlass
                collecting providers, NVRTC returning LTO-IR and scratch
-               layouts, and nvJitLink linking and inlining device LTO-IR
-               before CuTe launches the kernel.
+               layouts, and nvJitLink linking and inlining device code
+               into a cubin before CuTe launches the kernel.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
@@ -232,24 +231,23 @@ kernel LTO-IR and provider LTO-IR to nvJitLink.
       .. figure:: visualizations/cutlass-compiler-swimlane-classes.svg
          :alt: Implementation-level handoffs through BundleSession, the
                trace-finalization hook, BundleCompilation, deferred storage
-               planning, convergent provider calls, and GPU module
-               link-libraries.
+               planning, convergent group calls, and device link inputs.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 
       .. figure:: visualizations/cutlass-compiler-swimlane-classes-mobile.svg
          :alt: Detailed CUTLASS handoffs in a vertical layout, from provider
                requests and symbolic calls through NVRTC results, scratch
-               operand replacement, convergent provider calls, and final
+               operand replacement, convergent group calls, and final
                linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 
@@ -266,21 +264,28 @@ Calls before compiled provider code exists
 
 A provider request determines a symbol name and an argument/result contract
 before NVRTC runs. The renderer uses that name for the C++ definition.
-The lowering uses the same name and contract to emit ``cute.ffi`` calls.
-This step needs a symbol name. The provider's device code is linked and
-loaded later.
+The lowering passes the same name and contract to ``provider_ffi``, which
+emits a ``cute.ffi`` call. The provider's device code is linked and loaded
+later.
 
-At finalization, ``_trace_finalize_hook()`` marks each provider call
-convergent, then attaches the compiled bundle to the GPU module's
-``link-libraries`` attribute. To mark the calls,
+CuTe passes ``Float16`` and ``BFloat16`` as scalars. C++ passes ``__half``
+and ``__nv_bfloat16`` by value as two-byte aggregates. To match the calling
+conventions, ``provider_ffi`` bitcasts these arguments and results to and
+from ``Uint16``. The renderer emits a wrapper that exchanges ``unsigned short``
+bits and calls a ``<symbol>_value`` helper with the original floating-point
+types. Pointers keep their types. Compiled device operators use the same
+convention for calls from C++ to CuTe.
+
+At finalization, ``_trace_finalize_hook()`` records the device link inputs.
+It marks group calls convergent. A single-thread sum can execute
+independently and keeps its ordinary device call. For the group calls,
 ``lower_convergent_provider_calls()`` replaces the ``func.func`` declaration
 and each ``func.call`` that ``cute.ffi`` emitted with ``llvm.func`` and
 ``llvm.call`` operations that carry the ``convergent`` attribute, under the
 same symbol. A provider can contain barriers, shuffles, and reductions that
 the threads of a group run together. The attribute keeps the optimizer from
 copying the call into branches that only some threads take. The hook also
-attaches the LTO-IR file of each compiled device operator that the trace
-uses.
+records the LTO-IR file of each compiled device operator that the trace uses.
 
 By default, a direct call to a ``@cute.jit`` function uses CuTe's compile
 cache. CuTe then computes its module hash after the hook returns, builds
@@ -289,6 +294,30 @@ skips the hash. The device linker resolves each provider call against its
 definition and can optimize it with the kernel. The provider can be
 inlined, so it need not remain a separate function in the final cubin.
 Loading that cubin makes the kernel available to launch.
+
+.. _cuda.coop.cutlass.windows_device_link:
+
+On Linux, CuTe reads the link inputs from the GPU module's
+``link-libraries`` attribute. On Windows, the hook records the target
+architecture and provider paths on the traced module. After all trace
+hooks run, the package records user library digests before CuTe hashes
+the module. Uncached compilations record them at the start of lowering.
+The linker verifies the user library bytes against those digests. CuTe
+receives a private copy of each raw LLVM bitcode input and lowers the
+kernel to LTO-IR.
+``cuda.coop.cutlass`` calls nvJitLink with the kernel and its device
+libraries, then places the cubin in the ``cuda.binary`` operation. CuTe
+lowers the host launcher and loads the kernel as usual. A CuTe JIT cache hit
+reuses the compiled module and skips the device link.
+
+On Windows, ``@cute.jit`` launches and ``cute.compile`` use this link
+step. The trace must contain one CuTe ``gpu.module`` with one SASS target
+for the requested architecture. The module can contain several kernel entry
+points. The linker checks that CuTe emitted the corresponding
+``cuda.binary`` before replacing its image. CuTe's staged
+``cute.compile_to(ArtifactType.CompiledMlir, ...)`` export bypasses the
+link step. Use ``cute.compile`` to obtain a callable with the cooperative
+device code linked in.
 
 Scratch addresses follow a separate path. During tracing, calls that need
 deferred scratch use placeholder address and size operands. NVRTC supplies
@@ -384,7 +413,12 @@ call is emitted. Store passes the existing items to its
 provider. The plan identifies equivalent requests so they can share one
 generated function and cached artifact.
 
-Other primitive families use the same approach. For Reduce, the planner
+For a sum over ``this_thread()``, the wrapper passes a fixed-size array
+of register values and an optional scalar seed to ``cub::ThreadReduce``.
+Each caller receives a scalar. This path needs no launch dimensions or
+shared storage.
+
+For a block or warp Reduce, the planner
 selects CUB BlockReduce or WarpReduce, checks scalar or per-thread payload
 support, and records scratch requirements. Block reductions accept an explicit
 ``TempStorage`` descriptor. A warp reduction at a power-of-two width uses
@@ -430,12 +464,9 @@ providers together.
 CuTe. The hook runs for every trace on that DSL. It finds the session
 belonging to the module being finalized and leaves unrelated or nested
 sessions alone. The hook renders the requests into one C++ translation unit
-and compiles it to NVIDIA LTO-IR. It marks the provider calls convergent
-and attaches the artifact to each ``gpu.module`` in the trace through its
-``link-libraries`` attribute. An operator from ``compile_operator`` that a
-request uses has its own LTO-IR, which the hook attaches the same way. The
-CuTe compiler and final linker then resolve the provider calls while
-compiling the enclosing kernel.
+and compiles it to NVIDIA LTO-IR. It marks the group calls convergent
+and records the bundle and each requested device operator as
+:ref:`device link inputs <cuda.coop.cutlass.windows_device_link>`.
 
 Header and toolkit discovery use the helpers under ``_headers``.
 The compiler libraries for the selected toolkit are loaded before importing
@@ -454,7 +485,9 @@ trace cannot link an earlier bundle by mistake.
 
 Failed emission restores the queued requests and pending scratch uses saved in
 the provider-session snapshot. Emitted IR and payload changes stay in place.
-Finalization removes only its own session. Lifecycle tests exercise failed
+Finalization removes only its own session. Retrying the same cooperative
+specialization through CuTe after a Windows link failure traces a fresh MLIR
+module. Lifecycle tests exercise failed
 compilation or linking followed by a successful retry, as well as repeated and
 nested compilation. These checks matter because one Python process can compile
 many kernels through the same CuTe DSL.
@@ -556,6 +589,9 @@ provider calls.
    * - Rendering, compilation, and artifacts
      - ``_compiler/_rendering.py``, ``_compiler/_bundle.py``,
        ``_compiler/_nvrtc.py``, ``_compiler/_cache.py``
+   * - Windows device linking
+     - ``_compiler/_windows_pipeline.py``, ``_compiler/_windows_lto.py``,
+       ``_compiler/_nvjitlink.py``
    * - Scratch layout, materialization, and lifetime
      - ``_compiler/_layout.py``, ``_compiler/_storage.py``,
        ``_compiler/_lifetime.py``
@@ -600,11 +636,10 @@ that diagram.
 
      python -m pytest -q python/cuda_coop_cutlass/tests/test_docs_sources.py
 
-  ``docs/conf.py`` suppresses docutils warnings, so the Sphinx build passes
-  when an include finds no file or marker and leaves the snippet out of the
-  page. CI runs this test when a pull request changes
-  ``python/cuda_coop_cutlass/``. CI skips it for a pull request that
-  changes only files under ``docs/``, so run it by hand.
+  The Sphinx build fails when an include finds no file or marker. It passes
+  when a marker text is on two lines of the file, and the page can then show
+  the wrong lines. ``docs/gen_docs.bash`` runs this test before the build,
+  so CI runs it for each pull request.
 * For compiler changes, check the source map above and the phase and swimlane
   diagrams in ``docs/python/coop_cutlass/visualizations/``. Update both the
   overview and Python-class SVGs, including each ``-mobile.svg`` variant.
@@ -883,7 +918,7 @@ registered the finalization hook. No C++ has been compiled yet.
 Emit the device calls
 ^^^^^^^^^^^^^^^^^^^^^
 
-Still in ``provider_load()``, stop on ``ffi(...)`` after
+Still in ``provider_load()``, stop on ``provider_ffi(...)`` after
 ``scratch_types, scratch_args = _scratch_arguments(...)``. Both are empty
 tuples. The FFI signature has two pointers: the source address
 and a per-thread result buffer containing two integers.
@@ -896,7 +931,7 @@ loads each thread's integers while the kernel runs.
 Continue. The launch-dimensions breakpoint stops first, with
 ``operation`` equal to ``"store"``. Continue again to the plan breakpoint
 for Store. It selects ``::cub::BLOCK_STORE_DIRECT``. In
-``provider_store()``, break on its ``ffi(...)`` call and inspect ``values``
+``provider_store()``, break on ``provider_ffi(...)`` and inspect ``values``
 and ``request.symbol_name``. Store passes the destination pointer and the
 two item values. Unlike Load, it needs no result buffer. Disable the plan
 and emission breakpoints after inspecting both operations.
@@ -945,22 +980,24 @@ Hand the link input back to CuTe
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Set a breakpoint near the end of ``_trace_finalize_hook()`` on
-``_bundle.append_link_library_attr(module, path)``. Continue and inspect
+the assignment to ``paths``. Continue and inspect
 ``path``. It names the cached ``.ltoir`` file containing both providers.
 The statement before this one,
 ``_convergence.lower_convergent_provider_calls(module, requests)``, has
 already run. ``print(module)`` now shows the Load and Store calls as
 ``llvm.call`` operations with the ``convergent`` attribute, where the
-rendering stop showed ``func.call``. Step over
-``append_link_library_attr`` and evaluate:
+rendering stop showed ``func.call``. Step over the assignment, then step
+over ``_attach_link_inputs``. On Linux, ``append_link_library_attr`` updates
+each GPU module, and you can evaluate:
 
 .. code-block:: python
 
    [(op.name, str(op.attributes["link-libraries"]))
     for op in module.body.operations if op.name == "gpu.module"]
 
-The GPU module now names that file as a link input. CuTe's compiler and
-final linker consume it to resolve the device calls. The example keeps
+On Windows, ``configure_device_link`` writes the link plan into
+``module.operation.attributes``. Both routes record the LTO-IR that
+nvJitLink uses to resolve the device calls. The example keeps
 its temporary cache alive through compilation and both launches.
 This handoff is a useful boundary when diagnosing a failure. When you reach
 it, provider compilation has finished. Kernel linking and execution are
@@ -1085,7 +1122,7 @@ argument contracts, and state transitions. Compile tests exercise real CuTe
 traces, launch metadata, FFI emission, and lifecycle recovery. Runtime tests
 compare results and layouts against independent references, including
 partial tiles and repeated scratch reuse. For storage-policy routing, see
-``unit/test_load_store_plans.py``. For convergent provider calls, see
+``unit/test_load_store_plans.py``. For convergent group calls, see
 ``compile/test_convergence.py`` and ``runtime/test_convergence.py``.
 
 For a Load/Store or lifecycle change, the following are useful entry points

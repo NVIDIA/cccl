@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,8 +17,10 @@
 #endif // no system header
 
 #include <cub/block/block_store.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_exchange.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -201,7 +203,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_store.cuh>
+//!    #include <cub/warp/warp_store.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -432,7 +434,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_store.cuh>
+  //!    #include <cub/warp/warp_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -493,7 +495,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/warp/warp_store.cuh>
+  //!    #include <cub/warp/warp_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items ...)
   //!    {

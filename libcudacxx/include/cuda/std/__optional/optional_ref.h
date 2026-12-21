@@ -270,7 +270,7 @@ public:
   {
     if (__value_ == nullptr)
     {
-      __throw_bad_optional_access();
+      ::cuda::std::__throw_bad_optional_access();
     }
     return *__value_;
   }
@@ -281,6 +281,11 @@ public:
     static_assert(is_copy_constructible_v<_Tp>, "optional<T&>::value_or: T must be copy constructible");
     static_assert(is_convertible_v<_Up, _Tp>, "optional<T&>::value_or: U must be convertible to T");
     return __value_ != nullptr ? *__value_ : static_cast<_Tp>(::cuda::std::forward<_Up>(__v));
+  }
+
+  [[nodiscard]] _CCCL_API constexpr _Tp* get_ptr() const noexcept
+  {
+    return __value_;
   }
 
   template <class _Func>

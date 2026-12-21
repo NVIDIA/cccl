@@ -8,23 +8,27 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/barrier>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
+#include <cuda/barrier> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/hierarchy>
-#include <cuda/launch>
-#include <cuda/ptx>
+#include <cuda/hierarchy> // IWYU pragma: keep
+#include <cuda/launch> // IWYU pragma: keep
+#include <cuda/ptx> // IWYU pragma: keep
 #include <cuda/std/chrono>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
+
+#include <nv/target>
 
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include <testing.cuh>
 
-#include <c2h/device_and_stream.h>
+#include "test_macros.h" // IWYU pragma: keep
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 
 static_assert(cuda::std::is_default_constructible_v<cuda::shared_memory_barrier<>>);
 static_assert(!cuda::std::is_constructible_v<cuda::shared_memory_barrier<>, cuda::std::ptrdiff_t>);
@@ -591,11 +595,11 @@ __global__ void test_shared_memory_barrier_kernel()
                 test_shared_memory_barrier_sm90_extensions<Scope>();))
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 
 C2H_TEST("shared_memory_barrier", "[barrier]")
 {
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
   // Do not reference a kernel until the driver is known to provide the fabric status decoder device symbols.
   if (cuda::__driver::__version_below(13, 4))
   {
@@ -621,5 +625,5 @@ C2H_TEST("shared_memory_barrier", "[barrier]")
     cuda::launch(stream, config, test_shared_memory_barrier_kernel<cuda::thread_scope_cluster>);
     stream.sync();
   }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 }

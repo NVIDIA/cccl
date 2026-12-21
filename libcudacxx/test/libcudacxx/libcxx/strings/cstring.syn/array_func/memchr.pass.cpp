@@ -8,6 +8,8 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/std/__string/constexpr_c_functions.h>
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

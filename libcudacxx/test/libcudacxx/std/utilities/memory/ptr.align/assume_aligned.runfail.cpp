@@ -10,6 +10,8 @@
 // UNSUPPORTED: force-tile
 // error: calling a __host__ __device__ function in tile is not allowed
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/memory>
 
 #include <test_macros.h>

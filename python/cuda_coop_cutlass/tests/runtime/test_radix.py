@@ -14,43 +14,28 @@ from contextlib import ExitStack
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import cute
 
 import cuda.coop.cutlass as coop
 from tests.runtime_support import (
+    FLOAT_DTYPES,
     NUMPY_DTYPES,
     cutlass_dtype,
     device_array,
+    is_float_dtype,
     parametrize_sweep,
     values_for,
+)
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
 )
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 _INTEGER_KEYS = (np.int32, np.uint32, np.int64, np.uint64)
-
-
-class _Readonly:
-    """Expose a payload snapshot that has no item-assignment method.
-
-    Extent, dtype, and alignment stay visible; the dtype may still be None.
-    The operation can copy this input, infer its dtype, and return a separate
-    result without writing to the input.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread = source.items_per_thread
-        self.dtype = source.dtype
-        self.alignment = source.alignment
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _keys(dtype, size):
@@ -63,9 +48,39 @@ def _keys(dtype, size):
 
     dtype = np.dtype(dtype)
     result = values_for(dtype, size, shift=19)
-    if dtype.kind == "f":
+    if is_float_dtype(dtype):
         unsigned = np.dtype(f"uint{dtype.itemsize * 8}")
-        if dtype.itemsize == 4:
+        if dtype == np.float16:
+            patterns = [
+                0x0000,
+                0x8000,
+                0x7C00,
+                0xFC00,
+                0x7E01,
+                0x7E23,
+                0xFE05,
+                0xFE19,
+                0x7BFF,
+                0xFBFF,
+                0x3E00,
+                0xBE00,
+            ]
+        elif dtype.itemsize == 2:
+            patterns = [
+                0x0000,
+                0x8000,
+                0x7F80,
+                0xFF80,
+                0x7FC1,
+                0x7FD3,
+                0xFFC5,
+                0xFFD9,
+                0x7F7F,
+                0xFF7F,
+                0x3FC0,
+                0xBFC0,
+            ]
+        elif dtype.itemsize == 4:
             patterns = [
                 0x00000000,
                 0x80000000,
@@ -120,7 +135,7 @@ def _digits(keys, begin, end):
     sign = unsigned.type(1 << (keys.dtype.itemsize * 8 - 1))
     if keys.dtype.kind == "i":
         bits ^= sign
-    elif keys.dtype.kind == "f":
+    elif is_float_dtype(keys.dtype):
         bits = np.where(bits & sign, ~bits, bits ^ sign)
         # Signed zeros compare equally while retaining their original bits.
         bits[keys == 0] = sign
@@ -179,7 +194,7 @@ def _run_sort(
     control_type=cutlass.Int64,
     scalar=False,
     striped=False,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     block=(8, 4, 2),
     blocks=2,
@@ -261,8 +276,11 @@ def _run_sort(
                 values[item] = payloads[
                     offset + thread * items_per_thread + item
                 ]
-        if cutlass.const_expr(readonly):
-            key_input, value_input = _Readonly(keys), _Readonly(values)
+        if cutlass.const_expr(rebuilt):
+            key_input, value_input = (
+                rebuilt_payload(keys),
+                rebuilt_payload(values),
+            )
         else:
             key_input, value_input = keys, values
         if cutlass.const_expr(sharing is None):
@@ -389,7 +407,7 @@ def _run_sort(
 
     source = _keys(dtype, size)
     payload = (np.arange(size) % 113).astype(value_dtype)
-    if np.dtype(value_dtype).kind == "f":
+    if is_float_dtype(value_dtype):
         payload = np.arange(size, dtype=value_dtype) + np.dtype(
             value_dtype
         ).type(0.25)
@@ -448,7 +466,7 @@ def _run_rank(
     prefix=False,
     prefix_inferred=False,
     scalar=False,
-    readonly=False,
+    rebuilt=False,
     inferred=False,
     block=(8, 4, 2),
     blocks=2,
@@ -510,8 +528,8 @@ def _run_rank(
             )
             for item in cutlass.range_constexpr(items_per_thread):
                 keys[item] = sources[offset + thread * items_per_thread + item]
-        if cutlass.const_expr(readonly):
-            input_keys = _Readonly(keys)
+        if cutlass.const_expr(rebuilt):
+            input_keys = rebuilt_payload(keys)
         else:
             input_keys = keys
         if cutlass.const_expr(scalar):
@@ -655,7 +673,7 @@ def test_integral_sort(dtype, descending, pairs, items_per_thread):
     )
 
 
-@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("descending", (False, True))
 @pytest.mark.parametrize("striped", (False, True))
 @pytest.mark.parametrize("selected", (False, True))
@@ -697,11 +715,11 @@ def test_nonzero_begin_with_default_end(dtype):
 
 
 @pytest.mark.parametrize("pairs", (False, True))
-def test_readonly_inferred_sort_composes(pairs):
+def test_rebuilt_inferred_sort_composes(pairs):
     _run_sort(
         dtype=np.int64,
         pairs=pairs,
-        readonly=True,
+        rebuilt=True,
         inferred=True,
         chain=True,
     )
@@ -712,6 +730,8 @@ def test_readonly_inferred_sort_composes(pairs):
     (
         (np.int32, False, False),
         (np.uint64, True, True),
+        (np.float16, True, False),
+        (ml_dtypes.bfloat16, False, True),
         (np.float32, False, True),
         (np.float64, True, False),
     ),
@@ -776,8 +796,8 @@ def test_prefix_ascending_bin_ownership(bits, block, descending):
     )
 
 
-def test_readonly_inferred_rank_composes():
-    _run_rank(dtype=np.uint64, readonly=True, inferred=True, chain=True)
+def test_rebuilt_inferred_rank_composes():
+    _run_rank(dtype=np.uint64, rebuilt=True, inferred=True, chain=True)
 
 
 @pytest.mark.parametrize("descending", (False, True))

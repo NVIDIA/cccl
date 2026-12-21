@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,7 +14,10 @@
 #endif // no system header
 
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/policy_selector_concept.cuh>
 #include <cub/device/dispatch/tuning/common.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__cmath/round_up.h>
@@ -286,11 +289,11 @@ _CCCL_HOST_DEVICE_API constexpr auto memcpy_async_dyn_smem_for_tile_size(
   int smem_size = 0;
   for (const auto& input : inputs)
   {
-    smem_size =
-      static_cast<int>(::cuda::round_up(smem_size, (::cuda::std::max) (input.value_type_alignment, copy_alignment)));
-    // max head/tail padding is copy_alignment - sizeof(T) each
-    const int max_bytes_to_copy =
-      (input.value_type_size * tile_size) + ((::cuda::std::max) (copy_alignment - input.value_type_size, 0) * 2);
+    smem_size = static_cast<int>(
+      ::cuda::round_up(smem_size, (::cuda::std::max) (input.unwrapped_value_type_alignment(), copy_alignment)));
+    // max head/tail padding is copy_alignment - alignof(T) each
+    const int max_bytes_to_copy = (input.unwrapped_value_type_size() * tile_size)
+                                + ((::cuda::std::max) (copy_alignment - input.unwrapped_value_type_alignment(), 0) * 2);
     smem_size += max_bytes_to_copy;
   };
   return smem_size;
@@ -314,13 +317,13 @@ _CCCL_HOST_DEVICE_API constexpr auto bulk_copy_dyn_smem_for_tile_size(
   int tile_padding = bulk_copy_align;
   for (const auto& input : inputs)
   {
-    tile_padding = (::cuda::std::max) (tile_padding, input.value_type_alignment);
+    tile_padding = (::cuda::std::max) (tile_padding, input.unwrapped_value_type_alignment());
   }
 
   int smem_size = tile_padding; // for the barrier and padding
   for (const auto& input : inputs)
   {
-    smem_size += tile_padding + (input.value_type_size * tile_size);
+    smem_size += tile_padding + (input.unwrapped_value_type_size() * tile_size);
   }
   return smem_size;
 }
@@ -400,8 +403,8 @@ struct bulk_copy_tuning
 template <int InputCount>
 struct policy_selector
 {
-  bool requires_stable_address;
-  bool dense_output;
+  bool requires_stable_address = false;
+  bool dense_output            = false;
   ::cuda::std::array<iterator_info, InputCount> inputs;
   iterator_info output;
 
@@ -461,22 +464,30 @@ struct policy_selector
   {
     const bool no_input_streams = InputCount == 0;
 
-    bool all_inputs_contiguous                  = true;
-    bool all_input_values_trivially_reloc       = true;
     bool can_memcpy_contiguous_inputs           = true;
     bool all_value_types_have_power_of_two_size = ::cuda::is_power_of_two(output.value_type_size);
     for (const auto& input : inputs)
     {
-      all_inputs_contiguous &= input.is_contiguous;
-      all_input_values_trivially_reloc &= input.value_type_is_trivially_relocatable;
-      // the vectorized kernel supports mixing contiguous and non-contiguous iterators
-      can_memcpy_contiguous_inputs &= !input.is_contiguous || input.value_type_is_trivially_relocatable;
+      // the vectorized kernel supports mixing contiguous and non-contiguous iterators. It loads the elements in memory
+      // of contiguous and unwrappable iterators in vectors.
+      can_memcpy_contiguous_inputs &=
+        input.is_contiguous
+          ? input.value_type_is_trivially_relocatable
+          : (!input.can_unwrap_to_contiguous || input.unwrapped_value_is_trivially_relocatable);
       _CCCL_ASSERT(input.value_type_size > 0, "Iterators to inputs must not have a value_type of zero size");
-      all_value_types_have_power_of_two_size &= ::cuda::is_power_of_two(input.value_type_size);
+      all_value_types_have_power_of_two_size &= ::cuda::is_power_of_two(input.unwrapped_value_type_size());
     }
-    const bool can_memcpy_all_inputs = all_inputs_contiguous && all_input_values_trivially_reloc;
-    const bool fallback_to_prefetch  = requires_stable_address || !can_memcpy_contiguous_inputs || !dense_output;
-    const int min_bytes_in_flight    = _CUB::detail::transform::cc_to_min_bytes_in_flight(cc);
+
+    bool can_memcpy_all_unwrapped_inputs = true;
+    for (const auto& input : inputs)
+    {
+      can_memcpy_all_unwrapped_inputs &=
+        input.is_contiguous
+          ? input.value_type_is_trivially_relocatable
+          : (input.can_unwrap_to_contiguous && input.unwrapped_value_is_trivially_relocatable);
+    }
+    const bool fallback_to_prefetch = requires_stable_address || !can_memcpy_contiguous_inputs || !dense_output;
+    const int min_bytes_in_flight   = _CUB::detail::transform::cc_to_min_bytes_in_flight(cc);
 
     if (cc >= ::cuda::compute_capability{9, 0}) // handles sm_100 as well
     {
@@ -518,13 +529,13 @@ struct policy_selector
       int max_alignment = alignment;
       for (const auto& input : inputs)
       {
-        max_alignment = (::cuda::std::max) ({max_alignment, input.value_type_alignment});
+        max_alignment = (::cuda::std::max) ({max_alignment, input.unwrapped_value_type_alignment()});
       }
 
       bool tile_sizes_retain_alignment = true;
       for (const auto& input : inputs)
       {
-        tile_sizes_retain_alignment &= (input.value_type_size * async_block_size) % max_alignment == 0;
+        tile_sizes_retain_alignment &= (input.unwrapped_value_type_size() * async_block_size) % max_alignment == 0;
       }
 
       // on Hopper, the vectorized kernel performs better for 1 and 2 byte values, except for BabelStream mul (1 input)
@@ -536,8 +547,9 @@ struct policy_selector
       }
 
       const bool enough_threads_for_peeling = async_block_size >= alignment; // head and tail bytes
-      const bool fallback_to_vectorized = exhaust_smem || !tile_sizes_retain_alignment || !enough_threads_for_peeling
-                                       || no_input_streams || !can_memcpy_all_inputs || vector_kernel_is_faster;
+      const bool fallback_to_vectorized =
+        exhaust_smem || !tile_sizes_retain_alignment || !enough_threads_for_peeling || no_input_streams
+        || !can_memcpy_all_unwrapped_inputs || vector_kernel_is_faster;
 
       const auto algorithm =
         fallback_to_prefetch ? TransformAlgorithm::prefetch
@@ -571,14 +583,14 @@ struct policy_selector
           inputs, threads_per_block * async.min_items_per_thread, ldgsts_size_and_align)
         > int{max_smem_per_block};
 
-      // on Ampere, the vectorized kernel performs better for 1 and 2 byte values
-      bool use_vector_kernel_on_ampere = output.value_type_size < 4 && inputs.size() > 1;
+      // on Ampere, the vectorized kernel performs better for 1, 2 and 4 byte values
+      bool use_vector_kernel_on_ampere = output.value_type_size <= 4 && inputs.size() > 1;
       for (const auto& input : inputs)
       {
-        use_vector_kernel_on_ampere &= input.value_type_size < 4;
+        use_vector_kernel_on_ampere &= input.value_type_size <= 4;
       }
       const bool fallback_to_vectorized =
-        exhaust_smem || no_input_streams || !can_memcpy_all_inputs || use_vector_kernel_on_ampere;
+        exhaust_smem || no_input_streams || !can_memcpy_all_unwrapped_inputs || use_vector_kernel_on_ampere;
 
       const auto algorithm =
         fallback_to_prefetch ? TransformAlgorithm::prefetch

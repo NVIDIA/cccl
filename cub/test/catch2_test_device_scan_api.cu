@@ -1,22 +1,29 @@
 // SPDX-FileCopyrightText: Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
+#include <cub/detail/future_value.cuh>
 #include <cub/device/device_scan.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/argument>
+#include <cuda/functional>
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
 
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/vector.h>
 
 CUB_TEST("Device inclusive scan works", "[scan][device]", CUB_SMALL)
 {
-  // example-begin device-inclusive-scan
+  // example-begin device-inclusive-scan-basic
   thrust::device_vector<int> input{0, -1, 2, -3, 4, -5, 6};
   thrust::device_vector<int> out(input.size());
 
@@ -48,7 +55,7 @@ CUB_TEST("Device inclusive scan works", "[scan][device]", CUB_SMALL)
   }
 
   const thrust::host_vector<int> expected{1, 1, 2, 2, 4, 4, 6};
-  // example-end device-inclusive-scan
+  // example-end device-inclusive-scan-basic
   REQUIRE(query_error == cudaSuccess);
   REQUIRE(error == cudaSuccess);
 

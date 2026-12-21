@@ -22,6 +22,7 @@
 // constexpr default_sentinel_t cend() const noexcept;
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/iterator>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>

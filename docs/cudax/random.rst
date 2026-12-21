@@ -8,10 +8,6 @@ Include ``<cuda/experimental/random.cuh>`` to use these engines in the ``cuda::e
 These scrambled *Multiply-With-Carry (MWC)* engines implement the `RandomNumberEngine <https://en.cppreference.com/w/cpp/named_req/RandomNumberEngine>`_ interface and produce unsigned 32-bit values over the entire range ``[0, 2^32 - 1]``.
 They use the **MWC64X/32** and **MWC128X/32** algorithms from `Scrambled Multiply-with-Carry Pseudorandom Number Generators <https://arxiv.org/abs/2610.27313>`_.
 
-.. note::
-
-    These engines are not cryptographic generators and are not recommended for simulation or scientific computing requiring independently validated streams.
-
 .. list-table::
    :header-rows: 1
 

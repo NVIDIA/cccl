@@ -19,10 +19,12 @@
  * such a buffer; a buffer the user registered is left alone everywhere.
  */
 
+#include <cuda/experimental/__stf/internal/ctx_resource.cuh>
 #include <cuda/experimental/stf.cuh>
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <thread>

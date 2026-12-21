@@ -17,6 +17,8 @@
 
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 _CCCL_EXEC_CHECK_DISABLE

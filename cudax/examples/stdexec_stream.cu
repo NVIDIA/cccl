@@ -8,11 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/__exception/cuda_error.h>
+
 #include <cuda/experimental/execution.cuh>
 
 #include <nv/target>
 
 #include <cstdio>
+#include <exception>
+#include <utility>
 
 #include <cuda_runtime_api.h>
 

@@ -290,10 +290,11 @@ resolution, and numerical behavior.
 
 Flag an unparenthesized call to a function literally named `max`/`min` (e.g.
 `std::numeric_limits<T>::max()`), and any new member or trait named `max`/`min`. On Windows,
-`<windows.h>` defines `max`/`min` as function-like macros, breaking such code. Headers sandwiched
-between `<cuda/std/__cccl/prologue.h>`/`epilogue.h` (libcudacxx, cudax) are safe; everywhere else
-(CUB, Thrust, tests, examples), require the macro-safe spelling `(std::numeric_limits<T>::max)()`
-and prefer other member names. Candidate for a pre-commit grep.
+`<windows.h>` defines `max`/`min` as function-like macros, breaking such code; CI misses it because
+CCCL's CMake defines `NOMINMAX` for MSVC. The prologue does not protect them: only headers that
+push and undefine `min`/`max` locally, like `<cuda/std/__limits/numeric_limits.h>`, are safe.
+Everywhere else, require the macro-safe spelling `(std::numeric_limits<T>::max)()` and prefer
+other member names. Candidate for a pre-commit grep.
 
 ## perf.benchmark-exec-tag-sync-without-sync-call (important, nvbench benchmark harness `state.exec(...)` calls)
 
@@ -507,6 +508,24 @@ new public member of an existing primitive, or a new algorithm/backend of one (e
 interface in the test kernel (templates are only checked when instantiated). CUB's header and unit
 tests are never compiled with NVRTC, so constructs NVRTC rejects pass CI and break NVRTC users.
 Internal headers reachable only via internal code (`agent/`, `device/dispatch/`) are exempt.
+
+## test.lit-host-launched-kernel (important, libcudacxx lit tests `libcudacxx/test/libcudacxx/**/*.pass.cpp`)
+
+<!-- provenance:
+  review feedback on #12983 (https://github.com/NVIDIA/cccl/pull/12983#discussion_r4810344667) new election tests launched their own kernel from the host branch of `main`, so no check ran under NVRTC
+-->
+
+The lit harness (`libcudacxx/test/libcudacxx/force_include.h`) runs the test's `main` on the host and
+again inside a kernel; the NVRTC runner (`libcudacxx/test/utils/nvidia/nvrtc/nvrtcc_common.h`) runs
+only the device `main`. When a diff adds a `.pass.cpp` test that defines its own `__global__` kernel
+and launches it from an `NV_IF_TARGET(NV_IS_HOST, ...)` branch of `main`, flag it: under NVRTC no
+check executes and the test still passes. Put device checks, as `assert`s (the NVRTC kernel discards
+the return value of `main`), in a `TEST_DEVICE_FUNC` helper called from the `NV_IS_DEVICE` branch of
+`main`; if they need several threads, assign `cuda_thread_count` a decimal integer literal in the host
+branch (nvrtcc regex-matches it), as in `cuda/memcpy_async/memcpy_async_block.pass.cpp`. Acceptable
+only when the harness kernel cannot express the launch (e.g. kernel arguments) and the test makes the
+NVRTC gap explicit: the kernel and its launch are guarded with `#if !_CCCL_CUDA_COMPILER(NVRTC)`, or the
+test is marked `// UNSUPPORTED: nvrtc`.
 
 ## perf.intrinsic-wrapper-codegen-parity (important, new generic wrappers over device intrinsics in libcudacxx/cub)
 

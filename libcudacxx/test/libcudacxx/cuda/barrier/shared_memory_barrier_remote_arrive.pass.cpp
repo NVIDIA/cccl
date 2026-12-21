@@ -21,6 +21,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include <cooperative_groups.h>

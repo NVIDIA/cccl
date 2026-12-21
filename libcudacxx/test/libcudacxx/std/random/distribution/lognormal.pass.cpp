@@ -18,6 +18,7 @@
 // template<class RealType = double>
 // class lognormal_distribution
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/random>

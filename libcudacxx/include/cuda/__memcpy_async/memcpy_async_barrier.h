@@ -69,7 +69,7 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_barrier(
       : ::cuda::std::uint32_t(__completion_mechanism::__async_group);
 
   // Alignment: Use the maximum of the alignment of _Tp and that of a possible cuda::aligned_size_t.
-  constexpr auto __align = ::cuda::std::max(alignof(_Tp), __get_size_align_v<_Size>);
+  constexpr auto __align = (::cuda::std::max) (alignof(_Tp), __get_size_align_v<_Size>);
   // Cast to char pointers. We don't need the type for alignment anymore and
   // erasing the types reduces the number of instantiations of down-stream
   // functions.

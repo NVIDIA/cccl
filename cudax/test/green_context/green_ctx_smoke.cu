@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/devices>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
@@ -15,7 +16,6 @@
 #include <cuda/experimental/stream.cuh>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #if _CCCL_CTK_AT_LEAST(12, 5)
 C2H_TEST("Green context", "[green_context]")

@@ -37,6 +37,7 @@
         * __fpmp2_to_int, __fpmp2_to_uint, __fpmp2_to_ll, __fpmp2_to_ull
         * __fpmp2_from_double supports CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP (integer-only, no FP64)
         * __fpmp2_to_double supports CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE (integer-only, no FP64)
+        * __fpmp2_high_from_double, __fpmp2_high_to_double: the exact versions, used by fpmp2_accuracy::high
 
     - Basic Arithmetic:
         * Addition: __fpmp2_add, __fpmp2_low_add, __fpmp2_high_add
@@ -91,9 +92,12 @@
 #include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
 #include <cuda/std/__cccl/preprocessor.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/fma.h> // IWYU pragma: keep
+#include <cuda/std/__cmath/isfinite.h>
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/roots.h> // IWYU pragma: keep
 #include <cuda/std/__cmath/rounding_functions.h> // IWYU pragma: keep
+#include <cuda/std/__floating_point/decompose.h>
+#include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -114,10 +118,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // External configuration macros
 */
 
-// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS /
+// The public knobs CCCL_FPMP_LIB / CCCL_FPMP_INLINE / CCCL_FPMP_EXPLICIT_CASTS / CCCL_FPMP_IMPLICIT_CONSTANTS /
 // CCCL_FPMP_OPTIMIZED_DOUBLE_TO_FPMP / CCCL_FPMP_OPTIMIZED_FPMP_TO_DOUBLE are
 // defined in the user-facing entry point <cuda/__fp/fpmp.h>, which also maps them
-// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT,
+// to the internal switches (_CCCL_FPMP_USE_LIB, _CCCL_FPMP_EXPLICIT, _CCCL_FPMP_CONSTANT_CASTS,
 // _CCCL_FPMP_USE_OPT_FROM_DOUBLE, _CCCL_FPMP_USE_OPT_TO_DOUBLE) used below. The
 // standalone libcufp build TU includes this header directly and drives the mode
 // via _CCCL_FPMP_BUILD_LIB, so it does not need the public knobs.
@@ -244,7 +248,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // -D_CCCL_FPMP_FP128_DEVICE_OPS=1, and either macro can be forced off.
 */
 #ifndef _CCCL_FPMP_FP128_ENABLE
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    if (_CCCL_FPMP_HAS_FLOAT128_TYPE == 1) && (_CCCL_PTX_ARCH() >= 1000)
 #      define _CCCL_FPMP_FP128_ENABLE 1
 #    else
@@ -262,7 +266,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #ifndef _CCCL_FPMP_FP128_DEVICE_OPS
 #  if (_CCCL_FPMP_FP128_ENABLE == 0) || !_CCCL_CUDA_COMPILATION()
 #    define _CCCL_FPMP_FP128_DEVICE_OPS 0
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_FPMP_FP128_DEVICE_OPS 1
 #  elif defined(__CUDA_ARCH_LIST__)
 // Folds the list into one conjunction: 800,1000 becomes 1 &&(800 >= 1000) &&(1000 >= 1000).
@@ -466,6 +470,14 @@ inline constexpr bool __fpmp2_is_fp64_v = ::cuda::std::is_same_v<_Tp, double>;
 template <typename _Tp>
 inline constexpr bool __fpmp2_is_supported_fp_v = __fpmp2_is_fp32_v<_Tp> || __fpmp2_is_fp64_v<_Tp>;
 
+// The unsigned integer that holds the bits of a limb, and the signed one of that width.
+// They are defined here because fpmp_math.h uses them in library mode too. The kernel headers
+// that also use them are not included in library mode.
+template <typename _FpType>
+using __fpmp_limb_bits_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, uint32_t, uint64_t>;
+template <typename _FpType>
+using __fpmp_limb_key_t = ::cuda::std::conditional_t<__fpmp2_is_fp32_v<_FpType>, int32_t, int64_t>;
+
 /*
 // Floating-point sources that reach the single-limb constructor of an fpmp2 with element
 // type _Fp without losing anything: _Fp itself, and float widening into a double-based
@@ -478,6 +490,55 @@ inline constexpr bool __fpmp2_is_supported_fp_v = __fpmp2_is_fp32_v<_Tp> || __fp
 template <typename _Tp, typename _Fp>
 inline constexpr bool __fpmp2_is_lossless_fp_v =
   ::cuda::std::is_same_v<_Tp, _Fp> || (__fpmp2_is_fp32_v<_Tp> && __fpmp2_is_fp64_v<_Fp>);
+
+#if _CCCL_FPMP_CONSTANT_CASTS == 1
+/*
+// CCCL_FPMP_IMPLICIT_CONSTANTS (see fpmp_common.h): the implicit double -> fp32mp2
+// constructors accept constants only. Where consteval exists they are consteval, except
+// under nvcc before 13.5, NVRTC before 13.3 and with MSVC. nvcc 12.9 to 13.4 evaluate a
+// consteval constructor inside an unevaluated operand. is_convertible_v<double, fp32mp2>
+// then fails to compile where the trait is not a compiler builtin, which is under a host
+// GCC before 14, and so does a decltype of a call that converts a double, under any host.
+// Under nvcc 13.5, MSVC 14.44 rejects the constructor in fp32mp2 x = 0.1; as not
+// a constant expression. Elsewhere they are force-inlined constexpr constructors that pass
+// their argument through __fpmp2_constant_double, which calls a function declared with the
+// error attribute unless __builtin_constant_p holds. For a constant, optimization removes
+// the call with its branch, so the check runs only in optimized GCC or Clang host code.
+// _CCCL_FPMP_HAS_CONSTEVAL_CTOR() tells the tests which of the two they get.
+*/
+#  if _CCCL_STD_VER >= 2020 && __cpp_consteval >= 201811L && !_CCCL_CUDA_COMPILER(NVCC, <, 13, 5) \
+    && !_CCCL_CUDA_COMPILER(NVRTC, <, 13, 3) && !_CCCL_COMPILER(MSVC)
+#    define _CCCL_FPMP_CONSTANT_CTOR        consteval
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 1
+#  else // ^^^ consteval ^^^ / vvv no consteval vvv
+#    define _CCCL_FPMP_CONSTANT_CTOR        _CCCL_FORCEINLINE constexpr
+#    define _CCCL_FPMP_HAS_CONSTEVAL_CTOR() 0
+#    if defined(__OPTIMIZE__) && _CCCL_HOST_COMPILATION() && (_CCCL_COMPILER(GCC) || _CCCL_COMPILER(CLANG)) \
+      && _CCCL_HAS_ATTRIBUTE(__error__) && defined(_CCCL_BUILTIN_CONSTANT_P)
+#      define _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+_CCCL_HOST_DEVICE_API void __fpmp2_implicit_conversion_of_run_time_double() noexcept
+  __attribute__((__error__("implicit conversion of a run-time double to fp32mp2: write the cast, fp32mp2(d)")));
+#    endif // diagnosable
+#  endif // ^^^ no consteval ^^^
+
+// Returns __d. Without consteval, reports a __d the compiler does not know where it can.
+// Constant evaluation is skipped: there the value is known by definition, and
+// __builtin_constant_p is not required to say so about a function parameter. A compiler
+// that cannot tell constant evaluation apart skips the check altogether.
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr double __fpmp2_constant_double(double __d) noexcept
+{
+#  ifdef _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+  {
+    if (!_CCCL_BUILTIN_CONSTANT_P(__d))
+    {
+      ::cuda::__fpmp2_implicit_conversion_of_run_time_double();
+    }
+  }
+#  endif // _CCCL_FPMP_DIAGNOSE_RUN_TIME_DOUBLE
+  return __d;
+}
+#endif // _CCCL_FPMP_CONSTANT_CASTS == 1
 
 // Significand bits of one limb, counting the implicit leading bit.
 template <typename _Fp>
@@ -657,22 +718,55 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_rn(float __x) noexcep
                     }),
                     (return 1.0f / ::sqrtf(__x);))
 }
-// The seed of the fpmp2 square root kernel: returns y ~ sqrt(a) and stores h ~ 1 / (2 sqrt(a)).
+// The seeds of the fpmp2 division and of the short square root kernels. The kernels correct
+// them with a residual, so they need about half the bits of a limb: for binary32 these are the
+// approximate instructions above.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_div_seed(float __x) noexcept
+{
+  return ::cuda::__fpmp_rcp_rn(__x);
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_low_div_seed(float __x) noexcept
+{
+  return ::cuda::__fpmp_rcp_rn(__x);
+}
+// The seed of the default division of a by x. The dividend matters to the binary64 seed alone.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_div_seed(float __x, float) noexcept
+{
+  return ::cuda::__fpmp_rcp_rn(__x);
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_rsqrt_seed(float __x) noexcept
+{
+  return ::cuda::__fpmp_rsqrt_rn(__x);
+}
+// The seed of __fpmp2_high_sqrt: returns y ~ sqrt(a) and stores h ~ 1 / (2 sqrt(a)).
 // y is within an ulp of the root, which keeps the residual a - y^2 an exact single-limb
 // number; h only needs a few bits more than half of a limb. The host takes the correctly
 // rounded square root, the device a single-limb Newton step on its approximate reciprocal
-// square root. A zero a gives y = h = 0.
+// square root. For a zero the device kernel returns NaN, which __fpmp2_high_sqrt_scaled
+// replaces. The host keeps the zero out of its division, which would raise the divide-by-zero
+// exception there.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE float __fpmp_sqrt_seed(const float __a, float* __h) noexcept
 {
   float __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const float __r = (__a == 0.0f) ? 0.0f : ::cuda::__fpmp_rsqrt_rn(__a);
-     const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
-     *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
-     __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);),
-    (__y = ::sqrtf(__a); *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;))
+    ({
+      const float __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      const float __z = ::cuda::__fpmp_mul_rn(__a, __r);
+      *__h            = ::cuda::__fpmp_mul_rn(0.5f, __r);
+      __y             = ::cuda::__fpmp_fma_rn(*__h, ::cuda::__fpmp_fma_rn(-__z, __z, __a), __z);
+    }),
+    ({
+      __y  = ::sqrtf(__a);
+      *__h = (__a == 0.0f) ? 0.0f : 0.5f / __y;
+    }))
   return __y;
+}
+// Whether x, the high limb of the operand of a square root, is below the range of the high
+// kernels: under 2^-96 in magnitude, zero included. A NaN counts as well, and stays one.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(float __x) noexcept
+{
+  return !(::cuda::__fpmp_internal_fabs(__x) >= 0x1p-96f);
 }
 // Fast single-precision base-2 exp / log mapped to the FP32 SFU approximation units
 // (ex2.approx / lg2.approx) on device and to the libm single-precision routines on the
@@ -875,17 +969,123 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_rsqrt_rn(double __x) noexc
 {
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::rsqrt(__x);), (return 1.0 / ::cuda::std::sqrt(__x);))
 }
-// The double-precision seed of the fpmp2 square root kernel: as above, the device taking its
-// reciprocal square root as it is.
+// Whether x is +0 or -0. The binary64 overload tests the bits: on a device that rations FP64,
+// a binary64 comparison costs as much as an operation of the kernel that asks.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_is_zero(float __x) noexcept
+{
+  return __x == 0.0f;
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_is_zero(double __x) noexcept
+{
+  return (::cuda::std::bit_cast<uint64_t>(__x) << 1) == 0;
+}
+// The binary64 seeds of the division kernels. On the device the correctly rounded reciprocal
+// costs about as much as the rest of a division, and the kernels do not need it: the default
+// division corrects its quotient with a residual, for which a relative error of 2^-27 is
+// enough. rcp.approx.ftz.f64 is good to 2^-20 and one Newton step takes it to 2^-39. The low
+// division takes one residual step only and needs the seed within about an ulp, which the
+// cubic step r (1 + d + d^2), d = 1 - x r, gives in one operation more.
+//
+// The approximate instruction flushes a subnormal operand and a subnormal result to zero.
+// Where x or its reciprocal is not a normal number (biased exponent 0 or above 2044), and in
+// the binade below (biased exponent 2044), the seed is the correctly rounded reciprocal, as it
+// is on the host. Near the top of that binade the reciprocal is within a relative 2^-20 of the
+// smallest normal number, where the approximate one can be subnormal and is flushed to zero.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_rcp_is_edge(double __x) noexcept
+{
+  const uint32_t __e = static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__x) >> 32) & 0x7FF00000U;
+  return __e - 0x00100000U > 0x7FA00000U;
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x) noexcept
+{
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE,
+                    ({
+                      if (::cuda::__fpmp_rcp_is_edge(__x))
+                      {
+                        return ::__drcp_rn(__x);
+                      }
+                      double __r;
+                      asm("rcp.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+                      return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(-__x, __r, 1.0), __r);
+                    }),
+                    (return 1.0 / __x;))
+}
+// The seed of the default division of a by x, for the unscaled operands. That division makes
+// up for the 2^-39 of the seed with the residual a - x q of its first quotient, which is about
+// 2^-39 |a|. Below 2^-983 or so the residual falls into the subnormal range, where it is
+// rounded to a multiple of 2^-1074, and under a subnormal dividend nothing of it is left: the
+// quotient would keep the error of the seed. A dividend below 2^-915 takes the correctly
+// rounded reciprocal instead; from 2^-915 on no residual of the kernel reaches below 2^-1074.
+// The low division needs no such step, as its seed is within about an ulp, and the high
+// division scales a small dividend up first. The two tests share one branch, so that the
+// kernel holds the correctly rounded reciprocal once.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_div_seed(double __x, [[maybe_unused]] double __a) noexcept
+{
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    ({
+      const uint32_t __e = static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__a) >> 32) & 0x7FF00000U;
+      if (__e < (108U << 20) || ::cuda::__fpmp_rcp_is_edge(__x))
+      {
+        return ::__drcp_rn(__x);
+      }
+      double __r;
+      asm("rcp.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+      return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(-__x, __r, 1.0), __r);
+    }),
+    (return 1.0 / __x;))
+}
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_low_div_seed(double __x) noexcept
+{
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE,
+                    ({
+                      if (::cuda::__fpmp_rcp_is_edge(__x))
+                      {
+                        return ::__drcp_rn(__x);
+                      }
+                      double __r;
+                      asm("rcp.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+                      const double __d = ::cuda::__fpmp_fma_rn(-__x, __r, 1.0);
+                      return ::cuda::__fpmp_fma_rn(__r, ::cuda::__fpmp_fma_rn(__d, __d, __d), __r);
+                    }),
+                    (return 1.0 / __x;))
+}
+// The binary64 seed of the short square root kernels: on the device the gross reciprocal
+// square root, good to 2^-20, which the kernels refine themselves; a subnormal operand is
+// flushed to zero. The host divides.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_rsqrt_seed(double __x) noexcept
+{
+  NV_IF_ELSE_TARGET(NV_IS_DEVICE,
+                    ({
+                      double __r;
+                      asm("rsqrt.approx.ftz.f64 %0,%1;" : "=d"(__r) : "d"(__x));
+                      return __r;
+                    }),
+                    (return 1.0 / ::cuda::std::sqrt(__x);))
+}
+// The double-precision seed of __fpmp2_high_sqrt: as the single-precision one, but the device
+// takes y = a r for its reciprocal square root r as it is, without a Newton step.
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double __fpmp_sqrt_seed(const double __a, double* __h) noexcept
 {
   double __y;
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (const double __r = (__a == 0.0) ? 0.0 : ::cuda::__fpmp_rsqrt_rn(__a); *__h = ::cuda::__fpmp_mul_rn(0.5, __r);
-     __y                                                                        = ::cuda::__fpmp_mul_rn(__a, __r);),
-    (__y = ::cuda::std::sqrt(__a); *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;))
+    ({
+      const double __r = ::cuda::__fpmp_rsqrt_rn(__a);
+      *__h             = ::cuda::__fpmp_mul_rn(0.5, __r);
+      __y              = ::cuda::__fpmp_mul_rn(__a, __r);
+    }),
+    ({
+      __y  = ::cuda::std::sqrt(__a);
+      *__h = (__a == 0.0) ? 0.0 : 0.5 / __y;
+    }))
   return __y;
+}
+// The same for binary64, under 2^-960 in magnitude, except that a NaN does not count. It tests
+// the exponent bits: see __fpmp_is_zero.
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool __fpmp_sqrt_is_tiny(double __x) noexcept
+{
+  return (static_cast<uint32_t>(::cuda::std::bit_cast<uint64_t>(__x) >> 32) & 0x7FFFFFFFu) < (63u << 20);
 }
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int32_t __fpmp_fp2int_rz(double __x) noexcept
 {
@@ -933,7 +1133,8 @@ _CCCL_HOST_DEVICE_API inline double __fpmp_ll2fp_rz<double>(int64_t __x) noexcep
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ll2double_rz(__x);), ({
                       double __d          = static_cast<double>(__x);
                       long double __exact = static_cast<long double>(__x);
-                      if ((__x > 0 && __d > __exact) || (__x < 0 && __d < __exact))
+                      if ((__x > 0 && static_cast<long double>(__d) > __exact)
+                          || (__x < 0 && static_cast<long double>(__d) < __exact))
                       {
                         __d = ::nextafter(__d, 0.0);
                       }
@@ -946,7 +1147,7 @@ _CCCL_HOST_DEVICE_API inline double __fpmp_ull2fp_rz<double>(uint64_t __x) noexc
   NV_IF_ELSE_TARGET(NV_IS_DEVICE, (return ::__ull2double_rz(__x);), ({
                       double __d          = static_cast<double>(__x);
                       long double __exact = static_cast<long double>(__x);
-                      if (__d > __exact)
+                      if (static_cast<long double>(__d) > __exact)
                       {
                         __d = ::nextafter(__d, 0.0);
                       }
@@ -1054,6 +1255,9 @@ __fpmp_fast_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_l
 
 // Add 2 floats, returning the answer exactly in 'hi' and 'lo' parts.
 // This makes no assumptions on the magnitudes of |x| and |y|.
+// At the very top of the range an intermediate can overflow where the sum does not: 'a_prime',
+// which is within half an ulp of 'x', and only for an 'x' that is the largest finite number
+// in magnitude. 'lo' is then not finite beside a finite 'hi'.
 template <typename _FpType>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
 __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) noexcept
@@ -1065,6 +1269,105 @@ __fpmp_two_sum(const _FpType __x, const _FpType __y, _FpType* const __res_lo) no
   _FpType __delta_b = ::cuda::__fpmp_sub_rn(__y, __b_prime);
   *__res_lo         = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
   return __res_hi;
+}
+
+// Add 'x' and 'm' * 'y', returning the answer exactly in 'hi' and 'lo' parts: the 2Sum above
+// with the multiplier folded into its two fmas, so that 'm' * 'y' is never formed.
+// Assumes 'm' * 'y' is exact, as it is for a multiplier of 0, +-1 or any other power of two.
+// With 'm' == 1 the result is that of the function above, and with 'm' == 0 it is ('x', 0).
+// As there, an intermediate can overflow where the sum does not: here 'b_prime', which is
+// within half an ulp of 'm' * 'y', and only where that product is the largest finite number
+// in magnitude.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_two_sum_scaled(const _FpType __x, const _FpType __y, const _FpType __m, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi  = ::cuda::__fpmp_fma_rn(__y, __m, __x);
+  const _FpType __b_prime = ::cuda::__fpmp_sub_rn(__res_hi, __x);
+  const _FpType __a_prime = ::cuda::__fpmp_sub_rn(__res_hi, __b_prime);
+  const _FpType __delta_a = ::cuda::__fpmp_sub_rn(__x, __a_prime);
+  const _FpType __delta_b = ::cuda::__fpmp_fma_rn(__y, __m, -__b_prime);
+  *__res_lo               = ::cuda::__fpmp_add_rn(__delta_a, __delta_b);
+  return __res_hi;
+}
+
+// Add 'x' * 'y' to 's': the fast 2Sum above with the product folded into its two fmas, 3
+// operations where the 2Mult and the fast 2Sum it replaces take 5. 'hi' is the sum rounded
+// once, and 'lo' its rounding error, rounded once in turn: the error of an fma can need two
+// floats, so 'lo' is exact only where it fits one.
+// Assumes 'hi' - 's' is exact. It is for 's' == 0 and wherever 'hi' is within a factor of two
+// of 's', which a product of at most half the magnitude of 's' ensures.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE _FpType
+__fpmp_fast_two_fma(const _FpType __x, const _FpType __y, const _FpType __s, _FpType* const __res_lo) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  const _FpType __diff   = ::cuda::__fpmp_sub_rn(__res_hi, __s);
+  *__res_lo              = ::cuda::__fpmp_fma_rn(__x, __y, -__diff);
+  return __res_hi;
+}
+
+/*
+// The assumptions of the three transformations above that have one, as predicates for the
+// assertions of their public counterparts in <cuda/__fp/fpmp.h>. The kernels of this library
+// call the transformations where the assumption is known to hold and do not test it.
+//
+// Operands that are not all finite pass: the result is then not finite either, whichever
+// algorithm computes it.
+*/
+// 'x' is zero, or its exponent is not below that of 'y'. The exponents compare as the biased
+// exponent fields do, once a subnormal number is given the exponent of the smallest normal
+// one, whose ulp it shares.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_sum_precondition(const _FpType __x, const _FpType __y) noexcept
+{
+  if (!::cuda::std::isfinite(__x) || !::cuda::std::isfinite(__y) || __x == _FpType{0})
+  {
+    return true;
+  }
+  const int __y_exp = ::cuda::std::__fp_get_exp_biased(__y);
+  return __y_exp <= 1 || ::cuda::std::__fp_get_exp_biased(__x) >= __y_exp;
+}
+
+// 'm' * 'y' is exact: their 2Mult leaves no residual. A product that overflows leaves an
+// infinite one. One that underflows can lose its last bits unseen.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_exact_product_precondition(const _FpType __y, const _FpType __m) noexcept
+{
+  if (!::cuda::std::isfinite(__y) || !::cuda::std::isfinite(__m))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_mult_fma(__y, __m, &__residual);
+  return __residual == _FpType{0};
+}
+
+// The same for the product folded into 'x' + 'm' * 'y'.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_two_sum_scaled_precondition(const _FpType __x, const _FpType __y, const _FpType __m) noexcept
+{
+  return !::cuda::std::isfinite(__x) || ::cuda::__fpmp_exact_product_precondition(__y, __m);
+}
+
+// 'hi' - 's' is exact, 'hi' being 'x' * 'y' + 's' rounded: the 2Sum of 'hi' and -'s' leaves
+// no residual. This is the whole of the assumption, not a sufficient part of it: 'lo' is the
+// error of the fma plus that residual, rounded.
+template <typename _FpType>
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool
+__fpmp_fast_two_fma_precondition(const _FpType __x, const _FpType __y, const _FpType __s) noexcept
+{
+  const _FpType __res_hi = ::cuda::__fpmp_fma_rn(__x, __y, __s);
+  if (!::cuda::std::isfinite(__s) || !::cuda::std::isfinite(__res_hi))
+  {
+    return true;
+  }
+  _FpType __residual;
+  (void) ::cuda::__fpmp_two_sum(__res_hi, -__s, &__residual);
+  return __residual == _FpType{0};
 }
 
 // double -> (hi, lo) conversions (plain versions)

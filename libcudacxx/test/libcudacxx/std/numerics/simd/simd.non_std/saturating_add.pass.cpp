@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
 // <cuda/simd>
 
 // template<class T, class Abi>
@@ -38,7 +41,7 @@ inline constexpr bool has_saturating_add<
   cuda::std::void_t<decltype(cuda::simd::saturating_add(cuda::std::declval<Vec>(), cuda::std::declval<Vec>()))>> = true;
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_values(cuda::std::array<T, N> lhs_values, cuda::std::array<T, N> rhs_values)
+TEST_HOST_DEVICE_FUNC constexpr void test_values(cuda::std::array<T, N> lhs_values, cuda::std::array<T, N> rhs_values)
 {
   using vec_t = simd::basic_vec<T, simd::fixed_size<N>>;
   vec_t lhs(lhs_values);
@@ -55,7 +58,7 @@ TEST_FUNC constexpr void test_values(cuda::std::array<T, N> lhs_values, cuda::st
 }
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_size()
+TEST_HOST_DEVICE_FUNC constexpr void test_size()
 {
   constexpr auto min_val = cuda::std::numeric_limits<T>::min();
   constexpr auto max_val = cuda::std::numeric_limits<T>::max();
@@ -85,14 +88,14 @@ TEST_FUNC constexpr void test_size()
 }
 
 template <typename T>
-TEST_FUNC constexpr void test()
+TEST_HOST_DEVICE_FUNC constexpr void test()
 {
   test_size<T, 3>();
   test_size<T, 4>();
   test_size<T, 5>();
 }
 
-TEST_FUNC constexpr bool test_all()
+TEST_HOST_DEVICE_FUNC constexpr bool test_all()
 {
   static_assert(!has_saturating_add<fixed_size_vec<float, 4>>);
 

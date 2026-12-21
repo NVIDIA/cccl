@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,12 +22,12 @@
 #endif // no system header
 
 #include <cub/detail/type_traits.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__functional/maximum.h>
 #include <cuda/__functional/minimum.h>
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__bit/bit_cast.h> // IWYU pragma: keep
-#include <cuda/std/__floating_point/cuda_fp_types.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -90,9 +90,11 @@ struct SimdMin<ushort2>
 template <>
 struct SimdMin<__half2>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __half2 operator()(__half2 a, __half2 b) const
+  // A template with an unqualified call, because __half2 is only complete once the user has included its header.
+  template <typename T = __half2>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
-    return ::__hmin2(a, b);
+    return __hmin2(a, b); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -103,11 +105,13 @@ struct SimdMin<__half2>
 template <>
 struct SimdMin<__nv_bfloat162>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __nv_bfloat162 operator()(__nv_bfloat162 a, __nv_bfloat162 b) const
+  // A template with an unqualified call, because __nv_bfloat162 is only complete once the user has included its header.
+  template <typename T = __nv_bfloat162>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return ::__hmin2(a, b);),
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<__nv_bfloat162>();))
+                      (return __hmin2(a, b);),
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
 
@@ -154,9 +158,11 @@ struct SimdMax<ushort2>
 template <>
 struct SimdMax<__half2>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __half2 operator()(__half2 a, __half2 b) const
+  // A template with an unqualified call, because __half2 is only complete once the user has included its header.
+  template <typename T = __half2>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
-    return ::__hmax2(a, b);
+    return __hmax2(a, b); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -167,11 +173,13 @@ struct SimdMax<__half2>
 template <>
 struct SimdMax<__nv_bfloat162>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __nv_bfloat162 operator()(__nv_bfloat162 a, __nv_bfloat162 b) const
+  // A template with an unqualified call, because __nv_bfloat162 is only complete once the user has included its header.
+  template <typename T = __nv_bfloat162>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return ::__hmax2(a, b);), //
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<__nv_bfloat162>();))
+                      (return __hmax2(a, b);), //
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
 
@@ -190,11 +198,13 @@ struct SimdSum
 template <>
 struct SimdSum<__half2>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __half2 operator()(__half2 a, __half2 b) const
+  // A template with an unqualified call, because __half2 is only complete once the user has included its header.
+  template <typename T = __half2>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
-                      (return ::__hadd2(a, b);), //
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm53<__half2>();))
+                      (return __hadd2(a, b);), // NOLINT(cccl-avoid-adl)
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm53<T>();))
   }
 };
 
@@ -205,11 +215,13 @@ struct SimdSum<__half2>
 template <>
 struct SimdSum<__nv_bfloat162>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __nv_bfloat162 operator()(__nv_bfloat162 a, __nv_bfloat162 b) const
+  // A template with an unqualified call, because __nv_bfloat162 is only complete once the user has included its header.
+  template <typename T = __nv_bfloat162>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return ::__hadd2(a, b);), //
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<__nv_bfloat162>();))
+                      (return __hadd2(a, b);), //
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
 
@@ -282,11 +294,13 @@ struct SimdMul
 template <>
 struct SimdMul<__half2>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __half2 operator()(__half2 a, __half2 b) const
+  // A template with an unqualified call, because __half2 is only complete once the user has included its header.
+  template <typename T = __half2>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53,
-                      (return ::__hmul2(a, b);), //
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm53<__half2>();))
+                      (return __hmul2(a, b);), // NOLINT(cccl-avoid-adl)
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm53<T>();))
   }
 };
 
@@ -297,11 +311,13 @@ struct SimdMul<__half2>
 template <>
 struct SimdMul<__nv_bfloat162>
 {
-  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE __nv_bfloat162 operator()(__nv_bfloat162 a, __nv_bfloat162 b) const
+  // A template with an unqualified call, because __nv_bfloat162 is only complete once the user has included its header.
+  template <typename T = __nv_bfloat162>
+  [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T operator()(T a, T b) const
   {
     NV_IF_ELSE_TARGET(NV_PROVIDES_SM_80,
-                      (return ::__hmul2(a, b);),
-                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<__nv_bfloat162>();))
+                      (return __hmul2(a, b);),
+                      (return _CUB::detail::simd_operation_is_not_supported_before_sm80<T>();))
   }
 };
 

@@ -32,7 +32,7 @@
 #    define _CCCL_NO_RTTI
 #  elif defined(__CUDA_ARCH__)
 #    define _CCCL_NO_RTTI // No RTTI in CUDA device code
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_NO_RTTI
 #  elif _CCCL_COMPILER(MSVC)
 #    if _CPPRTTI == 0
@@ -54,7 +54,7 @@
 #    define _CCCL_NO_TYPEID
 #  elif defined(__CUDA_ARCH__)
 #    define _CCCL_NO_TYPEID // No typeid in CUDA device code
-#  elif _CCCL_COMPILER(NVRTC)
+#  elif _CCCL_CUDA_COMPILER(NVRTC)
 #    define _CCCL_NO_TYPEID
 #  elif _CCCL_COMPILER(MSVC)
 // No-op, MSVC always supports typeid even when RTTI is disabled

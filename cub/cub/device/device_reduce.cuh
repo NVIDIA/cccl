@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_reduce.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -27,6 +27,7 @@
 
 #include <cub/detail/choose_offset.cuh>
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_memory_resource.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/it_traits.cuh>
@@ -38,6 +39,7 @@
 #include <cub/device/dispatch/dispatch_reduce_deterministic.cuh>
 #include <cub/device/dispatch/dispatch_streaming_reduce.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/checked_env.h>
 #include <cuda/__execution/determinism.h>
@@ -517,8 +519,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin
@@ -821,7 +822,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -933,8 +934,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1148,8 +1148,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-        return detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -1183,8 +1183,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       env, [&](auto tuning_env, void* storage, size_t& bytes, auto stream) {
-        return detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_reduce<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -1227,7 +1227,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1474,7 +1474,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1557,7 +1557,7 @@ public:
     using OutputValueT = typename OutputTupleT::Value;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -1600,7 +1600,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1789,7 +1789,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1887,9 +1887,10 @@ public:
   //! @rst
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
+  //! @endrst
+  //!
   //! @overload
   //! @note Uses ``cuda::std::less`` as comparison operator
-  //! @endrst
   _CCCL_TEMPLATE(typename InputIteratorT,
                  typename ExtremumOutIteratorT,
                  typename IndexOutIteratorT,
@@ -1940,8 +1941,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2025,7 +2025,7 @@ public:
     using init_value_t = detail::reduce::empty_problem_init_t<AccumT>;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -2171,8 +2171,8 @@ private:
 
     return _CUB::detail::dispatch_with_env_validation(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::reduce::dispatch_streaming_arg_minmax<PerPartitionOffsetT,
-                                                             __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
+        return _CUB::detail::reduce::dispatch_streaming_arg_minmax<PerPartitionOffsetT,
+                                                                   __streaming_reduce_nondeterminism_fell_back<EnvT>()>(
           storage,
           bytes,
           d_in,
@@ -2636,8 +2636,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    thrust::device_vector<int> in = { 1, 2, 3, 4 };
   //!    thrust::device_vector<int> out(1);
@@ -2883,8 +2882,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin reduce-by-key-env
-  //!     :end-before: example-end reduce-by-key-env
+  //!     :start-after: example-begin reduce-by-key-env-determinism
+  //!     :end-before: example-end reduce-by-key-env-determinism
   //!
   //! @endrst
   //!
@@ -3009,8 +3008,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin

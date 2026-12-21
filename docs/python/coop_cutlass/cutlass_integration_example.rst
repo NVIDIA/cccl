@@ -14,7 +14,8 @@ and caches. This page isolates them. One script,
 <https://github.com/NVIDIA/cccl/blob/main/docs/python/coop_cutlass/cutlass_integration_example.py>`_,
 calls ``cub::BlockReduce`` from a CuTe kernel using only the DSL's own
 interfaces, NVRTC, and the CCCL headers. It imports nothing from
-``cuda.coop.cutlass``.
+``cuda.coop.cutlass``. On Windows, running this standalone script requires a
+CuTe build with native NVLink file linking support.
 
 The intended readers are CUTLASS developers reviewing whether this is how
 the DSL is meant to be extended, and ``cuda.coop.cutlass`` developers who
@@ -339,9 +340,10 @@ bookkeeping a library needs:
   the toolkit that owns the selected headers, and both versions are checked
   before compilation.
 * **Convergent calls.** The script leaves each call as the ``func.call``
-  that ``cute.ffi`` emits. The package's hook replaces each wrapper's
-  ``func.func`` prototype and ``func.call`` with ``llvm.func`` and
-  ``llvm.call`` operations marked ``convergent``. Optimization then keeps
+  that ``cute.ffi`` emits. For a collective, the package's hook replaces the
+  wrapper's ``func.func`` prototype and ``func.call`` with ``llvm.func`` and
+  ``llvm.call`` operations marked ``convergent``. A single-thread sum keeps
+  its ordinary call. For the collective, optimization keeps
   one call for all participating threads when the kernel branches on the
   same condition before and after it.
 

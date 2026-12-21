@@ -16,6 +16,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main()

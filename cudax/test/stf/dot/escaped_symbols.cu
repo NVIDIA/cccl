@@ -26,11 +26,16 @@
 #include <cuda/experimental/stf.cuh>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 #if !_CCCL_COMPILER(MSVC)
 #  include <unistd.h> // access(), unlink()

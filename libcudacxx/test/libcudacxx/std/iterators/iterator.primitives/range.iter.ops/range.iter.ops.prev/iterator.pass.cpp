@@ -15,6 +15,7 @@
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class It>
 TEST_FUNC constexpr void check(int* first, int* expected)
