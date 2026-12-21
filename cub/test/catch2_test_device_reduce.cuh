@@ -7,6 +7,7 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>
 
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/limits>
@@ -88,6 +89,20 @@ compute_single_problem_reference(const c2h::device_vector<ItemT>& d_in, Reductio
   return compute_single_problem_reference(h_items.cbegin(), h_items.cend(), reduction_op, init);
 }
 
+// Compute a segmented reference from a host-accessible input iterator and segment offsets.
+template <typename InputItT, typename OffsetRange, typename ReductionOpT, typename AccumulatorT, typename ResultItT>
+void compute_segmented_problem_reference(
+  InputItT in_it, const OffsetRange& h_offsets, ReductionOpT reduction_op, AccumulatorT init, ResultItT h_results)
+{
+  auto offsets_it   = h_offsets.cbegin();
+  auto seg_sizes_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
+    return offsets_it[i + 1] - offsets_it[i];
+  });
+  const std::size_t num_segments = h_offsets.size() - 1;
+
+  compute_host_reference(in_it, offsets_it, seg_sizes_it, num_segments, reduction_op, init, h_results);
+}
+
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
  * c2h::device_vector of input items and a c2h::device_vector of offsets into the segments.
@@ -102,14 +117,7 @@ void compute_segmented_problem_reference(
 {
   const c2h::host_vector<ItemT> h_items(d_in);
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
-  auto offsets_it   = h_offsets.cbegin();
-  auto seg_sizes_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
-    return offsets_it[i + 1] - offsets_it[i];
-  });
-  const std::size_t num_segments = h_offsets.size() - 1;
-
-  compute_host_reference(
-    h_items.cbegin(), h_offsets.cbegin(), seg_sizes_it, num_segments, reduction_op, init, h_results);
+  compute_segmented_problem_reference(h_items.cbegin(), h_offsets, reduction_op, init, h_results);
 }
 
 /**
@@ -125,25 +133,17 @@ void compute_segmented_problem_reference(
   ResultItT h_results)
 {
   const c2h::host_vector<OffsetT> h_offsets(d_offsets);
-  auto offsets_it   = h_offsets.cbegin();
-  auto seg_sizes_it = cuda::transform_iterator(cuda::counting_iterator(std::size_t{0}), [offsets_it](std::size_t i) {
-    return offsets_it[i + 1] - offsets_it[i];
-  });
-  const std::size_t num_segments = h_offsets.size() - 1;
-
-  compute_host_reference(in_it, h_offsets.cbegin(), seg_sizes_it, num_segments, reduction_op, init, h_results);
+  compute_segmented_problem_reference(in_it, h_offsets, reduction_op, init, h_results);
 }
 
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
- * c2h::device_vector of input items and a c2h::device_vector of offsets into the segments.
+ * host buffer of input items and a host buffer of offsets into the segments.
  */
 template <typename ItemT, typename OffsetT, typename ResultItT>
 void compute_segmented_argmin_reference(
-  const c2h::device_vector<ItemT>& d_in, const c2h::device_vector<OffsetT>& d_offsets, ResultItT h_results)
+  const cuda::host_buffer<ItemT>& h_items, const cuda::host_buffer<OffsetT>& h_offsets, ResultItT h_results)
 {
-  const c2h::host_vector<ItemT> h_items(d_in);
-  c2h::host_vector<OffsetT> h_offsets(d_offsets);
   const auto num_segments = h_offsets.size() - 1;
   for (std::size_t seg = 0; seg < num_segments; seg++)
   {
@@ -164,14 +164,12 @@ void compute_segmented_argmin_reference(
 
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
- * c2h::device_vector of input items and a c2h::device_vector of offsets into the segments.
+ * host buffer of input items and a host buffer of offsets into the segments.
  */
 template <typename ItemT, typename OffsetT, typename ResultItT>
 void compute_segmented_argmax_reference(
-  const c2h::device_vector<ItemT>& d_in, const c2h::device_vector<OffsetT>& d_offsets, ResultItT h_results)
+  const cuda::host_buffer<ItemT>& h_items, const cuda::host_buffer<OffsetT>& h_offsets, ResultItT h_results)
 {
-  const c2h::host_vector<ItemT> h_items(d_in);
-  c2h::host_vector<OffsetT> h_offsets(d_offsets);
   const auto num_segments = h_offsets.size() - 1;
   for (std::size_t seg = 0; seg < num_segments; seg++)
   {
@@ -192,18 +190,17 @@ void compute_segmented_argmax_reference(
 
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
- * c2h::device_vector of input items, num_segments and segment_size.
+ * host buffer of input items, num_segments and segment_size.
  */
 template <typename ItemT, typename ReductionOpT, typename AccumulatorT, typename ResultItT>
 void compute_fixed_size_segmented_problem_reference(
-  const c2h::device_vector<ItemT>& d_in,
+  const cuda::host_buffer<ItemT>& h_items,
   const int num_segments,
   const int segment_size,
   ReductionOpT reduction_op,
   AccumulatorT init,
   ResultItT h_results)
 {
-  const c2h::host_vector<ItemT> h_items(d_in);
   auto h_begin = h_items.cbegin();
 
   for (int segment = 0; segment < num_segments; segment++)
@@ -217,14 +214,13 @@ void compute_fixed_size_segmented_problem_reference(
 
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
- * c2h::device_vector of input items, num_segments and segment_size.
+ * host buffer of input items, num_segments and segment_size.
  */
 template <typename ItemT, typename ResultItT>
 void compute_fixed_size_segmented_argmax_reference(
-  const c2h::device_vector<ItemT>& d_in, const int num_segments, const int segment_size, ResultItT h_results)
+  const cuda::host_buffer<ItemT>& h_items, const int num_segments, const int segment_size, ResultItT h_results)
 {
-  c2h::host_vector<ItemT> h_items(d_in);
-  auto h_begin = h_items.begin();
+  auto h_begin = h_items.cbegin();
 
   for (int seg = 0; seg < num_segments; seg++)
   {
@@ -245,14 +241,13 @@ void compute_fixed_size_segmented_argmax_reference(
 
 /**
  * @brief Helper function to compute the reference solution for result verification, taking a
- * c2h::device_vector of input items, num_segments and segment_size.
+ * host buffer of input items, num_segments and segment_size.
  */
 template <typename ItemT, typename ResultItT>
 void compute_fixed_size_segmented_argmin_reference(
-  const c2h::device_vector<ItemT>& d_in, const int num_segments, const int segment_size, ResultItT h_results)
+  const cuda::host_buffer<ItemT>& h_items, const int num_segments, const int segment_size, ResultItT h_results)
 {
-  c2h::host_vector<ItemT> h_items(d_in);
-  auto h_begin = h_items.begin();
+  auto h_begin = h_items.cbegin();
 
   for (int seg = 0; seg < num_segments; seg++)
   {
