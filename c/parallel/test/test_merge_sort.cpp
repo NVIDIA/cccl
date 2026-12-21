@@ -853,6 +853,12 @@ C2H_TEST("MergeSort sorts and argsorts opaque complex64 keys", "[merge_sort][opa
   const int major = BuildInformation<>::init().get_cc_major();
   if (!argsort && alignment == 8 && (major == 8 || major == 12))
   {
+    if (!has_nvdisasm())
+    {
+      WARN("Skipping the MergeSort SASS check because nvdisasm was not found");
+      return;
+    }
+
     // Byte-array transport produces hundreds of permutations in block sort alone.
     // Leave headroom for the small number used by ordinary merge-sort code.
     const auto& build      = cache->get(*key).get();

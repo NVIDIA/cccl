@@ -32,6 +32,17 @@
 #include <c2h/catch2_test_helper.h> // IWYU pragma: export
 #include <cccl/c/types.h>
 
+#ifdef TEST_NVDISASM
+inline constexpr std::string_view nvdisasm_path = TEST_NVDISASM;
+#else
+inline constexpr std::string_view nvdisasm_path{};
+#endif
+
+inline bool has_nvdisasm()
+{
+  return !nvdisasm_path.empty() && std::filesystem::exists(nvdisasm_path);
+}
+
 inline std::string inspect_sass(const void* cubin, size_t cubin_size, std::string_view stem = "temp_file")
 {
   namespace fs = std::filesystem;
@@ -51,9 +62,14 @@ inline std::string inspect_sass(const void* cubin, size_t cubin_size, std::strin
   temp_in_file.close();
 
   const std::string command =
-    std::format(R"(nvdisasm -gi "{}" > "{}")", temp_in_filename.string(), temp_out_filename.string());
+    std::format(R"("{}" -gi "{}" > "{}")", nvdisasm_path, temp_in_filename.string(), temp_out_filename.string());
 
+#ifdef _WIN32
+  // cmd.exe strips the outer pair of quotes when the executable path is quoted.
+  const int exec_code = std::system(std::format(R"("{}")", command).c_str());
+#else
   const int exec_code = std::system(command.c_str());
+#endif
 
   if (!fs::remove(temp_in_filename))
   {
