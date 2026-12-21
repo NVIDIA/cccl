@@ -361,6 +361,15 @@ def _query_device_capability_for_ordinal(
 ) -> tuple[tuple[int, int] | None, str]:
     """Read (major, minor) for a validated device ordinal via Driver API."""
 
+    try:
+        return _read_driver_device_capability(ordinal)
+    except (ImportError, OSError, RuntimeError) as exc:
+        return None, f"CUDA device {ordinal} capability query failed: {exc}"
+
+
+def _read_driver_device_capability(
+    ordinal: int,
+) -> tuple[tuple[int, int] | None, str]:
     driver = _load_cuda_driver()
     dev_err, cu_dev = driver.cuDeviceGet(ordinal)
     if dev_err != driver.CUresult.CUDA_SUCCESS:
@@ -547,20 +556,22 @@ def _effective_dsl_runtime_arch(
     ordinal: int,
     dev_major: int,
     dev_minor: int,
-) -> str:
+) -> tuple[str | None, str]:
     """Predict the runtime target string CuTe checks before execution."""
 
     if dsl is not None:
         raw_arch = getattr(getattr(dsl, "envar", None), "_arch", None)
         if isinstance(raw_arch, str) and raw_arch.strip():
-            return raw_arch.strip()
+            return raw_arch.strip(), ""
     if ordinal == 0:
         d0_major, d0_minor = dev_major, dev_minor
     else:
-        cap, _ = _query_device_capability_for_ordinal(0)
-        d0_major, d0_minor = cap if cap is not None else (dev_major, dev_minor)
+        cap, error = _query_device_capability_for_ordinal(0)
+        if cap is None:
+            return None, error
+        d0_major, d0_minor = cap
     suffix = "a" if d0_major >= 9 else ""
-    return f"sm_{d0_major}{d0_minor}{suffix}"
+    return f"sm_{d0_major}{d0_minor}{suffix}", ""
 
 
 def _dsl_can_execute_target(
@@ -645,10 +656,7 @@ def _probe_device(
         if cache_key in _TARGET_ARCH_CACHE:
             return _TARGET_ARCH_CACHE[cache_key]
 
-    try:
-        capability, cap_error = _query_device_capability_for_ordinal(ordinal)
-    except (ImportError, OSError, RuntimeError) as exc:
-        capability, cap_error = None, f"CUDA capability query failed: {exc}"
+    capability, cap_error = _query_device_capability_for_ordinal(ordinal)
     if capability is None:
         result: tuple[str | None, str | None] = (None, cap_error)
         with _CACHE_LOCK:
@@ -696,9 +704,14 @@ def _probe_device(
 
     target_name = str(member.name)
     if require_dsl_execution:
-        runtime_arch = _effective_dsl_runtime_arch(
+        runtime_arch, error = _effective_dsl_runtime_arch(
             dsl, ordinal, dev_major, dev_minor
         )
+        if runtime_arch is None:
+            result = (None, error)
+            with _CACHE_LOCK:
+                _TARGET_ARCH_CACHE[cache_key] = result
+            return result
         if not _dsl_can_execute_target(
             dsl, arch_enum, runtime_arch, target_name
         ):
