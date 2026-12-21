@@ -37,9 +37,34 @@ def test_to_ordered_key_rejects_nonfloat_inputs(bad_input):
         coop.to_ordered_key(bad_input)
 
 
-def test_to_ordered_key_requires_active_trace():
+@pytest.mark.parametrize(
+    "keys",
+    (
+        1e300,
+        coop.ThreadData.from_values(1e300),
+        coop.ThreadData.from_values(0.0, -1e300),
+    ),
+)
+def test_to_ordered_key_checks_inferred_float32_range(keys):
+    with pytest.raises(ValueError, match="not representable in Float32"):
+        coop.to_ordered_key(keys)
+
+
+@pytest.mark.parametrize(
+    "items", [(np.float64(1.0), 1e300), (1e300, np.float64(1.0))]
+)
+def test_to_ordered_key_checks_inferred_types_before_range(items):
+    with pytest.raises(TypeError, match="homogeneous item types"):
+        coop.to_ordered_key(coop.ThreadData.from_values(*items))
+
+
+@pytest.mark.parametrize(
+    "keys",
+    (1.5, coop.ThreadData.from_values(-0.0, float("inf"), float("nan"))),
+)
+def test_to_ordered_key_requires_active_trace(keys):
     with pytest.raises(DSLRuntimeError, match="active CuTe trace"):
-        coop.to_ordered_key(1.5)
+        coop.to_ordered_key(keys)
 
 
 @pytest.mark.parametrize(
