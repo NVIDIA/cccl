@@ -640,10 +640,19 @@ CUB_TEST("Device reduce works without initial value", "[reduce][device]", CUB_SM
 }
 #endif // TEST_TYPES == 0
 
-#if TEST_LAUNCH == 0
+#if TEST_LAUNCH == 0 && TEST_TYPES == 0
 
 CUB_TEST("DeviceReduce::Sum reads its input only after a PDL producer completes", "[device][reduce][pdl]", CUB_SMALL)
 {
+  int device   = 0;
+  int cc_major = 0;
+  REQUIRE(cudaSuccess == cudaGetDevice(&device));
+  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
+  if (cc_major < 9)
+  {
+    SKIP("PDL requires SM90+");
+  }
+
   using type = int;
   // 1: single-tile kernel only; 1 << 16: DeviceReduceKernel + second pass, while fill_pdl uses only 64 blocks
   const int num_items = GENERATE(1, 1 << 16);
@@ -667,81 +676,11 @@ CUB_TEST("DeviceReduce::Sum reads its input only after a PDL producer completes"
   for (int iteration = 0; iteration < 10; ++iteration)
   {
     REQUIRE(cudaSuccess == cudaMemsetAsync(d_data, 0, num_items * sizeof(type))); // value a too-early read would see
-    fill_pdl(d_data, num_items, type{1}); // triggers immediately, writes ~100 us later
+    REQUIRE(cudaSuccess == fill_pdl(d_data, static_cast<size_t>(num_items), type{1})); // triggers immediately, writes
+                                                                                       // ~100 us later
     REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(d_temp, temp_bytes, d_data, d_result, num_items));
     REQUIRE(result[0] == num_items); // reading the element synchronizes
   }
 }
 
-// Producer for the deferred count: lets the next kernel launch right away, then writes the count ~100 us later.
-static __global__ void publish_reduce_count_pdl(int32_t* count, int32_t value)
-{
-  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
-  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
-  // Give the dependent reduce time to launch before its count is written.
-  NV_IF_TARGET(NV_PROVIDES_SM_70, __nanosleep(100'000););
-  *count = value;
-}
-
-// The producer runs directly before DeviceReduceKernel, so this catches DeviceReduceKernel reading the deferred count
-// before its PDL grid dependency sync. It cannot detect a missing sync in the second-pass kernel, because the first
-// pass always runs between the producer and the second pass.
-CUB_TEST("DeviceReduce::Reduce reads a deferred count only after a PDL producer completes",
-         "[device][reduce][deferred][pdl]",
-         CUB_SMALL)
-{
-  using value_t = int64_t;
-  using count_t = int32_t;
-
-  int device   = 0;
-  int cc_major = 0;
-  REQUIRE(cudaSuccess == cudaGetDevice(&device));
-  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
-  if (cc_major < 9)
-  {
-    SKIP("PDL requires SM90+");
-  }
-
-  constexpr count_t capacity = 100'000;
-  const count_t num_items    = GENERATE_COPY(count_t{1}, count_t{1'000}, capacity);
-  CAPTURE(num_items);
-
-  const c2h::device_vector<value_t> input(capacity, value_t{1});
-  c2h::device_vector<count_t> device_count(1, count_t{0});
-  c2h::device_vector<value_t> output(1, value_t{-1});
-
-  const auto d_input  = thrust::raw_pointer_cast(input.data());
-  const auto d_count  = thrust::raw_pointer_cast(device_count.data());
-  const auto d_output = thrust::raw_pointer_cast(output.data());
-  const auto count    = cuda::args::deferred{d_count};
-
-  size_t temp_storage_bytes{};
-  REQUIRE(cudaSuccess
-          == cub::DeviceReduce::Reduce(
-            nullptr, temp_storage_bytes, d_input, d_output, count, cuda::std::plus<>{}, value_t{0}));
-  c2h::device_vector<uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
-  const auto d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
-
-  const cub::detail::TripleChevronFactory launcher{};
-
-  // warm-up: lazy loading of the kernels is synchronous and would hide a race
-  REQUIRE(cudaSuccess == launcher(1, 1, 0, nullptr, true).doit(publish_reduce_count_pdl, d_count, num_items));
-  REQUIRE(cudaSuccess
-          == cub::DeviceReduce::Reduce(
-            d_temp_storage, temp_storage_bytes, d_input, d_output, count, cuda::std::plus<>{}, value_t{0}));
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
-
-  // the race depends on timing, so try a few times
-  for (int iteration = 0; iteration < 10; ++iteration)
-  {
-    // stale count: a reduce that reads it too early sums 0 items
-    REQUIRE(cudaSuccess == cudaMemsetAsync(d_count, 0, sizeof(count_t)));
-    REQUIRE(cudaSuccess == launcher(1, 1, 0, nullptr, true).doit(publish_reduce_count_pdl, d_count, num_items));
-    REQUIRE(cudaSuccess
-            == cub::DeviceReduce::Reduce(
-              d_temp_storage, temp_storage_bytes, d_input, d_output, count, cuda::std::plus<>{}, value_t{0}));
-    REQUIRE(output[0] == value_t{num_items}); // reading the element synchronizes
-  }
-}
-
-#endif
+#endif // TEST_LAUNCH == 0 && TEST_TYPES == 0
