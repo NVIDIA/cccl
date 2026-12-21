@@ -3348,6 +3348,9 @@ cdef inline data_place _data_place_or_current_device(data_place where):
 
 cdef class context:
     cdef stf_ctx_handle _ctx
+    # Lets interop adapters tie state to the lifetime of this context
+    # (weakref.finalize) instead of asking the user to release it.
+    cdef object __weakref__
     # Is this a context that we have borrowed ?
     cdef bint _borrowed
     # Python-only primary-context retain. This is intentionally kept out of the
@@ -4963,6 +4966,9 @@ class _RepeatScope:
 
 cdef class stackable_context:
     cdef stf_ctx_handle _ctx
+    # Lets interop adapters tie state to the lifetime of this context
+    # (weakref.finalize) instead of asking the user to release it.
+    cdef object __weakref__
     cdef _PrimaryContextPin _pin
     # Shared "alive" sentinel. See context._alive for the rationale.
     cdef _AliveFlag _alive
