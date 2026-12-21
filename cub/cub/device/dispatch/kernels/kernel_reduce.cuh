@@ -176,8 +176,6 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
 {
   static constexpr ReducePassPolicy policy = _CUB::detail::current_policy<PolicySelector>().multi_tile;
 
-  // num_items may be deferred (device read), d_in may come from the previous kernel,
-  // and d_out / temp storage may still be in use by it
   _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
   const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
@@ -246,7 +244,6 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
   // Consume input tiles
   AccumT block_aggregate = AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeTiles(even_share);
 
-  // All loads of d_in are done: let the second pass (or the user's next kernel) start launching.
   _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result, only thread 0 has valid value in block aggregate
@@ -358,7 +355,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // extracting it into a device function changes the SASS of this kernel. Changes here must also be applied to the
   // copy below.
 
-  // Sync before first potential write (d_out)
+  // The PDL sync is placed earlier in DeviceReduceDeferredSingleTileKernel because it reads the deferred count from
+  // device memory before this point."
   _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
   // Check if empty problem
@@ -376,7 +374,6 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   AccumT block_aggregate =
     AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeRange(OffsetT(0), num_items);
 
-  // Trigger before last write.
   _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result
@@ -409,10 +406,13 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
                                                const InitValueT init,
                                                TransformOpT transform_op)
 {
-  const OffsetT actual_num_items                      = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
   static constexpr ReducePassPolicy first_pass_policy = _CUB::detail::current_policy<PolicySelector>().multi_tile;
   constexpr int first_pass_tile_size = first_pass_policy.threads_per_block * first_pass_policy.items_per_thread;
   GridEvenShare<OffsetT> even_share;
+
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
+  const OffsetT actual_num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
   even_share.DispatchInit(actual_num_items, first_pass_grid_size, first_pass_tile_size);
   const int num_items = even_share.grid_size;
 
@@ -441,9 +441,6 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // TODO(NaderAlAwar): This code is intentionally duplicated in DeviceReduceSingleTileKernel because extracting it
   // into a device function changes the SASS of that kernel. Changes here must also be applied to the copy above.
 
-  // Sync before first potential write (d_out)
-  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
-
   // Check if empty problem
   if (num_items == 0)
   {
@@ -458,7 +455,6 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // Consume input tiles
   AccumT block_aggregate = AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeRange(0, num_items);
 
-  // Trigger before last write.
   _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result
