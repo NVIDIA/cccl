@@ -80,6 +80,7 @@ def test_incompatible_cute_toolchain_is_a_miss(monkeypatch, pack, major, minor):
         _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS))
 
 
+@pytest.mark.usefixtures("isolated_windows_pack_linker")
 @pytest.mark.parametrize(
     ("producer_minor", "cute_minor", "dll_minor", "compatible"),
     [(5, 4, 5, True), (6, 6, 5, False), (4, 4, 4, False)],
@@ -104,7 +105,7 @@ def test_windows_pack_uses_the_system_device_linker(
     if compatible:
         with aot.use(pack, mode="required"):
             assert _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS)) == hit
-    assert loaded == ["nvJitLink"] * (2 if compatible else 1)
+    assert loaded == ["nvJitLink"]
 
 
 def test_failed_conflicting_and_empty_captures_leave_no_pack(tmp_path):

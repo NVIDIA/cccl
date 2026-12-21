@@ -16,6 +16,7 @@ import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import cuda.pathfinder
 import pytest
@@ -254,12 +255,19 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
     assert first.nvjitlink_version == (13, 5)
 
 
-@pytest.mark.parametrize("producer_minor", [5, 6])
+@pytest.mark.usefixtures("isolated_windows_pack_linker")
+@pytest.mark.parametrize(
+    "producer_minor,nvrtc_failure", [(5, False), (6, False), (5, True)]
+)
 def test_windows_pack_lookup_preserves_jit_linker(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, producer_minor: int
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    producer_minor: int,
+    nvrtc_failure: bool,
 ) -> None:
     from cuda.bindings import nvjitlink
     from cuda.coop.cutlass import _aot_pack, _headers, aot
+    from cuda.coop.cutlass._compiler import _nvrtc
 
     pack = tmp_path / "pack"
     with aot.capture(pack):
@@ -277,7 +285,11 @@ def test_windows_pack_lookup_preserves_jit_linker(
         _headers, "_cuda_include_paths", lambda: (paths["include"],)
     )
     attempts, _ = _patch_compiler_loaders(
-        monkeypatch, paths, nvrtc_version=(13, 5), nvjitlink_version=(13, 5)
+        monkeypatch,
+        paths,
+        nvrtc_version=(13, 5),
+        nvjitlink_version=(13, 5),
+        failures={paths["nvrtc"]: "load failed"} if nvrtc_failure else None,
     )
     # Pathfinder caches the first DLL it sees. An unrelated wheel wins
     # unless the package has already loaded the header toolkit's linker.
@@ -303,11 +315,44 @@ def test_windows_pack_lookup_preserves_jit_linker(
         if hit is not None:
             assert _aot_pack.lookup("b" * 64, "compute_90", ()) is None
         # Both an absent key and incompatible IR fall back to this preloader.
-        libraries = _toolkit.preload_toolkit_compiler_libraries(
-            (paths["include"],)
-        )
+        jit_paths = _headers.resolve_include_paths(start=Path(_nvrtc.__file__))
+        assert jit_paths.cuda == (paths["include"],)
+        if nvrtc_failure:
+            with pytest.raises(
+                RuntimeError, match="failed loading same-root NVRTC"
+            ):
+                _toolkit.preload_toolkit_compiler_libraries(jit_paths.cuda)
+            with aot.use(pack, mode="required"):
+                assert _aot_pack.lookup("a" * 64, "compute_90", ()) == hit
+            return
+        libraries = _toolkit.preload_toolkit_compiler_libraries(jit_paths.cuda)
     assert libraries.nvjitlink_path == str(paths["nvjitlink"])
     assert attempts == [paths["nvjitlink"], paths["builtins"], paths["nvrtc"]]
+
+
+@pytest.mark.usefixtures("isolated_windows_pack_linker")
+def test_windows_pack_retries_linker_until_first_success(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass import _aot_pack, _headers
+
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="win32"))
+    include = tmp_path / "include"
+    _write_cuda_header(include, 13020)
+    monkeypatch.setattr(_headers, "_cuda_include_paths", lambda: (include,))
+    probe = Mock(return_value=(None, "nvJitLink 13.2 is too old"))
+    monkeypatch.setattr(_toolkit, "_toolkit_root_candidates", probe)
+    monkeypatch.setattr(
+        cuda.pathfinder, "load_nvidia_dynamic_lib", lambda _: None
+    )
+    version = Mock(side_effect=[RuntimeError("linker unavailable"), (13, 5)])
+    monkeypatch.setattr(nvjitlink, "version", version)
+    with pytest.raises(RuntimeError, match="linker unavailable"):
+        _aot_pack._consumer_linker_version()
+    assert _aot_pack._consumer_linker_version() == (13, 5)
+    assert _aot_pack._consumer_linker_version() == (13, 5)
+    assert probe.call_count == version.call_count == 2
 
 
 @pytest.mark.parametrize(

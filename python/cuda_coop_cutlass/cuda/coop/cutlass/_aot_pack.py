@@ -19,7 +19,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -382,14 +382,24 @@ def record(
         raise CaptureError(f"Conflicting artifacts for AOT bundle {key}")
 
 
+@cache
+def _windows_linker_version() -> tuple[int, int]:
+    """Remember the process-wide DLL only after a successful version query."""
+    from ._compiler._nvjitlink import load_nvjitlink
+    from ._headers._toolkit import preload_windows_pack_linker
+
+    preload_windows_pack_linker()
+    _, version = load_nvjitlink()
+    return version
+
+
 def _consumer_linker_version() -> tuple[int, int]:
     if sys.platform == "win32":
-        from ._compiler._nvjitlink import load_nvjitlink
-        from ._headers._toolkit import preload_windows_pack_linker
+        from ._headers._toolkit import _PRELOAD_LOCK
 
-        preload_windows_pack_linker()
-        _, version = load_nvjitlink()
-        return version
+        # Serialize the first lookup with JIT loading and other pack hits.
+        with _PRELOAD_LOCK:
+            return _windows_linker_version()
 
     from cutlass import CUDA_VERSION
 
