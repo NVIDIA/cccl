@@ -218,6 +218,19 @@ def _decode_ordered_item(
     return float_type(arith.bitcast(float_type.mlir_type, raw))
 
 
+def _validate_float_literal(item: Any, float_type: type, *, name: str) -> None:
+    """Check representability without changing signed zeros or NaN bits."""
+
+    _types.coerce_plain_scalar(
+        item,
+        float_type,
+        name=name,
+        scope=_SCOPE,
+        allow_nonfinite=True,
+        convert=False,
+    )
+
+
 def _resolve_float_items(
     value: Any,
 ) -> tuple[type, tuple[Any, ...], ThreadData[Any] | None]:
@@ -253,13 +266,10 @@ def _resolve_float_items(
                     and isinstance(item, np.generic)
                     and _types.canonical_dsl_type(item) is float_type
                 ):
-                    _types.coerce_plain_scalar(
+                    _validate_float_literal(
                         item,
                         float_type,
                         name=f"to_ordered_key ThreadData item {idx}",
-                        scope=_SCOPE,
-                        allow_nonfinite=True,
-                        convert=False,
                     )
                     validated.append(
                         float_type(item) if type(item) is int else item
@@ -294,6 +304,13 @@ def _resolve_float_items(
                     f"{_SCOPE}.to_ordered_key ThreadData requires homogeneous "
                     "item types"
                 )
+        for idx, item in enumerate(items):
+            if type(item) is float:
+                _validate_float_literal(
+                    item,
+                    float_type,
+                    name=f"to_ordered_key ThreadData item {idx}",
+                )
         return float_type, items, adapted
 
     if isinstance(adapted, bool) or (
@@ -308,14 +325,7 @@ def _resolve_float_items(
         feature="to_ordered_key",
     )
     if type(adapted) is float:
-        _types.coerce_plain_scalar(
-            adapted,
-            float_type,
-            name="to_ordered_key keys",
-            scope=_SCOPE,
-            allow_nonfinite=True,
-            convert=False,
-        )
+        _validate_float_literal(adapted, float_type, name="to_ordered_key keys")
     return float_type, (adapted,), None
 
 
@@ -386,8 +396,10 @@ def to_ordered_key(
     keys : scalar, ThreadData, CuTe register tensor or TensorSSA
         One floating-point key or a payload of keys, inside a kernel or a
         ``@cute.jit`` function. The element type is ``Float16``,
-        ``BFloat16``, ``Float32`` or ``Float64``. Python ``float`` selects
-        ``Float32``. An integer or another type is rejected when the kernel
+        ``BFloat16``, ``Float32`` or ``Float64``. For scalars and payloads
+        with an inferred element type, Python ``float`` selects ``Float32``.
+        A finite literal must fit the selected type. Integer scalars and
+        payloads with an integer element type are rejected when the kernel
         is compiled.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the

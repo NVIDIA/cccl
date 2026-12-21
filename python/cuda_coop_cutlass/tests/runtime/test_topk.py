@@ -675,3 +675,26 @@ def test_lowest_index_signed_zero_ties_preserve_winning_bits(
         valid_items=tile,
         cases=[(3, 47), (7, 47), (15, tile)],
     )
+
+
+@pytest.mark.parametrize("mode", ("min", "max"))
+@pytest.mark.parametrize("sorted_flag", (False, True))
+def test_lowest_index_equal_values_choose_first_zero(mode, sorted_flag):
+    """Each block's first zero has the opposite sign to every later zero."""
+
+    keys = np.zeros((2, 64), dtype=np.float32)
+    keys[0, 0] = -0.0
+    keys[1, 1:] = -0.0
+    _run(
+        mode=mode,
+        dtype=np.float32,
+        value_dtype=np.int32,
+        threads=64,
+        items_per_thread=1,
+        sorted_flag=sorted_flag,
+        tie_break="lowest_index",
+        source=keys.ravel(),
+        values_source=np.zeros(keys.size, dtype=np.int32),
+        valid_items=64,
+        k=1,
+    )
