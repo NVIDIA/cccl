@@ -239,27 +239,36 @@ def test_probe_is_memoized_per_device_and_follows_active_context(env_stub):
     assert "out of range" in (coop.availability_reason(2) or "")
 
 
-def test_header_resolution_failure_retries_after_repair(env_stub, monkeypatch):
+@pytest.mark.parametrize("missing", ["nv/target", "cuda_runtime_api.h"])
+def test_header_resolution_failure_retries_after_repair(
+    env_stub, monkeypatch, missing
+):
     root = env_stub.paths.cccl[0]
     monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(root))
+    header = (
+        root if missing == "nv/target" else env_stub.paths.cuda[0]
+    ) / missing
     resolve = _environment._resolve_toolchain_libraries
 
     def check_headers(dsl_cuda_version):
-        if not (root / "nv" / "target").is_file():
-            raise HeaderResolutionError("missing nv/target")
+        if not header.is_file():
+            if missing == "nv/target":
+                raise HeaderResolutionError("missing nv/target")
+            # Exercise the real toolkit preflight before any library load.
+            _environment.preload_toolkit_compiler_libraries(env_stub.paths.cuda)
         return resolve(dsl_cuda_version)
 
     monkeypatch.setattr(
         _environment, "_resolve_toolchain_libraries", check_headers
     )
     assert not coop.is_available()
-    assert "nv/target" in coop.availability_reason(0)
-    with pytest.raises(RuntimeError, match="nv/target"):
+    assert missing in coop.availability_reason(0)
+    with pytest.raises(RuntimeError, match=re.escape(missing)):
         coop.resolve_target_arch(0)
     assert env_stub.toolchain_calls == 0
 
-    (root / "nv").mkdir()
-    (root / "nv" / "target").touch()
+    header.parent.mkdir(exist_ok=True)
+    header.touch()
     assert coop.is_available(0)
     assert coop.availability_reason() is None
     assert coop.resolve_target_arch() == "sm_120a"
@@ -267,6 +276,19 @@ def test_header_resolution_failure_retries_after_repair(env_stub, monkeypatch):
     # The successful readiness and target checks each run once.
     assert env_stub.toolchain_calls == 2
     assert env_stub.driver.init_calls == 1
+
+
+def test_transient_arch_import_failure_is_retried(env_stub, monkeypatch):
+    def fail_import():
+        raise ImportError("CuTe Arch unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_environment, "_load_cute_arch_enum", fail_import)
+        assert coop.availability_reason() == "CuTe Arch unavailable"
+
+    assert coop.is_available(0)
+    assert coop.availability_reason() is None
+    assert env_stub.toolchain_calls == 2
 
 
 def test_no_gpu_skips_toolchain_load_and_memoizes_driver_failure(env_stub):
@@ -393,6 +415,8 @@ def test_unknown_future_minor_requires_pre_import_cute_dsl_arch_for_jit(
     reason = coop.availability_reason() or ""
     assert native_arch in reason
     assert f"CUTE_DSL_ARCH={fallback_arch}" in reason
+    # The readiness diagnostic reuses the incompatible target decision.
+    assert env_stub.toolchain_calls == 2
 
     # Once CuTeDSL has captured CUTE_DSL_ARCH at startup, JIT is ready.
     monkeypatch.setenv("CUTE_DSL_ARCH", fallback_arch)
@@ -438,7 +462,7 @@ def test_toolchain_version_and_linker_mismatch_diagnostics(
     assert "NVRTC 13.5 is newer than the CuTe DSL device linker 13.4" in (
         coop.availability_reason() or ""
     )
-    assert env_stub.toolchain_calls == 1
+    assert env_stub.toolchain_calls == 2
 
     _environment._clear_environment_caches()
     monkeypatch.setattr(

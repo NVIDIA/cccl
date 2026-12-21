@@ -37,10 +37,14 @@ Call these functions from ordinary Python code, outside any kernel or
 ``@cute.jit`` function. None of them allocates GPU memory or creates a CUDA
 context.
 
-If a readiness or target check cannot find the required CCCL headers,
-it looks again on the next call. The process reuses successful results
-for the same device and configuration. Keep the headers in place while
-using those results.
+Readiness and target checks reuse successful results for the same device
+and configuration. Keep the selected headers in place while using those
+results. The process also caches driver initialization failures and
+incompatible targets.
+
+If header validation, compiler setup or loading CuTe's architecture
+definitions fails, the next call retries setup. Each retry can read
+files and look up libraries again.
 
 Select the CUDA Toolkit before calling any helper. Loading the first
 compiler library binds the process to that toolkit, even if a later check
@@ -81,7 +85,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from ._compiler import _runtime
-from ._headers import HeaderResolutionError, resolve_include_paths
+from ._headers import resolve_include_paths
 from ._headers._identity import include_dirs_identity
 from ._headers._toolkit import (
     ToolkitCompilerLibraries,
@@ -684,14 +688,9 @@ def _probe_device(
             dsl_cuda_version
         )
         arch_enum = _load_cute_arch_enum()
-    except HeaderResolutionError as exc:
-        # Headers can be restored without changing the configured root.
-        return None, str(exc)
     except Exception as exc:
-        result = (None, str(exc))
-        with _CACHE_LOCK:
-            _TARGET_ARCH_CACHE[cache_key] = result
-        return result
+        # Setup can recover without a change to the device or configuration.
+        return None, str(exc)
 
     explicit_arch = _explicit_target_arch(dsl, runtime.compiler)
     member, target_error = _select_target_arch_member(
