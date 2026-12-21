@@ -40,6 +40,58 @@ available. In CI, they may download GHA artifacts instead.
 For fast local iteration on a single target rather than a whole project, see
 :doc:`/cccl/development/build_and_bisect_tools`.
 
+Running clang-tidy by subproject
+--------------------------------
+
+``ci/build_tidy.sh`` accepts ``-group`` to select one part of the existing
+``all-tidy`` configuration:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Group
+     - Coverage
+   * - ``cub``
+     - CUB
+   * - ``thrust``
+     - Thrust
+   * - ``rest``
+     - All projects except CUB and Thrust; combines the four groups below
+   * - ``libcudacxx``
+     - libcu++
+   * - ``cudax``
+     - CUDA Experimental
+   * - ``c``
+     - C libraries, including C STF
+   * - ``other``
+     - Remaining projects, including shared examples and CUDA smoke tests
+
+CI runs three independent jobs: ``cub``, ``thrust``, and ``rest``. The smaller
+groups remain available for local measurements and focused analysis.
+
+Omitting ``-group`` (or using ``-group all``) retains the whole-repository run.
+Each group configures the same projects and compilation database as the full run,
+builds and tests the clang-tidy plugins, then analyzes only its assigned sources.
+Groups follow the CMake project that first registers each source, including
+generated sources. New CMake projects default to ``other`` and are included in
+``rest``. Together the three CI groups retain the sources analyzed by ``cccl.tidy``; they do not add lint coverage for
+sources that were not registered with clang-tidy previously.
+
+Inside a devcontainer with the tidy extension, use the same standard, architecture,
+and build parallelism when measuring the full run and individual groups::
+
+    CCCL_BUILD_INFIX=tidy-all PARALLEL_LEVEL=16 ./ci/build_tidy.sh -std 17 -arch 75-real
+    CCCL_BUILD_INFIX=tidy-cub PARALLEL_LEVEL=16 ./ci/build_tidy.sh -group cub -std 17 -arch 75-real
+    CCCL_BUILD_INFIX=tidy-thrust PARALLEL_LEVEL=16 ./ci/build_tidy.sh -group thrust -std 17 -arch 75-real
+    CCCL_BUILD_INFIX=tidy-rest PARALLEL_LEVEL=16 ./ci/build_tidy.sh -group rest -std 17 -arch 75-real
+
+Separate build directories include each job's setup and plugin-build overhead in
+the measurement. Reusing a directory measures a warm run instead. Whenever the
+existing ``tidy`` project is selected, CI runs all three jobs; it does not prune
+groups based on the changed subproject. With enough runners, the
+slowest group determines elapsed time. Total runner time can increase because
+configuration and plugin work are repeated.
+
 Testing Python in a minimal container
 -------------------------------------
 

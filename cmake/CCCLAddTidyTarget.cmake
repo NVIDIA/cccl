@@ -106,8 +106,7 @@ cccl_tidy_make_subproject_target
 --------------------------------
 
 Create a meta target per sub-project that depends on all the targets for that
-subproject. It itself will depend on the ``cccl.tidy target``. For example, this will
-create:
+subproject. For example, this will create:
 
 - cub.tidy
 - libcudacxx.tidy
@@ -116,6 +115,11 @@ create:
 etc. This allows running clang-tidy over just a subset of the repository.
 
 The generated target name depends on the current value of ``PROJECT_NAME``.
+Each subproject is also attached to one of the ``cccl.tidy.<group>`` targets:
+``cub``, ``thrust``, ``libcudacxx``, ``cudax``, ``c``, or ``other``. The C libraries
+share the ``c`` group. Other projects, including new projects, use ``other``.
+The ``cccl.tidy.rest`` target combines all groups except ``cub`` and ``thrust``.
+The global ``cccl.tidy`` target includes every group.
 
 Arguments
 ^^^^^^^^^
@@ -136,7 +140,36 @@ function(cccl_tidy_make_subproject_target result_var)
 
   if (NOT TARGET "${target_name}")
     add_custom_target("${target_name}" COMMENT "clang-tidy ${PROJECT_NAME}")
-    add_dependencies(cccl.tidy "${target_name}")
+
+    string(TOLOWER "${PROJECT_NAME}" tidy_project)
+    if (tidy_project MATCHES "^(cub|thrust|libcudacxx|cudax)$")
+      set(tidy_group "${tidy_project}")
+    elseif (tidy_project MATCHES "^cccl_c_")
+      set(tidy_group "c")
+    else()
+      set(tidy_group "other")
+    endif()
+
+    set(group_target "cccl.tidy.${tidy_group}")
+    if (NOT TARGET "${group_target}")
+      add_custom_target(
+        "${group_target}"
+        COMMENT "clang-tidy ${tidy_group} group"
+      )
+      set(parent_target cccl.tidy)
+      if (NOT tidy_group MATCHES "^(cub|thrust)$")
+        set(parent_target cccl.tidy.rest)
+        if (NOT TARGET "${parent_target}")
+          add_custom_target(
+            "${parent_target}"
+            COMMENT "clang-tidy remaining projects"
+          )
+          add_dependencies(cccl.tidy "${parent_target}")
+        endif()
+      endif()
+      add_dependencies("${parent_target}" "${group_target}")
+    endif()
+    add_dependencies("${group_target}" "${target_name}")
   endif()
   set(${result_var} "${target_name}" PARENT_SCOPE)
 endfunction()
