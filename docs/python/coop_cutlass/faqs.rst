@@ -239,13 +239,20 @@ tiles.
 Can I zero-pad a partial Histogram tile?
 ----------------------------------------
 
-No. ``histogram`` takes no ``valid_items``, so each padded zero adds one to
-bin 0. Pad out-of-bounds items with ``-1`` or ``bins`` and pass
-``ignore_oob=True``.
+No. Each padded zero adds one to bin 0. Pass ``ignore_oob=True`` to
+``histogram`` and choose a padding value for ``load`` that fits the sample
+type but falls outside the bin range.
 
-In this kernel ``load`` gives every item at or past ``count`` the value
-``-1``. ``histogram`` skips those items with ``ignore_oob=True`` and counts
-the rest into 70 bins, and ``store`` writes the 70 counts:
+* For signed samples, use ``oob_default=-1``.
+* For unsigned samples, use ``oob_default=bins`` if the sample type can
+  represent ``bins``. For a ``Uint8`` pointer argument and 70 bins, pass
+  ``dtype=cutlass.Uint8`` and ``oob_default=70`` to ``load``. With 256 or more
+  bins, every ``Uint8`` value is a valid bin index. Store the input in a
+  wider type such as ``Int32`` and pad with ``-1``.
+
+This example uses ``Int32`` samples. ``load`` pads items at or past ``count``
+with ``-1``. ``histogram`` skips those items and counts the rest into 70 bins.
+``store`` writes the 70 counts.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_histogram_documentation.py
    :language: python

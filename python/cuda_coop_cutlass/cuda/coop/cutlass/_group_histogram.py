@@ -29,9 +29,9 @@ To accumulate several tiles in shared memory, call
 :func:`~cuda.coop.cutlass.histogram_composite` for each tile.
 
 ``histogram`` takes no ``valid_items``, so zeros that fill a partial tile
-add to bin 0. To count a partial tile or skip sentinel indices, fill those
-items with ``-1`` or ``bins`` and pass ``ignore_oob=True``, as in
-:ref:`this FAQ <coop-faq-histogram-padding>`.
+add to bin 0. To count a partial tile, pass ``ignore_oob=True`` and
+:ref:`choose a padding value <coop-faq-histogram-padding>` that fits the
+sample type and falls outside the bin range.
 """
 
 # Implementation notes.
