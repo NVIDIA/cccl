@@ -13,7 +13,6 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
 #include <cuda/std/functional>
-#include <cuda/std/iterator>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
@@ -35,7 +34,6 @@
 #include <c2h/custom_type.h>
 #include <c2h/device_and_stream.h>
 #include <c2h/extended_types.h>
-#include <c2h/test_util_vec.h>
 #include <c2h/utility.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedScan::InclusiveSegmentedSum, device_inclusive_segmented_sum);
