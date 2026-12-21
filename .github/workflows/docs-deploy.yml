@@ -29,6 +29,7 @@ permissions:
 jobs:
   deploy:
     name: Build and deploy documentation
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
     runs-on: ${{ github.repository == 'NVIDIA/cccl' && 'linux-amd64-cpu32' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
