@@ -7,6 +7,7 @@
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/device/device_segmented_reduce.cuh>
 #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/algorithm>
 #include <cuda/buffer>

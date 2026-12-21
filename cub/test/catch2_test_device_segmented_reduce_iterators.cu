@@ -12,7 +12,6 @@
 #include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/functional>
-#include <cuda/stream>
 
 #include <cstdint>
 #include <tuple>

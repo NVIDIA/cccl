@@ -39,12 +39,15 @@ struct stream_registry_factory_t;
 #include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "stream_registry_factory.h" // IWYU pragma: keep
-#include <c2h/buffer_generators.cuh>
 #include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/device_and_stream.h>
-#include <c2h/device_policy.h>
+
+#if TEST_LAUNCH == 0
+#  include <c2h/buffer_generators.cuh>
+#  include <c2h/device_policy.h>
+#endif // TEST_LAUNCH == 0
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Sum, device_segmented_reduce_sum);
