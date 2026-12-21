@@ -210,13 +210,13 @@ decltype(auto) invoke_with_launch_environment(
 }
 
 template <class InvokeT, class TupleT>
-decltype(auto) apply_without_stream(cuda::stream_ref api_stream, InvokeT&& invoke, TupleT& args)
+decltype(auto) apply_without_stream(cuda::stream_ref api_stream, InvokeT&& invoke, TupleT& args_tuple)
 {
   return cuda::std::apply(
     [&](auto&... args) {
       return invoke(args..., api_stream.get());
     },
-    args);
+    args_tuple);
 }
 
 // Executes the captured graph on stream, waits for completion, and destroys both graph handles.
