@@ -295,6 +295,22 @@ template <typename It, typename T>
   }
 }
 
+// Like rebind_to_ptr, but for an output iterator, so the elements at \p ptr are written. Only rebinds if \p Rebind is
+// true, which requires \p T to be the type of the elements in memory that \p it unwraps to.
+template <bool Rebind = true, typename It, typename T>
+[[nodiscard]] _CCCL_DEVICE_API auto rebind_output_to_ptr([[maybe_unused]] It it, T* ptr)
+{
+  if constexpr (Rebind && ::cuda::__iter_can_unwrap<It>)
+  {
+    ::cuda::__rebind_iterator_adaptor(it, ptr);
+    return it;
+  }
+  else
+  {
+    return ptr;
+  }
+}
+
 template <int ThreadsPerBlock, int VecSize, int LoadStoreCount, typename It, typename Input>
 _CCCL_DEVICE_API void vectorized_load_tile(It in, Input& input)
 {
@@ -400,24 +416,27 @@ _CCCL_DEVICE_API void transform_kernel_vectorized(
     out += offset;
   }
 
-  using output_t = it_value_t<RandomAccessIteratorOut>;
+  using output_t = contiguous_or_unwrapped_value_t<RandomAccessIteratorOut>;
   using result_t = ::cuda::std::decay_t<::cuda::std::invoke_result_t<F, const it_value_t<RandomAccessIteratorsIn>&...>>;
   constexpr int load_store_count = ItemsPerThread / VecSize;
   static_assert(ItemsPerThread % VecSize == 0, "The items per thread must be a multiple of the vector size");
 
   constexpr bool can_vectorize_store =
-    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<RandomAccessIteratorOut> && ::cuda::is_trivially_copyable_v<output_t>;
+    is_contiguous_or_can_unwrap<RandomAccessIteratorOut> && ::cuda::is_trivially_copyable_v<output_t>;
 
   // if we can vectorize, we convert f's return type to the output type right away, so we can reinterpret later
   using output_array_t                  = ::cuda::std::conditional_t<can_vectorize_store, output_t, result_t>;
   constexpr auto output_array_alignment = can_vectorize_store ? sizeof(output_t) * VecSize : alignof(result_t);
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
   ::cuda::__uninitialized<output_array_t[ItemsPerThread], output_array_alignment> output;
+  // an output iterator that unwraps to a pointer writes the results through itself into the output registers, if those
+  // are stored in vectors. Otherwise, the serial store below writes through the output iterator.
+  auto output_regs = _CUB::detail::transform::rebind_output_to_ptr<can_vectorize_store>(out, output.data());
 
   _CUB::detail::transform::vectorized_tile<ThreadsPerBlock, ItemsPerThread, VecSize, RandomAccessIteratorsIn...>::
     load_and_transform(
       f,
-      output,
+      output_regs,
       ins...,
       ::cuda::__uninitialized<contiguous_or_unwrapped_value_t<RandomAccessIteratorsIn>[ItemsPerThread],
                               sizeof(contiguous_or_unwrapped_value_t<RandomAccessIteratorsIn>) * VecSize>{}...);
@@ -428,7 +447,7 @@ _CCCL_DEVICE_API void transform_kernel_vectorized(
     // vector path
     using store_t   = decltype(_CUB::detail::transform::load_store_type<sizeof(output_t) * VecSize>());
     auto output_vec = reinterpret_cast<const store_t*>(output.data());
-    auto out_vec    = reinterpret_cast<store_t*>(out) + threadIdx.x;
+    auto out_vec    = reinterpret_cast<store_t*>(::cuda::__unwrap_iterator_adaptor(out)) + threadIdx.x;
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < load_store_count; ++i)
     {
@@ -1323,8 +1342,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   // move the whole index and iterator to the block/thread index, to reduce arithmetic in the loops below
   out += offset;
 
-  // determine if we can vectorize storing
-  using output_t         = it_value_t<RandomAccessIteratorOut>;
+  // determine if we can vectorize storing. An output iterator that unwraps to a pointer is written through into
+  // registers of the unwrapped type, which are then stored in vectors.
+  using output_t         = contiguous_or_unwrapped_value_t<RandomAccessIteratorOut>;
   constexpr int out_size = int{size_of<output_t>};
   static_assert(
     StoreVecSize == 0
@@ -1338,8 +1358,8 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   // 3. semantically we can raw copy
   // 4. size is power-of-2 and <= 16 bytes
   constexpr bool vectorize_eligible =
-    store_vec_size > 1 && ::cuda::std::is_same_v<Predicate, ::cuda::always_true>
-    && THRUST_NS_QUALIFIER::is_contiguous_iterator_v<RandomAccessIteratorOut>
+    store_vec_size > 1
+    && ::cuda::std::is_same_v<Predicate, ::cuda::always_true> && is_contiguous_or_can_unwrap<RandomAccessIteratorOut>
     && ::cuda::is_trivially_copyable_v<output_t> && ::cuda::is_power_of_two(out_size)
     && (... && ::cuda::is_power_of_two(int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)}));
 
@@ -1347,7 +1367,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
   if constexpr (vectorize_eligible)
   {
     can_vectorize =
-      ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(out)
+      ::cuda::std::is_sufficiently_aligned<out_size * store_vec_size>(::cuda::__unwrap_iterator_adaptor(out))
       && (...
           && (aligned_ptrs.__head_padding_
                 % (int{sizeof(typename aligned_unwrapped_ptr<Its>::value_type)} * store_vec_size)
@@ -1381,7 +1401,7 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
       // store_vec_size: element count for vectorized store. default = 16 / sizeof(output). must be pow2
       // Shrinking store_vec_size narrows the store but also reduces register pressure
       using store_t      = decltype(_CUB::detail::transform::load_store_type<store_vec_size * out_size>());
-      auto* out_vec      = reinterpret_cast<store_t*>(out);
+      auto* out_vec      = reinterpret_cast<store_t*>(::cuda::__unwrap_iterator_adaptor(out));
       const int num_vecs = valid_items / store_vec_size;
       for (auto v = static_cast<int>(threadIdx.x); v < num_vecs; v += ThreadsPerBlock)
       {
@@ -1395,10 +1415,12 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
         // spelling the array type directly as a template argument crashes nvcc 12.0 (cudafe++)
         using res_array_t = output_t[store_vec_size];
         ::cuda::__uninitialized<res_array_t, sizeof(output_t) * store_vec_size> res;
+        // an output iterator that unwraps to a pointer writes the results through itself into the registers
+        auto res_regs = _CUB::detail::transform::rebind_output_to_ptr(out, res.data());
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int k = 0; k < store_vec_size; ++k)
         {
-          res[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
+          res_regs[k] = ::cuda::std::apply(vector_element_transform_op<F>{f, k}, in_vecs);
         }
         out_vec[v] = *reinterpret_cast<const store_t*>(res.data());
       }
