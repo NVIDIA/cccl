@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "catch2_test_pdl_helper.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
@@ -453,5 +454,49 @@ CUB_TEST("Deterministic Device reduce works with integral types on gpu with diff
 
     const c2h::host_vector<type> h_output = d_output;
     REQUIRE(h_expected == h_output);
+  }
+}
+
+CUB_TEST("DeviceReduce::Sum gpu_to_gpu reads its input only after a PDL producer completes",
+         "[reduce][deterministic][device][pdl]",
+         CUB_SMALL)
+{
+  int device   = 0;
+  int cc_major = 0;
+  REQUIRE(cudaSuccess == cudaGetDevice(&device));
+  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
+  if (cc_major < 9)
+  {
+    SKIP("PDL requires SM90+");
+  }
+
+  using type = float; // float + plus + gpu_to_gpu takes the RFA dispatch
+  // 1: single-tile kernel only; 1 << 18: multi-block pass + second pass, while fill_pdl uses only 256 blocks
+  const int num_items = GENERATE(1, 1 << 18);
+  CAPTURE(num_items);
+
+  const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);
+
+  c2h::device_vector<type> data(num_items, type{0});
+  c2h::device_vector<type> result(1, type{-1});
+  type* d_data   = thrust::raw_pointer_cast(data.data());
+  type* d_result = thrust::raw_pointer_cast(result.data());
+
+  size_t temp_bytes = 0;
+  REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(nullptr, temp_bytes, d_data, d_result, num_items, env));
+  c2h::device_vector<cuda::std::uint8_t> temp(temp_bytes, thrust::no_init);
+  void* d_temp = thrust::raw_pointer_cast(temp.data());
+
+  // warm-up: lazy loading of the kernels is synchronous and would hide a race
+  REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(d_temp, temp_bytes, d_data, d_result, num_items, env));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  // the race depends on timing, so try a few times
+  for (int iteration = 0; iteration < 10; ++iteration)
+  {
+    REQUIRE(cudaSuccess == cudaMemsetAsync(d_data, 0, num_items * sizeof(type))); // value a too-early read would see
+    REQUIRE(cudaSuccess == fill_pdl(d_data, static_cast<size_t>(num_items), type{1}));
+    REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(d_temp, temp_bytes, d_data, d_result, num_items, env));
+    REQUIRE(result[0] == static_cast<type>(num_items)); // exact: sums of 1.0f up to 2^18 are representable
   }
 }
