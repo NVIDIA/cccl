@@ -58,17 +58,17 @@ Runtime environment variables
 
 .. _coop-cutlass-aot-packs:
 
-Ahead-of-time provider packs
-----------------------------
+Ahead-of-time packs
+-------------------
 
-To move provider compilation off the deployment path, run a representative
-workload once and capture its providers. Start with a new pack directory name.
+To compile the CUB code before deployment, run a representative workload
+once and capture the compiled code. Start with a new pack directory name.
 Capture checks that the destination filesystem can atomically rename a
 complete directory to an unused name before running the workload. If the
 filesystem lacks this operation, capture on a supported filesystem and
 copy the finished pack to its deployment location.
 The capture must reach CuTe tracing for each specialization you want to ship.
-For example, run these commands from a checkout with the package installed:
+Run these commands from a checkout with the package installed.
 
 .. code-block:: bash
 
@@ -79,22 +79,27 @@ For example, run these commands from a checkout with the package installed:
 
 The capture and replay commands disable CuTe's kernel cache so that each run
 recompiles the enclosing kernel. During replay, ``required`` mode checks the
-pack for each provider requested during tracing. A kernel reused without
-tracing makes no provider requests. In deployment, CuTe can keep its
+pack for the CUB code requested during tracing. CuTe skips this lookup
+when reusing a kernel without tracing. In deployment, CuTe can keep its
 kernel cache enabled.
 
 You can copy the entire directory to another location before running the last
-command. It contains a manifest, provider LTO-IR, and the scratch sizes and
+command. It contains a manifest, CUB LTO-IR, and the scratch sizes and
 alignments from the same compilation. Select a pack from a trusted producer.
 An exact hit uses the compiled CUB implementation from that pack. The GPU
-target, host operating system, generated source, layout queries, provider
-ABI and code-generation options must match. On Linux, CuTe links the
-provider LTO-IR with its bundled CUDA toolchain (``cutlass.CUDA_VERSION``).
-On Windows, the package uses the nvJitLink DLL selected by CUDA Pathfinder.
-The device linker must have the same major version as the producing NVRTC
-and at least its minor version.
+target, host operating system, generated source, layout queries, binary
+interface and code-generation options must match. The device linker must
+have the same major version as the producing NVRTC and at least its minor
+version.
 
-In Python, wrap the call that traces the kernel:
+On Linux, CuTe links the CUB LTO-IR with its bundled CUDA toolchain
+(``cutlass.CUDA_VERSION``). On Windows, a complete CUDA Toolkit supplies
+the same nvJitLink DLL for pack hits and later JIT compilation. The package
+loads only the linker in the calling process on a pack hit. If you deploy
+without CUDA headers or NVRTC, CUDA Pathfinder locates the standalone
+nvJitLink DLL. In that case the pack must cover every specialization.
+
+In Python, wrap the call that traces the kernel.
 
 .. code-block:: python
 
@@ -115,11 +120,11 @@ For deployment, ``cuda-coop-aot run`` also passes the selected pack to worker
 threads and child processes through the environment. Set CuTe configuration
 variables before starting the CLI.
 
-An exact hit writes verified bytes to the local provider cache for the final
+An exact hit writes verified bytes to the local disk cache for the final
 link. CuTe still compiles and links the enclosing kernel. In ``required``
-mode CuTe reports a missing or incompatible provider as a
+mode CuTe reports missing or incompatible CUB code as a
 ``DSLRuntimeError`` whose ``__cause__`` is ``aot.PackMissError``. In ``auto``
-mode the provider uses the ordinary cache and JIT compiler. Use ``off`` to
+mode a miss uses the ordinary cache and JIT compiler. Use ``off`` to
 suspend pack selection inside an enclosing ``aot.use`` context.
 Opening a corrupt pack with ``aot.use`` or ``aot.inspect`` raises
 ``aot.PackIntegrityError`` directly. When CuTe first opens an
@@ -197,10 +202,11 @@ A mismatch raises an error before any CUB code is compiled.
 On Windows, the device linker also requires nvJitLink 13.5 or later in the
 CUDA 13 series to link the kernel LTO-IR emitted by CuTe DSL.
 
-Windows DLL discovery uses the installed CUDA toolkit and Python environment.
+Windows JIT compilation uses the installed CUDA toolkit and Python environment.
 Pathfinder locates a DLL by loading it in a helper process running under the
 current account. The compiler process checks the reported path against the
-toolkit selected by the headers before loading that DLL itself.
+toolkit selected by the headers before loading that DLL itself. See
+:ref:`coop-cutlass-aot-packs` for deployment without the toolkit.
 
 Keep headers and the toolkit installation unchanged while compilation is in
 progress. Recompile kernels after changing those inputs. Follow the

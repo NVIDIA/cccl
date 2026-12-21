@@ -28,7 +28,7 @@ from ._compiler._types import ScratchLayout
 
 
 class PackError(RuntimeError):
-    """A provider pack could not be captured or consumed."""
+    """An ahead-of-time pack could not be captured or consumed."""
 
 
 class PackIntegrityError(PackError):
@@ -36,11 +36,11 @@ class PackIntegrityError(PackError):
 
 
 class PackMissError(PackError):
-    """A required pack has no compatible entry for a provider bundle."""
+    """A required pack has no compatible entry for the requested CUB code."""
 
 
 class CaptureError(PackError):
-    """The selected workload could not publish its provider bundles."""
+    """The selected workload could not publish its compiled CUB code."""
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ class EntryInfo:
 
 @dataclass(frozen=True)
 class PackInfo:
-    """Summarize the validated entries in a provider pack."""
+    """Summarize the validated entries in an ahead-of-time pack."""
 
     schema_version: int
     name: str | None
@@ -195,7 +195,7 @@ def use(
     *,
     mode: Literal["auto", "required", "off"] = "auto",
 ) -> Iterator[PackInfo | None]:
-    """Select a trusted pack for provider compilation in the current context.
+    """Select a trusted pack of CUB code for the current context.
 
     An exact hit supplies validated LTO-IR and layouts from an in-memory
     snapshot. On a miss, auto mode uses normal compilation and required mode
@@ -268,7 +268,7 @@ def _check_capture_output(path: Path) -> None:
 def capture(
     output: str | os.PathLike[str], *, name: str | None = None
 ) -> Iterator[None]:
-    """Collect resolved providers in this context and publish a new pack.
+    """Collect compiled CUB code in this context and publish a new pack.
 
     Run the workload's compilation inside this context. If it raises or
     resolves no bundles, capture leaves the destination untouched.
@@ -385,7 +385,9 @@ def record(
 def _consumer_linker_version() -> tuple[int, int]:
     if sys.platform == "win32":
         from ._compiler._nvjitlink import load_nvjitlink
+        from ._headers._toolkit import preload_windows_pack_linker
 
+        preload_windows_pack_linker()
         _, version = load_nvjitlink()
         return version
 

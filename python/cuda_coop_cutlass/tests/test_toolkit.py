@@ -254,6 +254,62 @@ def test_preload_loads_one_same_root_monolithic_set_and_reuses_exact_handles(
     assert first.nvjitlink_version == (13, 5)
 
 
+@pytest.mark.parametrize("producer_minor", [5, 6])
+def test_windows_pack_lookup_preserves_jit_linker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, producer_minor: int
+) -> None:
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass import _aot_pack, _headers, aot
+
+    pack = tmp_path / "pack"
+    with aot.capture(pack):
+        _aot_pack.record(
+            "a" * 64, "compute_90", b"ir", {}, (13, producer_minor)
+        )
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_complete_toolkit(
+        tmp_path / "toolkit", 13050, library_dir_name="bin"
+    )
+    monkeypatch.setattr(
+        _headers, "_cuda_include_paths", lambda: (paths["include"],)
+    )
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(13, 5), nvjitlink_version=(13, 5)
+    )
+    # Pathfinder caches the first DLL it sees. An unrelated wheel wins
+    # unless the package has already loaded the header toolkit's linker.
+    find = cuda.pathfinder.load_nvidia_dynamic_lib
+    selected = {}
+
+    def load(name):
+        if name not in selected:
+            if name == "nvJitLink" and paths["nvjitlink"] not in attempts:
+                selected[name] = SimpleNamespace(
+                    abs_path=str(tmp_path / "wheel.dll")
+                )
+            else:
+                selected[name] = find(name)
+        return selected[name]
+
+    monkeypatch.setattr(cuda.pathfinder, "load_nvidia_dynamic_lib", load)
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 5))
+    with aot.use(pack, mode="auto"):
+        hit = _aot_pack.lookup("a" * 64, "compute_90", ())
+        assert (hit is not None) == (producer_minor == 5)
+        assert attempts == [paths["nvjitlink"]]
+        if hit is not None:
+            assert _aot_pack.lookup("b" * 64, "compute_90", ()) is None
+        # Both an absent key and incompatible IR fall back to this preloader.
+        libraries = _toolkit.preload_toolkit_compiler_libraries(
+            (paths["include"],)
+        )
+    assert libraries.nvjitlink_path == str(paths["nvjitlink"])
+    assert attempts == [paths["nvjitlink"], paths["builtins"], paths["nvrtc"]]
+
+
 @pytest.mark.parametrize(
     "failure,diagnostic",
     [
