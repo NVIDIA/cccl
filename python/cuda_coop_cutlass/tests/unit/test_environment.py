@@ -286,6 +286,25 @@ def test_driver_loader_error_reports_unavailable(
         assert calls == 1
 
 
+def test_secondary_gpu_requires_cute_runtime_device_capability(
+    env_stub, monkeypatch
+):
+    driver = _FakeDriver(devices=((12, 0), (12, 0)), active_device=1)
+    env_stub.driver = driver
+    get_device = driver.cuDeviceGet
+
+    def fail_device_zero(ordinal):
+        if ordinal == 0:
+            raise RuntimeError("cannot query device zero")
+        return get_device(ordinal)
+
+    monkeypatch.setattr(driver, "cuDeviceGet", fail_device_zero)
+    assert coop.is_available() is False
+    assert "cannot query device zero" in coop.availability_reason(1)
+    # Resolving the requested target alone does not need CuTe's default.
+    assert coop.resolve_target_arch(1) == "sm_120a"
+
+
 def test_failed_context_query_does_not_default_to_device_zero(
     env_stub, monkeypatch
 ):
