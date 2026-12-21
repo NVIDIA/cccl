@@ -22,6 +22,13 @@ from tests.runtime_support import device_array, values_for
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
 
+@pytest.fixture(autouse=True)
+def _isolated_environment_caches():
+    _environment._clear_environment_caches()
+    yield
+    _environment._clear_environment_caches()
+
+
 def test_environment_example():
     """Probe the active GPU, select its target arch and run a block scan."""
 
@@ -104,21 +111,19 @@ def test_family_target_fallback_executes_on_blackwell_or_newer(monkeypatch):
         )
         return paths, libs, nvrtc_ver, filtered
 
-    monkeypatch.setattr(
-        _environment, "_resolve_toolchain_libraries", restricted_toolchain
-    )
-    _environment._clear_environment_caches()
-
-    # Simulate a newer minor revision within the active GPU's major family.
-    monkeypatch.setattr(
-        _environment,
-        "_query_device_capability_for_ordinal",
-        lambda ordinal: ((major, 9), ""),
-    )
-    family_arch = coop.resolve_target_arch()
-    assert family_arch == f"sm_{major}0f"
-    _environment._clear_environment_caches()
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            _environment, "_resolve_toolchain_libraries", restricted_toolchain
+        )
+        # Simulate a newer minor revision in this GPU's major family.
+        patch.setattr(
+            _environment,
+            "_query_device_capability_for_ordinal",
+            lambda ordinal: ((major, 9), ""),
+        )
+        _environment._clear_environment_caches()
+        family_arch = coop.resolve_target_arch()
+        assert family_arch == f"sm_{major}0f"
     _environment._clear_environment_caches()
 
     import cutlass

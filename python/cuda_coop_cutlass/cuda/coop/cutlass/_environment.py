@@ -36,6 +36,10 @@
 Call these functions from ordinary Python code, outside any kernel or
 ``@cute.jit`` function. None of them allocates GPU memory or creates a CUDA
 context.
+
+Select the CUDA Toolkit before calling any helper. Loading the first
+compiler library binds the process to that toolkit, even if a later check
+fails. Start a new process to switch toolkits.
 """
 
 # Implementation notes.
@@ -73,6 +77,7 @@ from packaging.version import InvalidVersion, Version
 
 from ._compiler import _runtime
 from ._headers import resolve_include_paths
+from ._headers._identity import include_dirs_identity
 from ._headers._toolkit import (
     ToolkitCompilerLibraries,
     preload_toolkit_compiler_libraries,
@@ -95,8 +100,6 @@ _PROBE_HEADERS = (
 _CACHE_LOCK = threading.RLock()
 _DRIVER_COUNT_CACHE: dict[str, tuple[int | None, str]] = {}
 _TARGET_ARCH_CACHE: dict[tuple[Any, ...], tuple[str | None, str | None]] = {}
-_FINGERPRINT_CACHE: dict[tuple[str, ...], str] = {}
-_PACKAGE_SOURCE_DIGEST: str | None = None
 _CAPTURED_DSL_ARCH_BY_ID: dict[int, str | None] = {}
 
 
@@ -114,14 +117,11 @@ if hasattr(os, "register_at_fork"):
 
 
 def _clear_environment_caches() -> None:
-    """Clear memoized readiness, target-arch and fingerprint results."""
+    """Clear memoized readiness and target-arch results."""
 
-    global _PACKAGE_SOURCE_DIGEST
     with _CACHE_LOCK:
         _DRIVER_COUNT_CACHE.clear()
         _TARGET_ARCH_CACHE.clear()
-        _FINGERPRINT_CACHE.clear()
-        _PACKAGE_SOURCE_DIGEST = None
 
 
 def _require_outside_trace(function_name: str) -> None:
@@ -290,41 +290,32 @@ def _query_driver_device_count() -> tuple[int | None, str]:
         if visible_key in _DRIVER_COUNT_CACHE:
             return _DRIVER_COUNT_CACHE[visible_key]
 
+    # The bindings can import successfully and load libcuda only on cuInit.
     try:
-        driver = _load_cuda_driver()
-    except ImportError as exc:
-        outcome: tuple[int | None, str] = (
-            None,
-            f"cuda.bindings.driver is unavailable: {exc}",
-        )
-        with _CACHE_LOCK:
-            _DRIVER_COUNT_CACHE[visible_key] = outcome
-        return outcome
+        outcome = _read_driver_device_count()
+    except (ImportError, OSError, RuntimeError) as exc:
+        outcome = (None, f"CUDA driver is unavailable: {exc}")
+    with _CACHE_LOCK:
+        _DRIVER_COUNT_CACHE[visible_key] = outcome
+    return outcome
 
+
+def _read_driver_device_count() -> tuple[int | None, str]:
+    driver = _load_cuda_driver()
     (init_err,) = driver.cuInit(0)
     if init_err != driver.CUresult.CUDA_SUCCESS:
         label = _driver_error_label(driver, init_err)
-        outcome = (None, f"CUDA driver initialization failed ({label})")
-        with _CACHE_LOCK:
-            _DRIVER_COUNT_CACHE[visible_key] = outcome
-        return outcome
+        return None, f"CUDA driver initialization failed ({label})"
 
     cnt_err, count = driver.cuDeviceGetCount()
     if cnt_err != driver.CUresult.CUDA_SUCCESS:
         label = _driver_error_label(driver, cnt_err)
-        outcome = (None, f"CUDA device count query failed ({label})")
-        with _CACHE_LOCK:
-            _DRIVER_COUNT_CACHE[visible_key] = outcome
-        return outcome
+        return None, f"CUDA device count query failed ({label})"
 
     device_count = int(count)
     if device_count <= 0:
-        outcome = (None, "no CUDA devices are available")
-    else:
-        outcome = (device_count, "")
-    with _CACHE_LOCK:
-        _DRIVER_COUNT_CACHE[visible_key] = outcome
-    return outcome
+        return None, "no CUDA devices are available"
+    return device_count, ""
 
 
 def _resolve_active_device_ordinal(
@@ -342,11 +333,10 @@ def _resolve_active_device_ordinal(
         ordinal = 0
         driver = _load_cuda_driver()
         ctx_err, ctx = driver.cuCtxGetCurrent()
-        if (
-            ctx_err == driver.CUresult.CUDA_SUCCESS
-            and ctx is not None
-            and int(ctx) != 0
-        ):
+        if ctx_err != driver.CUresult.CUDA_SUCCESS:
+            label = _driver_error_label(driver, ctx_err)
+            return None, f"active CUDA context query failed ({label})"
+        if ctx is not None and int(ctx) != 0:
             dev_err, active_dev = driver.cuCtxGetDevice()
             if dev_err != driver.CUresult.CUDA_SUCCESS:
                 label = _driver_error_label(driver, dev_err)
@@ -637,7 +627,10 @@ def _probe_device(
             if direct_key in _TARGET_ARCH_CACHE:
                 return _TARGET_ARCH_CACHE[direct_key]
 
-    ordinal, device_error = _resolve_active_device_ordinal(device)
+    try:
+        ordinal, device_error = _resolve_active_device_ordinal(device)
+    except (ImportError, OSError, RuntimeError) as exc:
+        return None, f"CUDA context query failed: {exc}"
     if ordinal is None:
         if device is not None:
             with _CACHE_LOCK:
@@ -652,7 +645,10 @@ def _probe_device(
         if cache_key in _TARGET_ARCH_CACHE:
             return _TARGET_ARCH_CACHE[cache_key]
 
-    capability, cap_error = _query_device_capability_for_ordinal(ordinal)
+    try:
+        capability, cap_error = _query_device_capability_for_ordinal(ordinal)
+    except (ImportError, OSError, RuntimeError) as exc:
+        capability, cap_error = None, f"CUDA capability query failed: {exc}"
     if capability is None:
         result: tuple[str | None, str | None] = (None, cap_error)
         with _CACHE_LOCK:
@@ -736,11 +732,6 @@ def _probe_device(
 def _package_python_digest() -> str:
     """Hash relative paths and contents of the package's Python modules."""
 
-    global _PACKAGE_SOURCE_DIGEST
-    with _CACHE_LOCK:
-        if _PACKAGE_SOURCE_DIGEST is not None:
-            return _PACKAGE_SOURCE_DIGEST
-
     package_root = Path(__file__).resolve().parent
     digest = hashlib.sha256()
     digest.update(b"cuda-coop-cutlass-py-v1\0")
@@ -757,10 +748,7 @@ def _package_python_digest() -> str:
         digest.update(b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest())
 
-    computed = digest.hexdigest()
-    with _CACHE_LOCK:
-        _PACKAGE_SOURCE_DIGEST = computed
-    return computed
+    return digest.hexdigest()
 
 
 def availability_reason(device: int | None = None) -> str | None:
@@ -926,9 +914,10 @@ def cache_fingerprint() -> str:
     Include this digest in persistent disk-cache keys for compiled CuTe
     kernels that call ``cuda.coop.cutlass``. Upgrading ``cuda-coop-cutlass``,
     changing the selected CCCL headers or switching the CUDA 13 NVRTC,
-    ``nvJitLink`` or CuTe DSL version changes the digest. Two environments
-    with the same versions and header contents at different filesystem paths
-    produce the same digest. No GPU is required.
+    ``nvJitLink`` or CuTe DSL version changes the digest. Each call reads the
+    package sources and CCCL headers again. Moving the same ordered header
+    trees from a Git checkout to another path preserves the digest. No GPU
+    is required.
 
     Returns
     -------
@@ -942,31 +931,14 @@ def cache_fingerprint() -> str:
         cannot be resolved, or when called while a kernel is being compiled.
     """
 
-    from ._compiler import _nvrtc
-
     _require_outside_trace("cache_fingerprint")
-    memo_key = (
-        os.environ.get("CUDA_COOP_CUTLASS_CCCL_ROOT", ""),
-        os.environ.get("CUDA_PATH", ""),
-        os.environ.get("CUDA_HOME", ""),
-        os.environ.get("CUDA_ROOT", ""),
-    )
-    with _CACHE_LOCK:
-        cached = _FINGERPRINT_CACHE.get(memo_key)
-    if cached is not None:
-        return cached
-
     _runtime.validate_cutlass_runtime()
     dsl_version, dsl_cuda_version = _query_dsl_versions()
     paths, libraries, nvrtc_version, _ = _resolve_toolchain_libraries(
         dsl_cuda_version
     )
-    include_dirs = tuple(map(str, paths.as_tuple()))
-    header_identity = _nvrtc.include_dirs_identity(include_dirs)
-    cccl_roots = [
-        [root.method, root.digest]
-        for root in header_identity.roots[: len(paths.cccl)]
-    ]
+    # Portable keys must use the same content hash inside and outside Git.
+    headers = include_dirs_identity(map(str, paths.cccl), use_git=False)
     try:
         coop_version = importlib.metadata.version("cuda-coop-cutlass")
     except importlib.metadata.PackageNotFoundError:
@@ -978,7 +950,7 @@ def cache_fingerprint() -> str:
             "platform": sys.platform,
             "cuda_coop_cutlass_version": coop_version,
             "cuda_coop_cutlass_source_sha256": _package_python_digest(),
-            "cccl_header_roots": cccl_roots,
+            "cccl_header_roots": [root.digest for root in headers.roots],
             "cutlass_dsl_version": dsl_version,
             "cutlass_dsl_cuda_version": list(dsl_cuda_version),
             "cuda_toolkit_version": list(libraries.toolkit_version),
@@ -988,16 +960,12 @@ def cache_fingerprint() -> str:
         sort_keys=True,
         separators=(",", ":"),
     )
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-    with _CACHE_LOCK:
-        _FINGERPRINT_CACHE[memo_key] = digest
-    return digest
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 availability_reason.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
 is_available.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
 resolve_target_arch.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
-cache_fingerprint.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
 
 
 def _initialize_startup_dsl_capture(runtime: Any | None = None) -> None:

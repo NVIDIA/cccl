@@ -16,11 +16,10 @@ import pytest
 
 import cuda.coop.cutlass as coop
 from cuda.coop.cutlass import _environment
-from cuda.coop.cutlass._compiler import _nvrtc
-from cuda.coop.cutlass._headers import CoopIncludePaths, HeaderResolutionError
-from cuda.coop.cutlass._headers._identity import (
-    IncludeDirsIdentity,
-    IncludeRootIdentity,
+from cuda.coop.cutlass._headers import (
+    CoopIncludePaths,
+    HeaderResolutionError,
+    _identity,
 )
 from cuda.coop.cutlass._headers._toolkit import ToolkitCompilerLibraries
 
@@ -121,7 +120,6 @@ def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         nvrtc_version=(13, 4),
         supported_archs=_ALL_NVRTC_ARCHS,
         toolchain_calls=0,
-        cccl_digest="a" * 64,
         paths=CoopIncludePaths(
             cccl=(cccl_dir,),
             cuda=(cuda_dir,),
@@ -184,29 +182,6 @@ def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     monkeypatch.setattr(
         _environment, "_resolve_toolchain_libraries", resolve_toolchain
-    )
-    monkeypatch.setattr(
-        _nvrtc,
-        "include_dirs_identity",
-        lambda dirs: IncludeDirsIdentity(
-            roots=(
-                IncludeRootIdentity(
-                    path=dirs[0],
-                    method="recursive-content",
-                    digest=state.cccl_digest,
-                    duration_ns=1,
-                ),
-                IncludeRootIdentity(
-                    path=dirs[1],
-                    method="recursive-content",
-                    digest="b" * 64,
-                    duration_ns=1,
-                ),
-            ),
-            digest="c" * 64,
-            recursive_walks=2,
-            duration_ns=2,
-        ),
     )
     yield state
     _environment._clear_environment_caches()
@@ -277,6 +252,47 @@ def test_no_gpu_skips_toolchain_load_and_memoizes_driver_failure(env_stub):
     _environment._reset_caches_after_fork()
     assert coop.is_available() is False
     assert env_stub.driver.init_calls == 2
+
+
+@pytest.mark.parametrize(
+    "entry_point",
+    [
+        "cuInit",
+        "cuDeviceGetCount",
+        "cuCtxGetCurrent",
+        "cuCtxGetDevice",
+        "cuDeviceGet",
+        "cuDeviceGetAttribute",
+    ],
+)
+def test_driver_loader_error_reports_unavailable(
+    env_stub, monkeypatch, entry_point
+):
+    env_stub.driver = _FakeDriver(active_device=0)
+    calls = 0
+
+    def missing_driver(*args):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("cannot load libcuda.so.1")
+
+    monkeypatch.setattr(env_stub.driver, entry_point, missing_driver)
+    assert coop.is_available() is False
+    assert "cannot load libcuda.so.1" in coop.availability_reason()
+    with pytest.raises(RuntimeError, match="cannot load libcuda"):
+        coop.resolve_target_arch()
+    assert env_stub.toolchain_calls == 0
+    if entry_point in {"cuInit", "cuDeviceGetCount"}:
+        assert calls == 1
+
+
+def test_failed_context_query_does_not_default_to_device_zero(
+    env_stub, monkeypatch
+):
+    monkeypatch.setattr(env_stub.driver, "cuCtxGetCurrent", lambda: (101, None))
+    assert coop.is_available() is False
+    assert "ERR_101" in coop.availability_reason()
+    assert coop.is_available(0) is True
 
 
 @pytest.mark.parametrize(
@@ -430,6 +446,19 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
         "version",
         lambda name: "0.2.0" if name == "cuda-coop-cutlass" else "4.9.0",
     )
+    # This checkout can use Git tree IDs for the compiler's local cache.
+    source = env_stub.paths.cccl[0]
+    (source / ".git").mkdir()
+    (source / "version.cuh").write_bytes(b"v1")
+    monkeypatch.setattr(
+        _identity,
+        "_git_include_root_identities",
+        lambda repo, roots: {source: "a" * 64},
+    )
+    assert (
+        _identity.include_dirs_identity([str(source)]).roots[0].method
+        == "git-tree"
+    )
     base = coop.cache_fingerprint()
     assert re.fullmatch(r"[0-9a-f]{64}", base)
     assert coop.cache_fingerprint() == base
@@ -437,7 +466,9 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
     # Relocating include directories with identical contents preserves digest.
     relocated_cccl = tmp_path / "other_mount" / "cccl"
     relocated_cuda = tmp_path / "other_mount" / "cuda" / "include"
-    relocated_cccl.mkdir(parents=True)
+    shutil.copytree(
+        source, relocated_cccl, ignore=shutil.ignore_patterns(".git")
+    )
     relocated_cuda.mkdir(parents=True)
     shutil.copy2(
         env_stub.paths.cuda[0] / "cuda_runtime.h",
@@ -448,7 +479,6 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
         cuda=(relocated_cuda,),
         origin="relocated wheel header bundle",
     )
-    coop.cache_fingerprint.cache_clear()
     assert coop.cache_fingerprint() == base
 
     # Changing any covered version or content digest produces a new SHA-256.
@@ -459,7 +489,7 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
             "version",
             lambda name: "0.2.1" if name == "cuda-coop-cutlass" else "4.9.0",
         ),
-        lambda: setattr(env_stub, "cccl_digest", "d" * 64),
+        lambda: (relocated_cccl / "version.cuh").write_bytes(b"v2"),
         lambda: setattr(env_stub, "dsl_version", "4.9.1"),
         lambda: setattr(env_stub, "dsl_cuda_version", (13, 5)),
         lambda: setattr(env_stub, "nvrtc_version", (13, 3)),
@@ -474,7 +504,6 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
     ]
     for mutate in mutations:
         mutate()
-        coop.cache_fingerprint.cache_clear()
         updated = coop.cache_fingerprint()
         assert re.fullmatch(r"[0-9a-f]{64}", updated)
         assert updated not in seen
