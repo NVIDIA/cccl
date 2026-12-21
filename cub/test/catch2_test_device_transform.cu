@@ -1095,7 +1095,7 @@ CUB_TEST("DeviceTransform::Transform PDL overlap check", "[device][transform]", 
 
   // completely async work of filling, 2x transforming and 1x reduction. we also avoid using the launch wrapper, since
   // it would synchronize
-  fill_pdl(thrust::raw_pointer_cast(data.data()), num_items, 42);
+  REQUIRE(cudaSuccess == fill_pdl(thrust::raw_pointer_cast(data.data()), num_items, 42));
   REQUIRE(cudaSuccess
           == cub::DeviceTransform::Transform(
             cuda::std::make_tuple(data.begin()), data.begin(), num_items, cuda::std::negate{}));
