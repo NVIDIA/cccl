@@ -14,4 +14,4 @@ def resolve_target_arch(device: int | None = None) -> str:
     """Return the highest target architecture token for device and NVRTC."""
 
 def cache_fingerprint() -> str:
-    """Return a SHA-256 digest of the package, CCCL headers and compilers."""
+    """Return a SHA-256 digest of the package, headers and compiler versions."""

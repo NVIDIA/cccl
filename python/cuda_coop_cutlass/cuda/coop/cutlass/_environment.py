@@ -20,8 +20,8 @@
      - The highest target architecture token supported by ``device``, NVRTC
        and CuTe.
    * - :func:`~cuda.coop.cutlass.cache_fingerprint`
-     - A SHA-256 digest of the package, its CCCL headers and the active
-       compiler versions.
+     - A SHA-256 digest of the package, CCCL and CUDA Toolkit headers,
+       and the active compiler versions.
 
 `Full example and test on GitHub
 <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/tests/runtime/test_environment.py>`__
@@ -918,19 +918,31 @@ def resolve_target_arch(device: int | None = None) -> str:
 
 
 def cache_fingerprint() -> str:
-    """Return a SHA-256 digest of the package, CCCL headers and compilers.
+    """Return a SHA-256 digest of the package, headers and compiler versions.
 
     .. code-block:: python
 
-       cache_key = f"{kernel_source_sha256}:{coop.cache_fingerprint()}"
+       cache_key = (
+           kernel_source_sha256,
+           target_arch,
+           compile_options,
+           compile_time_args,
+           coop.cache_fingerprint(),
+       )
 
-    Include this digest in persistent disk-cache keys for compiled CuTe
-    kernels that call ``cuda.coop.cutlass``. Upgrading ``cuda-coop-cutlass``,
-    changing the selected CCCL headers or switching the CUDA 13 NVRTC,
-    ``nvJitLink`` or CuTe DSL version changes the digest. Each call reads the
-    package sources and CCCL headers again. Moving the same ordered header
-    trees from a Git checkout to another path preserves the digest. No GPU
-    is required.
+    Use this digest as one part of a persistent cache key. Add the kernel
+    source, target architecture, compiler options, compile-time arguments
+    and any other inputs that affect the compiled kernel.
+
+    Each call reads the package sources and the selected CCCL and CUDA
+    Toolkit include trees. Editing a header changes the digest even when
+    the toolkit version stays the same. Moving the same ordered trees
+    between a Git checkout and a copy preserves the digest. The digest also
+    covers the package, CuTe DSL, CUDA Toolkit, NVRTC and ``nvJitLink``
+    versions. No GPU is required.
+
+    Large include directories can be expensive to read. Compute the digest
+    once for a batch of kernels while these inputs stay fixed.
 
     Returns
     -------
@@ -940,7 +952,7 @@ def cache_fingerprint() -> str:
     Raises
     ------
     RuntimeError
-        When the CuTe DSL runtime, CCCL headers or CUDA 13 compiler libraries
+        When the CuTe DSL runtime, headers or CUDA 13 compiler libraries
         cannot be resolved, or when called while a kernel is being compiled.
     """
 
@@ -951,7 +963,7 @@ def cache_fingerprint() -> str:
         dsl_cuda_version
     )
     # Portable keys must use the same content hash inside and outside Git.
-    headers = include_dirs_identity(map(str, paths.cccl), use_git=False)
+    headers = include_dirs_identity(map(str, paths.as_tuple()), use_git=False)
     try:
         coop_version = importlib.metadata.version("cuda-coop-cutlass")
     except importlib.metadata.PackageNotFoundError:
@@ -963,7 +975,7 @@ def cache_fingerprint() -> str:
             "platform": sys.platform,
             "cuda_coop_cutlass_version": coop_version,
             "cuda_coop_cutlass_source_sha256": _package_python_digest(),
-            "cccl_header_roots": [root.digest for root in headers.roots],
+            "include_roots": [root.digest for root in headers.roots],
             "cutlass_dsl_version": dsl_version,
             "cutlass_dsl_cuda_version": list(dsl_cuda_version),
             "cuda_toolkit_version": list(libraries.toolkit_version),
