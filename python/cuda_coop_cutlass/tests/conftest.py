@@ -51,3 +51,13 @@ def prime_cute_version_for_gpu_tests(request):
         # JIT. A pool thread collecting an earlier executor can deadlock on the
         # JIT lock. Compute the hash before this worker creates any executors.
         CuTeDSL().get_version()
+
+
+@pytest.fixture
+def isolated_windows_pack_linker():
+    """Keep a simulated Windows linker local to one test."""
+    from cuda.coop.cutlass._aot_pack import _windows_linker_version
+
+    _windows_linker_version.cache_clear()
+    yield
+    _windows_linker_version.cache_clear()
