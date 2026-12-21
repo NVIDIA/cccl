@@ -37,6 +37,11 @@ Call these functions from ordinary Python code, outside any kernel or
 ``@cute.jit`` function. None of them allocates GPU memory or creates a CUDA
 context.
 
+If a readiness or target check cannot find the required CCCL headers,
+it looks again on the next call. The process reuses successful results
+for the same device and configuration. Keep the headers in place while
+using those results.
+
 Select the CUDA Toolkit before calling any helper. Loading the first
 compiler library binds the process to that toolkit, even if a later check
 fails. Start a new process to switch toolkits.
@@ -76,7 +81,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from ._compiler import _runtime
-from ._headers import resolve_include_paths
+from ._headers import HeaderResolutionError, resolve_include_paths
 from ._headers._identity import include_dirs_identity
 from ._headers._toolkit import (
     ToolkitCompilerLibraries,
@@ -679,6 +684,9 @@ def _probe_device(
             dsl_cuda_version
         )
         arch_enum = _load_cute_arch_enum()
+    except HeaderResolutionError as exc:
+        # Headers can be restored without changing the configured root.
+        return None, str(exc)
     except Exception as exc:
         result = (None, str(exc))
         with _CACHE_LOCK:
@@ -773,7 +781,7 @@ def availability_reason(device: int | None = None) -> str | None:
        if reason is not None:
            raise RuntimeError(reason)
 
-    This function runs the same memoized check as
+    This function runs the same check as
     :func:`~cuda.coop.cutlass.is_available`. It does not allocate GPU memory
     or create a CUDA context.
 
@@ -816,8 +824,8 @@ def is_available(device: int | None = None) -> bool:
 
     The check covers the installed CuTe DSL, the CCCL headers, the CUDA 13
     NVRTC and device-linker libraries, and target architecture support for
-    ``device``. Results are memoized per device in the current process. The
-    check does not allocate GPU memory or create a CUDA context.
+    ``device``. The check does not allocate GPU memory or create a CUDA
+    context.
 
     Parameters
     ----------

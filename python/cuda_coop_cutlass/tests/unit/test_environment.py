@@ -239,6 +239,36 @@ def test_probe_is_memoized_per_device_and_follows_active_context(env_stub):
     assert "out of range" in (coop.availability_reason(2) or "")
 
 
+def test_header_resolution_failure_retries_after_repair(env_stub, monkeypatch):
+    root = env_stub.paths.cccl[0]
+    monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(root))
+    resolve = _environment._resolve_toolchain_libraries
+
+    def check_headers(dsl_cuda_version):
+        if not (root / "nv" / "target").is_file():
+            raise HeaderResolutionError("missing nv/target")
+        return resolve(dsl_cuda_version)
+
+    monkeypatch.setattr(
+        _environment, "_resolve_toolchain_libraries", check_headers
+    )
+    assert not coop.is_available()
+    assert "nv/target" in coop.availability_reason(0)
+    with pytest.raises(RuntimeError, match="nv/target"):
+        coop.resolve_target_arch(0)
+    assert env_stub.toolchain_calls == 0
+
+    (root / "nv").mkdir()
+    (root / "nv" / "target").touch()
+    assert coop.is_available(0)
+    assert coop.availability_reason() is None
+    assert coop.resolve_target_arch() == "sm_120a"
+    assert coop.resolve_target_arch(0) == "sm_120a"
+    # The successful readiness and target checks each run once.
+    assert env_stub.toolchain_calls == 2
+    assert env_stub.driver.init_calls == 1
+
+
 def test_no_gpu_skips_toolchain_load_and_memoizes_driver_failure(env_stub):
     env_stub.driver = _FakeDriver(
         devices=(),
@@ -408,6 +438,7 @@ def test_toolchain_version_and_linker_mismatch_diagnostics(
     assert "NVRTC 13.5 is newer than the CuTe DSL device linker 13.4" in (
         coop.availability_reason() or ""
     )
+    assert env_stub.toolchain_calls == 1
 
     _environment._clear_environment_caches()
     monkeypatch.setattr(
