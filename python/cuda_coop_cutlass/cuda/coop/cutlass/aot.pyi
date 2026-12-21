@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Types for ahead-of-time cooperative provider capture and selection."""
+"""Types for ahead-of-time pack capture and selection."""
 
 from contextlib import AbstractContextManager
 from dataclasses import dataclass

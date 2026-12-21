@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Capture and use CUTLASS provider packs while running a Python workload."""
+"""Capture and use compiled CUB code while running a Python workload."""
 
 from __future__ import annotations
 
@@ -103,7 +103,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="cuda-coop-aot", description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    capture = commands.add_parser("capture", help="capture providers in a pack")
+    capture = commands.add_parser(
+        "capture", help="capture compiled CUB code in a pack"
+    )
     capture.add_argument("--output", required=True, type=Path)
     capture.add_argument("--name")
     run = commands.add_parser("run", help="run a workload with a saved pack")

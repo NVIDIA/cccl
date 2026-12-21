@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Capture, inspect, and reuse ahead-of-time cooperative provider bundles."""
+"""Capture, inspect, and reuse ahead-of-time packs of CUB device code."""
 
 from ._aot_pack import (
     CaptureError,

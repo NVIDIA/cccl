@@ -682,6 +682,22 @@ def _preload_toolkit_root(
     if selected_nvrtc is None:
         return None
 
+    nvjitlink_path = _preload_linker(candidates, linker_root, version)
+    if os.name == "nt":
+        nvrtc_path, builtins_path = selected_nvrtc
+        _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+            candidates.toolkit_root,
+            ((Path(nvrtc_path), Path(builtins_path)),),
+            (Path(nvjitlink_path),),
+        )
+    return (*selected_nvrtc, nvjitlink_path)
+
+
+def _preload_linker(
+    candidates: _ToolkitRootCandidates,
+    linker_root: Path,
+    version: tuple[int, int],
+) -> str:
     nvjitlink_failures: list[tuple[Path, OSError | RuntimeError]] = []
     for nvjitlink in candidates.nvjitlink:
         if not _can_try_fallback(
@@ -696,14 +712,7 @@ def _preload_toolkit_root(
         except OSError as exc:
             nvjitlink_failures.append((nvjitlink, exc))
             continue
-        if os.name == "nt":
-            nvrtc_path, builtins_path = selected_nvrtc
-            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
-                candidates.toolkit_root,
-                ((Path(nvrtc_path), Path(builtins_path)),),
-                (Path(nvjitlink_path),),
-            )
-        return (*selected_nvrtc, nvjitlink_path)
+        return nvjitlink_path
 
     rendered = "; ".join(
         f"{candidate}: {error}" for candidate, error in nvjitlink_failures
@@ -712,6 +721,40 @@ def _preload_toolkit_root(
         "failed loading all resolved CUDA Toolkit nvJitLink candidates below "
         f"{candidates.toolkit_root}: {rendered}"
     ) from nvjitlink_failures[-1][1]
+
+
+def preload_windows_pack_linker() -> None:
+    """Keep a pack hit and a later JIT miss on the same Windows DLL.
+
+    Pathfinder remembers the first linker it loads. When a complete toolkit
+    is available, use the JIT preflight but load only the linker here. A
+    pack-only installation can rely on Pathfinder without headers or NVRTC.
+    """
+    from . import _cuda_include_paths
+
+    with _PRELOAD_LOCK:
+        if _PROCESS_TOOLKIT_SELECTION is not None:
+            if (
+                _PRELOADED_WINDOWS_CANDIDATES is not None
+                and not _PRELOADED_WINDOWS_CANDIDATES.nvjitlink
+            ):
+                raise RuntimeError("Incomplete Windows compiler library load")
+            return
+
+        includes = _cuda_include_dirs(_cuda_include_paths())
+        version = _toolkit_version(includes)
+        if version is None:
+            return
+        primary = includes[0]
+        candidates, _ = _toolkit_root_candidates(
+            primary, major=version[0], minor=version[1]
+        )
+        if candidates is None:
+            return
+        root = candidates.toolkit_root
+        _, linker_root = _component_roots(root, primary)
+        _preload_linker(candidates, linker_root, version)
+        _claim_process_toolkit(root, version)
 
 
 def _exact_library_handle(path: str, *, kind: str) -> object:
@@ -973,6 +1016,7 @@ def _check_nvjitlink_header_version(
 __all__ = [
     "ToolkitCompilerLibraries",
     "preload_toolkit_compiler_libraries",
+    "preload_windows_pack_linker",
     "validate_nvjitlink_version",
     "validate_nvrtc_version",
 ]

@@ -14,7 +14,7 @@ import pytest
 
 from cuda import pathfinder
 from cuda.bindings import nvjitlink
-from cuda.coop.cutlass import _aot_pack, aot
+from cuda.coop.cutlass import _aot_pack, _headers, aot
 from cuda.coop.cutlass._compiler._types import ScratchLayout
 
 pytestmark = [pytest.mark.unit, pytest.mark.backend_cutlass]
@@ -91,6 +91,7 @@ def test_windows_pack_uses_the_system_device_linker(
     monkeypatch.setattr(
         cutlass, "CUDA_VERSION", SimpleNamespace(major=13, minor=cute_minor)
     )
+    monkeypatch.setattr(_headers, "_cuda_include_paths", lambda: ())
     loaded = []
     monkeypatch.setattr(pathfinder, "load_nvidia_dynamic_lib", loaded.append)
     monkeypatch.setattr(nvjitlink, "version", lambda: (13, dll_minor))
@@ -100,7 +101,10 @@ def test_windows_pack_uses_the_system_device_linker(
     with aot.use(pack):
         hit = _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS))
     assert (hit is not None) == compatible
-    assert loaded == ["nvJitLink"]
+    if compatible:
+        with aot.use(pack, mode="required"):
+            assert _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS)) == hit
+    assert loaded == ["nvJitLink"] * (2 if compatible else 1)
 
 
 def test_failed_conflicting_and_empty_captures_leave_no_pack(tmp_path):

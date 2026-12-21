@@ -303,8 +303,8 @@ Compiled device operators
    :no-members:
    :no-special-members:
 
-Ahead-of-time provider packs
-----------------------------
+Ahead-of-time packs
+-------------------
 
 See :ref:`coop-cutlass-aot-packs` for a capture and deployment example.
 
