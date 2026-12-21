@@ -355,8 +355,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // extracting it into a device function changes the SASS of this kernel. Changes here must also be applied to the
   // copy below.
 
-  // The PDL sync is placed earlier in DeviceReduceDeferredSingleTileKernel because it reads the deferred count from
-  // device memory before this point."
+  // Must precede every global access: d_in may be the previous kernel's output and d_out may still be in use by it.
+  // DeviceReduceDeferredSingleTileKernel syncs earlier, because it also reads the deferred count from device memory.
   _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
   // Check if empty problem
