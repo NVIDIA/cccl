@@ -8,7 +8,7 @@ struct stream_registry_factory_t;
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_batched_topk.cuh>
-#include <cub/device/dispatch/dispatch_batched_topk.cuh>
+#include <cub/device/dispatch/dispatch_batched_topk.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
 
 #include <thrust/device_vector.h>
