@@ -289,7 +289,9 @@ def _recursive_include_root_identity(root: Path) -> str:
     return digest.hexdigest()
 
 
-def include_dirs_identity(include_dirs: Iterable[str]) -> IncludeDirsIdentity:
+def include_dirs_identity(
+    include_dirs: Iterable[str], *, use_git: bool = True
+) -> IncludeDirsIdentity:
     """Build a cache identity for the compiler's ordered include directories.
 
     Resolve every directory before hashing it. Use Git tree IDs where possible
@@ -297,7 +299,9 @@ def include_dirs_identity(include_dirs: Iterable[str]) -> IncludeDirsIdentity:
     order. Raise :class:`HeaderIdentityError` for missing directories or
     unreadable files so the cache key cannot omit those headers.
 
-    Timing fields report this call's work and do not affect the digest.
+    Set ``use_git=False`` to compute the same per-root content digests for
+    a checkout and a copy without Git metadata. The aggregate digest still
+    includes the paths. Timing fields do not affect either digest.
     """
 
     started_ns = time.perf_counter_ns()
@@ -320,9 +324,10 @@ def include_dirs_identity(include_dirs: Iterable[str]) -> IncludeDirsIdentity:
 
     root_durations_ns = dict.fromkeys(resolved_roots, 0)
     roots_by_repo: dict[Path, list[Path]] = {}
-    for root in resolved_roots:
-        if (repo := _find_git_root(root)) is not None:
-            roots_by_repo.setdefault(repo, []).append(root)
+    if use_git:
+        for root in resolved_roots:
+            if (repo := _find_git_root(root)) is not None:
+                roots_by_repo.setdefault(repo, []).append(root)
     git_identities: dict[Path, str] = {}
     for repo, roots in roots_by_repo.items():
         git_started_ns = time.perf_counter_ns()
