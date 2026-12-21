@@ -649,7 +649,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
   TransformOpT transform_op,
   ReducePolicy active_policy,
   KernelSource kernel_source,
-  KernelLauncherFactory launcher_factory)
+  KernelLauncherFactory launcher_factory,
+  bool dependent_launch)
 {
   using offset_t = num_items_offset_t<OffsetT>;
 
@@ -757,7 +758,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
     }
   }();
   if (const auto error = CubDebug(
-        launcher_factory(reduce_grid_size, active_policy.multi_tile.threads_per_block, 0, stream)
+        launcher_factory(reduce_grid_size, active_policy.multi_tile.threads_per_block, 0, stream, dependent_launch)
           .doit(kernel_source.ReductionKernel(),
                 d_in,
                 reduce_kernel_output,
@@ -786,7 +787,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
     if constexpr (::cuda::args::__traits<OffsetT>::is_deferred)
     {
       if (const auto error = CubDebug(
-            launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream)
+            launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream, dependent_launch)
               .doit(kernel_source.DeferredSingleTileSecondKernel(),
                     d_block_reductions,
                     d_out,
@@ -802,7 +803,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
     else
     {
       if (const auto error = CubDebug(
-            launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream)
+            launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream, dependent_launch)
               .doit(kernel_source.SingleTileSecondKernel(),
                     d_block_reductions,
                     d_out,
@@ -899,6 +900,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
+  const bool dependent_launch = cc >= ::cuda::compute_capability{9, 0};
+
   // TODO: Remove this workaround once nvcc versions older than 12.4 are no longer supported.
   // Older nvcc versions eagerly instantiate discarded statements in generic lambdas, so perform this conversion here.
   // Both suppressions are needed for "never referenced" and "set but never used" diagnostics across supported nvcc
@@ -951,7 +954,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
         // Invoke single_reduce_sweep_kernel
         if (const auto error = CubDebug(
-              launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream)
+              launcher_factory(1, active_policy.single_tile.threads_per_block, 0, stream, dependent_launch)
                 .doit(
                   kernel_source.SingleTileKernel(), d_in, d_out, offset_num_items, reduction_op, init, transform_op)))
         {
@@ -990,7 +993,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       transform_op,
       active_policy,
       kernel_source,
-      launcher_factory);
+      launcher_factory,
+      dependent_launch);
   });
 }
 } // namespace detail::reduce

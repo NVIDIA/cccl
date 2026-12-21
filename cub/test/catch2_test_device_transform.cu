@@ -52,6 +52,7 @@
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_pdl_helper.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
 #include <c2h/catch2_test_helper.h>
@@ -1079,43 +1080,6 @@ CUB_TEST("DeviceTransform::Transform does not effect unrelated kernel's static S
 }
 
 #if TEST_LAUNCH == 0
-
-template <int ThreadsPerBlock, int ItemsPerPthread, typename T>
-__global__ void fill_pdl_kernel(T* data, size_t n, T value)
-{
-  // we trigger the next kernel's launch very soon and wait a bit for it to spin up before starting to write. this way
-  // we try to expose the next kernel reading uninitialized data, if it contains a bug.
-  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
-  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
-  NV_IF_TARGET(NV_PROVIDES_SM_70, __nanosleep(100'000);); // must be enough to cover the next kernel's launch overhead
-
-  const int tile_size = ItemsPerPthread * ThreadsPerBlock;
-  const size_t offset = size_t{blockIdx.x} * tile_size;
-
-  data += offset;
-  n -= offset;
-
-  for (int j = 0; j < ItemsPerPthread; j++)
-  {
-    const int i = threadIdx.x + (j * ThreadsPerBlock);
-    if (i < n)
-    {
-      data[i] = value;
-    }
-  }
-}
-
-template <typename T>
-void fill_pdl(T* data, size_t n, T value)
-{
-  constexpr auto threads_per_block = 256;
-  constexpr auto items_per_thread  = 4;
-  const auto blocks                = static_cast<unsigned>(::cuda::ceil_div(n, threads_per_block * items_per_thread));
-
-  THRUST_NS_QUALIFIER::cuda_cub::detail::triple_chevron(
-    blocks, threads_per_block, /* smem */ 0, /*stream*/ nullptr, /* pdl */ true)
-    .doit(fill_pdl_kernel<threads_per_block, items_per_thread, T>, data, n, value);
-}
 
 CUB_TEST("DeviceTransform::Transform PDL overlap check", "[device][transform]", CUB_SMALL)
 {
