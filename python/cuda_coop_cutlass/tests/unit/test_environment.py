@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from dataclasses import replace
@@ -527,6 +528,22 @@ def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
         assert re.fullmatch(r"[0-9a-f]{64}", updated)
         assert updated not in seen
         seen.add(updated)
+
+
+def test_cache_fingerprint_tracks_same_version_cuda_header_edits(env_stub):
+    header = env_stub.paths.cuda[0] / "crt" / "host_config.h"
+    header.parent.mkdir()
+    header.write_bytes(b"before")
+    original_stat = header.stat()
+    before = coop.cache_fingerprint()
+
+    # Keep the toolkit version, path, file size and timestamps unchanged.
+    header.write_bytes(b"after!")
+    os.utime(header, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+    assert coop.cache_fingerprint() != before
+
+    header.write_bytes(b"before")
+    assert coop.cache_fingerprint() == before
 
 
 def test_invalid_cccl_root_reports_unavailable_and_fails_fingerprint(
