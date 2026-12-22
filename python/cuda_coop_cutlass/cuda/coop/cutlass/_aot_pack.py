@@ -198,9 +198,12 @@ def use(
     """Select a trusted pack of CUB code for the current context.
 
     An exact hit supplies validated LTO-IR and layouts from an in-memory
-    snapshot. On a miss, auto mode uses normal compilation and required mode
-    raises PackMissError. During trace finalization, CuTe raises DSLRuntimeError
-    with the pack error as its __cause__. Off mode suspends outer selection.
+    snapshot. On a miss, auto mode uses the ordinary cache and JIT compiler.
+    It also takes that path if the local cache lacks space for the pack copy
+    or is read-only. Required mode raises PackMissError on a miss and reports
+    cache errors directly. During trace finalization, CuTe reports pack
+    errors as the __cause__ of DSLRuntimeError. Off mode suspends outer
+    selection.
     """
     _validate_mode(mode)
     info = None
@@ -408,7 +411,7 @@ def _consumer_linker_version() -> tuple[int, int]:
 
 def lookup(
     key: str, arch: str, expressions: tuple[str, ...]
-) -> tuple[bytes, dict[str, ScratchLayout], tuple[int, int]] | None:
+) -> tuple[bytes, dict[str, ScratchLayout], tuple[int, int], str] | None:
     selection = _selection()
     if selection is None:
         return None
@@ -429,7 +432,7 @@ def lookup(
         else:
             producer_major, producer_minor = info.producer_version
             if major == producer_major and minor >= producer_minor:
-                return blob, layouts, info.producer_version
+                return blob, layouts, info.producer_version, mode
             reason = (
                 f"producer NVRTC {producer_major}.{producer_minor} and "
                 f"consumer device linker {major}.{minor} are incompatible"

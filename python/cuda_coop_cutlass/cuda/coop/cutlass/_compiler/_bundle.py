@@ -146,13 +146,16 @@ def _resolve_bundle(
         dump_source(prepared.source, backend="cutlass", identity=(pack_key,))
         hit = _aot_pack.lookup(pack_key, arch, prepared.expressions)
         if hit is not None:
-            blob, layouts, producer_version = hit
-            path = _cache.materialize_pack_artifact(blob)
-            if _aot_pack.capturing():
-                _aot_pack.record(
-                    pack_key, arch, blob, layouts, producer_version
-                )
-            return path, layouts
+            blob, layouts, producer_version, mode = hit
+            path = _cache.materialize_pack_artifact(
+                blob, allow_fallback=mode == "auto"
+            )
+            if path is not None:
+                if _aot_pack.capturing():
+                    _aot_pack.record(
+                        pack_key, arch, blob, layouts, producer_version
+                    )
+                return path, layouts
 
     cached, producer_version = _jit_bundle(
         prepared, arch, required_headers, dump_jit_source=pack_key is None
