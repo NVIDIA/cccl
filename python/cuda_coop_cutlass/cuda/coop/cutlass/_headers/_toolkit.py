@@ -292,14 +292,22 @@ def _probe_windows_compiler_paths() -> None:
     sys.path.insert(0, finder_site)
     site.PREFIXES[:] = [wheel_site] if wheel_site else []
     root = Path(os.environ["CUDA_PATH"])
-    paths = [
-        _find_windows_compiler_dll(
-            name, root, tuple(headers), files, exact=exact
-        )
-        for name, files in candidates.items()
-    ]
+    try:
+        result: list[tuple[str, ...]] | str = [
+            _find_windows_compiler_dll(
+                name, root, tuple(headers), files, exact=exact
+            )
+            for name, files in candidates.items()
+        ]
+    except (OSError, RuntimeError) as exc:
+        # Distinguish a rejected toolkit from a helper that never finished.
+        result = str(exc)
     # Frame the response between startup and shutdown output.
-    print("\n" + _WINDOWS_PROBE_RESULT + json.dumps(paths))
+    print("\n" + _WINDOWS_PROBE_RESULT + json.dumps(result))
+
+
+class _WindowsProbeUnavailable(RuntimeError):
+    """The helper could not determine whether the toolkit is usable."""
 
 
 def _windows_compiler_paths(
@@ -340,27 +348,32 @@ def _windows_compiler_paths(
             timeout=_WINDOWS_PROBE_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Windows CUDA Pathfinder probe timed out after {exc.timeout}s "
             f"for {toolkit_root}"
         ) from exc
     except OSError as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Cannot start Windows CUDA Pathfinder probe for {toolkit_root}: "
             f"{exc}"
         ) from exc
     if probe.returncode:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Windows CUDA Pathfinder probe failed for {toolkit_root}: "
             f"{probe.stderr.strip() or f'exit code {probe.returncode}'}"
         )
     try:
         _, _, response = probe.stdout.partition("\n" + _WINDOWS_PROBE_RESULT)
-        return json.loads(response.partition("\n")[0])
+        result = json.loads(response.partition("\n")[0])
     except ValueError as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Invalid Windows CUDA Pathfinder probe output for {toolkit_root}"
         ) from exc
+    if isinstance(result, str):
+        raise RuntimeError(
+            f"Windows CUDA Pathfinder probe failed for {toolkit_root}: {result}"
+        )
+    return result
 
 
 def _rooted_windows_candidates(
@@ -529,6 +542,10 @@ def _toolkit_root_candidates(
             candidates = _windows_toolkit_candidates(
                 include_dir, candidates, (major, minor)
             )
+        except _WindowsProbeUnavailable:
+            # An interrupted probe must not pin a standalone DLL for the
+            # entire process. Let the next pack lookup retry discovery.
+            raise
         except RuntimeError as exc:
             return None, str(exc)
         except (OSError, ValueError) as exc:
