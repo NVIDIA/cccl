@@ -463,6 +463,47 @@ CUB_TEST("c2h copy to host waits for completion", "[c2h][buffers][copy]", CUB_SM
   }
 }
 
+CUB_TEST("c2h fill updates device buffers and spans", "[c2h][buffers][fill]", CUB_SMALL)
+{
+  using value_t     = cuda::std::int32_t;
+  const auto device = c2h::current_device();
+  const cuda::stream owning_stream{device};
+  const bool use_default_stream = GENERATE(false, true);
+  const auto stream             = use_default_stream ? c2h::default_stream_ref() : cuda::stream_ref{owning_stream};
+  CAPTURE(use_default_stream);
+
+  auto items = c2h::make_device_buffer<value_t>(owning_stream, device, {11, 42, 93});
+  std::array<value_t, 3> expected{11, 42, 93};
+
+  SECTION("whole buffer")
+  {
+    c2h::fill(stream, items, value_t{7});
+    expected = {7, 7, 7};
+  }
+  SECTION("dynamic extent subrange")
+  {
+    c2h::fill(stream, items.subspan(1, 1), value_t{-7});
+    expected[1] = -7;
+  }
+  SECTION("fixed extent subrange")
+  {
+    c2h::fill(stream, cuda::std::span<value_t, 1>{items.data() + 1, 1}, value_t{-7});
+    expected[1] = -7;
+  }
+  SECTION("empty subrange")
+  {
+    c2h::fill(stream, items.subspan(1, 0), value_t{7});
+  }
+  SECTION("empty span and buffer")
+  {
+    auto empty = c2h::make_device_buffer<value_t>(owning_stream, device, 0, cuda::no_init);
+    c2h::fill(stream, empty, value_t{7});
+    c2h::fill(stream, cuda::std::span<value_t>{}, value_t{7});
+  }
+
+  REQUIRE_THAT_QUIET(items, c2h::Equals(stream, expected));
+}
+
 CUB_TEST("c2h read single waits for completion", "[c2h][buffers][copy]", CUB_SMALL)
 {
   const auto device = c2h::current_device();
