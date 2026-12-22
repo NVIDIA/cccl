@@ -24,6 +24,8 @@
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
+#include <cuda/__type_traits/is_trivially_copyable.h>
+#include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__type_traits/is_callable.h>
@@ -110,6 +112,19 @@ class WarpReduceBatchedBroadcast
                   "ReductionOp must have the binary call operator: operator(T, T)");
   }
 
+  [[nodiscard]] static _CCCL_DEVICE_API _CCCL_FORCEINLINE T
+  shuffle_peer(const T& input, int src_lane, unsigned int member_mask)
+  {
+    if constexpr (::cuda::is_trivially_copyable_v<T>)
+    {
+      return ::cuda::device::warp_shuffle_idx<LogicalWarpThreads>(input, src_lane, member_mask).data;
+    }
+    else
+    {
+      return cub::ShuffleIndex<LogicalWarpThreads>(input, src_lane, member_mask);
+    }
+  }
+
   template <typename OutputT, typename ReductionOp>
   static _CCCL_DEVICE_API _CCCL_FORCEINLINE void commutative_all_reduce(OutputT& outputs, ReductionOp reduction_op)
   {
@@ -120,13 +135,10 @@ class WarpReduceBatchedBroadcast
       return;
     }
 
-    const auto lane_id       = cub::detail::logical_lane_id<LogicalWarpThreads>();
-    unsigned int member_mask = 0xFFFFFFFFu;
-    if constexpr (!SyncPhysicalWarp)
-    {
-      const auto logical_warp_id = cub::detail::logical_warp_id<LogicalWarpThreads>();
-      member_mask                = cub::WarpMask<LogicalWarpThreads>(logical_warp_id);
-    }
+    const auto lane_id = cub::detail::logical_lane_id<LogicalWarpThreads>();
+    const auto member_mask =
+      SyncPhysicalWarp ? 0xFFFFFFFFu
+                       : cub::WarpMask<LogicalWarpThreads>(cub::detail::logical_warp_id<LogicalWarpThreads>());
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int offset = LogicalWarpThreads / 2; offset > 0; offset >>= 1)
@@ -134,7 +146,7 @@ class WarpReduceBatchedBroadcast
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int batch = 0; batch < Batches; ++batch)
       {
-        const T peer   = cub::ShuffleIndex<LogicalWarpThreads>(outputs[batch], lane_id ^ offset, member_mask);
+        const T peer   = shuffle_peer(outputs[batch], lane_id ^ offset, member_mask);
         outputs[batch] = reduction_op(outputs[batch], peer);
       }
     }
@@ -235,7 +247,7 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::array<T, Batches>
   CommutativeReduce(const InputT& inputs, ReductionOp reduction_op) const
   {
-    ::cuda::std::array<T, Batches> outputs;
+    auto outputs = ::cuda::std::array<T, Batches>();
     CommutativeReduce(inputs, outputs, reduction_op);
     return outputs;
   }

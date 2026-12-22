@@ -107,7 +107,7 @@ __global__ __launch_bounds__(4) void WarpReduceBatchedBroadcastZeroBatchesKernel
 
   typename WarpReduceBatchedBroadcast::TempStorage temp_storage;
 
-  cuda::std::array<int, num_batches> inputs{};
+  constexpr cuda::std::array<int, num_batches> inputs{};
   cuda::std::array<int, num_batches> results = WarpReduceBatchedBroadcast{temp_storage}.Sum(inputs);
   WarpReduceBatchedBroadcast{temp_storage}.Sum(inputs, results);
 
@@ -126,4 +126,37 @@ CUB_TEST("WarpReduceBatchedBroadcast accepts zero batches", "[warp][reduce][batc
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
   REQUIRE(d_out[0] == 0);
+}
+
+struct explicit_default_value
+{
+  int value;
+
+  __host__ __device__ explicit explicit_default_value(int v = 0)
+      : value{v}
+  {}
+
+  __host__ __device__ explicit_default_value operator+(explicit_default_value rhs) const
+  {
+    return explicit_default_value{value + rhs.value};
+  }
+};
+
+__global__ void explicit_default_sum_kernel(int* out)
+{
+  using warp_reduce_t = cub::WarpReduceBatchedBroadcast<explicit_default_value, 1, 4>;
+  warp_reduce_t::TempStorage temp_storage;
+  const explicit_default_value inputs[]{explicit_default_value{static_cast<int>(threadIdx.x) + 1}};
+  out[threadIdx.x] = warp_reduce_t{temp_storage}.Sum(inputs)[0].value;
+}
+
+CUB_TEST("WarpReduceBatchedBroadcast returns elements with explicit default constructors",
+         "[warp][reduce][batched]",
+         CUB_SMALL)
+{
+  c2h::device_vector<int> d_out(4);
+  explicit_default_sum_kernel<<<1, 4>>>(thrust::raw_pointer_cast(d_out.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(d_out == c2h::host_vector<int>(4, 10));
 }
