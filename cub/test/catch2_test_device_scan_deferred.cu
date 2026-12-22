@@ -19,36 +19,42 @@
 #include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/fill.h>
-#include <thrust/memory.h>
+#include <thrust/tabulate.h>
 
+#if TEST_LAUNCH == 2
+#  include <cuda/algorithm>
+#endif // TEST_LAUNCH == 2
 #include <cuda/argument>
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/execution.determinism.h> // IWYU pragma: keep
 #include <cuda/execution.require.h> // IWYU pragma: keep
 #include <cuda/execution.tune.h>
-#include <cuda/execution>
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
-#include <cuda/stream> // IWYU pragma: keep
+#include <cuda/stream>
 
 #include <nv/target>
 
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 
 #include <cuda_runtime_api.h>
 
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -76,6 +82,15 @@ static_assert(cuda::std::is_same_v<cub::detail::num_items_offset_t<cuda::args::i
 
 using scan_value_t = int32_t;
 using count_t      = int32_t;
+
+template <typename T>
+struct modulo_seven_t
+{
+  _CCCL_HOST_DEVICE_API T operator()(size_t index) const
+  {
+    return static_cast<T>(index % 7);
+  }
+};
 
 template <typename InputT,
           typename OutputT,
@@ -198,6 +213,11 @@ struct affine_t
   WordT scale;
   WordT shift;
 
+  friend std::ostream& operator<<(std::ostream& os, affine_t value)
+  {
+    return os << "{ " << value.scale << ", " << value.shift << " }";
+  }
+
   friend bool operator==(affine_t lhs, affine_t rhs)
   {
     return lhs.scale == rhs.scale && lhs.shift == rhs.shift;
@@ -280,33 +300,39 @@ CUB_TEST("DeviceScan::ExclusiveSum consumes a count produced by DeviceSelect::If
 {
   constexpr count_t num_items = 100'000;
 
-  c2h::device_vector<scan_value_t> input(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), input, scan_value_t{0}, scan_value_t{9});
+  const auto stream = c2h::make_current_device_stream();
 
-  c2h::device_vector<scan_value_t> selected_items(num_items, scan_value_t{-1});
-  c2h::device_vector<count_t> device_num_selected(1, count_t{-1});
-  c2h::device_vector<scan_value_t> output(num_items, scan_value_t{-1});
+  auto input = c2h::make_device_buffer<scan_value_t>(stream, num_items, cuda::no_init);
+  c2h::gen(stream, C2H_SEED(1), input.subspan(0), scan_value_t{0}, scan_value_t{9});
 
-  const auto d_input          = thrust::raw_pointer_cast(input.data());
-  const auto d_selected_items = thrust::raw_pointer_cast(selected_items.data());
-  const auto d_num_selected   = thrust::raw_pointer_cast(device_num_selected.data());
-  const auto d_output         = thrust::raw_pointer_cast(output.data());
+  auto selected_items      = c2h::make_device_buffer<scan_value_t>(stream, num_items, scan_value_t{-1});
+  auto device_num_selected = c2h::make_device_buffer<count_t>(stream, 1, count_t{-1});
 
-  launch(select_then_scan_t{}, d_input, d_selected_items, d_num_selected, d_output, num_items, is_even_t{});
+  auto output = c2h::make_device_buffer<scan_value_t>(stream, num_items, scan_value_t{-1});
 
-  const count_t selected_count = device_num_selected[0];
+  launch(select_then_scan_t{},
+         input.data(),
+         selected_items.data(),
+         device_num_selected.data(),
+         output.data(),
+         num_items,
+         is_even_t{},
+         stream);
+
+  const count_t selected_count = c2h::read_single(stream, device_num_selected);
   REQUIRE(selected_count >= count_t{0});
   REQUIRE(selected_count <= num_items);
 
-  const c2h::host_vector<scan_value_t> host_selected = selected_items;
-  c2h::host_vector<scan_value_t> expected(num_items, scan_value_t{-1});
+  auto host_selected = c2h::make_host_buffer<scan_value_t>(stream, selected_items);
+  auto expected      = c2h::make_host_buffer<scan_value_t>(stream, num_items, scan_value_t{-1});
+  stream.sync();
   compute_exclusive_scan_reference(
     host_selected.begin(),
     host_selected.begin() + selected_count,
     expected.begin(),
     scan_value_t{0},
     cuda::std::plus<>{});
-  REQUIRE_THAT_QUIET(output, Equals(expected));
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceScan entry points accept deferred num_items", "[device][scan][deferred]", CUB_SMALL)
@@ -315,14 +341,17 @@ CUB_TEST("DeviceScan entry points accept deferred num_items", "[device][scan][de
   const count_t num_items    = GENERATE_COPY(count_t{0}, count_t{1}, count_t{2}, count_t{1'000}, capacity);
   CAPTURE(num_items);
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{2});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{2});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto count = cuda::args::deferred{device_num_items.data()};
 
   const auto check = [&](auto expected_at) {
-    const c2h::host_vector<scan_value_t> host_output = output;
+    const auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+    stream.sync();
     for (count_t i = 0; i < num_items; ++i)
     {
       REQUIRE(host_output[i] == expected_at(i));
@@ -333,25 +362,25 @@ CUB_TEST("DeviceScan entry points accept deferred num_items", "[device][scan][de
     }
   };
 
-  device_exclusive_sum(input.begin(), output.begin(), count);
+  device_exclusive_sum(input.begin(), output.begin(), count, stream);
   check([](count_t i) {
     return scan_value_t{2} * i;
   });
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  device_inclusive_sum(input.begin(), output.begin(), count);
+  c2h::fill(stream, output, scan_value_t{-1});
+  device_inclusive_sum(input.begin(), output.begin(), count, stream);
   check([](count_t i) {
     return scan_value_t{2} * (i + 1);
   });
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  device_exclusive_scan(input.begin(), output.begin(), cuda::std::plus<>{}, scan_value_t{7}, count);
+  c2h::fill(stream, output, scan_value_t{-1});
+  device_exclusive_scan(input.begin(), output.begin(), cuda::std::plus<>{}, scan_value_t{7}, count, stream);
   check([](count_t i) {
     return scan_value_t{7} + (scan_value_t{2} * i);
   });
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  device_inclusive_scan(input.begin(), output.begin(), cuda::std::plus<>{}, count);
+  c2h::fill(stream, output, scan_value_t{-1});
+  device_inclusive_scan(input.begin(), output.begin(), cuda::std::plus<>{}, count, stream);
   check([](count_t i) {
     return scan_value_t{2} * (i + 1);
   });
@@ -366,12 +395,15 @@ CUB_TEST("DeviceScan in-place entry points accept deferred num_items", "[device]
   const count_t num_items    = GENERATE_COPY(count_t{0}, count_t{1}, count_t{1'000}, capacity);
   CAPTURE(num_items);
 
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  const auto count            = cuda::args::deferred{device_num_items.data()};
 
   // Items past num_items must be left untouched, which also proves the deferred count reached the kernel.
-  const auto check = [&](const c2h::device_vector<scan_value_t>& result, auto expected_at) {
-    const c2h::host_vector<scan_value_t> host = result;
+  const auto check = [&](const cuda::device_buffer<scan_value_t>& result, auto expected_at) {
+    const auto host = c2h::make_host_buffer<scan_value_t>(stream, result);
+    stream.sync();
     for (count_t i = 0; i < num_items; ++i)
     {
       REQUIRE(host[i] == expected_at(i));
@@ -382,26 +414,27 @@ CUB_TEST("DeviceScan in-place entry points accept deferred num_items", "[device]
     }
   };
 
-  c2h::device_vector<scan_value_t> data(capacity, scan_value_t{2});
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(data.begin(), count));
+  auto data = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{2});
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(data.begin(), count, stream));
   check(data, [](count_t i) {
     return scan_value_t{2} * i;
   });
 
-  thrust::fill(c2h::device_policy, data.begin(), data.end(), scan_value_t{2});
-  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSum(data.begin(), count));
+  c2h::fill(stream, data, scan_value_t{2});
+  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSum(data.begin(), count, stream));
   check(data, [](count_t i) {
     return scan_value_t{2} * (i + 1);
   });
 
-  thrust::fill(c2h::device_policy, data.begin(), data.end(), scan_value_t{2});
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveScan(data.begin(), cuda::std::plus<>{}, scan_value_t{7}, count));
+  c2h::fill(stream, data, scan_value_t{2});
+  REQUIRE(
+    cudaSuccess == cub::DeviceScan::ExclusiveScan(data.begin(), cuda::std::plus<>{}, scan_value_t{7}, count, stream));
   check(data, [](count_t i) {
     return scan_value_t{7} + (scan_value_t{2} * i);
   });
 
-  thrust::fill(c2h::device_policy, data.begin(), data.end(), scan_value_t{2});
-  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveScan(data.begin(), cuda::std::plus<>{}, count));
+  c2h::fill(stream, data, scan_value_t{2});
+  REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveScan(data.begin(), cuda::std::plus<>{}, count, stream));
   check(data, [](count_t i) {
     return scan_value_t{2} * (i + 1);
   });
@@ -416,15 +449,18 @@ CUB_TEST("DeviceScan::InclusiveScanInit accepts a deferred num_items", "[device]
   CAPTURE(num_items);
 
   constexpr scan_value_t init = 7;
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{2});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  const c2h::device_vector<scan_value_t> device_init(1, init);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream           = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{2});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  const auto device_init      = c2h::make_device_buffer<scan_value_t>(stream, 1, init);
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto count = cuda::args::deferred{device_num_items.data()};
 
   const auto check = [&] {
-    const c2h::host_vector<scan_value_t> host = output;
+    const auto host = c2h::make_host_buffer<scan_value_t>(stream, output);
+    stream.sync();
     for (count_t i = 0; i < num_items; ++i)
     {
       REQUIRE(host[i] == init + (scan_value_t{2} * (i + 1)));
@@ -436,17 +472,15 @@ CUB_TEST("DeviceScan::InclusiveScanInit accepts a deferred num_items", "[device]
   };
 
   REQUIRE(
-    cudaSuccess == cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), cuda::std::plus<>{}, init, count));
+    cudaSuccess
+    == cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), cuda::std::plus<>{}, init, count, stream));
   check();
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  REQUIRE(cudaSuccess
-          == cub::DeviceScan::InclusiveScanInit(
-            input.begin(),
-            output.begin(),
-            cuda::std::plus<>{},
-            cuda::args::deferred{thrust::raw_pointer_cast(device_init.data())},
-            count));
+  c2h::fill(stream, output, scan_value_t{-1});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceScan::InclusiveScanInit(
+      input.begin(), output.begin(), cuda::std::plus<>{}, cuda::args::deferred{device_init.data()}, count, stream));
   check();
 }
 
@@ -455,16 +489,20 @@ CUB_TEST("DeviceScan with a deferred size accepts a custom lookback policy", "[d
   constexpr count_t capacity  = 10'000;
   constexpr count_t num_items = 1'000;
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env =
-    cuda::execution::tune(small_batch_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>>{});
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto count = cuda::args::deferred{device_num_items.data()};
+  const auto env   = cuda::std::execution::env{
+    cuda::stream_ref{stream},
+    cuda::execution::tune(small_batch_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>>{})};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
-  const c2h::host_vector<scan_value_t> host_output = output;
+  const auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+  stream.sync();
   for (count_t i = 0; i < num_items; ++i)
   {
     REQUIRE(host_output[i] == i);
@@ -528,24 +566,27 @@ CUB_TEST("DeviceScan honors lookahead batch tuning across buffer reuse",
 
   // Tile aggregates of a modulo-7 input repeat every 7 tiles, and no slot-reuse distance of these configs is a multiple
   // of 7, so a stale tile state from a recycled ring slot changes the output.
-  c2h::device_vector<scan_value_t> input(num_items + 1, thrust::no_init);
-  c2h::gen(c2h::modulo_t{7}, input);
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(num_items + 1, scan_value_t{-1});
-  const c2h::host_vector<scan_value_t> host_input = input;
-  c2h::host_vector<scan_value_t> expected(num_items + 1, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
+
+  auto input = c2h::make_device_buffer<scan_value_t>(stream, num_items + 1, cuda::no_init);
+  thrust::tabulate(c2h::device_policy.on(stream.get()), input.begin(), input.end(), modulo_seven_t<scan_value_t>{});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, num_items + 1, scan_value_t{-1});
+  const auto host_input       = c2h::make_host_buffer<scan_value_t>(stream, input);
+  stream.sync();
+  auto expected = c2h::make_host_buffer<scan_value_t>(stream, num_items + 1, scan_value_t{-1});
   compute_exclusive_scan_reference(
     host_input.begin(), host_input.begin() + num_items, expected.begin(), scan_value_t{7}, cuda::std::plus<>{});
 
-  const auto count_ptr = thrust::raw_pointer_cast(device_num_items.data());
+  const auto count_ptr = device_num_items.data();
   const auto count     = cuda::args::deferred{count_ptr};
-  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), count, policy_selector_t{});
-  REQUIRE(output == expected);
+  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), count, policy_selector_t{}, stream);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 
   const auto bounded_count = cuda::args::deferred{count_ptr, cuda::args::bounds(large_count_t{0}, max_items)};
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), bounded_count, policy_selector_t{});
-  REQUIRE(output == expected);
+  c2h::fill(stream, output, scan_value_t{-1});
+  launch(tuned_exclusive_scan_t{}, input.begin(), output.begin(), bounded_count, policy_selector_t{}, stream);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 // The tests below drive cub::DeviceScan directly rather than through the launch helper, either because they
@@ -591,15 +632,19 @@ CUB_TEST("DeviceScan with a deferred size preserves a lookahead policy", "[devic
   constexpr count_t capacity  = 10'000;
   constexpr count_t num_items = 1'000;
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env   = cuda::execution::tune(lookahead_preferred_int_policy{});
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto count = cuda::args::deferred{device_num_items.data()};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(lookahead_preferred_int_policy{})};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
-  const c2h::host_vector<scan_value_t> host_output = output;
+  const auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+  stream.sync();
   for (count_t i = 0; i < num_items; ++i)
   {
     REQUIRE(host_output[i] == i);
@@ -633,35 +678,30 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
   const count_t num_items   = GENERATE_COPY(count_t{0}, count_t{1}, upper_bound);
   CAPTURE(batched, num_items);
 
-  const c2h::device_vector<scan_value_t> input(capacity + 1, scan_value_t{1});
-  c2h::device_vector<scan_value_t> output(capacity + 1, scan_value_t{-1});
-  c2h::device_vector<count_t> device_count(1, count_t{0});
-  const auto count_ptr = thrust::raw_pointer_cast(device_count.data());
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input     = c2h::make_device_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{1});
+  auto output          = c2h::make_device_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
+  auto device_count    = c2h::make_device_buffer<count_t>(stream, 1, count_t{0});
+  const auto count_ptr = device_count.data();
   const auto count     = cuda::args::deferred{count_ptr, cuda::args::bounds(count_t{0}, upper_bound)};
 
   size_t storage_bytes = 0;
-  REQUIRE(
-    cudaSuccess
-    == tuned_exclusive_scan_t{}(nullptr, storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}));
-  c2h::device_vector<uint8_t> storage(storage_bytes, thrust::no_init);
-  REQUIRE(cudaSuccess == launcher(1, 1, 0, nullptr, true).doit(publish_scan_count_pdl, count_ptr, num_items));
-  REQUIRE(
-    cudaSuccess
-    == tuned_exclusive_scan_t{}(
-      thrust::raw_pointer_cast(storage.data()),
-      storage_bytes,
-      input.begin(),
-      output.begin(),
-      count,
-      policy_selector_t{}));
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE(cudaSuccess
+          == tuned_exclusive_scan_t{}(
+            nullptr, storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}, stream.get()));
+  auto storage = c2h::make_device_buffer<uint8_t>(stream, storage_bytes, cuda::no_init);
+  REQUIRE(cudaSuccess == launcher(1, 1, 0, stream.get(), true).doit(publish_scan_count_pdl, count_ptr, num_items));
+  REQUIRE(cudaSuccess
+          == tuned_exclusive_scan_t{}(
+            storage.data(), storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}, stream.get()));
 
-  c2h::host_vector<scan_value_t> expected(capacity + 1, scan_value_t{-1});
+  auto expected = c2h::make_host_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
   for (count_t index = 0; index < num_items; ++index)
   {
     expected[index] = scan_value_t{7} + index;
   }
-  REQUIRE(output == expected);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the actual count",
@@ -678,22 +718,23 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
   CAPTURE(num_items);
 
   // Only the actual input range must be accessible, even when the declared upper bound is much larger.
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity + 1, scan_value_t{-1});
-  const auto count = cuda::args::deferred{
-    thrust::raw_pointer_cast(device_num_items.data()), cuda::args::bounds(large_count_t{0}, upper_bound)};
-  const auto env = cuda::execution::tune(lookahead_preferred_int_policy{});
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
+  const auto count = cuda::args::deferred{device_num_items.data(), cuda::args::bounds(large_count_t{0}, upper_bound)};
+  const auto env =
+    cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(lookahead_preferred_int_policy{})};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
 
-  c2h::host_vector<scan_value_t> expected(capacity + 1, scan_value_t{-1});
+  auto expected = c2h::make_host_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
   for (large_count_t index = 0; index < num_items; ++index)
   {
     expected[index] = static_cast<scan_value_t>(index);
   }
-  const c2h::host_vector<scan_value_t> host_output = output;
-  REQUIRE(host_output == expected);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 // The ring tests use batches of 1 and 47 tiles of 128 items, so 64 batches take at most about 385k items and still wrap
@@ -718,29 +759,31 @@ CUB_TEST("DeviceScan lookahead ring buffers preserve noncommutative order",
   const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
 
   // Odd scales are invertible modulo 2^n, so a wrong batch prefix changes every later output, not just the first few.
-  c2h::host_vector<value_t> host_input(num_items, thrust::no_init);
+  const auto stream = c2h::make_current_device_stream();
+
+  auto host_input = c2h::make_host_buffer<value_t>(stream, num_items, cuda::no_init);
   for (large_count_t index = 0; index < num_items; ++index)
   {
     host_input[index] = value_t{static_cast<word_t>((2 * (index % 3)) + 1), static_cast<word_t>(index % 5)};
   }
-  const c2h::device_vector<value_t> input = host_input;
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<value_t> output(num_items, thrust::no_init);
-  c2h::host_vector<value_t> expected(num_items, thrust::no_init);
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env   = cuda::execution::tune(policy_selector_t{});
+  const auto input            = c2h::make_device_buffer<value_t>(stream, host_input);
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto output                 = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  auto expected               = c2h::make_host_buffer<value_t>(stream, num_items, cuda::no_init);
+  const auto count            = cuda::args::deferred{device_num_items.data()};
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(policy_selector_t{})};
 
   compute_inclusive_scan_reference(
     host_input.begin(), host_input.end(), expected.begin(), compose_affine_t{}, value_t{1, 0});
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveScan(input.begin(), output.begin(), compose_affine_t{}, count, env));
-  REQUIRE(expected == c2h::host_vector<value_t>(output));
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 
   // The even initial scale makes every output differ from the scan above, so stale outputs cannot pass.
   const value_t init{2, 3};
   compute_inclusive_scan_reference(host_input.begin(), host_input.end(), expected.begin(), compose_affine_t{}, init);
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScanInit(input.begin(), output.begin(), compose_affine_t{}, init, count, env));
-  REQUIRE(expected == c2h::host_vector<value_t>(output));
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceScan lookahead ring buffers make progress on concurrent streams",
@@ -758,34 +801,36 @@ CUB_TEST("DeviceScan lookahead ring buffers make progress on concurrent streams"
   const auto policy             = lookahead_policy_or_skip<policy_selector_t>();
   const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
 
-  c2h::device_vector<scan_value_t> input(num_items, thrust::no_init);
-  c2h::gen(c2h::modulo_t{7}, input);
-  c2h::host_vector<scan_value_t> expected = input;
+  const auto stream = c2h::make_current_device_stream();
+
+  auto input = c2h::make_device_buffer<scan_value_t>(stream, num_items, cuda::no_init);
+  thrust::tabulate(c2h::device_policy.on(stream.get()), input.begin(), input.end(), modulo_seven_t<scan_value_t>{});
+  auto expected = c2h::make_host_buffer<scan_value_t>(stream, input);
+  stream.sync();
   compute_exclusive_scan_reference(
     expected.begin(), expected.end(), expected.begin(), scan_value_t{0}, cuda::std::plus<>{});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> first(num_items, scan_value_t{-1});
-  c2h::device_vector<scan_value_t> second(num_items, scan_value_t{-1});
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto first                  = c2h::make_device_buffer<scan_value_t>(stream, num_items, scan_value_t{-1});
+  auto second                 = c2h::make_device_buffer<scan_value_t>(stream, num_items, scan_value_t{-1});
+  const auto count            = cuda::args::deferred{device_num_items.data()};
 
-  cudaStream_t first_stream{};
-  cudaStream_t second_stream{};
-  REQUIRE(cudaSuccess == cudaStreamCreate(&first_stream));
-  REQUIRE(cudaSuccess == cudaStreamCreate(&second_stream));
+  const auto first_stream  = c2h::make_current_device_stream();
+  const auto second_stream = c2h::make_current_device_stream();
 
-  const auto tuning     = cuda::execution::tune(policy_selector_t{});
+  const auto tuning = cuda::execution::tune(policy_selector_t{});
+  first_stream.wait(stream);
+  second_stream.wait(stream);
+
   const auto first_env  = cuda::std::execution::env{cuda::stream_ref{first_stream}, tuning};
   const auto second_env = cuda::std::execution::env{cuda::stream_ref{second_stream}, tuning};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, first_env));
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), second.begin(), count, second_env));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(first_stream));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(second_stream));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(first_stream));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(second_stream));
+  first_stream.sync();
+  second_stream.sync();
 
-  REQUIRE(first == expected);
-  REQUIRE(second == expected);
+  REQUIRE_THAT_QUIET(first, c2h::Equals(stream, expected));
+  REQUIRE_THAT_QUIET(second, c2h::Equals(stream, expected));
 }
 
 CUB_TEST("DeviceScan lookahead ring buffers are bitwise reproducible under run_to_run",
@@ -799,48 +844,70 @@ CUB_TEST("DeviceScan lookahead ring buffers are bitwise reproducible under run_t
   const auto policy             = lookahead_policy_or_skip<policy_selector_t>();
   const large_count_t num_items = 64 * large_count_t{policy.tiles_per_batch} * policy.tile_size() + 17;
 
-  c2h::device_vector<float> input(static_cast<size_t>(num_items), thrust::no_init);
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<float> first(static_cast<size_t>(num_items), thrust::no_init);
-  c2h::device_vector<float> repeat(static_cast<size_t>(num_items), thrust::no_init);
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  const auto env   = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::run_to_run), cuda::execution::tune(policy_selector_t{})};
+  const auto stream = c2h::make_current_device_stream();
+
+  auto input                  = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), cuda::no_init);
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto first                  = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), cuda::no_init);
+  auto repeat                 = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), cuda::no_init);
+  const auto count            = cuda::args::deferred{device_num_items.data()};
+  const auto env              = cuda::std::execution::env{
+    cuda::stream_ref{stream},
+    cuda::execution::require(cuda::execution::determinism::run_to_run),
+    cuda::execution::tune(policy_selector_t{})};
 
   // Small integers keep every partial sum exact, so the stable order must match the host reference exactly.
-  c2h::gen(c2h::modulo_t{7}, input);
-  c2h::host_vector<float> expected = input;
+  thrust::tabulate(c2h::device_policy.on(stream.get()), input.begin(), input.end(), modulo_seven_t<float>{});
+  auto expected = c2h::make_host_buffer<float>(stream, input);
+  stream.sync();
   compute_exclusive_scan_reference(expected.begin(), expected.end(), expected.begin(), 0.0f, cuda::std::plus<>{});
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, env));
-  REQUIRE(first == expected);
+  REQUIRE_THAT_QUIET(first, c2h::Equals(stream, expected));
 
   // Wide-range values round, so only a fixed reduction order reproduces bit for bit.
-  c2h::gen(C2H_SEED(1), input, -1.0e5f, 1.0e5f);
+  c2h::gen(stream, C2H_SEED(1), input.subspan(0), -1.0e5f, 1.0e5f);
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, env));
   for (int iteration = 0; iteration < 3; ++iteration)
   {
     REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), repeat.begin(), count, env));
-    REQUIRE_THAT(detail::to_vec(repeat), detail::BitwiseEqualsRange(detail::to_vec(first)));
+    auto host_first  = c2h::make_host_buffer<float>(stream, first);
+    auto host_repeat = c2h::make_host_buffer<float>(stream, repeat);
+    stream.sync();
+    REQUIRE_THAT_QUIET(host_repeat.subspan(0), detail::BitwiseEqualsRange(host_first.subspan(0)));
   }
 }
 
 CUB_TEST("DeviceScan immediate and constant counts select the correct overloads", "[device][scan][arguments]", CUB_SMALL)
 {
-  const c2h::device_vector<scan_value_t> input{1, 2, 3, 4};
-  const c2h::device_vector<scan_value_t> expected{0, 1, 3, 6};
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input    = c2h::make_device_buffer<scan_value_t>(stream, {1, 2, 3, 4});
+  const auto expected = c2h::make_device_buffer<scan_value_t>(stream, {0, 1, 3, 6});
 
   const auto check = [&](auto count) {
-    c2h::device_vector<scan_value_t> output(input.size());
-    REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count));
-    REQUIRE(output == expected);
+    auto output = c2h::make_device_buffer<scan_value_t>(stream, input.size(), scan_value_t{});
+    REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, stream));
+    {
+      auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+      stream.sync();
+      REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+    }
 
-    c2h::device_vector<scan_value_t> data = input;
-    REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(data.begin(), count));
-    REQUIRE(data == expected);
+    auto data = c2h::make_device_buffer<scan_value_t>(stream, input);
+    REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(data.begin(), count, stream));
+    {
+      auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+      stream.sync();
+      REQUIRE_THAT_QUIET(data, c2h::Equals(stream, host_reference));
+    }
 
-    thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
-    device_exclusive_sum(input.begin(), output.begin(), count);
-    REQUIRE(output == expected);
+    c2h::fill(stream, output, scan_value_t{-1});
+    device_exclusive_sum(input.begin(), output.begin(), count, stream);
+    {
+      auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+      stream.sync();
+      REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+    }
   };
   check(cuda::args::immediate{4});
   check(cuda::args::constant<4>{});
@@ -854,16 +921,22 @@ CUB_TEST("DeviceScan::ExclusiveSum handles an unbounded deferred int64 count wit
   using large_count_t               = int64_t;
   constexpr large_count_t num_items = 5'000'000;
 
-  const c2h::device_vector<scan_value_t> input(static_cast<size_t>(num_items), scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> expected(static_cast<size_t>(num_items), scan_value_t{-1});
-  c2h::device_vector<scan_value_t> output(static_cast<size_t>(num_items), scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto deferred_num_items = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto input = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto expected = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  auto output   = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), expected.begin(), num_items));
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), deferred_num_items));
-  REQUIRE(output == expected);
+  const auto deferred_num_items = cuda::args::deferred{device_num_items.data()};
+
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), expected.begin(), num_items, stream));
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), deferred_num_items, stream));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 }
 
 using scan_batch_sizes = c2h::enum_type_list<int, cub::detail::scan::lookback_default_tiles_per_batch, 1, 17, 128>;
@@ -889,20 +962,25 @@ CUB_TEST("DeviceScan reusable lookback batches handle exact boundaries",
     (2 * batch_items) + 17);
   CAPTURE(num_items);
 
-  const c2h::device_vector<scan_value_t> input(static_cast<size_t>(num_items), scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> expected(static_cast<size_t>(num_items), scan_value_t{-1});
-  c2h::device_vector<scan_value_t> output(static_cast<size_t>(num_items), scan_value_t{-1});
-  const auto env = cuda::execution::tune(policy_selector_t{});
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto expected  = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  auto output    = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(policy_selector_t{})};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), expected.begin(), num_items, env));
-  REQUIRE(
-    cudaSuccess
-    == cub::DeviceScan::ExclusiveSum(
-      input.begin(), output.begin(), cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())}, env));
-  REQUIRE(output == expected);
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::ExclusiveSum(
+            input.begin(), output.begin(), cuda::args::deferred{device_num_items.data()}, env));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 
-  const auto count_ptr       = thrust::raw_pointer_cast(device_num_items.data());
+  const auto count_ptr       = device_num_items.data();
   const auto unbounded_count = cuda::args::deferred{count_ptr};
   const auto bounded_count =
     cuda::args::deferred<const large_count_t*, cuda::args::static_bounds<large_count_t{0}, (8 * batch_items) + 17>>{
@@ -919,21 +997,28 @@ CUB_TEST("DeviceScan reusable lookback batches handle exact boundaries",
         cuda::std::plus<>{},
         cub::detail::InputValue<scan_value_t>{0},
         count,
-        nullptr,
+        stream.get(),
         policy_selector_t{}));
     return bytes;
   };
   // Both bounds exceed the configured batch size, so temporary storage must stay bounded by that size.
   REQUIRE(query_storage(unbounded_count) == query_storage(bounded_count));
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), bounded_count, env));
-  REQUIRE(output == expected);
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 
   REQUIRE(cudaSuccess == cub::DeviceScan::InclusiveSum(input.begin(), expected.begin(), num_items, env));
-  REQUIRE(
-    cudaSuccess
-    == cub::DeviceScan::InclusiveSum(
-      input.begin(), output.begin(), cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())}, env));
-  REQUIRE(output == expected);
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::InclusiveSum(
+            input.begin(), output.begin(), cuda::args::deferred{device_num_items.data()}, env));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveScan(
@@ -945,20 +1030,24 @@ CUB_TEST("DeviceScan reusable lookback batches handle exact boundaries",
       output.begin(),
       cuda::std::plus<>{},
       scan_value_t{7},
-      cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())},
+      cuda::args::deferred{device_num_items.data()},
       env));
-  REQUIRE(output == expected);
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScan(input.begin(), expected.begin(), cuda::std::plus<>{}, num_items, env));
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScan(
-            input.begin(),
-            output.begin(),
-            cuda::std::plus<>{},
-            cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())},
-            env));
-  REQUIRE(output == expected);
+            input.begin(), output.begin(), cuda::std::plus<>{}, cuda::args::deferred{device_num_items.data()}, env));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 }
 
 template <cub::LookbackDelayAlgorithm Kind, unsigned int Delay, unsigned int L2WriteLatency>
@@ -1016,11 +1105,13 @@ CUB_TEST("DeviceScan batched lookback supports tuned delay policies",
   const large_count_t num_items = GENERATE_COPY(large_count_t{0}, large_count_t{129}, batch_items + 17);
   CAPTURE(num_items);
 
-  const c2h::device_vector<scan_value_t> input(static_cast<size_t>(num_items), scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> expected(static_cast<size_t>(num_items), scan_value_t{-1});
-  c2h::device_vector<scan_value_t> output(static_cast<size_t>(num_items), scan_value_t{-1});
-  const auto env = cuda::execution::tune(policy_selector_t{});
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto expected  = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  auto output    = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  const auto env = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(policy_selector_t{})};
 
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveScan(
@@ -1032,9 +1123,13 @@ CUB_TEST("DeviceScan batched lookback supports tuned delay policies",
       output.begin(),
       cuda::std::plus<>{},
       scan_value_t{7},
-      cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())},
+      cuda::args::deferred{device_num_items.data()},
       env));
-  REQUIRE(output == expected);
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(output, c2h::Equals(stream, host_reference));
+  }
 }
 
 CUB_TEST("DeviceScan batched lookback preserves noncommutative order",
@@ -1046,34 +1141,34 @@ CUB_TEST("DeviceScan batched lookback preserves noncommutative order",
   using large_count_t                  = int64_t;
   constexpr large_count_t num_items    = (configured_batch_tiles * large_count_t{128}) + 17;
 
-  c2h::host_vector<affine_value_t> host_input(static_cast<size_t>(num_items));
+  const auto stream = c2h::make_current_device_stream();
+
+  auto host_input = c2h::make_host_buffer<affine_value_t>(stream, static_cast<size_t>(num_items), affine_value_t{});
   for (large_count_t i = 0; i < num_items; ++i)
   {
     host_input[static_cast<size_t>(i)] =
       affine_value_t{static_cast<uint32_t>((2 * (i % 3)) + 1), static_cast<uint32_t>(i % 5)};
   }
-  const c2h::device_vector<affine_value_t> input = host_input;
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::host_vector<affine_value_t> expected(static_cast<size_t>(num_items));
-  c2h::device_vector<affine_value_t> output(static_cast<size_t>(num_items));
-  const auto env = cuda::execution::tune(
-    small_batch_policy_selector<affine_value_t,
-                                affine_value_t,
-                                affine_value_t,
-                                compose_affine_t,
-                                configured_batch_tiles>{});
+  const auto input            = c2h::make_device_buffer<affine_value_t>(stream, host_input);
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto expected  = c2h::make_host_buffer<affine_value_t>(stream, static_cast<size_t>(num_items), affine_value_t{});
+  auto output    = c2h::make_device_buffer<affine_value_t>(stream, static_cast<size_t>(num_items), affine_value_t{});
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream},
+    cuda::execution::tune(
+      small_batch_policy_selector<affine_value_t,
+                                  affine_value_t,
+                                  affine_value_t,
+                                  compose_affine_t,
+                                  configured_batch_tiles>{})};
 
   compute_inclusive_scan_reference(
     host_input.begin(), host_input.end(), expected.begin(), compose_affine_t{}, affine_value_t{1, 0});
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScan(
-            input.begin(),
-            output.begin(),
-            compose_affine_t{},
-            cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())},
-            env));
+            input.begin(), output.begin(), compose_affine_t{}, cuda::args::deferred{device_num_items.data()}, env));
 
-  REQUIRE(expected == c2h::host_vector<affine_value_t>(output));
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, expected));
 }
 
 // Two persistent grids share the device while each spans several batches, so CTAs of one scan wait for a batch
@@ -1089,33 +1184,42 @@ CUB_TEST("DeviceScan batched lookback makes progress on concurrent streams",
   constexpr large_count_t batch_items  = configured_batch_tiles * large_count_t{128};
   constexpr large_count_t num_items    = (2 * batch_items) + 12'345;
 
-  const c2h::device_vector<scan_value_t> input(static_cast<size_t>(num_items), scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> expected(static_cast<size_t>(num_items));
-  c2h::device_vector<scan_value_t> first(static_cast<size_t>(num_items), scan_value_t{-1});
-  c2h::device_vector<scan_value_t> second(static_cast<size_t>(num_items), scan_value_t{-1});
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), expected.begin(), num_items));
+  const auto stream = c2h::make_current_device_stream();
 
-  cudaStream_t first_stream{};
-  cudaStream_t second_stream{};
-  REQUIRE(cudaSuccess == cudaStreamCreate(&first_stream));
-  REQUIRE(cudaSuccess == cudaStreamCreate(&second_stream));
+  const auto input = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto expected    = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{});
+  auto first       = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  auto second      = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  const auto count = cuda::args::deferred{device_num_items.data()};
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), expected.begin(), num_items, stream));
+
+  const auto first_stream  = c2h::make_current_device_stream();
+  const auto second_stream = c2h::make_current_device_stream();
 
   const auto tuning = cuda::execution::tune(
     small_batch_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>, configured_batch_tiles>{});
+  first_stream.wait(stream);
+  second_stream.wait(stream);
+
   const auto first_env  = cuda::std::execution::env{cuda::stream_ref{first_stream}, tuning};
   const auto second_env = cuda::std::execution::env{cuda::stream_ref{second_stream}, tuning};
 
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, first_env));
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), second.begin(), count, second_env));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(first_stream));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(second_stream));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(first_stream));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(second_stream));
+  first_stream.sync();
+  second_stream.sync();
 
-  REQUIRE(first == expected);
-  REQUIRE(second == expected);
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(first, c2h::Equals(stream, host_reference));
+  }
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, expected);
+    stream.sync();
+    REQUIRE_THAT_QUIET(second, c2h::Equals(stream, host_reference));
+  }
 }
 
 CUB_TEST("DeviceScan::ExclusiveSum consumes a deferred count produced in another stream after an event",
@@ -1125,21 +1229,20 @@ CUB_TEST("DeviceScan::ExclusiveSum consumes a deferred count produced in another
   constexpr count_t capacity       = 100'000;
   constexpr count_t selected_count = 1'000;
 
-  cudaStream_t producer{};
-  cudaStream_t consumer{};
+  const auto producer = c2h::make_current_device_stream();
+  const auto consumer = c2h::make_current_device_stream();
   cudaEvent_t count_ready{};
-  REQUIRE(cudaSuccess == cudaStreamCreate(&producer));
-  REQUIRE(cudaSuccess == cudaStreamCreate(&consumer));
   REQUIRE(cudaSuccess == cudaEventCreate(&count_ready));
 
-  const auto input = cuda::counting_iterator<scan_value_t>{scan_value_t{0}};
-  c2h::device_vector<scan_value_t> selected_items(capacity, scan_value_t{-1});
-  c2h::device_vector<count_t> device_num_selected(1, count_t{-1});
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto input  = cuda::counting_iterator<scan_value_t>{scan_value_t{0}};
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto d_selected_items = thrust::raw_pointer_cast(selected_items.data());
-  const auto d_num_selected   = thrust::raw_pointer_cast(device_num_selected.data());
-  const auto d_output         = thrust::raw_pointer_cast(output.data());
+  auto selected_items      = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+  auto device_num_selected = c2h::make_device_buffer<count_t>(stream, 1, count_t{-1});
+  auto output              = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto d_selected_items = selected_items.data();
+  const auto d_num_selected   = device_num_selected.data();
   const auto num_selected     = cuda::args::deferred{
     d_num_selected, cuda::args::bounds<count_t{0}, capacity>(), cuda::args::bounds(count_t{0}, capacity)};
 
@@ -1154,38 +1257,41 @@ CUB_TEST("DeviceScan::ExclusiveSum consumes a deferred count produced in another
       d_num_selected,
       capacity,
       less_than_t{selected_count},
-      producer));
+      producer.get()));
 
   size_t scan_temp_storage_bytes{};
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveSum(
-            nullptr, scan_temp_storage_bytes, d_selected_items, d_output, num_selected, consumer));
+            nullptr, scan_temp_storage_bytes, d_selected_items, output.data(), num_selected, consumer.get()));
 
   const size_t temp_storage_bytes = cuda::std::max(select_temp_storage_bytes, scan_temp_storage_bytes);
-  c2h::device_vector<uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
-  const auto d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
+  auto temp_storage               = c2h::make_device_buffer<uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+
+  producer.wait(stream);
 
   REQUIRE(
     cudaSuccess
     == cub::DeviceSelect::If(
-      d_temp_storage,
+      temp_storage.data(),
       select_temp_storage_bytes,
       input,
       d_selected_items,
       d_num_selected,
       capacity,
       less_than_t{selected_count},
-      producer));
-  REQUIRE(cudaSuccess == cudaEventRecord(count_ready, producer));
-  REQUIRE(cudaSuccess == cudaStreamWaitEvent(consumer, count_ready, 0));
+      producer.get()));
+  REQUIRE(cudaSuccess == cudaEventRecord(count_ready, producer.get()));
+  REQUIRE(cudaSuccess == cudaStreamWaitEvent(consumer.get(), count_ready, 0));
 
-  REQUIRE(cudaSuccess
-          == cub::DeviceScan::ExclusiveSum(
-            d_temp_storage, scan_temp_storage_bytes, d_selected_items, d_output, num_selected, consumer));
-  REQUIRE(cudaSuccess == cudaStreamSynchronize(consumer));
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceScan::ExclusiveSum(
+      temp_storage.data(), scan_temp_storage_bytes, d_selected_items, output.data(), num_selected, consumer.get()));
+  consumer.sync();
 
-  REQUIRE(device_num_selected[0] == selected_count);
-  const c2h::host_vector<scan_value_t> host_output = output;
+  REQUIRE(c2h::read_single(stream, device_num_selected) == selected_count);
+  auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+  stream.sync();
   for (count_t i = 0; i < selected_count; ++i)
   {
     REQUIRE(host_output[i] == i * (i - 1) / 2);
@@ -1193,8 +1299,6 @@ CUB_TEST("DeviceScan::ExclusiveSum consumes a deferred count produced in another
   REQUIRE(host_output[selected_count] == scan_value_t{-1});
 
   REQUIRE(cudaSuccess == cudaEventDestroy(count_ready));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(producer));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(consumer));
 }
 #endif // TEST_LAUNCH == 0
 
@@ -1205,14 +1309,17 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size handles tile boundaries"
     GENERATE_COPY(count_t{0}, count_t{1}, count_t{127}, count_t{8'447}, count_t{8'448}, count_t{8'449}, capacity);
   CAPTURE(num_items);
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
-  device_exclusive_sum(input.begin(), output.begin(), count);
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
 
-  const c2h::host_vector<scan_value_t> host_output = output;
+  const auto count = cuda::args::deferred{device_num_items.data()};
+  device_exclusive_sum(input.begin(), output.begin(), count, stream);
+
+  auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+  stream.sync();
   for (count_t i = 0; i < num_items; ++i)
   {
     REQUIRE(host_output[i] == i);
@@ -1230,14 +1337,17 @@ CUB_TEST("DeviceScan::ExclusiveSum accepts deferred span, iterator and bounded s
   constexpr count_t capacity  = 50'000;
   constexpr count_t num_items = 1'000;
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto d_num_items = thrust::raw_pointer_cast(device_num_items.data());
+  const auto input      = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output           = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto d_num_items = device_num_items.data();
 
   const auto check = [&] {
-    const c2h::host_vector<scan_value_t> host_output = output;
+    auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+    stream.sync();
     for (count_t i = 0; i < num_items; ++i)
     {
       REQUIRE(host_output[i] == i);
@@ -1245,18 +1355,18 @@ CUB_TEST("DeviceScan::ExclusiveSum accepts deferred span, iterator and bounded s
   };
 
   const auto const_count_span = cuda::std::span<const count_t, 1>{d_num_items, 1};
-  device_exclusive_sum(input.begin(), output.begin(), cuda::args::deferred{const_count_span});
+  device_exclusive_sum(input.begin(), output.begin(), cuda::args::deferred{const_count_span}, stream);
   check();
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
+  c2h::fill(stream, output, scan_value_t{-1});
   const auto count_transform = cuda::transform_iterator(d_num_items, cuda::std::identity{});
-  device_exclusive_sum(input.begin(), output.begin(), cuda::args::deferred{count_transform});
+  device_exclusive_sum(input.begin(), output.begin(), cuda::args::deferred{count_transform}, stream);
   check();
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
+  c2h::fill(stream, output, scan_value_t{-1});
   const auto bounded_count = cuda::args::deferred{
     d_num_items, cuda::args::bounds<count_t{0}, capacity>(), cuda::args::bounds(count_t{0}, capacity)};
-  device_exclusive_sum(input.begin(), output.begin(), bounded_count);
+  device_exclusive_sum(input.begin(), output.begin(), bounded_count, stream);
   check();
 }
 
@@ -1271,18 +1381,23 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size returns the same result 
   constexpr count_t capacity  = 100'000;
   constexpr count_t num_items = 60'000;
 
-  c2h::device_vector<scan_value_t> input(capacity, thrust::no_init);
-  c2h::gen(C2H_SEED(1), input, scan_value_t{0}, scan_value_t{9});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> first(capacity, scan_value_t{-1});
-  c2h::device_vector<scan_value_t> second(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  auto input = c2h::make_device_buffer<scan_value_t>(stream, capacity, cuda::no_init);
+  c2h::gen(stream, C2H_SEED(1), input.subspan(0), scan_value_t{0}, scan_value_t{9});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto first                  = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+  auto second                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count));
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), second.begin(), count));
-  REQUIRE(first == second);
-  REQUIRE(first[num_items] == scan_value_t{-1});
+  const auto count = cuda::args::deferred{device_num_items.data()};
+
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), first.begin(), count, stream));
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), second.begin(), count, stream));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, second);
+    REQUIRE_THAT_QUIET(first, c2h::Equals(stream, host_reference));
+  }
+  REQUIRE(c2h::read_single(stream, first.subspan(num_items, 1)) == scan_value_t{-1});
 }
 
 CUB_TEST("DeviceScan::ExclusiveSum with a deferred size matches the immediate result",
@@ -1293,17 +1408,23 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size matches the immediate re
   const count_t num_items    = GENERATE_COPY(count_t{0}, count_t{1}, count_t{8'448}, count_t{60'000}, capacity);
   CAPTURE(num_items);
 
-  c2h::device_vector<scan_value_t> input(capacity, thrust::no_init);
-  c2h::gen(C2H_SEED(1), input, scan_value_t{0}, scan_value_t{9});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> reference(capacity, scan_value_t{-1});
-  c2h::device_vector<scan_value_t> deferred(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), reference.begin(), num_items));
+  auto input = c2h::make_device_buffer<scan_value_t>(stream, capacity, cuda::no_init);
+  c2h::gen(stream, C2H_SEED(1), input.subspan(0), scan_value_t{0}, scan_value_t{9});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto reference              = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+  auto deferred               = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), reference.begin(), num_items, stream));
   REQUIRE(cudaSuccess
           == cub::DeviceScan::ExclusiveSum(
-            input.begin(), deferred.begin(), cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())}));
-  REQUIRE(reference == deferred);
+            input.begin(), deferred.begin(), cuda::args::deferred{device_num_items.data()}, stream));
+  {
+    auto host_reference = c2h::make_host_buffer<scan_value_t>(stream, deferred);
+    stream.sync();
+    REQUIRE_THAT_QUIET(reference, c2h::Equals(stream, host_reference));
+  }
 }
 
 // A deferred size is compatible with every determinism guarantee. Integral types with a known operator are exactly
@@ -1319,15 +1440,18 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size accepts run_to_run and g
   const large_count_t num_items = GENERATE_COPY(large_count_t{30'000}, batch_items + 4'567);
   CAPTURE(num_items);
 
-  const c2h::device_vector<scan_value_t> input(static_cast<size_t>(num_items), scan_value_t{1});
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(static_cast<size_t>(num_items), scan_value_t{-1});
-  const auto count  = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto output       = c2h::make_device_buffer<scan_value_t>(stream, static_cast<size_t>(num_items), scan_value_t{-1});
+  const auto count  = cuda::args::deferred{device_num_items.data()};
   const auto tuning = small_batch_policy_selector<scan_value_t, scan_value_t, scan_value_t, cuda::std::plus<>>{};
 
   // Exactly associative, so the result must match the closed form regardless of the batch grouping.
   const auto check_exact = [&] {
-    const c2h::host_vector<scan_value_t> host_output = output;
+    auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+    stream.sync();
     for (large_count_t i = 0; i < num_items; ++i)
     {
       if (host_output[static_cast<size_t>(i)] != static_cast<scan_value_t>(i))
@@ -1340,13 +1464,17 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size accepts run_to_run and g
   };
 
   const auto run_to_run = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::run_to_run), cuda::execution::tune(tuning)};
+    cuda::stream_ref{stream},
+    cuda::execution::require(cuda::execution::determinism::run_to_run),
+    cuda::execution::tune(tuning)};
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, run_to_run));
   REQUIRE(check_exact());
 
-  thrust::fill(c2h::device_policy, output.begin(), output.end(), scan_value_t{-1});
+  c2h::fill(stream, output, scan_value_t{-1});
   const auto gpu_to_gpu = cuda::std::execution::env{
-    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu), cuda::execution::tune(tuning)};
+    cuda::stream_ref{stream},
+    cuda::execution::require(cuda::execution::determinism::gpu_to_gpu),
+    cuda::execution::tune(tuning)};
   REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, gpu_to_gpu));
   REQUIRE(check_exact());
 }
@@ -1363,14 +1491,17 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size is bitwise reproducible 
   constexpr large_count_t batch_items  = configured_batch_tiles * large_count_t{128};
   constexpr large_count_t num_items    = batch_items + 4'567;
 
-  c2h::device_vector<float> input(static_cast<size_t>(num_items), thrust::no_init);
-  c2h::gen(C2H_SEED(1), input, -1.0e5f, 1.0e5f);
-  const c2h::device_vector<large_count_t> device_num_items(1, num_items);
-  c2h::device_vector<float> first(static_cast<size_t>(num_items));
-  c2h::device_vector<float> repeat(static_cast<size_t>(num_items));
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto count = cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())};
+  auto input = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), cuda::no_init);
+  c2h::gen(stream, C2H_SEED(1), input.subspan(0), -1.0e5f, 1.0e5f);
+  const auto device_num_items = c2h::make_device_buffer<large_count_t>(stream, 1, large_count_t{num_items});
+  auto first                  = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), float{});
+  auto repeat                 = c2h::make_device_buffer<float>(stream, static_cast<size_t>(num_items), float{});
+
+  const auto count = cuda::args::deferred{device_num_items.data()};
   const auto env   = cuda::std::execution::env{
+    cuda::stream_ref{stream},
     cuda::execution::require(cuda::execution::determinism::run_to_run),
     cuda::execution::tune(
       small_batch_policy_selector<float, float, float, cuda::std::plus<>, configured_batch_tiles>{})};
@@ -1379,7 +1510,10 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size is bitwise reproducible 
   for (int i = 0; i < 3; ++i)
   {
     REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), repeat.begin(), count, env));
-    REQUIRE_THAT(detail::to_vec(repeat), detail::BitwiseEqualsRange(detail::to_vec(first)));
+    auto host_first  = c2h::make_host_buffer<float>(stream, first);
+    auto host_repeat = c2h::make_host_buffer<float>(stream, repeat);
+    stream.sync();
+    REQUIRE_THAT_QUIET(host_repeat.subspan(0), detail::BitwiseEqualsRange(host_first.subspan(0)));
   }
 }
 
@@ -1390,17 +1524,20 @@ CUB_TEST("DeviceScan::ExclusiveSum with a deferred size supports not_guaranteed 
   constexpr count_t capacity  = 50'000;
   constexpr count_t num_items = 30'000;
 
-  const c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  const c2h::device_vector<count_t> device_num_items(1, num_items);
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
-  REQUIRE(
-    cudaSuccess
-    == cub::DeviceScan::ExclusiveSum(
-      input.begin(), output.begin(), cuda::args::deferred{thrust::raw_pointer_cast(device_num_items.data())}, env));
+  const auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  const auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{num_items});
+  auto output                 = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
 
-  const c2h::host_vector<scan_value_t> host_output = output;
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::not_guaranteed)};
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::ExclusiveSum(
+            input.begin(), output.begin(), cuda::args::deferred{device_num_items.data()}, env));
+
+  auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
+  stream.sync();
   for (count_t i = 0; i < num_items; ++i)
   {
     REQUIRE(host_output[i] == i);
@@ -1416,59 +1553,55 @@ CUB_TEST("captured DeviceScan::ExclusiveSum replays with zero and nonzero deferr
 {
   constexpr count_t capacity = 100'000;
 
-  c2h::device_vector<scan_value_t> input(capacity, scan_value_t{1});
-  c2h::device_vector<count_t> device_num_items(1, count_t{-1});
-  c2h::device_vector<scan_value_t> output(capacity, scan_value_t{-1});
+  const auto stream = c2h::make_current_device_stream();
 
-  const auto d_num_items = thrust::raw_pointer_cast(device_num_items.data());
-  const auto d_output    = thrust::raw_pointer_cast(output.data());
+  auto input            = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{1});
+  auto device_num_items = c2h::make_device_buffer<count_t>(stream, 1, count_t{-1});
+  auto output           = c2h::make_device_buffer<scan_value_t>(stream, capacity, scan_value_t{-1});
+
+  const auto d_num_items = device_num_items.data();
   const auto count       = cuda::args::deferred{
     d_num_items, cuda::args::bounds<count_t{0}, capacity>(), cuda::args::bounds(count_t{0}, capacity)};
 
-  cudaStream_t stream{};
-  REQUIRE(cudaSuccess == cudaStreamCreate(&stream));
-
   size_t temp_storage_bytes{};
-  REQUIRE(cudaSuccess
-          == cub::DeviceScan::ExclusiveSum(nullptr, temp_storage_bytes, input.begin(), output.begin(), count, stream));
-  c2h::device_vector<uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
-  const auto d_temp_storage = thrust::raw_pointer_cast(temp_storage.data());
-
-  cudaGraph_t graph{};
-  REQUIRE(cudaSuccess == cudaStreamBeginCapture(stream, cudaStreamCaptureModeGlobal));
   REQUIRE(
     cudaSuccess
-    == cub::DeviceScan::ExclusiveSum(d_temp_storage, temp_storage_bytes, input.begin(), output.begin(), count, stream));
-  REQUIRE(cudaSuccess == cudaStreamEndCapture(stream, &graph));
+    == cub::DeviceScan::ExclusiveSum(nullptr, temp_storage_bytes, input.begin(), output.begin(), count, stream.get()));
+  auto temp_storage = c2h::make_device_buffer<uint8_t>(stream, temp_storage_bytes, cuda::no_init);
+
+  stream.sync();
+  cudaGraph_t graph{};
+  REQUIRE(cudaSuccess == cudaStreamBeginCapture(stream.get(), cudaStreamCaptureModeGlobal));
+  REQUIRE(cudaSuccess
+          == cub::DeviceScan::ExclusiveSum(
+            temp_storage.data(), temp_storage_bytes, input.begin(), output.begin(), count, stream.get()));
+  REQUIRE(cudaSuccess == cudaStreamEndCapture(stream.get(), &graph));
 
   cudaGraphExec_t executable{};
   REQUIRE(cudaSuccess == cudaGraphInstantiate(&executable, graph, nullptr, nullptr, 0));
 
   for (const count_t num_items : {capacity, count_t{0}, count_t{1'000}, capacity})
   {
-    REQUIRE(cudaSuccess == cudaMemcpyAsync(d_num_items, &num_items, sizeof(num_items), cudaMemcpyHostToDevice, stream));
-    REQUIRE(
-      cudaSuccess == cudaMemsetAsync(d_output, 0xff, sizeof(scan_value_t) * static_cast<size_t>(capacity), stream));
-    REQUIRE(cudaSuccess == cudaGraphLaunch(executable, stream));
-    REQUIRE(cudaSuccess == cudaStreamSynchronize(stream));
+    cuda::copy_bytes(stream, cuda::std::span{&num_items, 1}, device_num_items);
+    c2h::fill(stream, output, scan_value_t{-1});
+    REQUIRE(cudaSuccess == cudaGraphLaunch(executable, stream.get()));
 
     if (num_items == 0)
     {
-      REQUIRE(output[0] == scan_value_t{-1});
+      REQUIRE(c2h::read_single(stream, output.subspan(0, 1)) == scan_value_t{-1});
     }
     else
     {
-      REQUIRE(output[0] == scan_value_t{0});
-      REQUIRE(output[num_items - 1] == num_items - 1);
+      REQUIRE(c2h::read_single(stream, output.subspan(0, 1)) == scan_value_t{0});
+      REQUIRE(c2h::read_single(stream, output.subspan(num_items - 1, 1)) == num_items - 1);
       if (num_items < capacity)
       {
-        REQUIRE(output[num_items] == scan_value_t{-1});
+        REQUIRE(c2h::read_single(stream, output.subspan(num_items, 1)) == scan_value_t{-1});
       }
     }
   }
 
   REQUIRE(cudaSuccess == cudaGraphExecDestroy(executable));
   REQUIRE(cudaSuccess == cudaGraphDestroy(graph));
-  REQUIRE(cudaSuccess == cudaStreamDestroy(stream));
 }
 #endif // TEST_LAUNCH == 2
