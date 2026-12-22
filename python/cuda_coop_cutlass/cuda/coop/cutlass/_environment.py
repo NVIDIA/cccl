@@ -44,9 +44,10 @@ a missing TopK header makes :func:`~cuda.coop.cutlass.is_available` return
 ``False``. You can still select a target and fingerprint the partial tree.
 
 Readiness and target checks reuse successful results for the same device
-and configuration. Keep the selected headers in place while using those
-results. The process also caches driver initialization failures and
-incompatible targets.
+and configuration. The cache key resolves relative CCCL and CUDA Toolkit
+paths from the current working directory. Keep the selected headers in
+place while using cached results. The process also caches driver
+initialization failures and incompatible targets.
 
 If header validation, compiler setup or loading CuTe's architecture
 definitions fails, the next call retries setup. Each retry can read
@@ -151,7 +152,6 @@ _PROBE_HEADERS = (
 _CACHE_LOCK = threading.RLock()
 _DRIVER_COUNT_CACHE: dict[str, tuple[int | None, str]] = {}
 _TARGET_ARCH_CACHE: dict[tuple[Any, ...], tuple[str | None, str | None]] = {}
-_CAPTURED_DSL_ARCH_BY_ID: dict[int, str | None] = {}
 
 
 def _reset_caches_after_fork() -> None:
@@ -208,25 +208,6 @@ def _existing_cute_dsl(dsl_type: type) -> Any | None:
     return None
 
 
-def _record_startup_dsl_arch(dsl: Any | None) -> str | None:
-    """Remember whether an existing CuTeDSL captured CUTE_DSL_ARCH at init."""
-
-    if dsl is None:
-        return None
-    dsl_id = id(dsl)
-    if dsl_id in _CAPTURED_DSL_ARCH_BY_ID:
-        return _CAPTURED_DSL_ARCH_BY_ID[dsl_id]
-    raw_arch = getattr(getattr(dsl, "envar", None), "_arch", None)
-    arch_checked = bool(getattr(dsl, "_arch_checked", False))
-    env_arch = os.environ.get("CUTE_DSL_ARCH", "").strip()
-    captured: str | None = None
-    if isinstance(raw_arch, str) and raw_arch.strip():
-        if not arch_checked or env_arch == raw_arch.strip():
-            captured = raw_arch.strip()
-    _CAPTURED_DSL_ARCH_BY_ID[dsl_id] = captured
-    return captured
-
-
 def _compile_option_gpu_arch(dsl: Any | None, compiler_mod: Any) -> str:
     """Read an explicit GPUArch compile option without touching envar.arch."""
 
@@ -256,10 +237,16 @@ def _explicit_target_arch(dsl: Any | None, compiler_mod: Any) -> str:
     if option_arch:
         return option_arch
     env_arch = os.environ.get("CUTE_DSL_ARCH", "").strip()
-    if env_arch:
+    prefix = getattr(getattr(dsl, "envar", None), "prefix", None)
+    if env_arch or not prefix:
         return env_arch
-    captured = _record_startup_dsl_arch(dsl)
-    return "" if captured is None else captured
+
+    # CuTe 4.9 caches the construction-time setting by both positional
+    # arguments. envar._arch can also hold an automatically detected target,
+    # even after compilation cleanup resets the architecture check.
+    from cutlass.base_dsl.env_manager import get_str_env_var
+
+    return (get_str_env_var(f"{prefix}_ARCH", None) or "").strip()
 
 
 def _load_cute_arch_enum() -> Any:
@@ -649,24 +636,28 @@ def _dsl_can_execute_target(
         return False
 
 
+def _configured_root(name: str) -> str:
+    """Identify the selected directory even when the setting is relative."""
+
+    value = os.environ.get(name)
+    return str(Path(value).expanduser().resolve()) if value else ""
+
+
 def _environment_memo_key(
-    dsl: Any | None, compiler_mod: Any
+    dsl: Any | None, explicit_arch: str
 ) -> tuple[str, ...]:
-    captured = _record_startup_dsl_arch(dsl) or ""
     raw_dsl_arch = ""
     if dsl is not None:
         val = getattr(getattr(dsl, "envar", None), "_arch", None)
         if isinstance(val, str):
             raw_dsl_arch = val
     return (
-        os.environ.get("CUDA_COOP_CUTLASS_CCCL_ROOT", ""),
-        os.environ.get("CUDA_PATH", ""),
-        os.environ.get("CUDA_HOME", ""),
-        os.environ.get("CUDA_ROOT", ""),
-        os.environ.get("CUTE_DSL_ARCH", ""),
+        _configured_root("CUDA_COOP_CUTLASS_CCCL_ROOT"),
+        _configured_root("CUDA_PATH"),
+        _configured_root("CUDA_HOME"),
+        _configured_root("CUDA_ROOT"),
         os.environ.get("CUDA_VISIBLE_DEVICES", "<unset>"),
-        _compile_option_gpu_arch(dsl, compiler_mod),
-        captured,
+        explicit_arch,
         raw_dsl_arch,
     )
 
@@ -681,11 +672,11 @@ def _probe_device(
     try:
         runtime = _runtime.validate_cutlass_runtime()
         _, dsl_cuda_version = _query_dsl_versions()
+        dsl = _existing_cute_dsl(runtime.dsl_type)
+        explicit_arch = _explicit_target_arch(dsl, runtime.compiler)
+        env_key = _environment_memo_key(dsl, explicit_arch)
     except Exception as exc:
         return None, str(exc)
-
-    dsl = _existing_cute_dsl(runtime.dsl_type)
-    env_key = _environment_memo_key(dsl, runtime.compiler)
 
     if device is not None:
         direct_key = (device, require_dsl_execution, env_key)
@@ -739,7 +730,6 @@ def _probe_device(
         # Setup can recover without a change to the device or configuration.
         return None, str(exc)
 
-    explicit_arch = _explicit_target_arch(dsl, runtime.compiler)
     member, target_error = _select_target_arch_member(
         ordinal=ordinal,
         dev_major=dev_major,
@@ -935,8 +925,12 @@ def resolve_target_arch(device: int | None = None) -> str:
     :func:`~cuda.coop.cutlass.compile_operator` as ``arch=arch``. When
     ``CUTE_DSL_ARCH`` or a CuTe ``GPUArch`` compile option names a target,
     ``resolve_target_arch`` validates that target against ``device``, NVRTC
-    and CuTe and returns its canonical token. When a newer GPU minor version
-    exceeds the loaded NVRTC's targets in the same major family,
+    and CuTe and returns its canonical token. The compile option takes
+    precedence. If you unset ``CUTE_DSL_ARCH``, a target CuTe captured
+    at import still applies.
+
+    Automatic device detection allows a fallback. When a newer GPU minor
+    version exceeds the loaded NVRTC's targets in the same major family,
     ``resolve_target_arch`` selects the highest compatible family target.
 
     Parameters
@@ -1051,12 +1045,6 @@ def cache_fingerprint() -> str:
 availability_reason.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
 is_available.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
 resolve_target_arch.cache_clear = _clear_environment_caches  # type: ignore[attr-defined]
-
-
-def _initialize_startup_dsl_capture(runtime: Any | None = None) -> None:
-    if runtime is None:
-        return
-    _record_startup_dsl_arch(_existing_cute_dsl(runtime.dsl_type))
 
 
 __all__ = [

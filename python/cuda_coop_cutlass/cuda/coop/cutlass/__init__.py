@@ -66,7 +66,6 @@ The package includes ``.pyi`` stubs for type checkers.
 from ._compiler._runtime import validate_cutlass_runtime
 from ._device_operator import DeviceOperator, compile_operator
 from ._environment import (
-    _initialize_startup_dsl_capture,
     availability_reason,
     cache_fingerprint,
     is_available,
@@ -173,5 +172,5 @@ def __dir__():
     return sorted(__all__)
 
 
-_initialize_startup_dsl_capture(validate_cutlass_runtime())
-del _initialize_startup_dsl_capture, validate_cutlass_runtime
+validate_cutlass_runtime()
+del validate_cutlass_runtime

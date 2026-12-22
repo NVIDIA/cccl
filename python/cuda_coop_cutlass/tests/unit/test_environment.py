@@ -94,8 +94,13 @@ def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     _environment._clear_environment_caches()
     monkeypatch.delenv("CUTE_DSL_ARCH", raising=False)
-    monkeypatch.delenv("CUDA_COOP_CUTLASS_CCCL_ROOT", raising=False)
-    monkeypatch.setattr(_environment, "_CAPTURED_DSL_ARCH_BY_ID", {})
+    for name in (
+        "CUDA_COOP_CUTLASS_CCCL_ROOT",
+        "CUDA_PATH",
+        "CUDA_HOME",
+        "CUDA_ROOT",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
     cccl_dir = tmp_path / "cccl"
     cuda_dir = tmp_path / "cuda" / "include"
@@ -107,7 +112,6 @@ def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     dsl = SimpleNamespace(
         envar=SimpleNamespace(_arch=None),
         compile_options=SimpleNamespace(options={}),
-        _arch_checked=False,
     )
     dsl_cls = type("StubCuTeDSL", (), {})
     runtime = SimpleNamespace(
@@ -240,6 +244,34 @@ def test_probe_is_memoized_per_device_and_follows_active_context(env_stub):
         coop.resolve_target_arch(1)
     assert coop.is_available(2) is False
     assert "out of range" in (coop.availability_reason(2) or "")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["CUDA_COOP_CUTLASS_CCCL_ROOT", "CUDA_PATH", "CUDA_HOME", "CUDA_ROOT"],
+)
+def test_relative_root_follows_working_directory(
+    env_stub, monkeypatch, tmp_path, name
+):
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.setenv(name, ".")
+    monkeypatch.chdir(tmp_path)
+    assert coop.is_available(0)
+    assert coop.resolve_target_arch(0) == "sm_120a"
+    assert env_stub.toolchain_calls == 2
+
+    monkeypatch.chdir(other)
+    assert coop.is_available(0)
+    assert coop.resolve_target_arch(0) == "sm_120a"
+    assert env_stub.toolchain_calls == 4
+
+    # Spelling the same configured root absolutely keeps the cached result.
+    monkeypatch.setenv(name, str(other))
+    monkeypatch.chdir(tmp_path)
+    assert coop.is_available(0)
+    assert coop.resolve_target_arch(0) == "sm_120a"
+    assert env_stub.toolchain_calls == 4
 
 
 @pytest.mark.parametrize("missing", ["nv/target", "cuda_runtime_api.h"])
@@ -428,6 +460,48 @@ def test_unknown_future_minor_requires_pre_import_cute_dsl_arch_for_jit(
     assert coop.resolve_target_arch() == fallback_arch
     assert coop.is_available() is True
     assert coop.availability_reason() is None
+
+
+@pytest.mark.parametrize("startup_arch", [None, "sm_100f"])
+def test_target_after_cute_cleanup_before_coop_import(startup_arch):
+    # CuTe stores the detected arch in the same field as an explicit one.
+    script = dedent(
+        """
+        import os
+        from unittest.mock import patch
+        from cutlass.base_dsl import env_manager
+        from cutlass.cutlass_dsl import CuTeDSL
+
+        dsl = CuTeDSL()
+        with patch.object(
+            env_manager, "detect_gpu_arch", return_value="sm_107a"
+        ):
+            dsl._is_supported_arch()
+        dsl.post_compilation_cleanup()
+        startup = os.environ.pop("CUTE_DSL_ARCH", None)
+        assert dsl.envar._arch == (startup or "sm_107a")
+
+        import cuda.coop.cutlass as coop
+        from cuda.coop.cutlass import _environment as env
+
+        env._resolve_active_device_ordinal = lambda device: (0, "")
+        env._query_device_capability_for_ordinal = lambda ordinal: ((10, 7), "")
+        env._resolve_toolchain_libraries = lambda *args, **kwargs: (
+            None, None, (13, 4), (100, 103)
+        )
+        assert coop.resolve_target_arch() == (startup or "sm_103f")
+        """
+    )
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
+    env.pop("CUTE_DSL_ARCH", None)
+    if startup_arch:
+        env["CUTE_DSL_ARCH"] = startup_arch
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(coop.__file__).parents[3],
+        env=env,
+        check=True,
+    )
 
 
 def test_explicit_cute_dsl_arch_validates_compatibility(env_stub, monkeypatch):
