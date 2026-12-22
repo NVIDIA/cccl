@@ -10,22 +10,25 @@
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/thread/thread_load.cuh>
 
-#include <thrust/device_vector.h>
 #include <thrust/functional.h>
-#include <thrust/memory.h>
 #include <thrust/random.h>
+#include <thrust/scatter.h>
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.require.h>
 #include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/cmath>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cstddef>
 #include <cstdint>
@@ -33,7 +36,12 @@
 #include <numeric>
 
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 using float_type_list =
   c2h::type_list<float
@@ -63,24 +71,29 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu",
          CUB_SMALL,
          float_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type          = typename c2h::get<0, TestType>;
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 20}));
-  c2h::device_vector<type> d_input(num_items, thrust::no_init);
+  auto d_input        = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   const type amplitude = static_cast<type>(1);
   c2h::gen(C2H_SEED(2), d_input, -amplitude / (num_items + 1), 2 * amplitude / (num_items + 1));
 
-  c2h::device_vector<type> d_output(1);
+  auto d_output = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
-  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::not_guaranteed)};
   REQUIRE(
     cudaSuccess
     == cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env));
 
-  c2h::host_vector<type> h_input        = d_input;
-  const c2h::host_vector<type> h_actual = d_output;
+  auto h_input = c2h::make_host_buffer<type>(stream, d_input.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_input, h_input);
+  auto h_actual = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_actual);
 
-  c2h::host_vector<type> h_expected(1);
+  auto h_expected = c2h::make_host_buffer<type>(stream, 1, type{});
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
 
@@ -106,6 +119,8 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
          CUB_SMALL,
          float_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type     = typename c2h::get<0, TestType>;
   using limits_t = cuda::std::numeric_limits<type>;
 
@@ -115,7 +130,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   constexpr auto min_op = cuda::minimum<type>{};
   constexpr auto init   = cuda::std::numeric_limits<type>::max();
 
-  c2h::device_vector<type> d_input(num_items, thrust::no_init);
+  auto d_input = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   c2h::gen(C2H_SEED(2), d_input, static_cast<type>(-1000.0), static_cast<type>(1000.0));
 
   int num_indices = 0;
@@ -126,12 +141,16 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
     CAPTURE(num_indices, num_items);
 
     // generate random indices to scatter NaNs (no duplicates)
-    c2h::device_vector<int> indices(num_items);
-    thrust::sequence(c2h::device_policy, indices.begin(), indices.end());
-    thrust::shuffle(c2h::device_policy, indices.begin(), indices.end(), thrust::default_random_engine{});
+    auto indices                = c2h::make_device_buffer<int>(stream, num_items + 1, 0);
+    const auto shuffled_indices = indices.first(num_items);
+    thrust::sequence(c2h::device_policy.on(stream.get()), shuffled_indices.begin(), shuffled_indices.end());
+    thrust::shuffle(c2h::device_policy.on(stream.get()),
+                    shuffled_indices.begin(),
+                    shuffled_indices.end(),
+                    thrust::default_random_engine{});
 
     // Take only the first num_indices elements for scattering
-    indices.resize(num_indices);
+    const auto selected_indices = indices.first(num_indices);
     for (int i = 0; i < 2; ++i)
     {
       const type nan_val = i == 0 ? limits_t::signaling_NaN() : limits_t::quiet_NaN();
@@ -140,7 +159,7 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
       auto end   = begin + num_indices;
 
       // sprinkle some NaNs randomly throughout the input
-      thrust::scatter(c2h::device_policy, begin, end, indices.cbegin(), d_input.begin());
+      thrust::scatter(c2h::device_policy.on(stream.get()), begin, end, selected_indices.begin(), d_input.begin());
     }
   }
   else
@@ -148,21 +167,29 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
     CAPTURE(num_indices, num_items);
   }
 
-  c2h::device_vector<type> d_output_p1(1);
-  c2h::device_vector<type> d_output_p2(1);
+  auto d_output_p1 = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
+  auto d_output_p2 = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
-  auto env1 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed),
-                                        cuda::execution::tune(custom_policy_selector<1, 128>{})};
+  auto env1 = cuda::std::execution::env{
+    cuda::stream_ref{stream},
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed),
+    cuda::execution::tune(custom_policy_selector<1, 128>{})};
 
-  auto env2 = cuda::std::execution::env{cuda::execution::require(cuda::execution::determinism::not_guaranteed),
-                                        cuda::execution::tune(custom_policy_selector<2, 256>{})};
+  auto env2 = cuda::std::execution::env{
+    cuda::stream_ref{stream},
+    cuda::execution::require(cuda::execution::determinism::not_guaranteed),
+    cuda::execution::tune(custom_policy_selector<2, 256>{})};
 
   REQUIRE(
     cudaSuccess == cub::DeviceReduce::Reduce(d_input.begin(), d_output_p1.begin(), num_items, min_op, init, env1));
   REQUIRE(
     cudaSuccess == cub::DeviceReduce::Reduce(d_input.begin(), d_output_p2.begin(), num_items, min_op, init, env2));
 
-  REQUIRE_EQ_WITH_NAN_MATCHING(d_output_p1, d_output_p2);
+  auto h_output_p1 = c2h::make_host_buffer<type>(stream, d_output_p1.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output_p1, h_output_p1);
+  auto h_output_p2 = c2h::make_host_buffer<type>(stream, d_output_p2.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output_p2, h_output_p2);
+  REQUIRE_EQ_WITH_NAN_MATCHING(h_output_p1, h_output_p2);
 }
 
 CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with different iterators",
@@ -170,28 +197,33 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
          CUB_SMALL,
          float_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
-  const auto env      = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env      = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::not_guaranteed)};
 
-  SECTION("device_vector iterators")
+  SECTION("device buffer iterators")
   {
-    c2h::device_vector<type> d_input(num_items, thrust::no_init);
+    auto d_input = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
     c2h::gen(C2H_SEED(2), d_input, static_cast<type>(-1000.0), static_cast<type>(1000.0));
 
-    c2h::device_vector<type> d_output(1);
+    auto d_output = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
     REQUIRE(
       cudaSuccess
       == cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env));
 
-    c2h::host_vector<type> h_input = d_input;
+    auto h_input = c2h::make_host_buffer<type>(stream, d_input.size(), cuda::no_init);
+    c2h::copy_to_host(stream, d_input, h_input);
 
-    c2h::host_vector<type> h_expected(1);
+    auto h_expected = c2h::make_host_buffer<type>(stream, 1, type{});
     // TODO: Use std::reduce once we drop support for GCC 7 and 8
     h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>());
-    const c2h::host_vector<type> h_output = d_output;
+    auto h_output = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+    c2h::copy_to_host(stream, d_output, h_output);
 
     REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
   }
@@ -199,12 +231,13 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   SECTION("constant iterator")
   {
     const cuda::constant_iterator<type> input(1.0f);
-    c2h::device_vector<type> d_output(1);
+    auto d_output = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
     REQUIRE(cudaSuccess
             == cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env));
 
-    c2h::host_vector<type> h_output = d_output;
+    auto h_output = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+    c2h::copy_to_host(stream, d_output, h_output);
     REQUIRE(h_output[0] == static_cast<type>(num_items));
   }
 }
@@ -224,15 +257,17 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
          CUB_SMALL,
          float_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
 
   using input_it_t = cuda::counting_iterator<int>;
   auto input       = input_it_t(1);
-  c2h::device_vector<type> d_output(1);
+  auto d_output    = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
-  auto* raw_ptr = thrust::raw_pointer_cast(d_output.data());
+  auto* raw_ptr = d_output.data();
 
   using output_it_t  = decltype(raw_ptr);
   using init_value_t = type;
@@ -249,31 +284,34 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
     num_items,
     cuda::std::plus<type>{},
     init_value_t{},
-    nullptr,
+    stream.get(),
     transform_t{});
   REQUIRE(error == cudaSuccess);
 
-  c2h::device_vector<std::uint8_t> temp_storage(temp_storage_bytes, thrust::no_init);
+  auto temp_storage = c2h::make_device_buffer<std::uint8_t>(stream, temp_storage_bytes, cuda::no_init);
 
   error = cub::detail::reduce::dispatch<cub::detail::use_default, /* StableReductionOrder */ false>(
-    thrust::raw_pointer_cast(temp_storage.data()),
+    temp_storage.data(),
     temp_storage_bytes,
     input,
     raw_ptr,
     num_items,
     cuda::std::plus<type>{},
     init_value_t{},
-    nullptr,
+    stream.get(),
     transform_t{});
   REQUIRE(error == cudaSuccess);
 
   auto h_input = cuda::transform_iterator(input, transform_t{});
 
-  c2h::host_vector<type> h_expected(1);
+  auto h_expected = c2h::make_host_buffer<type>(stream, 1, type{});
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input, h_input + num_items, type{}, cuda::std::plus<type>());
 
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
+  auto h_output = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_output);
+
+  REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
 }
 
 CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with different init values",
@@ -281,28 +319,35 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
          CUB_SMALL,
          float_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
 
-  c2h::device_vector<type> d_input(num_items, thrust::no_init);
+  auto d_input = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   c2h::gen(C2H_SEED(2), d_input, static_cast<type>(-1000.0), static_cast<type>(1000.0));
 
-  c2h::device_vector<type> d_output(1);
+  auto d_output = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
   const type init_value = static_cast<type>(GENERATE(42, -42, 0));
 
-  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::not_guaranteed)};
   REQUIRE(cudaSuccess
           == cub::DeviceReduce::Reduce(
             d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, init_value, env));
 
-  c2h::host_vector<type> h_input = d_input;
-  c2h::host_vector<type> h_expected(1);
+  auto h_input = c2h::make_host_buffer<type>(stream, d_input.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_input, h_input);
+  auto h_expected = c2h::make_host_buffer<type>(stream, 1, type{});
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), init_value, cuda::std::plus<type>());
 
-  REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
+  auto h_output = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_output);
+
+  REQUIRE_APPROX_EQ_EPSILON(h_expected, h_output, type{0.01});
 }
 
 using test_types =
@@ -320,9 +365,12 @@ CUB_TEST("Nondeterministic Device reduce works with various types on gpu with di
          CUB_SMALL,
          test_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
-  const auto env      = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  const auto env = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::not_guaranteed)};
   const int num_items = GENERATE_COPY(values({0, 1, 20, 100, 2000, 1 << 10}));
 
   type min_value{};
@@ -339,25 +387,27 @@ CUB_TEST("Nondeterministic Device reduce works with various types on gpu with di
     max_value = type{50};
   }
 
-  c2h::device_vector<type> d_input(num_items, thrust::no_init);
+  auto d_input = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
   c2h::gen(C2H_SEED(2), d_input, min_value, max_value);
 
-  c2h::device_vector<type> d_output(1);
+  auto d_output = c2h::make_device_buffer<type>(stream, 1, cuda::no_init);
 
   REQUIRE(
     cudaSuccess
     == cub::DeviceReduce::Reduce(d_input.begin(), d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env));
 
-  c2h::host_vector<type> h_input = d_input;
+  auto h_input = c2h::make_host_buffer<type>(stream, d_input.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_input, h_input);
 
-  c2h::host_vector<type> h_expected(1);
+  auto h_expected = c2h::make_host_buffer<type>(stream, 1, type{});
   // TODO: Use std::reduce once we drop support for GCC 7 and 8
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), type{}, cuda::std::plus<type>{});
 
-  const c2h::host_vector<type> h_output = d_output;
+  auto h_output = c2h::make_host_buffer<type>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_output);
   if constexpr (cuda::std::is_integral_v<type>)
   {
-    REQUIRE(h_expected == h_output);
+    REQUIRE(h_expected[0] == h_output[0]);
   }
   else
   {

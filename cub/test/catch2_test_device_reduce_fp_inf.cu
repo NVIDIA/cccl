@@ -6,13 +6,15 @@
 #include <cub/detail/key_value_pair.cuh>
 #include <cub/device/device_reduce.cuh>
 
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/limits>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ArgMin, device_arg_min);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::ArgMax, device_arg_max);
@@ -27,6 +29,8 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 
 CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using in_t     = float;
   using offset_t = int;
   using out_t    = cub::KeyValuePair<offset_t, in_t>;
@@ -34,10 +38,7 @@ CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", 
   constexpr int n     = 10;
   constexpr float inf = cuda::std::numeric_limits<float>::infinity();
 
-  c2h::device_vector<out_t> out(1);
-  out_t* d_out          = thrust::raw_pointer_cast(out.data());
-  offset_t* d_out_index = &d_out->key;
-  in_t* d_out_extremum  = &d_out->value;
+  auto out = c2h::make_device_buffer<out_t>(stream, 1, cuda::no_init);
 
   /**
    * ArgMin should return max value for empty input. This interferes with
@@ -46,12 +47,14 @@ CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", 
    */
   SECTION("InfInArgMin")
   {
-    c2h::device_vector<in_t> in(n, inf);
-    const in_t* d_in = thrust::raw_pointer_cast(in.data());
+    const auto in = c2h::make_device_buffer<in_t>(stream, n, inf);
 
-    device_arg_min(d_in, d_out_extremum, d_out_index, n);
+    offset_t* d_out_index = &out.data()->key;
+    in_t* d_out_extremum  = &out.data()->value;
 
-    const out_t result = out[0];
+    device_arg_min(in.data(), d_out_extremum, d_out_index, n, stream);
+
+    const out_t result = c2h::read_single(stream, out);
     REQUIRE(result.key == 0);
     REQUIRE(result.value == inf);
   }
@@ -63,12 +66,14 @@ CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", 
    */
   SECTION("InfInArgMax")
   {
-    c2h::device_vector<in_t> in(n, -inf);
-    const in_t* d_in = thrust::raw_pointer_cast(in.data());
+    const auto in = c2h::make_device_buffer<in_t>(stream, n, -inf);
 
-    device_arg_max(d_in, d_out_extremum, d_out_index, n);
+    offset_t* d_out_index = &out.data()->key;
+    in_t* d_out_extremum  = &out.data()->value;
 
-    const out_t result = out[0];
+    device_arg_max(in.data(), d_out_extremum, d_out_index, n, stream);
+
+    const out_t result = c2h::read_single(stream, out);
     REQUIRE(result.key == 0);
     REQUIRE(result.value == -inf);
   }
@@ -80,12 +85,11 @@ CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", 
    */
   SECTION("InfInArgMin deprecated interface")
   {
-    c2h::device_vector<in_t> in(n, inf);
-    const in_t* d_in = thrust::raw_pointer_cast(in.data());
+    const auto in = c2h::make_device_buffer<in_t>(stream, n, inf);
 
-    device_arg_min_old(d_in, d_out, n);
+    device_arg_min_old(in.data(), out.data(), n, stream);
 
-    const out_t result = out[0];
+    const out_t result = c2h::read_single(stream, out);
     REQUIRE(result.key == 0);
     REQUIRE(result.value == inf);
   }
@@ -97,12 +101,11 @@ CUB_TEST("Device reduce arg{min,max} works with inf items", "[reduce][device]", 
    */
   SECTION("InfInArgMax deprecated interface")
   {
-    c2h::device_vector<in_t> in(n, -inf);
-    const in_t* d_in = thrust::raw_pointer_cast(in.data());
+    const auto in = c2h::make_device_buffer<in_t>(stream, n, -inf);
 
-    device_arg_max_old(d_in, d_out, n);
+    device_arg_max_old(in.data(), out.data(), n, stream);
 
-    const out_t result = out[0];
+    const out_t result = c2h::read_single(stream, out);
     REQUIRE(result.key == 0);
     REQUIRE(result.value == -inf);
   }
