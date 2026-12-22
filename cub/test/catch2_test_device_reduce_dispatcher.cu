@@ -67,7 +67,7 @@ CUB_TEST("Dispatch reduce can be called with custom policy_hub", "[reduce][devic
   const int num_items = 12'345;
 
   // Prepare input data and output
-  const auto in_items = c2h::make_device_buffer<T>(stream, num_items, 42);
+  const auto in_items = c2h::make_device_buffer<T>(stream, num_items, T{42});
 
   auto out_result = c2h::make_device_buffer<T>(stream, 1, cuda::no_init);
 
