@@ -22,6 +22,7 @@ from cutlass.base_dsl.common import DSLRuntimeError
 from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
 
 import cuda.coop.cutlass as coop
+from cuda.coop.cutlass._compiler import _nvrtc
 from tests.runtime_support import (
     cutlass_dtype,
     device_array,
@@ -30,6 +31,7 @@ from tests.runtime_support import (
 from tests.runtime_support import (
     rebuilt as rebuilt_payload,
 )
+from tests.support.histogram import check_histogram_calls
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 
@@ -288,8 +290,8 @@ def test_final_cubin(tmp_path, algorithm):
     """Check that each generated histogram wrapper is fully inlined.
 
     Each algorithm first passes the host result checks. The final SASS must
-    then contain no wrapper symbol, CALL instruction, or generic LD/ST.
-    Register and shared-memory usage are not checked here.
+    then contain no wrapper symbol or generic LD/ST. The only permitted
+    call is libcudacxx's shared-address workaround on affected compilers.
     """
 
     tool = find_nvidia_binary_utility("cuobjdump")
@@ -306,8 +308,22 @@ def test_final_cubin(tmp_path, algorithm):
             [tool, "--dump-sass", str(cubin)], text=True
         )
         assert "cuda_coop_cutlass_histogram_" not in sass
-        assert re.search(r"\bCALL\b", sass) is None
         assert re.search(r"\b(?:LD|ST)(?:\.[A-Z0-9_]+)*\b", sass) is None
+        calls = re.findall(r"\bCALL\b", sass)
+        if calls:
+            # cuobjdump prints numeric targets. Resolve every call by name.
+            nvdisasm = find_nvidia_binary_utility("nvdisasm")
+            assert nvdisasm is not None, (
+                "nvdisasm is required to identify calls"
+            )
+            check_histogram_calls(
+                algorithm,
+                _nvrtc.resolve_compile_context(()).nvrtc_version,
+                len(calls),
+                subprocess.check_output(
+                    [nvdisasm, "-c", str(cubin)], text=True
+                ),
+            )
 
 
 @pytest.mark.parametrize("items_per_thread", (1, 4))
