@@ -9,11 +9,10 @@ set -euo pipefail
 # come from the same toolset as the compiler, so these cannot drift apart.
 readonly gcc_toolset_version=13
 
-# Install the GCC toolset (needed for the build) and ccache (shared between
-# cu12 and cu13 builds via /root/.ccache bind-mount from the host).
+# Install the GCC toolset (needed for the build).
 # The image's `cuda` repo is not needed here and its metadata sometimes 404s.
 /workspace/ci/util/retry.sh 5 30 dnf -y install --disablerepo=cuda \
-  "gcc-toolset-${gcc_toolset_version}-gcc" "gcc-toolset-${gcc_toolset_version}-gcc-c++" ccache
+  "gcc-toolset-${gcc_toolset_version}-gcc" "gcc-toolset-${gcc_toolset_version}-gcc-c++"
 
 # ThreadSanitizer builds link libcccl.c.parallel.so with -fsanitize=thread, which
 # the linker resolves via the toolset's libtsan.so. That runtime lives in a
@@ -23,17 +22,6 @@ if [[ "${CCCL_C_PARALLEL_SANITIZE_THREAD:-}" =~ ^(1|true|TRUE|on|ON)$ ]]; then
     "gcc-toolset-${gcc_toolset_version}-libtsan-devel"
 fi
 
-# When the caller bind-mounts a ccache dir, wire it through to CMake. This
-# transparently caches every compile, so the second wheel build (cu13 after
-# cu12, or vice versa) reuses the entire LLVM/clang object tree.
-if [[ -n "${CCACHE_DIR:-}" ]]; then
-  export CMAKE_C_COMPILER_LAUNCHER=ccache
-  export CMAKE_CXX_COMPILER_LAUNCHER=ccache
-  export CMAKE_CUDA_COMPILER_LAUNCHER=ccache
-  echo "ccache enabled: CCACHE_DIR=${CCACHE_DIR}"
-  ccache --version 2>&1 | head -1 || true
-  ccache --show-stats 2>&1 | head -5 || true
-fi
 echo -e "#!/usr/bin/env bash\nsource /opt/rh/gcc-toolset-${gcc_toolset_version}/enable" >/etc/profile.d/enable_devtools.sh
 # shellcheck disable=SC1091
 source /etc/profile.d/enable_devtools.sh
@@ -80,7 +68,10 @@ export CUDAHOSTCXX
 # When CCCL_PYTHON_USE_V2 is set (=1/true/on), build the wheel against the
 # HostJIT-based cccl.c.parallel.v2 library instead of the default v1.
 if [[ "${CCCL_PYTHON_USE_V2:-}" =~ ^(1|true|TRUE|on|ON)$ ]]; then
-  export CMAKE_ARGS="${CMAKE_ARGS:-} -DCCCL_PYTHON_USE_V2=ON"
+  # HostJIT links the static LLVM, Clang and LLD libraries of conda-forge.
+  libnvcc_llvm_root=$(/workspace/ci/util/install_libnvcc_llvm.sh)
+
+  export CMAKE_ARGS="${CMAKE_ARGS:-} -DCCCL_PYTHON_USE_V2=ON -DLIBNVCC_LLVM_ROOT=${libnvcc_llvm_root}"
   echo "Building wheel with CCCL v2 backend: CMAKE_ARGS=${CMAKE_ARGS}"
 
   # FindCUDAToolkit learned about CUDA::nvfatbin only in CMake 3.27. The base
