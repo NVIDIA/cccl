@@ -85,8 +85,16 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
   auto output         = c2h::make_device_buffer<float>(stream, 1, cuda::no_init);
   // Preserve device-reference proxies while borrowing the buffer allocation.
   const auto first = cuda::std::make_reverse_iterator(thrust::device_pointer_cast(input.data()) + num_items);
-  static_assert(cuda::std::is_same_v<decltype(*first), thrust::device_reference<const float_convertible>>,
-                "Keep a device-reference proxy to exercise proxy loads");
+  {
+    // Dereferencing must produce a device-reference proxy to exercise the proxy-load regression.
+    // Inspect the declared reference type to avoid a compiler issue with decltype(*first) on GCC 7.
+    using iterator_t = cuda::std::remove_cv_t<decltype(first)>;
+    // NVCC 13.5 requires typename here in C++17 mode.
+    // NOLINTNEXTLINE(readability-redundant-typename)
+    using reference_t = typename iterator_t::reference;
+    static_assert(cuda::std::is_same_v<reference_t, thrust::device_reference<const float_convertible>>,
+                  "Keep a device-reference proxy to exercise proxy loads");
+  }
   const float sum = 3.0f * static_cast<float>(num_items);
 
   SECTION("identity")
