@@ -8,7 +8,7 @@ def is_available(device: int | None = None) -> bool:
     """Check the prerequisites for compiling and running kernels on a GPU."""
 
 def availability_reason(device: int | None = None) -> str | None:
-    """Explain why cooperative kernels cannot run on a GPU, or return None."""
+    """Explain a failed readiness check, or return None."""
 
 def resolve_target_arch(device: int | None = None) -> str:
     """Return the highest target architecture token for device and NVRTC."""
