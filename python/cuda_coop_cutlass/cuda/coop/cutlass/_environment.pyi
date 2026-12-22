@@ -5,7 +5,7 @@
 """Type runtime readiness, target selection, and cache fingerprinting."""
 
 def is_available(device: int | None = None) -> bool:
-    """Return whether this process can compile and run kernels on a GPU."""
+    """Check the prerequisites for compiling and running kernels on a GPU."""
 
 def availability_reason(device: int | None = None) -> str | None:
     """Explain why cooperative kernels cannot run on a GPU, or return None."""

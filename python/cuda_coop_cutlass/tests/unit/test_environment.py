@@ -9,8 +9,11 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 
 import pytest
@@ -479,17 +482,27 @@ def test_toolchain_version_and_linker_mismatch_diagnostics(
     assert "CUDA 12.9" in (coop.availability_reason() or "")
 
 
-def test_query_dsl_versions_rejects_old_dsl_and_cu12_runtime(monkeypatch):
+@pytest.mark.parametrize(
+    "version", ["4.8.0", "4.9.0.dev1", "4.10rc1", "4.10.0"]
+)
+def test_query_dsl_versions_rejects_unsupported_dsl(monkeypatch, version):
     monkeypatch.setattr(
-        _environment.importlib.metadata,
-        "version",
-        lambda name: "4.8.0",
+        _environment.importlib.metadata, "version", lambda name: version
     )
-    with pytest.raises(
-        RuntimeError, match="nvidia-cutlass-dsl>=4.9.0.dev1,<5, found 4.8.0"
-    ):
+    message = f"nvidia-cutlass-dsl>=4.9.0,<4.10, found {version}"
+    with pytest.raises(RuntimeError, match=re.escape(message)):
         _environment._query_dsl_versions()
 
+
+@pytest.mark.parametrize("version", ["4.9.0", "4.9.1"])
+def test_query_dsl_versions_accepts_supported_dsl(monkeypatch, version):
+    monkeypatch.setattr(
+        _environment.importlib.metadata, "version", lambda name: version
+    )
+    assert _environment._query_dsl_versions()[0] == version
+
+
+def test_query_dsl_versions_rejects_cu12_runtime(monkeypatch):
     monkeypatch.setattr(
         _environment.importlib.metadata,
         "version",
@@ -506,6 +519,22 @@ def test_query_dsl_versions_rejects_old_dsl_and_cu12_runtime(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="CUDA 12.9 runtime"):
         _environment._query_dsl_versions()
+
+
+def test_cache_fingerprint_wraps_runtime_dependency_error(monkeypatch):
+    error = _environment._runtime.CutlassRuntimeDependencyError(
+        "backend-runtime-missing", "CuTe runtime unavailable"
+    )
+
+    def fail_import():
+        raise error
+
+    monkeypatch.setattr(
+        _environment._runtime, "validate_cutlass_runtime", fail_import
+    )
+    with pytest.raises(RuntimeError, match=str(error)) as exc:
+        coop.cache_fingerprint()
+    assert exc.value.__cause__ is error
 
 
 def test_cache_fingerprint_is_deterministic_sensitive_and_path_independent(
@@ -599,6 +628,56 @@ def test_cache_fingerprint_tracks_same_version_cuda_header_edits(env_stub):
 
     header.write_bytes(b"before")
     assert coop.cache_fingerprint() == before
+
+
+def test_probe_headers_cover_all_registered_headers():
+    # Importing lowerings changes the compiler registry for the whole process.
+    script = dedent(
+        """
+        import importlib
+        import pkgutil
+        from cuda.coop.cutlass import _environment, _lowering
+        from cuda.coop.cutlass._compiler import _rendering
+
+        modules = pkgutil.walk_packages(
+            _lowering.__path__, _lowering.__name__ + "."
+        )
+        for module in modules:
+            importlib.import_module(module.name)
+        required = set(_rendering.registered_bundle_headers().values())
+        assert "cub/block/block_scan.cuh" in required
+        required.update(
+            {"cub/version.cuh", "thrust/version.h",
+             "cuda/std/cstdint", "nv/target"}
+        )
+        diff = required.symmetric_difference(_environment._PROBE_HEADERS)
+        assert not diff, diff
+        """
+    )
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(coop.__file__).parents[3],
+        check=True,
+    )
+
+
+def test_missing_block_scan_header_prevents_readiness(monkeypatch, tmp_path):
+    missing = "cub/block/block_scan.cuh"
+    for header in _environment._PROBE_HEADERS:
+        if header != missing:
+            path = tmp_path / header
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(tmp_path))
+    monkeypatch.setattr(_environment, "_load_cuda_driver", _FakeDriver)
+    monkeypatch.setattr(_environment, "_DRIVER_COUNT_CACHE", {})
+
+    assert not coop.is_available()
+    assert missing in coop.availability_reason(0)
+    with pytest.raises(RuntimeError, match=re.escape(missing)):
+        coop.resolve_target_arch(0)
+    with pytest.raises(HeaderResolutionError, match=re.escape(missing)):
+        coop.cache_fingerprint()
 
 
 def test_invalid_cccl_root_reports_unavailable_and_fails_fingerprint(
