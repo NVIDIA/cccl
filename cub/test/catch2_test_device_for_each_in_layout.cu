@@ -4,21 +4,26 @@
 #include <cub/device/device_for.cuh>
 
 #include <thrust/count.h>
-#include <thrust/device_vector.h> // IWYU pragma: keep
-#include <thrust/memory.h>
 
 #include <cuda/__cccl_config>
+#include <cuda/buffer>
 #include <cuda/std/array>
 #include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <cstddef>
 #include <cstdint>
 
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 #include <c2h/utility.h>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <catch2_test_launch_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
@@ -31,7 +36,7 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceFor::ForEachInLayout, device_for_each_in_layou
 
 template <bool IsLayoutRight, int Position, typename T, typename ExtentType, typename... IndicesType>
 static void fill_linear_impl(
-  c2h::host_vector<T>& vector, [[maybe_unused]] const ExtentType& ext, size_t& pos, IndicesType... indices)
+  cuda::host_buffer<T>& vector, [[maybe_unused]] const ExtentType& ext, size_t& pos, IndicesType... indices)
 {
   if constexpr (sizeof...(IndicesType) == ExtentType::rank())
   {
@@ -55,7 +60,7 @@ static void fill_linear_impl(
 }
 
 template <bool IsLayoutRight, typename T, typename IndexType, size_t... Extents>
-static void fill_linear([[maybe_unused]] c2h::host_vector<T>& vector,
+static void fill_linear([[maybe_unused]] cuda::host_buffer<T>& vector,
                         [[maybe_unused]] const cuda::std::extents<IndexType, Extents...>& ext)
 {
   if constexpr (sizeof...(Extents) == 0)
@@ -146,25 +151,27 @@ auto build_static_extents(IndexType, cuda::std::index_sequence<Dimensions...>)
 CUB_TEST(
   "DeviceFor::ForEachInLayout static", "[ForEachInLayout][static][device]", CUB_SMALL, index_types, dimensions, layouts)
 {
-  using index_type    = c2h::get<0, TestType>;
-  using dims          = c2h::get<1, TestType>;
-  using layout_t      = c2h::get<2, TestType>;
-  auto ext            = build_static_extents(index_type{}, dims{});
-  using ext_t         = decltype(ext);
-  using mapping_t     = typename layout_t::template mapping<ext_t>;
-  constexpr auto rank = ext.rank();
-  using data_t        = cuda::std::array<index_type, rank>;
-  using store_op_t    = LinearStore<index_type, rank>;
-  c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{1});
-  c2h::host_vector<data_t> h_output_expected(cub::detail::size(ext), data_t{2});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  const auto stream = c2h::make_current_device_stream();
+
+  using index_type       = c2h::get<0, TestType>;
+  using dims             = c2h::get<1, TestType>;
+  using layout_t         = c2h::get<2, TestType>;
+  auto ext               = build_static_extents(index_type{}, dims{});
+  using ext_t            = decltype(ext);
+  using mapping_t        = typename layout_t::template mapping<ext_t>;
+  constexpr auto rank    = ext.rank();
+  using data_t           = cuda::std::array<index_type, rank>;
+  using store_op_t       = LinearStore<index_type, rank>;
+  auto d_output          = c2h::make_device_buffer<data_t>(stream, cub::detail::size(ext), data_t{1});
+  auto h_output_expected = c2h::make_host_buffer<data_t>(stream, cub::detail::size(ext), data_t{2});
   CAPTURE(c2h::type_name<index_type>(), c2h::type_name<dims>(), c2h::type_name<layout_t>());
 
-  device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output_raw});
-  const c2h::host_vector<data_t> h_output_gpu = d_output;
-  constexpr bool is_layout_right              = cuda::std::is_same_v<layout_t, cuda::std::layout_right>;
+  device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output.subspan(0)}, stream);
+  auto h_output_gpu = c2h::make_host_buffer<data_t>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_output_gpu);
+  constexpr bool is_layout_right = cuda::std::is_same_v<layout_t, cuda::std::layout_right>;
   fill_linear<is_layout_right>(h_output_expected, ext);
-  REQUIRE(h_output_expected == h_output_gpu);
+  REQUIRE_THAT_QUIET(h_output_gpu.subspan(0), Catch::Matchers::RangeEquals(h_output_expected.subspan(0)));
 }
 
 CUB_TEST("DeviceFor::ForEachInLayout 3D dynamic",
@@ -173,6 +180,8 @@ CUB_TEST("DeviceFor::ForEachInLayout 3D dynamic",
          index_types_dynamic,
          layouts)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   [[maybe_unused]] constexpr int rank = 3;
   using index_type                    = c2h::get<0, TestType>;
   using layout_t                      = c2h::get<1, TestType>;
@@ -184,18 +193,18 @@ CUB_TEST("DeviceFor::ForEachInLayout 3D dynamic",
   auto Y                              = GENERATE_COPY(take(3, random(2, 10)));
   auto Z                              = GENERATE_COPY(take(3, random(2, 10)));
   const ext_t ext{X, Y, Z};
-  c2h::device_vector<data_t> d_output(cub::detail::size(ext), data_t{1});
-  c2h::host_vector<data_t> h_output_expected(cub::detail::size(ext), data_t{2});
-  auto d_output_raw = cuda::std::span<data_t>{thrust::raw_pointer_cast(d_output.data()), cub::detail::size(ext)};
+  auto d_output          = c2h::make_device_buffer<data_t>(stream, cub::detail::size(ext), data_t{1});
+  auto h_output_expected = c2h::make_host_buffer<data_t>(stream, cub::detail::size(ext), data_t{2});
   CAPTURE(c2h::type_name<index_type>(), X, Y, Z);
 
-  device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output_raw});
-  const c2h::host_vector<data_t> h_output_gpu = d_output;
-  constexpr bool is_layout_right              = cuda::std::is_same_v<layout_t, cuda::std::layout_right>;
+  device_for_each_in_layout(mapping_t{ext}, store_op_t{d_output.subspan(0)}, stream);
+  auto h_output_gpu = c2h::make_host_buffer<data_t>(stream, d_output.size(), cuda::no_init);
+  c2h::copy_to_host(stream, d_output, h_output_gpu);
+  constexpr bool is_layout_right = cuda::std::is_same_v<layout_t, cuda::std::layout_right>;
   fill_linear<is_layout_right>(h_output_expected, ext);
 
 #if !_CCCL_COMPILER(MSVC)
-  REQUIRE(h_output_expected == h_output_gpu);
+  REQUIRE_THAT_QUIET(h_output_gpu.subspan(0), Catch::Matchers::RangeEquals(h_output_expected.subspan(0)));
 #endif // !_CCCL_COMPILER(MSVC)
 }
 
@@ -215,6 +224,8 @@ struct incrementer_t
 
 CUB_TEST("DeviceFor::ForEachInLayout no duplicates", "[ForEachInLayout][no_duplicates][device]", CUB_SMALL, layouts)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   constexpr int min_items = 1;
   constexpr int max_items = 5000000;
   using layout_t          = c2h::get<0, TestType>;
@@ -226,11 +237,10 @@ CUB_TEST("DeviceFor::ForEachInLayout no duplicates", "[ForEachInLayout][no_dupli
       min_items,
       max_items,
     }));
-  c2h::device_vector<int> counts(num_items, 0);
-  int* d_counts = thrust::raw_pointer_cast(counts.data());
-  device_for_each_in_layout(mapping_t{ext_t{num_items}}, incrementer_t{d_counts});
+  auto counts = c2h::make_device_buffer<int>(stream, num_items, 0);
+  device_for_each_in_layout(mapping_t{ext_t{num_items}}, incrementer_t{counts.data()}, stream);
 
-  auto num_of_once_marked_items = thrust::count(c2h::device_policy, counts.begin(), counts.end(), 1);
+  auto num_of_once_marked_items = thrust::count(c2h::device_policy.on(stream.get()), counts.begin(), counts.end(), 1);
   REQUIRE(num_of_once_marked_items == num_items);
 }
 
@@ -248,16 +258,18 @@ struct call_counter_t
 CUB_TEST(
   "DeviceFor::ForEachInLayout handles extents with a zero dimension", "[ForEachInLayout][device]", CUB_SMALL, layouts)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using layout_t  = c2h::get<0, TestType>;
   using ext_t     = cuda::std::dextents<int, 3>;
   using mapping_t = typename layout_t::template mapping<ext_t>;
 
-  c2h::device_vector<int> count(1, 0);
-  const call_counter_t op{thrust::raw_pointer_cast(count.data())};
+  auto count = c2h::make_device_buffer<int>(stream, 1, 0);
+  const call_counter_t op{count.data()};
 
-  device_for_each_in_layout(mapping_t{ext_t{0, 3, 4}}, op);
-  device_for_each_in_layout(mapping_t{ext_t{3, 0, 4}}, op);
-  device_for_each_in_layout(mapping_t{ext_t{3, 4, 0}}, op);
+  device_for_each_in_layout(mapping_t{ext_t{0, 3, 4}}, op, stream);
+  device_for_each_in_layout(mapping_t{ext_t{3, 0, 4}}, op, stream);
+  device_for_each_in_layout(mapping_t{ext_t{3, 4, 0}}, op, stream);
 
-  REQUIRE(count[0] == 0);
+  REQUIRE(c2h::read_single(stream, count) == 0);
 }
