@@ -129,8 +129,11 @@ An exact hit writes verified bytes to the local disk cache for the final
 link. CuTe still compiles and links the enclosing kernel. In ``required``
 mode CuTe reports missing or incompatible CUB code as a
 ``DSLRuntimeError`` whose ``__cause__`` is ``aot.PackMissError``. In ``auto``
-mode a miss uses the ordinary cache and JIT compiler. Use ``off`` to
-suspend pack selection inside an enclosing ``aot.use`` context.
+mode a miss uses the ordinary cache and JIT compiler. Auto mode also tries
+that path if the cache filesystem is full, over quota or read-only. An
+existing artifact can then supply the code without a new copy. Required
+mode reports the storage error. Use ``off`` to suspend pack selection inside
+an enclosing ``aot.use`` context.
 Opening a corrupt pack with ``aot.use`` or ``aot.inspect`` raises
 ``aot.PackIntegrityError`` directly. When CuTe first opens an
 environment-selected pack during tracing, it reports that error as the

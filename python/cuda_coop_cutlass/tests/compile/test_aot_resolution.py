@@ -4,6 +4,8 @@
 
 """Capture an existing JIT result and distinguish strict and fallback misses."""
 
+import errno
+import os
 import sys
 from pathlib import Path
 
@@ -77,6 +79,65 @@ def test_capture_cached_provider_and_handle_changed_specialization(
             compile_provider(2)
         (dump,) = dump_dir.glob("*.cu")
         assert "return 2;" in dump.read_text()
+
+
+@pytest.mark.parametrize("stage", ["lock", "replace"])
+def test_auto_reuses_cached_provider_when_pack_copy_fails(
+    monkeypatch, tmp_path, stage
+):
+    monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path / "cache"))
+    monkeypatch.setattr(_cache, "_SOURCE_CACHE", {})
+
+    def compile_provider():
+        return _bundle.compile_bundle_source(
+            'extern "C" __device__ int value() { return 3; }',
+            arch="compute_90",
+            required_headers=(),
+        )
+
+    with aot.capture(tmp_path / "jit"):
+        cached = compile_provider()
+    (entry,) = aot.inspect(tmp_path / "jit").entries
+    # Use different bytes so a capture must identify which path supplied them.
+    pack = tmp_path / "pack"
+    with aot.capture(pack):
+        _aot_pack.record(
+            entry.key, entry.arch, b"packed", {}, entry.producer_version
+        )
+    monkeypatch.setattr(
+        _aot_pack, "_consumer_linker_version", lambda: entry.producer_version
+    )
+    monkeypatch.setattr(
+        _nvrtc, "compile_ltoir", lambda *args: pytest.fail("JIT cache missed")
+    )
+
+    operation = "open" if stage == "lock" else "replace"
+    original = getattr(os, operation)
+    code = errno.ENOSPC
+
+    def fail_pack_copy(*args, **kwargs):
+        path = args[0] if stage == "lock" else args[1]
+        if Path(path).name.startswith("aot-"):
+            raise OSError(code, "simulated pack cache failure")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(os, operation, fail_pack_copy)
+    with aot.use(pack, mode="required"), pytest.raises(DSLRuntimeError) as exc:
+        compile_provider()
+    assert exc.value.__cause__.errno == code
+    with aot.use(pack, mode="auto"):
+        with aot.capture(tmp_path / "recaptured"):
+            assert compile_provider() == cached
+        assert aot.inspect(tmp_path / "recaptured").entries == (entry,)
+        code = errno.EROFS
+        assert compile_provider() == cached
+        if hasattr(errno, "EDQUOT"):
+            code = errno.EDQUOT
+            assert compile_provider() == cached
+        code = errno.EACCES
+        with pytest.raises(DSLRuntimeError) as exc:
+            compile_provider()
+        assert exc.value.__cause__.errno == code
 
 
 @cute.kernel

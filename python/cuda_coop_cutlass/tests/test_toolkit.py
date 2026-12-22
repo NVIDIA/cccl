@@ -334,7 +334,12 @@ def test_windows_pack_lookup_preserves_jit_linker(
             ):
                 _toolkit.preload_toolkit_compiler_libraries(jit_paths.cuda)
             with aot.use(pack, mode="required"):
-                assert _aot_pack.lookup("a" * 64, "compute_90", ()) == hit
+                assert _aot_pack.lookup("a" * 64, "compute_90", ()) == (
+                    b"ir",
+                    {},
+                    (13, 5),
+                    "required",
+                )
             return
         libraries = _toolkit.preload_toolkit_compiler_libraries(jit_paths.cuda)
     assert libraries.nvjitlink_path == str(paths["nvjitlink"])
@@ -400,7 +405,12 @@ def test_windows_pack_rejects_cached_linker_from_another_toolkit(
                 _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
 
     with aot.use(pack, mode="required"):
-        assert _aot_pack.lookup(key, "compute_90", ()) == (b"ir", {}, (13, 5))
+        assert _aot_pack.lookup(key, "compute_90", ()) == (
+            b"ir",
+            {},
+            (13, 5),
+            "required",
+        )
     version.assert_called_once_with()
     assert attempts.count(paths["nvjitlink"]) == 1
 

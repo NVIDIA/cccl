@@ -54,7 +54,10 @@ def test_relocated_pack_snapshots_bytes_and_layouts(pack, tmp_path):
     with aot.use(relocated, mode="required") as selected:
         assert selected == info
         shutil.rmtree(relocated)
-        blob, layouts, version = _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS))
+        blob, layouts, version, mode = _aot_pack.lookup(
+            _KEY, _ARCH, tuple(_LAYOUTS)
+        )
+        assert mode == "required"
         assert (blob, layouts, version) == (_BLOB, _LAYOUTS, _VERSION)
         layouts.clear()
         with aot.use(relocated, mode="off"):
@@ -104,7 +107,12 @@ def test_windows_pack_uses_the_system_device_linker(
     assert (hit is not None) == compatible
     if compatible:
         with aot.use(pack, mode="required"):
-            assert _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS)) == hit
+            assert _aot_pack.lookup(_KEY, _ARCH, tuple(_LAYOUTS)) == (
+                _BLOB,
+                _LAYOUTS,
+                (13, producer_minor),
+                "required",
+            )
     assert loaded == ["nvJitLink"]
 
 
