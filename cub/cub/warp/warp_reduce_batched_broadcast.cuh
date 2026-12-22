@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
 #  pragma GCC system_header
@@ -19,8 +19,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/ptx_intrinsics.cuh>
 #include <cub/detail/type_traits.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/detail/warp_mask.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_utils.cuh>
 
 #include <cuda/__cmath/pow2.h>
