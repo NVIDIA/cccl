@@ -18,9 +18,7 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
 
 #include <cstddef>
@@ -28,8 +26,11 @@
 
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -52,41 +53,36 @@ CUB_TEST("DispatchScan::Dispatch: custom policy hub", "[scan][device]", CUB_SMAL
   using accum_t            = cuda::std::__accumulator_t<scan_op_t, value_t, value_t>;
   const offset_t num_items = 12345;
 
-  c2h::device_vector<value_t> in_items(num_items);
-  c2h::device_vector<value_t> out_items(num_items, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in_items);
+  const auto stream = c2h::make_current_device_stream();
 
-  c2h::host_vector<value_t> expected(num_items);
-  const c2h::host_vector<value_t> host_items(in_items);
+  auto in_items  = c2h::make_device_buffer<value_t>(stream, num_items, value_t{});
+  auto out_items = c2h::make_device_buffer<value_t>(stream, num_items, cuda::no_init);
+  c2h::gen(stream, C2H_SEED(1), in_items.subspan(0));
+
+  auto expected   = c2h::make_host_buffer<value_t>(stream, num_items, value_t{});
+  auto host_items = c2h::make_host_buffer<value_t>(stream, in_items);
+  stream.sync();
   compute_inclusive_scan_reference(host_items.cbegin(), host_items.cend(), expected.begin(), scan_op_t{}, value_t{});
 
   using policy_hub_t = my_policy_hub<value_t, value_t, accum_t, offset_t, scan_op_t>;
   using dispatch_t =
     DispatchScan<value_t*, value_t*, scan_op_t, NullType, offset_t, accum_t, ForceInclusive::No, policy_hub_t>;
   size_t temp_size = 0;
+  REQUIRE(cudaSuccess
+          == dispatch_t::Dispatch(
+            nullptr, temp_size, in_items.data(), out_items.data(), scan_op_t{}, NullType{}, num_items, stream.get()));
+  auto temp_storage = c2h::make_device_buffer<uint8_t>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      nullptr,
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(in_items.data()),
-      thrust::raw_pointer_cast(out_items.data()),
+      in_items.data(),
+      out_items.data(),
       scan_op_t{},
       NullType{},
       num_items,
-      /* stream */ nullptr));
-  c2h::device_vector<uint8_t> temp_storage(temp_size, thrust::no_init);
-  REQUIRE(
-    cudaSuccess
-    == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
-      temp_size,
-      thrust::raw_pointer_cast(in_items.data()),
-      thrust::raw_pointer_cast(out_items.data()),
-      scan_op_t{},
-      NullType{},
-      num_items,
-      /* stream */ nullptr));
+      stream.get()));
 
-  REQUIRE(out_items == expected);
+  REQUIRE_THAT_QUIET(out_items, c2h::Equals(stream, expected));
 }
