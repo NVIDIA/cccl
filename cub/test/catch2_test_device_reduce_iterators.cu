@@ -5,19 +5,23 @@
 
 #include <cub/device/device_reduce.cuh>
 
+#include <thrust/device_ptr.h>
 #include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/iterator_traversal_tags.h>
+#include <thrust/iterator/reverse_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
-#include <thrust/memory.h>
 
+#include <cuda/algorithm>
 #include <cuda/argument>
+#include <cuda/buffer>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.require.h>
 #include <cuda/iterator>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/stream>
 
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +29,9 @@
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
 #include <c2h/device_and_stream.h>
 
@@ -70,35 +76,38 @@ struct float_convertible
 
 CUB_TEST("Device reduce reads proxy references before applying the transform", "[reduce][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   const int num_items = GENERATE(17, 1025, 8193);
-  c2h::device_vector<float_convertible> input(num_items, float_convertible{3.0f});
-  c2h::device_vector<float> output(1);
-  auto d_out      = thrust::raw_pointer_cast(output.data());
-  const float sum = 3.0f * static_cast<float>(num_items);
+  const auto input    = c2h::make_device_buffer<float_convertible>(stream, num_items, float_convertible{3.0f});
+  auto output         = c2h::make_device_buffer<float>(stream, 1, cuda::no_init);
+  // Preserve device-reference proxies while borrowing the buffer allocation.
+  const auto first = thrust::make_reverse_iterator(thrust::device_pointer_cast(input.data()) + input.size());
+  const float sum  = 3.0f * static_cast<float>(num_items);
 
   SECTION("identity")
   {
-    device_reduce(input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, 1.0f);
-    REQUIRE(output[0] == 1.0f + sum);
+    device_reduce(first, output.data(), num_items, cuda::std::plus<float>{}, 1.0f, stream);
+    REQUIRE(c2h::read_single(stream, output) == 1.0f + sum);
   }
 
   SECTION("gpu-to-gpu ignores unrelated overloads found by ADL")
   {
     auto env = cuda::std::execution::env{
-      c2h::default_stream_ref(), cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)};
-    device_reduce(input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, 1.0f, env);
-    REQUIRE(output[0] == 1.0f + sum);
+      cuda::stream_ref{stream}, cuda::execution::require(cuda::execution::determinism::gpu_to_gpu)};
+    device_reduce(first, output.data(), num_items, cuda::std::plus<float>{}, 1.0f, env);
+    REQUIRE(c2h::read_single(stream, output) == 1.0f + sum);
 
-    c2h::device_vector<std::int64_t> count(1, num_items);
-    device_reduce(input.rbegin(), d_out, cuda::args::deferred{count.begin()}, cuda::std::plus<float>{}, 2.0f, env);
-    REQUIRE(output[0] == 2.0f + sum);
+    auto count = c2h::make_device_buffer<std::int64_t>(stream, 1, num_items);
+    device_reduce(first, output.data(), cuda::args::deferred{count.begin()}, cuda::std::plus<float>{}, 2.0f, env);
+    REQUIRE(c2h::read_single(stream, output) == 2.0f + sum);
   }
 
   SECTION("negate")
   {
     device_transform_reduce(
-      input.rbegin(), d_out, num_items, cuda::std::plus<float>{}, cuda::std::negate<float>{}, 1.0f);
-    REQUIRE(output[0] == 1.0f - sum);
+      first, output.data(), num_items, cuda::std::plus<float>{}, cuda::std::negate<float>{}, 1.0f, stream);
+    REQUIRE(c2h::read_single(stream, output) == 1.0f - sum);
   }
 }
 
@@ -151,14 +160,16 @@ struct read_value
 
 CUB_TEST("Device transform reduce avoids slicing proxy references in a partial tile", "[reduce][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   // Construct the derived object on the device and borrow it through a base reference.
   using iterator = thrust::transform_iterator<make_value_proxy, cuda::counting_iterator<int>, value_proxy, base_value>;
   const iterator first{cuda::counting_iterator<int>{0}, make_value_proxy{}};
   const int num_items = GENERATE(17, 257, 1025, 8193);
-  c2h::device_vector<int> output(1);
+  auto output         = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
 
-  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_value{}, 0);
-  REQUIRE(output[0] == 7 * num_items);
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_value{}, 0, stream);
+  REQUIRE(c2h::read_single(stream, output) == 7 * num_items);
 }
 
 struct index_category_iterator
@@ -177,11 +188,13 @@ struct index_category_iterator
 
 CUB_TEST("Device reduce preserves the subscript expression for scalar input", "[reduce][device]", CUB_SMALL)
 {
-  const int n = GENERATE(17, 1025, 8193);
-  c2h::device_vector<int> input(n, 3);
-  c2h::device_vector<int> output(1);
-  device_sum(index_category_iterator{thrust::raw_pointer_cast(input.data())}, output.begin(), n);
-  REQUIRE(output[0] == 3 * n);
+  const auto stream = c2h::make_current_device_stream();
+
+  const int n      = GENERATE(17, 1025, 8193);
+  const auto input = c2h::make_device_buffer<int>(stream, n, 3);
+  auto output      = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
+  device_sum(index_category_iterator{input.data()}, output.begin(), n, stream);
+  REQUIRE(c2h::read_single(stream, output) == 3 * n);
 }
 
 struct read_lvalue
@@ -199,22 +212,25 @@ struct read_lvalue
 
 CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CUB_SMALL)
 {
-  const int num_items = GENERATE(17, 257, 1025, 8193);
-  c2h::device_vector<int> input(2 * num_items, 3);
-  input[1] = 100; // The stride must skip this element.
-  c2h::device_vector<int> output(1);
-  const volatile int* ptr = thrust::raw_pointer_cast(input.data());
+  const auto stream = c2h::make_current_device_stream();
+
+  const int num_items      = GENERATE(17, 257, 1025, 8193);
+  auto input               = c2h::make_device_buffer<int>(stream, 2 * num_items, 3);
+  const auto skipped_value = c2h::make_host_buffer<int>(stream, {100});
+  cuda::copy_bytes(stream, skipped_value, input.subspan(1, 1)); // The stride must skip this element.
+  auto output             = c2h::make_device_buffer<int>(stream, 1, cuda::no_init);
+  const volatile int* ptr = input.data();
 
   const auto first = cuda::make_strided_iterator(ptr, 2);
-  device_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, 1);
-  REQUIRE(output[0] == 1 + (3 * num_items));
+  device_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, 1, stream);
+  REQUIRE(c2h::read_single(stream, output) == 1 + (3 * num_items));
 
-  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, cuda::std::negate<int>{}, 1);
-  REQUIRE(output[0] == 1 - (3 * num_items));
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, cuda::std::negate<int>{}, 1, stream);
+  REQUIRE(c2h::read_single(stream, output) == 1 - (3 * num_items));
 
   // A value loaded from a volatile reference must still reach the transform as an lvalue in the tail.
-  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_lvalue{}, 0);
-  REQUIRE(output[0] == 3 * num_items);
+  device_transform_reduce(first, output.data(), num_items, cuda::std::plus<int>{}, read_lvalue{}, 0, stream);
+  REQUIRE(c2h::read_single(stream, output) == 3 * num_items);
 }
 
 /**
@@ -224,11 +240,11 @@ CUB_TEST("Device reduce reads volatile input references", "[reduce][device]", CU
 template <typename T, typename OffsetT>
 void test_big_indices_helper(OffsetT num_items)
 {
+  const auto stream = c2h::make_current_device_stream();
   const cuda::constant_iterator<T> const_iter(T{1});
-  c2h::device_vector<std::size_t> out(1);
-  std::size_t* d_out = thrust::raw_pointer_cast(out.data());
-  device_sum(const_iter, d_out, num_items);
-  const std::size_t result = out[0];
+  auto out = c2h::make_device_buffer<std::size_t>(stream, 1, cuda::no_init);
+  device_sum(const_iter, out.data(), num_items, stream);
+  const std::size_t result = c2h::read_single(stream, out);
 
   REQUIRE(result == num_items);
 }
@@ -243,6 +259,8 @@ CUB_TEST("Device sum works for big indices", "[reduce][device]", CUB_SMALL)
 
 CUB_TEST("Device reduce works with fancy input iterators", "[reduce][device]", CUB_SMALL, iterator_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using params   = params_t<TestType>;
   using item_t   = typename params::item_t;
   using output_t = typename params::output_t;
@@ -276,16 +294,17 @@ CUB_TEST("Device reduce works with fancy input iterators", "[reduce][device]", C
   const output_t expected_result = compute_single_problem_reference(in_it, in_it + num_items, reduction_op, accum_t{});
 
   // Run test
-  c2h::device_vector<output_t> out_result(num_segments);
-  auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-  device_reduce(in_it, d_out_it, num_items, reduction_op, init_value_t{});
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_segments, cuda::no_init);
+  device_reduce(in_it, out_result.data(), num_items, reduction_op, init_value_t{}, stream);
 
   // Verify result
-  REQUIRE(expected_result == out_result[0]);
+  REQUIRE(expected_result == c2h::read_single(stream, out_result));
 }
 
 CUB_TEST("Device reduce compiles with discard output iterator", "[reduce][device]", CUB_SMALL, iterator_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using params   = params_t<TestType>;
   using item_t   = typename params::item_t;
   using output_t = typename params::output_t;
@@ -311,5 +330,5 @@ CUB_TEST("Device reduce compiles with discard output iterator", "[reduce][device
   auto reduction_op = op_t{};
 
   // Run test
-  device_reduce(in_it, cuda::discard_iterator(), num_items, reduction_op, init_value_t{});
+  device_reduce(in_it, cuda::discard_iterator(), num_items, reduction_op, init_value_t{}, stream);
 }

@@ -5,11 +5,11 @@
 
 #include <cub/device/device_reduce.cuh>
 
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/cstdint>
+#include <cuda/std/iterator>
 #include <cuda/std/utility>
 
 #include <cstdint>
@@ -17,7 +17,10 @@
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Reduce, device_reduce);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceReduce::Sum, device_sum);
@@ -65,6 +68,8 @@ struct custom_sum_op
 
 CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", CUB_SMALL, offset_types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using index_t  = uint64_t;
   using offset_t = typename c2h::get<0, TestType>;
 
@@ -101,14 +106,13 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
     const index_t expected_result = init_val + get_segmented_guassian_sum(num_items, segment_size);
 
     // Run test
-    c2h::device_vector<index_t> out_result(1);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    const auto d_in_it  = cuda::transform_iterator(index_it, mod_op<index_t>{segment_size});
+    auto out_result    = c2h::make_device_buffer<index_t>(stream, 1, cuda::no_init);
+    const auto d_in_it = cuda::transform_iterator(index_it, mod_op<index_t>{segment_size});
 
-    device_reduce(d_in_it, d_out_it, num_items, reduction_op, init_val);
+    device_reduce(d_in_it, out_result.data(), num_items, reduction_op, init_val, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result[0]);
+    REQUIRE(expected_result == c2h::read_single(stream, out_result));
   }
 
   SECTION("sum")
@@ -120,44 +124,41 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
     const index_t expected_result = get_segmented_guassian_sum(num_items, segment_size);
 
     // Run test
-    c2h::device_vector<index_t> out_result(1);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    const auto d_in_it  = cuda::transform_iterator(index_it, mod_op<index_t>{segment_size});
+    auto out_result    = c2h::make_device_buffer<index_t>(stream, 1, cuda::no_init);
+    const auto d_in_it = cuda::transform_iterator(index_it, mod_op<index_t>{segment_size});
 
-    device_sum(d_in_it, d_out_it, num_items);
+    device_sum(d_in_it, out_result.data(), num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result[0]);
+    REQUIRE(expected_result == c2h::read_single(stream, out_result));
   }
 
   SECTION("min")
   {
     // Run test
     const index_t iterator_offset = 1000;
-    c2h::device_vector<index_t> out_result(1);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    const auto d_in_it  = cuda::std::make_reverse_iterator(index_it + num_items + iterator_offset);
+    auto out_result               = c2h::make_device_buffer<index_t>(stream, 1, cuda::no_init);
+    const auto d_in_it            = cuda::std::make_reverse_iterator(index_it + num_items + iterator_offset);
 
-    device_min(d_in_it, d_out_it, num_items);
+    device_min(d_in_it, out_result.data(), num_items, stream);
 
     // Verify result
     const index_t expected_result = iterator_offset;
-    REQUIRE(expected_result == out_result[0]);
+    REQUIRE(expected_result == c2h::read_single(stream, out_result));
   }
 
   SECTION("max")
   {
     // Run test
     const index_t iterator_offset = 1000;
-    c2h::device_vector<index_t> out_result(1);
-    const auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    const auto d_in_it  = index_it + iterator_offset;
+    auto out_result               = c2h::make_device_buffer<index_t>(stream, 1, cuda::no_init);
+    const auto d_in_it            = index_it + iterator_offset;
 
-    device_max(d_in_it, d_out_it, num_items);
+    device_max(d_in_it, out_result.data(), num_items, stream);
 
     // Verify result
     const index_t expected_result = num_items + iterator_offset - index_t{1};
-    REQUIRE(expected_result == out_result[0]);
+    REQUIRE(expected_result == c2h::read_single(stream, out_result));
   }
 
   SECTION("argmin")
@@ -166,21 +167,20 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
 
     // Run test
     const index_t iterator_offset = 1000;
-    c2h::device_vector<result_t> out_result(1);
-    auto d_result_ptr   = thrust::raw_pointer_cast(out_result.data());
-    auto d_index_out    = &d_result_ptr->first;
-    auto d_extremum_out = &d_result_ptr->second;
+    auto out_result               = c2h::make_device_buffer<result_t>(stream, 1, cuda::no_init);
+    auto d_index_out              = &out_result.data()->first;
+    auto d_extremum_out           = &out_result.data()->second;
 
     const auto d_in_it = cuda::std::make_reverse_iterator(index_it + num_items + iterator_offset);
 
-    device_arg_min(d_in_it, d_extremum_out, d_index_out, num_items);
+    device_arg_min(d_in_it, d_extremum_out, d_index_out, num_items, stream);
 
     // Verify result
     const index_t expected_value = iterator_offset;
     const auto expected_index    = static_cast<cuda::std::int64_t>(num_items - 1);
 
     // Verify result
-    const result_t gpu_result = out_result[0];
+    const result_t gpu_result = c2h::read_single(stream, out_result);
     REQUIRE(expected_value == gpu_result.second);
     REQUIRE(expected_index == gpu_result.first);
   }
@@ -191,21 +191,20 @@ CUB_TEST("Device reduce works with all device interfaces", "[reduce][device]", C
 
     // Run test
     const index_t iterator_offset = 1000;
-    c2h::device_vector<result_t> out_result(1);
-    auto d_result_ptr   = thrust::raw_pointer_cast(out_result.data());
-    auto d_index_out    = &d_result_ptr->first;
-    auto d_extremum_out = &d_result_ptr->second;
+    auto out_result               = c2h::make_device_buffer<result_t>(stream, 1, cuda::no_init);
+    auto d_index_out              = &out_result.data()->first;
+    auto d_extremum_out           = &out_result.data()->second;
 
     const auto d_in_it = index_it + iterator_offset;
 
-    device_arg_max(d_in_it, d_extremum_out, d_index_out, num_items);
+    device_arg_max(d_in_it, d_extremum_out, d_index_out, num_items, stream);
 
     // Verify result
     const index_t expected_value = iterator_offset + num_items - index_t{1};
     const auto expected_index    = static_cast<cuda::std::int64_t>(num_items - 1);
 
     // Verify result
-    const result_t gpu_result = out_result[0];
+    const result_t gpu_result = c2h::read_single(stream, out_result);
     REQUIRE(expected_value == gpu_result.second);
     REQUIRE(expected_index == gpu_result.first);
   }
