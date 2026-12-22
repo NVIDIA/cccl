@@ -438,6 +438,7 @@ private:
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
+//!        constexpr int warp_threads = 32;
 //!        constexpr int items_per_thread = 2;
 //!        constexpr int threads_per_block = 256;
 //!        constexpr int warps_per_block = threads_per_block / warp_threads;
@@ -556,6 +557,9 @@ public:
   //! - All threads in the calling logical warp must invoke this collective.
   //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - Keys out of `valid_items` boundary may get overwritten.
+  //! - `compare_op` may be called with a value-initialized `KeyT{}` as either or both arguments. The result of such a
+  //!   call is ignored, but the call must be well-defined. Use the overload that takes `oob_default` if `compare_op`
+  //!   cannot be called with `KeyT{}`.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
@@ -646,6 +650,9 @@ public:
   //! - All threads in the calling logical warp must invoke this collective.
   //! - All threads in the calling logical warp must agree on the same value for `valid_items`.
   //! - Keys and values out of `valid_items` boundary may get overwritten.
+  //! - `compare_op` may be called with a value-initialized `KeyT{}` as either or both arguments. The result of such a
+  //!   call is ignored, but the call must be well-defined. Use the overload that takes `oob_default` if `compare_op`
+  //!   cannot be called with `KeyT{}`.
   //!
   //! @tparam CompareOp Comparison functor type
   //!
