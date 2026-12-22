@@ -591,6 +591,11 @@ def load_nvidia_dynamic_lib(name):
             patch.setattr(subprocess, "run", timed_out)
         with pytest.raises(RuntimeError, match=diagnostic) as exc:
             _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+    # A rejected toolkit still permits standalone replay. Only the timeout
+    # leaves discovery unfinished and requires a retry.
+    assert isinstance(exc.value, _toolkit._WindowsProbeUnavailable) == (
+        failure == "timeout"
+    )
     assert str(paths["root"]) in str(exc.value)
     assert not attempts and not pathfinder_calls
     assert _toolkit._PROCESS_TOOLKIT_SELECTION is None

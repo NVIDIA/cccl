@@ -54,9 +54,13 @@ def prime_cute_version_for_gpu_tests(request):
 
 
 @pytest.fixture
-def isolated_windows_pack_linker():
+def isolated_windows_pack_linker(monkeypatch):
     """Keep a simulated Windows linker local to one test."""
     from cuda.coop.cutlass._aot_pack import _windows_linker_version
+    from cuda.coop.cutlass._headers import _toolkit
+
+    monkeypatch.setattr(_toolkit, "_PRELOADED_WINDOWS_CANDIDATES", None)
+    monkeypatch.setattr(_toolkit, "_WINDOWS_PACK_LINKER_PATH", None)
 
     _windows_linker_version.cache_clear()
     yield
