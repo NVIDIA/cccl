@@ -640,7 +640,14 @@ def _configured_root(name: str) -> str:
     """Identify the selected directory even when the setting is relative."""
 
     value = os.environ.get(name)
-    return str(Path(value).expanduser().resolve()) if value else ""
+    if not value:
+        return ""
+    try:
+        return str(Path(value).expanduser().resolve())
+    except (OSError, RuntimeError):
+        # Pathfinder can skip a toolkit fallback. Leave validation to header
+        # discovery and keep this key distinct from any resolved path.
+        return f"unresolved:{value}"
 
 
 def _environment_memo_key(
