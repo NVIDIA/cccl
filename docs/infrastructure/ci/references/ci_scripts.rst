@@ -46,9 +46,9 @@ Testing Python in a minimal container
 ``cuda.compute`` is meant to work with nothing installed beyond its declared pip
 dependencies.
 
-The Python test lanes therefore fetch the wheel in the devcontainer (which needs ``gh``)
-and then run the test payload in a sibling container holding nothing but Python, launched
-through the host's docker daemon -- by ci/util/python/run_in_minimal_container.sh on
+The Python test lanes therefore fetch the wheel (which needs ``gh``) and then run the test
+payload in a sibling container holding nothing but Python, launched through the host's
+docker daemon -- by ci/util/python/run_in_minimal_container.sh on
 Linux and ci/windows/run_in_minimal_container.ps1 on Windows. This is the same
 docker-outside-of-docker arrangement the wheel builds already use. An undeclared
 dependency fails there instead of passing silently. The same applies to both the v1
@@ -82,6 +82,11 @@ dispatches (``ci/test_<lane>.sh``, or ``ci/windows/test_<lane>.ps1``), and a pay
 must survive in the minimal image (``ci/util/python/run_<lane>_tests.sh``, or
 ``ci/windows/run_<lane>.ps1``). Set ``CCCL_MINIMAL_CONTAINER=0`` to run the payload in the
 devcontainer instead, which is useful locally and for comparing the two environments.
+
+The entry point needs no compiler and no CUDA Toolkit. On Windows it therefore runs on the
+runner, which saves the pull of the devcontainer image (about 12 minutes).
+``needs_devcontainer: false`` in the ``jobs`` section of ``ci/matrix.yaml`` marks these job
+types.
 
 These lanes deliberately stay in the devcontainer, because they need what it provides:
 
