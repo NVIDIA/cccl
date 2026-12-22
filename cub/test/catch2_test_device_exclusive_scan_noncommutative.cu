@@ -3,18 +3,25 @@
 
 #include <cub/device/device_scan.cuh>
 
-#include <thrust/memory.h>
 #include <thrust/tabulate.h>
 
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <cstddef>
 
+#include <cuda_runtime_api.h>
+
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 /* Consider free monoid with two generators, ``q`` and ``p``, modulo defining relationship (``p * q == 1``).
  * Elements of this algebra are ``q^m * p^n``, identified by a pair of integral exponents. The identity
@@ -136,6 +143,8 @@ struct populate_sparse_write_input
 
 CUB_TEST("Device exclusive scan works with non-commutative bicyclic monoid operator", "[scan][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using pair_t = cuda::std::pair<unsigned, unsigned>;
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
 
@@ -143,42 +152,40 @@ CUB_TEST("Device exclusive scan works with non-commutative bicyclic monoid opera
 
   CAPTURE(num_items);
 
-  c2h::device_vector<pair_t> input(num_items);
-  thrust::tabulate(input.begin(), input.end(), impl::populate_bicyclic_input<unsigned>{});
-  c2h::device_vector<pair_t> output(num_items);
-
-  pair_t* d_input  = thrust::raw_pointer_cast(input.data());
-  pair_t* d_output = thrust::raw_pointer_cast(output.data());
+  auto input = c2h::make_device_buffer<pair_t>(stream, num_items, cuda::no_init);
+  thrust::tabulate(
+    c2h::device_policy.on(stream.get()), input.begin(), input.end(), impl::populate_bicyclic_input<unsigned>{});
+  auto output = c2h::make_device_buffer<pair_t>(stream, num_items, cuda::no_init);
 
   const pair_t init_value{0, 0}; // identity element of the bicyclic monoid
 
   size_t tmp_size{};
-  const cudaError_t status1 =
-    cub::DeviceScan::ExclusiveScan(nullptr, tmp_size, d_input, d_output, op_t{}, init_value, num_items);
+  const cudaError_t status1 = cub::DeviceScan::ExclusiveScan(
+    nullptr, tmp_size, input.data(), output.data(), op_t{}, init_value, num_items, stream.get());
   REQUIRE(cudaSuccess == status1);
   REQUIRE(tmp_size > 0);
 
   using cuda::std::byte;
 
-  c2h::device_vector<byte> tmp(tmp_size);
-  byte* d_tmp = thrust::raw_pointer_cast(tmp.data());
+  auto tmp = c2h::make_device_buffer<byte>(stream, tmp_size, cuda::no_init);
 
-  const cudaError_t status2 =
-    cub::DeviceScan::ExclusiveScan(d_tmp, tmp_size, d_input, d_output, op_t{}, init_value, num_items);
+  const cudaError_t status2 = cub::DeviceScan::ExclusiveScan(
+    tmp.data(), tmp_size, input.data(), output.data(), op_t{}, init_value, num_items, stream.get());
   REQUIRE(cudaSuccess == status2);
 
-  // transfer to host_vector is synchronizing
-  const c2h::host_vector<pair_t> h_output(output);
-  const c2h::host_vector<pair_t> h_input(input);
-  c2h::host_vector<pair_t> h_expected(num_items);
+  auto h_input = c2h::make_host_buffer<pair_t>(stream, num_items, cuda::no_init);
+  c2h::copy_to_host(stream, input, h_input);
+  auto h_expected = c2h::make_host_buffer<pair_t>(stream, num_items, cuda::no_init);
 
   compute_exclusive_scan_reference(h_input.cbegin(), h_input.cend(), h_expected.begin(), init_value, op_t{});
 
-  REQUIRE(h_expected == h_output);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, h_expected));
 }
 
 CUB_TEST("Device exclusive scan works with PropagateLastWrite operator", "[scan][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   // PropagateLastWrite<char> uses char values: contiguous, trivially copyable, arithmetic —
   // all conditions that enable the lookahead kernel on sm_100+.
   // The bug (CCCL 3.4 regression) was that the lookahead kernel applied scan_op with operands
@@ -201,41 +208,40 @@ CUB_TEST("Device exclusive scan works with PropagateLastWrite operator", "[scan]
 
   CAPTURE(num_items);
 
-  c2h::device_vector<symbol_t> input(num_items);
-  thrust::tabulate(
-    input.begin(), input.end(), impl::populate_sparse_write_input<symbol_t>{read_symbol, write_symbol, write_period});
-  c2h::device_vector<symbol_t> output(num_items);
-
-  symbol_t* d_input  = thrust::raw_pointer_cast(input.data());
-  symbol_t* d_output = thrust::raw_pointer_cast(output.data());
+  auto input = c2h::make_device_buffer<symbol_t>(stream, num_items, cuda::no_init);
+  thrust::tabulate(c2h::device_policy.on(stream.get()),
+                   input.begin(),
+                   input.end(),
+                   impl::populate_sparse_write_input<symbol_t>{read_symbol, write_symbol, write_period});
+  auto output = c2h::make_device_buffer<symbol_t>(stream, num_items, cuda::no_init);
 
   size_t tmp_size{};
-  const cudaError_t status1 =
-    cub::DeviceScan::ExclusiveScan(nullptr, tmp_size, d_input, d_output, op, empty_stack_symbol, num_items);
+  const cudaError_t status1 = cub::DeviceScan::ExclusiveScan(
+    nullptr, tmp_size, input.data(), output.data(), op, empty_stack_symbol, num_items, stream.get());
   REQUIRE(cudaSuccess == status1);
   REQUIRE(tmp_size > 0);
 
   using cuda::std::byte;
 
-  c2h::device_vector<byte> tmp(tmp_size);
-  byte* d_tmp = thrust::raw_pointer_cast(tmp.data());
+  auto tmp = c2h::make_device_buffer<byte>(stream, tmp_size, cuda::no_init);
 
-  const cudaError_t status2 =
-    cub::DeviceScan::ExclusiveScan(d_tmp, tmp_size, d_input, d_output, op, empty_stack_symbol, num_items);
+  const cudaError_t status2 = cub::DeviceScan::ExclusiveScan(
+    tmp.data(), tmp_size, input.data(), output.data(), op, empty_stack_symbol, num_items, stream.get());
   REQUIRE(cudaSuccess == status2);
 
-  // transfer to host_vector is synchronizing
-  const c2h::host_vector<symbol_t> h_output(output);
-  const c2h::host_vector<symbol_t> h_input(input);
-  c2h::host_vector<symbol_t> h_expected(num_items);
+  auto h_input = c2h::make_host_buffer<symbol_t>(stream, num_items, cuda::no_init);
+  c2h::copy_to_host(stream, input, h_input);
+  auto h_expected = c2h::make_host_buffer<symbol_t>(stream, num_items, cuda::no_init);
 
   compute_exclusive_scan_reference(h_input.cbegin(), h_input.cend(), h_expected.begin(), empty_stack_symbol, op);
 
-  REQUIRE(h_expected == h_output);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, h_expected));
 }
 
 CUB_TEST("Device exclusive scan PropagateLastWrite reproduces original bug-report input", "[scan][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   // Regression test using the exact input pattern from the original bug report.
   // This input has a cluster of write symbols near the end that must be correctly
   // propagated across a tile boundary by the inter-tile lookback mechanism.
@@ -248,7 +254,7 @@ CUB_TEST("Device exclusive scan PropagateLastWrite reproduces original bug-repor
   using op_t = impl::propagate_last_write_op<symbol_t>;
   const op_t op{read_symbol};
 
-  c2h::host_vector<symbol_t> h_input(num_elements, read_symbol);
+  auto h_input = c2h::make_host_buffer<symbol_t>(stream, num_elements, read_symbol);
 
   h_input[8020] = '_';
   h_input[8023] = '{';
@@ -268,29 +274,24 @@ CUB_TEST("Device exclusive scan PropagateLastWrite reproduces original bug-repor
   h_input[8157] = '[';
   h_input[8159] = '_';
 
-  c2h::host_vector<symbol_t> h_expected(num_elements);
+  auto h_expected = c2h::make_host_buffer<symbol_t>(stream, num_elements, cuda::no_init);
   compute_exclusive_scan_reference(h_input.cbegin(), h_input.cend(), h_expected.begin(), empty_stack_symbol, op);
 
-  c2h::device_vector<symbol_t> input(h_input);
-  c2h::device_vector<symbol_t> output(num_elements);
-
-  symbol_t* d_input  = thrust::raw_pointer_cast(input.data());
-  symbol_t* d_output = thrust::raw_pointer_cast(output.data());
+  const auto input = c2h::make_device_buffer<symbol_t>(stream, h_input);
+  auto output      = c2h::make_device_buffer<symbol_t>(stream, num_elements, cuda::no_init);
 
   size_t tmp_size{};
-  const cudaError_t status1 =
-    cub::DeviceScan::ExclusiveScan(nullptr, tmp_size, d_input, d_output, op, empty_stack_symbol, num_elements);
+  const cudaError_t status1 = cub::DeviceScan::ExclusiveScan(
+    nullptr, tmp_size, input.data(), output.data(), op, empty_stack_symbol, num_elements, stream.get());
   REQUIRE(cudaSuccess == status1);
 
   using cuda::std::byte;
 
-  c2h::device_vector<byte> tmp(tmp_size);
-  byte* d_tmp = thrust::raw_pointer_cast(tmp.data());
+  auto tmp = c2h::make_device_buffer<byte>(stream, tmp_size, cuda::no_init);
 
-  const cudaError_t status2 =
-    cub::DeviceScan::ExclusiveScan(d_tmp, tmp_size, d_input, d_output, op, empty_stack_symbol, num_elements);
+  const cudaError_t status2 = cub::DeviceScan::ExclusiveScan(
+    tmp.data(), tmp_size, input.data(), output.data(), op, empty_stack_symbol, num_elements, stream.get());
   REQUIRE(cudaSuccess == status2);
 
-  const c2h::host_vector<symbol_t> h_output(output);
-  REQUIRE(h_expected == h_output);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, h_expected));
 }
