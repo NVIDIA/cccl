@@ -6,11 +6,11 @@
 #include <cub/device/device_reduce.cuh>
 
 #include <thrust/device_ptr.h>
+#include <thrust/device_reference.h>
 #include <thrust/iterator/iterator_adaptor.h>
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/iterator_traversal_tags.h>
-#include <thrust/iterator/reverse_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 
 #include <cuda/algorithm>
@@ -21,6 +21,8 @@
 #include <cuda/iterator>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
+#include <cuda/std/iterator>
+#include <cuda/std/type_traits>
 #include <cuda/stream>
 
 #include <cstddef>
@@ -82,8 +84,10 @@ CUB_TEST("Device reduce reads proxy references before applying the transform", "
   const auto input    = c2h::make_device_buffer<float_convertible>(stream, num_items, float_convertible{3.0f});
   auto output         = c2h::make_device_buffer<float>(stream, 1, cuda::no_init);
   // Preserve device-reference proxies while borrowing the buffer allocation.
-  const auto first = thrust::make_reverse_iterator(thrust::device_pointer_cast(input.data()) + input.size());
-  const float sum  = 3.0f * static_cast<float>(num_items);
+  const auto first = cuda::std::make_reverse_iterator(thrust::device_pointer_cast(input.data()) + num_items);
+  static_assert(cuda::std::is_same_v<decltype(*first), thrust::device_reference<const float_convertible>>,
+                "Keep a device-reference proxy to exercise proxy loads");
+  const float sum = 3.0f * static_cast<float>(num_items);
 
   SECTION("identity")
   {
