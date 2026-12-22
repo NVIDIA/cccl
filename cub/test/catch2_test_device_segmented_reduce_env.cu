@@ -9,7 +9,7 @@ struct stream_registry_factory_t;
 
 #include <cub/block/block_reduce.cuh>
 #include <cub/detail/key_value_pair.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
@@ -18,28 +18,28 @@ struct stream_registry_factory_t;
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 #include <thrust/memory.h>
-#include <thrust/sequence.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
 
 #include <cuda/__cccl_config>
-#include <cuda/__functional/call_or.h>
+#include <cuda/__functional/call_or.h> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Reduce, device_segmented_reduce);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedReduce::Sum, device_segmented_reduce_sum);
@@ -57,8 +57,8 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceSegmentedReduce::ArgMax, device_segmented_redu
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
-#include <cuda/execution.determinism.h>
-#include <cuda/execution.require.h>
+#include <cuda/execution.determinism.h> // IWYU pragma: keep
+#include <cuda/execution.require.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 

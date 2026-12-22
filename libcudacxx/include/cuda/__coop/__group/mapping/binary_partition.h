@@ -25,9 +25,9 @@
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/mapping/mapping_result.h>
+#  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__ptx/instructions/get_sreg.h>
 #  include <cuda/__warp/lane_mask.h>
-#  include <cuda/hierarchy>
 #  include <cuda/std/__bit/popcount.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__fwd/span.h>

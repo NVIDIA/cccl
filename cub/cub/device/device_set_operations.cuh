@@ -78,13 +78,10 @@ private:
     const EnvT& env)
   {
     return _CUB::detail::dispatch_with_env(
-      d_temp_storage,
-      temp_storage_bytes,
-      env,
-      [&](auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
+      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
         return _CUB::detail::set_ops::dispatch(
-          d_temp_storage,
-          temp_storage_bytes,
+          storage,
+          bytes,
           d_keys_in1,
           d_keys_in2,
           static_cast<NullType*>(nullptr),
@@ -128,13 +125,10 @@ private:
     const EnvT& env)
   {
     return _CUB::detail::dispatch_with_env(
-      d_temp_storage,
-      temp_storage_bytes,
-      env,
-      [&](auto tuning_env, void* d_temp_storage, size_t& temp_storage_bytes, cudaStream_t stream) {
+      d_temp_storage, temp_storage_bytes, env, [&](auto tuning_env, void* storage, size_t& bytes, cudaStream_t stream) {
         return _CUB::detail::set_ops::dispatch(
-          d_temp_storage,
-          temp_storage_bytes,
+          storage,
+          bytes,
           d_keys_in1,
           d_keys_in2,
           d_values_in1,
@@ -277,8 +271,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetDifference that allocates the temporary storage from the memory resource
-  //! provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also queried from
-  //! ``env``.
+  //! provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The stream and
+  //! tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -367,7 +361,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetUnion that allocates the temporary storage from the memory resource provided
-  //! by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also queried from ``env``.
+  //! by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The stream and tuning are
+  //! also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -456,8 +451,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetIntersection that allocates the temporary storage from the memory resource
-  //! provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also queried from
-  //! ``env``.
+  //! provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The stream and
+  //! tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -546,8 +541,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetSymmetricDifference that allocates the temporary storage from the memory
-  //! resource provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also
-  //! queried from ``env``.
+  //! resource provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The
+  //! stream and tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -645,9 +640,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetDifferencePairs that allocates the temporary storage from the memory
-  //! resource provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also
-  //! queried from
-  //! ``env``.
+  //! resource provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The
+  //! stream and tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -754,8 +748,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetIntersectionPairs that allocates the temporary storage from the memory
-  //! resource provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also
-  //! queried from ``env``.
+  //! resource provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The
+  //! stream and tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -862,8 +856,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetSymmetricDifferencePairs that allocates the temporary storage from the
-  //! memory resource provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are
-  //! also queried from ``env``.
+  //! memory resource provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator).
+  //! The stream and tuning are also queried from ``env``.
   //!
   //! Snippet
   //!
@@ -969,8 +963,8 @@ public:
 
   //! @rst
   //! Environment-based overload of @ref SetUnionPairs that allocates the temporary storage from the memory resource
-  //! provided by ``env`` (default: ``cuda::mr::device_memory_resource``). The stream and tuning are also queried from
-  //! ``env``.
+  //! provided by ``env`` (default: a stream-ordered ``cudaMallocAsync``/``cudaFreeAsync`` allocator). The stream and
+  //! tuning are also queried from ``env``.
   //!
   //! Snippet
   //!

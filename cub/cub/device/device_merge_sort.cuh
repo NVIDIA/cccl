@@ -54,7 +54,7 @@ CUB_NAMESPACE_BEGIN
  * The code snippet below illustrates a thrust reverse iterator usage.
  * @par
  * @code
- * #include <cub/cub.cuh>  // or equivalently <cub/device/device_merge_sort.cuh>
+ * #include <cub/device/device_merge_sort.cuh>
  *
  * struct CustomLess
  * {
@@ -211,8 +211,7 @@ public:
    * keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -413,8 +412,7 @@ public:
    * `int` keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers
    * // for sorting data
@@ -698,8 +696,7 @@ public:
    * keys.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers
    * // for sorting data
@@ -907,8 +904,7 @@ public:
    * `int` keys.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1114,8 +1110,7 @@ public:
    * keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1314,8 +1309,7 @@ public:
    * keys.
    * \par
    * \code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1494,8 +1488,7 @@ public:
    * keys.
    * \par
    * \code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data

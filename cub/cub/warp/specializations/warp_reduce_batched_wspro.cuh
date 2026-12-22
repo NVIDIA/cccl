@@ -17,10 +17,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/util_arch.cuh>
+#include <cub/detail/warp_mask.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 #include <cub/warp/specializations/warp_redux.cuh>
 #include <cub/warp/warp_utils.cuh>
 
@@ -135,10 +135,14 @@ struct warp_reduce_batched_wspro
 
       // Can't use the full member mask given SyncPhysicalWarp==true because it affects the result of the reduction.
       const auto reduce_mask = _CUB::WarpMask<LogicalWarpThreads>(logical_warp_id);
+
+      // With 4+ batches of float, half or bfloat16, WSPRO has higher throughput than converting each batch to integers
+      // for REDUX for Min/Max reduction. Keep native floating-point REDUX when available.
+      constexpr bool allow_fp_min_max_emulation = Batches < 4 || sizeof(T) > sizeof(float);
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < Batches; ++i)
       {
-        const auto result = _CUB::detail::warp_redux(inputs[i], reduce_mask, reduction_op);
+        const auto result = _CUB::detail::warp_redux<allow_fp_min_max_emulation>(inputs[i], reduce_mask, reduction_op);
         if (!result)
         {
           return false;
@@ -151,10 +155,15 @@ struct warp_reduce_batched_wspro
         }
       }
 
+      const auto first_batch_idx  = ToBlocked ? logical_lane_id * max_out_per_thread : logical_lane_id;
+      constexpr auto batch_stride = ToBlocked ? 1 : LogicalWarpThreads;
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int i = 0; i < max_out_per_thread; ++i)
       {
-        outputs[i] = intermediate_outputs[i];
+        if (first_batch_idx < Batches - (i * batch_stride))
+        {
+          outputs[i] = intermediate_outputs[i];
+        }
       }
     }
     return true;

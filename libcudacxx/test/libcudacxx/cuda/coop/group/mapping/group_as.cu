@@ -470,6 +470,9 @@ __device__ void test_static_previous_mappings(Config config)
   // Explicit specializations require matching, nonnegative counts.
   using Split = coop::group_as<cuda::std::index_sequence<4, 12>>;
   static_assert(cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 12>&>);
+  static_assert(!cuda::std::is_constructible_v<Split, cuda::std::integer_sequence<char, 4, 12>>);
+  static_assert(!cuda::std::is_constructible_v<coop::group_as<cuda::std::index_sequence<0, 1>>,
+                                               cuda::std::integer_sequence<bool, false, true>>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, 4, 13>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<int, -1, 12>&>);
   static_assert(!cuda::std::is_constructible_v<Split, const cuda::std::integer_sequence<signed char, -1, 12>&>);
@@ -533,12 +536,16 @@ __device__ void test_compile_time_ranges(Config config)
   using PartialPartition = cuda::std::index_sequence<4, 6, 8>;
 
   test_static_group_as<true>(config, cuda::std::integer_sequence<int, 4, 12, 16>{}, FullPartition{});
-  test_static_group_as<true>(config, cuda::std::integer_sequence<char, 4, 12, 16>{}, FullPartition{});
+  test_static_group_as<true>(config, cuda::std::integer_sequence<signed char, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, cuda::std::integer_sequence<unsigned short, 4, 12, 16>{}, FullPartition{});
   test_static_group_as<true>(config, FullPartition{}, FullPartition{});
   test_static_group_as<false>(config, cuda::std::integer_sequence<unsigned, 4, 6, 8>{}, PartialPartition{});
   test_static_group_as<false>(
-    config, cuda::std::integer_sequence<bool, false, true>{}, cuda::std::index_sequence<0, 1>{});
+    config, cuda::std::integer_sequence<unsigned char, 0, 1>{}, cuda::std::index_sequence<0, 1>{});
+
+  // The two subtrees have different uniform sizes. Units past the last singleton stay unmapped.
+  using UniformSubtrees = cuda::std::index_sequence<4, 4, 1, 1, 1>;
+  test_static_group_as<false>(config, UniformSubtrees{}, UniformSubtrees{});
 
   constexpr auto large_count = cuda::std::numeric_limits<unsigned>::max();
   using LargeCount           = cuda::std::integer_sequence<unsigned, large_count>;

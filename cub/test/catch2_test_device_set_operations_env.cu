@@ -27,7 +27,7 @@ struct stream_registry_factory_t;
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"

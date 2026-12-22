@@ -25,8 +25,8 @@
 
 #  include <cuda/__coop/__group/concepts.h>
 #  include <cuda/__coop/__group/fwd.h>
+#  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__warp/lane_mask.h>
-#  include <cuda/hierarchy>
 #  include <cuda/std/__bit/popcount.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/cstdint>
@@ -40,11 +40,16 @@ class lane_synchronizer
 public:
   struct __synchronizer_instance
   {
-    using arrival_token _CCCL_NODEBUG = void;
+    using arrival_token _CCCL_NODEBUG = disabled_arrival_token;
 
     ::cuda::device::lane_mask __lane_mask_;
 
     [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
+    {
+      return false;
+    }
+
+    [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
     {
       return false;
     }

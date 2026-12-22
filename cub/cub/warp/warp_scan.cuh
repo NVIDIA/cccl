@@ -20,9 +20,9 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/constant.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_scan_shfl.cuh>
 #include <cub/warp/specializations/warp_scan_smem.cuh>
@@ -77,7 +77,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_scan.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -104,7 +104,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_scan.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -210,7 +210,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -260,7 +260,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -320,7 +320,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -373,7 +373,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -435,7 +435,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -494,8 +494,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-warp-scan-init-value
-  //!     :end-before: example-end inclusive-warp-scan-init-value
+  //!     :start-after: example-begin inclusive-warp-scan-init-value-basic
+  //!     :end-before: example-end inclusive-warp-scan-init-value-basic
   //!
   //! Suppose the set of input ``thread_data`` in the first warp is
   //! ``{0, 1, 2, 3, ..., 31}``, in the second warp is ``{1, 2, 3, 4, ..., 32}`` etc.
@@ -549,7 +549,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -615,8 +615,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-warp-scan-init-value-aggregate
-  //!     :end-before: example-end inclusive-warp-scan-init-value-aggregate
+  //!     :start-after: example-begin inclusive-warp-scan-init-value-aggregate-basic
+  //!     :end-before: example-end inclusive-warp-scan-init-value-aggregate-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{1, 1, 1, 1, ..., 1}``. For initial value equal to 3, the corresponding output
@@ -683,7 +683,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -745,7 +745,7 @@ public:
   //! The code snippet below illustrates four concurrent warp-wide inclusive prefix sum scans
   //! within a block of 128 threads (one per each of the 32-thread warps).
   //!
-  //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_partial_api.cu
+  //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
   //!     :start-after: example-begin inclusive-warp-scan-init-value-partial
@@ -806,7 +806,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -953,7 +953,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1017,7 +1017,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1091,7 +1091,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1165,7 +1165,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1250,7 +1250,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1321,7 +1321,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1395,7 +1395,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1473,7 +1473,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1562,7 +1562,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1633,7 +1633,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1711,7 +1711,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1787,7 +1787,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1872,7 +1872,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {

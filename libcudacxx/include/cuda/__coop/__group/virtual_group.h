@@ -26,17 +26,20 @@
 #  include <cuda/__coop/__group/concepts.h>
 #  include <cuda/__coop/__group/dispatch.h>
 #  include <cuda/__coop/__group/fwd.h>
-#  include <cuda/__coop/__group/group_view.h>
+#  include <cuda/__coop/__group/group_view.h> // IWYU pragma: keep -- dispatch constructs group views
 #  include <cuda/__coop/__group/mapping/mapping_result.h>
 #  include <cuda/__coop/__group/queries.h>
+#  include <cuda/__coop/__group/reconstruct_hierarchy.h>
 #  include <cuda/__coop/__group/traits.h>
+#  include <cuda/__fwd/hierarchy.h>
+#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/__warp/lane_mask.h>
-#  include <cuda/hierarchy>
 #  include <cuda/std/__bit/popcount.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/is_integer.h>
 #  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/declval.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/move.h>
@@ -114,7 +117,7 @@ template <class... _Args>
 using __group_mapping_result_t _CCCL_NODEBUG =
   decltype(::cuda::__coop::__do_group_mapping(::cuda::std::declval<_Args>()...));
 
-template <class _Unit, class _ParentGroup, class _MappingResult>
+template <class _Unit, class _ParentGroup, class _MappingResult, class _SynchronizerInstance>
 class virtual_group
 {
   static_assert(__is_hierarchy_level_v<_Unit>);
@@ -124,12 +127,10 @@ class virtual_group
   static_assert(__unit_same_as_or_below_v<_Unit, typename _ParentGroup::unit_level>,
                 "unit_level must be same as or below _ParentGroup's unit_level");
 
-  using _Hierarchy _CCCL_NODEBUG            = typename _ParentGroup::hierarchy_type;
-  using _ParentMappingResult _CCCL_NODEBUG  = typename _ParentGroup::__mapping_result_type;
-  using _SynchronizerInstance _CCCL_NODEBUG = typename _ParentGroup::__synchronizer_instance_type;
+  using _Hierarchy _CCCL_NODEBUG           = typename _ParentGroup::hierarchy_type;
+  using _ParentMappingResult _CCCL_NODEBUG = typename _ParentGroup::__mapping_result_type;
   static_assert(__group_mapping_result<_MappingResult>);
 
-  _Hierarchy __hier_;
   _MappingResult __mapping_result_;
   _SynchronizerInstance __synchronizer_instance_;
 
@@ -146,28 +147,14 @@ public:
     return _SynchronizerInstance::provides_arrive_wait();
   }
 
-  _CCCL_TEMPLATE(class _Mapping)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<_MappingResult, __group_mapping_result_t<_Unit, _ParentGroup, _Mapping>>)
-  _CCCL_DEVICE_API explicit virtual_group(
-    const _Unit& __unit, const _ParentGroup& __parent _CCCL_LIFETIMEBOUND, _Mapping&& __mapping)
-      : __hier_{__parent.hierarchy()}
-      , __mapping_result_{::cuda::__coop::__do_group_mapping(
-          __unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
-      , __synchronizer_instance_{__parent.__synchronizer_instance()}
-  {
-    _CCCL_ASSERT(__mapping_result_.is_valid(), "virtual_group requires all units to be part of the group");
-  }
-
-  _CCCL_TEMPLATE(class _ParentUnit, class _ParentMappingResult, class _Mapping)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<
-                 _MappingResult,
-                 __group_mapping_result_t<_Unit, group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>, _Mapping>>)
-  _CCCL_DEVICE_API explicit virtual_group(const _Unit& __unit,
-                                          const group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>& __parent,
-                                          _Mapping&& __mapping)
-      : __hier_{__parent.hierarchy()}
-      , __mapping_result_{::cuda::__coop::__do_group_mapping(
-          __unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
+  _CCCL_TEMPLATE(class _Parent, class _Mapping)
+  _CCCL_REQUIRES(
+    ::cuda::std::is_same_v<_ParentGroup, __viewed_group_t<_Parent>>
+      _CCCL_AND ::cuda::std::is_same_v<_SynchronizerInstance, typename _Parent::__synchronizer_instance_type>
+        _CCCL_AND ::cuda::std::is_same_v<_MappingResult, __group_mapping_result_t<_Unit, _Parent, _Mapping>>)
+  _CCCL_DEVICE_API explicit virtual_group(const _Unit& __unit, const _Parent& __parent, _Mapping&& __mapping)
+      : __mapping_result_{
+          ::cuda::__coop::__do_group_mapping(__unit, __parent, ::cuda::std::forward<_Mapping>(__mapping))}
       , __synchronizer_instance_{__parent.__synchronizer_instance()}
   {
     _CCCL_ASSERT(__mapping_result_.is_valid(), "virtual_group requires all units to be part of the group");
@@ -191,9 +178,9 @@ public:
     return ::cuda::__coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API const hierarchy_type& hierarchy() const _CCCL_LIFETIMEBOUND
+  [[nodiscard]] _CCCL_DEVICE_API hierarchy_type hierarchy() const
   {
-    return __hier_;
+    return ::cuda::__coop::__reconstruct_hierarchy(::cuda::std::type_identity<hierarchy_type>{});
   }
 
   [[nodiscard]] _CCCL_DEVICE_API const _MappingResult& __mapping_result() const _CCCL_LIFETIMEBOUND
@@ -214,41 +201,41 @@ public:
   _CCCL_DEVICE_API void sync() const
   {
     // We can skip mapping result validity check, because virtual_group requires all units to be part of a group.
-    __synchronizer_instance_.do_sync(__hier_);
+    __synchronizer_instance_.do_sync(hierarchy());
   }
 
   _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
     // We can skip mapping result validity check, because virtual_group requires all units to be part of a group.
-    __synchronizer_instance_.do_sync_aligned(__hier_);
+    __synchronizer_instance_.do_sync_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive() const
   {
-    return __synchronizer_instance_.do_arrive(__hier_);
+    return __synchronizer_instance_.do_arrive(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive(const aligned_t&) const
   {
-    return __synchronizer_instance_.do_arrive_aligned(__hier_);
+    return __synchronizer_instance_.do_arrive_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait(hierarchy(), ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(const aligned_t&, typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait_aligned(hierarchy(), ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _Arg)
@@ -261,7 +248,7 @@ public:
   _CCCL_TEMPLATE(class _Tp, class _QueryMappingResult, class _Arg)
   _CCCL_REQUIRES(__is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API static constexpr _Tp
-  __count_as_impl(const _QueryMappingResult& __mapping_result, const _Hierarchy&, const _Arg&)
+  __count_as_impl(const _QueryMappingResult& __mapping_result, const _Arg&)
   {
     // We can skip mapping result validity check, because virtual_group requires all units to be part of a group.
     return static_cast<_Tp>(__mapping_result.group_count());
@@ -271,14 +258,14 @@ public:
   _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND __is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API constexpr _Tp count_as(const _Arg& __parent) const
   {
-    return __count_as_impl<_Tp>(__mapping_result_, __hier_, __parent);
+    return __count_as_impl<_Tp>(__mapping_result_, __parent);
   }
 
   _CCCL_TEMPLATE(class _Arg)
   _CCCL_REQUIRES(__is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API constexpr auto count(const _Arg& __parent) const
   {
-    return __count_as_impl<typename boundary_level::__product_type>(__mapping_result_, __hier_, __parent);
+    return __count_as_impl<typename boundary_level::__product_type>(__mapping_result_, __parent);
   }
 
   //! @brief Returns the group rank within the parent known at compile time, or @c cuda::std::dynamic_extent.
@@ -292,7 +279,7 @@ public:
   _CCCL_TEMPLATE(class _Tp, class _QueryMappingResult, class _Arg)
   _CCCL_REQUIRES(__is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API static constexpr _Tp
-  __rank_as_impl(const _QueryMappingResult& __mapping_result, const _Hierarchy&, const _Arg&)
+  __rank_as_impl(const _QueryMappingResult& __mapping_result, const _Arg&)
   {
     // We can skip mapping result validity check, because virtual_group requires all units to be part of a group.
     return static_cast<_Tp>(__mapping_result.group_rank());
@@ -302,14 +289,14 @@ public:
   _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND __is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API _Tp rank_as(const _Arg& __parent) const
   {
-    return __rank_as_impl<_Tp>(__mapping_result_, __hier_, __parent);
+    return __rank_as_impl<_Tp>(__mapping_result_, __parent);
   }
 
   _CCCL_TEMPLATE(class _Arg)
   _CCCL_REQUIRES(__is_parent_group_query_v<_Arg, _ParentGroup>)
   [[nodiscard]] _CCCL_DEVICE_API typename boundary_level::__product_type rank(const _Arg& __parent) const
   {
-    return __rank_as_impl<typename boundary_level::__product_type>(__mapping_result_, __hier_, __parent);
+    return __rank_as_impl<typename boundary_level::__product_type>(__mapping_result_, __parent);
   }
 };
 
@@ -320,19 +307,10 @@ _CCCL_TEMPLATE(class _Unit,
 _CCCL_REQUIRES(__is_hierarchy_level_v<_Unit> _CCCL_AND group<_ParentGroup> _CCCL_AND
                  __unit_same_as_or_below_v<_Unit, typename _ParentGroup::unit_level>)
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES virtual_group(const _Unit&, const _ParentGroup&, _Mapping&&)
-  -> virtual_group<_Unit, _ParentGroup, _MappingResult>;
-
-_CCCL_TEMPLATE(class _Unit,
-               class _ParentUnit,
-               class _ParentGroup,
-               class _ParentMappingResult,
-               class _Mapping,
-               class _MappingResult =
-                 __group_mapping_result_t<_Unit, group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>, _Mapping>)
-_CCCL_REQUIRES(__is_hierarchy_level_v<_Unit> _CCCL_AND __unit_same_as_or_below_v<_Unit, _ParentUnit>)
-_CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-virtual_group(const _Unit&, const group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>&, _Mapping&&)
-  -> virtual_group<_Unit, _ParentGroup, _MappingResult>;
+  -> virtual_group<_Unit,
+                   __viewed_group_t<_ParentGroup>,
+                   _MappingResult,
+                   typename _ParentGroup::__synchronizer_instance_type>;
 
 _CCCL_END_NAMESPACE_CUDA_COOP
 

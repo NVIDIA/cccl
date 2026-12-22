@@ -13,6 +13,8 @@
  * @brief Ensure a write access to frozen data from a task is reported
  */
 
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
 #include <cstdio>

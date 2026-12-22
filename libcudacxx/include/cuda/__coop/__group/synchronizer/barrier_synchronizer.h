@@ -25,7 +25,7 @@
 
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__fwd/barrier.h>
-#  include <cuda/hierarchy>
+#  include <cuda/__hierarchy/hierarchy_levels.h>
 #  include <cuda/std/__atomic/scopes.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
@@ -102,6 +102,11 @@ struct __barrier_synchronizer_instance
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {
     return true;
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return false;
   }
 
   template <class _Hierarchy>

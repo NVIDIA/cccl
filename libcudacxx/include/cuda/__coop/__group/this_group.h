@@ -25,19 +25,21 @@
 
 #  include <cuda/__coop/__group/dispatch.h>
 #  include <cuda/__coop/__group/fwd.h>
-#  include <cuda/__coop/__group/group_view.h>
+#  include <cuda/__coop/__group/group_view.h> // IWYU pragma: keep
+#  include <cuda/__coop/__group/reconstruct_hierarchy.h>
 #  include <cuda/__coop/__group/synchronizer/level_synchronizer.h>
-#  include <cuda/__coop/__group/traits.h>
+#  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__hierarchy/queries/count.h>
 #  include <cuda/__hierarchy/queries/rank.h>
+#  include <cuda/__hierarchy/traits.h>
 #  include <cuda/__warp/lane_mask.h>
-#  include <cuda/hierarchy>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__fwd/span.h>
 #  include <cuda/std/__type_traits/always_false.h>
 #  include <cuda/std/__type_traits/is_integer.h>
 #  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/move.h>
 #  include <cuda/std/cstdint>
@@ -132,7 +134,6 @@ class __this_group_base
   using _MappingResult _CCCL_NODEBUG        = __this_mapping_result<_Level>;
   using _SynchronizerInstance _CCCL_NODEBUG = level_synchronizer::__synchronizer_instance<_Level>;
 
-  _Hierarchy __hier_;
   _MappingResult __mapping_result_{};
   _SynchronizerInstance __synchronizer_instance_{};
 
@@ -151,9 +152,7 @@ public:
 
   _CCCL_TEMPLATE(class _HierarchyLike)
   _CCCL_REQUIRES(::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>)
-  _CCCL_DEVICE_API __this_group_base(const _HierarchyLike& __hier_like)
-      : __hier_{::cuda::__unpack_hierarchy_if_needed(__hier_like)}
-  {}
+  _CCCL_DEVICE_API __this_group_base(const _HierarchyLike&) {}
 
   // Groups can't be copied, moved nor assigned.
   __this_group_base(const __this_group_base&)            = delete;
@@ -173,9 +172,9 @@ public:
     return ::cuda::__coop::__dispatch(*this, __tag, ::cuda::std::forward<_Fn>(__fn));
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API const hierarchy_type& hierarchy() const _CCCL_LIFETIMEBOUND
+  [[nodiscard]] _CCCL_DEVICE_API hierarchy_type hierarchy() const
   {
-    return __hier_;
+    return ::cuda::__coop::__reconstruct_hierarchy(::cuda::std::type_identity<hierarchy_type>{});
   }
 
   // todo(dabayer): Do we want to expose mapping result getter?
@@ -196,40 +195,40 @@ public:
 
   _CCCL_DEVICE_API void sync() const
   {
-    __synchronizer_instance_.do_sync(__hier_);
+    __synchronizer_instance_.do_sync(hierarchy());
   }
 
   _CCCL_DEVICE_API void sync(const aligned_t&) const
   {
-    __synchronizer_instance_.do_sync_aligned(__hier_);
+    __synchronizer_instance_.do_sync_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive() const
   {
-    return __synchronizer_instance_.do_arrive(__hier_);
+    return __synchronizer_instance_.do_arrive(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   [[nodiscard]] _CCCL_DEVICE_API typename _SynchronizerInstance2::arrival_token arrive(const aligned_t&) const
   {
-    return __synchronizer_instance_.do_arrive_aligned(__hier_);
+    return __synchronizer_instance_.do_arrive_aligned(hierarchy());
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait(hierarchy(), ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _SynchronizerInstance2 = _SynchronizerInstance)
   _CCCL_REQUIRES((_SynchronizerInstance2::provides_arrive_wait()))
   _CCCL_DEVICE_API void wait(const aligned_t&, typename _SynchronizerInstance2::arrival_token&& __tok) const
   {
-    __synchronizer_instance_.do_wait_aligned(__hier_, ::cuda::std::move(__tok));
+    __synchronizer_instance_.do_wait_aligned(hierarchy(), ::cuda::std::move(__tok));
   }
 
   _CCCL_TEMPLATE(class _InLevel)
@@ -247,8 +246,7 @@ public:
   }
 
   template <class _Tp, class _MappingResult, class _InLevel>
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr _Tp
-  __count_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel&)
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr _Tp __count_as_impl(const _MappingResult&, const _InLevel&)
   {
     if constexpr (::cuda::std::is_same_v<_InLevel, _Level>)
     {
@@ -256,7 +254,8 @@ public:
     }
     else
     {
-      return __count_query<_Level, _InLevel>::template __call<_Tp>(__hier); // NOLINT(cccl-avoid-adl)
+      return ::cuda::__count_query<_Level, _InLevel>::template __call<_Tp>(
+        ::cuda::__coop::__reconstruct_hierarchy(::cuda::std::type_identity<_Hierarchy>{}));
     }
   }
 
@@ -264,14 +263,14 @@ public:
   _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND __is_hierarchy_level_v<_InLevel>)
   [[nodiscard]] _CCCL_DEVICE_API constexpr _Tp count_as(const _InLevel& __in_level) const
   {
-    return __count_as_impl<_Tp>(__mapping_result_, __hier_, __in_level);
+    return __count_as_impl<_Tp>(__mapping_result_, __in_level);
   }
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_hierarchy_level_v<_InLevel>)
   [[nodiscard]] _CCCL_DEVICE_API constexpr auto count(const _InLevel& __in_level) const
   {
-    return __count_as_impl<typename _InLevel::__product_type>(__mapping_result_, __hier_, __in_level);
+    return __count_as_impl<typename _InLevel::__product_type>(__mapping_result_, __in_level);
   }
 
   //! @brief Returns the group rank within the level known at compile time, or @c cuda::std::dynamic_extent.
@@ -283,8 +282,7 @@ public:
   }
 
   template <class _Tp, class _MappingResult, class _InLevel>
-  [[nodiscard]] _CCCL_DEVICE_API static _Tp
-  __rank_as_impl(const _MappingResult&, const _Hierarchy& __hier, const _InLevel&)
+  [[nodiscard]] _CCCL_DEVICE_API static _Tp __rank_as_impl(const _MappingResult&, const _InLevel&)
   {
     if constexpr (::cuda::std::is_same_v<_InLevel, _Level>)
     {
@@ -292,7 +290,8 @@ public:
     }
     else
     {
-      return __rank_query<_Level, _InLevel>::template __call<_Tp>(__hier); // NOLINT(cccl-avoid-adl)
+      return ::cuda::__rank_query<_Level, _InLevel>::template __call<_Tp>(
+        ::cuda::__coop::__reconstruct_hierarchy(::cuda::std::type_identity<_Hierarchy>{}));
     }
   }
 
@@ -300,14 +299,14 @@ public:
   _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp> _CCCL_AND __is_hierarchy_level_v<_InLevel>)
   [[nodiscard]] _CCCL_DEVICE_API _Tp rank_as(const _InLevel& __in_level) const
   {
-    return __rank_as_impl<_Tp>(__mapping_result_, __hier_, __in_level);
+    return __rank_as_impl<_Tp>(__mapping_result_, __in_level);
   }
 
   _CCCL_TEMPLATE(class _InLevel)
   _CCCL_REQUIRES(__is_hierarchy_level_v<_InLevel>)
   [[nodiscard]] _CCCL_DEVICE_API typename _InLevel::__product_type rank(const _InLevel& __in_level) const
   {
-    return __rank_as_impl<typename _InLevel::__product_type>(__mapping_result_, __hier_, __in_level);
+    return __rank_as_impl<typename _InLevel::__product_type>(__mapping_result_, __in_level);
   }
 };
 

@@ -41,9 +41,13 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access input wrapper for dereferencing array values using a PTX cache load
  *        modifier.
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - CacheModifiedInputIterator is a random-access input iterator that wraps a native
@@ -61,7 +65,7 @@ CUB_NAMESPACE_BEGIN
  * (i.e., load values through texture cache).
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/iterator/cache_modified_input_iterator.cuh>
+ * #include <cub/iterator/cache_modified_input_iterator.cuh>
  *
  * // Declare, allocate, and initialize a device array
  * double *d_in;            // e.g., [8.0, 6.0, 7.0, 5.0, 3.0, 0.0, 9.0]
@@ -226,8 +230,6 @@ public:
 #endif // _CCCL_HOSTED()
 };
 
-namespace detail
-{
 template <CacheLoadModifier LoadModifier, typename Iterator>
 _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE auto try_make_cache_modified_iterator(Iterator it)
 {
@@ -246,5 +248,12 @@ template <CacheLoadModifier LoadModifier, typename Iterator>
 using try_make_cache_modified_iterator_t =
   decltype(_CUB::detail::try_make_cache_modified_iterator<LoadModifier>(::cuda::std::declval<Iterator>()));
 } // namespace detail
+
+//! Deprecated [Since 3.7]
+template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
+using CacheModifiedInputIterator
+  CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
+                          "loads with the desired PTX instruction, e.g., using cuda::ptx::ld from <cuda/ptxs/ld.h>") =
+    detail::CacheModifiedInputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

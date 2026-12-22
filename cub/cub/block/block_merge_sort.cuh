@@ -15,10 +15,10 @@
 
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_sort.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/pow2.h>
 #include <cuda/std/__algorithm/min.h>
@@ -167,7 +167,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void SerialMerge(
  * The code snippet below illustrates the way this class can be used.
  * @par
  * @code
- * #include <cub/cub.cuh> // or equivalently <cub/block/block_merge_sort.cuh>
+ * #include <cub/block/block_merge_sort.cuh>
  *
  * constexpr int BLOCK_THREADS = 256;
  * constexpr int ItemsPerThread = 9;
@@ -1058,7 +1058,7 @@ private:
  * partitioned across 128 threads * where each thread owns 4 consecutive items.
  * @par
  * @code
- * #include <cub/cub.cuh>  // or equivalently <cub/block/block_merge_sort.cuh>
+ * #include <cub/block/block_merge_sort.cuh>
  *
  * struct CustomLess
  * {

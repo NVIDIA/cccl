@@ -193,7 +193,8 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_high_dadd(__fpbits64
   // Correct exponent
   __exp_c = __exp_c - __nzeros;
 
-  // Shift first significant bit to implicit-bit position
+  // Shift first significant bit to implicit-bit position. The count is 64 for a zero
+  // mantissa, which the saturating shift leaves zero.
   __man_c_32x2 = ::cuda::__shl_64(__man_c_32x2, __nzeros);
 
   // Shift mantissa to the right
