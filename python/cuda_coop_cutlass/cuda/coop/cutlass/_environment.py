@@ -11,8 +11,8 @@
    * - Function
      - Returns
    * - :func:`~cuda.coop.cutlass.is_available`
-     - ``True`` when CuTe, the CUDA 13 compiler libraries and ``device`` can
-       compile and run kernels.
+     - ``True`` when the runtime, headers, compiler libraries and ``device``
+       pass the readiness checks.
    * - :func:`~cuda.coop.cutlass.availability_reason`
      - ``None`` when :func:`~cuda.coop.cutlass.is_available` is ``True``, or a
        message naming the failed requirement.
@@ -82,6 +82,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from packaging.specifiers import SpecifierSet
 from packaging.version import InvalidVersion, Version
 
 from ._compiler import _runtime
@@ -93,17 +94,48 @@ from ._headers._toolkit import (
     validate_nvrtc_version,
 )
 
-_MIN_CUTLASS_DSL_VERSION = Version("4.9.0.dev1")
-_MAX_CUTLASS_DSL_VERSION = Version("5.0.0")
+_CUTLASS_DSL_REQUIREMENT = ">=4.9.0,<4.10"
+_CUTLASS_DSL_VERSIONS = SpecifierSet(_CUTLASS_DSL_REQUIREMENT)
 _REQUIRED_CUDA_MAJOR = 13
 _MIN_NVRTC_MINOR = 1
 _MIN_DEVICE_CAPABILITY = (8, 0)
 _SUFFIX_RANK = {"": 0, "f": 1, "a": 2}
+
+# Lowerings register headers lazily. Check every direct CCCL include without
+# importing lowerings and changing which headers later compilations require.
 _PROBE_HEADERS = (
+    "cub/block/block_adjacent_difference.cuh",
+    "cub/block/block_discontinuity.cuh",
+    "cub/block/block_exchange.cuh",
+    "cub/block/block_histogram.cuh",
+    "cub/block/block_load.cuh",
+    "cub/block/block_merge_sort.cuh",
+    "cub/block/block_radix_rank.cuh",
+    "cub/block/block_radix_sort.cuh",
+    "cub/block/block_reduce.cuh",
+    "cub/block/block_run_length_decode.cuh",
+    "cub/block/block_scan.cuh",
+    "cub/block/block_shuffle.cuh",
+    "cub/block/block_store.cuh",
+    "cub/block/block_topk.cuh",
+    "cub/util_type.cuh",
     "cub/version.cuh",
-    "thrust/version.h",
+    "cub/warp/warp_exchange.cuh",
+    "cub/warp/warp_load.cuh",
+    "cub/warp/warp_merge_sort.cuh",
+    "cub/warp/warp_reduce.cuh",
+    "cub/warp/warp_reduce_batched.cuh",
+    "cub/warp/warp_scan.cuh",
+    "cub/warp/warp_store.cuh",
+    "cuda/functional",
+    "cuda/hierarchy",
+    "cuda/std/__type_traits/conditional.h",
     "cuda/std/cstdint",
+    "cuda/std/functional",
+    "cuda/std/limits",
+    "cuda/std/type_traits",
     "nv/target",
+    "thrust/version.h",
 )
 
 _CACHE_LOCK = threading.RLock()
@@ -250,10 +282,10 @@ def _query_dsl_versions() -> tuple[str, tuple[int, int]]:
         raise RuntimeError(
             f"unparsable nvidia-cutlass-dsl version {raw_version!r}"
         ) from exc
-    if not (_MIN_CUTLASS_DSL_VERSION <= parsed < _MAX_CUTLASS_DSL_VERSION):
+    if parsed not in _CUTLASS_DSL_VERSIONS:
         raise RuntimeError(
-            "cuda.coop.cutlass requires nvidia-cutlass-dsl>=4.9.0.dev1,<5, "
-            f"found {raw_version}"
+            "cuda.coop.cutlass requires nvidia-cutlass-dsl"
+            f"{_CUTLASS_DSL_REQUIREMENT}, found {raw_version}"
         )
 
     cuda_ver = getattr(cutlass_mod, "CUDA_VERSION", None)
@@ -814,17 +846,20 @@ def availability_reason(device: int | None = None) -> str | None:
 
 
 def is_available(device: int | None = None) -> bool:
-    """Return whether this process can compile and run kernels on a GPU.
+    """Check the prerequisites for compiling and running kernels on a GPU.
 
     .. code-block:: python
 
        if coop.is_available():
            arch = coop.resolve_target_arch()
 
-    The check covers the installed CuTe DSL, the CCCL headers, the CUDA 13
-    NVRTC and device-linker libraries, and target architecture support for
-    ``device``. The check does not allocate GPU memory or create a CUDA
-    context.
+    The check covers the installed CuTe DSL, the CUDA 13 NVRTC and
+    device-linker libraries, and target architecture support for ``device``.
+    It also checks that the selected CCCL tree contains the headers that
+    cooperative operations include directly. Compiling a kernel checks
+    transitive includes and kernel-specific requirements.
+
+    This check runs without allocating GPU memory or creating a CUDA context.
 
     Parameters
     ----------
@@ -964,11 +999,14 @@ def cache_fingerprint() -> str:
     """
 
     _require_outside_trace("cache_fingerprint")
-    _runtime.validate_cutlass_runtime()
-    dsl_version, dsl_cuda_version = _query_dsl_versions()
-    paths, libraries, nvrtc_version, _ = _resolve_toolchain_libraries(
-        dsl_cuda_version
-    )
+    try:
+        _runtime.validate_cutlass_runtime()
+        dsl_version, dsl_cuda_version = _query_dsl_versions()
+        paths, libraries, nvrtc_version, _ = _resolve_toolchain_libraries(
+            dsl_cuda_version
+        )
+    except ImportError as exc:
+        raise RuntimeError(str(exc)) from exc
     # Portable keys must use the same content hash inside and outside Git.
     headers = include_dirs_identity(map(str, paths.as_tuple()), use_git=False)
     try:
