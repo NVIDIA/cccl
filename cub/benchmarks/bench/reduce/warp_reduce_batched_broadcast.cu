@@ -21,13 +21,10 @@ struct manual_batched_broadcast_t
   template <typename T>
   _CCCL_DEVICE _CCCL_FORCEINLINE T operator()(T thread_data) const
   {
-    const int lane_id        = cub::detail::logical_lane_id<LogicalWarpThreads>();
-    unsigned int member_mask = 0xFFFFFFFFu;
-    if constexpr (!SyncPhysicalWarp)
-    {
-      const int logical_warp_id = cub::detail::logical_warp_id<LogicalWarpThreads>();
-      member_mask               = cub::WarpMask<LogicalWarpThreads>(logical_warp_id);
-    }
+    const int lane_id = cub::detail::logical_lane_id<LogicalWarpThreads>();
+    const auto member_mask =
+      SyncPhysicalWarp ? 0xFFFFFFFFu
+                       : cub::WarpMask<LogicalWarpThreads>(cub::detail::logical_warp_id<LogicalWarpThreads>());
 
     ::cuda::std::array<T, Batches> outputs{};
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -132,14 +129,18 @@ void warp_reduce_batched_broadcast(nvbench::state& state, nvbench::type_list<Bro
 {
   constexpr int unroll_factor = 128; // compromise between compile time and noise
   const auto& kernel          = benchmark_kernel<block_size, unroll_factor, BroadcastVariant, T>;
-  const int num_SMs           = state.get_device().value().get_number_of_sms();
-  const int device            = state.get_device().value().get_id();
-  int max_blocks_per_SM       = 0;
+  const auto& device          = state.get_device();
+  if (!device)
+  {
+    state.skip("Skipping: no CUDA device selected.");
+    return;
+  }
 
-  NVBENCH_CUDA_CALL_NOEXCEPT(cudaSetDevice(device));
+  int max_blocks_per_SM = 0;
+  NVBENCH_CUDA_CALL_NOEXCEPT(cudaSetDevice(device->get_id()));
   NVBENCH_CUDA_CALL_NOEXCEPT(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&max_blocks_per_SM, kernel, block_size, 0));
 
-  const int grid_size = max_blocks_per_SM * num_SMs;
+  const int grid_size = max_blocks_per_SM * device->get_number_of_sms();
   if (grid_size == 0)
   {
     state.skip("Skipping: no resident blocks for this benchmark configuration.");

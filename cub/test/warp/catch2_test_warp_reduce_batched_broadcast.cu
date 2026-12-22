@@ -322,8 +322,8 @@ void test_warp_reduce_batched_broadcast(ReductionOp reduction_op = ReductionOp{}
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  c2h::host_vector<T> h_input  = d_input;
-  c2h::host_vector<T> h_output = d_output;
+  const c2h::host_vector<T> h_input  = d_input;
+  const c2h::host_vector<T> h_output = d_output;
   c2h::host_vector<T> h_reference(h_input.size());
 
   if constexpr (Mode == WarpReduceBatchedBroadcastMode::SumOutput
@@ -365,8 +365,8 @@ void test_warp_reduce_batched_broadcast_cond_participation(ReductionOp reduction
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  c2h::host_vector<T> h_input  = d_input;
-  c2h::host_vector<T> h_output = d_output;
+  const c2h::host_vector<T> h_input  = d_input;
+  const c2h::host_vector<T> h_output = d_output;
   c2h::host_vector<T> h_reference(block_size * Batches, sentinel);
 
   compute_cond_part_host_reference<Batches, LogicalWarpThreads>(h_input, h_reference, reduction_op);
@@ -400,9 +400,9 @@ CUB_TEST("WarpReduceBatchedBroadcast uses the default logical warp size", "[warp
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
 
-  c2h::host_vector<int> h_input     = d_input;
-  c2h::host_vector<int> h_output    = d_output;
-  c2h::host_vector<int> h_reference = d_output;
+  const c2h::host_vector<int> h_input  = d_input;
+  const c2h::host_vector<int> h_output = d_output;
+  c2h::host_vector<int> h_reference    = d_output;
 
   compute_host_reference<num_batches, warp_size>(h_input, h_reference, ::cuda::std::plus<>{});
   verify_results(h_reference, h_output);
