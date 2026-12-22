@@ -644,13 +644,11 @@ CUB_TEST("Device reduce works without initial value", "[reduce][device]", CUB_SM
 
 CUB_TEST("DeviceReduce::Sum reads its input only after a PDL producer completes", "[device][reduce][pdl]", CUB_SMALL)
 {
-  int device   = 0;
-  int cc_major = 0;
-  REQUIRE(cudaSuccess == cudaGetDevice(&device));
-  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
-  if (cc_major < 9)
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (cc < cuda::compute_capability{9, 0})
   {
-    SKIP("PDL requires SM90+");
+    SKIP("PDL requires CC 9.0+ PTX/SASS");
   }
 
   using type = int;

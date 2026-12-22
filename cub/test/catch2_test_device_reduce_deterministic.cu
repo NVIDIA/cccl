@@ -461,18 +461,16 @@ CUB_TEST("DeviceReduce::Sum gpu_to_gpu reads its input only after a PDL producer
          "[reduce][deterministic][device][pdl]",
          CUB_SMALL)
 {
-  int device   = 0;
-  int cc_major = 0;
-  REQUIRE(cudaSuccess == cudaGetDevice(&device));
-  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
-  if (cc_major < 9)
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (cc < cuda::compute_capability{9, 0})
   {
-    SKIP("PDL requires SM90+");
+    SKIP("PDL requires CC 9.0+ PTX/SASS");
   }
 
   using type = float; // float + plus + gpu_to_gpu takes the RFA dispatch
-  // 1: single-tile kernel only; 1 << 18: multi-block pass + second pass, while fill_pdl uses only 256 blocks
-  const int num_items = GENERATE(1, 1 << 18);
+  // 1: single-tile kernel only; 1 << 16: multi-block pass + second pass, while fill_pdl uses only 64 blocks
+  const int num_items = GENERATE(1, 1 << 16);
   CAPTURE(num_items);
 
   const auto env = cuda::execution::require(cuda::execution::determinism::gpu_to_gpu);

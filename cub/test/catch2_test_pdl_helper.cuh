@@ -48,7 +48,14 @@ cudaError_t fill_pdl(T* data, size_t n, T value)
   constexpr auto items_per_thread  = 4;
   const auto blocks                = static_cast<unsigned>(::cuda::ceil_div(n, threads_per_block * items_per_thread));
 
+  cuda::compute_capability cc{};
+  if (const auto error = cub::detail::ptx_compute_cap(cc))
+  {
+    return error;
+  }
+  const bool use_pdl = cc >= cuda::compute_capability{9, 0};
+
   return cub::detail::TripleChevronFactory{}(
-           blocks, threads_per_block, /* smem */ 0, /* stream */ nullptr, /* pdl */ true)
+           blocks, threads_per_block, /* smem */ 0, /* stream */ nullptr, /* pdl */ use_pdl)
     .doit(fill_pdl_kernel<threads_per_block, items_per_thread, T>, data, n, value);
 }

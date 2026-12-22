@@ -723,13 +723,11 @@ CUB_TEST("DeviceReduce::Reduce reads a deferred count only after a PDL producer 
   using value_t = int64_t;
   using count_t = int32_t;
 
-  int device   = 0;
-  int cc_major = 0;
-  REQUIRE(cudaSuccess == cudaGetDevice(&device));
-  REQUIRE(cudaSuccess == cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, device));
-  if (cc_major < 9)
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (cc < cuda::compute_capability{9, 0})
   {
-    SKIP("PDL requires SM90+");
+    SKIP("PDL requires CC 9.0+ PTX/SASS");
   }
 
   constexpr count_t capacity = 100'000;
