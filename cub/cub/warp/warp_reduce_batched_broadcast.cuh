@@ -11,7 +11,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -124,7 +124,7 @@ class WarpReduceBatchedBroadcast
     }
     else
     {
-      return cub::ShuffleIndex<LogicalWarpThreads>(input, src_lane, member_mask);
+      return _CUB::ShuffleIndex<LogicalWarpThreads>(input, src_lane, member_mask);
     }
   }
 
@@ -138,10 +138,10 @@ class WarpReduceBatchedBroadcast
       return;
     }
 
-    const auto lane_id = cub::detail::logical_lane_id<LogicalWarpThreads>();
+    const auto lane_id = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
     const auto member_mask =
       SyncPhysicalWarp ? 0xFFFFFFFFu
-                       : cub::WarpMask<LogicalWarpThreads>(cub::detail::logical_warp_id<LogicalWarpThreads>());
+                       : _CUB::WarpMask<LogicalWarpThreads>(_CUB::detail::logical_warp_id<LogicalWarpThreads>());
 
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int offset = LogicalWarpThreads / 2; offset > 0; offset >>= 1)
