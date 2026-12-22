@@ -222,6 +222,8 @@ def missing_logs_notice(
     if analysis_skipped:
         notices.append(
             "AI analysis skipped: no job logs or failure annotations were available."
+            if failed_job_count or unlisted_failed_job_count != 0
+            else "No failed job to analyze."
         )
     if unlisted_failed_job_count is None:
         notices.append(
