@@ -3,6 +3,8 @@
 
 #include <cub/warp/warp_reduce_batched_broadcast.cuh>
 
+#include <thrust/memory.h>
+
 #include <cuda/functional>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -13,12 +15,13 @@
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 
-#include <test_util.h>
-
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/check_results.cuh>
 #include <c2h/custom_type.h>
+#include <c2h/generator_common.h>
 #include <c2h/operator.cuh>
+#include <c2h/vector_generators.h>
 
 inline constexpr int warp_size  = 32;
 inline constexpr int block_size = 2 * warp_size;
@@ -78,7 +81,7 @@ __global__ void warp_reduce_batched_broadcast_kernel(const T* input, T* output, 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int batch = 0; batch < Batches; ++batch)
   {
-    inputs[batch] = input[tid * Batches + batch];
+    inputs[batch] = input[(tid * Batches) + batch];
   }
 
   auto outputs = ::cuda::std::array<T, Batches>{};
@@ -115,7 +118,7 @@ __global__ void warp_reduce_batched_broadcast_kernel(const T* input, T* output, 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int batch = 0; batch < Batches; ++batch)
   {
-    output[tid * Batches + batch] = outputs[batch];
+    output[(tid * Batches) + batch] = outputs[batch];
   }
 }
 
@@ -143,7 +146,7 @@ __global__ void warp_reduce_batched_broadcast_cond_part_kernel(const T* input, T
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int batch = 0; batch < Batches; ++batch)
     {
-      inputs[batch] = input[tid * Batches + batch];
+      inputs[batch] = input[(tid * Batches) + batch];
     }
 
     auto outputs = ::cuda::std::array<T, Batches>{};
@@ -177,7 +180,7 @@ __global__ void warp_reduce_batched_broadcast_cond_part_kernel(const T* input, T
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int batch = 0; batch < Batches; ++batch)
     {
-      output[tid * Batches + batch] = outputs[batch];
+      output[(tid * Batches) + batch] = outputs[batch];
     }
   }
 
@@ -201,14 +204,14 @@ __global__ void warp_reduce_batched_broadcast_default_logical_warp_kernel(const 
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int batch = 0; batch < Batches; ++batch)
   {
-    inputs[batch] = input[tid * Batches + batch];
+    inputs[batch] = input[(tid * Batches) + batch];
   }
 
   const auto outputs = warp_reduce_t{temp_storage}.Sum(inputs);
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int batch = 0; batch < Batches; ++batch)
   {
-    output[tid * Batches + batch] = outputs[batch];
+    output[(tid * Batches) + batch] = outputs[batch];
   }
 }
 
@@ -265,12 +268,12 @@ void compute_host_reference(const c2h::host_vector<T>& input, c2h::host_vector<T
       auto aggregate = identity_v<ReductionOp, T>;
       for (int lane = 0; lane < LogicalWarpThreads; ++lane)
       {
-        aggregate = reduction_op(aggregate, input[(logical_warp * LogicalWarpThreads + lane) * Batches + batch]);
+        aggregate = reduction_op(aggregate, input[(((logical_warp * LogicalWarpThreads) + lane) * Batches) + batch]);
       }
 
       for (int lane = 0; lane < LogicalWarpThreads; ++lane)
       {
-        reference[(logical_warp * LogicalWarpThreads + lane) * Batches + batch] = static_cast<T>(aggregate);
+        reference[(((logical_warp * LogicalWarpThreads) + lane) * Batches) + batch] = static_cast<T>(aggregate);
       }
     }
   }
@@ -289,12 +292,12 @@ void compute_cond_part_host_reference(
       auto aggregate = identity_v<ReductionOp, T>;
       for (int lane = 0; lane < LogicalWarpThreads; ++lane)
       {
-        aggregate = reduction_op(aggregate, input[(logical_warp * LogicalWarpThreads + lane) * Batches + batch]);
+        aggregate = reduction_op(aggregate, input[(((logical_warp * LogicalWarpThreads) + lane) * Batches) + batch]);
       }
 
       for (int lane = 0; lane < LogicalWarpThreads; ++lane)
       {
-        reference[(logical_warp * LogicalWarpThreads + lane) * Batches + batch] = static_cast<T>(aggregate);
+        reference[(((logical_warp * LogicalWarpThreads) + lane) * Batches) + batch] = static_cast<T>(aggregate);
       }
     }
   }

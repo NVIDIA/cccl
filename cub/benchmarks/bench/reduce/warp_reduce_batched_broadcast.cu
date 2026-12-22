@@ -11,7 +11,8 @@
 
 #include <cuda_runtime_api.h>
 #include <device_side_benchmark.cuh>
-#include <nvbench_helper.cuh>
+
+#include <nvbench/nvbench.cuh>
 
 constexpr int block_size = 256;
 
