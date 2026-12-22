@@ -268,6 +268,16 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
   }
 }
 
+// Zeroes the output of the atomic code path. Replaces a memset, which cannot be launched with PDL.
+template <typename AccumT>
+_CCCL_KERNEL_ATTRIBUTES void DeviceReduceInitKernel(void* d_out)
+{
+  // Nothing is read here, but a kernel launched with PDL must always sync with the kernels before it.
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+  *static_cast<AccumT*>(d_out) = AccumT{};
+}
+
 /**
  * @brief Reduce a single tile kernel entry point (single-block). Can be used
  *        to aggregate privatized thread block reductions from a previous

@@ -126,6 +126,8 @@ struct DeviceReduceKernelSource
       InitValueT,
       AccumT>)
 
+  CUB_DEFINE_KERNEL_GETTER(InitKernel, DeviceReduceInitKernel<AccumT>)
+
   CUB_RUNTIME_FUNCTION static constexpr size_t AccumSize()
   {
     return sizeof(AccumT);
@@ -678,8 +680,17 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
   [[maybe_unused]] AccumT* d_block_reductions = nullptr; // buffer for per-block aggregates for the two-phase code path
   if constexpr (!StableReductionOrder)
   {
-    if (const auto error = CubDebug(launcher_factory.MemsetAsync(
-          _CUB::detail::reduce::get_device_ptr(&d_out), 0, kernel_source.InitSize(), stream)))
+    void* const d_out_ptr = _CUB::detail::reduce::get_device_ptr(&d_out);
+    if (dependent_launch)
+    {
+      // a memset cannot be launched with PDL, so use a kernel instead
+      if (const auto error =
+            CubDebug(launcher_factory(1, 1, 0, stream, dependent_launch).doit(kernel_source.InitKernel(), d_out_ptr)))
+      {
+        return error;
+      }
+    }
+    else if (const auto error = CubDebug(launcher_factory.MemsetAsync(d_out_ptr, 0, kernel_source.InitSize(), stream)))
     {
       return error;
     }
