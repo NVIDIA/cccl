@@ -1901,6 +1901,10 @@ public:
   //!
   //! @param[in] src_lane
   //!   Which warp lane is to do the broadcasting
+  //!
+  //! Deprecated [Since 3.7]
+  //! Use @c cuda::device::warp_shuffle_idx with the mask of participating lanes.
+  CCCL_DEPRECATED_BECAUSE("Use cuda::device::warp_shuffle_idx() from <cuda/warp> instead") //
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, unsigned int src_lane)
   {
     return InternalWarpScan(temp_storage).Broadcast(input, src_lane);

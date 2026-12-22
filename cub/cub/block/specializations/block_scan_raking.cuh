@@ -25,9 +25,12 @@
 #include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
+#include <cub/detail/warp_mask.cuh>
 #include <cub/thread/thread_scan.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_scan.cuh>
+
+#include <cuda/__warp/warp_shuffle.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -101,6 +104,7 @@ struct BlockScanRaking
   // Thread fields
   _TempStorage& temp_storage;
   unsigned int linear_tid;
+  const unsigned int member_mask = _CUB::WarpMask<RAKING_THREADS>(0);
   T cached_segment[SEGMENT_LENGTH];
 
   //---------------------------------------------------------------------
@@ -516,7 +520,7 @@ struct BlockScanRaking
 
       // Obtain warp-wide prefix in lane0, then broadcast to other lanes
       T block_prefix = block_prefix_callback_op(block_aggregate);
-      block_prefix   = warp_scan.Broadcast(block_prefix, 0);
+      block_prefix   = ::cuda::device::warp_shuffle_idx(block_prefix, 0, member_mask).data;
 
       output = scan_op(block_prefix, output);
       if (linear_tid == 0)
@@ -547,7 +551,7 @@ struct BlockScanRaking
 
         // Obtain block-wide prefix in lane0, then broadcast to other lanes
         T block_prefix = block_prefix_callback_op(block_aggregate);
-        block_prefix   = warp_scan.Broadcast(block_prefix, 0);
+        block_prefix   = ::cuda::device::warp_shuffle_idx(block_prefix, 0, member_mask).data;
 
         // Update prefix with warpscan exclusive partial
         T downsweep_prefix = scan_op(block_prefix, exclusive_partial);
@@ -719,7 +723,7 @@ struct BlockScanRaking
 
       // Obtain warp-wide prefix in lane0, then broadcast to other lanes
       T block_prefix = block_prefix_callback_op(block_aggregate);
-      block_prefix   = warp_scan.Broadcast(block_prefix, 0);
+      block_prefix   = ::cuda::device::warp_shuffle_idx(block_prefix, 0, member_mask).data;
 
       // Update prefix with exclusive warpscan partial
       output = scan_op(block_prefix, output);
@@ -747,7 +751,7 @@ struct BlockScanRaking
 
         // Obtain block-wide prefix in lane0, then broadcast to other lanes
         T block_prefix = block_prefix_callback_op(block_aggregate);
-        block_prefix   = warp_scan.Broadcast(block_prefix, 0);
+        block_prefix   = ::cuda::device::warp_shuffle_idx(block_prefix, 0, member_mask).data;
 
         // Update prefix with warpscan exclusive partial
         T downsweep_prefix = scan_op(block_prefix, exclusive_partial);
