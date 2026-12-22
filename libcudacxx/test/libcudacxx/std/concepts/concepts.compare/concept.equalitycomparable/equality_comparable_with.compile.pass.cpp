@@ -13,6 +13,7 @@
 #include <cuda/std/array>
 #include <cuda/std/concepts>
 #include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 
 #include "compare_types.h"
 #include "test_macros.h"
@@ -681,6 +682,31 @@ static_assert(!cuda::std::common_reference_with<const move_only&, const int&>);
 static_assert(check_equality_comparable_with<move_only, int>());
 static_assert(cuda::std::totally_ordered_with<move_only, int>);
 static_assert(cuda::std::totally_ordered_with<int, move_only>);
+
+// A void common reference must make the concept false without forming const void&.
+enum class left_operand
+{
+};
+enum class right_operand
+{
+};
+
+template <>
+struct cuda::std::common_type<left_operand, right_operand>
+{
+  using type = void;
+};
+
+template <>
+struct cuda::std::common_type<right_operand, left_operand>
+{
+  using type = void;
+};
+
+static_assert(cuda::std::equality_comparable<left_operand>);
+static_assert(cuda::std::equality_comparable<right_operand>);
+static_assert(cuda::std::is_same_v<cuda::std::common_reference_t<const left_operand&, const right_operand&>, void>);
+static_assert(!check_equality_comparable_with<left_operand, right_operand>());
 
 int main(int, char**)
 {

@@ -32,15 +32,15 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
+#if _CCCL_HAS_CONCEPTS()
+
 // [concept.comparisoncommontype]
 // A comparison can bind a reference to the common type without copying it.
 template <class _Tp, class _Up, class _Cp = common_reference_t<const _Tp&, const _Up&>>
-_CCCL_CONCEPT __comparison_common_type_with_impl =
+concept __comparison_common_type_with_impl =
   same_as<_Cp, common_reference_t<const _Up&, const _Tp&>>
   && (convertible_to<const _Tp&, const _Cp&> || convertible_to<_Tp, const _Cp&>)
   && (convertible_to<const _Up&, const _Cp&> || convertible_to<_Up, const _Cp&>);
-
-#if _CCCL_HAS_CONCEPTS()
 
 // [concept.equalitycomparable]
 
@@ -64,6 +64,13 @@ concept equality_comparable_with =
   && __weakly_equality_comparable_with<_Tp, _Up>;
 
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
+
+// Keep const _Cp& in the immediate substitution context in case _Cp is void.
+template <class _Tp, class _Up, class _Cp = common_reference_t<const _Tp&, const _Up&>>
+_CCCL_CONCEPT __comparison_common_type_with_impl = _CCCL_REQUIRES_EXPR((_Tp, _Up, _Cp))(
+  requires(same_as<_Cp, common_reference_t<const _Up&, const _Tp&>>),
+  requires(convertible_to<const _Tp&, const _Cp&> || convertible_to<_Tp, const _Cp&>),
+  requires(convertible_to<const _Up&, const _Cp&> || convertible_to<_Up, const _Cp&>));
 
 template <class _Ty>
 _CCCL_CONCEPT _With_lvalue_reference = _CCCL_REQUIRES_EXPR((_Ty))(typename(__make_const_lvalue_ref<_Ty>));
