@@ -15,6 +15,7 @@
 #include <cuda_runtime_api.h>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/vector.h>
 
 // Independent logical groups exercise input preservation and all-lane result ownership.
@@ -25,17 +26,17 @@ __global__ void broadcast_topk_kernel(const KeyT* input, KeyT* output, KeyT sent
   KeyT keys[ItemsPerThread];
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    keys[i] = input[thread * ItemsPerThread + i];
+    keys[i] = input[(thread * ItemsPerThread) + i];
   }
   KeyT selected[K];
   cub::detail::WarpTopKBroadcast<KeyT, K, LogicalWarpThreads>::TopK(keys, selected, sentinel);
   for (int i = 0; i < K; ++i)
   {
-    output[thread * (K + ItemsPerThread) + i] = selected[i];
+    output[(thread * (K + ItemsPerThread)) + i] = selected[i];
   }
   for (int i = 0; i < ItemsPerThread; ++i)
   {
-    output[thread * (K + ItemsPerThread) + K + i] = keys[i];
+    output[(thread * (K + ItemsPerThread)) + K + i] = keys[i];
   }
 }
 
@@ -52,7 +53,7 @@ void check_broadcast_topk(int distribution)
   for (int i = 0; i < threads * items; ++i)
   {
     // Ties and independent per-warp ranges, plus both monotone orders.
-    const int value = distribution == 0 ? (i * 23 % 17 - 8) : (distribution == 1 ? i : -i);
+    const int value = distribution == 0 ? ((i * 23 % 17) - 8) : (distribution == 1 ? i : -i);
     input[i]        = static_cast<key_type>(value);
     if (distribution == 3)
     {
@@ -86,14 +87,14 @@ void check_broadcast_topk(int distribution)
     std::sort(sorted.begin() + warp * row_size, sorted.begin() + (warp + 1) * row_size, std::greater<key_type>{});
     for (int lane = 0; lane < logical_warp_threads; ++lane)
     {
-      const int thread = warp * logical_warp_threads + lane;
+      const int thread = (warp * logical_warp_threads) + lane;
       for (int i = 0; i < k; ++i)
       {
-        REQUIRE(actual[thread * (items + k) + i] == sorted[warp * row_size + i]);
+        REQUIRE(actual[(thread * (items + k)) + i] == sorted[(warp * row_size) + i]);
       }
       for (int i = 0; i < items; ++i)
       {
-        REQUIRE(actual[thread * (items + k) + k + i] == input[thread * items + i]);
+        REQUIRE(actual[(thread * (items + k)) + k + i] == input[(thread * items) + i]);
       }
     }
   }
