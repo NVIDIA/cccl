@@ -282,7 +282,9 @@ def _query_dsl_versions() -> tuple[str, tuple[int, int]]:
         raise RuntimeError(
             f"unparsable nvidia-cutlass-dsl version {raw_version!r}"
         ) from exc
-    if parsed not in _CUTLASS_DSL_VERSIONS:
+    # Check the installed version independently of packaging's default
+    # policy for selecting prereleases during dependency resolution.
+    if not _CUTLASS_DSL_VERSIONS.contains(parsed, prereleases=True):
         raise RuntimeError(
             "cuda.coop.cutlass requires nvidia-cutlass-dsl"
             f"{_CUTLASS_DSL_REQUIREMENT}, found {raw_version}"

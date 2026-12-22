@@ -494,7 +494,7 @@ def test_query_dsl_versions_rejects_unsupported_dsl(monkeypatch, version):
         _environment._query_dsl_versions()
 
 
-@pytest.mark.parametrize("version", ["4.9.0", "4.9.1"])
+@pytest.mark.parametrize("version", ["4.9.0", "4.9.1rc1", "4.9.1"])
 def test_query_dsl_versions_accepts_supported_dsl(monkeypatch, version):
     monkeypatch.setattr(
         _environment.importlib.metadata, "version", lambda name: version
@@ -630,12 +630,13 @@ def test_cache_fingerprint_tracks_same_version_cuda_header_edits(env_stub):
     assert coop.cache_fingerprint() == before
 
 
-def test_probe_headers_cover_all_registered_headers():
+def test_probe_headers_cover_renderer_includes_and_registered_headers():
     # Importing lowerings changes the compiler registry for the whole process.
     script = dedent(
-        """
+        r"""
         import importlib
         import pkgutil
+        import re
         from cuda.coop.cutlass import _environment, _lowering
         from cuda.coop.cutlass._compiler import _rendering
 
@@ -646,6 +647,11 @@ def test_probe_headers_cover_all_registered_headers():
             importlib.import_module(module.name)
         required = set(_rendering.registered_bundle_headers().values())
         assert "cub/block/block_scan.cuh" in required
+        # Renderer preambles can include headers outside their lookup maps.
+        include = re.compile(r"#\s*include\s*<((?:cub|cuda|nv|thrust)/[^>]+)>")
+        for renderer in _rendering._BUNDLE_RENDERERS.values():
+            for line in renderer.include_lines:
+                required.update(include.findall(line))
         required.update(
             {"cub/version.cuh", "thrust/version.h",
              "cuda/std/cstdint", "nv/target"}
