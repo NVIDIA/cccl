@@ -274,6 +274,13 @@ def test_relative_root_follows_working_directory(
     assert env_stub.toolchain_calls == 4
 
 
+def test_unused_toolkit_root_does_not_block_probe(env_stub, monkeypatch):
+    # Pathfinder can find CUDA headers without consulting this fallback.
+    monkeypatch.setenv("CUDA_ROOT", "~cuda-coop-missing-user/toolkit")
+    assert coop.is_available(0)
+    assert coop.resolve_target_arch(0) == "sm_120a"
+
+
 @pytest.mark.parametrize("missing", ["nv/target", "cuda_runtime_api.h"])
 def test_header_resolution_failure_retries_after_repair(
     env_stub, monkeypatch, missing
