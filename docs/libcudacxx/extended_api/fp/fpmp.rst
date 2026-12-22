@@ -279,6 +279,12 @@ So ``fp64mp2 acc = 0;`` and ``fp32mp2 t = some_float;`` compile as expected, whi
 ``fp32mp2 t = some_double;`` does not. The cast is ``constexpr``, so full-precision coefficient
 tables can be built at compile time.
 
+Assignment follows initialization: ``t = some_float;`` compiles, and ``t = some_double;`` and
+``t = some_int64;`` need the cast, as in ``t = fp32mp2(some_double);``. That holds for a literal
+too, since the rule looks at the type and not at the value: ``t = 1.0;`` needs ``t = 1.0f;`` or
+the cast. ``CCCL_FPMP_IMPLICIT_CONSTANTS``, described below, accepts a ``double`` constant in both
+places. An ``fp64mp2`` can be assigned to an ``fp32mp2`` of the same accuracy level.
+
 The same rule governs the way **out**. ``fp32mp2`` converts to ``double`` implicitly, because a
 ``double`` holds the whole pair; ``fp64mp2`` does not, because the conversion drops the low limb.
 ``float`` and the integer types need the cast from either.
@@ -292,7 +298,7 @@ cases depend on the accuracy level of the type:
   the correctly rounded value of hi + lo (``{1, -2^-53}`` converts to ``1 - 2^-53``). The
   conversion from ``double`` keeps the sign of zero and the infinities in the head with a zero
   tail, rounds a ``double`` below the float range to the float denormal the cast gives, rounds a
-  tail that is a float denormal (|x| < 2\ :sup:`-98`) once, so that the pair always has the value
+  tail that is a float denormal (\|x\| < 2\ :sup:`-98`) once, so that the pair always has the value
   of the cast's pair, and always yields a finite pair for a ``double`` that rounds to a finite
   ``float``: the 8 doubles of either sign right below the float overflow threshold
   2\ :sup:`128` - 2\ :sup:`103` convert to ``{±FLT_MAX, ±2^103}``, and a ``double`` at or beyond
@@ -426,12 +432,11 @@ depends on the dialect:
 
 The macro is off by default because it changes overload resolution. ``double`` becomes implicitly
 convertible to ``fp32mp2``, so a call that resolved to another overload taking a type a ``double``
-also converts to can become ambiguous. ``x = d``, which compiles without the macro through
-``fp64mp2``, is rejected. ``cond ? x : 0.1`` is ambiguous with it, since each operand converts to
-the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks whether a ``double``
-converts and then converts one at run time, as ``std::function<fp32mp2(double)>`` does with a
-callable returning ``double``, is told yes and then fails to compile in C++20. Under
-``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
+also converts to can become ambiguous. ``cond ? x : 0.1`` is ambiguous with it, since each
+operand converts to the other's type; write ``cond ? x : fp32mp2(0.1)``. Generic code that asks
+whether a ``double`` converts and then converts one at run time, as
+``std::function<fp32mp2(double)>`` does with a callable returning ``double``, is told yes and then
+fails to compile in C++20. Under ``CCCL_FPMP_EXPLICIT_CASTS=0`` the macro has no effect.
 
 One form of initialization stays rejected: a braced list for the pair itself, as in
 ``fp32mp2 a = {0.1};`` or ``return {0.1};``. List-initialization considers the explicit
@@ -587,15 +592,17 @@ function carries whichever sign its evaluation happens to leave. The exceptions 
 are the operations that act on the sign bit itself (unary negation, ``fabs``, ``copysign``,
 construction from a built-in ``-0.0``), the rounding functions ``ceil``, ``floor``, ``trunc``,
 ``round``, ``rint``, ``nearbyint`` and the fraction of ``modf``, whose zero result carries the sign
-of the argument on the host and the device alike, and ``fmax`` and ``fmin``, which order ``-0``
-below ``+0``. For ``fp32mp2`` they also include ``sin``,
+of the argument on the host and the device alike, ``fmax`` and ``fmin``, which order ``-0``
+below ``+0``, and ``nextafter``, which returns ``y`` when it equals ``x`` and gives a zero result
+the sign of ``x``. For ``fp32mp2`` they also include ``sin``,
 ``tan`` and the sine of ``sincos``, ``sinpi`` and the sine of ``sincospi``, ``expm1``, ``log1p``,
 ``sinh``, ``tanh``, ``asinh``, ``atanh``, ``erf`` and ``erfinv``, which return a zero argument
 unchanged, ``asin``, ``atan`` and ``atan2``, which answer a zero argument on entry (``asin(-0)``
 and ``atan(-0)`` are ``-0``, and ``atan2`` reads the sign bit of a zero ``y``), ``sinpi`` at a
 nonzero integer, whose zero has the sign of the argument, and ``cospi``, which is ``+0`` at every
 half-integer. ``fp64mp2`` does the same for the functions it shares kernels with: ``sin``,
-``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``asin``, ``atan`` and ``atan2``.
+``tan`` and the sine of ``sincos``, ``expm1``, ``log1p``, ``sinh``, ``tanh``, ``asinh``,
+``atanh``, ``asin``, ``atan`` and ``atan2``.
 ``signbit`` reports the high limb. Code that
 distinguishes ``-0`` from ``+0`` anywhere else has to take the sign from the operands, before the
 arithmetic.
@@ -637,14 +644,28 @@ hardware where FP64 is rationed:
   ``fp32mp2_high``, 1 to 1.5 bits more accurate for two to three times the instructions; the
   special values are the same at every level
 - **Hyperbolic** — ``sinh``, ``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh`` (``sinh`` and
-  ``cosh`` stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``;
+  ``cosh`` stay finite up to ``|x| = 89.416``, where ``exp`` alone overflows from ``88.723``, and
+  in ``fp64mp2`` up to ``710.476`` against ``709.783``;
   ``sinh``, ``tanh`` and ``atanh`` have a second ``fp32mp2`` kernel in ``fp32mp2_high``, with about
   half the worst-case error of the faster one the other levels share)
 - **Error functions** — ``erf``, ``erfc``, ``erfcx``, ``erfinv``, ``erfcinv`` (``erfc`` and
   ``erfcx`` have a more accurate and slower kernel in ``fp32mp2_high``, with about half the error
   of the other levels for ``|x| >= 1/2``, and so does ``normcdf``)
 - **Rounding, magnitude and scaling** — ``ceil``, ``floor``, ``trunc``, ``round``, ``fabs``,
-  ``ldexp``, ``scalbn``
+  ``ldexp``, ``scalbn``, and ``nextafter``, exact on the limbs of both types. It returns the
+  value next to ``x`` toward ``y`` among the values that a normalized pair can hold. The step
+  moves the low limb to the limb next to it, so ``nextafter(1, 2)`` is ``(1, d)`` with ``d`` the
+  ``denorm_min`` of the limb type, ``2^-149`` for ``fp32mp2`` and ``2^-1074`` for ``fp64mp2``.
+  That is far below ``epsilon()``, the spacing at 1 of the numbers of ``digits`` significand
+  digits that ``numeric_limits`` describes, and below the rounding error of the arithmetic. Use
+  ``nextafter`` for the adjacent value, as in a strict bound, and a multiple of ``epsilon()``
+  for a perturbation at the working precision. ``max()`` is the value next to the infinity.
+  With ``--use_fast_math`` the device reads a subnormal ``float`` as zero. The result is then
+  the adjacent value for normalized ``fp32mp2`` operands only: a pair that is not normalized,
+  which ``fp32mp2_low`` can hold, is brought to that form in ``float`` arithmetic, where a
+  subnormal limb is lost, so the step from ``(0, d)`` toward 1 returns ``d``, the value of that
+  pair. And the step from an ``fp32mp2`` whose low limb is zero is lost in the next comparison
+  or arithmetic operation
 - **Minimum, maximum, difference and remainder** — ``fmin``, ``fmax``, ``min``, ``max``,
   ``fdim``, ``fmod``, ``remainder`` (in ``fp32mp2_high``, ``fmod``, ``remainder`` and ``remquo``
   reduce sparse pairs, whose tail sits far below the head, exactly and return the nearest pair to
@@ -652,8 +673,8 @@ hardware where FP64 is rationed:
   which starts at the lowest set bit of either one: in ``fmod(2^100 + 2^-120, 2^100)`` the
   dividend's tail puts that bit at ``2^-120``, where the divisor spans 221 bits and the call is
   past the limit; the other levels compute on the pair rounded to 53 significant bits, as a
-  ``double`` would. The ``fp64mp2`` ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``
-  are ``double`` fallbacks on the pair rounded to ``double``, not exact on the pair)
+  ``double`` would. The ``fp64mp2`` ``remquo`` is a ``double`` fallback on the pair rounded to
+  ``double``, not exact on the pair)
 - **Probability** — ``normcdf``, ``normcdfinv``, and ``icdf`` for ``fp32mp2`` only, which turns a 32- or 64-bit
   uniform integer into a Gaussian variate. Taking an integer rather than a pair, it is the one
   function here that ADL cannot find, so it has to be written ``cuda::icdf(bits)``, and its
@@ -663,14 +684,21 @@ hardware where FP64 is rationed:
   of ``2e-13`` at ``-0.25`` that grows to ``4%`` at ``-8``, and return ``+inf`` below ``-94``
 
 In ``fp32mp2`` the exact operations — ``rint``, ``nearbyint``, ``lrint``, ``lround``, ``llrint``,
-``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``remquo`` and the
-classification predicates — are written directly on the two float limbs, with no FP64 anywhere:
-an exact operation is exact however it is written, and the limb pair is the cheapest place to
-write it. The remaining names are present with the same signatures, but implemented generically
-rather than through a dedicated float-float path: ``tgamma``, ``lgamma``, the Bessel family ``j0``,
-``j1``, ``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, and ``nextafter``;
-for the transcendentals among them that means evaluation through the backend covered in the next
-section.
+``llround``, ``copysign``, ``scalbln``, ``frexp``, ``modf``, ``logb``, ``ilogb``, ``nextafter``,
+``remquo`` and the classification predicates — are written directly on the two float limbs, with
+no FP64 arithmetic: an exact operation is exact however it is written, and the limb pair is the
+cheapest place to write it. ``lrint``, ``lround``, ``llrint`` and ``llround`` pass a NaN, an
+infinity and a value outside the integer type to the ``double`` function of the platform, so that
+the argument keeps the value the platform reports for it; where ``long`` has 32 bits, ``lrint``
+and ``lround`` round the pair to a ``double`` for that. In both types ``rint``, ``nearbyint``,
+``lrint`` and ``llrint`` round to the nearest integer with ties to even, and do not follow a
+rounding direction that a host program sets with ``fesetround``. Like the rest of the pair
+arithmetic, they are exact only where the limb arithmetic rounds to nearest, which device code
+always does; see :ref:`error-free transformations <libcudacxx-extended-api-fp-fpmp-eft>`.
+The remaining names are present with the same signatures, but implemented generically rather than
+through a dedicated float-float path: ``tgamma``, ``lgamma``, and the Bessel family ``j0``, ``j1``,
+``jn``, ``y0``, ``y1``, ``yn``, ``cyl_bessel_i0`` and ``cyl_bessel_i1``, which evaluate through
+the backend covered in the next section.
 
 The predicates come in two spellings. ``fpmp_isfinite``, ``fpmp_isinf``, ``fpmp_isnan`` and
 ``fpmp_signbit`` are always available, while the standard names ``isfinite``, ``isinf``, ``isnan``
@@ -744,10 +772,16 @@ operation rounded once, and ``lo()`` is the rounding error of that operation.
      - 3
      - ``fl(x * y + s) - s`` exact: the sum within a factor of two of ``s``
 
-``fl`` is the rounding of the limb format, and *exact* means that ``hi() + lo()`` is the
-mathematical result, with nothing lost. ``two_sum`` and ``two_prod`` assume nothing of their
-operands. The other three save operations by assuming something of theirs, and return a wrong
-``lo()`` where the assumption does not hold.
+``fl`` is the rounding of the limb format to nearest, ties to even, and *exact* means that
+``hi() + lo()`` is the mathematical result, with nothing lost. ``two_sum`` and ``two_prod``
+assume nothing of their operands. The other three save operations by assuming something of
+theirs, and return a wrong ``lo()`` where the assumption does not hold.
+
+The sums are exact only when the limb arithmetic rounds to nearest. Device code always does, and
+so does the host unless the program sets another rounding direction with ``fesetround``. Under
+such a direction ``two_sum``, ``fast_two_sum`` and ``two_sum_scaled`` return a wrong ``lo()`` for
+some operands, and the pair arithmetic built on them can return wrong results. ``two_prod`` stays
+exact.
 
 ``fast_two_sum`` takes half the operations of ``two_sum`` when the operand with the larger
 exponent is known and comes first. ``|a| >= |b|`` is enough but more than is needed: equal
@@ -840,12 +874,12 @@ carries more significand than a float pair holds.
 ``fp64mp2`` is the different case, because a double pair asks for more precision than binary64
 can express. ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot`` and the four norms are
 double-double kernels, which carry both limbs in every build. So are the exponentials, logarithms,
-cube roots and trigonometric functions listed in the table: the kernels of ``fp32mp2`` with
-``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube exactly),
+cube roots, trigonometric and hyperbolic functions listed in the table: the kernels of ``fp32mp2``
+with ``double`` limbs (``cbrt`` has a kernel of its own, which returns the cube root of a cube
+exactly),
 measured within a few ``u²`` (``u = 2⁻⁵³``) of the exact result on the host and the device
 alike, for results whose two limbs are normal numbers. The exact operations are exact without a
-backend, except ``remquo``, ``lrint``, ``lround``, ``llrint`` and ``llround``, which round the
-pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
+backend, except ``remquo``, which rounds the pair to ``double`` first. The other functions need a binary128 backend to be evaluated in. By
 default, whether one is active is decided per compilation pass:
 
 .. list-table::
@@ -859,8 +893,8 @@ default, whether one is active is decided per compilation pass:
 
    * - Exact operations and predicates
      - exact
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
-     - exact; ``binary64`` for ``remquo``, ``lrint``, ``lround``, ``llrint``, ``llround``
+     - exact; ``binary64`` for ``remquo``
+     - exact; ``binary64`` for ``remquo``
 
    * - ``sqrt``, ``rsqrt``, ``fdim``, ``hypot``, ``rhypot``, the norms
      - float-float; ``double`` for the four norms in ``fp32mp2_high``
@@ -868,7 +902,8 @@ default, whether one is active is decided per compilation pass:
      - double-double
 
    * - ``exp``, ``exp2``, ``exp10``, ``expm1``, ``log``, ``log2``, ``log10``, ``log1p``, ``cbrt``,
-       ``rcbrt``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``
+       ``rcbrt``, ``sin``, ``cos``, ``tan``, ``sincos``, ``asin``, ``acos``, ``atan``, ``atan2``,
+       ``sinh``, ``cosh``, ``tanh``, ``asinh``, ``acosh``, ``atanh``
      - float-float
      - double-double
      - double-double

@@ -40,6 +40,8 @@
 #  include <cuda/std/__type_traits/integral_constant.h>
 #  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/__type_traits/is_same.h>
+#  include <cuda/std/__type_traits/is_void.h>
+#  include <cuda/std/__type_traits/type_identity.h>
 #  include <cuda/std/__utility/forward.h>
 #  include <cuda/std/__utility/integer_sequence.h>
 #  include <cuda/std/__utility/move.h>
@@ -52,10 +54,21 @@ _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 using __interwarp_barrier_id _CCCL_NODEBUG                             = ::cuda::std::uint32_t;
 inline constexpr __interwarp_barrier_id __dynamic_interwarp_barrier_id = ~0u;
 
+template <class _PackedBarrierIds>
+[[nodiscard]] _CCCL_DEVICE_API constexpr __interwarp_barrier_id __unpack_barrier_id(::cuda::std::size_t __rank)
+{
+  return static_cast<__interwarp_barrier_id>((_PackedBarrierIds::value >> (4 * __rank)) & 0xfu);
+}
+
+struct __interwarp_synchronizer_arrival_token_tag;
+
 template <__interwarp_barrier_id _BarrierId, ::cuda::std::size_t _ThreadCount, class _PackedBarrierIds = void>
 class __interwarp_synchronizer_instance
 {
   static_assert(_BarrierId == __dynamic_interwarp_barrier_id || _BarrierId < 16, "Invalid interwarp barrier id");
+
+  static constexpr bool __can_specialize_id =
+    _BarrierId == __dynamic_interwarp_barrier_id && !::cuda::std::is_void_v<_PackedBarrierIds>;
 
   __interwarp_barrier_id __barrier_id_;
   ::cuda::std::uint32_t __thread_count_;
@@ -63,12 +76,17 @@ class __interwarp_synchronizer_instance
   _CCCL_HIDE_FROM_ABI __interwarp_synchronizer_instance() = default;
 
 public:
-  using arrival_token _CCCL_NODEBUG             = __dummy_arrival_token<__interwarp_synchronizer_instance>;
+  using arrival_token _CCCL_NODEBUG             = __dummy_arrival_token<__interwarp_synchronizer_arrival_token_tag>;
   using __packed_barrier_ids_type _CCCL_NODEBUG = _PackedBarrierIds;
 
   [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_arrive_wait()
   {
     return true;
+  }
+
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return __can_specialize_id || _ThreadCount == ::cuda::std::dynamic_extent;
   }
 
   [[nodiscard]] _CCCL_DEVICE_API constexpr static __interwarp_synchronizer_instance __invalid()
@@ -90,6 +108,31 @@ public:
     if constexpr (_ThreadCount != ::cuda::std::dynamic_extent)
     {
       _CCCL_ASSERT(__thread_count == _ThreadCount, "Invalid thread count");
+    }
+  }
+
+  template <class _MappingResult>
+  [[nodiscard]] _CCCL_DEVICE_API constexpr auto specialize(::cuda::std::type_identity<_MappingResult>) const
+  {
+    constexpr auto __rank  = _MappingResult::static_group_rank();
+    constexpr auto __warps = _MappingResult::static_unit_count();
+    constexpr auto __count =
+      _ThreadCount == ::cuda::std::dynamic_extent && __warps != ::cuda::std::dynamic_extent
+        ? __warps * 32
+        : _ThreadCount;
+
+    if constexpr (__can_specialize_id && __rank != ::cuda::std::dynamic_extent)
+    {
+      constexpr auto __id = ::cuda::__coop::__unpack_barrier_id<_PackedBarrierIds>(__rank);
+      return __interwarp_synchronizer_instance<__id, __count, _PackedBarrierIds>{__barrier_id_, __thread_count_};
+    }
+    else if constexpr (__count != _ThreadCount)
+    {
+      return __interwarp_synchronizer_instance<_BarrierId, __count, _PackedBarrierIds>{__barrier_id_, __thread_count_};
+    }
+    else
+    {
+      return *this;
     }
   }
 
@@ -263,10 +306,12 @@ class interwarp_synchronizer<::cuda::std::integer_sequence<int, _BarrierIds...>>
     return __ret;
   }
 
+  using _PackedBarrierIds _CCCL_NODEBUG = ::cuda::std::integral_constant<_PackedBarrierIdsStorage, __make_packed_ids()>;
+
   [[nodiscard]] _CCCL_DEVICE_API static constexpr __interwarp_barrier_id __barrier_id_at(::cuda::std::uint32_t __rank)
   {
     _CCCL_ASSERT(__rank < sizeof...(_BarrierIds), "group rank exceeds the supplied warp barrier IDs");
-    return static_cast<__interwarp_barrier_id>((__make_packed_ids() >> (4 * __rank)) & 0xfu);
+    return ::cuda::__coop::__unpack_barrier_id<_PackedBarrierIds>(__rank);
   }
 
 public:
@@ -286,10 +331,7 @@ public:
       __rank == ::cuda::std::dynamic_extent
         ? __dynamic_interwarp_barrier_id
         : __barrier_id_at(static_cast<::cuda::std::uint32_t>(__rank));
-    using _SynchronizerInstance =
-      __interwarp_synchronizer_instance<__id,
-                                        __thread_count,
-                                        ::cuda::std::integral_constant<_PackedBarrierIdsStorage, __make_packed_ids()>>;
+    using _SynchronizerInstance = __interwarp_synchronizer_instance<__id, __thread_count, _PackedBarrierIds>;
 
     if (!__mapping_result.is_valid())
     {

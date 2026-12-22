@@ -64,7 +64,8 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_exchange.cuh>
+//!    #include <cub/block/block_exchange.cuh>
+//!    #include <cub/block/block_load.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -856,7 +857,8 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -888,23 +890,33 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   StripedToBlocked(const T (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
-    StripedToBlocked(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    if constexpr (ItemsPerThread == 1)
+    {
+      output_items[0] = input_items[0];
+    }
+    else
+    {
+      StripedToBlocked(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    }
   }
 
   //! @rst
   //! Convenience overload of `StripedToBlocked(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
   //!
   //! @param[in,out] items
   //!   Items to exchange, converting between **striped** and **blocked** arrangements.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void StripedToBlocked(T (&items)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void StripedToBlocked([[maybe_unused]] T (&items)[ItemsPerThread])
   {
-    StripedToBlocked(items, items);
+    if constexpr (ItemsPerThread > 1)
+    {
+      StripedToBlocked(items, items);
+    }
   }
 
   //! @rst
@@ -923,7 +935,8 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -959,23 +972,33 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   BlockedToStriped(const T (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
-    BlockedToStriped(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    if constexpr (ItemsPerThread == 1)
+    {
+      output_items[0] = input_items[0];
+    }
+    else
+    {
+      BlockedToStriped(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    }
   }
 
   //! @rst
   //! Convenience overload of `BlockedToStriped(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
   //!
   //! @param[in,out] items
   //!   Items to exchange, converting between **blocked** and **striped** arrangements.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void BlockedToStriped(T (&items)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void BlockedToStriped([[maybe_unused]] T (&items)[ItemsPerThread])
   {
-    BlockedToStriped(items, items);
+    if constexpr (ItemsPerThread > 1)
+    {
+      BlockedToStriped(items, items);
+    }
   }
 
   //! @rst
@@ -996,7 +1019,8 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -1030,23 +1054,41 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   WarpStripedToBlocked(const T (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
-    WarpStripedToBlocked(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    if constexpr (ItemsPerThread == 1)
+    {
+      if constexpr (WarpTimeSlicing)
+      {
+        output_items[0] = input_items[0];
+      }
+      else
+      {
+        auto val = input_items[0];
+        _CUB::detail::uninitialized_copy_single(output_items, val);
+      }
+    }
+    else
+    {
+      WarpStripedToBlocked(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    }
   }
 
   //! @rst
   //! Convenience overload of `WarpStripedToBlocked(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
   //!
   //! @param[in,out] items
   //!   Items to exchange, converting between **warp-striped** and **blocked** arrangements.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void WarpStripedToBlocked(T (&items)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void WarpStripedToBlocked([[maybe_unused]] T (&items)[ItemsPerThread])
   {
-    WarpStripedToBlocked(items, items);
+    if constexpr (ItemsPerThread > 1)
+    {
+      WarpStripedToBlocked(items, items);
+    }
   }
 
   //! @rst
@@ -1067,7 +1109,8 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_exchange.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -1104,23 +1147,33 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   BlockedToWarpStriped(const T (&input_items)[ItemsPerThread], OutputT (&output_items)[ItemsPerThread])
   {
-    BlockedToWarpStriped(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    if constexpr (ItemsPerThread == 1)
+    {
+      output_items[0] = input_items[0];
+    }
+    else
+    {
+      BlockedToWarpStriped(input_items, output_items, detail::bool_constant_v<WarpTimeSlicing>);
+    }
   }
 
   //! @rst
   //! Convenience overload of `BlockedToWarpStriped(input_items, output_items)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
   //!
   //! @param[in,out] items
   //!   Items to exchange, converting between **blocked** and **warp-striped** arrangements.
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE void BlockedToWarpStriped(T (&items)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void BlockedToWarpStriped([[maybe_unused]] T (&items)[ItemsPerThread])
   {
-    BlockedToWarpStriped(items, items);
+    if constexpr (ItemsPerThread > 1)
+    {
+      BlockedToWarpStriped(items, items);
+    }
   }
 
   //! @}
@@ -1157,8 +1210,8 @@ public:
   //! @rst
   //! Convenience overload of `ScatterToBlocked(input_items, output_items, ranks)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1208,8 +1261,8 @@ public:
   //! @rst
   //! Convenience overload of `ScatterToStriped(input_items, output_items, ranks)` that performs the exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1285,8 +1338,8 @@ public:
   //! Convenience overload of `ScatterToStripedGuarded(input_items, output_items, ranks)` that performs the exchange
   //! in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
@@ -1372,8 +1425,8 @@ public:
   //! Convenience overload of `ScatterToStripedFlagged(input_items, output_items, ranks, is_valid)` that performs the
   //! exchange in-place.
   //!
-  //! .. versionadded:: 3.5.0
-  //!    First appears in CUDA Toolkit 13.5.
+  //! .. versionadded:: 2.2.0
+  //!    First appears in CUDA Toolkit 12.3.
   //!
   //! - @smemreuse
   //! @endrst
