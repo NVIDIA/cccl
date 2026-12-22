@@ -19,7 +19,8 @@ __global__ void test_fabric_wait(void** fn_ptr)
 #if __cccl_ptx_isa >= 930
   NV_IF_TARGET(NV_PROVIDES_SM_100,
                (
-                   // fabric.wait.sync_restrict::reads;
+                   // fabric.wait.sync_restrict::read 0; (PTX ISA 9.5+)
+                   // fabric.wait.sync_restrict::reads; (PTX ISA 9.3-9.4)
                    * fn_ptr++ = reinterpret_cast<void*>(static_cast<void (*)()>(cuda::ptx::fabric_wait));));
 #endif // __cccl_ptx_isa >= 930
 }

@@ -7,7 +7,8 @@
 #define _CUDA_PTX_GENERATED_FABRIC_WAIT_H_
 
 /*
-// fabric.wait.sync_restrict::reads; // PTX ISA 93, SM_100
+// fabric.wait.sync_restrict::read 0; // PTX ISA 95, SM_100
+// fabric.wait.sync_restrict::reads; // PTX ISA 93, SM_100 (deprecated in PTX ISA 9.5)
 template <typename = void>
 __device__ void fabric_wait();
 */
@@ -15,7 +16,11 @@ __device__ void fabric_wait();
 template <typename = void>
 _CCCL_DEVICE_API void fabric_wait()
 {
+#  if __cccl_ptx_isa >= 950
+  asm volatile("fabric.wait.sync_restrict::read 0;" : : : "memory");
+#  else
   asm volatile("fabric.wait.sync_restrict::reads;" : : : "memory");
+#  endif // __cccl_ptx_isa >= 950
 }
 #endif // __cccl_ptx_isa >= 930
 
