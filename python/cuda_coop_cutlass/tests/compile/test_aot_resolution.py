@@ -83,7 +83,7 @@ def test_capture_cached_provider_and_handle_changed_specialization(
 
 @pytest.mark.parametrize("stage", ["lock", "replace"])
 def test_auto_reuses_cached_provider_when_pack_copy_fails(
-    monkeypatch, tmp_path, stage
+    monkeypatch, tmp_path, stage, caplog
 ):
     monkeypatch.setenv(_cache.CACHE_DIR_ENV, str(tmp_path / "cache"))
     monkeypatch.setattr(_cache, "_SOURCE_CACHE", {})
@@ -126,8 +126,9 @@ def test_auto_reuses_cached_provider_when_pack_copy_fails(
         compile_provider()
     assert exc.value.__cause__.errno == code
     with aot.use(pack, mode="auto"):
-        with aot.capture(tmp_path / "recaptured"):
+        with aot.capture(tmp_path / "recaptured"), caplog.at_level("WARNING"):
             assert compile_provider() == cached
+        assert "simulated pack cache failure" in caplog.text
         assert aot.inspect(tmp_path / "recaptured").entries == (entry,)
         code = errno.EROFS
         assert compile_provider() == cached

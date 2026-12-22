@@ -364,7 +364,7 @@ def materialize_pack_artifact(
             or cause.errno not in _PACK_STORAGE_ERRORS
         ):
             raise
-        logging.getLogger(__name__).debug(
+        logging.getLogger(__name__).warning(
             "Cannot write AOT copy %s (%s), trying the provider cache or JIT",
             path,
             cause,
