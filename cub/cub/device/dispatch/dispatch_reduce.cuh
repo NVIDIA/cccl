@@ -684,6 +684,8 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke_regular_size_reduce(
     if (dependent_launch)
     {
       // a memset cannot be launched with PDL, so use a kernel instead
+      _CUB_LOG_KERNEL_LAUNCH("DeviceReduceInitKernel", 1, 1, 1, 1, 0, stream, "");
+
       if (const auto error =
             CubDebug(launcher_factory(1, 1, 0, stream, dependent_launch).doit(kernel_source.InitKernel(), d_out_ptr)))
       {
