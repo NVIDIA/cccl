@@ -323,9 +323,10 @@ link step. Use ``cute.compile`` to obtain a callable with the cooperative
 device code linked in.
 
 Scratch addresses follow a separate path. During tracing, calls that need
-deferred scratch use placeholder address and size operands. NVRTC supplies
-the exact C++ size and alignment. The finalizer inserts shared-memory
-allocations and replaces those operands before CuTe compiles the kernel.
+deferred scratch use placeholder address and size operands. An AOT pack or
+the JIT cache can supply the exact C++ size and alignment. On a JIT cache
+miss, NVRTC computes both. The finalizer inserts shared-memory allocations
+and replaces those operands before CuTe compiles the kernel.
 Each provider call keeps the symbol name it was emitted with.
 
 What to inspect at each boundary
@@ -460,8 +461,8 @@ One provider bundle per trace
 Each trace that makes a cooperative call has a provider session keyed by
 its compile options and MLIR module. The session deduplicates equivalent
 requests and records deferred scratch uses. Load, Scan, and Store in the
-example contribute to the same bundle. Finalization compiles the three
-providers together.
+example contribute to the same bundle. On a JIT cache miss, NVRTC compiles
+the three providers together.
 
 ``cuda.coop.cutlass`` registers one persistent trace-finalization hook with
 CuTe. The hook runs for every trace on that DSL. It finds the session
@@ -506,12 +507,14 @@ ABI omits a storage pointer. Passing a ``TempStorage`` descriptor adds no
 reuse barrier and leaves the storage-free provider's identity unchanged.
 
 Calls with deferred scratch record its use while tracing. The finalizer
-adds ``sizeof`` and ``alignof`` probes to the same NVRTC program as the
-provider bundle. The resulting C++ layouts determine the allocation. The
-size each of these calls needs comes only from its probe. Exchange, Shuffle,
-and warp Merge Sort declare shared storage inside their C++ wrappers.
-Warp Scan and power-of-two Warp Reduce use shuffles and skip the scratch
-allocation and reuse barrier.
+prepares ``sizeof`` and ``alignof`` probes before looking up the bundle.
+On a JIT cache miss, NVRTC evaluates the probes in the same program as the
+providers. A pack or cache hit reuses the recorded layouts. In either case,
+the layouts determine the allocation.
+
+Exchange, Shuffle, and warp Merge Sort declare shared storage inside their
+C++ wrappers. Warp Scan and power-of-two Warp Reduce use shuffles and skip
+the scratch allocation and reuse barrier.
 
 Deferred events let one explicit descriptor serve several calls. Shared
 storage uses enough capacity for the largest requirement, while exclusive

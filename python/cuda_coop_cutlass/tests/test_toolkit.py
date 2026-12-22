@@ -50,11 +50,13 @@ def _isolated_process_toolkit_state():
     """Reset fake library handles and toolkit selection around each test."""
     with _toolkit._PRELOAD_LOCK:
         _toolkit._PRELOADED_WINDOWS_CANDIDATES = None
+        _toolkit._WINDOWS_PACK_LINKER_PATH = None
         _toolkit._EXACT_LIBRARY_HANDLES.clear()
         _toolkit._PROCESS_TOOLKIT_SELECTION = None
     yield
     with _toolkit._PRELOAD_LOCK:
         _toolkit._PRELOADED_WINDOWS_CANDIDATES = None
+        _toolkit._WINDOWS_PACK_LINKER_PATH = None
         _toolkit._EXACT_LIBRARY_HANDLES.clear()
         _toolkit._PROCESS_TOOLKIT_SELECTION = None
 
@@ -314,6 +316,13 @@ def test_windows_pack_lookup_preserves_jit_linker(
         assert attempts == [paths["nvjitlink"]]
         if hit is not None:
             assert _aot_pack.lookup("b" * 64, "compute_90", ()) is None
+        # A newly available preferred DLL must not replace the resident one.
+        monkeypatch.setattr(
+            _toolkit.sysconfig, "get_platform", lambda: "win-amd64"
+        )
+        preferred = paths["nvjitlink"].parent / "x64" / paths["nvjitlink"].name
+        preferred.parent.mkdir()
+        preferred.touch()
         # Both an absent key and incompatible IR fall back to this preloader.
         jit_paths = _headers.resolve_include_paths(start=Path(_nvrtc.__file__))
         assert jit_paths.cuda == (paths["include"],)
@@ -328,6 +337,67 @@ def test_windows_pack_lookup_preserves_jit_linker(
         libraries = _toolkit.preload_toolkit_compiler_libraries(jit_paths.cuda)
     assert libraries.nvjitlink_path == str(paths["nvjitlink"])
     assert attempts == [paths["nvjitlink"], paths["builtins"], paths["nvrtc"]]
+
+
+@pytest.mark.usefixtures("isolated_windows_pack_linker")
+@pytest.mark.parametrize("jit_first", [False, True])
+def test_windows_pack_rejects_cached_linker_from_another_toolkit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, jit_first: bool
+) -> None:
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass import _aot_pack, _headers, aot
+
+    key = "a" * 64
+    pack = tmp_path / "pack"
+    with aot.capture(pack):
+        _aot_pack.record(key, "compute_90", b"ir", {}, (13, 5))
+
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(
+        _toolkit, "os", SimpleNamespace(name="nt", path=os.path)
+    )
+    paths = _write_complete_toolkit(
+        tmp_path / "toolkit", 13050, library_dir_name="bin"
+    )
+    monkeypatch.setattr(
+        _headers, "_cuda_include_paths", lambda: (paths["include"],)
+    )
+    attempts, _ = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(13, 5), nvjitlink_version=(13, 5)
+    )
+    version = Mock(return_value=(13, 5))
+    monkeypatch.setattr(nvjitlink, "version", version)
+
+    # Another package loaded a compatible linker before the toolkit preflight.
+    foreign = tmp_path / "other" / paths["nvjitlink"].name
+    foreign.parent.mkdir()
+    foreign.touch()
+    find = cuda.pathfinder.load_nvidia_dynamic_lib
+    cached = SimpleNamespace(abs_path=str(foreign))
+
+    def load(name):
+        return cached if name == "nvJitLink" else find(name)
+
+    diagnostic = "process uses .*other.* for nvJitLink"
+    with monkeypatch.context() as patch:
+        patch.setattr(cuda.pathfinder, "load_nvidia_dynamic_lib", load)
+        if jit_first:
+            with pytest.raises(RuntimeError, match=diagnostic):
+                _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
+        with aot.use(pack, mode="auto"):
+            assert _aot_pack.lookup(key, "compute_90", ()) is None
+        # A retry must validate the resident path even if the root is claimed.
+        with (
+            aot.use(pack, mode="required"),
+            pytest.raises(aot.PackMissError, match=diagnostic),
+        ):
+            _aot_pack.lookup(key, "compute_90", ())
+        version.assert_not_called()
+
+    with aot.use(pack, mode="required"):
+        assert _aot_pack.lookup(key, "compute_90", ()) == (b"ir", {}, (13, 5))
+    version.assert_called_once_with()
+    assert attempts.count(paths["nvjitlink"]) == 1
 
 
 @pytest.mark.usefixtures("isolated_windows_pack_linker")
