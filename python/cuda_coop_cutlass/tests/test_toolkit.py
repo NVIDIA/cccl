@@ -318,7 +318,9 @@ def test_windows_pack_lookup_preserves_jit_linker(
             assert _aot_pack.lookup("b" * 64, "compute_90", ()) is None
         # A newly available preferred DLL must not replace the resident one.
         monkeypatch.setattr(
-            _toolkit.sysconfig, "get_platform", lambda: "win-amd64"
+            _toolkit,
+            "sysconfig",
+            SimpleNamespace(get_platform=lambda: "win-amd64"),
         )
         preferred = paths["nvjitlink"].parent / "x64" / paths["nvjitlink"].name
         preferred.parent.mkdir()
@@ -393,11 +395,58 @@ def test_windows_pack_rejects_cached_linker_from_another_toolkit(
         ):
             _aot_pack.lookup(key, "compute_90", ())
         version.assert_not_called()
+        if not jit_first:
+            with pytest.raises(RuntimeError, match=diagnostic):
+                _toolkit.preload_toolkit_compiler_libraries((paths["include"],))
 
     with aot.use(pack, mode="required"):
         assert _aot_pack.lookup(key, "compute_90", ()) == (b"ir", {}, (13, 5))
     version.assert_called_once_with()
     assert attempts.count(paths["nvjitlink"]) == 1
+
+
+@pytest.mark.usefixtures("isolated_windows_pack_linker")
+@pytest.mark.parametrize(
+    "result,diagnostic",
+    [
+        (subprocess.TimeoutExpired("probe", 30), "probe timed out"),
+        (OSError("cannot spawn"), "Cannot start"),
+        (subprocess.CompletedProcess("probe", 1, "", "aborted"), "aborted"),
+        (subprocess.CompletedProcess("probe", 0, "", ""), "Invalid Windows"),
+    ],
+)
+def test_windows_pack_retries_interrupted_toolkit_probe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, result, diagnostic
+) -> None:
+    from cuda.bindings import nvjitlink
+    from cuda.coop.cutlass import _aot_pack, _headers
+
+    monkeypatch.setattr(_aot_pack, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(
+        _toolkit,
+        "os",
+        SimpleNamespace(name="nt", path=os.path, environ=os.environ),
+    )
+    paths = _write_complete_toolkit(
+        tmp_path / "toolkit", 13050, library_dir_name="bin"
+    )
+    monkeypatch.setattr(
+        _headers, "_cuda_include_paths", lambda: (paths["include"],)
+    )
+    probe = _toolkit._windows_compiler_paths
+    attempts, calls = _patch_compiler_loaders(
+        monkeypatch, paths, nvrtc_version=(13, 5), nvjitlink_version=(13, 5)
+    )
+    monkeypatch.setattr(nvjitlink, "version", lambda: (13, 5))
+    with monkeypatch.context() as patch:
+        patch.setattr(_toolkit, "_windows_compiler_paths", probe)
+        patch.setattr(subprocess, "run", Mock(side_effect=[result]))
+        with pytest.raises(RuntimeError, match=diagnostic):
+            _aot_pack._consumer_linker_version()
+        assert not attempts and not calls
+
+    assert _aot_pack._consumer_linker_version() == (13, 5)
+    assert attempts == [paths["nvjitlink"]]
 
 
 @pytest.mark.usefixtures("isolated_windows_pack_linker")

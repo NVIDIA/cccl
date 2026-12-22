@@ -97,7 +97,8 @@ On Linux, CuTe links the CUB LTO-IR with its bundled CUDA toolchain
 the same nvJitLink DLL for pack hits and later JIT compilation. The package
 loads only the linker in the calling process on a pack hit. If CUDA
 Pathfinder already selected a different DLL, the package rejects the hit.
-Start a new process with the intended toolkit selected.
+Start a new process with the intended toolkit selected. If the toolkit
+probe times out or cannot start, the next lookup retries the probe.
 
 If you deploy without CUDA headers or NVRTC, CUDA Pathfinder locates the
 standalone nvJitLink DLL. In that case the pack must cover every
