@@ -67,6 +67,30 @@ def test_environment_example():
     np.testing.assert_array_equal(output, values.cumsum(dtype=np.int32))
 
 
+def test_missing_topk_header_allows_target_and_fingerprint(
+    monkeypatch, tmp_path
+):
+    """A partial CCCL bundle still has an identity and a compiler target."""
+
+    missing = "cub/block/block_topk.cuh"
+    for header in _environment._PROBE_HEADERS:
+        path = tmp_path / header
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    monkeypatch.setenv("CUDA_COOP_CUTLASS_CCCL_ROOT", str(tmp_path))
+    (tmp_path / missing).unlink()
+
+    assert not coop.is_available()
+    assert missing in coop.availability_reason()
+    assert coop.resolve_target_arch().startswith("sm_")
+    digest = coop.cache_fingerprint()
+    assert not coop.is_available()
+
+    (tmp_path / missing).touch()
+    assert coop.cache_fingerprint() != digest
+    assert coop.is_available()
+
+
 def test_fresh_process_probes_do_not_create_cuda_context():
     """Verify host probes leave cuCtxGetCurrent null in a fresh interpreter."""
 
@@ -103,8 +127,10 @@ def test_family_target_fallback_executes_on_blackwell_or_newer(monkeypatch):
 
     real_resolve = _environment._resolve_toolchain_libraries
 
-    def restricted_toolchain(dsl_cuda_version):
-        paths, libs, nvrtc_ver, archs = real_resolve(dsl_cuda_version)
+    def restricted_toolchain(dsl_cuda_version, *, required_headers):
+        paths, libs, nvrtc_ver, archs = real_resolve(
+            dsl_cuda_version, required_headers=required_headers
+        )
         base_arch = major * 10
         filtered = tuple(
             a for a in archs if (a // 10 != major) or (a == base_arch)

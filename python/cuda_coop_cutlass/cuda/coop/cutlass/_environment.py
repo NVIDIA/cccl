@@ -37,6 +37,12 @@ Call these functions from ordinary Python code, outside any kernel or
 ``@cute.jit`` function. None of them allocates GPU memory or creates a CUDA
 context.
 
+All four helpers require a CCCL tree with ``cub/version.cuh``,
+``thrust/version.h``, ``cuda/std/cstdint`` and ``nv/target``. Only the readiness
+checks require the headers for every cooperative primitive. For example,
+a missing TopK header makes :func:`~cuda.coop.cutlass.is_available` return
+``False``. You can still select a target and fingerprint the partial tree.
+
 Readiness and target checks reuse successful results for the same device
 and configuration. Keep the selected headers in place while using those
 results. The process also caches driver initialization failures and
@@ -101,9 +107,17 @@ _MIN_NVRTC_MINOR = 1
 _MIN_DEVICE_CAPABILITY = (8, 0)
 _SUFFIX_RANK = {"": 0, "f": 1, "a": 2}
 
+_BASE_HEADERS = (
+    "cub/version.cuh",
+    "thrust/version.h",
+    "cuda/std/cstdint",
+    "nv/target",
+)
+
 # Lowerings register headers lazily. Check every direct CCCL include without
 # importing lowerings and changing which headers later compilations require.
 _PROBE_HEADERS = (
+    *_BASE_HEADERS,
     "cub/block/block_adjacent_difference.cuh",
     "cub/block/block_discontinuity.cuh",
     "cub/block/block_exchange.cuh",
@@ -119,7 +133,6 @@ _PROBE_HEADERS = (
     "cub/block/block_store.cuh",
     "cub/block/block_topk.cuh",
     "cub/util_type.cuh",
-    "cub/version.cuh",
     "cub/warp/warp_exchange.cuh",
     "cub/warp/warp_load.cuh",
     "cub/warp/warp_merge_sort.cuh",
@@ -130,12 +143,9 @@ _PROBE_HEADERS = (
     "cuda/functional",
     "cuda/hierarchy",
     "cuda/std/__type_traits/conditional.h",
-    "cuda/std/cstdint",
     "cuda/std/functional",
     "cuda/std/limits",
     "cuda/std/type_traits",
-    "nv/target",
-    "thrust/version.h",
 )
 
 _CACHE_LOCK = threading.RLock()
@@ -446,6 +456,8 @@ def _read_driver_device_capability(
 
 def _resolve_toolchain_libraries(
     dsl_cuda_version: tuple[int, int],
+    *,
+    required_headers: tuple[str, ...],
 ) -> tuple[Any, ToolkitCompilerLibraries, tuple[int, int], tuple[int, ...]]:
     """Resolve headers, preload NVRTC/nvJitLink and query supported archs."""
 
@@ -454,7 +466,7 @@ def _resolve_toolchain_libraries(
     paths = resolve_include_paths(
         start=Path(__file__),
         configured_roots=(os.environ.get("CUDA_COOP_CUTLASS_CCCL_ROOT"),),
-        required_headers=_PROBE_HEADERS,
+        required_headers=required_headers,
     )
     # Require a CUDA include root before preloading compiler libraries.
     paths.as_tuple()
@@ -717,9 +729,10 @@ def _probe_device(
             _TARGET_ARCH_CACHE[cache_key] = result
         return result
 
+    headers = _PROBE_HEADERS if require_dsl_execution else _BASE_HEADERS
     try:
         _, _, nvrtc_version, supported_archs = _resolve_toolchain_libraries(
-            dsl_cuda_version
+            dsl_cuda_version, required_headers=headers
         )
         arch_enum = _load_cute_arch_enum()
     except Exception as exc:
@@ -806,7 +819,7 @@ def _package_python_digest() -> str:
 
 
 def availability_reason(device: int | None = None) -> str | None:
-    """Explain why cooperative kernels cannot run on a GPU, or return ``None``.
+    """Explain a failed readiness check, or return ``None``.
 
     .. code-block:: python
 
@@ -1005,7 +1018,7 @@ def cache_fingerprint() -> str:
         _runtime.validate_cutlass_runtime()
         dsl_version, dsl_cuda_version = _query_dsl_versions()
         paths, libraries, nvrtc_version, _ = _resolve_toolchain_libraries(
-            dsl_cuda_version
+            dsl_cuda_version, required_headers=_BASE_HEADERS
         )
     except ImportError as exc:
         raise RuntimeError(str(exc)) from exc

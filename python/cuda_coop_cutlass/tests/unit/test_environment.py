@@ -161,7 +161,7 @@ def env_stub(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         lambda: (state.dsl_version, state.dsl_cuda_version),
     )
 
-    def resolve_toolchain(dsl_cuda_version):
+    def resolve_toolchain(dsl_cuda_version, *, required_headers):
         state.toolchain_calls += 1
         if state.nvrtc_version[0] != 13 or state.nvrtc_version[1] < 1:
             raise RuntimeError(
@@ -253,13 +253,13 @@ def test_header_resolution_failure_retries_after_repair(
     ) / missing
     resolve = _environment._resolve_toolchain_libraries
 
-    def check_headers(dsl_cuda_version):
+    def check_headers(dsl_cuda_version, *, required_headers):
         if not header.is_file():
             if missing == "nv/target":
                 raise HeaderResolutionError("missing nv/target")
             # Exercise the real toolkit preflight before any library load.
             _environment.preload_toolkit_compiler_libraries(env_stub.paths.cuda)
-        return resolve(dsl_cuda_version)
+        return resolve(dsl_cuda_version, required_headers=required_headers)
 
     monkeypatch.setattr(
         _environment, "_resolve_toolchain_libraries", check_headers
@@ -652,10 +652,11 @@ def test_probe_headers_cover_renderer_includes_and_registered_headers():
         for renderer in _rendering._BUNDLE_RENDERERS.values():
             for line in renderer.include_lines:
                 required.update(include.findall(line))
-        required.update(
-            {"cub/version.cuh", "thrust/version.h",
-             "cuda/std/cstdint", "nv/target"}
-        )
+        assert set(_environment._BASE_HEADERS) == {
+            "cub/version.cuh", "thrust/version.h",
+            "cuda/std/cstdint", "nv/target",
+        }
+        required.update(_environment._BASE_HEADERS)
         diff = required.symmetric_difference(_environment._PROBE_HEADERS)
         assert not diff, diff
         """
@@ -667,8 +668,8 @@ def test_probe_headers_cover_renderer_includes_and_registered_headers():
     )
 
 
-def test_missing_block_scan_header_prevents_readiness(monkeypatch, tmp_path):
-    missing = "cub/block/block_scan.cuh"
+@pytest.mark.parametrize("missing", ["cub/block/block_scan.cuh", "nv/target"])
+def test_missing_header_prevents_readiness(monkeypatch, tmp_path, missing):
     for header in _environment._PROBE_HEADERS:
         if header != missing:
             path = tmp_path / header
@@ -680,10 +681,11 @@ def test_missing_block_scan_header_prevents_readiness(monkeypatch, tmp_path):
 
     assert not coop.is_available()
     assert missing in coop.availability_reason(0)
-    with pytest.raises(RuntimeError, match=re.escape(missing)):
-        coop.resolve_target_arch(0)
-    with pytest.raises(HeaderResolutionError, match=re.escape(missing)):
-        coop.cache_fingerprint()
+    if missing == "nv/target":
+        with pytest.raises(RuntimeError, match=re.escape(missing)):
+            coop.resolve_target_arch(0)
+        with pytest.raises(HeaderResolutionError, match=re.escape(missing)):
+            coop.cache_fingerprint()
 
 
 def test_invalid_cccl_root_reports_unavailable_and_fails_fingerprint(
