@@ -662,6 +662,26 @@ static_assert(!check_equality_comparable_with<one_way_ne, explicit_operators>())
 #endif // TEST_STD_VER > 2017
 } // namespace types_fit_for_purpose
 
+// P2404R3: comparing with an int must not require copying the common type.
+struct move_only
+{
+  TEST_FUNC move_only(int);
+  TEST_FUNC move_only(const move_only&) = delete;
+  TEST_FUNC move_only(move_only&&)      = default;
+
+  TEST_FUNC friend bool operator==(const move_only&, const move_only&);
+  TEST_FUNC friend bool operator!=(const move_only&, const move_only&);
+  TEST_FUNC friend bool operator<(const move_only&, const move_only&);
+  TEST_FUNC friend bool operator>(const move_only&, const move_only&);
+  TEST_FUNC friend bool operator<=(const move_only&, const move_only&);
+  TEST_FUNC friend bool operator>=(const move_only&, const move_only&);
+};
+
+static_assert(!cuda::std::common_reference_with<const move_only&, const int&>);
+static_assert(check_equality_comparable_with<move_only, int>());
+static_assert(cuda::std::totally_ordered_with<move_only, int>);
+static_assert(cuda::std::totally_ordered_with<int, move_only>);
+
 int main(int, char**)
 {
   return 0;

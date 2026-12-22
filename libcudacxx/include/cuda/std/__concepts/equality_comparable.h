@@ -21,14 +21,24 @@
 #endif // no system header
 
 #include <cuda/std/__concepts/boolean_testable.h>
-#include <cuda/std/__concepts/common_reference_with.h>
 #include <cuda/std/__concepts/concept_macros.h> // IWYU pragma: keep
+#include <cuda/std/__concepts/convertible_to.h>
+#include <cuda/std/__concepts/same_as.h>
 #include <cuda/std/__type_traits/common_reference.h>
 #include <cuda/std/__type_traits/make_const_lvalue_ref.h>
+#include <cuda/std/__type_traits/remove_cvref.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+
+// [concept.comparisoncommontype]
+// A comparison can bind a reference to the common type without copying it.
+template <class _Tp, class _Up, class _Cp = common_reference_t<const _Tp&, const _Up&>>
+_CCCL_CONCEPT __comparison_common_type_with_impl =
+  same_as<_Cp, common_reference_t<const _Up&, const _Tp&>>
+  && (convertible_to<const _Tp&, const _Cp&> || convertible_to<_Tp, const _Cp&>)
+  && (convertible_to<const _Up&, const _Cp&> || convertible_to<_Up, const _Cp&>);
 
 #if _CCCL_HAS_CONCEPTS()
 
@@ -49,7 +59,7 @@ concept equality_comparable = __weakly_equality_comparable_with<_Tp, _Tp>;
 template <class _Tp, class _Up>
 concept equality_comparable_with =
   equality_comparable<_Tp> && equality_comparable<_Up>
-  && common_reference_with<__make_const_lvalue_ref<_Tp>, __make_const_lvalue_ref<_Up>>
+  && __comparison_common_type_with_impl<remove_cvref_t<_Tp>, remove_cvref_t<_Up>>
   && equality_comparable<common_reference_t<__make_const_lvalue_ref<_Tp>, __make_const_lvalue_ref<_Up>>>
   && __weakly_equality_comparable_with<_Tp, _Up>;
 
@@ -81,7 +91,7 @@ _CCCL_CONCEPT_FRAGMENT(
   requires()(
     requires(equality_comparable<_Tp>),
     requires(equality_comparable<_Up>),
-    requires(common_reference_with<__make_const_lvalue_ref<_Tp>, __make_const_lvalue_ref<_Up>>),
+    requires(__comparison_common_type_with_impl<remove_cvref_t<_Tp>, remove_cvref_t<_Up>>),
     requires(equality_comparable<common_reference_t<__make_const_lvalue_ref<_Tp>, __make_const_lvalue_ref<_Up>>>),
     requires(__weakly_equality_comparable_with<_Tp, _Up>)));
 
