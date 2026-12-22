@@ -9,6 +9,7 @@
 
 #include "catch2_large_problem_helper.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
 
 // Writes `value` to the output index `index` from a kernel, like an algorithm under test would
@@ -61,7 +62,7 @@ CUB_TEST("large_problem_test_helper records the writes that an algorithm must no
     expected.out_of_range = 1;
   }
 
-  const detail::unexpected_writes_t recorded = helper.unexpected_writes[0];
+  const auto recorded = c2h::read_single(helper.stream, helper.unexpected_writes);
   REQUIRE(recorded.out_of_range == expected.out_of_range);
   REQUIRE(recorded.first_wrong_value == expected.first_wrong_value);
   REQUIRE(recorded.first_repeated_write == expected.first_repeated_write);

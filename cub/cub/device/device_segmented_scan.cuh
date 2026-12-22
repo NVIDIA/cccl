@@ -170,9 +170,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or, equivalently
-  //!    // #include <cub/device/device_segmented_scan.cuh>
+  //!    #include <cub/device/device_segmented_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output

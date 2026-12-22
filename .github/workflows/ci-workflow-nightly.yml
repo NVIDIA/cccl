@@ -39,6 +39,22 @@ jobs:
     with:
       workflows: nightly
 
+  windows-arm64-python-wheels:
+    name: Windows ARM64 Python wheels
+    if: >-
+      ${{
+        vars.WINDOWS_ARM64_GPU_RUNNER != '' &&
+        !github.event.repository.fork &&
+        contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) &&
+        github.ref_type == 'branch' &&
+        github.ref_name == github.event.repository.default_branch
+      }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-python-wheel-win-arm64.yml
+    with:
+      gpu-runner: ${{ vars.WINDOWS_ARM64_GPU_RUNNER }}
+
   build-rapids:
     name: Build RAPIDS
     if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
@@ -102,6 +118,40 @@ jobs:
       - name: Build vLLM
         run: ./ci/vllm/build_vllm.sh
 
+  build-sglang:
+    name: Build SGLang
+    if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+    runs-on: linux-amd64-cpu16m
+    container:
+      # SGLang's nightly image of its main branch.
+      image: lmsysorg/sglang:dev
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build SGLang's ahead-of-time kernels
+        run: ./ci/sglang/build_sglang.sh aot
+
+  test-sglang:
+    name: Test SGLang JIT kernels
+    if: ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) }}
+    runs-on: linux-amd64-gpu-h100-latest-1
+    container:
+      image: lmsysorg/sglang:dev
+      options: --gpus all
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and run SGLang's JIT kernels
+        run: ./ci/sglang/build_sglang.sh jit
+
   analyze-failures:
     name: Analyze nightly failures
     if: >-
@@ -113,20 +163,26 @@ jobs:
         github.ref_name == github.event.repository.default_branch &&
         (
           needs.matrix-build.result == 'failure' ||
+          needs.windows-arm64-python-wheels.result == 'failure' ||
           needs.build-rapids.result == 'failure' ||
           needs.build-matx.result == 'failure' ||
           needs.build-pytorch.result == 'failure' ||
           needs.build-flashinfer.result == 'failure' ||
-          needs.build-vllm.result == 'failure'
+          needs.build-vllm.result == 'failure' ||
+          needs.build-sglang.result == 'failure' ||
+          needs.test-sglang.result == 'failure'
         )
       }}
     needs:
       - matrix-build
+      - windows-arm64-python-wheels
       - build-rapids
       - build-matx
       - build-pytorch
       - build-flashinfer
       - build-vllm
+      - build-sglang
+      - test-sglang
     permissions:
       actions: read
       checks: read

@@ -297,12 +297,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSelect::UniqueByKey
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -593,11 +587,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     if (const auto error = CubDebug(
           launcher_factory(init_grid_size, init_kernel_threads, 0, stream)
             .doit(kernel_source.CompactInitKernel(), tile_state, num_tiles, d_num_selected_out)))
-    {
-      return error;
-    }
-
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

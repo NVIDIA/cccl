@@ -62,6 +62,44 @@ def test_reduce_example(items_per_thread):
     np.testing.assert_array_equal(maxima, values.max())
 
 
+def test_thread_to_block_sum_example():
+    # cutlass-thread-reduce-example-begin
+    from cutlass import cute
+
+    import cuda.coop.cutlass as coop
+
+    @cute.kernel
+    def summarize(
+        source: cute.Pointer, seeds: cute.Pointer, destination: cute.Pointer
+    ):
+        block = coop.this_block()
+        values = coop.load(block, source, items_per_thread=4)
+        subtotal = coop.sum(
+            coop.this_thread(), values, initial_value=seeds[block.rank()]
+        )
+        total = coop.sum(block, subtotal)
+        if block.rank() == 0:
+            destination[0] = total
+
+    @cute.jit
+    def launch(
+        source: cute.Pointer, seeds: cute.Pointer, destination: cute.Pointer
+    ):
+        summarize(source, seeds, destination).launch(grid=1, block=64)
+
+    # cutlass-thread-reduce-example-end
+    values = np.arange(64 * 4, dtype=np.int32)
+    seeds = np.arange(1, 65, dtype=np.int32)
+    observed = np.full(1, -1, dtype=np.int32)
+    with (
+        device_array(values) as source,
+        device_array(seeds) as initial_values,
+        device_array(observed) as destination,
+    ):
+        launch(source, initial_values, destination)
+    assert observed[0] == values.sum() + seeds.sum()
+
+
 def test_logical_warp_sums_across_blocks():
     from cutlass import cute
 

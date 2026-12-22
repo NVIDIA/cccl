@@ -67,7 +67,8 @@ The conversion produces a non-owning DLPack view of the ``mdspan`` data and meta
 - ``DLTensor::ndim`` is ``mdspan.rank()``.
 - For rank > 0, ``DLTensor::shape[i]`` is ``mdspan.extent(i)``.
 - For rank > 0, ``DLTensor::strides[i]`` is ``mdspan.stride(i)``.
-- ``DLTensor::byte_offset`` is always ``0``.
+- If ``mdspan.size() > 0`` and the layout is ``cuda::layout_stride_relaxed``, ``DLTensor::byte_offset`` is ``mdspan.mapping().offset() * sizeof(T)``.
+  Otherwise, ``DLTensor::byte_offset`` is ``0``.
 - ``DLTensor::device`` is:
 
   - ``{kDLCPU, 0}`` for ``cuda::host_mdspan``
@@ -93,6 +94,7 @@ Runtime errors
 --------------
 
 - If any ``extent(i)`` or ``stride(i)`` cannot be represented in ``int64_t``, the conversion raises an ``std::invalid_argument`` exception.
+- If the byte offset does not fit in ``uint64_t``, the conversion throws ``std::invalid_argument``.
 
 Availability notes
 ------------------

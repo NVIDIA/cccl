@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <ostream>
@@ -295,6 +296,42 @@ CUB_TEST("DeviceTransform::Transform uncommon types", "[device][transform]", CUB
   c2h::host_vector<type> b_h   = b;
   c2h::host_vector<type> reference_h(num_items);
   std::transform(a_h.begin(), a_h.end(), b_h.begin() + offset_b, reference_h.begin(), uncommon_plus{});
+  REQUIRE(c2h::host_vector<type>(result) == reference_h);
+}
+
+struct copy_op
+{
+  template <typename T>
+  __host__ __device__ auto operator()(const T& value) const -> T
+  {
+    return value;
+  }
+};
+
+// On Ampere, the tiles are staged in shared memory together with the bytes before and after them that pad the copy to
+// 16 bytes. This padding is largest when the input starts at the smallest offset that its alignment permits. With
+// assertions enabled, the kernel checks that the staged tiles fit into the requested shared memory.
+CUB_TEST("DeviceTransform::Transform input with largest padding in shared memory",
+         "[device][transform]",
+         CUB_SMALL,
+         c2h::type_list<char3, short3, int3, longlong3>)
+{
+  using type = c2h::get<0, TestType>;
+
+  const int num_items = GENERATE(1, 100, 1'000, 100'000); // try to hit the small and full tile code paths
+  CAPTURE(num_items, c2h::type_name<type>());
+
+  c2h::device_vector<char> bytes((num_items + 1) * sizeof(type), thrust::no_init);
+  c2h::gen(C2H_SEED(1), bytes);
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+  const auto* input = reinterpret_cast<const type*>(thrust::raw_pointer_cast(bytes.data()) + alignof(type));
+
+  c2h::device_vector<type> result(num_items, thrust::default_init);
+  transform_many(input, result.begin(), num_items, copy_op{});
+
+  c2h::host_vector<char> bytes_h = bytes;
+  c2h::host_vector<type> reference_h(num_items);
+  std::memcpy(reference_h.data(), bytes_h.data() + alignof(type), num_items * sizeof(type));
   REQUIRE(c2h::host_vector<type>(result) == reference_h);
 }
 
@@ -791,6 +828,73 @@ CUB_TEST("DeviceTransform::Transform not trivially relocatable", "[device][trans
   REQUIRE((reference == result));
 }
 
+// The vectorized kernel loads the elements in memory of an unwrappable input, so it must not be selected when those
+// cannot be copied or loaded in vectors, regardless of the value type of the iterator.
+struct record3
+{
+  unsigned char bytes[3];
+};
+
+struct sum_record3_op
+{
+  __host__ __device__ auto operator()(const record3& r) const -> int
+  {
+    return r.bytes[0] + r.bytes[1] + r.bytes[2];
+  }
+};
+
+struct non_trivial_data_op
+{
+  __host__ __device__ auto operator()(const non_trivial& nt) const -> int
+  {
+    return nt.data;
+  }
+};
+
+template <typename It>
+constexpr bool selects_vectorized(int cc_major, int cc_minor)
+{
+  using selector = cub::detail::transform::policy_selector_from_types<false, true, cuda::std::tuple<It>, int*>;
+  return selector{}(cuda::compute_capability{cc_major, cc_minor}).algorithm == cub::TransformAlgorithm::vectorized;
+}
+
+using record3_it     = cuda::transform_iterator<sum_record3_op, const record3*>;
+using non_trivial_it = cuda::transform_iterator<non_trivial_data_op, const non_trivial*>;
+static_assert(!selects_vectorized<record3_it>(7, 5) && !selects_vectorized<non_trivial_it>(7, 5));
+static_assert(!selects_vectorized<record3_it>(8, 0) && !selects_vectorized<non_trivial_it>(8, 0));
+static_assert(!selects_vectorized<record3_it>(9, 0) && !selects_vectorized<non_trivial_it>(9, 0));
+static_assert(!selects_vectorized<record3_it>(10, 0) && !selects_vectorized<non_trivial_it>(10, 0));
+
+CUB_TEST("DeviceTransform::Transform with transform_iterator over elements that cannot be loaded in vectors",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  const int num_items = GENERATE(100, 100'000); // try to hit the small and full tile code paths
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+
+  SECTION("size is not a power of two")
+  {
+    c2h::device_vector<record3> input(num_items, record3{{1, 2, 3}});
+    transform_many(cuda::std::make_tuple(cuda::make_transform_iterator(
+                     static_cast<const record3*>(thrust::raw_pointer_cast(input.data())), sum_record3_op{})),
+                   result.begin(),
+                   num_items,
+                   cuda::std::identity{});
+    REQUIRE((c2h::device_vector<int>(num_items, 6) == result));
+  }
+
+  SECTION("not trivially relocatable")
+  {
+    c2h::device_vector<non_trivial> input(num_items, non_trivial{42});
+    transform_many(cuda::std::make_tuple(cuda::make_transform_iterator(
+                     static_cast<const non_trivial*>(thrust::raw_pointer_cast(input.data())), non_trivial_data_op{})),
+                   result.begin(),
+                   num_items,
+                   cuda::std::identity{});
+    REQUIRE((c2h::device_vector<int>(num_items, 42) == result));
+  }
+}
+
 CUB_TEST("DeviceTransform::Transform buffer start alignment",
          "[device][transform]",
          CUB_SMALL,
@@ -1151,6 +1255,48 @@ CUB_TEST("DeviceTransform::Transform selects the bulk copy kernel for unwrappabl
   }
   result_h = result;
   REQUIRE(result_h == expected);
+}
+#endif // TEST_LAUNCH == 0
+
+#if TEST_LAUNCH == 0
+struct force_prefetch_policy
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::TransformPolicy policy) const
+    -> cub::TransformPolicy
+  {
+    policy.algorithm = cub::TransformAlgorithm::prefetch;
+    return policy;
+  }
+};
+
+struct plus_1000
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(int value) const -> int
+  {
+    return value + 1000;
+  }
+};
+
+// the prefetch kernel cannot prefetch volatile memory, but must still compile
+CUB_TEST("DeviceTransform::Transform prefetch kernel with transform_iterator over a pointer to volatile",
+         "[device][transform]",
+         CUB_SMALL)
+{
+  const int num_items = 10'000;
+  c2h::device_vector<int> input(num_items, thrust::no_init);
+  thrust::sequence(input.begin(), input.end());
+  c2h::device_vector<int> result(num_items, thrust::no_init);
+
+  volatile int* input_ptr = thrust::raw_pointer_cast(input.data());
+  auto env                = cuda::execution::tune(force_prefetch_policy{});
+  REQUIRE(
+    cudaSuccess
+    == cub::DeviceTransform::Transform(
+      cuda::make_transform_iterator(input_ptr, plus_1000{}), result.begin(), num_items, cuda::std::identity{}, env));
+
+  c2h::device_vector<int> expected(num_items, thrust::no_init);
+  thrust::sequence(expected.begin(), expected.end(), 1000);
+  REQUIRE(expected == result);
 }
 #endif // TEST_LAUNCH == 0
 

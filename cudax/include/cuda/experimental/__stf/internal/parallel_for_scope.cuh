@@ -971,7 +971,7 @@ public:
       // TODO optimize the case where there was a single block to write to result ??
       reserved::loop_redux<Fun_no_ref, sub_shape_t, deps_tup_t, ops_and_inits>
         <<<static_cast<int>(blocks), static_cast<int>(block_size), dyn_shmem_size, stream>>>(
-          static_cast<int>(n), sub_shape, mv(f), arg_instances, d_redux_buffer);
+          n, sub_shape, mv(f), arg_instances, d_redux_buffer);
 
       reserved::loop_redux_finalize<deps_tup_t, ops_and_inits>
         <<<1, finalize_block_size, dynamic_shared_mem_finalize, stream>>>(arg_instances, d_redux_buffer, blocks);
@@ -1096,7 +1096,7 @@ public:
     {
       reserved::loop<Fun_no_ref, sub_shape_t, deps_tup_t>
         <<<static_cast<int>(blocks), static_cast<int>(block_size), 0, t.get_stream(place_index)>>>(
-          static_cast<int>(n), sub_shape, mv(f), arg_instances);
+          n, sub_shape, mv(f), arg_instances);
     }
     else if constexpr (::cuda::std::is_same_v<context, graph_ctx>)
     {
