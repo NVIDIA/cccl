@@ -97,8 +97,8 @@ void check_all_reduce_sum(int distribution)
       magnitude += std::abs(value);
     }
     const bool participates  = !Divergent || (first / Width) % 2 == 0;
-    constexpr double epsilon = cuda::std::numeric_limits<float>::epsilon();
-    constexpr double denorm  = cuda::std::numeric_limits<float>::denorm_min();
+    constexpr double epsilon = static_cast<double>(cuda::std::numeric_limits<float>::epsilon());
+    constexpr double denorm  = static_cast<double>(cuda::std::numeric_limits<float>::denorm_min());
     const double bound       = (magnitude * epsilon * 5) + (Width * denorm);
     for (int lane = 0; lane < Width; ++lane)
     {
