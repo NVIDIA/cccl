@@ -95,9 +95,13 @@ version.
 On Linux, CuTe links the CUB LTO-IR with its bundled CUDA toolchain
 (``cutlass.CUDA_VERSION``). On Windows, a complete CUDA Toolkit supplies
 the same nvJitLink DLL for pack hits and later JIT compilation. The package
-loads only the linker in the calling process on a pack hit. If you deploy
-without CUDA headers or NVRTC, CUDA Pathfinder locates the standalone
-nvJitLink DLL. In that case the pack must cover every specialization.
+loads only the linker in the calling process on a pack hit. If CUDA
+Pathfinder already selected a different DLL, the package rejects the hit.
+Start a new process with the intended toolkit selected.
+
+If you deploy without CUDA headers or NVRTC, CUDA Pathfinder locates the
+standalone nvJitLink DLL. In that case the pack must cover every
+specialization.
 
 In Python, wrap the call that traces the kernel.
 
