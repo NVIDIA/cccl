@@ -3,7 +3,10 @@
 
 #include <cub/block/block_topk.cuh>
 #include <cub/block/specializations/block_topk_air.cuh>
+#include <cub/detail/null_type.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 
+#include <thrust/device_vector.h>
 #include <thrust/memory.h>
 
 #include <cuda/std/__type_traits/conditional.h>
