@@ -223,7 +223,7 @@ def bundle_include_lines(requests: Iterable[Any]) -> list[str]:
 def registered_bundle_headers() -> dict[str, str]:
     """Merge header mappings and reject conflicting paths.
 
-    The compiler resolves these headers before computing the bundle cache key.
+    A renderer can register headers for multiple specializations.
     """
 
     headers: dict[str, str] = {}
@@ -238,6 +238,18 @@ def registered_bundle_headers() -> dict[str, str]:
                 )
             headers[include] = relative_path
     return {include: headers[include] for include in sorted(headers)}
+
+
+def bundle_headers(requests: Iterable[Any]) -> tuple[str, ...]:
+    """Require only the CCCL headers selected for this trace."""
+
+    includes = set(bundle_include_lines(requests))
+    # Load and Store register bare paths. Other renderers use include lines.
+    return tuple(
+        path
+        for include, path in registered_bundle_headers().items()
+        if include in includes or f"#include <{include}>" in includes
+    )
 
 
 def make_scratch_layout_probe(requirement_key, cpp_type):
