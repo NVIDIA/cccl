@@ -412,12 +412,9 @@ TEST_FUNC void test(const float val)
   test<__nv_bfloat16>(val);
 #  endif // _LIBCUDACXX_HAS_NVBF16()
 #  if _CCCL_HAS_FLOAT128()
-  test_modf<__float128>(val);
+  test<__float128>(val);
 #  endif // _CCCL_HAS_FLOAT128()
 #endif // !_CCCL_TILE_COMPILATION()
-#if _CCCL_HAS_FLOAT128()
-  test_fmod<__float128>(val);
-#endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
   test<int>(static_cast<int>(val));
