@@ -141,7 +141,7 @@ public:
       , __value_(::cuda::std::move(__value))
   {}
 
-  _CCCL_API constexpr iota_view(
+  _CCCL_API constexpr explicit iota_view(
     type_identity_t<_Start> __value,
     type_identity_t<_BoundSentinel> __bound_sentinel) noexcept(is_nothrow_move_constructible_v<_Start>
                                                                && is_nothrow_move_constructible_v<_BoundSentinel>)
@@ -159,19 +159,19 @@ public:
 
   _CCCL_TEMPLATE(class _BoundSentinel2 = _BoundSentinel)
   _CCCL_REQUIRES(same_as<_Start, _BoundSentinel2>)
-  _CCCL_API constexpr iota_view(__iterator __first, __iterator __last)
+  _CCCL_API constexpr explicit iota_view(__iterator __first, __iterator __last)
       : iota_view(*__first, *__last)
   {}
 
   _CCCL_TEMPLATE(class _BoundSentinel2 = _BoundSentinel)
   _CCCL_REQUIRES(same_as<_BoundSentinel2, unreachable_sentinel_t>)
-  _CCCL_API constexpr iota_view(__iterator __first, _BoundSentinel __last)
+  _CCCL_API constexpr explicit iota_view(__iterator __first, _BoundSentinel __last)
       : iota_view(*__first, ::cuda::std::move(__last))
   {}
 
   _CCCL_TEMPLATE(class _BoundSentinel2 = _BoundSentinel)
   _CCCL_REQUIRES((!same_as<_Start, _BoundSentinel2>) _CCCL_AND(!same_as<_Start, unreachable_sentinel_t>))
-  _CCCL_API constexpr iota_view(__iterator __first, __sentinel __last)
+  _CCCL_API constexpr explicit iota_view(__iterator __first, __sentinel __last)
       : iota_view(*__first, ::cuda::std::move(__last.__bound_sentinel_))
   {}
 
