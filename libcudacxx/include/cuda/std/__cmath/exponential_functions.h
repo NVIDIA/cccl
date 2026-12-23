@@ -433,6 +433,19 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
     (return ::__nv_fp128_ldexp(__x, __e);), (return ::cuda::std::__ldexp_fp128_impl(__x, __e);))
 #  endif // ^^^ !_CCCL_BUILTIN_LDEXPF128 ^^^
 }
+
+// For binary floating-point types, scaling by a power of the radix is equivalent to ldexp.
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 scalbn(__float128 __x, int __y) noexcept
+{
+  return ::cuda::std::ldexp(__x, __y);
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API inline __float128 scalbln(__float128 __x, long __y) noexcept
+{
+  // Larger exponents already overflow or underflow every finite nonzero binary128 value.
+  const long __e = ::cuda::std::clamp<long>(__y, numeric_limits<int>::min(), numeric_limits<int>::max());
+  return ::cuda::std::scalbn(__x, static_cast<int>(__e));
+}
 #endif // _CCCL_HAS_FLOAT128()
 
 template <class _Integer, enable_if_t<is_integral_v<_Integer>, int> = 0>

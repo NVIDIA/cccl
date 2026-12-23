@@ -403,6 +403,19 @@ TEST_HOST_DEVICE_FUNC void test_scalbln(T val)
               T(-cuda::std::numeric_limits<T>::infinity())));
     assert(cuda::std::isnan(cuda::std::scalbln(T(cuda::std::numeric_limits<T>::quiet_NaN()), 1)));
   }
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    // Narrowing a wide exponent before clamping it can reverse the direction of scaling.
+    const T tiny = cuda::std::numeric_limits<T>::denorm_min();
+    const T max  = cuda::std::numeric_limits<T>::max();
+    const T inf  = cuda::std::numeric_limits<T>::infinity();
+    assert(eq(cuda::std::scalbln(tiny, cuda::std::numeric_limits<long>::max()), inf));
+    const T underflow = cuda::std::scalbln(-max, cuda::std::numeric_limits<long>::min());
+    assert(eq(underflow, T(0)));
+    assert(cuda::std::signbit(underflow));
+  }
+#endif // _CCCL_HAS_FLOAT128()
   if constexpr (cuda::std::is_same_v<T, float>)
   {
     assert(eq(cuda::std::scalblnf(T(0.0), 800), T(0.0)));
@@ -449,6 +462,16 @@ TEST_HOST_DEVICE_FUNC void test_scalbn(T val)
               T(-cuda::std::numeric_limits<T>::infinity())));
     assert(cuda::std::isnan(cuda::std::scalbn(T(cuda::std::numeric_limits<T>::quiet_NaN()), 1)));
   }
+#if _CCCL_HAS_FLOAT128()
+  if constexpr (cuda::std::is_same_v<T, __float128>)
+  {
+    const T tiny = cuda::std::numeric_limits<T>::denorm_min();
+    const T x    = val + cuda::std::numeric_limits<T>::epsilon();
+    assert(eq(cuda::std::scalbn(val, -16494), tiny));
+    assert(eq(cuda::std::scalbn(-tiny, 16494), -val));
+    assert(eq(cuda::std::scalbn(x, 1), x + x));
+  }
+#endif // _CCCL_HAS_FLOAT128()
   if constexpr (cuda::std::is_same_v<T, float>)
   {
     assert(eq(cuda::std::scalbnf(T(0.0), 800), T(0.0)));
@@ -583,6 +606,8 @@ TEST_HOST_DEVICE_FUNC void test(const float val)
 #if _CCCL_HAS_FLOAT128()
   test_frexp<__float128>(val);
   test_ldexp<__float128>(val);
+  test_scalbn<__float128>(val);
+  test_scalbln<__float128>(val);
 #endif // _CCCL_HAS_FLOAT128()
 
   test<unsigned short>(static_cast<unsigned short>(val));
