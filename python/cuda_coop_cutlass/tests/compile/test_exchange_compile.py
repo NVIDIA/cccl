@@ -178,7 +178,7 @@ class _Mode(str, Enum):
         ("timeslicing_warp", "only to blocks"),
         ("timeslicing_guarded", "warp_time_slicing is not supported"),
         ("selector_enum", "compile-time string"),
-        ("nested", "nested|unsupported|cannot"),
+        ("nested", "complete membership across all lane splits"),
         ("partial", "complete"),
         ("warp_striped_partial", "multiple of 32"),
         ("overflow", "not representable"),
@@ -266,7 +266,8 @@ def test_invalid_controls(case, expected):
         elif cutlass.const_expr(case == "selector_enum"):
             coop.exchange(group, value, mode=_Mode.BLOCKED)
         elif cutlass.const_expr(case == "nested"):
-            coop.exchange(coop.this_warp().group_by(16).group_by(8), value)
+            parent = coop.this_warp().group_by(12, exhaustive=False)
+            coop.exchange(parent.group_by(4), value)
         elif cutlass.const_expr(case == "partial"):
             coop.exchange(coop.this_warp().group_by(8), value)
         elif cutlass.const_expr(case == "warp_striped_partial"):

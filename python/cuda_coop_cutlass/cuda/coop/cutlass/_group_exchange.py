@@ -186,13 +186,14 @@ def exchange(
     Parameters
     ----------
     group : ThreadGroup
-        ``this_block()``, ``this_warp()``, or ``this_warp().group_by(n)``
-        with ``n`` of 1, 2, 4, 8, 16 or 32. Any other group is rejected
-        when the kernel is compiled. Every thread of the group makes the
-        call, on every trip of a loop that contains it, including a thread
-        whose items a scatter skips. On a warp or a group of lanes, the
-        other groups of the block can skip the call. A warp group needs a
-        block whose size is a multiple of 32.
+        ``this_block()``, ``this_warp()`` or groups of 1, 2, 4, 8, 16 or
+        32 lanes that cover the warp. See
+        :meth:`~cuda.coop.cutlass.ThreadGroup.group_by` for nested groups.
+        Every thread of the group makes the call on every trip of a loop
+        that contains it, including a thread whose items a scatter skips.
+        On a warp or a group of lanes, the other groups of the block can
+        skip the call. A warp group needs a block whose size is a multiple
+        of 32.
     value : ThreadData, CuTe register tensor or TensorSSA
         A payload. A register tensor or ``TensorSSA`` is read as a payload,
         and the result is a ``ThreadData`` that ``to_register_tensor`` or

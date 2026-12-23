@@ -386,6 +386,22 @@ def _plan_cub_reduce(
                 "physical warp; group_by widths below 17 would create "
                 "multiple groups with an incompatible CUB synchronization mask",
             )
+        # CUB selects a mask by physical lane / width. Every step between
+        # sibling groups must preserve the final group's alignment.
+        parent = resolved.parent
+        while parent is not None and parent.mapping is not None:
+            if (
+                parent.groups_per_parent != 1
+                and parent.group_thread_count % warp_width
+            ):
+                return _unsupported(
+                    call,
+                    resolved,
+                    UnsupportedReasonCode.GROUP_KIND,
+                    "CUB WarpReduce requires nested groups aligned to "
+                    "their width within the physical warp",
+                )
+            parent = parent.parent
         operation_name = (
             WarpReduceOperation.SUM
             if operation.operation is ReduceOperation.SUM

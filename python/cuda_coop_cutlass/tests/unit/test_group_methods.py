@@ -80,6 +80,36 @@ def test_block_query_allows_partial_warp(monkeypatch):
     assert group.hierarchy.block_thread_count == 48
 
 
+def test_nested_split_uses_immediate_parent(monkeypatch):
+    _facts(monkeypatch, exact_block_dim=(64, 1, 1))
+    parent = this_warp().group_by(12, exhaustive=False)
+    group = lowering._resolve_method_group(parent.group_by(3), "rank")
+    assert group.parent_unit_count == 12
+    assert group.groups_per_parent == 4
+    assert group.remainder_count == 0
+    assert not group.complete_membership
+    assert group.parent.hierarchy == group.hierarchy
+    assert group.parent.parent.hierarchy == group.hierarchy
+    with pytest.raises(ValueError, match="divide"):
+        parent.group_by(8)
+    with pytest.raises(ValueError, match="cannot exceed 12"):
+        parent.group_by(13, exhaustive=False)
+    with pytest.raises(NotImplementedError, match="group of warps"):
+        this_block().group_by(2).group_by(1)
+
+
+def test_nested_group_identity():
+    warp = this_warp()
+    groups = (
+        warp.group_by(4),
+        warp.group_by(8).group_by(4),
+        warp.group_by(16).group_by(8).group_by(4),
+        warp.group_by(16, exhaustive=False).group_by(8).group_by(4),
+    )
+    assert len({group.semantic_key for group in groups}) == len(groups)
+    assert len({group.symbol_suffix for group in groups}) == len(groups)
+
+
 @pytest.mark.parametrize("constructor", (this_cluster, this_grid))
 def test_cluster_mode_must_be_verified(monkeypatch, constructor):
     """Require verified launch mode before resolving cluster or grid metadata.

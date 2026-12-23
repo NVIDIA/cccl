@@ -7,7 +7,7 @@
 Typed null pointers and an explicit SM80 target permit compilation without
 a kernel launch. Native C++ layout probes measure scratch for every group
 in the block. Other cases distinguish supported warp subdivisions from
-nested mappings, partial physical warps, and unknown launch dimensions.
+incomplete mappings, partial physical warps, and unknown launch dimensions.
 """
 
 import cutlass
@@ -196,7 +196,8 @@ def test_unsupported_mapping(case):
         if cutlass.const_expr(case == "width_three"):
             group = coop.this_warp().group_by(3, exhaustive=False)
         elif cutlass.const_expr(case == "nested"):
-            group = coop.this_warp().group_by(8).group_by(4)
+            parent = coop.this_warp().group_by(24, exhaustive=False)
+            group = parent.group_by(4)
         else:
             group = coop.this_block().group_by(1)
         coop.load(group, memory, items_per_thread=2)
@@ -207,7 +208,7 @@ def test_unsupported_mapping(case):
 
     expected = {
         "width_three": "power-of-two group width",
-        "nested": "nested ThreadGroup.group_by is not supported",
+        "nested": "complete membership across all lane splits",
         "mapped_warps": (
             "does not support group kind|"
             "requires a block, physical warp, or logical warp group"
