@@ -142,5 +142,8 @@ def check_cutlass_hierarchy_surface() -> None:
     assert_type(logical.count_as(Uint16, coop.warp), Uint16)
     assert_type(mapped.rank_as(Int32, block), Int32)
     assert_type(block.rank(coop.grid), Uint32 | Uint64)
+    assert_type(block.count(coop.block), Uint32 | Uint64)
+    assert_type(thread.rank_as(Int32, coop.warp), Int32)
+    assert_type(cluster.count_as(int, coop.grid), int)
     assert_type(coop.block.count_as(np.int64, cluster), np.int64)
     assert_type(coop.cluster.count(coop.grid), Uint32 | Uint64)
