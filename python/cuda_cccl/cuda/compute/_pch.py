@@ -187,12 +187,18 @@ def reconfigure(cache_dir: str | os.PathLike[str] | None = None) -> None:
         _configured = True
 
 
-# Match the names emitted by create_pch_if_needed in hostjit/jit_compiler.cpp.
+# Match the names emitted by create_pch_if_needed in hostjit/jit_compiler.cpp,
+# generatePCH in libnvcc/compiler.cpp, and LLVM's atomic output backend.
+# LLVM inserts an eight-digit hex suffix before the final extension and
+# appends ".tmp" while writing libnvcc's temporary PCH.
 # A caller-supplied cache directory can also contain other tools' .pch, .tmp
 # and .lock files. The suffix alone does not establish ownership.
 _ARTIFACT = re.compile(
     r"(?:device|host)_sm[0-9]+_[0-9a-f]{16}"
-    r"(?:\.pch|_preamble\.cu|\.lock|\.pch(?:\.[0-9]+\.[0-9]+)?\.tmp)"
+    r"(?:\.pch|_preamble\.cu|\.lock|\.pch(?:\.[0-9]+\.[0-9]+)?\.tmp"
+    r"|_preamble\.cu\.tmp\.[0-9]+\.[0-9]+"
+    r"|\.pch\.[0-9]+\.[0-9]+\.tmp\.[0-9]+"
+    r"(?:\.[0-9]+|-[0-9a-f]{8}\.[0-9]+\.tmp))"
 )
 
 
@@ -224,7 +230,7 @@ def _sweep_debris(directory: Path) -> int:
     # Entries are written to a temp file and renamed into place; a generation
     # killed midway leaves one behind, at tens of megabytes a time.
     temp_cutoff = time.time() - _TEMP_STALE_SECONDS
-    for tmp in _artifacts(directory, "*.tmp"):
+    for tmp in _artifacts(directory, "*.tmp*"):
         try:
             if tmp.is_file() and tmp.stat().st_mtime < temp_cutoff:
                 size = tmp.stat().st_size
@@ -411,7 +417,7 @@ def clear_cache() -> int:
             removed += 1
         except OSError:
             continue
-    for tmp in _artifacts(directory, "*.tmp"):
+    for tmp in _artifacts(directory, "*.tmp*"):
         try:
             tmp.unlink()
             removed += 1
