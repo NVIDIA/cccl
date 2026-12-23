@@ -54,6 +54,7 @@ LLD_HAS_DRIVER(elf)
 
 #include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -345,9 +346,11 @@ static std::filesystem::path tempDirectoryPath()
 
 static std::string createTempDirectory(const char* prefix, std::string& diagnostics)
 {
-  // Compiler addresses can repeat across processes. Only clean up a directory we created,
-  // even if a previous build left artifacts behind and its process ID was reused.
-  static std::atomic<unsigned long> next_id{0};
+  // Compiler addresses can repeat across workers. Start the counter at a different offset
+  // on restart so a reused PID doesn't have to skip every previously retained artifact.
+  // Only successful directory creation establishes ownership, even if the clocks coincide.
+  using Clock = std::chrono::steady_clock;
+  static std::atomic<Clock::rep> next_id{Clock::now().time_since_epoch().count()};
   const auto base = tempDirectoryPath();
   const auto stem = std::string(prefix) + std::to_string(llvm::sys::Process::getProcessId()) + "_";
   for (int attempt = 0; attempt < 128; ++attempt)
