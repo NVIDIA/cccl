@@ -32,6 +32,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 _MIB = 1024 * 1024
+_DEVICE = "device_sm89_0123456789abcdef"
+_HOST = "host_sm100_fedcba9876543210"
 
 # Permission-based cases cannot be expressed on every platform: Windows chmod
 # does not make a directory unwritable, and root bypasses the check outright
@@ -95,6 +97,16 @@ def fresh_build(dtype=np.int32):
 # --- resolution policy (no build required) -----------------------------------
 
 
+def test_resolve_preserves_existing_probe(tmp_path, monkeypatch):
+    monkeypatch.setenv("CCCL_PCH_CACHE_DIR", str(tmp_path))
+    probe = tmp_path / ".cccl_write_probe"
+    probe.write_bytes(b"keep")
+
+    assert _pch.resolve_cache_dir() == tmp_path
+    assert probe.read_bytes() == b"keep"
+    assert list(tmp_path.iterdir()) == [probe]
+
+
 def test_resolve_uses_cache_dir_env(tmp_path, monkeypatch):
     """CCCL_PCH_CACHE_DIR is used verbatim, no subdirectory appended."""
     monkeypatch.setenv("CCCL_PCH_CACHE_DIR", str(tmp_path))
@@ -147,11 +159,11 @@ def test_unwritable_dir_disables_pch(tmp_path, monkeypatch):
 
 def test_sweep_reclaims_abandoned_debris(cache):
     """A killed generation's lock and temp file are reclaimed once old enough."""
-    lock = cache / "device_sm89_deadbeef.lock"
+    lock = cache / f"{_DEVICE}.lock"
     lock.mkdir()
-    temp = cache / "device_sm89_deadbeef.pch.tmp"
+    temp = cache / f"{_DEVICE}.pch.123.456.tmp"
     temp.write_bytes(b"\0" * 1024)
-    orphan = cache / "device_sm89_orphan_preamble.cu"  # preamble with no .pch
+    orphan = cache / f"{_HOST}_preamble.cu"  # preamble with no .pch
     orphan.write_text("// orphan\n")
 
     old = time.time() - 3 * 60 * 60  # past both windows (10 min lock, 1 hr temp)
@@ -167,9 +179,9 @@ def test_sweep_reclaims_abandoned_debris(cache):
 
 def test_fresh_debris_is_left_alone(cache):
     """A lock or temp from a live generation is too young to sweep."""
-    lock = cache / "device_sm89_live.lock"
+    lock = cache / f"{_DEVICE}.lock"
     lock.mkdir()
-    temp = cache / "device_sm89_live.pch.tmp"
+    temp = cache / f"{_DEVICE}.pch.123.456.tmp"
     temp.write_bytes(b"\0" * 1024)
 
     _pch.evict()  # both are seconds old
@@ -180,40 +192,40 @@ def test_fresh_debris_is_left_alone(cache):
 
 def test_size_cap_evicts_lru_entries(cache, monkeypatch):
     """A cap below the total evicts least-recently-used entries; recent (in-use) ones are exempt."""
-    _make_entry(cache, "device_sm89_stale", size=60 * _MIB, age=24 * 3600)
-    _make_entry(cache, "device_sm89_recent", size=60 * _MIB, age=0)
+    _make_entry(cache, _DEVICE, size=60 * _MIB, age=24 * 3600)
+    _make_entry(cache, _HOST, size=60 * _MIB, age=0)
     monkeypatch.setenv("CCCL_PCH_CACHE_MAXSIZE", "100M")
 
     _pch.evict()
 
-    assert not (cache / "device_sm89_stale.pch").exists(), "LRU entry survived the cap"
-    assert not (cache / "device_sm89_stale_preamble.cu").exists(), (
+    assert not (cache / f"{_DEVICE}.pch").exists(), "LRU entry survived the cap"
+    assert not (cache / f"{_DEVICE}_preamble.cu").exists(), (
         "evicted entry left its preamble behind"
     )
-    assert (cache / "device_sm89_recent.pch").exists(), "a recent entry was evicted"
+    assert (cache / f"{_HOST}.pch").exists(), "a recent entry was evicted"
 
 
 def test_cap_below_working_set_keeps_recent_entries(cache, monkeypatch):
     """A cap too small for the recent working set is exceeded, not enforced."""
-    _make_entry(cache, "device_sm89_a", size=60 * _MIB, age=0)
-    _make_entry(cache, "host_sm89_b", size=60 * _MIB, age=0)
+    _make_entry(cache, _DEVICE, size=60 * _MIB, age=0)
+    _make_entry(cache, _HOST, size=60 * _MIB, age=0)
     monkeypatch.setenv("CCCL_PCH_CACHE_MAXSIZE", "1M")
 
     _pch.evict()
 
-    assert pch_files(cache) == ["device_sm89_a.pch", "host_sm89_b.pch"], (
+    assert pch_files(cache) == [f"{_DEVICE}.pch", f"{_HOST}.pch"], (
         "a cap below the recent working set evicted its entries"
     )
 
 
 def test_size_cap_zero_disables_eviction(cache, monkeypatch):
     """CCCL_PCH_CACHE_MAXSIZE=0 keeps everything, however stale."""
-    _make_entry(cache, "device_sm89_stale", size=60 * _MIB, age=24 * 3600)
+    _make_entry(cache, _DEVICE, size=60 * _MIB, age=24 * 3600)
     monkeypatch.setenv("CCCL_PCH_CACHE_MAXSIZE", "0")
 
     _pch.evict()
 
-    assert (cache / "device_sm89_stale.pch").exists(), "eviction ran despite maxsize=0"
+    assert (cache / f"{_DEVICE}.pch").exists(), "eviction ran despite maxsize=0"
 
 
 # --- reporting and clearing (no build required) ------------------------------
@@ -228,13 +240,51 @@ def test_clear_cache_empties_and_reports(cache):
     """clear_pch_cache() removes entries and reports the count; empty clears to 0."""
     assert _pch.clear_cache() == 0, "cleared something from an empty cache"
 
-    _make_entry(cache, "device_sm89_x", size=1024, age=0)
-    _make_entry(cache, "host_sm89_y", size=1024, age=0)
+    _make_entry(cache, _DEVICE, size=1024, age=0)
+    _make_entry(cache, _HOST, size=1024, age=0)
 
-    assert _pch.clear_cache() > 0, "clear reported removing nothing"
+    temp = cache / f"{_DEVICE}.pch.123.456.tmp"
+    temp.touch()
+
+    assert _pch.clear_cache() == 5
+    assert not temp.exists()
     assert pch_files(cache) == [], "entries survived clear_cache()"
     # Clearing is not destructive to the cache itself -- it still resolves here.
     assert _pch.cache_dir() == cache
+
+
+def test_cleanup_preserves_unrelated_files(cache, monkeypatch):
+    """A shared directory can contain other tools' headers, scratch files and locks."""
+    unrelated = [
+        cache / "project.pch",
+        cache / "project_preamble.cu",
+        cache / "download.tmp",
+        cache / "host_sm89_other.pch",
+        cache / f"{_DEVICE}.notes.tmp",
+    ]
+    for path in unrelated:
+        path.write_bytes(b"keep")
+    other_lock = cache / "project.lock"
+    other_lock.mkdir()
+    nonempty_lock = cache / f"{_HOST}.lock"
+    nonempty_lock.mkdir()
+    marker = nonempty_lock / "keep"
+    marker.touch()
+    old = time.time() - 24 * 3600
+    for path in [*unrelated, other_lock, nonempty_lock]:
+        os.utime(path, (old, old))
+
+    # Unrelated headers must not count toward the cap and displace a valid entry.
+    pch, preamble = _make_entry(cache, _DEVICE, size=32, age=48 * 3600)
+    cap = pch.stat().st_size + preamble.stat().st_size
+    monkeypatch.setenv("CCCL_PCH_CACHE_MAXSIZE", str(cap))
+    assert _pch.evict() == 0
+    assert pch.exists() and preamble.exists()
+    assert _pch.clear_cache() == 2
+    assert not pch.exists() and not preamble.exists()
+    assert other_lock.is_dir() and marker.exists()
+    for path in unrelated:
+        assert path.read_bytes() == b"keep"
 
 
 # --- build integration (drives the compiler) ---------------------------------
@@ -263,6 +313,10 @@ def test_build_populates_and_reuses_cache(cache):
     assert before == after, "second build regenerated the cache instead of reusing it"
     for p in cache.glob("*.pch"):
         assert p.stat().st_mtime > stale, f"{p.name} was reused without recording it"
+
+    # Check the cleanup policy against the backend's actual filenames, too.
+    assert cc.clear_pch_cache() == 4  # Two headers and their preambles.
+    assert pch_files(cache) == []
 
 
 def test_corrupt_pch_falls_back(cache):

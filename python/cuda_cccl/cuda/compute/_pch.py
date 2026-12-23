@@ -15,11 +15,12 @@ Environment:
 from __future__ import annotations
 
 import os
-import shutil
+import re
 import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 _DEFAULT_MAX_BYTES = 1024**3  # 1 GiB
@@ -95,10 +96,10 @@ def _writable(directory: Path) -> bool:
     except OSError:
         if not directory.is_dir():
             return False
-    probe = directory / ".cccl_write_probe"
     try:
-        probe.touch()
-        probe.unlink()
+        # Never unlink a pre-existing file or another worker's probe.
+        with tempfile.NamedTemporaryFile(dir=directory, prefix=".cccl_write_probe_"):
+            pass
     except OSError:
         return False
     return True
@@ -186,6 +187,21 @@ def reconfigure(cache_dir: str | os.PathLike[str] | None = None) -> None:
         _configured = True
 
 
+# Match the names emitted by create_pch_if_needed in hostjit/jit_compiler.cpp.
+# A caller-supplied cache directory can also contain other tools' .pch, .tmp
+# and .lock files. The suffix alone does not establish ownership.
+_ARTIFACT = re.compile(
+    r"(?:device|host)_sm[0-9]+_[0-9a-f]{16}"
+    r"(?:\.pch|_preamble\.cu|\.lock|\.pch(?:\.[0-9]+\.[0-9]+)?\.tmp)"
+)
+
+
+def _artifacts(directory: Path, pattern: str) -> Iterator[Path]:
+    for path in directory.glob(pattern):
+        if _ARTIFACT.fullmatch(path.name):
+            yield path
+
+
 def _sweep_debris(directory: Path) -> int:
     """Reclaim what a killed build leaves behind. Returns bytes freed.
 
@@ -198,7 +214,7 @@ def _sweep_debris(directory: Path) -> int:
     # A generation lock is a directory taken before writing an entry and removed
     # after. One whose holder died would suppress that entry forever.
     lock_cutoff = time.time() - _LOCK_STALE_SECONDS
-    for lock in directory.glob("*.lock"):
+    for lock in _artifacts(directory, "*.lock"):
         try:
             if lock.is_dir() and lock.stat().st_mtime < lock_cutoff:
                 lock.rmdir()
@@ -208,7 +224,7 @@ def _sweep_debris(directory: Path) -> int:
     # Entries are written to a temp file and renamed into place; a generation
     # killed midway leaves one behind, at tens of megabytes a time.
     temp_cutoff = time.time() - _TEMP_STALE_SECONDS
-    for tmp in directory.glob("*.tmp"):
+    for tmp in _artifacts(directory, "*.tmp"):
         try:
             if tmp.is_file() and tmp.stat().st_mtime < temp_cutoff:
                 size = tmp.stat().st_size
@@ -220,7 +236,7 @@ def _sweep_debris(directory: Path) -> int:
     # A preamble whose header is gone is dead weight, but age-gate it like a temp
     # file: a live generation writes the preamble before its .pch, so a fresh
     # orphan may be one being generated right now.
-    for preamble in directory.glob("*_preamble.cu"):
+    for preamble in _artifacts(directory, "*_preamble.cu"):
         pch = preamble.with_name(preamble.name[: -len("_preamble.cu")] + ".pch")
         if pch.exists():
             continue
@@ -293,7 +309,7 @@ def evict() -> int:
     active_after = time.time() - _ACTIVE_SECONDS
     entries = []
     total = 0
-    for pch in directory.glob("*.pch"):
+    for pch in _artifacts(directory, "*.pch"):
         preamble = pch.with_name(pch.name[: -len(".pch")] + "_preamble.cu")
         try:
             stat = pch.stat()
@@ -371,7 +387,7 @@ def clear_cache() -> int:
     # Only HostJIT artifacts: CCCL_PCH_CACHE_DIR is taken verbatim, so it may
     # hold unrelated files that this must not touch.
     removed = 0
-    for pch in directory.glob("*.pch"):
+    for pch in _artifacts(directory, "*.pch"):
         preamble = pch.with_name(pch.name[: -len(".pch")] + "_preamble.cu")
         try:
             pch.unlink()
@@ -386,7 +402,7 @@ def clear_cache() -> int:
         except OSError:
             pass
     # Orphan preambles (their .pch is gone) and abandoned temps.
-    for preamble in directory.glob("*_preamble.cu"):
+    for preamble in _artifacts(directory, "*_preamble.cu"):
         pch = preamble.with_name(preamble.name[: -len("_preamble.cu")] + ".pch")
         if pch.exists():
             continue  # its .pch survived (in use); leave the pair intact
@@ -395,7 +411,7 @@ def clear_cache() -> int:
             removed += 1
         except OSError:
             continue
-    for tmp in directory.glob("*.tmp"):
+    for tmp in _artifacts(directory, "*.tmp"):
         try:
             tmp.unlink()
             removed += 1
@@ -404,10 +420,10 @@ def clear_cache() -> int:
     # Age-gate lock removal: a live-but-slow generation still holds its lock, and
     # deleting it would let a second writer collide on the same entry.
     lock_cutoff = time.time() - _LOCK_STALE_SECONDS
-    for lock in directory.glob("*.lock"):  # generation locks are directories
+    for lock in _artifacts(directory, "*.lock"):  # generation locks are directories
         try:
             if lock.stat().st_mtime < lock_cutoff:
-                shutil.rmtree(lock, ignore_errors=True)
+                lock.rmdir()  # Generation locks are always empty.
         except OSError:
             continue
     return removed
