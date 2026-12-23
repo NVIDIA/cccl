@@ -44,7 +44,7 @@ def run_example(items_per_thread=3):
             totals, cute.make_layout(2 * items_per_thread)
         )
         # Output slots are striped across the warp lanes.
-        warp_index = coop.this_block().rank() // 32
+        warp_index = coop.warp.rank(coop.this_block())
         for item in cutlass.range_constexpr((items_per_thread + 31) // 32):
             feature = warp.rank() + item * 32
             if feature < items_per_thread:
