@@ -781,8 +781,10 @@ class ThreadGroup:
         1, 2, 4, 8, 16 or 32 lanes, which CUB calls logical warps.
         :func:`cuda.coop.cutlass.reduce` and :func:`cuda.coop.cutlass.sum`
         also accept 17 to 31 lanes, made with ``exhaustive=False``. A group
-        of warps answers ``rank``, ``count`` and ``is_member``. Primitives
-        do not take one, and it has no ``sync``.
+        of warps answers ``rank``, ``count`` and ``is_member``. A pair also
+        supports :func:`~cuda.coop.cutlass.reduce` and
+        :func:`~cuda.coop.cutlass.sum` with explicit ``barrier_ids``.
+        Groups of warps have no standalone ``sync``.
 
         On a group of lanes, ``rank`` and ``count`` take the levels
         ``"thread"`` and ``"warp"``. On a group of warps they take

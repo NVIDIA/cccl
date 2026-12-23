@@ -67,6 +67,15 @@ def check_cutlass_reduce_surface(scalar: Uint32) -> None:
     )
 
 
+def check_warp_pair_reductions(integer: Int32, floating: Float32) -> None:
+    pair = coop.this_block().group_by(2, exhaustive=False, first_warp=1)
+    assert_type(coop.sum(pair, integer, barrier_ids=(3, 7)), Int32)
+    assert_type(
+        coop.reduce(pair, floating, binary_op="max", barrier_ids=(3, 7)),
+        Float32,
+    )
+
+
 def check_thread_sums(integer: Int32, floating: Float32) -> None:
     thread = coop.this_thread()
     values = coop.ThreadData(items_per_thread=2, dtype=np.int32)

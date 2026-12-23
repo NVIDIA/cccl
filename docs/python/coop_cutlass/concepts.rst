@@ -85,7 +85,9 @@ of eight lanes. A lane is one thread of a warp.
 A thread's rank is its position in its group. ``rank`` returns it,
 ``count`` returns the size of the group, and ``sync`` is the group's
 barrier. :ref:`Thread groups <coop-thread-groups>` in the API reference
-lists the groups each primitive takes.
+lists the groups each primitive takes. For two independent pairs of warps,
+see the :func:`~cuda.coop.cutlass.sum` example and the ``barrier_ids``
+parameter of :func:`~cuda.coop.cutlass.reduce`.
 
 .. _coop-concepts-payloads:
 

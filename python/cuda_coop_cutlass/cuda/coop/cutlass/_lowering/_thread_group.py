@@ -83,9 +83,8 @@ def _resolve_method_group(group, op, level="thread"):
 
     Queries resolve the hierarchy through the queried level. A mapped group
     cannot query above its immediate parent. For synchronization, reject grid
-    groups and mapped groups of warps. The latter need barrier storage with a
-    lifetime that only the planner can own. Queries and membership tests on
-    mapped groups of warps remain supported.
+    groups and mapped groups of warps. A warp pair reserves named barriers
+    for a reduction only. The group itself has no barrier ID.
 
     Parameters
     ----------
@@ -118,8 +117,7 @@ def _resolve_method_group(group, op, level="thread"):
     if op in _SYNC_OPS:
         if group.kind == "warps_within_block":
             raise NotImplementedError(
-                f"{_SCOPE} mapped-Warp synchronization requires planner-owned "
-                "barrier lifetime"
+                f"{_SCOPE} mapped-Warp synchronization is unsupported"
             )
         if group.kind == "grid":
             raise NotImplementedError(
