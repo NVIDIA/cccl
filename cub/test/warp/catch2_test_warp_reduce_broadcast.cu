@@ -367,3 +367,85 @@ CUB_TEST(
   constexpr int width = c2h::get<0, TestType>::value;
   check_results<affine_t, width>(non_commutative_cases{});
 }
+
+//----------------------------------------------------------------------------------------------------------------------
+// SyncPhysicalWarp
+
+struct physical_warp_results
+{
+  int sum;
+  bool any;
+  bool all;
+  int partial_sum;
+  bool partial_any;
+  bool partial_all;
+  int head_sum;
+  int tail_sum;
+};
+
+__global__ void reduce_with_physical_warp_sync(physical_warp_results* results)
+{
+  using Reduce        = cub::WarpReduce<int, 8, true>;
+  using Vote          = cub::WarpReduce<bool, 8, true>;
+  using Broadcast     = cub::WarpReduceBroadcast<int, 8, true>;
+  using BroadcastVote = cub::WarpReduceBroadcast<bool, 8, true>;
+
+  __shared__ Reduce::TempStorage reduce_storage[4];
+  __shared__ Vote::TempStorage vote_storage[4];
+  __shared__ Broadcast::TempStorage broadcast_storage[4];
+  __shared__ BroadcastVote::TempStorage broadcast_vote_storage[4];
+
+  const int tid   = static_cast<int>(threadIdx.x);
+  const int group = tid / 8;
+  const int lane  = tid % 8;
+  const int count = group + 1;
+  // Only the second and fourth groups have a set bit. The last bit is outside the valid prefix.
+  const bool flag = tid == 8 || tid == 31;
+
+  Reduce reduce{reduce_storage[group]};
+  Vote vote{vote_storage[group]};
+  BroadcastVote broadcast_vote{broadcast_vote_storage[group]};
+  results[tid].sum = Broadcast{broadcast_storage[group]}.Sum(tid);
+  results[tid].any = broadcast_vote.Reduce(flag, cuda::std::logical_or<>{});
+  results[tid].all = broadcast_vote.Reduce(!flag, cuda::std::logical_and<>{});
+
+  const int partial_sum  = reduce.Sum(1, count);
+  const bool partial_any = vote.Reduce(flag, cuda::std::logical_or<>{}, count);
+  const bool partial_all = vote.Reduce(!flag, cuda::std::logical_and<>{}, count);
+  const int head_sum     = reduce.HeadSegmentedSum(1, lane == 0 || lane == count);
+  const int tail_sum     = reduce.TailSegmentedSum(1, lane == count - 1);
+  if (lane == 0)
+  {
+    results[tid].partial_sum = partial_sum;
+    results[tid].partial_any = partial_any;
+    results[tid].partial_all = partial_all;
+    results[tid].head_sum    = head_sum;
+    results[tid].tail_sum    = tail_sum;
+  }
+}
+
+CUB_TEST("Physical warp synchronization keeps logical warp results separate", "[warp][reduce][broadcast]", CUB_SMALL)
+{
+  c2h::device_vector<physical_warp_results> results(32);
+  reduce_with_physical_warp_sync<<<1, 32>>>(thrust::raw_pointer_cast(results.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<physical_warp_results> actual = results;
+  constexpr int sums[]{28, 92, 156, 220};
+  for (int tid = 0; tid < 32; ++tid)
+  {
+    const int group = tid / 8;
+    REQUIRE(actual[tid].sum == sums[group]);
+    REQUIRE(actual[tid].any == (group % 2 == 1));
+    REQUIRE(actual[tid].all == (group % 2 == 0));
+    if (tid % 8 == 0)
+    {
+      REQUIRE(actual[tid].partial_sum == group + 1);
+      REQUIRE(actual[tid].partial_any == (group == 1));
+      REQUIRE(actual[tid].partial_all == (group != 1));
+      REQUIRE(actual[tid].head_sum == group + 1);
+      REQUIRE(actual[tid].tail_sum == group + 1);
+    }
+  }
+}

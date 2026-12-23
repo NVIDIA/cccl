@@ -87,7 +87,7 @@ template <typename ReductionOp, typename T>
 }
 
 // WarpReduceShfl provides SHFL-based reduction of items partitioned across a warp
-template <typename T, int LogicalWarpThreads, bool Broadcast = false>
+template <typename T, int LogicalWarpThreads, bool Broadcast = false, bool SyncPhysicalWarp = false>
 struct WarpReduceShfl
 {
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= warp_threads,
@@ -105,13 +105,14 @@ struct WarpReduceShfl
   static constexpr int steps = ::cuda::ceil_ilog2(LogicalWarpThreads);
 
   /// Lane index in logical warp
-  int lane_id = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
+  const int lane_id = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
 
   /// Logical warp index in 32-thread physical warp
-  int warp_id = _CUB::detail::logical_warp_id<LogicalWarpThreads>();
+  const int warp_id = _CUB::detail::logical_warp_id<LogicalWarpThreads>();
 
-  /// 32-thread physical warp member mask of logical warp
-  ::cuda::std::uint32_t member_mask = _CUB::WarpMask<LogicalWarpThreads>(warp_id);
+  // The synchronization mask can include other logical warps. Only this logical warp contributes to the result
+  const ::cuda::std::uint32_t logical_mask = _CUB::WarpMask<LogicalWarpThreads>(warp_id);
+  const ::cuda::std::uint32_t member_mask  = SyncPhysicalWarp ? 0xFFFFFFFFu : logical_mask;
 
   /**
    * @brief Reduction (specialized for swizzled ReduceByKeyOp<::cuda::std::plus<>> across
@@ -325,11 +326,21 @@ struct WarpReduceShfl
       [[maybe_unused]] const int last_lane = AllLanesValid ? LogicalWarpThreads - 1 : valid_items - 1;
       if constexpr (is_warp_vote_any_op<ReductionOp, T>)
       {
-        return ::__any_sync(member_mask, input && (AllLanesValid || lane_id <= last_lane));
+        const bool value = input && (AllLanesValid || lane_id <= last_lane);
+        if constexpr (SyncPhysicalWarp && !is_full_warp)
+        {
+          return (::__ballot_sync(member_mask, value) & logical_mask) != 0;
+        }
+        return ::__any_sync(member_mask, value);
       }
       else if constexpr (is_warp_vote_all_op<ReductionOp, T>)
       {
-        return ::__all_sync(member_mask, input || (!AllLanesValid && lane_id > last_lane));
+        const bool value = input || (!AllLanesValid && lane_id > last_lane);
+        if constexpr (SyncPhysicalWarp && !is_full_warp)
+        {
+          return (::__ballot_sync(member_mask, !value) & logical_mask) == 0;
+        }
+        return ::__all_sync(member_mask, value);
       }
       else
       {
@@ -391,12 +402,12 @@ struct WarpReduceShfl
       const auto lane_mask = ::cuda::ptx::get_sreg_lanemask_ge();
       warp_flags &= lane_mask;
 
-      // Mask of physical lanes outside the logical warp and convert to logical lanemask
+      // Shift the flags by logical warp position
       if constexpr (!is_full_warp)
       {
         warp_flags = (warp_flags & member_mask) >> (warp_id * LogicalWarpThreads);
       }
-      // Mask in the last lane of logical warp
+      // Set the last logical lane so countr_zero cannot select a flag from a later logical warp
       warp_flags |= 1u << (LogicalWarpThreads - 1);
       if constexpr (is_full_warp && (is_warp_vote_any_op<ReductionOp, T> || is_warp_vote_all_op<ReductionOp, T>) )
       {

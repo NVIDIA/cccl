@@ -60,6 +60,13 @@ CUB_NAMESPACE_BEGIN
 //! The implementation uses warp-level shuffle, warp redux, vote instructions, and specialized paths, without relying on
 //! shared memory.
 //!
+//! Physical Warp Synchronization
+//! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//!
+//! When several logical warps share a physical warp, ``SyncPhysicalWarp = true`` can improve performance.
+//!
+//! This option can be used only if all lanes in the physical warp have not exited call the same warp collective.
+//!
 //! Hardware Warp Redux Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //!
@@ -113,11 +120,14 @@ CUB_NAMESPACE_BEGIN
 //! Warp Vote Optimizations
 //! ~~~~~~~~~~~~~~~~~~~~~~~
 //!
-//! For non-segmented reductions of ``bool`` across two or more lanes, these operators use one warp vote, including when
-//! only a prefix of the lanes has valid input:
+//! For non-segmented reductions of ``bool`` across two or more lanes, these operators use one warp vote.
+//! This also applies when only a prefix of the lanes has valid input. By default, the operators use the instructions:
 //!
 //! - ``cuda::std::logical_or``: ``__any_sync``
 //! - ``cuda::std::logical_and``: ``__all_sync``
+//!
+//! With ``SyncPhysicalWarp = true``, logical warps smaller than 32 lanes use ``__ballot_sync`` for both operators.
+//! Each logical warp tests only its own bits in the ballot result.
 //!
 //! For multi-lane segmented reductions, a ballot identifies segment boundaries. For the two operators above, a
 //! 32-thread logical warp uses a second ballot for the input values. Smaller multi-lane logical warps use shuffles.
@@ -185,13 +195,16 @@ CUB_NAMESPACE_BEGIN
 //!   <b>[optional]</b> The number of threads per "logical" warp (may be less than the number of hardware warp threads).
 //!   Default is the warp size of the targeted CUDA compute-capability (e.g., 32 threads for SM20).
 //!
-template <typename T, int LogicalWarpThreads = detail::warp_threads>
+//! @tparam SyncPhysicalWarp
+//!   **[optional]** If @c true, all lanes in the physical warp that have not exited must call the same warp collective.
+//!   Each logical warp still reduces only its own inputs.
+template <typename T, int LogicalWarpThreads = detail::warp_threads, bool SyncPhysicalWarp = false>
 class WarpReduce
 {
   static_assert(LogicalWarpThreads >= 1 && LogicalWarpThreads <= detail::warp_threads,
                 "LogicalWarpThreads must be in the range [1, 32]");
 
-  using warp_reduce_t _CCCL_NODEBUG         = detail::WarpReduceShfl<T, LogicalWarpThreads>;
+  using warp_reduce_t _CCCL_NODEBUG         = detail::WarpReduceShfl<T, LogicalWarpThreads, false, SyncPhysicalWarp>;
   using all_lanes_valid_t _CCCL_NODEBUG     = ::cuda::std::true_type;
   using partial_lanes_valid_t _CCCL_NODEBUG = ::cuda::std::false_type;
   using head_segmented_t _CCCL_NODEBUG      = ::cuda::std::true_type;
