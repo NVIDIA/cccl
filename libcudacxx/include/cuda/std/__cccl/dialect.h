@@ -243,13 +243,18 @@
 
 // Fixme: replace the condition with (!_CCCL_DEVICE_COMPILATION())
 // FIXME: Enable this for clang-cuda in a followup
-// A long double wider than double (x86 80-bit or binary128) is stored in an __int128, so it needs __int128 support.
-#if !_CCCL_CUDA_COMPILATION() && !defined(CCCL_DISABLE_LONG_DOUBLE_SUPPORT) \
-  && (_CCCL_HAS_INT128() || !defined(__LDBL_MANT_DIG__) || __LDBL_MANT_DIG__ == 53)
+#if !_CCCL_CUDA_COMPILATION() && !defined(CCCL_DISABLE_LONG_DOUBLE_SUPPORT)
 #  define _CCCL_HAS_LONG_DOUBLE() 1
 #else // ^^^ has long double ^^^ / vvv no long double vvv
 #  define _CCCL_HAS_LONG_DOUBLE() 0
 #endif // ^^^ no long double ^^^
+
+// A long double wider than double (x86 80-bit or binary128) is stored in an __int128, so it needs __int128 support.
+// MSVC does not define __LDBL_MANT_DIG__, but its long double has the same format as double.
+#if !_CCCL_HAS_INT128() && defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ > 53
+#  undef _CCCL_HAS_LONG_DOUBLE
+#  define _CCCL_HAS_LONG_DOUBLE() 0
+#endif // !_CCCL_HAS_INT128() && __LDBL_MANT_DIG__ > 53
 
 // clang-21+ and gcc-16+ allow structured bindings to introduce a pack since C++17.
 #if __cpp_structured_bindings >= 202411L || _CCCL_COMPILER(CLANG, >=, 21) || _CCCL_COMPILER(GCC, >=, 16)
