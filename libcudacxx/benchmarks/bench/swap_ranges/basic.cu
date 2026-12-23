@@ -9,11 +9,9 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/swap.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+#include <cuda/std/iterator>
 
 #include <cstddef>
 

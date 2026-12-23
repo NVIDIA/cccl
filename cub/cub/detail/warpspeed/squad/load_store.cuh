@@ -29,6 +29,7 @@
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/__type_traits/is_integral.h>
+#include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/cstdint>
 
 CUB_NAMESPACE_BEGIN
@@ -117,53 +118,57 @@ _CCCL_DEVICE_API void squadStoreBulkSync(
 
 #endif // __cccl_ptx_isa >= 860
 
-//! @brief Whether a thread loads and stores its items as 4 byte words. Only pays off for 2 byte items
+//! @brief Whether a thread loads and stores its 2 byte items as 4 byte words.
 template <typename ItemT>
-inline constexpr bool is_word_item =
+inline constexpr bool is_2b_word_item =
   sizeof(ItemT) == 2 && alignof(ItemT) == 2 && ::cuda::is_trivially_copyable_v<ItemT>;
 
-//! @brief Loads the 2 byte items of a thread as 4 byte words. Necessary to load two items per access
-template <typename InputT, typename AccumT, int ElemPerThread>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void threadLoadSmemWords(AccumT (&outReg)[ElemPerThread], const InputT* smemItems)
-{
-  constexpr int item_bytes = 2 * ElemPerThread;
-  constexpr int num_words  = (ElemPerThread + 1) / 2;
-
-  // the items of a thread start at either half of a word
-  const auto* smem_bytes = reinterpret_cast<const unsigned char*>(smemItems);
-  const auto offset      = static_cast<int>(reinterpret_cast<::cuda::std::uintptr_t>(smem_bytes) & 2);
-  const auto* smem_words = reinterpret_cast<const ::cuda::std::uint32_t*>(smem_bytes - offset);
-
-  // from the upper half the items can reach into one more word, which is only loaded if it holds items
-  ::cuda::std::uint32_t words[num_words + 1] = {};
-  for (int w = 0; w <= num_words; ++w)
-  {
-    if (w * 4 < offset + item_bytes)
-    {
-      words[w] = smem_words[w];
-    }
-  }
-
-  // registers cannot be indexed at runtime, so funnel shifts move the items to the start of the words
-  ::cuda::std::uint32_t items[num_words];
-  for (int w = 0; w < num_words; ++w)
-  {
-    items[w] = ::__funnelshift_r(words[w], words[w + 1], offset * 8);
-  }
-  for (int i = 0; i < ElemPerThread; ++i)
-  {
-    outReg[i] = ::cuda::std::bit_cast<InputT>(static_cast<::cuda::std::uint16_t>(items[i / 2] >> ((i % 2) * 16)));
-  }
-}
+//! @brief Whether a thread can load its 1 or 2 byte items as 4 byte words.
+template <typename SmemT>
+inline constexpr bool is_1_or_2b_word_item =
+  is_2b_word_item<SmemT> || (sizeof(SmemT) == 1 && ::cuda::is_trivially_copyable_v<SmemT>);
 
 //! @brief Loads the items of a thread in a blocked arrangement from shared memory
-template <typename InputT, typename AccumT, int ElemPerThread>
+//! @tparam LoadAs4BWords Whether items of 1 or 2 bytes are loaded as 4 byte words. Necessary to load several items per
+//! access
+template <bool LoadAs4BWords, typename InputT, typename AccumT, int ElemPerThread>
 _CCCL_DEVICE_API void squadLoadSmem(Squad squad, AccumT (&outReg)[ElemPerThread], const InputT* smemBuf)
 {
   _CCCL_IKET_RANGE_PUSH(LoadSmem);
-  if constexpr (is_word_item<InputT>)
+  if constexpr (LoadAs4BWords && is_1_or_2b_word_item<InputT>)
   {
-    _CUB::detail::warpspeed::threadLoadSmemWords(outReg, smemBuf + (squad.threadRank() * ElemPerThread));
+    constexpr int item_size      = static_cast<int>(sizeof(InputT));
+    constexpr int items_per_word = 4 / item_size;
+    constexpr int num_words      = ElemPerThread / items_per_word;
+    using item_bits_t            = ::cuda::std::__make_nbit_uint_t<item_size * 8>;
+
+    // the items of a thread start at any item of a word
+    const auto* smem_items = smemBuf + (squad.threadRank() * ElemPerThread);
+    const auto* smem_bytes = reinterpret_cast<const unsigned char*>(smem_items);
+    const auto offset =
+      static_cast<::cuda::std::uint32_t>(reinterpret_cast<::cuda::std::uintptr_t>(smem_bytes) & (4 - item_size));
+    const auto* smem_words = reinterpret_cast<const ::cuda::std::uint32_t*>(smem_bytes - offset);
+
+    ::cuda::std::uint32_t lo = smem_words[0];
+    for (int w = 0; w < num_words; ++w)
+    {
+      // If the items end at a word boundary, this loads a word behind them, which is not used. For the last thread,
+      // that word lies in the 16 bytes of padding behind the tile.
+      const ::cuda::std::uint32_t hi = smem_words[w + 1];
+      // registers cannot be indexed at runtime, so a funnel shift moves the items to the start of the word
+      const ::cuda::std::uint32_t items = ::__funnelshift_r(lo, hi, offset * 8);
+      for (int k = 0; k < items_per_word; ++k)
+      {
+        outReg[(w * items_per_word) + k] =
+          ::cuda::std::bit_cast<InputT>(static_cast<item_bits_t>(items >> (k * item_size * 8)));
+      }
+      lo = hi;
+    }
+    // less than a word of items is left
+    for (int i = num_words * items_per_word; i < ElemPerThread; ++i)
+    {
+      outReg[i] = smem_items[i];
+    }
   }
   else
   {
@@ -229,7 +234,7 @@ template <typename OutputT, typename AccumT, int ElemPerThread>
 _CCCL_DEVICE_API void squadStoreSmem(Squad squad, OutputT* smemBuf, const AccumT (&inReg)[ElemPerThread])
 {
   _CCCL_IKET_RANGE_PUSH(StoreSmem);
-  if constexpr (is_word_item<OutputT>)
+  if constexpr (is_2b_word_item<OutputT>)
   {
     _CUB::detail::warpspeed::threadStoreSmemWords(smemBuf + (squad.threadRank() * ElemPerThread), inReg);
   }

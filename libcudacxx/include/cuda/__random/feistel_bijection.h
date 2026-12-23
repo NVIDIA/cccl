@@ -40,6 +40,7 @@ class __feistel_bijection
   uint64_t __R_mask_{};
   uint64_t __L_mask_{};
   uint32_t __keys_[__num_rounds] = {};
+  uint32_t __gate_               = {};
 
   struct __from_total_bits_tag
   {};
@@ -65,12 +66,15 @@ public:
                                   (::cuda::std::max) (static_cast<uint64_t>(1), __num_elements) - 1))),
           __from_total_bits_tag{})
   {
-    ::cuda::std::uniform_int_distribution<uint32_t> __dist{}; // NOLINT(misc-const-correctness)
+    // NOLINTNEXTLINE(misc-const-correctness)
+    ::cuda::std::uniform_int_distribution<uint32_t> __dist{0, static_cast<uint32_t>(__L_mask_)};
     _CCCL_PRAGMA_UNROLL_FULL()
     for (auto& __key : __keys_)
     {
       __key = __dist(__gen);
     }
+    const ::cuda::std::uniform_int_distribution<uint32_t>::param_type __gate_params{0, 1};
+    __gate_ = __dist(__gen, __gate_params);
   }
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t size() const noexcept
@@ -83,8 +87,11 @@ public:
   {
     // Mitchell, Rory, et al. "Bandwidth-optimal random shuffling for GPUs." ACM Transactions on Parallel Computing 9.1
     // (2022): 1-20.
-    uint32_t __L = static_cast<uint32_t>(__val >> __R_bits_);
-    uint32_t __R = static_cast<uint32_t>(__val & __R_mask_);
+
+    // This gate flips the parity of the permutation, without this the round function only generates even permutations
+    const uint64_t __gated_val = __val + __gate_;
+    uint32_t __L               = static_cast<uint32_t>((__gated_val >> __R_bits_) & __L_mask_);
+    uint32_t __R               = static_cast<uint32_t>(__gated_val & __R_mask_);
     for (const auto __key : __keys_)
     {
       constexpr uint64_t __m0  = 0xD2B74407B1CE6E93;

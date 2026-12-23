@@ -63,6 +63,9 @@ using complex_alias = cuda::std::complex<float>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   const cuda::std::complex<float> std_default{};
   const cuda::std::complex<double> std_double{1.5, -2.25};
   const cuda::std::complex<__half> std_half{::__float2half(1.5f), ::__float2half(-2.25f)};

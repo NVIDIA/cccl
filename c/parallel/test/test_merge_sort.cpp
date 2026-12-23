@@ -8,10 +8,13 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <iostream>
+#include <format>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <cuda_runtime.h>
 
@@ -19,6 +22,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/merge_sort.h>
+#include <cccl/c/types.h>
 
 using key_types =
   c2h::type_list<uint8_t,

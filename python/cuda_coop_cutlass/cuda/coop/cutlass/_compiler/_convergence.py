@@ -19,7 +19,13 @@ def lower_convergent_provider_calls(module, requests):
     so lower these externs directly to LLVM's first-class convergent operations.
     """
 
-    symbols = {request.symbol_name for request in requests}
+    symbols = {
+        request.symbol_name
+        for request in requests
+        if getattr(request, "requires_convergence", True)
+    }
+    if not symbols:
+        return
     operations = []
 
     def collect(operation):

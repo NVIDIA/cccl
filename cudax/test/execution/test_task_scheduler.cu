@@ -19,6 +19,7 @@
 #include "common/error_scheduler.cuh" // IWYU pragma: keep
 #include "common/stopped_scheduler.cuh" // IWYU pragma: keep
 #include "common/utility.cuh" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 
 namespace ex = cuda::experimental::execution;
 

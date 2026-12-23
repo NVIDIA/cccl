@@ -168,9 +168,9 @@ Users are encouraged to specialize this trait for their own groups.
 Implementation notes
 --------------------
 
-On Hopper+ GPUs, the overloads taking a barrier may use the Tensor Memory Accelerator (TMA)
-via the ``cp.async.bulk`` instruction to perform the copy if:
-- the barrier resides in shared memory,
+On Hopper+ GPUs, the overloads taking a barrier or a pipeline may use the
+Tensor Memory Accelerator (TMA) via the ``cp.async.bulk`` instruction to perform the copy if:
+- the barrier, or the shared state of the pipeline, resides in shared memory,
 - the data is aligned to 16 bytes,
 - the source is global memory,
 - the destination is shared memory.

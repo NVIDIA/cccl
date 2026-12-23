@@ -50,12 +50,6 @@
 #  undef _CCCL_BUILTIN_FABSF128
 #endif // _CCCL_CUDA_COMPILER(NVCC) && _CCCL_DEVICE_COMPILATION()
 
-#if _CCCL_TILE_COMPILATION()
-#  undef _CCCL_BUILTIN_FABSF
-#  undef _CCCL_BUILTIN_FABS
-#  undef _CCCL_BUILTIN_FABSL
-#endif // _CCCL_TILE_COMPILATION()
-
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // fabs
@@ -72,6 +66,14 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
                                ::__double2loint(__x));),
     (return ::cuda::std::__fp_from_storage<double>(
               ::cuda::std::__fp_get_storage(__x) & ::cuda::std::__fp_exp_mant_mask_of_v<double>);))
+}
+
+//! @brief Clears the sign bit in the storage of \p __x without builtins, which tile code cannot invoke
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr _Tp __fabs_impl_generic(_Tp __x) noexcept
+{
+  const auto __val = ::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<_Tp>;
+  return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__fp_storage_of_t<_Tp>>(__val));
 }
 
 _CCCL_TEMPLATE(class _Tp)
@@ -95,12 +97,22 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
   }
   else
   {
+    _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+    {
+      _CCCL_CUDA_TARGET_IF(TILE) // Cannot invoke non-tile function '__builtin_fabsf' from tile code
+      {
+        return ::cuda::std::__fabs_impl_generic(__x);
+      }
+    }
     if constexpr (is_same_v<_Tp, double>)
     {
       // fabs for fp64 with integer instructions on slow FP64 targets
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fp64_fabs_int(__x);)
+        _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+        {
+          _CCCL_DISPATCH_SLOW_FP64_TARGET(return ::cuda::std::__fp64_fabs_int(__x);)
+        }
       }
     }
 #ifdef _CCCL_BUILTIN_FABSF
@@ -126,7 +138,10 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x); // NOLINT(cccl-avoid-adl)
+        _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+        {
+          return __habs(__x); // NOLINT(cccl-avoid-adl)
+        }
       }
     }
 #endif // _LIBCUDACXX_HAS_NVFP16()
@@ -135,7 +150,10 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
     {
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        return __habs(__x); // NOLINT(cccl-avoid-adl)
+        _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+        {
+          return __habs(__x); // NOLINT(cccl-avoid-adl)
+        }
       }
     }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -153,13 +171,15 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #  else // ^^^ _CCCL_BUILTIN_FABSF128 ^^^ / vvv !_CCCL_BUILTIN_FABSF128 vvv
       _CCCL_IF_NOT_CONSTEVAL_DEFAULT
       {
-        NV_IF_TARGET(NV_IS_DEVICE, (return ::__nv_fp128_fabs(__x);))
+        _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+        {
+          NV_IF_TARGET(NV_IS_DEVICE, (return ::__nv_fp128_fabs(__x);))
+        }
       }
 #  endif // ^^^ !_CCCL_BUILTIN_FABSF128 ^^^
     }
 #endif // _CCCL_HAS_FLOAT128()
-    const auto __val = ::cuda::std::__fp_get_storage(__x) & __fp_exp_mant_mask_of_v<_Tp>;
-    return ::cuda::std::__fp_from_storage<_Tp>(static_cast<__fp_storage_of_t<_Tp>>(__val));
+    return ::cuda::std::__fabs_impl_generic(__x);
   }
 }
 

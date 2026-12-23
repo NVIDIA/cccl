@@ -16,14 +16,14 @@
 //                            BinaryPredicate pred);
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
-#include <thrust/fill.h>
 #include <thrust/sequence.h>
-#include <thrust/transform.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/stream>
 

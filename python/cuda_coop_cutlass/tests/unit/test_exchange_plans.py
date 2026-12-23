@@ -222,7 +222,7 @@ def test_failed_ffi_rollback(group, monkeypatch):
         raise RuntimeError("Exchange FFI failed")
 
     monkeypatch.setattr(_exchange, "_make_rmem_tensor", allocate)
-    monkeypatch.setattr(_exchange, "ffi", fail_ffi)
+    monkeypatch.setattr(_exchange, "provider_ffi", fail_ffi)
     with pytest.raises(RuntimeError, match="Exchange FFI failed"):
         _exchange.provider_exchange(plan=request.plan, value=payload)
     assert allocations == [(2, cutlass.Int32, 64)]

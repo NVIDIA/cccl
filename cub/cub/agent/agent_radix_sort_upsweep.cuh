@@ -181,7 +181,7 @@ struct AgentRadixSortUpsweep
   static constexpr int UNROLLED_ELEMENTS = UNROLL_COUNT * TILE_ITEMS;
 
   // Input iterator wrapper type (for applying cache modifier)s
-  using KeysItr = CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
+  using KeysItr = detail::CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
 
   // Digit extractor type
   using fundamental_digit_extractor_t = BFEDigitExtractor<KeyT>;

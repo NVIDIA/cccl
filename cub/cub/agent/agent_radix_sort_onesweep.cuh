@@ -30,7 +30,6 @@
 #include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__ptx/instructions/exit.h>
 #include <cuda/__ptx/instructions/get_sreg.h>

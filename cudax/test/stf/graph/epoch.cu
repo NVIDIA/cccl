@@ -15,6 +15,9 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cmath>
 #include <cstddef>
@@ -39,8 +42,8 @@ int main()
   for (size_t k = 0; k < NITER; k++)
   {
     ctx.parallel_for(blocked_partition(), exec_place::current_device(), lA.shape(), lA.rw())
-        ->*[] __host__ __device__(size_t i, slice<double> A) {
-              A(i) = cos(A(i));
+        ->*[] __host__ __device__(size_t i, slice<double> sA) {
+              sA(i) = cos(sA(i));
             };
 
     ctx.change_stage();

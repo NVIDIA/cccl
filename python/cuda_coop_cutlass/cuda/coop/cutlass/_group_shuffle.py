@@ -108,7 +108,7 @@ def shuffle(
         tensor in global or shared memory is rejected when the kernel is
         compiled: read a payload with :func:`~cuda.coop.cutlass.load`, or
         index the tensor to get one scalar. A scalar or an item has one of
-        the ten element types listed under
+        the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`.
     mode : {"down", "up", "offset", "rotate"}, optional
         A Python string. The default is ``"down"``, so a call that passes a

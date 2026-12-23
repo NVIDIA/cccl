@@ -145,18 +145,20 @@ struct AgentUniqueByKey
   // Cache-modified Input iterator wrapper type (for applying cache modifier) for keys
   using WrappedKeyInputIteratorT = ::cuda::std::conditional_t<
     ::cuda::std::is_pointer_v<KeyInputIteratorT>,
-    CacheModifiedInputIterator<AgentUniqueByKeyPolicyT::LOAD_MODIFIER, KeyT, OffsetT>, // Wrap the native input pointer
-                                                                                       // with
-                                                                                       // CacheModifiedValuesInputIterator
+    detail::CacheModifiedInputIterator<AgentUniqueByKeyPolicyT::LOAD_MODIFIER, KeyT, OffsetT>, // Wrap the native input
+                                                                                               // pointer with
+                                                                                               // CacheModifiedValuesInputIterator
     KeyInputIteratorT>; // Directly use the supplied input iterator type
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier) for values
-  using WrappedValueInputIteratorT = ::cuda::std::conditional_t<
-    ::cuda::std::is_pointer_v<ValueInputIteratorT>,
-    CacheModifiedInputIterator<AgentUniqueByKeyPolicyT::LOAD_MODIFIER, ValueT, OffsetT>, // Wrap the native input
-                                                                                         // pointer with
-                                                                                         // CacheModifiedValuesInputIterator
-    ValueInputIteratorT>; // Directly use the supplied input iterator type
+  using WrappedValueInputIteratorT =
+    ::cuda::std::conditional_t<::cuda::std::is_pointer_v<ValueInputIteratorT>,
+                               detail::CacheModifiedInputIterator<AgentUniqueByKeyPolicyT::LOAD_MODIFIER,
+                                                                  ValueT,
+                                                                  OffsetT>, // Wrap the native input
+                                                                            // pointer with
+                                                                            // CacheModifiedValuesInputIterator
+                               ValueInputIteratorT>; // Directly use the supplied input iterator type
 
   // Parameterized BlockLoad type for input data
   using BlockLoadKeys = BlockLoad<KeyT, BLOCK_THREADS, ITEMS_PER_THREAD, AgentUniqueByKeyPolicyT::LOAD_ALGORITHM>;

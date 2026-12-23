@@ -151,6 +151,7 @@ template <size_t _Ip, class... _Tp>
 [[nodiscard]] _CCCL_API constexpr const tuple_element_t<_Ip, tuple<_Tp...>>& get(const tuple<_Tp...>&) noexcept;
 
 template <size_t _Ip, class... _Tp>
+// NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved) Only the selected element is forwarded.
 [[nodiscard]] _CCCL_API constexpr tuple_element_t<_Ip, tuple<_Tp...>>&& get(tuple<_Tp...>&&) noexcept;
 
 template <size_t _Ip, class... _Tp>

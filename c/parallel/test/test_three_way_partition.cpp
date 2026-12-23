@@ -9,7 +9,9 @@
 //===----------------------------------------------------------------------===//
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -21,6 +23,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/three_way_partition.h>
+#include <cccl/c/types.h>
 
 using BuildResultT = cccl_device_three_way_partition_build_result_t;
 

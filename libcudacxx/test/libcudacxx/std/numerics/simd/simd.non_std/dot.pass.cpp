@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
 // <cuda/simd>
 
 // template<class T, class U, class Abi, class AccT = common_type_t<T, U>>
@@ -41,7 +44,7 @@ inline constexpr bool
             cuda::std::declval<LhsVec>(), cuda::std::declval<RhsVec>(), cuda::std::declval<AccT>()))>> = true;
 
 template <typename T, typename U, typename AccT, int N>
-TEST_FUNC constexpr AccT
+TEST_HOST_DEVICE_FUNC constexpr AccT
 scalar_dot(const cuda::std::array<T, N>& lhs_values, const cuda::std::array<U, N>& rhs_values, AccT acc)
 {
   auto result = acc;
@@ -56,7 +59,8 @@ scalar_dot(const cuda::std::array<T, N>& lhs_values, const cuda::std::array<U, N
 }
 
 template <typename T, typename U, typename AccT, int N>
-TEST_FUNC constexpr void test_values(cuda::std::array<T, N> lhs_values, cuda::std::array<U, N> rhs_values, AccT acc)
+TEST_HOST_DEVICE_FUNC constexpr void
+test_values(cuda::std::array<T, N> lhs_values, cuda::std::array<U, N> rhs_values, AccT acc)
 {
   using LhsVec      = simd::basic_vec<T, simd::fixed_size<N>>;
   using RhsVec      = simd::basic_vec<U, simd::fixed_size<N>>;
@@ -78,7 +82,7 @@ TEST_FUNC constexpr void test_values(cuda::std::array<T, N> lhs_values, cuda::st
 }
 
 template <typename T, typename U, typename AccT, int N>
-TEST_FUNC constexpr void test_generated(AccT acc)
+TEST_HOST_DEVICE_FUNC constexpr void test_generated(AccT acc)
 {
   cuda::std::array<T, N> lhs_values{};
   cuda::std::array<U, N> rhs_values{};
@@ -105,7 +109,7 @@ TEST_FUNC constexpr void test_generated(AccT acc)
   test_values<T, U, AccT, N>(lhs_values, rhs_values, acc);
 }
 
-TEST_FUNC constexpr void test_8bit_dp4a()
+TEST_HOST_DEVICE_FUNC constexpr void test_8bit_dp4a()
 {
   { // 8-bit x 8-bit (signed)
     cuda::std::array<int8_t, 4> lhs_values{-8, -3, 2, 7};
@@ -134,7 +138,7 @@ TEST_FUNC constexpr void test_8bit_dp4a()
   }
 }
 
-TEST_FUNC constexpr void test_16bit_8bit_dp2a()
+TEST_HOST_DEVICE_FUNC constexpr void test_16bit_8bit_dp2a()
 {
   { // 16-bit x 8-bit (signed)
     cuda::std::array<int16_t, 5> lhs_values{-300, 20, 45, -12, 17};
@@ -178,7 +182,7 @@ TEST_FUNC constexpr void test_16bit_8bit_dp2a()
   }
 }
 
-TEST_FUNC constexpr void test_non_integer()
+TEST_HOST_DEVICE_FUNC constexpr void test_non_integer()
 {
   {
     cuda::std::array<float, 4> lhs_values{1.5f, -2.0f, 0.25f, 4.0f};
@@ -192,7 +196,7 @@ TEST_FUNC constexpr void test_non_integer()
   }
 }
 
-TEST_FUNC void test_complex()
+TEST_HOST_DEVICE_FUNC void test_complex()
 {
   using complex = cuda::std::complex<float>;
   cuda::std::array<complex, 3> lhs_values{complex{1.0f, 2.0f}, complex{-3.0f, 0.5f}, complex{2.0f, -1.0f}};
@@ -200,7 +204,7 @@ TEST_FUNC void test_complex()
   test_values<complex, complex, complex, 3>(lhs_values, rhs_values, complex{1.0f, -2.0f});
 }
 
-TEST_FUNC constexpr bool test_all()
+TEST_HOST_DEVICE_FUNC constexpr bool test_all()
 {
   static_assert(has_dot<fixed_size_vec<float, 4>, fixed_size_vec<float, 4>, int>);
   static_assert(has_dot<fixed_size_vec<int, 4>, fixed_size_vec<float, 4>, int>);

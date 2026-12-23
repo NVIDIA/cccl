@@ -194,7 +194,7 @@ struct AgentThreeWayPartition
 
   using WrappedInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               cub::CacheModifiedInputIterator<PolicyT::LOAD_MODIFIER, InputT, OffsetT>,
+                               cub::detail::CacheModifiedInputIterator<PolicyT::LOAD_MODIFIER, InputT, OffsetT>,
                                InputIteratorT>;
 
   // Parameterized BlockLoad type for input data

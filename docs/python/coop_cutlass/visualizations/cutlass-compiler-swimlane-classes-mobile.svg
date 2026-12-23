@@ -113,7 +113,7 @@
       <path d="M 18.0 1044.6 H 17.5 Q 12.6 1044.6 12.6 1050.5 V 1130.5 Q 12.6 1136.4 17.5 1136.4 H 18.0 Z" fill="#4f8433"/>
       <text x="26.0" y="1064.0" font-size="10.8px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass · Convergence &amp; link input</text>
       <text x="26.0" y="1081.0" font-family="monospace" font-size="12px" font-weight="bold" fill="#172b3a">lower_convergent_provider_calls()</text>
-      <text x="26.0" y="1099.5" font-size="12px" font-weight="normal" fill="#33475b">Rewrite calls to convergent llvm.call.</text>
+      <text x="26.0" y="1099.5" font-size="12px" font-weight="normal" fill="#33475b">Mark group calls convergent.</text>
       <text x="26.0" y="1116.5" font-size="12px" font-weight="normal" fill="#33475b">_attach_link_inputs() records paths.</text>
     </g>
     <g data-node="CuTeDSL.generate_original_ir()">

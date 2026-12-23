@@ -167,7 +167,8 @@ visualization pages draw what the primitives do:
      - :func:`~cuda.coop.cutlass.reduce`,
        :func:`~cuda.coop.cutlass.sum`,
        :func:`~cuda.coop.cutlass.reduce_batched`
-     - Combines the values of a group's threads into one result.
+     - Sums one thread's items, or combines a block's or warp's values
+       into one result.
        ``reduce_batched`` gives one result for each item of a
        :term:`lane`'s payload.
      - :doc:`Reduce <visualizations/reduce>`,
@@ -212,8 +213,10 @@ visualization pages draw what the primitives do:
      - :doc:`Adjacent Difference <visualizations/adjacent-difference>`,
        :doc:`Discontinuity <visualizations/discontinuity>`
    * - :ref:`Histogram <coop-cutlass-histogram>`
-     - :func:`~cuda.coop.cutlass.histogram`
-     - Counts how many of a block's samples fall in each bin.
+     - :func:`~cuda.coop.cutlass.histogram`,
+       :func:`~cuda.coop.cutlass.histogram_init`,
+       :func:`~cuda.coop.cutlass.histogram_composite`
+     - Counts one tile or accumulates several tiles into shared bins.
      - :doc:`Histogram <visualizations/histogram>`
    * - :ref:`Run Length Decode <coop-cutlass-run-length>`
      - :func:`~cuda.coop.cutlass.run_length_decode`,

@@ -181,7 +181,7 @@ def topk_min_keys(
     keys : ThreadData, CuTe register tensor or TensorSSA
         This thread's keys. The tile is in :term:`blocked` order: item ``i``
         of the thread with rank ``t`` is at position
-        ``t * items_per_thread + i``. A key has one of the ten element types
+        ``t * items_per_thread + i``. A key has one of the twelve element types
         listed under :ref:`ThreadData <coop-thread-data>`.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
@@ -246,7 +246,7 @@ def topk_min_keys(
     call selects as many of them as there are positions left, and which
     ones it selects is unspecified.
 
-    With ``Float32`` or ``Float64`` keys, ``-0.0`` and ``+0.0`` rank as
+    With floating-point keys, ``-0.0`` and ``+0.0`` rank as
     equal, and a selected zero keeps its sign. NaN keys have no defined
     rank.
 
@@ -353,7 +353,7 @@ def topk_min_pairs(
         This thread's values, one for each key: item ``i`` of ``values``
         belongs to item ``i`` of ``keys``. The two payloads have the same
         item count, and a call with different counts is rejected when the
-        kernel is compiled. A value has one of the ten element types listed
+        kernel is compiled. A value has one of the twelve element types listed
         under :ref:`ThreadData <coop-thread-data>`. The value type can
         differ from the key type.
 

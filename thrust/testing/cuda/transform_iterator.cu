@@ -1,6 +1,5 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
-#include <thrust/iterator/transform_iterator.h>
 #include <thrust/logical.h>
 
 #include <unittest/unittest.h>

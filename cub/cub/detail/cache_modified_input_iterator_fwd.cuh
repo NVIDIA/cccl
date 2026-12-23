@@ -18,11 +18,11 @@
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 template <CacheLoadModifier MODIFIER, typename ValueType, typename OffsetT>
 class CacheModifiedInputIterator;
 
-namespace detail
-{
 template <typename Iterator>
 inline constexpr bool is_CacheModifiedInputIterator = false;
 

@@ -20,6 +20,7 @@ from cutlass import cute
 
 import cuda.coop.cutlass as coop
 from tests.runtime_support import (
+    FLOAT_DTYPES,
     NUMPY_DTYPES,
     cutlass_dtype,
     device_array,
@@ -415,7 +416,7 @@ def test_rebuilt_inferred_composition(pairs):
     )
 
 
-@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("mode", ("min", "max"))
 def test_selected_signed_zero_pairs_preserve_original_bits(dtype, mode):
     """Select tied zeros while retaining each chosen pair's original bits.

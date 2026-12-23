@@ -204,7 +204,7 @@ public:
   [[nodiscard]] _CCCL_API constexpr index_type __op_index(index_sequence<_Pos...>, _Indices... __idx) const noexcept
   {
     index_type __res = 0;
-    ((__res = static_cast<index_type>(__idx) + extents().extent(_Pos) * __res), ...);
+    ((__res = static_cast<index_type>(__idx) + (extents().extent(_Pos) * __res)), ...);
     return __res;
   }
   [[nodiscard]] _CCCL_API constexpr index_type __op_index(index_sequence<>) const noexcept

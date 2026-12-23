@@ -31,7 +31,6 @@
 #include <cuda/std/__tuple_dir/tuple_indices.h>
 #include <cuda/std/__tuple_dir/tuple_leaf.h>
 #include <cuda/std/__tuple_dir/tuple_size.h>
-#include <cuda/std/__tuple_dir/tuple_types.h>
 #include <cuda/std/__type_traits/common_reference.h>
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -81,32 +80,15 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT tuple
 #endif // !_CCCL_COMPILER(MSVC)
 
 public:
-  template <size_t _Ip>
-  _CCCL_API constexpr tuple_element_t<_Ip, tuple>& __get_impl() & noexcept
+  // Share the storage accessors across all indices and both value categories.
+  [[nodiscard]] _CCCL_API constexpr _BaseT& __base() noexcept
   {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<__tuple_leaf<_Ip, type>&>(__base_).__get();
+    return __base_;
   }
 
-  template <size_t _Ip>
-  _CCCL_API constexpr const tuple_element_t<_Ip, tuple>& __get_impl() const& noexcept
+  [[nodiscard]] _CCCL_API constexpr const _BaseT& __base() const noexcept
   {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<const __tuple_leaf<_Ip, type>&>(__base_).__get();
-  }
-
-  template <size_t _Ip>
-  _CCCL_API constexpr tuple_element_t<_Ip, tuple>&& __get_impl() && noexcept
-  {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<type&&>(static_cast<__tuple_leaf<_Ip, type>&&>(__base_).__get());
-  }
-
-  template <size_t _Ip>
-  _CCCL_API constexpr const tuple_element_t<_Ip, tuple>&& __get_impl() const&& noexcept
-  {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<const type&&>(static_cast<const __tuple_leaf<_Ip, type>&&>(__base_).__get());
+    return __base_;
   }
 
   // Going through type alias forces instantiation of the default constructors of all _Tp for old GCC
@@ -851,7 +833,7 @@ template <size_t _Ip, class... _Tp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<_Ip, tuple<_Tp...>>
 {
   static_assert(_Ip < sizeof...(_Tp), "Index out of bounds in cuda::std::tuple_element<> (cuda::std::tuple)");
-  using type _CCCL_NODEBUG = tuple_element_t<_Ip, __tuple_types<_Tp...>>;
+  using type _CCCL_NODEBUG = __type_index_c<_Ip, _Tp...>;
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
@@ -868,7 +850,7 @@ template <::cuda::std::size_t _Ip, class... _Tp>
 struct tuple_element<_Ip, ::cuda::std::tuple<_Tp...>>
 {
   static_assert(_Ip < sizeof...(_Tp), "Index out of bounds in std::tuple_element<> (cuda::std::tuple)");
-  using type _CCCL_NODEBUG = ::cuda::std::tuple_element_t<_Ip, ::cuda::std::__tuple_types<_Tp...>>;
+  using type _CCCL_NODEBUG = ::cuda::std::__type_index_c<_Ip, _Tp...>;
 };
 
 _CCCL_END_NAMESPACE_STD

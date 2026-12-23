@@ -132,7 +132,7 @@ template <class _Tp>
                      return ::cuda::__ilog10_generic_impl(__v, __pows_of_10);))
 }
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 // Construct a representable power of ten without a memory lookup. The low three exponent bits
 // produce a 32-bit factor of at most 10^7. Use constant multiplications for 64-bit results and select
 // the remaining factor before multiplying for 128-bit results.
@@ -217,7 +217,7 @@ template <class _Tp>
   return ::cuda::__ilog10_device_correct(__v, __power, __estimate);
 }
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(::cuda::std::__cccl_is_cv_integer_v<_Tp>)
@@ -238,13 +238,21 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_cv_integer_v<_Tp>)
   else
   {
     int __ret = 0;
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
-      NV_IF_ELSE_TARGET(NV_IS_DEVICE, (__ret = ::cuda::__ilog10_device(__uv);), (__ret = ::cuda::__ilog10_generic(__v);))
+      _CCCL_CUDA_TARGET_IF(SIMT)
+      {
+        NV_IF_ELSE_TARGET(
+          NV_IS_DEVICE, (__ret = ::cuda::__ilog10_device(__uv);), (__ret = ::cuda::__ilog10_generic(__v);))
+      }
+      _CCCL_CUDA_TARGET_IF(TILE)
+      {
+        __ret = ::cuda::__ilog10_generic(__v);
+      }
     }
     else
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
     {
       __ret = ::cuda::__ilog10_generic(__v);
     }

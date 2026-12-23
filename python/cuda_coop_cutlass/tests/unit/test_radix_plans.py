@@ -94,7 +94,9 @@ def test_lowering_enforces_radix_counter_limit(factory):
 @pytest.mark.parametrize("pairs", (False, True))
 def test_sort_plans(dtype, pairs):
     request = _sort(
-        key_type=dtype, value_type=cutlass.Uint8 if pairs else None, end_bit=32
+        key_type=dtype,
+        value_type=cutlass.Uint8 if pairs else None,
+        end_bit=dtype.width,
     )
     assert request.plan.result.values[0].dtype is dtype
     assert len(request.plan.result.values) == 1 + pairs
@@ -235,7 +237,7 @@ def test_failed_ffi_preserves_prefix_and_session(monkeypatch):
     def fail(*args):
         raise RuntimeError("injected radix ffi failure")
 
-    monkeypatch.setattr(_radix_sort, "ffi", lambda **kwargs: fail)
+    monkeypatch.setattr(_radix_sort, "provider_ffi", lambda **kwargs: fail)
     with pytest.raises(RuntimeError, match="injected radix ffi failure"):
         _radix_sort._materialize(
             request, [keys], [(cutlass.Int32, (3, 1, 2))], prefix=prefix

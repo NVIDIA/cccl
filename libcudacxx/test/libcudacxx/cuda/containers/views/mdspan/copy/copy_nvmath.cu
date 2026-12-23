@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 using data_t = int8_t;
 

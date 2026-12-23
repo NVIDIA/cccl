@@ -8,7 +8,6 @@
 // fully transparent.
 
 #include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
-#include <cub/util_namespace.cuh>
 
 #include <thrust/device_vector.h>
 

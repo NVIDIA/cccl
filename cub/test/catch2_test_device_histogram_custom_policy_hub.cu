@@ -8,7 +8,6 @@
 
 #include <cub/agent/agent_histogram.cuh>
 #include <cub/block/block_load.cuh>
-#include <cub/device/device_histogram.cuh>
 #include <cub/device/dispatch/dispatch_histogram.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>

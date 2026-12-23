@@ -5,6 +5,7 @@
 """Check reservation diagnostics and native typed views without a launch."""
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cutlass import cute
@@ -28,9 +29,8 @@ def _compile(launch, *args):
     "dtype,element_type",
     (
         *((value_type, value_type) for value_type in ALL_PROVIDER_TYPES),
-        (cutlass.Float16, cutlass.Float16),
-        (cutlass.BFloat16, cutlass.BFloat16),
         (np.float16, cutlass.Float16),
+        (ml_dtypes.bfloat16, cutlass.BFloat16),
         (np.uint16, cutlass.Uint16),
         (np.dtype(np.uint64), cutlass.Uint64),
     ),

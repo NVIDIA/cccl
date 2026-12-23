@@ -44,12 +44,11 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if !_CCCL_TILE_COMPILATION()
 // Multiply groups of bits whose positions have the same residue modulo the stride. Each integer
 // product counts terms of the polynomial product in separate bit fields. Keep their parity bits.
 // For 16- and 32-bit operands the largest counts are six and eight, fitting in three and four bits.
 template <class _Result, class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Result __clmul_interleaved(const _Tp __x, const _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr _Result __clmul_interleaved(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr int __nbits  = __num_bits_v<_Tp>;
   constexpr int __stride = __nbits == 8 ? 2 : (__nbits == 16 ? 3 : 4);
@@ -78,8 +77,7 @@ template <class _Result, class _Tp>
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr wide_result<_Tp>
-__widening_clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr wide_result<_Tp> __widening_clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr int __nbits = __num_bits_v<_Tp>;
 
@@ -117,7 +115,7 @@ __widening_clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Tp __clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
+[[nodiscard]] _CCCL_API constexpr _Tp __clmul_impl_generic(const _Tp __x, const _Tp __y) noexcept
 {
   constexpr auto __nbits = __num_bits_v<_Tp>;
 
@@ -154,9 +152,7 @@ template <class _Tp>
   }
 }
 
-#endif // !_CCCL_TILE_COMPILATION()
-
-#if __cccl_ptx_isa >= 930 && !_CCCL_TILE_COMPILATION()
+#if __cccl_ptx_isa >= 930
 [[nodiscard]] _CCCL_CONST
   _CCCL_DEVICE_API inline uint64_t __clmad64_lo(const uint64_t __x, const uint64_t __y, const uint64_t __a) noexcept
 {
@@ -231,24 +227,27 @@ template <bool _Widen, class _Tp>
 }
 
 _CCCL_DIAG_POP
-#endif // __cccl_ptx_isa >= 930 && !_CCCL_TILE_COMPILATION()
+#endif // __cccl_ptx_isa >= 930
 
 _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr wide_result<_Tp> widening_clmul(const _Tp __x, const _Tp __y) noexcept
 {
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-#  if __cccl_ptx_isa >= 930
-    if constexpr (sizeof(_Tp) >= sizeof(uint32_t))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
     {
-      NV_IF_TARGET(NV_PROVIDES_SM_80, (return ::cuda::std::__clmul_impl_sm80<true>(__x, __y);))
-    }
+#  if __cccl_ptx_isa >= 930
+      if constexpr (sizeof(_Tp) >= sizeof(uint32_t))
+      {
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return ::cuda::std::__clmul_impl_sm80<true>(__x, __y);))
+      }
 #  endif // __cccl_ptx_isa >= 930
-    NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__widening_clmul_impl_generic(__x, __y);))
+      NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__widening_clmul_impl_generic(__x, __y);))
+    }
   }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 #ifdef _CCCL_BUILTIN_ELEMENTWISE_CLMUL
   constexpr int __nbits = __num_bits_v<_Tp>;
@@ -282,18 +281,21 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
 [[nodiscard]] _CCCL_API constexpr _Tp clmul(const _Tp __x, const _Tp __y) noexcept
 {
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-#  if __cccl_ptx_isa >= 930
-    if constexpr (sizeof(_Tp) >= sizeof(uint64_t))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
     {
-      NV_IF_TARGET(NV_PROVIDES_SM_80, (return ::cuda::std::__clmul_impl_sm80<false>(__x, __y);))
-    }
+#  if __cccl_ptx_isa >= 930
+      if constexpr (sizeof(_Tp) >= sizeof(uint64_t))
+      {
+        NV_IF_TARGET(NV_PROVIDES_SM_80, (return ::cuda::std::__clmul_impl_sm80<false>(__x, __y);))
+      }
 #  endif // __cccl_ptx_isa >= 930
-    NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__clmul_impl_generic(__x, __y);))
+      NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__clmul_impl_generic(__x, __y);))
+    }
   }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 #ifdef _CCCL_BUILTIN_ELEMENTWISE_CLMUL
   return _CCCL_BUILTIN_ELEMENTWISE_CLMUL(__x, __y);

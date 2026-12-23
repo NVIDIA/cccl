@@ -210,7 +210,7 @@ struct AgentRle
   // Directly use the supplied input iterator type
   using WrappedInputIteratorT =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<AgentRlePolicyT::LOAD_MODIFIER, T, OffsetT>,
+                               detail::CacheModifiedInputIterator<AgentRlePolicyT::LOAD_MODIFIER, T, OffsetT>,
                                InputIteratorT>;
 
   // Parameterized BlockLoad type for data

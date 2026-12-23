@@ -72,8 +72,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
-//!    // or equivalently <cub/device/device_adjacent_difference.cuh>
+//!    #include <cub/device/device_adjacent_difference.cuh>
 //!
 //!    // Declare, allocate, and initialize device-accessible pointers
 //!    int  num_items;       // e.g., 8

@@ -33,8 +33,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
-#  if __cccl_ptx_isa >= 200
+#if __cccl_ptx_isa >= 200 // error: asm statement is unsupported in tile code
 
 [[nodiscard]]
 _CCCL_CONST
@@ -65,8 +64,7 @@ __bfi(uint64_t __dest, uint64_t __source, int __start, int __width) noexcept
   return __ret;
 }
 
-#  endif // __cccl_ptx_isa >= 200
-#endif // !_CCCL_TILE_COMPILATION()
+#endif // __cccl_ptx_isa >= 200
 
 template <typename _Tp>
 [[nodiscard]]
@@ -77,21 +75,22 @@ _CCCL_API constexpr _Tp bitfield_insert(const _Tp __dest, const _Tp __source, in
   _CCCL_ASSERT(__width >= 0 && __width <= __digits, "width out of range");
   _CCCL_ASSERT(__start >= 0 && __start <= __digits, "start position out of range");
   _CCCL_ASSERT(__start + __width <= __digits, "start position + width out of range");
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
     {
-      // clang-format off
-      NV_DISPATCH_TARGET( // all SM < 70
-        NV_PROVIDES_SM_70, (;),
-        NV_IS_DEVICE,      (using _Up = ::cuda::std::conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
-                            return ::cuda::__bfi(static_cast<_Up>(__dest), static_cast<_Up>(__source),
-                                                 __start, __width);))
-      // clang-format on
+      if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
+      {
+        // clang-format off
+        NV_DISPATCH_TARGET( // all SM < 70
+          NV_PROVIDES_SM_70, (;),
+          NV_IS_DEVICE,      (using _Up = ::cuda::std::conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+                              return ::cuda::__bfi(static_cast<_Up>(__dest), static_cast<_Up>(__source),
+                                                   __start, __width);))
+        // clang-format on
+      }
     }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   auto __mask = ::cuda::bitmask<_Tp>(__start, __width);
   return (::cuda::std::shl(__source, static_cast<unsigned>(__start)) & __mask) | (__dest & ~__mask);
 }
@@ -105,20 +104,21 @@ template <typename _Tp>
   _CCCL_ASSERT(__width >= 0 && __width <= __digits, "width out of range");
   _CCCL_ASSERT(__start >= 0 && __start <= __digits, "start position out of range");
   _CCCL_ASSERT(__start + __width <= __digits, "start position + width out of range");
-#if !_CCCL_TILE_COMPILATION() // error: asm statement is unsupported in tile code
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    if constexpr (sizeof(_Tp) <= sizeof(uint32_t))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: asm statement is unsupported in tile code
     {
-      // clang-format off
-      NV_DISPATCH_TARGET( // all SM < 70
-        NV_PROVIDES_SM_70, (;),
-        NV_IS_DEVICE,      (using _Up = ::cuda::std::conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
-                            return ::cuda::__bfe(static_cast<_Up>(__value), __start, __width);))
-      // clang-format on
+      if constexpr (sizeof(_Tp) <= sizeof(uint32_t))
+      {
+        // clang-format off
+        NV_DISPATCH_TARGET( // all SM < 70
+          NV_PROVIDES_SM_70, (;),
+          NV_IS_DEVICE,      (using _Up = ::cuda::std::conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+                              return ::cuda::__bfe(static_cast<_Up>(__value), __start, __width);))
+        // clang-format on
+      }
     }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::std::shr(__value, static_cast<unsigned>(__start)) & ::cuda::bitmask<_Tp>(0, __width);
 }
 

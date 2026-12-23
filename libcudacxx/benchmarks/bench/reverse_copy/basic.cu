@@ -9,7 +9,6 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/reverse.h>
 
 #include <cuda/std/execution>
 

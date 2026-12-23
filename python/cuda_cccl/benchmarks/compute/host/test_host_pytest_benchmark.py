@@ -4,11 +4,15 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+import host_benchmark_cases
 import pytest
 from host_benchmark_cases import (
     CALL_CASES,
     CASES,
     HostBenchmarkCase,
+    patch_cached_wrappers_to_skip_native_compute,
     patch_wrapper_to_skip_native_compute,
     synchronize,
 )
@@ -59,20 +63,31 @@ def test_build_time(benchmark, case: HostBenchmarkCase):
 @pytest.mark.parametrize("case", _case_params(CALL_CASES))
 def test_oneshot_cached_host_overhead(benchmark, case: HostBenchmarkCase):
     cc.clear_all_caches()
-    state = case.setup()
-    wrapper = case.make_wrapper(state)
-    patch_wrapper_to_skip_native_compute(wrapper, case.noop_return_kind)
-    synchronize()
+    try:
+        state = case.setup()
+        case.make_wrapper(state)
+        patch_cached_wrappers_to_skip_native_compute(case.noop_return_kind)
+        synchronize()
 
-    def call() -> None:
-        case.oneshot(state)
+        def call() -> None:
+            case.oneshot(state)
 
-    benchmark.pedantic(
-        call,
-        rounds=ONESHOT_ROUNDS,
-        iterations=ONESHOT_ITERATIONS,
-        warmup_rounds=0,
-    )
+        with patch.object(
+            host_benchmark_cases,
+            "_noop_return",
+            wraps=host_benchmark_cases._noop_return,
+        ) as noop_return:
+            call()
+            assert noop_return.called, "One-shot call did not reach the native stub"
+
+        benchmark.pedantic(
+            call,
+            rounds=ONESHOT_ROUNDS,
+            iterations=ONESHOT_ITERATIONS,
+            warmup_rounds=0,
+        )
+    finally:
+        cc.clear_all_caches()
 
 
 @pytest.mark.benchmark(group="cuda.compute.host.twoshot_call")

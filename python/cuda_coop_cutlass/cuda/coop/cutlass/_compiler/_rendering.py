@@ -16,6 +16,106 @@ _FEATURE_DEFINE_RE = re.compile(
     r"^#define\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s|\(|$)"
 )
 _BUNDLE_RENDERERS: dict[str, BundleRenderer] = {}
+# CCCL only forward-declares these types. Wrappers that name one need its
+# complete definition before any CUB header instantiates a template with it.
+_EXTENDED_FLOAT_HEADERS = (
+    ("cuda_fp16.h", re.compile(r"\b__half\b")),
+    ("cuda_bf16.h", re.compile(r"\b__nv_bfloat16\b")),
+)
+# C++ passes these types by value as two-byte aggregates, CuTe as scalars, so
+# extern wrappers carry them as unsigned short bit patterns (see
+# _types.BIT_CARRIED_TYPES). Each entry: (to bits, from bits).
+BIT_CARRIERS = {
+    "__half": ("__half_as_ushort", "__ushort_as_half"),
+    "__nv_bfloat16": ("__bfloat16_as_ushort", "__ushort_as_bfloat16"),
+}
+_SIGNATURE_RE = re.compile(
+    r"^(?P<ret>[A-Za-z_][\w: ]*?)\s+(?P<name>[A-Za-z_]\w*)"
+    r"\((?P<params>.*)\) \{$"
+)
+_PARAMETER_RE = re.compile(r"^(?P<type>.*?)\s*\b(?P<name>[A-Za-z_]\w*)$")
+_EXTENDED_FLOAT_TYPE_RE = re.compile(r"\b(__half|__nv_bfloat16)\b")
+
+
+def _split_parameters(text: str) -> list[tuple[str, str]]:
+    """Split a rendered parameter list into (type, name) pairs."""
+
+    parameters: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(text):
+        if char in "<(":
+            depth += 1
+        elif char in ">)":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parameters.append(text[start:index])
+            start = index + 1
+    if text.strip():
+        parameters.append(text[start:])
+    pairs = []
+    for parameter in parameters:
+        match = _PARAMETER_RE.match(parameter.strip())
+        if match is None:
+            raise ValueError(f"cannot parse wrapper parameter {parameter!r}")
+        pairs.append((match["type"].strip(), match["name"]))
+    return pairs
+
+
+def bit_carried_wrapper(lines: list[str], symbol: str) -> list[str]:
+    """Give a wrapper that passes 16-bit floats by value a bit-pattern ABI.
+
+    The rendered function keeps its body under ``<symbol>_value``, and a new
+    ``extern "C"`` function named ``symbol`` converts each ``__half`` or
+    ``__nv_bfloat16`` parameter and result from and to ``unsigned short``.
+    Pointers and other types pass through. Other wrappers are unchanged.
+    """
+
+    for index, line in enumerate(lines):
+        match = _SIGNATURE_RE.match(line)
+        if match is not None and match["name"] == symbol:
+            break
+    else:
+        if any(
+            f" {symbol}(" in line and _EXTENDED_FLOAT_TYPE_RE.search(line)
+            for line in lines
+        ):
+            raise ValueError(f"cannot parse the signature of {symbol}")
+        return lines
+    ret = match["ret"]
+    parameters = _split_parameters(match["params"])
+    if ret not in BIT_CARRIERS and not any(
+        kind in BIT_CARRIERS for kind, _ in parameters
+    ):
+        return lines
+    value_symbol = f"{symbol}_value"
+    arguments = ", ".join(
+        f"{BIT_CARRIERS[kind][1]}({name})" if kind in BIT_CARRIERS else name
+        for kind, name in parameters
+    )
+    call = f"{value_symbol}({arguments})"
+    if ret == "void":
+        statement = f"  {call};"
+    elif ret in BIT_CARRIERS:
+        statement = f"  return {BIT_CARRIERS[ret][0]}({call});"
+    else:
+        statement = f"  return {call};"
+    abi_parameters = ", ".join(
+        f"{'unsigned short' if kind in BIT_CARRIERS else kind} {name}"
+        for kind, name in parameters
+    )
+    abi_ret = "unsigned short" if ret in BIT_CARRIERS else ret
+    return [
+        *lines[:index],
+        (
+            f"static __device__ __forceinline__ {ret} "
+            f"{value_symbol}({match['params']}) {{"
+        ),
+        *lines[index + 1 :],
+        f"{abi_ret} {symbol}({abi_parameters}) {{",
+        statement,
+        "}",
+    ]
 
 
 def register_bundle_renderer(
@@ -210,7 +310,6 @@ def render_bundle_source(requests):
                 )
             definitions[definition.name] = definition.code
     lines = [
-        *bundle_include_lines(requests),
         *(op.cpp_definition for op in bundle_device_operators(requests)),
         *definitions.values(),
         'extern "C" {',
@@ -221,5 +320,22 @@ def render_bundle_source(requests):
             raise ValueError(
                 f"No CUTLASS provider renderer for {request.kind!r}"
             )
-        lines.extend(renderer.render(request))
-    return "\n".join([*lines, "}", ""])
+        lines.extend(
+            bit_carried_wrapper(renderer.render(request), request.symbol_name)
+        )
+    body = "\n".join([*lines, "}", ""])
+    preamble = bundle_include_lines(requests)
+    defines = [line for line in preamble if line.startswith("#define ")]
+    extended_floats = [
+        f"#include <{header}>"
+        for header, pattern in _EXTENDED_FLOAT_HEADERS
+        if pattern.search(body)
+    ]
+    return "\n".join(
+        [
+            *defines,
+            *extended_floats,
+            *(line for line in preamble if not line.startswith("#define ")),
+            body,
+        ]
+    )

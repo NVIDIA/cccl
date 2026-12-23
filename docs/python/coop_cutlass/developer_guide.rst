@@ -148,7 +148,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases.svg
          :alt: CUTLASS compilation phases, from tracing cooperative calls
                through provider collection, bundle compilation, scratch
-               materialization, convergent provider calls, and final linking.
+               materialization, convergent group calls, and final linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
@@ -158,7 +158,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases-mobile.svg
          :alt: CUTLASS compilation phases arranged vertically, from tracing
                through provider compilation, scratch materialization,
-               convergent provider calls, linking, and execution.
+               convergent group calls, linking, and execution.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
@@ -171,7 +171,7 @@ record carries information between steps.
          :alt: CUTLASS phases with concrete implementation names.
                BundleSession collects provider requests. The trace finalizer
                obtains a BundleCompilation, materializes
-               DeferredTempStoragePlan records, and marks provider calls
+               DeferredTempStoragePlan records, and marks group calls
                convergent before device linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
@@ -182,7 +182,7 @@ record carries information between steps.
       .. figure:: visualizations/cutlass-compiler-phases-classes-mobile.svg
          :alt: Detailed CUTLASS phases in a vertical layout, including
                BundleSession, provider request records, bundle compilation,
-               deferred scratch plans, and convergent provider calls.
+               deferred scratch plans, and convergent group calls.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
@@ -231,23 +231,23 @@ that LTO-IR with the bundle and any device operators to produce a cubin.
       .. figure:: visualizations/cutlass-compiler-swimlane-classes.svg
          :alt: Implementation-level handoffs through BundleSession, the
                trace-finalization hook, BundleCompilation, deferred storage
-               planning, convergent provider calls, and device link inputs.
+               planning, convergent group calls, and device link inputs.
          :width: 100%
          :figclass: coop-cutlass-diagram-desktop
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 
       .. figure:: visualizations/cutlass-compiler-swimlane-classes-mobile.svg
          :alt: Detailed CUTLASS handoffs in a vertical layout, from provider
                requests and symbolic calls through NVRTC results, scratch
-               operand replacement, convergent provider calls, and final
+               operand replacement, convergent group calls, and final
                linking.
          :width: 100%
          :figclass: coop-cutlass-diagram-mobile
 
-         The finalizer completes scratch operands, marks provider calls
+         The finalizer completes scratch operands, marks group calls
          convergent, and supplies an artifact path. The launch is a later
          step.
 
@@ -264,12 +264,21 @@ Calls before compiled provider code exists
 
 A provider request determines a symbol name and an argument/result contract
 before NVRTC runs. The renderer uses that name for the C++ definition.
-The lowering uses the same name and contract to emit ``cute.ffi`` calls.
-This step needs a symbol name. The provider's device code is linked and
-loaded later.
+The lowering passes the same name and contract to ``provider_ffi``, which
+emits a ``cute.ffi`` call. The provider's device code is linked and loaded
+later.
 
-At finalization, ``_trace_finalize_hook()`` marks each provider call
-convergent and records the bundle as a device link input. To mark the calls,
+CuTe passes ``Float16`` and ``BFloat16`` as scalars. C++ passes ``__half``
+and ``__nv_bfloat16`` by value as two-byte aggregates. To match the calling
+conventions, ``provider_ffi`` bitcasts these arguments and results to and
+from ``Uint16``. The renderer emits a wrapper that exchanges ``unsigned short``
+bits and calls a ``<symbol>_value`` helper with the original floating-point
+types. Pointers keep their types. Compiled device operators use the same
+convention for calls from C++ to CuTe.
+
+At finalization, ``_trace_finalize_hook()`` records the device link inputs.
+It marks group calls convergent. A single-thread sum can execute
+independently and keeps its ordinary device call. For the group calls,
 ``lower_convergent_provider_calls()`` replaces the ``func.func`` declaration
 and each ``func.call`` that ``cute.ffi`` emitted with ``llvm.func`` and
 ``llvm.call`` operations that carry the ``convergent`` attribute, under the
@@ -404,7 +413,12 @@ call is emitted. Store passes the existing items to its
 provider. The plan identifies equivalent requests so they can share one
 generated function and cached artifact.
 
-Other primitive families use the same approach. For Reduce, the planner
+For a sum over ``this_thread()``, the wrapper passes a fixed-size array
+of register values and an optional scalar seed to ``cub::ThreadReduce``.
+Each caller receives a scalar. This path needs no launch dimensions or
+shared storage.
+
+For a block or warp Reduce, the planner
 selects CUB BlockReduce or WarpReduce, checks scalar or per-thread payload
 support, and records scratch requirements. Block reductions accept an explicit
 ``TempStorage`` descriptor. A warp reduction at a power-of-two width uses
@@ -450,7 +464,7 @@ providers together.
 CuTe. The hook runs for every trace on that DSL. It finds the session
 belonging to the module being finalized and leaves unrelated or nested
 sessions alone. The hook renders the requests into one C++ translation unit
-and compiles it to NVIDIA LTO-IR. It marks the provider calls convergent
+and compiles it to NVIDIA LTO-IR. It marks the group calls convergent
 and records the bundle and each requested device operator as
 :ref:`device link inputs <cuda.coop.cutlass.windows_device_link>`.
 
@@ -622,11 +636,10 @@ that diagram.
 
      python -m pytest -q python/cuda_coop_cutlass/tests/test_docs_sources.py
 
-  ``docs/conf.py`` suppresses docutils warnings, so the Sphinx build passes
-  when an include finds no file or marker and leaves the snippet out of the
-  page. CI runs this test when a pull request changes
-  ``python/cuda_coop_cutlass/``. CI skips it for a pull request that
-  changes only files under ``docs/``, so run it by hand.
+  The Sphinx build fails when an include finds no file or marker. It passes
+  when a marker text is on two lines of the file, and the page can then show
+  the wrong lines. ``docs/gen_docs.bash`` runs this test before the build,
+  so CI runs it for each pull request.
 * For compiler changes, check the source map above and the phase and swimlane
   diagrams in ``docs/python/coop_cutlass/visualizations/``. Update both the
   overview and Python-class SVGs, including each ``-mobile.svg`` variant.
@@ -905,7 +918,7 @@ registered the finalization hook. No C++ has been compiled yet.
 Emit the device calls
 ^^^^^^^^^^^^^^^^^^^^^
 
-Still in ``provider_load()``, stop on ``ffi(...)`` after
+Still in ``provider_load()``, stop on ``provider_ffi(...)`` after
 ``scratch_types, scratch_args = _scratch_arguments(...)``. Both are empty
 tuples. The FFI signature has two pointers: the source address
 and a per-thread result buffer containing two integers.
@@ -918,7 +931,7 @@ loads each thread's integers while the kernel runs.
 Continue. The launch-dimensions breakpoint stops first, with
 ``operation`` equal to ``"store"``. Continue again to the plan breakpoint
 for Store. It selects ``::cub::BLOCK_STORE_DIRECT``. In
-``provider_store()``, break on its ``ffi(...)`` call and inspect ``values``
+``provider_store()``, break on ``provider_ffi(...)`` and inspect ``values``
 and ``request.symbol_name``. Store passes the destination pointer and the
 two item values. Unlike Load, it needs no result buffer. Disable the plan
 and emission breakpoints after inspecting both operations.
@@ -1109,7 +1122,7 @@ argument contracts, and state transitions. Compile tests exercise real CuTe
 traces, launch metadata, FFI emission, and lifecycle recovery. Runtime tests
 compare results and layouts against independent references, including
 partial tiles and repeated scratch reuse. For storage-policy routing, see
-``unit/test_load_store_plans.py``. For convergent provider calls, see
+``unit/test_load_store_plans.py``. For convergent group calls, see
 ``compile/test_convergence.py`` and ``runtime/test_convergence.py``.
 
 For a Load/Store or lifecycle change, the following are useful entry points

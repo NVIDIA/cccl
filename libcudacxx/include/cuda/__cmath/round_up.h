@@ -26,7 +26,6 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/common_type.h>
-#include <cuda/std/__type_traits/is_constant_evaluated.h>
 #include <cuda/std/__type_traits/is_enum.h>
 #include <cuda/std/__type_traits/is_integral.h>
 #include <cuda/std/__type_traits/is_signed.h>
@@ -54,16 +53,26 @@ _CCCL_REQUIRES(::cuda::std::is_integral_v<_Tp> _CCCL_AND ::cuda::std::is_integra
   using _Common _CCCL_NODEBUG = ::cuda::std::common_type_t<_Tp, _Up>;
   using _Prom _CCCL_NODEBUG   = decltype(_Tp{} / _Up{});
   using _UProm _CCCL_NODEBUG  = ::cuda::std::make_unsigned_t<_Prom>;
-  // For signed promoted types, the compiler can already fold ceil_div followed by multiplication into a mask.
-  // GCC 7 cannot always evaluate __builtin_constant_p in a constant expression.
-  if (!::cuda::std::is_signed_v<_Prom> && !::cuda::std::__cccl_default_is_constant_evaluated()
-      && _CCCL_IS_CONSTANT_P(__b) && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
+  // For signed promoted types, the compiler can already fold ceil_div followed by multiplication into a mask. This has
+  // to be an if constexpr: GCC 9 no longer treats the result as a constant when a constant evaluation reaches
+  // __builtin_constant_p.
+  if constexpr (!::cuda::std::is_signed_v<_Prom>)
   {
-    const auto __mask = static_cast<_UProm>(__b) - 1;
-    _CCCL_ASSERT(
-      static_cast<_UProm>(__a) <= static_cast<_UProm>((::cuda::std::numeric_limits<_Common>::max)()) - __mask,
-      "cuda::round_up: result overflow");
-    return static_cast<_Common>((static_cast<_UProm>(__a) + __mask) & ~__mask);
+    // GCC 7 cannot always evaluate __builtin_constant_p in a constant expression.
+    _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+    {
+      _CCCL_CUDA_TARGET_IF(SIMT) // error: function-to-pointer decay is unsupported in tile code
+      {
+        if (_CCCL_IS_CONSTANT_P(__b) && ::cuda::is_power_of_two(static_cast<_UProm>(__b)))
+        {
+          const auto __mask = static_cast<_UProm>(__b) - 1;
+          _CCCL_ASSERT(
+            static_cast<_UProm>(__a) <= static_cast<_UProm>((::cuda::std::numeric_limits<_Common>::max)()) - __mask,
+            "cuda::round_up: result overflow");
+          return static_cast<_Common>((static_cast<_UProm>(__a) + __mask) & ~__mask);
+        }
+      }
+    }
   }
   const auto __c = ::cuda::ceil_div(static_cast<_Prom>(__a), static_cast<_Prom>(__b));
   _CCCL_ASSERT(static_cast<_Common>(__c) <= (::cuda::std::numeric_limits<_Common>::max)() / static_cast<_Common>(__b),

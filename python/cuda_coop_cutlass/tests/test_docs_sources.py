@@ -4,10 +4,11 @@
 
 """Check documentation sources for mistakes that Sphinx hides.
 
-``docs/conf.py`` suppresses docutils warnings. A ``literalinclude`` with a
-missing file or marker then disappears from the built page while the build
-passes. An ``automodule`` directive in ``api.rst`` also changes the module of
-every entry below it until ``currentmodule`` restores the public one.
+Sphinx starts a ``literalinclude`` at the first line that contains the marker
+text. A marker text on two lines of a file can then select the wrong lines
+while the build passes. An ``automodule`` directive in ``api.rst`` also changes
+the module of every entry below it until ``currentmodule`` restores the public
+one.
 
 These tests read the RST pages and the package docstrings as text. They need
 a CCCL checkout. They never import the package or touch a GPU.

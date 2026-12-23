@@ -172,6 +172,7 @@ NumericScalar: TypeAlias = (
     | numpy.uint32
     | numpy.int64
     | numpy.uint64
+    | numpy.float16
     | numpy.float32
     | numpy.float64
     | CompilerScalarLike
@@ -221,6 +222,7 @@ __all__ = [
     "_NumericT",
 ]
 
+SingleThreadGroup: TypeAlias = ThreadGroup[Literal["thread"]]
 MemoryGroup: TypeAlias = ThreadGroup[
     Literal["warp", "threads_within_warp", "block"]
 ]

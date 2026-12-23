@@ -22,9 +22,9 @@
 
 #include <cub/block/specializations/block_histogram_atomic.cuh>
 #include <cub/block/specializations/block_histogram_sort.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -99,7 +99,7 @@ enum BlockHistogramAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+//!    #include <cub/block/block_histogram.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -245,7 +245,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -308,7 +308,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -369,7 +369,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_histogram.cuh>
+  //!    #include <cub/block/block_histogram.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {

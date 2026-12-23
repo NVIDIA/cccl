@@ -3,6 +3,8 @@
 
 #include <cub/warp/warp_reduce.cuh>
 
+#include <thrust/host_vector.h>
+
 #include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>
@@ -18,7 +20,7 @@
 #include <cstdint>
 #include <numeric>
 
-#include <test_util.h>
+#include <test_util.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
@@ -180,7 +182,7 @@ using builtin_type_list _CCCL_NODEBUG =
   c2h::type_list<uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t, uint64_t>;
 
 // clang-format off
-using floating_point_redux_type_list = c2h::type_list<
+using floating_point_type_list = c2h::type_list<
 float
 , double
 #if TEST_HALF_T()
@@ -340,10 +342,10 @@ CUB_TEST("WarpReduce::Sum/Max/Min, builtin types",
   verify_results(h_out, d_out);
 }
 
-CUB_TEST("WarpReduce::Max/Min, floating-point redux types",
+CUB_TEST("WarpReduce::Max/Min, floating-point types",
          "[reduce][warp][predefined_op][redux]",
          CUB_SMALL,
-         floating_point_redux_type_list,
+         floating_point_type_list,
          predefined_min_max_op_list,
          logical_warp_threads)
 {
@@ -370,32 +372,70 @@ CUB_TEST("WarpReduce::Max/Min, floating-point redux types",
   }
 }
 
-CUB_TEST("WarpReduce::Max/Min, floating-point NaN inputs are ignored",
-         "[reduce][warp][predefined_op][redux]",
+CUB_TEST("WarpReduce::Max/Min, floating-point types, NaN inputs",
+         "[reduce][warp][predefined_op][partial]",
          CUB_SMALL,
-         floating_point_redux_type_list,
-         predefined_min_max_op_list)
+         floating_point_type_list,
+         predefined_min_max_op_list,
+         logical_warp_threads)
 {
-  using T               = c2h::get<0, TestType>;
-  using predefined_op   = c2h::get<1, TestType>;
-  constexpr bool is_min = cuda::std::is_same_v<predefined_op, cuda::minimum<>>;
-  CAPTURE(c2h::type_name<T>(), c2h::type_name<predefined_op>());
+  using T                                       = c2h::get<0, TestType>;
+  using predefined_op                           = c2h::get<1, TestType>;
+  constexpr bool is_min                         = cuda::std::is_same_v<predefined_op, cuda::minimum<>>;
+  constexpr auto logical_warp_threads           = c2h::get<2, TestType>::value;
+  auto [input_size, output_size, logical_warps] = get_test_config(logical_warp_threads);
+  constexpr int max_valid_items                 = static_cast<int>(logical_warp_threads);
+  const int valid_items = GENERATE_COPY(1, max_valid_items, take(2, random(1, max_valid_items)));
+  const bool only_nan   = GENERATE(false, true);
+  CAPTURE(c2h::type_name<T>(), c2h::type_name<predefined_op>(), logical_warp_threads, valid_items, only_nan);
+
+  // The first valid item is NaN, the others are 1, 2, ... or NaN as well. The lanes without a valid item hold a number
+  // that would win the reduction, but must not contribute to it.
+  const auto lanes_per_logical_warp = cuda::is_power_of_two(logical_warp_threads) ? logical_warp_threads : warp_size;
   // -NaN and +NaN are the lowest and highest values
   const auto nan        = cuda::std::numeric_limits<T>::quiet_NaN();
   const auto nan_per_op = is_min ? cuda::std::__fp_neg(nan) : nan;
-  c2h::host_vector<T> h_in(total_warps * warp_size);
+  c2h::host_vector<T> h_in(input_size, thrust::no_init);
   for (unsigned i = 0; i < h_in.size(); ++i)
   {
-    const auto lane = i % warp_size;
-    h_in[i]         = lane == 0 ? nan_per_op : cuda::std::__fp_cast<T>(static_cast<float>(lane));
+    const auto logical_lane = static_cast<int>(i % lanes_per_logical_warp);
+    if (logical_lane >= valid_items)
+    {
+      h_in[i] = cuda::std::__fp_cast<T>(is_min ? -1.0f : 100.0f);
+    }
+    else
+    {
+      h_in[i] = only_nan || logical_lane == 0 ? nan_per_op : cuda::std::__fp_cast<T>(static_cast<float>(logical_lane));
+    }
   }
   c2h::device_vector<T> d_in = h_in;
-  c2h::device_vector<T> d_out(total_warps);
-  warp_reduce_launch<warp_size>(d_in, d_out, warp_reduce_t<predefined_op, T>{});
+  c2h::device_vector<T> d_out(output_size, thrust::no_init);
+  if (valid_items == max_valid_items)
+  {
+    warp_reduce_launch<logical_warp_threads>(d_in, d_out, warp_reduce_t<predefined_op, T>{});
+  }
+  else
+  {
+    warp_reduce_launch<logical_warp_threads, true>(d_in, d_out, warp_reduce_t<predefined_op, T>{}, valid_items);
+  }
 
-  const auto expected = is_min ? 1.0f : warp_size - 1.0f;
-  const c2h::host_vector<T> h_expected(total_warps, cuda::std::__fp_cast<T>(expected));
-  verify_results_exact(h_expected, d_out);
+  // NaN items are ignored, unless all valid items are NaN
+  const bool expect_nan           = only_nan || valid_items == 1;
+  const float expected            = is_min ? 1.0f : static_cast<float>(valid_items - 1);
+  const c2h::host_vector<T> h_out = d_out;
+  for (const T result : h_out)
+  {
+    const auto result_as_float = cuda::std::__fp_cast<float>(result);
+    CAPTURE(result_as_float);
+    if (expect_nan)
+    {
+      REQUIRE(cuda::std::isnan(result_as_float));
+    }
+    else
+    {
+      REQUIRE(result_as_float == expected);
+    }
+  }
 }
 
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 internal compiler error in test code only

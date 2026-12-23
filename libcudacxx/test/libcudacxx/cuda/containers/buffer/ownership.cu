@@ -8,20 +8,22 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__container/allocation_info.h>
 #include <cuda/__container/resizable_buffer.h>
 #include <cuda/buffer>
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <cstddef>
 #include <stdexcept>
 #include <unordered_map>
 
-#include <test_resources.h>
 #include <testing.cuh>
 
 #include "helper.h"

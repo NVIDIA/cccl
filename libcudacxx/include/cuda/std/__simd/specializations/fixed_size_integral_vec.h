@@ -104,7 +104,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
   _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE(__bitwise_or, |)
   _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE(__bitwise_xor, ^)
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
   // Unary arithmetic operations
 
   // x++ = x + 1
@@ -275,7 +275,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
     }
     return __base::__max_simd(__lhs, __rhs);
   }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 };
 
 #undef _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE

@@ -7,4 +7,4 @@ fabric.wait.sync_restrict::reads
 
    // fabric.wait.sync_restrict::reads; // PTX ISA 93, SM_100
    template <typename = void>
-   __device__ static inline void fabric_wait();
+   __device__ void fabric_wait();

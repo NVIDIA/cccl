@@ -9,13 +9,13 @@
 /*
 // fabric.wait.sync_restrict::reads; // PTX ISA 93, SM_100
 template <typename = void>
-__device__ static inline void fabric_wait();
+__device__ void fabric_wait();
 */
 #if __cccl_ptx_isa >= 930
 template <typename = void>
 _CCCL_DEVICE_API void fabric_wait()
 {
-  asm volatile("fabric.wait.sync_restrict::reads;" : : :);
+  asm volatile("fabric.wait.sync_restrict::reads;" : : : "memory");
 }
 #endif // __cccl_ptx_isa >= 930
 

@@ -73,7 +73,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
         ->*[] __device__(size_t i, size_t j, auto A, auto Anew, auto& residual) {
               Anew(i, j)         = 0.25 * (A(i - 1, j) + A(i + 1, j) + A(i, j - 1) + A(i, j + 1));
               const double error = fabs(A(i, j) - Anew(i, j));
-              residual           = error;
+              residual           = ::std::max(residual, error);
             };
 
     ctx.parallel_for(inner<1>(lA.shape()), lA.rw(), lAnew.read())->*[] __device__(size_t i, size_t j, auto A, auto Anew) {
@@ -102,6 +102,6 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   // finalize() does not wait for work recorded in a stream returned by fence().
   cuda_safe_call(cudaEventSynchronize(stop));
   cuda_safe_call(cudaEventElapsedTime(&elapsedTime, start, stop));
-  printf("Elapsed time: %f ms\n", elapsedTime);
+  printf("Elapsed time: %f ms\n", static_cast<double>(elapsedTime));
 #endif
 }

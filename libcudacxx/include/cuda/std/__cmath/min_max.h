@@ -25,6 +25,7 @@
 #include <cuda/std/__cmath/isnan.h>
 #include <cuda/std/__cmath/traits.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__floating_point/comparable_int.h>
 #include <cuda/std/__floating_point/device_fp128_functions.h>
 #include <cuda/std/__floating_point/storage.h>
 #include <cuda/std/__limits/numeric_limits.h>
@@ -41,14 +42,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-// maps the bits of a double to an int64_t in IEEE totalOrder: -0 < +0, NaNs are placed beyond +-inf
-[[nodiscard]] _CCCL_API constexpr int64_t __fp64_to_total_order_int(double __x) noexcept
-{
-  const auto __x_as_int = static_cast<int64_t>(::cuda::std::__fp_get_storage(__x));
-  return __x_as_int < 0 ? __x_as_int ^ (::cuda::std::numeric_limits<int64_t>::max)() : __x_as_int;
-}
-
-// fmax (_IsMax) / fmin for fp64 with integer instructions only
+// Compute fmax or fmin with integer comparisons.
 // -0 < +0 is preserved
 // single NaN is ignored; two NaNs return a fixed quiet NaN
 template <bool _IsMax>
@@ -56,9 +50,9 @@ template <bool _IsMax>
 {
   const auto __x_bits     = ::cuda::std::__fp_get_storage(__x);
   const auto __y_bits     = ::cuda::std::__fp_get_storage(__y);
-  const bool __x_nan      = ::cuda::std::isnan(__x);
-  const bool __y_nan      = ::cuda::std::isnan(__y);
-  const bool __x_lt_y     = ::cuda::std::__fp64_to_total_order_int(__x) < ::cuda::std::__fp64_to_total_order_int(__y);
+  const bool __x_nan      = ::cuda::std::__isnan_storage(__x);
+  const bool __y_nan      = ::cuda::std::__isnan_storage(__y);
+  const bool __x_lt_y     = ::cuda::std::__fp_to_comparable_int(__x) < ::cuda::std::__fp_to_comparable_int(__y);
   const bool __pick_y     = __x_nan ? !__y_nan : (!__y_nan && __x_lt_y == _IsMax);
   const auto __result     = __pick_y ? __y_bits : __x_bits;
   const auto __quiet_bits = ::cuda::std::__fp_get_storage(::cuda::std::numeric_limits<double>::quiet_NaN());
@@ -219,12 +213,15 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_USE_BUILTIN_FMAX()
         if constexpr (is_floating_point_v<_Tp>)
         {
-// GCC builtins do not treat NaN properly
+          _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6077402: Cannot invoke non-tile function '__builtin_fmaxf' from tile code
+          {
+            // GCC builtins do not treat NaN properly
 #  if _CCCL_COMPILER(GCC)
-          NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmax(__x, __y);))
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmax(__x, __y);))
 #  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-          return ::cuda::std::__with_builtin_fmax(__x, __y);
+            return ::cuda::std::__with_builtin_fmax(__x, __y);
 #  endif // !_CCCL_COMPILER(GCC)
+          }
         }
 #endif // _CCCL_USE_BUILTIN_FMAX
       }
@@ -372,12 +369,15 @@ _CCCL_REQUIRES(__is_extended_arithmetic_v<_Tp>)
 #if _CCCL_USE_BUILTIN_FMIN()
         if constexpr (is_floating_point_v<_Tp>)
         {
-          // GCC builtins do not treat NaN properly
+          _CCCL_CUDA_TARGET_IF(SIMT) // See fmax
+          {
+            // GCC builtins do not treat NaN properly
 #  if _CCCL_COMPILER(GCC)
-          NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmin(__x, __y);))
+            NV_IF_TARGET(NV_IS_DEVICE, (return ::cuda::std::__with_builtin_fmin(__x, __y);))
 #  else // ^^^ _CCCL_COMPILER(GCC) ^^^ / vvv !_CCCL_COMPILER(GCC)
-          return ::cuda::std::__with_builtin_fmin(__x, __y);
+            return ::cuda::std::__with_builtin_fmin(__x, __y);
 #  endif // !_CCCL_COMPILER(GCC)
+          }
         }
 #endif // _CCCL_USE_BUILTIN_FMIN
       }

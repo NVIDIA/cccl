@@ -1,6 +1,5 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
-#include <thrust/functional.h>
 #include <thrust/logical.h>
 #include <thrust/system/cuda/execution_policy.h>
 

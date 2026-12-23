@@ -31,9 +31,10 @@
 #include <cuda/std/__concepts/arithmetic.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__fwd/array.h>
+#include <cuda/std/__fwd/extents.h>
 #include <cuda/std/__fwd/span.h>
 #include <cuda/std/__limits/numeric_limits.h>
-#include <cuda/std/__mdspan/concepts.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__type_traits/fold.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -42,13 +43,9 @@
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_signed.h>
-#include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
-#include <cuda/std/__type_traits/num_bits.h>
 #include <cuda/std/__utility/cmp.h>
 #include <cuda/std/__utility/integer_sequence.h>
-#include <cuda/std/array>
-#include <cuda/std/span>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -61,32 +58,24 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
+template <class _IndexType, size_t _Rank>
+struct __make_dextents<_IndexType, _Rank>
+{
+  // NOLINTNEXTLINE(cccl-modernize-type-traits)
+  using type _CCCL_NODEBUG = typename __make_dextents<_IndexType, _Rank, make_index_sequence<_Rank>>::type;
+};
+
+template <class _IndexType, size_t _Rank, size_t... _Is>
+struct __make_dextents<_IndexType, _Rank, index_sequence<_Is...>>
+{
+  using type _CCCL_NODEBUG = extents<_IndexType, (static_cast<void>(_Is), dynamic_extent)...>;
+};
+
 namespace __mdspan_detail
 {
-// ------------------------------------------------------------------
-// ------------ __static_array --------------------------------------
-// ------------------------------------------------------------------
-// array like class which provides an array of static values with get
-template <class _Tp, _Tp... _Values>
-struct __static_array
-{
-  [[nodiscard]] _CCCL_API static constexpr size_t __size() noexcept
-  {
-    return sizeof...(_Values);
-  }
-
-  [[nodiscard]] _CCCL_API static constexpr _Tp __get(size_t __index) noexcept
-  {
-    constexpr array<_Tp, sizeof...(_Values)> __array = {_Values...};
-    return __array[__index];
-  }
-
-  template <size_t _Index>
-  [[nodiscard]] _CCCL_API static constexpr _Tp __get()
-  {
-    return __get(_Index);
-  }
-};
+template <class _IndexType, class... _Indices>
+_CCCL_CONCEPT __all_convertible_to_index_type =
+  (is_convertible_v<_Indices, _IndexType> && ...) && (is_nothrow_constructible_v<_IndexType, _Indices> && ...);
 
 // ------------------------------------------------------------------
 // ------------ __possibly_empty_array  -----------------------------
@@ -145,40 +134,27 @@ struct __possibly_empty_array<_Tp, 0>
 };
 
 // ------------------------------------------------------------------
-// ------------ static_partial_sums ---------------------------------
-// ------------------------------------------------------------------
-
-// Provides a compile time partial sum one can index into
-
-template <size_t... _Values>
-struct __static_partial_sums
-{
-  [[nodiscard]] _CCCL_API static constexpr array<size_t, sizeof...(_Values)> __static_partial_sums_impl()
-  {
-    array<size_t, sizeof...(_Values)> __values{_Values...};
-    array<size_t, sizeof...(_Values)> __partial_sums{{}};
-    size_t __running_sum = 0;
-    for (int __i = 0; __i != sizeof...(_Values); ++__i)
-    {
-      __partial_sums[__i] = __running_sum;
-      __running_sum += __values[__i];
-    }
-    return __partial_sums;
-  }
-
-  [[nodiscard]] _CCCL_API static constexpr size_t __get(size_t __index)
-  {
-    constexpr array<size_t, sizeof...(_Values)> __result = __static_partial_sums_impl();
-    return __result[__index];
-  }
-};
-
-// ------------------------------------------------------------------
 // ------------ __maybe_static_array --------------------------------
 // ------------------------------------------------------------------
 
 template <class _TStatic, _TStatic _DynTag, _TStatic... _Values>
 inline constexpr size_t __count_dynamic_v = (size_t{0} + ... + static_cast<size_t>(_Values == _DynTag));
+
+template <class _TDynamic, class _TStatic, class _Tp>
+_CCCL_API constexpr void __assert_matches_static([[maybe_unused]] _Tp& __provided, [[maybe_unused]] _TStatic __expected)
+{
+  // NOLINTNEXTLINE(bugprone-branch-clone): Both assertions expand to a no-op when disabled.
+  if constexpr (is_same_v<_TStatic, size_t>)
+  {
+    _CCCL_ASSERT(static_cast<_TDynamic>(__provided) == static_cast<_TDynamic>(__expected),
+                 "extents construction: mismatch of provided arguments with static extents.");
+  }
+  else
+  {
+    _CCCL_ASSERT(static_cast<_TDynamic>(__provided) == static_cast<_TDynamic>(__expected),
+                 "strides construction: mismatch of provided arguments with static strides.");
+  }
+}
 
 _CCCL_DIAG_PUSH
 _CCCL_DIAG_SUPPRESS_MSVC(4702) // Unreachable code
@@ -187,7 +163,7 @@ _CCCL_DIAG_SUPPRESS_MSVC(4702) // Unreachable code
 // only stores the runtime values.
 // The type of the static and the runtime values can be different.
 // The position of a dynamic value is indicated through a tag value.
-// We manually implement EBCO because MSVC and some odler compiler fail hard with [[no_unique_address]]
+// Use an empty base for compilers that do not honor [[no_unique_address]].
 template <class _TDynamic, class _TStatic, _TStatic _DynTag, _TStatic... _Values>
 struct _CCCL_DECLSPEC_EMPTY_BASES
 __maybe_static_array : private __possibly_empty_array<_TDynamic, __count_dynamic_v<_TStatic, _DynTag, _Values...>>
@@ -201,51 +177,80 @@ private:
   // Static values member
   static constexpr size_t __size_         = sizeof...(_Values);
   static constexpr size_t __size_dynamic_ = __count_dynamic_v<_TStatic, _DynTag, _Values...>;
-  using _StaticValues _CCCL_NODEBUG       = __static_array<_TStatic, _Values...>;
   using _DynamicValues _CCCL_NODEBUG      = __possibly_empty_array<_TDynamic, __size_dynamic_>;
 
-  // static mapping of indices to the position in the dynamic values array
-  using _DynamicIdxMap _CCCL_NODEBUG = __static_partial_sums<static_cast<size_t>(_Values == _DynTag)...>;
-
-  template <size_t... _Indices>
-  [[nodiscard]] _CCCL_API static constexpr _DynamicValues __zeros(index_sequence<_Indices...>) noexcept
+  [[nodiscard]] _CCCL_API static constexpr auto __make_dynamic_indices() noexcept
   {
-    return _DynamicValues{((void) _Indices, 0)...};
+    size_t __dynamic = 0;
+    return __possibly_empty_array<size_t, __size_>{((_Values == _DynTag) ? __dynamic++ : __dynamic)...};
+  }
+
+  // Map an axis to its position in the dynamic values array.
+  [[nodiscard]] _CCCL_API static constexpr size_t __dynamic_index([[maybe_unused]] size_t __i) noexcept
+  {
+    if constexpr (__size_dynamic_ == 1)
+    {
+      return 0;
+    }
+    else
+    {
+      // If the last axis maps to itself, every preceding axis is dynamic and the map is the identity.
+      // Checking its last entry lets nvcc eliminate the local array even when __i is a runtime index.
+      _CCCL_IF_NOT_CONSTEVAL_DEFAULT
+      {
+        NV_IF_TARGET(NV_IS_DEVICE, ({
+                       // Can't be constexpr, nvcc can duplicate callers with constant axes if it folds this table in
+                       // the front end.
+                       const auto __map = __make_dynamic_indices();
+                       return __map[__size_ - 1] == __size_ - 1 ? __i : __map[__i];
+                     }))
+      }
+
+      constexpr auto __map = __make_dynamic_indices();
+      if constexpr (__map[__size_ - 1] == __size_ - 1)
+      {
+        return __i;
+      }
+      else
+      {
+        return __map[__i];
+      }
+    }
   }
 
 public:
   _CCCL_API constexpr __maybe_static_array() noexcept
-      : _DynamicValues{__zeros(make_index_sequence<__size_dynamic_>())}
+      : _DynamicValues{}
   {}
 
   template <class _Tp, size_t _Size>
   _CCCL_API constexpr __maybe_static_array(span<_Tp, _Size> __vals) noexcept
+      : __maybe_static_array(__vals.data(), integral_constant<size_t, _Size>{})
+  {}
+
+  template <class _Tp, size_t _Size>
+  _CCCL_API constexpr __maybe_static_array(_Tp* __vals, integral_constant<size_t, _Size>) noexcept
       : _DynamicValues{}
   {
     if constexpr (_Size == __size_dynamic_)
     {
       for (size_t __i = 0; __i != _Size; __i++)
       {
-        (*static_cast<_DynamicValues*>(this))[__i] = static_cast<_TDynamic>(__vals[__i]);
+        static_cast<_DynamicValues&>(*this)[__i] = static_cast<_TDynamic>(__vals[__i]);
       }
     }
     else
     {
-      for (size_t __i = 0; __i != __size_; __i++)
+      for (size_t __i = 0, __dynamic = 0; __i != __size_; __i++)
       {
-        _TStatic __static_val = _StaticValues::__get(__i);
+        _TStatic __static_val = __static_value(__i);
         if (__static_val == _DynTag)
         {
-          (*static_cast<_DynamicValues*>(this))[_DynamicIdxMap::__get(__i)] = static_cast<_TDynamic>(__vals[__i]);
+          static_cast<_DynamicValues&>(*this)[__dynamic++] = static_cast<_TDynamic>(__vals[__i]);
         }
         else
         {
-          // Not catching this could lead to out of bounds errors later
-          // e.g. using my_mdspan_t = mdspan<int, extents<int, 10>>; my_mdspan_t = m(new int[N], span<int,1>(&N));
-          // Right-hand-side construction looks ok with allocation and size matching,
-          // but since (potentially elsewhere defined) my_mdspan_t has static size m now thinks its range is 10 not N
-          _CCCL_ASSERT(static_cast<_TDynamic>(__vals[__i]) == static_cast<_TDynamic>(__static_val),
-                       "extents construction: mismatch of provided arguments with static extents.");
+          ::cuda::std::__mdspan_detail::__assert_matches_static<_TDynamic>(__vals[__i], __static_val);
         }
       }
     }
@@ -266,73 +271,70 @@ public:
   {
     static_assert((sizeof...(_DynVals) == __size_), "Invalid number of values.");
     const _TDynamic __values[__size_] = {static_cast<_TDynamic>(__vals)...};
-    for (size_t __i = 0; __i < __size_; __i++)
+    for (size_t __i = 0, __dynamic = 0; __i < __size_; __i++)
     {
-      _TStatic __static_val = _StaticValues::__get(__i);
+      _TStatic __static_val = __static_value(__i);
       if (__static_val == _DynTag)
       {
-        (*static_cast<_DynamicValues*>(this))[_DynamicIdxMap::__get(__i)] = __values[__i];
+        static_cast<_DynamicValues&>(*this)[__dynamic++] = __values[__i];
       }
       else
       {
-        // Not catching this could lead to out of bounds errors later
-        // e.g. using my_mdspan_t = mdspan<int, extents<int, 10>>; my_mdspan_t = m(new int[5], 5);
-        // Right-hand-side construction looks ok with allocation and size matching,
-        // but since (potentially elsewhere defined) my_mdspan_t has static size m now thinks its range is 10 not 5
-        _CCCL_ASSERT(__values[__i] == static_cast<_TDynamic>(__static_val),
-                     "extents construction: mismatch of provided arguments with static extents.");
+        ::cuda::std::__mdspan_detail::__assert_matches_static<_TDynamic>(__values[__i], __static_val);
       }
     }
   }
 
   // access functions
-  [[nodiscard]] _CCCL_API static constexpr _TStatic __static_value(size_t __i) noexcept
+  [[nodiscard]] _CCCL_API static constexpr _TStatic __static_value([[maybe_unused]] size_t __i) noexcept
   {
-    if constexpr (__size_ > 0)
+    if constexpr (__size_ == 0)
+    {
+      _CCCL_ASSERT(false, "extents access: rank is zero");
+      return _TStatic{};
+    }
+    else
     {
       _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+      if constexpr (__size_dynamic_ == __size_)
+      {
+        return _DynTag;
+      }
+      else
+      {
+        constexpr __possibly_empty_array<_TStatic, __size_> __values{_Values...};
+        if constexpr (__size_ == 2)
+        {
+          return __i == 0 ? __values[0] : __values[1];
+        }
+        else
+        {
+          return __values[__i];
+        }
+      }
     }
-    return _StaticValues::__get(__i);
   }
 
   [[nodiscard]] _CCCL_API constexpr _TDynamic __value(size_t __i) const
   {
-    if constexpr (__size_ > 0)
+    if constexpr (__size_dynamic_ == 0)
     {
-      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+      return static_cast<_TDynamic>(__static_value(__i));
     }
-    _TStatic __static_val = _StaticValues::__get(__i);
-    return __static_val == _DynTag
-           ? (*static_cast<const _DynamicValues*>(this))[_DynamicIdxMap::__get(__i)]
-           : static_cast<_TDynamic>(__static_val);
-  }
-
-  [[nodiscard]] _CCCL_API constexpr _TDynamic operator[](size_t __i) const
-  {
-    if constexpr (__size_ > 0)
+    else
     {
-      _CCCL_ASSERT(__i < __size_, "extents access: index must be less than rank");
+      const _TStatic __static_val = __static_value(__i);
+      return __static_val == _DynTag
+             ? static_cast<const _DynamicValues&>(*this)[__dynamic_index(__i)]
+             : static_cast<_TDynamic>(__static_val);
     }
-    return __value(__i);
-  }
-
-  // observers
-  [[nodiscard]] _CCCL_API static constexpr size_t __size()
-  {
-    return __size_;
-  }
-  [[nodiscard]] _CCCL_API static constexpr size_t __size_dynamic()
-  {
-    return __size_dynamic_;
   }
 };
 
 _CCCL_DIAG_POP // MSVC(4702) Unreachable code
 
   template <class _To, class _From>
-  inline constexpr bool __potentially_narrowing =
-    static_cast<make_unsigned_t<_To>>((::cuda::std::numeric_limits<_To>::max)())
-    < static_cast<make_unsigned_t<_From>>((::cuda::std::numeric_limits<_From>::max)());
+  inline constexpr bool __potentially_narrowing = numeric_limits<_To>::digits < numeric_limits<_From>::digits;
 
 // Function to check whether a value is representable as another type
 // value must be a positive integer otherwise returns false
@@ -343,8 +345,8 @@ _CCCL_REQUIRES(__cccl_is_integer_v<_To>)
 {
   if constexpr (integral<_From> && !is_same_v<_From, bool>)
   {
-    using _FromInt = __make_nbit_int_t<__num_bits_v<_From>, is_signed_v<_From>>;
-    return ::cuda::std::in_range<_To>(static_cast<_FromInt>(__value));
+    // Promote character types to an integer type accepted by in_range.
+    return ::cuda::std::in_range<_To>(+__value);
   }
   else // !integral<_From>
   {
@@ -368,7 +370,7 @@ _CCCL_REQUIRES(__cccl_is_integer_v<_To>)
 
 _CCCL_TEMPLATE(class _To, class _From, size_t _Size)
 _CCCL_REQUIRES(__cccl_is_integer_v<_To>)
-[[nodiscard]] _CCCL_API constexpr bool __are_representable_as(span<_From, _Size> __values)
+[[nodiscard]] _CCCL_API constexpr bool __are_representable_as(_From* __values, integral_constant<size_t, _Size>)
 {
   for (size_t __i = 0; __i != _Size; __i++)
   {
@@ -404,10 +406,6 @@ template <class _Tp>
 // ------------ extents ---------------------------------------------
 // ------------------------------------------------------------------
 
-// Class to delegate between the different (non-)explicit constructors
-struct __extent_delegate_tag
-{};
-
 // Class to describe the extents of a multi dimensional array.
 // Used by mdspan, mdarray and layout mappings.
 // See ISO C++ standard [mdspan.extents]
@@ -425,9 +423,8 @@ public:
                 "extents ctor: arguments must be representable as index_type and nonnegative");
 
 private:
-  static constexpr rank_type __rank_ = sizeof...(_Extents);
-  static constexpr rank_type __rank_dynamic_ =
-    (rank_type(0) + ... + (static_cast<rank_type>(_Extents == dynamic_extent)));
+  static constexpr rank_type __rank_         = sizeof...(_Extents);
+  static constexpr rank_type __rank_dynamic_ = __mdspan_detail::__count_dynamic_v<size_t, dynamic_extent, _Extents...>;
 
   // internal storage type using __maybe_static_array
   using _Values _CCCL_NODEBUG = __mdspan_detail::__maybe_static_array<_IndexType, size_t, dynamic_extent, _Extents...>;
@@ -469,92 +466,48 @@ public:
                  "extents ctor: arguments must be representable as index_type and nonnegative");
   }
 
-  template <class _OtherIndexType>
-  static constexpr bool __is_convertible_to_index_type =
-    is_convertible_v<const _OtherIndexType&, index_type>
-    && is_nothrow_constructible_v<index_type, const _OtherIndexType&>;
-
   _CCCL_TEMPLATE(class _OtherIndexType, size_t _Size)
-  _CCCL_REQUIRES((_Size == __rank_dynamic_) _CCCL_AND __is_convertible_to_index_type<_OtherIndexType>)
+  _CCCL_REQUIRES((_Size == __rank_dynamic_)
+                   _CCCL_AND __mdspan_detail::__all_convertible_to_index_type<index_type, const _OtherIndexType&>)
   _CCCL_API constexpr extents(const array<_OtherIndexType, _Size>& __exts) noexcept
-      : extents(span<const _OtherIndexType, _Size>(__exts))
+      : extents(__exts.data(), integral_constant<size_t, _Size>{})
   {}
 
   _CCCL_TEMPLATE(class _OtherIndexType, size_t _Size)
   _CCCL_REQUIRES((_Size == __rank_) _CCCL_AND(_Size != __rank_dynamic_)
-                   _CCCL_AND __is_convertible_to_index_type<_OtherIndexType>)
+                   _CCCL_AND __mdspan_detail::__all_convertible_to_index_type<index_type, const _OtherIndexType&>)
   _CCCL_API explicit constexpr extents(const array<_OtherIndexType, _Size>& __exts) noexcept
-      : extents(span<const _OtherIndexType, _Size>(__exts))
+      : extents(__exts.data(), integral_constant<size_t, _Size>{})
   {}
 
   _CCCL_TEMPLATE(class _OtherIndexType, size_t _Size)
-  _CCCL_REQUIRES((_Size == __rank_dynamic_) _CCCL_AND __is_convertible_to_index_type<_OtherIndexType>)
+  _CCCL_REQUIRES((_Size == __rank_dynamic_)
+                   _CCCL_AND __mdspan_detail::__all_convertible_to_index_type<index_type, const _OtherIndexType&>)
   _CCCL_API constexpr extents(span<_OtherIndexType, _Size> __exts) noexcept
-      : _Values(__exts)
-  {
-    // Not catching this could lead to out of bounds errors later
-    // e.g. array a{200u}; mdspan<int, dextents<char,1>> m(ptr, extents(span<unsigned,1>(a))); leads to an extent of -56
-    // on m
-    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__exts),
-                 "extents ctor: arguments must be representable as index_type and nonnegative");
-  }
+      : extents(__exts.data(), integral_constant<size_t, _Size>{})
+  {}
 
   _CCCL_TEMPLATE(class _OtherIndexType, size_t _Size)
   _CCCL_REQUIRES((_Size != __rank_dynamic_) _CCCL_AND(_Size == __rank_)
-                   _CCCL_AND __is_convertible_to_index_type<_OtherIndexType>)
+                   _CCCL_AND __mdspan_detail::__all_convertible_to_index_type<index_type, const _OtherIndexType&>)
   _CCCL_API explicit constexpr extents(span<_OtherIndexType, _Size> __exts) noexcept
-      : _Values(__exts)
+      : extents(__exts.data(), integral_constant<size_t, _Size>{})
+  {}
+
+private:
+  template <class _OtherIndexType, size_t _Size>
+  _CCCL_API constexpr extents(_OtherIndexType* __exts, integral_constant<size_t, _Size> __size) noexcept
+      : _Values(__exts, __size)
   {
-    // Not catching this could lead to out of bounds errors later
-    // e.g. array a{200u}; mdspan<int, dextents<char,1>> m(ptr, extents(span<unsigned,1>(a))); leads to an extent of -56
-    // on m
-    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__exts),
+    _CCCL_ASSERT(::cuda::std::__mdspan_detail::__are_representable_as<index_type>(__exts, __size),
                  "extents ctor: arguments must be representable as index_type and nonnegative");
   }
 
-private:
-  // Function to construct extents storage from other extents.
-  template <size_t _DynCount, size_t _Idx, class _OtherExtents, class... _DynamicValues>
-  [[nodiscard]] _CCCL_API constexpr _Values __construct_vals_from_extents(
-    integral_constant<size_t, _DynCount>,
-    integral_constant<size_t, _Idx>,
-    [[maybe_unused]] const _OtherExtents& __exts,
-    _DynamicValues... __dynamic_values) noexcept
-  {
-    if constexpr (_Idx == __rank_)
-    {
-      if constexpr (_DynCount == __rank_dynamic_)
-      {
-        return _Values{static_cast<index_type>(__dynamic_values)...};
-      }
-      else
-      {
-        static_assert(_DynCount == __rank_dynamic_, "Constructor of invalid extents passed to extent::extent");
-        _CCCL_UNREACHABLE();
-      }
-    }
-    else // _Idx < __rank_
-    {
-      if constexpr (static_extent(_Idx) == dynamic_extent)
-      {
-        return __construct_vals_from_extents(
-          integral_constant<size_t, _DynCount + 1>(),
-          integral_constant<size_t, _Idx + 1>(),
-          __exts,
-          __dynamic_values...,
-          __exts.extent(_Idx));
-      }
-      else // static_extent(_Idx) != dynamic_extent
-      {
-        return __construct_vals_from_extents(
-          integral_constant<size_t, _DynCount>(), integral_constant<size_t, _Idx + 1>(), __exts, __dynamic_values...);
-      }
-    }
-  }
-
-  template <class _OtherIndexType, size_t... _OtherExtents>
-  _CCCL_API constexpr extents(__extent_delegate_tag, const extents<_OtherIndexType, _OtherExtents...>& __other) noexcept
-      : _Values(__construct_vals_from_extents(integral_constant<size_t, 0>(), integral_constant<size_t, 0>(), __other))
+  template <class _OtherIndexType, size_t... _OtherExtents, size_t... _Indices>
+  _CCCL_API constexpr extents(index_sequence<_Indices...>,
+                              const extents<_OtherIndexType, _OtherExtents...>& __other) noexcept
+      : _Values((_Extents == dynamic_extent ? static_cast<index_type>(__other.extent(_Indices))
+                                            : static_cast<index_type>(_Extents))...)
   {
     if constexpr (rank() != 0)
     {
@@ -589,7 +542,7 @@ public:
   _CCCL_REQUIRES((sizeof...(_OtherExtents) == sizeof...(_Extents)) _CCCL_AND __is_matching_extents<_OtherExtents...>
                    _CCCL_AND(!__is_explicit_conversion<_OtherIndexType, _OtherExtents...>))
   _CCCL_API constexpr extents(const extents<_OtherIndexType, _OtherExtents...>& __other) noexcept
-      : extents(__extent_delegate_tag{}, __other)
+      : extents(make_index_sequence<__rank_>{}, __other)
   {}
 
   _CCCL_TEMPLATE(class _OtherIndexType, size_t... _OtherExtents)
@@ -597,7 +550,7 @@ public:
                    _CCCL_AND __is_matching_extents<_OtherExtents...> _CCCL_AND
                      __is_explicit_conversion<_OtherIndexType, _OtherExtents...>)
   _CCCL_API explicit constexpr extents(const extents<_OtherIndexType, _OtherExtents...>& __other) noexcept
-      : extents(__extent_delegate_tag{}, __other)
+      : extents(make_index_sequence<__rank_>{}, __other)
   {}
 
   // Comparison operator
@@ -686,8 +639,8 @@ _CCCL_REQUIRES(integral<_IndexType>)
 {
   if constexpr (integral<_From> && !is_same_v<_From, bool>)
   {
-    using _FromInt        = __make_nbit_int_t<__num_bits_v<_From>, is_signed_v<_From>>;
-    const auto __from_int = static_cast<_FromInt>(__value);
+    // Promote character types to an integer type accepted by cmp utilities.
+    const auto __from_int = +__value;
     return ::cuda::std::cmp_greater_equal(__from_int, 0) && ::cuda::std::cmp_less(__from_int, __extent);
   }
   else

@@ -55,6 +55,12 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v6
+        with:
+          # Full history and tags are needed by the "Draft Github Release" step,
+          # which greps history for the version bump commit and uses `git describe`
+          # to find the closest prior tag for release notes.
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Prepare environment
         id: prepare
@@ -100,8 +106,12 @@ jobs:
           # Ensure that there is no final release tag (vX.Y.Z) for the requested version.
           release_tag_escaped=${release_tag//./\\.}
           if git ls-remote --tags origin | grep -q "refs/tags/${release_tag_escaped}$"; then
-            echo "::error::Final release tag ${release_tag} already exists."
-            exit 1
+            if [ "${{ inputs.skip_tag }}" != "true" ]; then
+              echo "::error::Final release tag ${release_tag} already exists. Re-run with skip_tag=true to reuse it."
+              exit 1
+            fi
+            echo "Final release tag ${release_tag} already exists; tag creation will be skipped." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Generate archives
@@ -174,24 +184,34 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git tag -a -m "CCCL Release ${release_tag}" "${release_tag}" "${rc_tag}"
+          # Dereference the RC tag so the release tag annotates the commit itself,
+          # not the RC tag object (avoids creating a nested tag).
+          git tag -a -m "CCCL Release ${release_tag}" "${release_tag}" "${rc_tag}^{}"
           git push origin "${release_tag}"
           echo "Tagged release ${release_tag} from ${rc_tag}." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Draft Github Release
         run: |
-          version_bump=$(git log -n 1 --pretty=format:%H --grep 'Bump [/A-Za-z]* to [0-9]*\.[0-9]*\.[0-9]*')
-          closest_tag=$(git describe --abbrev=0 "$version_bump")
-
           note_gen=()
           if [ "${{ github.event.inputs.skip_generating_notes }}" = "false" ]; then
-            note_gen=(--generate-notes)
+            version_bump=$(git log -n 1 --pretty=format:%H --grep 'Bump [/A-Za-z]* to [0-9]*\.[0-9]*\.[0-9]*')
+            if [ -z "${version_bump}" ]; then
+              echo "::error::Could not find the version bump commit in the repository history."
+              exit 1
+            fi
+
+            closest_tag=$(git describe --abbrev=0 "${version_bump}")
+            if [ -z "${closest_tag}" ]; then
+              echo "::error::Could not find the closest tag to ${version_bump}."
+              exit 1
+            fi
+
+            note_gen=(--generate-notes --notes-start-tag "${closest_tag}")
           fi
 
           gh release create "${release_tag}" \
             --draft \
             "${note_gen[@]}" \
-            --notes-start-tag "${closest_tag}" \
             --title "${release_tag}" \
             "${source_zipfile}#Source Archive (zip)" \
             "${source_tarball}#Source Archive (tar.gz)" \

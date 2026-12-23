@@ -4,7 +4,7 @@
 #include <cub/device/device_copy.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/fill.h>
+#include <thrust/fill.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 #include <thrust/reduce.h>
 #include <thrust/scan.h>
@@ -13,7 +13,7 @@
 #include <cuda/std/functional>
 
 #include <algorithm>
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 #include <limits>
 #include <ostream>
@@ -22,7 +22,7 @@
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_segmented_sort_helper.cuh"
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_memcpy_batched_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"

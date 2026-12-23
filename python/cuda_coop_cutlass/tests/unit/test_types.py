@@ -14,6 +14,7 @@ from importlib import import_module
 from types import SimpleNamespace
 
 import cutlass.base_dsl.typing as typing
+import ml_dtypes
 import numpy as np
 import pytest
 
@@ -36,6 +37,8 @@ _DTYPE_CASES = [
     (np.ulonglong, typing.Uint64),
     (np.float32, typing.Float32),
     (np.float64, typing.Float64),
+    (np.float16, typing.Float16),
+    (ml_dtypes.bfloat16, typing.BFloat16),
 ]
 _RESOLVE_TYPE = _types.make_provider_type_resolver(
     scope="cuda.coop.cutlass",
@@ -165,7 +168,70 @@ def test_float_literal_must_match_and_fit_dtype():
         )
 
 
-@pytest.mark.parametrize("value_type", (typing.Float32, typing.Float64))
+@pytest.mark.parametrize(
+    "dsl_type", (typing.Float16, typing.BFloat16, typing.Float32)
+)
+def test_float_ir_types(dsl_type):
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            raw = dsl_type(1.5).ir_value()
+            assert _types.canonical_dsl_type(raw) is dsl_type
+
+
+_BFLOAT16_MAX = float(ml_dtypes.finfo(ml_dtypes.bfloat16).max)
+
+
+@pytest.mark.parametrize(
+    ("value_type", "largest", "too_large"),
+    (
+        (typing.Float16, 65504.0, 65505.0),
+        (typing.BFloat16, _BFLOAT16_MAX, 3.4e38),
+    ),
+)
+def test_16_bit_float_literal_range(value_type, largest, too_large):
+    """Bound Python literals by the 16-bit type, not by Float32."""
+
+    for value in (largest, -largest, 2):
+        assert (
+            _types.coerce_plain_scalar(
+                value,
+                value_type,
+                name="item",
+                scope="test",
+                allow_nonfinite=False,
+                convert=False,
+            )
+            == value
+        )
+    for value in (too_large, -too_large, int(too_large)):
+        with pytest.raises(ValueError, match="representable"):
+            _types.coerce_plain_scalar(
+                value,
+                value_type,
+                name="item",
+                scope="test",
+                allow_nonfinite=False,
+            )
+
+
+@pytest.mark.parametrize("value_type", (typing.Float16, typing.BFloat16))
+def test_16_bit_floats_cross_the_provider_boundary_as_bits(value_type):
+    assert _types.abi_type(value_type) is typing.Uint16
+    assert _types.abi_type(typing.Float32) is typing.Float32
+    with ir.Context(), ir.Location.unknown():
+        module = ir.Module.create()
+        with ir.InsertionPoint(module.body):
+            bits = _types.to_abi(value_type(1.5), value_type)
+            assert type(bits) is typing.Uint16
+            value = _types.from_abi(bits, value_type)
+            assert type(value) is value_type
+
+
+@pytest.mark.parametrize(
+    "value_type",
+    (typing.Float16, typing.BFloat16, typing.Float32, typing.Float64),
+)
 def test_integer_literal_float_target(value_type):
     assert (
         _types.coerce_plain_scalar(

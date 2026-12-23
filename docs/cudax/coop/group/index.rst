@@ -97,7 +97,7 @@ The requirements on groups are formally specified by the ``cuda::experimental::c
 
     // Getters.
     { ct.hierarchy() }
-      -> cuda::std::same_as<const typename T::hierarchy_type&>; // (4)
+      -> cuda::std::same_as<typename T::hierarchy_type>;        // (4)
 
     // Synchronization.
     { t.sync() } -> cuda::std::same_as<void>;                   // (5)
@@ -114,7 +114,7 @@ Where:
 #. ``unit_level`` identifies the hierarchy level of the units being grouped.
 #. ``boundary_level`` identifies the hierarchy level within which those units are grouped.
 #. The hierarchy type within which the group is operating.
-#. Returns a reference to the hierarchy stored by the group.
+#. Returns the hierarchy within which the group is operating.
 #. Synchronizes all units that are part of the group.
 #. Synchronizes the group. By passing ``cuda::experimental::coop::aligned``, the caller guarantees that all participating threads execute the same synchronization statement.
 #. A property known at compile time that specifies whether each group occupies a contiguous range of physical units, numbered in ascending physical order from zero.

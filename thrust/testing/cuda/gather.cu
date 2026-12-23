@@ -4,10 +4,10 @@
 #include <thrust/host_vector.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <cuda/functional>
+#include <cuda/functional> // IWYU pragma: keep
 
-#include <algorithm>
-#include <cstddef>
+#include <algorithm> // IWYU pragma: keep
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

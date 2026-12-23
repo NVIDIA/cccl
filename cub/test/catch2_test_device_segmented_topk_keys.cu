@@ -9,25 +9,25 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_batched_topk.cuh>
-#include <cub/device/dispatch/dispatch_batched_topk.cuh> // topk_policy / make_{baseline,cluster}_policy (cluster-cap tuning test)
+#include <cub/device/dispatch/dispatch_batched_topk.cuh> // IWYU pragma: keep (topk_policy / make_{baseline,cluster}_policy)
 #include <cub/device/dispatch/dispatch_common.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/copy.h>
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
 #include <thrust/memory.h>
 #include <thrust/scan.h>
-#include <thrust/sequence.h>
-#include <thrust/sort.h>
-#include <thrust/tabulate.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/sort.h> // IWYU pragma: keep
+#include <thrust/tabulate.h> // IWYU pragma: keep
 
 #include <cuda/argument>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.output_ordering.h>
 #include <cuda/execution.require.h>
 #include <cuda/execution.tie_break.h>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/cmath>
@@ -41,7 +41,7 @@
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -1168,15 +1168,15 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
   constexpr cuda::std::int64_t num_segments = 2;
 
   // Fills the segments with `make_key(i)`, runs the cluster top-k and checks a sorted reference.
-  const auto check = [&](cuda::std::int64_t k, auto make_key) {
+  const auto check = [&](cuda::std::int64_t num_k, auto make_key) {
     c2h::device_vector<float> keys_in_buffer(num_segments * segment_size, thrust::no_init);
-    c2h::device_vector<float> keys_out_buffer(num_segments * k, thrust::no_init);
+    c2h::device_vector<float> keys_out_buffer(num_segments * num_k, thrust::no_init);
     thrust::tabulate(keys_in_buffer.begin(), keys_in_buffer.end(), make_key);
 
     auto d_keys_in_ptr  = thrust::raw_pointer_cast(keys_in_buffer.data());
     auto d_keys_out_ptr = thrust::raw_pointer_cast(keys_out_buffer.data());
     auto d_keys_in      = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_in_ptr), segment_size);
-    auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), k);
+    auto d_keys_out     = cuda::make_strided_iterator(cuda::make_counting_iterator(d_keys_out_ptr), num_k);
 
     c2h::device_vector<float> expected_keys(keys_in_buffer);
 
@@ -1184,13 +1184,13 @@ CUB_TEST("DeviceBatchedTopK::{Min,Max}Keys synchronize a multi-CTA cluster",
       d_keys_in,
       d_keys_out,
       cuda::args::immediate{segment_size, cuda::args::bounds<cuda::std::int64_t{1}, segment_size>()},
-      cuda::args::immediate{k, cuda::args::bounds<cuda::std::int64_t{1}, static_max_k>()},
+      cuda::args::immediate{num_k, cuda::args::bounds<cuda::std::int64_t{1}, static_max_k>()},
       cuda::args::immediate{num_segments},
       make_cluster_tune_env<determinism, tie_break>(selector{}));
 
     fixed_size_segmented_sort_keys(expected_keys, num_segments, segment_size, direction);
-    compact_sorted_keys_to_topk(expected_keys, segment_size, k);
-    fixed_size_segmented_sort_keys(keys_out_buffer, num_segments, k, direction);
+    compact_sorted_keys_to_topk(expected_keys, segment_size, num_k);
+    fixed_size_segmented_sort_keys(keys_out_buffer, num_segments, num_k, direction);
 
     REQUIRE(expected_keys == keys_out_buffer);
   };

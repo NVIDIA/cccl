@@ -93,6 +93,22 @@ _CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
     return __float2half(__fp_adl_arg<float, _Tp>{__v}); // NOLINT(cccl-avoid-adl)
   }
 }
+
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_TRIVIAL_API _Tp __nvfp16_from_double(double __v) noexcept
+{
+#  if _CCCL_HAS_NVBF16()
+  if constexpr (is_same_v<_Tp, __nv_bfloat16>)
+  {
+    return __double2bfloat16(__fp_adl_arg<double, _Tp>{__v}); // NOLINT(cccl-avoid-adl)
+  }
+  else
+#  endif // _CCCL_HAS_NVBF16()
+  {
+    return __double2half(__fp_adl_arg<double, _Tp>{__v}); // NOLINT(cccl-avoid-adl)
+  }
+}
 #endif // _CCCL_HAS_NVFP16()
 
 _CCCL_END_NAMESPACE_CUDA_STD

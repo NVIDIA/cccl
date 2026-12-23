@@ -27,7 +27,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include <testing.cuh>
+#include <testing.cuh> // IWYU pragma: export
 #include <utility.cuh>
 
 inline constexpr uint8_t fill_byte    = 1;

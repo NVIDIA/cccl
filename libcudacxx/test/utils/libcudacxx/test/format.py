@@ -193,6 +193,16 @@ class LibcxxTestFormat(object):
             ("-D%s" % mdef.strip()) for mdef in extra_compile_definitions
         ]
 
+        # Enable RDC before checking CUDA flags. The probe compiles empty.cpp,
+        # which does not define the fake_main function called by force_include.h.
+        if test.path_in_suite[:2] == ("cuda", "ptx") and test_cxx.type == "nvcc":
+            test_cxx.compile_flags += ["-rdc=true", "-dc"]
+            test_cxx.link_flags += [
+                flag
+                for flag in test_cxx.compile_flags
+                if flag.startswith("-gencode=") or flag.startswith("--generate-code=")
+            ]
+
         extra_compile_options_host = self._get_parser(
             "ADDITIONAL_COMPILE_OPTIONS_HOST:", parsers
         ).getValue()
@@ -258,14 +268,6 @@ class LibcxxTestFormat(object):
                     test_cxx.compile_flags += ["-Xcompiler", constexpr_steps_opt]
                 else:
                     test_cxx.compile_flags += [constexpr_steps_opt]
-
-        if test.path_in_suite[:2] == ("cuda", "ptx") and test_cxx.type == "nvcc":
-            test_cxx.compile_flags += ["-rdc=true", "-dc"]
-            test_cxx.link_flags += [
-                flag
-                for flag in test_cxx.compile_flags
-                if flag.startswith("-gencode=") or flag.startswith("--generate-code=")
-            ]
 
         # Dispatch the test based on its suffix.
         if is_sh_test:

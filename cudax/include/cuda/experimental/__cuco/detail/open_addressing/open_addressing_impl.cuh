@@ -55,6 +55,7 @@
 #include <cuda/std/span>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
+#include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/functors.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/kernels.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/slot_storage_ref.cuh>
@@ -252,7 +253,7 @@ public:
                 ::cuda::no_init,
                 ::cuda::std::execution::prop{::cuda::allocation_alignment, __storage_alignment}}
   {
-    if (empty_key_sentinel() == erased_key_sentinel())
+    if (detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel()))
     {
       _CCCL_THROW_STD(invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
     }
@@ -447,6 +448,30 @@ public:
       ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
     const auto& __kernel =
       __open_addressing::__insert_or_assign_n<__cg_size, detail::__default_block_size, _InputIt, _Ref>;
+    ::cuda::launch(__stream, __config, __kernel, __first, __num_keys, __container_ref);
+  }
+
+  //! @brief Asynchronously erases keys in `[__first, __last)`.
+  //!
+  //! @throws std::logic_error if no distinct erased key sentinel was given at construction
+  //! @throws cuda_error if the erase operation fails to launch
+  template <class _InputIt, class _Ref>
+  _CCCL_HOST_API void erase_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last, _Ref __container_ref)
+  {
+    if (detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel()))
+    {
+      _CCCL_THROW_STD(invalid_argument, "The empty key sentinel and erased key sentinel cannot be the same value.");
+    }
+
+    const auto __num_keys = static_cast<__size_type>(::cuda::std::distance(__first, __last));
+    if (__num_keys == 0)
+    {
+      return;
+    }
+    const auto __grid_size = detail::__grid_size(__num_keys, __cg_size);
+    const auto __config    = ::cuda::make_config(
+      ::cuda::grid_dims(static_cast<unsigned>(__grid_size)), ::cuda::block_dims<detail::__default_block_size>());
+    const auto& __kernel = __open_addressing::__erase_n<__cg_size, detail::__default_block_size, _InputIt, _Ref>;
     ::cuda::launch(__stream, __config, __kernel, __first, __num_keys, __container_ref);
   }
 

@@ -354,12 +354,6 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceSegmentedReduce") D
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       if (invocation_index + 1 < num_invocations)
       {
         d_out += num_current_segments;
@@ -652,12 +646,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     if (invocation_index + 1 < num_invocations)
     {
       d_out += num_current_segments;
@@ -839,11 +827,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
       d_out += num_segments_per_invocation;
 
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
@@ -919,11 +902,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
       return error;
     }
 
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
@@ -953,11 +931,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_fixed_size(
 
     d_in += num_segments_per_invocation * segment_size; // NOLINT(bugprone-misplaced-widening-cast)
     d_out += num_segments_per_invocation;
-
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
 
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {

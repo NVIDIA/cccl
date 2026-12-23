@@ -20,8 +20,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>

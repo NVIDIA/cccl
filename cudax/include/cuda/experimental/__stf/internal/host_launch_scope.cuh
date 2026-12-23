@@ -55,14 +55,13 @@ namespace cuda::experimental::stf
 class graph_ctx;
 class stream_ctx;
 
-namespace reserved
-{
 /**
  * @brief Opaque handle passed to untyped host_launch callbacks.
  *
  * Provides indexed access to dependency data and optional user data.
- * Used by the C/Python bindings and the C++ untyped dispatch path
- * (lambdas taking `host_launch_deps&`).
+ * For dependencies added with `add_deps()`, use a callback taking
+ * `cuda::experimental::stf::host_launch_deps&` and retrieve each instance
+ * by its index in the order the dependencies were added.
  */
 class host_launch_deps
 {
@@ -113,7 +112,7 @@ public:
 
 private:
   template <typename, bool, typename...>
-  friend class host_launch_scope;
+  friend class reserved::host_launch_scope;
 
   ::std::vector<logical_data_untyped> lds_;
   ::std::vector<instance_id_t> ids_;
@@ -121,6 +120,8 @@ private:
   void (*dtor_)(void*) = nullptr; // optional destructor for user_data_buf_ contents
 };
 
+namespace reserved
+{
 /**
  * @brief Result of `host_launch` (below)
  *

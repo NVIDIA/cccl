@@ -8,9 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cstddef>
 #include <cstdint>
-#include <iostream> // std::cerr
-#include <memory>
+#include <format>
 #include <numeric>
 #include <optional> // std::optional
 #include <string>
@@ -23,6 +23,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/reduce.h>
+#include <cccl/c/types.h>
 
 // serialize/deserialize is a v1-only feature; the header does not exist in
 // the v2 (HostJIT) include tree, and the tests using it are guarded the same way.

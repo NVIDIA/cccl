@@ -18,7 +18,6 @@
 #include <cuda/std/span>
 #include <cuda/stream>
 
-#include <cuda/experimental/__device/logical_device.cuh>
 #include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/transform>
 

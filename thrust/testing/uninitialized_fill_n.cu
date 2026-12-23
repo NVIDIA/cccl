@@ -5,7 +5,6 @@
 #include <thrust/device_malloc.h>
 #include <thrust/device_malloc_allocator.h>
 #include <thrust/device_vector.h>
-#include <thrust/iterator/retag.h>
 #include <thrust/uninitialized_fill.h>
 
 #include "copy_construct_test.h"

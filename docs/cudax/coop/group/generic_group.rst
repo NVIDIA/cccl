@@ -18,14 +18,15 @@
     using boundary_level     = typename ParentGroup::boundary_level;
     using hierarchy_type  = typename ParentGroup::hierarchy_type;
 
-    template <typename Mapping, typename Synchronizer>
-      requires cuda::std::same_as</*mapping-result-of*/<Unit, ParentGroup, Mapping>, MappingResult>
-        && cuda::std::same_as</*synchronizer-instance-for*/<Unit, ParentGroup, MappingResult, Synchronizer>,
+    template <group Parent, typename Mapping, typename Synchronizer>
+      requires cuda::std::same_as</*viewed-group*/<Parent>, ParentGroup>
+        && cuda::std::same_as</*mapping-result-of*/<Unit, Parent, Mapping>, MappingResult>
+        && cuda::std::same_as</*synchronizer-instance-for*/<Unit, Parent, MappingResult, Synchronizer>,
                               SynchronizerInstance>
     __device__ explicit generic_group(const Unit& unit,
-                                     const ParentGroup& parent_group,
-                                     Mapping&& mapping,
-                                     Synchronizer&& synchronizer);
+                                      const Parent& parent_group,
+                                      Mapping&& mapping,
+                                      Synchronizer&& synchronizer);
 
     generic_group(const generic_group&) = delete;
 
@@ -37,16 +38,16 @@
   };
 
   template </*hierarchy-level-type*/ Unit,
-            group ParentGroup,
+            group Parent,
             typename Mapping,
             typename Synchronizer,
-            typename MappingResult = /*mapping-result-of*/<Unit, ParentGroup, Mapping>>
-    requires /*unit-same-as-or-below*/<Unit, typename ParentGroup::unit_level>
-  generic_group(const Unit&, const ParentGroup&, Mapping&&, Synchronizer&&)
+            typename MappingResult = /*mapping-result-of*/<Unit, Parent, Mapping>>
+    requires /*unit-same-as-or-below*/<Unit, typename Parent::unit_level>
+  generic_group(const Unit&, const Parent&, Mapping&&, Synchronizer&&)
     -> generic_group<Unit,
-                      ParentGroup,
+                      /*viewed-group*/<Parent>,
                       MappingResult,
-                      /*synchronizer-instance-for*/<Unit, ParentGroup, MappingResult, Synchronizer>>;
+                      /*synchronizer-instance-for*/<Unit, Parent, MappingResult, Synchronizer>>;
 
   } // namespace cuda::experimental::coop
 

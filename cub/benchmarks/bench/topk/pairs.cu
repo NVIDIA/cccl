@@ -9,7 +9,7 @@
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/output_ordering.h>
 #include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/__execution/tune.h> // IWYU pragma: keep
 #include <cuda/std/__execution/env.h>
 
 #include <cstddef>

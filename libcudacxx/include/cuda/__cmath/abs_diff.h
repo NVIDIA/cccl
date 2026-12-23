@@ -44,16 +44,19 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
 
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_TARGET(NV_IS_DEVICE, ({
-                   if constexpr (::cuda::std::is_signed_v<_Tp> && sizeof(_Tp) <= sizeof(::cuda::std::int32_t))
-                   {
-                     return static_cast<_Up>(::__sad(__lhs, __rhs, 0));
-                   }
-                   else if constexpr (::cuda::std::is_unsigned_v<_Tp> && sizeof(_Tp) <= sizeof(::cuda::std::uint32_t))
-                   {
-                     return static_cast<_Up>(::__usad(__lhs, __rhs, 0));
-                   }
-                 }))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, ({
+                     if constexpr (::cuda::std::is_signed_v<_Tp> && sizeof(_Tp) <= sizeof(::cuda::std::int32_t))
+                     {
+                       return static_cast<_Up>(::__sad(__lhs, __rhs, 0));
+                     }
+                     else if constexpr (::cuda::std::is_unsigned_v<_Tp> && sizeof(_Tp) <= sizeof(::cuda::std::uint32_t))
+                     {
+                       return static_cast<_Up>(::__usad(__lhs, __rhs, 0));
+                     }
+                   }))
+    }
   }
 
   const auto __minuend    = static_cast<_Up>((__lhs > __rhs) ? __lhs : __rhs);

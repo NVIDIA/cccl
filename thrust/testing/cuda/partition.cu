@@ -1,10 +1,10 @@
-#include <thrust/count.h>
+#include <thrust/count.h> // IWYU pragma: keep
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
+#include <thrust/equal.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
-#include <thrust/iterator/counting_iterator.h>
-#include <thrust/iterator/discard_iterator.h>
-#include <thrust/iterator/transform_iterator.h>
+#include <thrust/iterator/counting_iterator.h> // IWYU pragma: keep
+#include <thrust/iterator/discard_iterator.h> // IWYU pragma: keep
+#include <thrust/iterator/transform_iterator.h> // IWYU pragma: keep
 #include <thrust/partition.h>
 #include <thrust/system/cuda/execution_policy.h>
 
@@ -12,9 +12,9 @@
 #include <cuda/std/iterator>
 #include <cuda/std/utility>
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
-#include "thrust/detail/raw_pointer_cast.h"
+#include "thrust/detail/raw_pointer_cast.h" // IWYU pragma: keep
 #include <unittest/unittest.h>
 
 template <typename T>

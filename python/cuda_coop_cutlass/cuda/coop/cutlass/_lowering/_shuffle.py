@@ -34,9 +34,9 @@ from cuda.coop.cutlass._planning.block.shuffle import (
 )
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int64
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
+from .._compiler._types import provider_ffi
 from .._thread_data import ThreadData, _make_rmem_tensor
 
 _SCOPE = "cuda.coop.cutlass"
@@ -356,7 +356,7 @@ def provider_shuffle(*, group, launch, value, mode, distance):
     snapshot = _state.snapshot_active_session_state()
     try:
         _state.register_request(request)
-        result = ffi(
+        result = provider_ffi(
             name=request.symbol_name,
             params_types=[
                 *([value_type] * len(values)),

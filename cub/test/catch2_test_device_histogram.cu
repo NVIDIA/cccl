@@ -10,7 +10,7 @@
 #include <cub/detail/numeric_traits.cuh>
 #include <cub/device/device_histogram.cuh>
 
-#include <thrust/gather.h>
+#include <thrust/gather.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/iterator>
@@ -25,11 +25,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <tuple>
+#include <tuple> // IWYU pragma: keep
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_allocation_failure.h> // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 #include <c2h/extended_types.h>
 #include <c2h/vector.h>

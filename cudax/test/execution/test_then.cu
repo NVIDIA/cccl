@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/std/concepts>
+#include <cuda/std/execution>
 
 #include <cuda/experimental/execution.cuh>
 
@@ -19,6 +20,7 @@
 #include "common/error_scheduler.cuh"
 #include "common/stopped_scheduler.cuh"
 #include "common/utility.cuh"
+#include <c2h/catch2_test_helper.h>
 
 namespace ex = cuda::experimental::execution;
 

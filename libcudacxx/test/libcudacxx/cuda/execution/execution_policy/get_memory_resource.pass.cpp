@@ -14,6 +14,7 @@
 
 // UNSUPPORTED: nvrtc
 
+#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cassert>
@@ -72,9 +73,12 @@ static_assert(::cuda::mr::resource<test_resource>);
 template <class Policy>
 void test(Policy pol)
 {
-  auto old_stream        = cuda::__call_or(::cuda::get_stream, cuda::stream_ref{::cudaStream_t{}}, pol);
-  auto fallback_resource = ::cuda::device_default_memory_pool(cuda::device_ref{0});
+  auto old_stream = cuda::__call_or(::cuda::get_stream, cuda::stream_ref{::cudaStream_t{}}, pol);
+
+  // The default memory pool requires stream-ordered memory pools, which are not supported on all devices
+  if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0}))
   { // Ensure that the plain policy is not callable with get_memory_resource
+    auto fallback_resource = ::cuda::device_default_memory_pool(cuda::device_ref{0});
     assert(cuda::__call_or(::cuda::mr::get_memory_resource, fallback_resource, pol) == fallback_resource);
   }
 

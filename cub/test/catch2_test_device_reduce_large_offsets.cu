@@ -4,7 +4,6 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_reduce.cuh>
-#include <cub/thread/thread_operators.cuh>
 
 #include <thrust/memory.h>
 

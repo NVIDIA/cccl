@@ -7,16 +7,16 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/detail/logging.cuh>
-#include <cub/device/device_for.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
+#include <cub/device/device_for.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/tuning/tuning_for.cuh>
 
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
 
 #include <cuda/devices>
 #include <cuda/execution.policy.h>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/functional>
 #include <cuda/std/execution>
 #include <cuda/std/mdspan>
@@ -26,14 +26,14 @@ struct stream_registry_factory_t;
 
 #include <cstddef>
 #include <cstdint>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include <block_size_extracting_helpers.h>
 
-#include "cub_test_macros.h"
+#include "cub_test_macros.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
-#include <catch2_test_launch_helper.h>
+#include <catch2_test_launch_helper.h> // IWYU pragma: keep
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 

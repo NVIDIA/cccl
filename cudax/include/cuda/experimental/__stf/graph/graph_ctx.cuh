@@ -80,6 +80,10 @@ namespace cuda::experimental::stf
  * (e.g. `cudaGraphAddMemAllocNode`). This allocator should generally not be used
  * directly, but used within an allocator with a more advanced strategy
  * (caching, heap allocation, ...)
+ *
+ * @note This allocator does not lock the context graph itself. Allocation and
+ * deallocation from graph tasks happen while the caller holds `graph_mutex`;
+ * any new caller that mutates the graph must preserve that invariant.
  */
 class uncached_graph_allocator : public block_allocator_interface
 {
@@ -194,22 +198,23 @@ private:
       desc[peer].flags         = cudaMemAccessFlagsProtReadWrite;
     }
 
-    // Parameter structure for cudaGraphAddMemAllocNode - most values are constants.
-    static cudaMemAllocNodeParams params = [] {
-      cudaMemAllocNodeParams result{};
-      result.poolProps.allocType               = cudaMemAllocationTypePinned;
-      result.poolProps.handleTypes             = cudaMemHandleTypeNone;
-      result.poolProps.location                = {.type = cudaMemLocationTypeDevice, .id = 0};
-      result.poolProps.win32SecurityAttributes = nullptr;
+    // Parameter structure for cudaGraphAddMemAllocNode - most values are
+    // constants. This MUST be a local, not a function-local static: the driver
+    // writes the resulting device pointer back into params.dptr (read below),
+    // so a shared static would let two graph contexts allocating concurrently
+    // read each other's dptr -> silent wrong-pointer/data corruption.
+    cudaMemAllocNodeParams params{};
+    params.poolProps.allocType               = cudaMemAllocationTypePinned;
+    params.poolProps.handleTypes             = cudaMemHandleTypeNone;
+    params.poolProps.location                = {.type = cudaMemLocationTypeDevice, .id = 0};
+    params.poolProps.win32SecurityAttributes = nullptr;
 #if _CCCL_CTK_AT_LEAST(12, 3)
-      result.poolProps.maxSize = 0;
+    params.poolProps.maxSize = 0;
 #endif // _CCCL_CTK_AT_LEAST(12, 3)
-      result.accessDescs     = nullptr;
-      result.accessDescCount = 0;
-      result.bytesize        = 0;
-      result.dptr            = nullptr;
-      return result;
-    }();
+    params.accessDescs     = nullptr;
+    params.accessDescCount = 0;
+    params.bytesize        = 0;
+    params.dptr            = nullptr;
 
     // Set only the variable parameters
     params.poolProps.location.id = ::cuda::experimental::stf::device_ordinal(memory_node);
@@ -930,8 +935,8 @@ _CCCL_HOST_API inline void unit_test_graph_stage()
   for (size_t k = 0; k < NITER; k++)
   {
     ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
-        ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-              A(i) = ::cos(A(i));
+        ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> sA) {
+              sA(i) = ::cos(sA(i));
             };
 
     ctx.change_stage();
@@ -978,8 +983,8 @@ _CCCL_HOST_API inline void unit_test_graph_empty_stage()
   for (size_t k = 0; k < NITER; k++)
   {
     ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
-        ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-              A(i) = ::cos(A(i));
+        ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> sA) {
+              sA(i) = ::cos(sA(i));
             };
 
     ctx.change_stage();
@@ -1030,15 +1035,15 @@ _CCCL_HOST_API inline void unit_test_graph_stage_2()
     if ((k % 2) == 0)
     {
       ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
-          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-                A(i) = ::cos(A(i));
+          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> sA) {
+                sA(i) = ::cos(sA(i));
               };
     }
     else
     {
       ctx.parallel_for(blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw())
-          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A) {
-                A(i) = ::sin(A(i));
+          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> sA) {
+                sA(i) = ::sin(sA(i));
               };
     }
 
@@ -1093,16 +1098,16 @@ _CCCL_HOST_API inline void unit_test_graph_stage_3()
     {
       ctx.parallel_for(
         blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.rw(), lB.read())
-          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> A, slice<const double> B) {
-                A(i) = ::cos(B(i));
+          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<double> sA, slice<const double> sB) {
+                sA(i) = ::cos(sB(i));
               };
     }
     else
     {
       ctx.parallel_for(
         blocked_partition(), ::cuda::experimental::stf::exec_place::current_device(), lA.shape(), lA.read(), lB.rw())
-          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<const double> A, slice<double> B) {
-                B(i) = ::sin(A(i));
+          ->*[] _CCCL_HOST_DEVICE(size_t i, slice<const double> sA, slice<double> sB) {
+                sB(i) = ::sin(sA(i));
               };
     }
 

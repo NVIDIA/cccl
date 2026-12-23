@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 from cutlass import (
+    BFloat16,
+    Float16,
     Float32,
     Float64,
     Int16,
@@ -48,6 +50,11 @@ def check_cutlass_radix_surface(scalar: Float32, value: Int16) -> None:
             blocked_to_striped=True,
         ),
         tuple[coop.ThreadData[np.int32], coop.ThreadData[np.float64]],
+    )
+    assert_type(coop.radix_sort_keys(block, np.float16(1)), np.float16)
+    assert_type(
+        coop.radix_sort_pairs(block, BFloat16(2), Float16(3)),
+        tuple[BFloat16, Float16],
     )
     assert_type(coop.radix_sort_keys(block, scalar), Float32)
     assert_type(

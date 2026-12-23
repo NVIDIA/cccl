@@ -23,8 +23,11 @@
 
 #include <cuda/__barrier/async_contract_fulfillment.h>
 #include <cuda/__memcpy_async/completion_mechanism.h>
+#include <cuda/__memcpy_async/dispatch_memcpy_async.h>
+#include <cuda/__memcpy_async/is_local_smem_barrier.h>
 #include <cuda/__memcpy_async/memcpy_async_barrier.h>
 #include <cuda/__memcpy_async/memcpy_completion.h>
+#include <cuda/__memcpy_async/try_get_barrier_handle.h>
 #include <cuda/__memory/aligned_size.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__atomic/order.h>
@@ -105,7 +108,7 @@ template <thread_scope _Scope>
 class pipeline
 {
 public:
-  _CCCL_HOST_DEVICE_API inline pipeline(pipeline&& __other) noexcept
+  _CCCL_HOST_DEVICE_API pipeline(pipeline&& __other) noexcept
       : __head(__other.__head)
       , __tail(__other.__tail)
       , __stages_count(__other.__stages_count)
@@ -119,7 +122,7 @@ public:
   }
   pipeline(const pipeline&) = delete;
 
-  _CCCL_HOST_DEVICE_API inline pipeline& operator=(pipeline&& __other) noexcept
+  _CCCL_HOST_DEVICE_API pipeline& operator=(pipeline&& __other) noexcept
   {
     if (this != ::cuda::std::addressof(__other))
     {
@@ -141,7 +144,7 @@ public:
   }
   pipeline& operator=(const pipeline&) = delete;
 
-  _CCCL_HOST_DEVICE_API inline ~pipeline()
+  _CCCL_HOST_DEVICE_API ~pipeline()
   {
     if (__active)
     {
@@ -149,7 +152,7 @@ public:
     }
   }
 
-  _CCCL_HOST_DEVICE_API inline bool quit()
+  _CCCL_HOST_DEVICE_API bool quit()
   {
     bool __elected;
     uint32_t __sub_count;
@@ -181,18 +184,24 @@ public:
     return __released;
   }
 
-  _CCCL_HOST_DEVICE_API inline bool __is_active() const
+  _CCCL_HOST_DEVICE_API bool __is_active() const
   {
     return __active;
   }
 
-  _CCCL_HOST_DEVICE_API inline void producer_acquire()
+  //! Returns the barrier that the producers of the current head stage arrive on in `producer_commit()`.
+  [[nodiscard]] _CCCL_HOST_DEVICE_API barrier<_Scope>& __producer_barrier()
+  {
+    return __shared_state_get_stage(__head)->__produced;
+  }
+
+  _CCCL_HOST_DEVICE_API void producer_acquire()
   {
     barrier<_Scope>& __stage_barrier = __shared_state_get_stage(__head)->__consumed;
     __stage_barrier.wait_parity(__consumed_phase_parity);
   }
 
-  _CCCL_HOST_DEVICE_API inline void producer_commit()
+  _CCCL_HOST_DEVICE_API void producer_commit()
   {
     barrier<_Scope>& __stage_barrier = __shared_state_get_stage(__head)->__produced;
     (void) __memcpy_completion_impl::__defer(
@@ -205,13 +214,13 @@ public:
     }
   }
 
-  _CCCL_HOST_DEVICE_API inline void consumer_wait()
+  _CCCL_HOST_DEVICE_API void consumer_wait()
   {
     barrier<_Scope>& __stage_barrier = __shared_state_get_stage(__tail)->__produced;
     __stage_barrier.wait_parity(__produced_phase_parity);
   }
 
-  _CCCL_HOST_DEVICE_API inline void consumer_release()
+  _CCCL_HOST_DEVICE_API void consumer_release()
   {
     (void) __shared_state_get_stage(__tail)->__consumed.arrive();
     if (++__tail == __stages_count)
@@ -222,7 +231,7 @@ public:
   }
 
   template <class _Rep, class _Period>
-  _CCCL_HOST_DEVICE_API inline bool consumer_wait_for(const ::cuda::std::chrono::duration<_Rep, _Period>& __duration)
+  _CCCL_HOST_DEVICE_API bool consumer_wait_for(const ::cuda::std::chrono::duration<_Rep, _Period>& __duration)
   {
     barrier<_Scope>& __stage_barrier = __shared_state_get_stage(__tail)->__produced;
     return ::cuda::std::__cccl_thread_poll_with_backoff(
@@ -231,8 +240,7 @@ public:
   }
 
   template <class _Clock, class _Duration>
-  _CCCL_HOST_DEVICE_API inline bool
-  consumer_wait_until(const ::cuda::std::chrono::time_point<_Clock, _Duration>& __time_point)
+  _CCCL_HOST_DEVICE_API bool consumer_wait_until(const ::cuda::std::chrono::time_point<_Clock, _Duration>& __time_point)
   {
     return consumer_wait_for(__time_point - _Clock::now());
   }
@@ -248,7 +256,7 @@ private:
   bool __partitioned : 1;
   char* __shared_state;
 
-  _CCCL_HOST_DEVICE_API inline pipeline(char* __shared_state, uint8_t __stages_count, bool __partitioned)
+  _CCCL_HOST_DEVICE_API pipeline(char* __shared_state, uint8_t __stages_count, bool __partitioned)
       : __head(0)
       , __tail(0)
       , __stages_count(__stages_count)
@@ -259,13 +267,13 @@ private:
       , __shared_state(__shared_state)
   {}
 
-  _CCCL_HOST_DEVICE_API inline __pipeline_stage<_Scope>* __shared_state_get_stage(uint8_t __stage)
+  _CCCL_HOST_DEVICE_API __pipeline_stage<_Scope>* __shared_state_get_stage(uint8_t __stage)
   {
     ptrdiff_t __stage_offset = __stage * sizeof(__pipeline_stage<_Scope>);
     return reinterpret_cast<__pipeline_stage<_Scope>*>(__shared_state + __stage_offset);
   }
 
-  _CCCL_HOST_DEVICE_API inline atomic<uint32_t, _Scope>* __shared_state_get_refcount()
+  _CCCL_HOST_DEVICE_API atomic<uint32_t, _Scope>* __shared_state_get_refcount()
   {
     ptrdiff_t __refcount_offset = __stages_count * sizeof(__pipeline_stage<_Scope>);
     return reinterpret_cast<atomic<uint32_t, _Scope>*>(__shared_state + __refcount_offset);
@@ -402,21 +410,21 @@ public:
   _CCCL_HIDE_FROM_ABI pipeline& operator=(pipeline&&) = default;
   pipeline& operator=(const pipeline&)                = delete;
 
-  _CCCL_HOST_DEVICE_API inline ~pipeline() {}
+  _CCCL_HOST_DEVICE_API ~pipeline() {}
 
-  _CCCL_HOST_DEVICE_API inline bool quit()
+  _CCCL_HOST_DEVICE_API bool quit()
   {
     return true;
   }
 
-  _CCCL_HOST_DEVICE_API inline void producer_acquire() {}
+  _CCCL_HOST_DEVICE_API void producer_acquire() {}
 
-  _CCCL_HOST_DEVICE_API inline void producer_commit()
+  _CCCL_HOST_DEVICE_API void producer_commit()
   {
     NV_IF_TARGET(NV_PROVIDES_SM_80, asm volatile("cp.async.commit_group;"); ++__head;)
   }
 
-  _CCCL_HOST_DEVICE_API inline void consumer_wait()
+  _CCCL_HOST_DEVICE_API void consumer_wait()
   {
     NV_IF_TARGET(
       NV_PROVIDES_SM_80,
@@ -427,10 +435,10 @@ public:
       ++__tail;)
   }
 
-  _CCCL_HOST_DEVICE_API inline void consumer_release() {}
+  _CCCL_HOST_DEVICE_API void consumer_release() {}
 
   template <class _Rep, class _Period>
-  _CCCL_HOST_DEVICE_API inline bool
+  _CCCL_HOST_DEVICE_API bool
   consumer_wait_for([[maybe_unused]] const ::cuda::std::chrono::duration<_Rep, _Period>& __duration)
   {
     consumer_wait();
@@ -438,7 +446,7 @@ public:
   }
 
   template <class _Clock, class _Duration>
-  _CCCL_HOST_DEVICE_API inline bool
+  _CCCL_HOST_DEVICE_API bool
   consumer_wait_until([[maybe_unused]] const ::cuda::std::chrono::time_point<_Clock, _Duration>& __time_point)
   {
     consumer_wait();
@@ -449,7 +457,7 @@ private:
   uint8_t __head;
   uint8_t __tail;
 
-  _CCCL_HOST_DEVICE_API inline pipeline()
+  _CCCL_HOST_DEVICE_API pipeline()
       : __head(0)
       , __tail(0)
   {}
@@ -546,11 +554,21 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
   }
 
   // 1. Set the completion mechanisms that can be used.
-  //
-  //    Do not (yet) allow async_bulk_group completion. Do not allow
-  //    mbarrier_complete_tx completion, even though it may be possible if
-  //    the pipeline has stage barriers in shared memory.
   ::cuda::std::uint32_t __allowed_completions = ::cuda::std::uint32_t(__completion_mechanism::__async_group);
+  ::cuda::std::uint64_t* __bh                 = nullptr;
+#if __cccl_ptx_isa >= 800
+  if constexpr (_Scope == thread_scope_block)
+  {
+    NV_IF_TARGET(
+      NV_PROVIDES_SM_90, ({
+        if (auto& __stage_barrier = __pipeline.__producer_barrier(); ::cuda::__is_local_smem_barrier(__stage_barrier))
+        {
+          __bh = ::cuda::__try_get_barrier_handle(__stage_barrier);
+          __allowed_completions |= static_cast<::cuda::std::uint32_t>(__completion_mechanism::__mbarrier_complete_tx);
+        }
+      }))
+  }
+#endif // __cccl_ptx_isa >= 800
 
   // Alignment: Use the maximum of the alignment of _Tp and that of a possible cuda::aligned_size_t.
   constexpr auto __align = (::cuda::std::max) (alignof(_Tp), __get_size_align_v<_Size>);
@@ -561,7 +579,8 @@ _CCCL_HOST_DEVICE_API inline async_contract_fulfillment __memcpy_async_pipeline(
   char const* __src_char = reinterpret_cast<char const*>(__source);
 
   // 2. Issue actual copy instructions.
-  auto __cm = ::cuda::__dispatch_memcpy_async<__align>(__group, __dest_char, __src_char, __size, __allowed_completions);
+  auto __cm =
+    ::cuda::__dispatch_memcpy_async<__align>(__group, __dest_char, __src_char, __size, __allowed_completions, __bh);
 
   // 3. No need to synchronize with copy instructions.
   return __memcpy_completion_impl::__defer(__cm, __group, __size, __pipeline);

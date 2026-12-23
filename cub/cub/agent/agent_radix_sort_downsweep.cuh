@@ -198,8 +198,8 @@ struct AgentRadixSortDownsweep
                 "RADIX_RANK_MATCH_EARLY_COUNTS_* for descending sorts");
 
   // Input iterator wrapper type (for applying cache modifier)s
-  using KeysItr   = CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
-  using ValuesItr = CacheModifiedInputIterator<LOAD_MODIFIER, ValueT, OffsetT>;
+  using KeysItr   = detail::CacheModifiedInputIterator<LOAD_MODIFIER, bit_ordered_type, OffsetT>;
+  using ValuesItr = detail::CacheModifiedInputIterator<LOAD_MODIFIER, ValueT, OffsetT>;
 
   // Radix ranking type to use
   using BlockRadixRankT = block_radix_rank_t<RANK_ALGORITHM, BLOCK_THREADS, RADIX_BITS, IsDescending, SCAN_ALGORITHM>;

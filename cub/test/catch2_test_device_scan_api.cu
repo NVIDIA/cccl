@@ -23,7 +23,7 @@
 
 CUB_TEST("Device inclusive scan works", "[scan][device]", CUB_SMALL)
 {
-  // example-begin device-inclusive-scan
+  // example-begin device-inclusive-scan-basic
   thrust::device_vector<int> input{0, -1, 2, -3, 4, -5, 6};
   thrust::device_vector<int> out(input.size());
 
@@ -55,7 +55,7 @@ CUB_TEST("Device inclusive scan works", "[scan][device]", CUB_SMALL)
   }
 
   const thrust::host_vector<int> expected{1, 1, 2, 2, 4, 4, 6};
-  // example-end device-inclusive-scan
+  // example-end device-inclusive-scan-basic
   REQUIRE(query_error == cudaSuccess);
   REQUIRE(error == cudaSuccess);
 

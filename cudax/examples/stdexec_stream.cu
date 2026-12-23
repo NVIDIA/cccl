@@ -8,6 +8,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/__exception/cuda_error.h>
+
 #include <cuda/experimental/execution.cuh>
 
 #include <nv/target>

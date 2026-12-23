@@ -27,10 +27,10 @@
 #include <cuda/std/__simd/basic_vec.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/cstdint>
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
 #  include <cuda/__simd/simd_intrinsics_array.h>
 #  include <cuda/std/__simd/specializations/simd_intrinsics_array.h>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
 #include <nv/target>
 
@@ -46,7 +46,7 @@ struct __saturating_add_operation
   _CCCL_STATIC_CALL_OPERATOR(const _Storage& __lhs, const _Storage& __rhs) noexcept
   {
     constexpr auto __size = ::cuda::std::simd::basic_vec<_Tp, _Abi>::size();
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
     _CCCL_IF_NOT_CONSTEVAL_DEFAULT
     {
       if constexpr (sizeof(_Tp) == sizeof(::cuda::std::uint16_t))
@@ -71,7 +71,7 @@ struct __saturating_add_operation
                      }))
       }
     }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 
     _Storage __result{};
     _CCCL_PRAGMA_UNROLL_FULL()

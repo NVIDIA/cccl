@@ -7,7 +7,7 @@ fabric.submit
 
    // fabric.submit; // PTX ISA 93, SM_100
    template <typename = void>
-   __device__ static inline void fabric_submit();
+   __device__ void fabric_submit();
 
 fabric.submit.op_restrict::fetching
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -15,4 +15,4 @@ fabric.submit.op_restrict::fetching
 
    // fabric.submit.op_restrict::fetching; // PTX ISA 93, SM_100
    template <typename = void>
-   __device__ static inline void fabric_submit_op_restrict_fetching();
+   __device__ void fabric_submit_op_restrict_fetching();

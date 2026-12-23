@@ -16,7 +16,6 @@
 #include <cuda/std/type_traits>
 
 #include <cstddef>
-#include <iostream>
 
 #include <unittest/unittest.h>
 

@@ -14,7 +14,7 @@
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -58,7 +58,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -109,7 +109,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -153,7 +153,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -204,7 +204,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -248,7 +248,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -299,7 +299,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -343,7 +343,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -394,7 +394,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -438,7 +438,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -489,7 +489,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -533,7 +533,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -584,7 +584,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -628,7 +628,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -679,7 +679,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -723,7 +723,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_and_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -774,7 +774,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -818,7 +818,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -869,7 +869,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -913,7 +913,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_xor_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -964,7 +964,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1008,7 +1008,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1059,7 +1059,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1103,7 +1103,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_or_op_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1154,7 +1154,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1198,7 +1198,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1249,7 +1249,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1293,7 +1293,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1344,7 +1344,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1388,7 +1388,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1439,7 +1439,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1483,7 +1483,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1534,7 +1534,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1578,7 +1578,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1629,7 +1629,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1673,7 +1673,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1724,7 +1724,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1768,7 +1768,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1819,7 +1819,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1863,7 +1863,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1914,7 +1914,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -1958,7 +1958,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2009,7 +2009,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2053,7 +2053,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2104,7 +2104,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2148,7 +2148,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2199,7 +2199,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2243,7 +2243,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2294,7 +2294,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2338,7 +2338,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2389,7 +2389,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2433,7 +2433,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2484,7 +2484,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2528,7 +2528,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2579,7 +2579,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2623,7 +2623,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2675,7 +2675,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2721,7 +2721,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2774,7 +2774,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2820,7 +2820,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2873,7 +2873,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2919,7 +2919,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -2972,7 +2972,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3018,7 +3018,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3071,7 +3071,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3117,7 +3117,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3170,7 +3170,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3217,7 +3217,7 @@ fabric.try_red.async.multimem.src.mbarrier::complete_tx::16B.mbarrier::report::f
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_min_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3270,7 +3270,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3316,7 +3316,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3369,7 +3369,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3416,7 +3416,7 @@ fabric.try_red.async.multimem.src.mbarrier::complete_tx::16B.mbarrier::report::f
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_max_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3468,7 +3468,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3512,7 +3512,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3563,7 +3563,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3607,7 +3607,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3658,7 +3658,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3702,7 +3702,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3753,7 +3753,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3797,7 +3797,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3849,7 +3849,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3895,7 +3895,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3948,7 +3948,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -3994,7 +3994,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4047,7 +4047,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4093,7 +4093,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4146,7 +4146,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4193,7 +4193,7 @@ fabric.try_red.async.multimem.src.mbarrier::complete_tx::16B.mbarrier::report::f
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4245,7 +4245,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4289,7 +4289,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4340,7 +4340,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4384,7 +4384,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4435,7 +4435,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem_counted(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red(
+__device__ void fabric_try_red(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4479,7 +4479,7 @@ _CCCL_DEVICE_API void fabric_try_red(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_counted(
+__device__ void fabric_try_red_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4530,7 +4530,7 @@ dstDataOff], [srcMem], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem(
+__device__ void fabric_try_red_multimem(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
@@ -4574,7 +4574,7 @@ _CCCL_DEVICE_API void fabric_try_red_multimem(
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_red_multimem_counted(
+__device__ void fabric_try_red_multimem_counted(
   cuda::ptx::op_add_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,

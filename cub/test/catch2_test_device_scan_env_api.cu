@@ -177,7 +177,7 @@ CUB_TEST("cub::DeviceScan::InclusiveSum accepts stream and not_guaranteed determ
 
 CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin exclusive-scan-future-env
+  // example-begin exclusive-scan-future-env-determinism
   auto input  = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto output = thrust::device_vector<int>(7);
 
@@ -194,7 +194,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts environment", 
   }
 
   const thrust::device_vector<int> expected{5, 13, 19, 26, 31, 34, 34};
-  // example-end exclusive-scan-future-env
+  // example-end exclusive-scan-future-env-determinism
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);
@@ -229,7 +229,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts stream environ
 
 CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin inclusive-scan-env
+  // example-begin inclusive-scan-env-basic
   auto op     = cuda::std::plus{};
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
@@ -241,7 +241,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CU
   }
 
   const thrust::device_vector<int> expected{1, 3, 6, 10};
-  // example-end inclusive-scan-env
+  // example-end inclusive-scan-env-basic
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);
@@ -273,7 +273,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts stream environment", "[scan][en
 
 CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin inclusive-scan-init-env
+  // example-begin inclusive-scan-init-env-basic
   auto op     = cuda::std::plus{};
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
@@ -286,7 +286,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]"
   }
 
   const thrust::device_vector<int> expected{11, 13, 16, 20};
-  // example-end inclusive-scan-init-env
+  // example-end inclusive-scan-init-env-basic
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);

@@ -98,7 +98,6 @@ def compiler_options(context: CompileContext, arch: str) -> tuple[bytes, ...]:
         b"--relocatable-device-code=true",
         b"-default-device",
         b"-dlto",
-        b"-DCCCL_DISABLE_BF16_SUPPORT",
         f"--gpu-architecture={arch}".encode("ascii"),
         *(
             os.fsencode(f"--include-path={path}")

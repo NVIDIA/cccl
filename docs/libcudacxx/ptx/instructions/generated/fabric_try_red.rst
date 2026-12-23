@@ -11,7 +11,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -32,7 +32,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -54,7 +54,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -75,7 +75,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -97,7 +97,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -118,7 +118,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -140,7 +140,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -161,7 +161,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -183,7 +183,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -204,7 +204,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -226,7 +226,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -247,7 +247,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -269,7 +269,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -290,7 +290,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -312,7 +312,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -333,7 +333,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_and_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -355,7 +355,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -376,7 +376,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -398,7 +398,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -419,7 +419,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_xor_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -441,7 +441,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -462,7 +462,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -484,7 +484,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -505,7 +505,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_or_op_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -527,7 +527,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -548,7 +548,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -570,7 +570,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -591,7 +591,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -613,7 +613,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -634,7 +634,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -656,7 +656,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -677,7 +677,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -699,7 +699,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -720,7 +720,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -742,7 +742,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -763,7 +763,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -785,7 +785,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -806,7 +806,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -828,7 +828,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -849,7 +849,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -871,7 +871,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -892,7 +892,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -914,7 +914,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -935,7 +935,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -957,7 +957,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -978,7 +978,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1000,7 +1000,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1021,7 +1021,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1043,7 +1043,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1064,7 +1064,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1086,7 +1086,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1107,7 +1107,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1129,7 +1129,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1150,7 +1150,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1172,7 +1172,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1193,7 +1193,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1215,7 +1215,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1236,7 +1236,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1258,7 +1258,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1279,7 +1279,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1301,7 +1301,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1322,7 +1322,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1344,7 +1344,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1365,7 +1365,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1387,7 +1387,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1408,7 +1408,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1430,7 +1430,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1451,7 +1451,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_min_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1473,7 +1473,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1494,7 +1494,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1516,7 +1516,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1537,7 +1537,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_max_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1559,7 +1559,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1580,7 +1580,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1602,7 +1602,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1623,7 +1623,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1645,7 +1645,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1666,7 +1666,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1688,7 +1688,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1709,7 +1709,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1731,7 +1731,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1752,7 +1752,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1774,7 +1774,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1795,7 +1795,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1817,7 +1817,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1838,7 +1838,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1860,7 +1860,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1881,7 +1881,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1903,7 +1903,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1924,7 +1924,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1946,7 +1946,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1967,7 +1967,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -1989,7 +1989,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red(
+   __device__ void fabric_try_red(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -2010,7 +2010,7 @@ fabric.try_red.async.shared::cta.mbarrier::complete_tx::16B.mbarrier::report::fa
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_counted(
+   __device__ void fabric_try_red_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -2032,7 +2032,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem(
+   __device__ void fabric_try_red_multimem(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,
@@ -2053,7 +2053,7 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
    // .sem       = { .relaxed }
    // .scope     = { .sys }
    template <typename = void>
-   __device__ static inline void fabric_try_red_multimem_counted(
+   __device__ void fabric_try_red_multimem_counted(
      cuda::ptx::op_add_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::sem_relaxed_t,

@@ -170,8 +170,7 @@ struct DevicePartition
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_partition.cuh>
+  //!    #include <cub/device/device_partition.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input, flags, and output
@@ -439,8 +438,7 @@ struct DevicePartition
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_partition.cuh>
+  //!    #include <cub/device/device_partition.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan
@@ -745,8 +743,7 @@ struct DevicePartition
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_partition.cuh>
+  //!    #include <cub/device/device_partition.cuh>
   //!
   //!    // Functor type for selecting values less than some criteria
   //!    struct LessThan

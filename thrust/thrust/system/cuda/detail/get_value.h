@@ -22,6 +22,8 @@
 #  include <thrust/system/cuda/detail/cross_system.h>
 #  include <thrust/system/cuda/detail/execution_policy.h>
 
+#  include <cuda/std/__memory/addressof.h>
+
 #  include <nv/target>
 
 THRUST_NAMESPACE_BEGIN
@@ -43,7 +45,7 @@ _CCCL_HOST_DEVICE_API thrust::detail::it_value_t<Pointer> get_value(execution_po
       thrust::detail::it_value_t<Pointer> result;
       host_system_tag host_tag;
       cross_system<host_system_tag, DerivedPolicy> systems(host_tag, exec);
-      assign_value(systems, &result, ptr);
+      assign_value(systems, ::cuda::std::addressof(result), ptr);
       return result;
     }
   };

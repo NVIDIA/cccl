@@ -105,7 +105,7 @@ def reduce_batched(
         can skip the call. The block's size must be a multiple of 32.
     value : ThreadData, CuTe register tensor or TensorSSA
         A payload of ``B`` items, one for each batch. A register tensor or
-        ``TensorSSA`` is read as a payload. An item has one of the ten
+        ``TensorSSA`` is read as a payload. An item has one of the twelve
         element types listed under :ref:`ThreadData <coop-thread-data>`.
     binary_op : str or function, optional
         The operator, sum by default. A Python value: a name or a function

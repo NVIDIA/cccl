@@ -164,7 +164,13 @@ int main(int, char**)
   // then inside a kernel. Only the host run can launch kernels and allocate device memory,
   // so NV_IS_HOST selects the driver of the test, not the code under test -- the atomics
   // themselves run on the GPU.
-  NV_IF_TARGET(NV_IS_HOST, (run_atomicity(); run_accuracy();))
+  //
+  // The device buffers come from the default device memory pool, which requires stream-ordered
+  // memory pools. Those are not supported on all devices, so the test is skipped without them.
+  NV_IF_TARGET(NV_IS_HOST, (if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0})) {
+                 run_atomicity();
+                 run_accuracy();
+               }))
 #endif // _CCCL_CUDA_COMPILATION()
   return 0;
 }

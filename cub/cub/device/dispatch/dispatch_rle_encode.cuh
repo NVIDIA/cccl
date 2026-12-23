@@ -358,10 +358,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
     {
       return error;
     }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
@@ -387,10 +383,6 @@ CUB_RUNTIME_FUNCTION cudaError_t invoke_lookahead(
                   key_ring_stages,
                   pos_ring_stages,
                   keys_staged)))
-    {
-      return error;
-    }
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }

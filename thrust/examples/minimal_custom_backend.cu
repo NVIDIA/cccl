@@ -1,7 +1,6 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
 #include <thrust/for_each.h>
-#include <thrust/functional.h>
 #include <thrust/transform.h>
 
 #include <cuda/std/functional>

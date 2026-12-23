@@ -11,7 +11,7 @@
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

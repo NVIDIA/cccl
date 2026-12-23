@@ -16,8 +16,34 @@
 #include <cuda/std/complex>
 #include <cuda/std/type_traits>
 
+#include "test_macros.h"
+
+struct Empty
+{};
+
+TEST_FUNC constexpr bool test_references()
+{
+  int x = 1;
+  int y = 2;
+  cuda::std::tuple<int&, Empty, int&&> t(x, Empty{}, cuda::std::move(y));
+  const auto& ct = t;
+
+  assert(&cuda::std::get<Empty>(t) == &cuda::std::get<1>(ct));
+  assert(&cuda::std::get<int&&>(ct) == &y);
+  int& first = cuda::std::get<int&>(cuda::std::move(ct));
+  int&& last = cuda::std::get<int&&>(cuda::std::move(t));
+  x          = 3;
+  last       = first;
+  first      = 4;
+  assert(x == 4 && y == 3);
+  return true;
+}
+
 int main(int, char**)
 {
+  static_assert(test_references());
+  test_references();
+
 #ifdef _LIBCUDACXX_HAS_STRING
   using cf = cuda::std::complex<float>;
   {
@@ -54,7 +80,7 @@ int main(int, char**)
   {
     using upint = cuda::std::unique_ptr<int>;
     cuda::std::tuple<upint> t(upint(new int(4)));
-    upint p = cuda::std::get<upint>(cuda::std::move(t)); // get rvalue
+    const upint p = cuda::std::get<upint>(cuda::std::move(t)); // get rvalue
     assert(*p == 4);
     assert(cuda::std::get<upint>(t) == nullptr); // has been moved from
   }
@@ -69,12 +95,14 @@ int main(int, char**)
 #endif // !_CCCL_TILE_COMPILATION()
 
   {
-    int x = 42;
-    int y = 43;
+    int x       = 42;
+    const int y = 43;
     cuda::std::tuple<int&, int const&> const t(x, y);
-    static_assert(cuda::std::is_same<int&, decltype(cuda::std::get<int&>(cuda::std::move(t)))>::value);
+    cuda::std::get<int&>(t) = 44;
+    assert(x == 44);
+    static_assert(cuda::std::is_same_v<int&, decltype(cuda::std::get<int&>(cuda::std::move(t)))>);
     static_assert(noexcept(cuda::std::get<int&>(cuda::std::move(t))));
-    static_assert(cuda::std::is_same<int const&, decltype(cuda::std::get<int const&>(cuda::std::move(t)))>::value);
+    static_assert(cuda::std::is_same_v<int const&, decltype(cuda::std::get<int const&>(cuda::std::move(t)))>);
     static_assert(noexcept(cuda::std::get<int const&>(cuda::std::move(t))));
   }
 
@@ -82,9 +110,9 @@ int main(int, char**)
     int x = 42;
     int y = 43;
     cuda::std::tuple<int&&, int const&&> const t(cuda::std::move(x), cuda::std::move(y));
-    static_assert(cuda::std::is_same<int&&, decltype(cuda::std::get<int&&>(cuda::std::move(t)))>::value);
+    static_assert(cuda::std::is_same_v<int&&, decltype(cuda::std::get<int&&>(cuda::std::move(t)))>);
     static_assert(noexcept(cuda::std::get<int&&>(cuda::std::move(t))));
-    static_assert(cuda::std::is_same<int const&&, decltype(cuda::std::get<int const&&>(cuda::std::move(t)))>::value);
+    static_assert(cuda::std::is_same_v<int const&&, decltype(cuda::std::get<int const&&>(cuda::std::move(t)))>);
     static_assert(noexcept(cuda::std::get<int const&&>(cuda::std::move(t))));
   }
   {

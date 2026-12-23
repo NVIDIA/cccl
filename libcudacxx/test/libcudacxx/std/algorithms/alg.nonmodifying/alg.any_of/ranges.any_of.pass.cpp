@@ -129,7 +129,7 @@ TEST_HOST_DEVICE_FUNC constexpr void test_iterators()
   test_one<It, Sent>(cuda::std::array{1, 3, 5}, false); // no element matches
 }
 
-// GCC 7 rejects reading an element through a pointer-to-member projection in a constant expression, so these
+// GCC 7 to 9 reject reading an element through a pointer-to-member projection in a constant expression, so these
 // cases stay out of test() to keep the rest evaluated at compile time on every compiler.
 TEST_HOST_DEVICE_FUNC constexpr bool test_projection()
 {
@@ -223,9 +223,9 @@ int main(int, char**)
   test();
   static_assert(test());
   test_projection();
-#if !TEST_COMPILER(GCC, <, 8)
+#if !TEST_COMPILER(GCC, <, 10)
   static_assert(test_projection());
-#endif // !TEST_COMPILER(GCC, <, 8)
+#endif // !TEST_COMPILER(GCC, <, 10)
 
   return 0;
 }

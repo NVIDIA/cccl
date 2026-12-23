@@ -8,7 +8,7 @@
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/thread/thread_load.cuh>
 
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
@@ -245,7 +245,7 @@ CUB_TEST("Deterministic Device reduce works with float and double on gpu with di
 
   SECTION("constant iterator")
   {
-    const cuda::constant_iterator<type> input(1.0f);
+    const cuda::constant_iterator<type> input(type{1});
     c2h::device_vector<type> d_output(1);
 
     auto error = cub::DeviceReduce::Reduce(input, d_output.begin(), num_items, cuda::std::plus<type>{}, type{}, env);
