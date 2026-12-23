@@ -10,15 +10,19 @@
 
 #include <cub/block/block_merge_sort.cuh>
 
-#include <thrust/sort.h>
+#include <thrust/memory.h>
 
 #include <cuda/std/limits>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <utility>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 struct CustomLess
 {

@@ -23,8 +23,10 @@
 //   - direct-non-list-initializes map_ with ext, and
 //   - value-initializes acc_.
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

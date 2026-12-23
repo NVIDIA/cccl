@@ -28,7 +28,7 @@
 
 #include <nvrtc.h>
 
-#include <c2h/catch2_test_helper.h>
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 #include <cccl/c/types.h>
 
 inline std::string inspect_sass(const void* cubin, size_t cubin_size)
@@ -805,7 +805,7 @@ struct operation_t
       , code_type(op_code_type)
   {}
 
-  operator cccl_op_t()
+  operator cccl_op_t() const
   {
     cccl_op_t op;
     op.type              = cccl_op_kind_t::CCCL_STATELESS;

@@ -11,6 +11,7 @@
 #define _CONSTEXPR_CHAR_TRAITS
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include <string>
 

@@ -16,8 +16,12 @@
 
 #include <cuda/latch>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 #include "helpers.h"
+#include "test_macros.h"
 
 template <int N>
 struct count_down

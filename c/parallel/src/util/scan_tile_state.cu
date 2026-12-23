@@ -55,6 +55,8 @@ std::pair<size_t, size_t> get_tile_state_bytes_per_tile(
 
   constexpr std::string_view ptx_src_template = R"XXX(
         #include <cub/agent/single_pass_scan_operators.cuh>
+        #include <cuda_bf16.h>
+        #include <cuda_fp16.h>
         struct __align__({1}) storage_t {{
            char data[{0}];
         }};

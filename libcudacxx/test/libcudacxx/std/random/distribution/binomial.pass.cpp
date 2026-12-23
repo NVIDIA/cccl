@@ -17,7 +17,9 @@
 
 // class binomial_distribution
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/random>
 
 #include "random_utilities/test_distribution.h"

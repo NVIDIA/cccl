@@ -21,12 +21,15 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+#include <cuda/std/utility>
 
 #include "../types.h"
 #include "test_macros.h"
+#include "test_range.h"
 
 template <class Base = int*>
 struct convertible_forward_sized_iterator
@@ -155,7 +158,7 @@ static_assert(cuda::std::sized_sentinel_for<convertible_sized_sentinel<convertib
 
 struct ConstCompatibleForwardSized : IntBufferView
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   template <cuda::std::size_t N>
   TEST_FUNC constexpr ConstCompatibleForwardSized(int (&b)[N])
       : IntBufferView(b)

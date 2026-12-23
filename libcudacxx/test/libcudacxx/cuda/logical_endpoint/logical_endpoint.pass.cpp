@@ -24,7 +24,7 @@
 
 #include "test_macros.h"
 
-#if _CCCL_CTK_AT_LEAST(13, 3) && !TEST_COMPILER(NVRTC)
+#if _CCCL_CTK_AT_LEAST(13, 3) && !TEST_CUDA_COMPILER(NVRTC)
 
 template <class _Tp, class = void>
 struct has_add_device : cuda::std::false_type
@@ -284,16 +284,16 @@ bool test_empty_id_ranges()
 static_assert(test_endpoint_ids());
 static_assert(test_endpoint_flags());
 
-#endif // _CCCL_CTK_AT_LEAST(13, 3) && !TEST_COMPILER(NVRTC)
+#endif // _CCCL_CTK_AT_LEAST(13, 3) && !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
-#if _CCCL_CTK_AT_LEAST(13, 3) && !TEST_COMPILER(NVRTC)
+#if _CCCL_CTK_AT_LEAST(13, 3) && !TEST_CUDA_COMPILER(NVRTC)
   assert(test_endpoint_ids());
   assert(test_endpoint_flags());
   assert(test_empty_owning_endpoints());
   assert(test_empty_id_ranges());
-#endif // _CCCL_CTK_AT_LEAST(13, 3) && !TEST_COMPILER(NVRTC)
+#endif // _CCCL_CTK_AT_LEAST(13, 3) && !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

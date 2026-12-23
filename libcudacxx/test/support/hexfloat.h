@@ -14,6 +14,8 @@
 #ifndef HEXFLOAT_H
 #define HEXFLOAT_H
 
+#include <cuda/std/cstddef>
+
 #include <climits>
 #include <cmath>
 

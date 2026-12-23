@@ -10,7 +10,10 @@
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/numeric>
+#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include <ostream>
 
@@ -99,12 +102,13 @@ struct dist_interval<
   // UB.
   static constexpr T min()
   {
-    const double log2_abs_min = cuda::std::log2(cuda::std::fabs(cuda::std::numeric_limits<T>::lowest()));
+    const double log2_abs_min =
+      static_cast<double>(cuda::std::log2(cuda::std::fabs(cuda::std::numeric_limits<T>::lowest())));
     return clamp_to<T>(-cuda::std::exp2(log2_abs_min / MaxReductionLength));
   }
   static constexpr T max()
   {
-    const double log2_max = cuda::std::log2(cuda::std::numeric_limits<T>::max());
+    const double log2_max = static_cast<double>(cuda::std::log2(cuda::std::numeric_limits<T>::max()));
     return clamp_to<T>(cuda::std::exp2(log2_max / MaxReductionLength));
   }
 };
@@ -209,7 +213,7 @@ struct merge_segments_op
 {
   bool* error_flag_ptr;
 
-  __device__ void check_inputs(segment left, segment right)
+  __device__ void check_inputs(segment left, segment right) const
   {
     if (left.end != right.begin || left == right)
     {
@@ -217,7 +221,7 @@ struct merge_segments_op
     }
   }
 
-  __host__ __device__ segment operator()(segment left, segment right)
+  __host__ __device__ segment operator()(segment left, segment right) const
   {
     NV_IF_TARGET(NV_IS_DEVICE, check_inputs(left, right););
     return {left.begin, right.end};

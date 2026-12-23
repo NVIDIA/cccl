@@ -42,6 +42,14 @@
 #include <cuda/experimental/__stf/internal/scalar_interface.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include <cooperative_groups.h>
+
 #define N_ROWS 512
 
 namespace cg = cooperative_groups;

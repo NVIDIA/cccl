@@ -17,8 +17,11 @@
 // constexpr auto begin() const
 //   requires random_access_range<const V> && sized_range<const V>;
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #include "test_iterators.h"
 #include "test_macros.h"

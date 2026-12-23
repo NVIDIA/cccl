@@ -3,15 +3,18 @@
 
 #include <cub/warp/warp_reduce_batched.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__functional/maximum.h>
+#include <cuda/cmath>
+#include <cuda/functional>
 #include <cuda/std/array>
+#include <cuda/std/iterator>
 #include <cuda/std/span>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 __global__ __launch_bounds__(64) void WarpReduceBatchedOverviewKernel(int* out)
 {
@@ -21,7 +24,7 @@ __global__ __launch_bounds__(64) void WarpReduceBatchedOverviewKernel(int* out)
 
   // Assume 64 threads per block, so 64 / 32 = 2 logical warps
   // Each logical warp has its own TempStorage
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[2];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[2];
 
   const int warp_id = static_cast<int>(threadIdx.x) / 32;
 
@@ -38,7 +41,7 @@ __global__ __launch_bounds__(64) void WarpReduceBatchedOverviewKernel(int* out)
   const int lane_id = static_cast<int>(threadIdx.x) % 32;
   if (lane_id < num_batches)
   {
-    out[warp_id * num_batches + lane_id] = result;
+    out[(warp_id * num_batches) + lane_id] = result;
   }
 }
 
@@ -56,7 +59,7 @@ CUB_TEST("WarpReduceBatched overview documentation kernel", "[warp][reduce][batc
 
 __global__ void WarpReduceBatchedReduceApiKernel(int* out)
 {
-  // example-begin warp-reduce-batched-reduce
+  // example-begin warp-reduce-batched-reduce-basic
   // Can't allow for physical warp synchronization since only the first logical warp participates due to the
   // conditional. The other threads (assuming there are more than 16 threads per block) can't exit early due to the
   // barrier.
@@ -65,7 +68,7 @@ __global__ void WarpReduceBatchedReduceApiKernel(int* out)
   using WarpReduceBatched            = cub::WarpReduceBatched<int, num_batches, logical_warp_threads>;
 
   // Only the first logical warp participates, so only a single TempStorage is needed
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage;
+  __shared__ WarpReduceBatched::TempStorage temp_storage;
 
   const int tid = static_cast<int>(threadIdx.x);
   int result{};
@@ -77,7 +80,7 @@ __global__ void WarpReduceBatchedReduceApiKernel(int* out)
   // results across threads: [14, 15, 16, ?, ?, ..., ?, 0, 0, ..., 0]
   __syncthreads();
   // Can reuse TempStorage after the barrier.
-  // example-end warp-reduce-batched-reduce
+  // example-end warp-reduce-batched-reduce-basic
   _CCCL_ASSERT(tid < logical_warp_threads || result == 0, "");
   if (threadIdx.x < num_batches)
   {
@@ -109,7 +112,7 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedReduceToStripedApiKernel(i
 
   // Assume 8 threads per block, so 8 / 2 = 4 logical warps
   // Only every other logical warp participates, so only 2 TempStorage are needed
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[2];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[2];
 
   const int tid               = static_cast<int>(threadIdx.x);
   const int logical_warp_id   = tid / logical_warp_threads;
@@ -136,10 +139,10 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedReduceToStripedApiKernel(i
     for (int i = 0; i < max_out_per_thread; ++i)
     {
       // Striped
-      const int batch_idx = i * logical_warp_threads + logical_lane_id;
+      const int batch_idx = (i * logical_warp_threads) + logical_lane_id;
       if (batch_idx < num_batches)
       {
-        out[participant_idx * num_batches + batch_idx] = results[i];
+        out[(participant_idx * num_batches) + batch_idx] = results[i];
       }
     }
   }
@@ -169,7 +172,7 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedReduceToBlockedApiKernel(i
 
   // Assume 8 threads per block, so 8 / 2 = 4 logical warps
   // Only every other logical warp participates, so only 2 TempStorage are needed
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[2];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[2];
 
   const int tid               = static_cast<int>(threadIdx.x);
   const int logical_warp_id   = tid / logical_warp_threads;
@@ -197,10 +200,10 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedReduceToBlockedApiKernel(i
     for (int i = 0; i < max_out_per_thread; ++i)
     {
       // Blocked
-      const int batch_idx = logical_lane_id * max_out_per_thread + i;
+      const int batch_idx = (logical_lane_id * max_out_per_thread) + i;
       if (batch_idx < num_batches)
       {
-        out[participant_idx * num_batches + batch_idx] = results[i];
+        out[(participant_idx * num_batches) + batch_idx] = results[i];
       }
     }
   }
@@ -220,7 +223,7 @@ CUB_TEST("WarpReduceBatched::ReduceToBlocked documentation kernel", "[warp][redu
 
 __global__ __launch_bounds__(8) void WarpReduceBatchedSumApiKernel(int* out)
 {
-  // example-begin warp-reduce-batched-sum
+  // example-begin warp-reduce-batched-sum-basic
   constexpr int num_batches          = 3;
   constexpr int logical_warp_threads = 4;
   // We can enable physical warp synchronization since all non-exited lanes do participate in the primitive.
@@ -228,7 +231,7 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumApiKernel(int* out)
   using WarpReduceBatched = cub::WarpReduceBatched<int, num_batches, logical_warp_threads, sync_physical_warp>;
 
   // Assume 8 threads per block, so 8 / 4 = 2 logical warps
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[2];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[2];
 
   const int tid             = static_cast<int>(threadIdx.x);
   const int logical_warp_id = tid / logical_warp_threads;
@@ -237,11 +240,11 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumApiKernel(int* out)
   const int result = WarpReduceBatched{temp_storage[logical_warp_id]}.Sum(inputs);
   // results across threads:
   // [2, 6, 10, ?, 18, 22, 26, ?]
-  // example-end warp-reduce-batched-sum
+  // example-end warp-reduce-batched-sum-basic
   const int logical_lane_id = tid % logical_warp_threads;
   if (logical_lane_id < num_batches)
   {
-    out[logical_warp_id * num_batches + logical_lane_id] = result;
+    out[(logical_warp_id * num_batches) + logical_lane_id] = result;
   }
 }
 
@@ -267,7 +270,7 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumToStripedApiKernel(int*
   using WarpReduceBatched = cub::WarpReduceBatched<int, num_batches, logical_warp_threads, sync_physical_warp>;
 
   // Assume 8 threads per block, so 8 / 2 = 4 logical warps
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[4];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[4];
 
   const int tid             = static_cast<int>(threadIdx.x);
   const int logical_warp_id = tid / logical_warp_threads;
@@ -285,10 +288,10 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumToStripedApiKernel(int*
   for (int i = 0; i < max_out_per_thread; ++i)
   {
     // Striped
-    const int batch_idx = i * logical_warp_threads + logical_lane_id;
+    const int batch_idx = (i * logical_warp_threads) + logical_lane_id;
     if (batch_idx < num_batches)
     {
-      out[logical_warp_id * num_batches + batch_idx] = results[i];
+      out[(logical_warp_id * num_batches) + batch_idx] = results[i];
     }
   }
 }
@@ -315,7 +318,7 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumToBlockedApiKernel(int*
   using WarpReduceBatched = cub::WarpReduceBatched<int, num_batches, logical_warp_threads, sync_physical_warp>;
 
   // Assume 8 threads per block, so 8 / 2 = 4 logical warps
-  __shared__ typename WarpReduceBatched::TempStorage temp_storage[4];
+  __shared__ WarpReduceBatched::TempStorage temp_storage[4];
 
   const int tid             = static_cast<int>(threadIdx.x);
   const int logical_warp_id = tid / logical_warp_threads;
@@ -333,10 +336,10 @@ __global__ __launch_bounds__(8) void WarpReduceBatchedSumToBlockedApiKernel(int*
   for (int i = 0; i < max_out_per_thread; ++i)
   {
     // Blocked
-    const int batch_idx = logical_lane_id * max_out_per_thread + i;
+    const int batch_idx = (logical_lane_id * max_out_per_thread) + i;
     if (batch_idx < num_batches)
     {
-      out[logical_warp_id * num_batches + batch_idx] = results[i];
+      out[(logical_warp_id * num_batches) + batch_idx] = results[i];
     }
   }
 }

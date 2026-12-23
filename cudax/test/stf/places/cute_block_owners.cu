@@ -15,10 +15,24 @@
  * exercised end-to-end through a localized_array allocation.
  */
 
-#include <cuda/experimental/__stf/localization/composite_slice.cuh>
+#include <cuda/experimental/__places/cute_partition.cuh>
+#include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdio>
 #include <map>
+#include <stdexcept>
+#include <vector>
+
+#include <sys/types.h>
 
 using namespace cuda::experimental::stf;
 using namespace cuda::experimental::places;
@@ -111,9 +125,10 @@ void check_case(dim4 data_dims, const ::std::vector<dim_spec>& spec, dim4 grid_d
     if (!((*plan)[b] == brute[b]))
     {
       // re-census this block for the analytic owner's count
-      size_t analytic_bytes = 0, brute_bytes = 0;
-      const size_t lo = b * block;
-      const size_t hi = ::std::min((b + 1) * block, total_elems * elemsize);
+      size_t analytic_bytes = 0;
+      size_t brute_bytes    = 0;
+      const size_t lo       = b * block;
+      const size_t hi       = ::std::min((b + 1) * block, total_elems * elemsize);
       for (size_t byte = lo; byte < hi; byte++)
       {
         const pos4 o = part.owner(data_dims.index_to_pos(byte / elemsize));
@@ -182,7 +197,7 @@ void end_to_end_allocation()
   const auto owners = part.try_block_owners(st.block_size, sizeof(int), &mis);
   EXPECT(owners.has_value() == true);
   EXPECT(mis > 0);
-  EXPECT(st.accuracy == 1.0 - static_cast<double>(mis) / static_cast<double>(n * sizeof(int)));
+  EXPECT(st.accuracy == 1.0 - (static_cast<double>(mis) / static_cast<double>(n * sizeof(int))));
   EXPECT(st.nallocs <= 3); // two shards + at most one straddle merge break
 }
 void malformed_providers_throw()

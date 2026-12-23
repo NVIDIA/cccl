@@ -20,10 +20,11 @@
 
 #include <exception> // IWYU pragma: keep
 #include <sstream>
+#include <string>
 
 #include "test_macros.h"
 #include "utility.cuh"
-#include <c2h/catch2_test_helper.h>
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 
 TEST_FUNC constexpr bool operator==(const dim3& lhs, const dim3& rhs) noexcept
 {
@@ -66,10 +67,7 @@ inline int count_driver_stack()
     ::cuda::__driver::__ctxPush(ctx);
     return result;
   }
-  else
-  {
-    return 0;
-  }
+  return 0;
 }
 
 inline void empty_driver_stack()

@@ -17,7 +17,6 @@
 #include <cuda/std/type_traits>
 
 #include "../../euclidian.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {

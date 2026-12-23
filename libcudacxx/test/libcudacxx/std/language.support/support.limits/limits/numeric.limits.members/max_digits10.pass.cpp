@@ -13,7 +13,6 @@
 
 // max_digits10
 
-#include <cuda/std/cfloat>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
@@ -79,6 +78,9 @@ int main(int, char**)
 #if _CCCL_HAS_NVFP8_E4M3()
   test<__nv_fp8_e4m3>();
 #endif // _CCCL_HAS_NVFP8_E4M3()
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP8_E5M2()
   test<__nv_fp8_e5m2>();
 #endif // _CCCL_HAS_NVFP8_E5M2()

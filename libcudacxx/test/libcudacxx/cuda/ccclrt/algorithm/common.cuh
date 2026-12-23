@@ -15,11 +15,16 @@
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <cstring>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr uint8_t fill_byte    = 1;
 inline constexpr uint32_t buffer_size = 42;

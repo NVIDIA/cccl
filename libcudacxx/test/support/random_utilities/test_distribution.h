@@ -19,6 +19,10 @@
 #  include <sstream>
 #endif // _CCCL_HOSTED()
 
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
 #include "test_macros.h"
 
 namespace detail

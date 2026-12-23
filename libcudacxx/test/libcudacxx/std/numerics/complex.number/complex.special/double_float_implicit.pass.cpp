@@ -18,8 +18,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   {

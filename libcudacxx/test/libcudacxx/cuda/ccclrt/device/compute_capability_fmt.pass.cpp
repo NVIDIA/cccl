@@ -14,6 +14,10 @@
 #  include <format>
 #endif // __cpp_lib_format >= 201907L
 
+#include <cuda/std/cassert>
+
+#include <nv/target>
+
 #include "literal.h"
 
 #if __cpp_lib_format >= 201907L

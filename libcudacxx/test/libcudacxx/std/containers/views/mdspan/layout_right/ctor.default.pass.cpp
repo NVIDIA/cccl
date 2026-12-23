@@ -14,6 +14,7 @@
 // constexpr mapping() noexcept = default;
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 

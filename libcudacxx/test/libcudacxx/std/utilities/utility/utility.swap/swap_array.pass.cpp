@@ -22,9 +22,11 @@
 
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <utility>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
+#include <nv/target>
 
 struct CopyOnly
 {
@@ -80,7 +82,7 @@ TEST_FUNC constexpr bool test_swap_constexpr()
 
 TEST_FUNC void test_ambiguous_std()
 {
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   // clang-format off
   NV_IF_TARGET(NV_IS_HOST, (
     cuda::std::pair<::std::pair<int, int>, int> i[3] = {};
@@ -88,7 +90,7 @@ TEST_FUNC void test_ambiguous_std()
     swap(i,j);
   ))
   // clang-format on
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)

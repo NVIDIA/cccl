@@ -26,6 +26,9 @@
 
 #include <cuda/experimental/coop/group>
 
+#include <cstdio>
+#include <exception>
+
 namespace cudax = cuda::experimental;
 
 // CUDA device function
@@ -47,7 +50,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
     scratch[rank] = val;
 
     // Synchronize all threads in group.
-    g.sync_aligned();
+    g.sync(cudax::coop::aligned);
 
     if (rank < i)
     {
@@ -56,7 +59,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
     }
 
     // Synchronize all threads in group.
-    g.sync_aligned();
+    g.sync(cudax::coop::aligned);
   }
 
   // Root thread in group returns result, and others return T(-1).
@@ -76,7 +79,9 @@ struct GroupsKernel
     // Get the scratch in shared memory required for reduction.
     const auto scratch = cuda::dynamic_shared_memory(config);
 
-    cuda::std::uint32_t input, output, expected_output;
+    cuda::std::uint32_t input;
+    cuda::std::uint32_t output;
+    cuda::std::uint32_t expected_output;
 
     // Input to the reduction, for each thread, is its rank in the group.
     input = cuda::gpu_thread.rank(block_group);
@@ -99,7 +104,7 @@ struct GroupsKernel
     }
 
     // Wait for the root thread.
-    block_group.sync_aligned();
+    block_group.sync(cudax::coop::aligned);
 
     // Create a half_warp group that splits every warp into 2 groups.
     const cudax::coop::generic_group half_warp{

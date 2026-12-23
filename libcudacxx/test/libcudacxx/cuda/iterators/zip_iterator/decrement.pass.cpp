@@ -16,7 +16,6 @@
 
 #include "test_iterators.h"
 #include "test_macros.h"
-#include "types.h"
 
 template <class Iter>
 _CCCL_CONCEPT canDecrement = _CCCL_REQUIRES_EXPR((Iter), Iter iter)((--iter), (iter--));

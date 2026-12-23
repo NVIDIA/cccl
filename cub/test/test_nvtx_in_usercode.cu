@@ -1,8 +1,6 @@
 #include <cub/device/device_for.cuh> // internal include of NVTX
 #include <cub/util_debug.cuh>
 
-#include <thrust/iterator/counting_iterator.h>
-
 #include <cuda/iterator>
 #include <cuda/std/functional>
 

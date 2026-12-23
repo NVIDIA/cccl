@@ -17,7 +17,6 @@
 
 #include "test_iterators.h"
 #include "test_macros.h"
-#include "types.h"
 
 TEST_FUNC constexpr bool test()
 {

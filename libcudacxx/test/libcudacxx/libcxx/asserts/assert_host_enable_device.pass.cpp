@@ -16,7 +16,7 @@
 
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
+#include <nv/target>
 
 int main(int, char**)
 {

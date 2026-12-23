@@ -10,7 +10,6 @@
 // template<class F, class I1, class I2>
 // concept __indirectly_regular_binary_invocable;
 
-#include <cuda/std/concepts>
 #include <cuda/std/iterator>
 
 #include "indirectly_readable.h"

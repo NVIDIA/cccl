@@ -18,6 +18,7 @@
 // variant(in_place_index_t<I>, initializer_list<Up>, Args&&...);
 
 #include <cuda/std/cassert>
+#include <cuda/std/initializer_list>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 

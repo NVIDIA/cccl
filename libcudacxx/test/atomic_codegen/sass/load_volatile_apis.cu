@@ -15,6 +15,8 @@
 // %FILECHECK% PREFIX_COMBINE non_block,acquire
 // clang-format on
 
+#include <cstdint>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ auto atomic_codegen_test(TEMPLATE<int32_t, SCOPE>& atom)

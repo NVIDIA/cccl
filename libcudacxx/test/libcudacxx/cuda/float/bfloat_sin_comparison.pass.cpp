@@ -13,6 +13,8 @@
 
 #include <cuda/std/cmath>
 
+#include <nv/target>
+
 #include "host_device_comparison.h"
 #include "test_macros.h"
 

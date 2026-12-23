@@ -40,6 +40,8 @@
 #include <cuda/std/utility>
 #include <cuda/std/variant>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 #if TEST_HAS_EXCEPTIONS()

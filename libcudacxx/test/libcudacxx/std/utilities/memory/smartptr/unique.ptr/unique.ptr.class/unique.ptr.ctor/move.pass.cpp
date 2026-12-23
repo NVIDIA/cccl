@@ -24,6 +24,9 @@
 #include <cuda/std/cassert>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
+#include "deleter_types.h"
 #include "test_macros.h"
 #include "unique_ptr_test_helper.h"
 

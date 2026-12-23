@@ -20,7 +20,14 @@ from .._serialization import (
     Serializable,
 )
 from .._utils import protocols
-from ..op import OpAdapter, OpKind, make_op_adapter
+from ..op import (
+    UNCHANGED,
+    OpAdapter,
+    OpKind,
+    _Unchanged,
+    make_op_adapter,
+    rebind_op_state,
+)
 from ..typing import DeviceArrayLike, IteratorT, Operator
 
 
@@ -40,13 +47,11 @@ class _BinarySearch:
     __slots__ = [
         "_bound_build_result",
         "build_results",
-        "loaded_build_result",
         "d_data_cccl",
         "d_values_cccl",
         "d_out_cccl",
         "op_cccl",
-        "data_ptr",
-        "out_ptr",
+        "_args_with_unset_state",
     ]
 
     __serialization_schema__ = (
@@ -78,15 +83,13 @@ class _BinarySearch:
                 "d_out must use a pointer-sized unsigned integer dtype (np.uintp)."
             )
 
-        self.data_ptr = _data_pointer_or_none(d_data)
-        self.out_ptr = _data_pointer_or_none(d_out)
-
         self.d_data_cccl = cccl.to_cccl_input_iter(d_data)
         self.d_values_cccl = cccl.to_cccl_input_iter(d_values)
         data_value_type = cccl.get_value_type(d_data)
         self.d_out_cccl = cccl.to_cccl_output_iter(d_out)
 
         self.op_cccl = comp.compile((data_value_type, data_value_type), types.uint8)
+        self._args_with_unset_state: tuple[str, ...] = ()
 
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceBinarySearchBuildResult,
@@ -107,6 +110,9 @@ class _BinarySearch:
             ),
         )
 
+    def _after_deserialize(self) -> None:
+        self._args_with_unset_state = ("comp",) if self.op_cccl.state else ()
+
     def __call__(
         self,
         *,
@@ -115,24 +121,36 @@ class _BinarySearch:
         d_values,
         num_values: int,
         d_out,
-        comp: Operator | None,
+        comp: Operator | None | _Unchanged = UNCHANGED,
         stream=None,
     ):
+        """Omit ``comp`` to reuse the comparator passed at construction or the last
+        comparator supplied in a call. For a search built with ``OpKind.LESS``,
+        passing ``None`` selects that comparator.
+
+        A stateful comparator must be supplied explicitly after cloning or
+        deserializing before later calls can omit it.
+        """
+        if self._args_with_unset_state and (comp is UNCHANGED or comp is None):
+            raise ValueError(
+                "Pass comp explicitly with the stateful binary search comparator"
+            )
+
         # Select (and lazily load) the build result for the current device.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
+
+        stream_handle = protocols.validate_and_get_stream(stream)
 
         set_cccl_iterator_state(self.d_data_cccl, d_data)
         set_cccl_iterator_state(self.d_values_cccl, d_values)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
-        # Update op state for stateful ops
-        comp_adapter = make_op_adapter(OpKind.LESS if comp is None else comp)
-        self.op_cccl.state = comp_adapter.get_state()
-
-        stream_handle = protocols.validate_and_get_stream(stream)
-        self.loaded_build_result.compute(
+        if comp is not UNCHANGED:
+            rebind_op_state(self.op_cccl, OpKind.LESS if comp is None else comp)
+            self._args_with_unset_state = ()
+        loaded_build_result.compute(
             self.d_data_cccl,
             num_items,
             self.d_values_cccl,
@@ -153,15 +171,27 @@ class _UpperBound(_BinarySearch, Serializable):
     _MODE = _bindings.BinarySearchMode.UPPER_BOUND
 
 
-@cache_with_registered_key_functions
+def _copy_search_for_factory(
+    searcher: _LowerBound | _UpperBound, *args, comp: OpAdapter, **kwargs
+) -> _LowerBound | _UpperBound:
+    executor = searcher._copy_descriptors(
+        bound_build_result=searcher._bound_build_result
+    )
+    rebind_op_state(executor.op_cccl, comp)
+    executor._args_with_unset_state = ()
+    return executor
+
+
+@cache_with_registered_key_functions(copy_result=_copy_search_for_factory)
 def _make_binary_search(
     d_data: DeviceArrayLike,
     d_values: DeviceArrayLike | IteratorT,
     d_out: DeviceArrayLike,
-    comp: OpAdapter,
     mode: _bindings.BinarySearchMode,
-    data_ptr: int,
-    out_ptr: int,
+    data_ptr: int | None,
+    out_ptr: int | None,
+    *,
+    comp: OpAdapter,
     compute_capability=None,
 ):
     """Cached factory for the binary_search searchers."""
@@ -197,7 +227,7 @@ def make_lower_bound(
             architecture is used.
 
     Returns:
-        A callable object that performs lower_bound.
+        A callable lower-bound executor with independent comparator state.
 
     See Also:
         :func:`lower_bound`
@@ -207,10 +237,10 @@ def make_lower_bound(
         d_data,
         d_values,
         d_out,
-        comp_adapter,
         _bindings.BinarySearchMode.LOWER_BOUND,
         _data_pointer_or_none(d_data),
         _data_pointer_or_none(d_out),
+        comp=comp_adapter,
         compute_capability=compute_capability,
     )
 
@@ -243,7 +273,7 @@ def make_upper_bound(
             architecture is used.
 
     Returns:
-        A callable object that performs upper_bound.
+        A callable upper-bound executor with independent comparator state.
 
     See Also:
         :func:`upper_bound`
@@ -253,10 +283,10 @@ def make_upper_bound(
         d_data,
         d_values,
         d_out,
-        comp_adapter,
         _bindings.BinarySearchMode.UPPER_BOUND,
         _data_pointer_or_none(d_data),
         _data_pointer_or_none(d_out),
+        comp=comp_adapter,
         compute_capability=compute_capability,
     )
 
@@ -298,7 +328,6 @@ def lower_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )
 
@@ -340,6 +369,5 @@ def upper_bound(
         d_values=d_values,
         num_values=num_values,
         d_out=d_out,
-        comp=comp,
         stream=stream,
     )

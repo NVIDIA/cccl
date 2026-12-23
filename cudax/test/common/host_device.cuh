@@ -11,6 +11,8 @@
 #ifndef __COMMON_HOST_DEVICE_H__
 #define __COMMON_HOST_DEVICE_H__
 
+#include <cuda/hierarchy>
+
 #include "utility.cuh"
 
 template <typename Dims, typename Lambda>

@@ -10,7 +10,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
 #include <random>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -62,11 +65,11 @@ int main()
     p.acc[2] = 0.0;
   }
 
-  auto h_particles = ctx.logical_data(make_slice(&particles[0], BODY_CNT));
+  auto h_particles = ctx.logical_data(make_slice(particles.data(), BODY_CNT));
 
-  ctx.repeat(NITER)->*[&](context ctx, size_t) {
+  ctx.repeat(NITER)->*[&](context repeat_ctx, size_t) {
     // Compute accelerations
-    ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] _CCCL_DEVICE __host__(size_t i, slice<body> p) {
+    repeat_ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] _CCCL_DEVICE __host__(size_t i, slice<body> p) {
       double acc[3];
       for (size_t k = 0; k < 3; k++)
       {
@@ -83,7 +86,7 @@ int main()
             d[k] = p(j).pos[k] - p(i).pos[k];
           }
 
-          const double dist     = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + kSofteningSquared;
+          const double dist     = (d[0] * d[0]) + (d[1] * d[1]) + (d[2] * d[2]) + kSofteningSquared;
           const double dist_inv = 1.0 / sqrt(dist);
 
           for (size_t k = 0; k < 3; k++)
@@ -100,7 +103,7 @@ int main()
     };
 
     // Update velocity and positions
-    ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] __host__ __device__(size_t i, slice<body> p) {
+    repeat_ctx.parallel_for(h_particles.shape(), h_particles.rw())->*[=] __host__ __device__(size_t i, slice<body> p) {
       for (size_t k = 0; k < 3; k++)
       {
         p(i).vel[k] += p(i).acc[k] * dt;

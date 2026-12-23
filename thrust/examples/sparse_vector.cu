@@ -1,10 +1,12 @@
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/inner_product.h>
 #include <thrust/merge.h>
 #include <thrust/reduce.h>
 
+#include <cuda/std/functional>
+
 #include <cassert>
+#include <cstddef>
 #include <iostream>
 
 template <typename IndexVector, typename ValueVector>

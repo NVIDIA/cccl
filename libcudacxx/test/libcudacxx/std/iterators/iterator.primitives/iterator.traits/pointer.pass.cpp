@@ -22,8 +22,6 @@
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 struct A
 {};
 

@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// The hash algorithms are host/device functions. They load through memcpy, which is not tile code.
+
 #include <cuda/functional>
 #include <cuda/std/array>
 #include <cuda/std/bit>
@@ -18,12 +21,12 @@
 
 #if _CCCL_HAS_INT128()
 
-TEST_FUNC __uint128_t make_result(cuda::std::array<cuda::std::uint32_t, 4> arr)
+TEST_HOST_DEVICE_FUNC __uint128_t make_result(cuda::std::array<cuda::std::uint32_t, 4> arr)
 {
   return cuda::std::bit_cast<__uint128_t>(arr);
 }
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   hash_test<cuda::hash_algorithm::murmurhash3_x86_128> murmurhash3_x86_128_test;
 

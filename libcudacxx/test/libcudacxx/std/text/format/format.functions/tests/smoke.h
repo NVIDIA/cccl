@@ -11,6 +11,7 @@
 #include <cuda/std/string_view>
 
 #include "format_functions_common.h"
+#include "literal.h"
 #include "test_macros.h"
 
 // Provided by the selected checker.

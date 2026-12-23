@@ -16,17 +16,16 @@
 //                               BinaryOperator op)
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -46,7 +45,7 @@ struct sum_of_int
   TEST_DEVICE_FUNC constexpr int operator()(const int val) const noexcept
   { // Eulers sum, account for plus_two and start at 1
     const plus_two<int> op{};
-    return op(val) * (op(val) + 1) / 2 - op(1);
+    return (op(val) * (op(val) + 1) / 2) - op(1);
   }
 };
 

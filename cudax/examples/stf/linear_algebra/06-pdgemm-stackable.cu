@@ -13,9 +13,15 @@
  * @brief An example that implements a tiled matrix product over multiple devices using CUBLAS
  */
 
+#include <cassert>
 #include <cstdlib>
+#include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
 
 #include "cuda/experimental/stf.cuh"
+#include <cublas_v2.h>
 #include <nvtx3/nvToolsExt.h>
 
 #define TILED

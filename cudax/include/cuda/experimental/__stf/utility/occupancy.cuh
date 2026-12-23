@@ -18,7 +18,7 @@
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/type_traits>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,8 +26,15 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+
+#include <unordered_map>
+#include <utility>
+
+#include <cuda.h>
 
 namespace cuda::experimental::stf::reserved
 {
@@ -41,7 +48,9 @@ template <typename Kernel>
 compute_occupancy_result compute_occupancy(Kernel&& f, size_t dynamicSMemSize = 0, int blockSizeLimit = 0)
 {
   using key_t = ::std::pair<size_t /*dynamicSMemSize*/, int /*blockSizeLimit*/>;
-  static ::std::unordered_map<key_t, compute_occupancy_result, ::cuda::experimental::stf::hash<key_t>> occupancy_cache;
+  // Concurrent launches query occupancy before taking the graph lock. Keep each submitting thread's cache private.
+  static thread_local ::std::unordered_map<key_t, compute_occupancy_result, ::cuda::experimental::stf::hash<key_t>>
+    occupancy_cache;
   const auto key = ::std::make_pair(dynamicSMemSize, blockSizeLimit);
 
   if (auto i = occupancy_cache.find(key); i != occupancy_cache.end())
@@ -51,7 +60,7 @@ compute_occupancy_result compute_occupancy(Kernel&& f, size_t dynamicSMemSize = 
   }
   // Miss. Compute into a local first so a thrown cuda_try does not leave
   // a default-initialized entry behind in the cache.
-  compute_occupancy_result result;
+  compute_occupancy_result result{};
   if constexpr (::cuda::std::is_same_v<::cuda::std::decay_t<Kernel>, CUfunction>)
   {
     cuda_try(cuOccupancyMaxPotentialBlockSize(
@@ -90,7 +99,7 @@ cuda_kernel_limits_result compute_kernel_limits(const Fun&& f, size_t shared_mem
   static_assert(::cuda::std::is_function<typename ::cuda::std::remove_pointer<Fun>::type>::value,
                 "Template parameter Fun must be a pointer to a function type.");
 
-  cuda_kernel_limits_result res;
+  cuda_kernel_limits_result res{};
 
   auto occupancy_res = compute_occupancy(f, shared_mem_bytes);
   res.min_grid_size  = occupancy_res.min_grid_size;
@@ -102,7 +111,7 @@ cuda_kernel_limits_result compute_kernel_limits(const Fun&& f, size_t shared_mem
     static const int sm_count = cuda_try<cudaDeviceGetAttribute>(cudaDevAttrMultiProcessorCount, 0);
 
     // TODO there could be more than 1 block per SM, but we do not know the actual block sizes for now ...
-    res.min_grid_size = ::cuda::std::min(res.min_grid_size, sm_count);
+    res.min_grid_size = (::cuda::std::min) (res.min_grid_size, sm_count);
   }
 
   res.max_block_size = occupancy_res.block_size;

@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,12 +25,12 @@
 #if _CCCL_HOSTED()
 #  include <cstddef> // IWYU pragma: export
 #else // ^^^ _CCCL_HOSTED() ^^^ / vvv _CCCL_FREESTANDING() vvv
-#  if !defined(offsetof)
+#  ifndef offsetof
 #    if _CCCL_HAS_BUILTIN(__builtin_offsetof) || _CCCL_COMPILER(MSVC) || _CCCL_COMPILER(GCC)
 #      define offsetof(_TYPE, _MEMBER) __builtin_offsetof(_TYPE, _MEMBER)
-#    elif _CCCL_COMPILER(NVRTC, >=, 12, 3)
+#    elif _CCCL_CUDA_COMPILER(NVRTC, >=, 12, 3)
 #      define offsetof(_TYPE, _MEMBER) ((::size_t) __INTADDR__(__builtin_addressof(((_TYPE*) 0)->_MEMBER)))
-#    elif _CCCL_COMPILER(NVRTC)
+#    elif _CCCL_CUDA_COMPILER(NVRTC)
 #      define offsetof(_TYPE, _MEMBER) ((::size_t) __INTADDR__(&((_TYPE*) 0)->_MEMBER))
 #    else // non-constexpr fallback
 #      define offsetof(_TYPE, _MEMBER) (::size_t) ((char*) &(((_TYPE*) 0)->_MEMBER) - (char*) 0)

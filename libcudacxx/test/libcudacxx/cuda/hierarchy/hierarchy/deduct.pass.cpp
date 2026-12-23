@@ -11,8 +11,11 @@
 // UNSUPPORTED: nvrtc
 
 #include <cuda/hierarchy>
+#include <cuda/std/cassert>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 template <class... Args>
 constexpr void test_deduction_guide(const Args&... args)

@@ -18,6 +18,7 @@
 
 #include "../types.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <typename It>
 TEST_FUNC constexpr void check_assignable(int* first, int* last, int* expected)

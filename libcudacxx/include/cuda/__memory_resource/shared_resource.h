@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -246,8 +246,9 @@ private:
 //! Factory function for `shared_resource` objects
 //! -----------------------------------------------
 //!
-//! ``make_any_synchronous_resource`` constructs an :ref:`shared_resource <cudax-memory-resource-shared-resource>`
-//! object that wraps a newly constructed instance of the given resource type. The resource type must satisfy the
+//! ``make_shared_resource`` constructs a :ref:`shared_resource
+//! <libcudacxx-extended-api-memory-resources-shared-resource>` object that wraps a newly constructed instance of the
+//! given resource type. The resource type must satisfy the
 //! ``cuda::mr::resource`` concept and provide all of the properties specified in the template parameter pack.
 //!
 //! @param __args The arguments used to construct the instance of the resource type.

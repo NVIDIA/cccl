@@ -13,17 +13,19 @@
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/span>
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <stdexcept>
 #include <vector>
 
-#include "helper.h"
+#include <testing.cuh>
 
 using buffer_t = cuda::__resizable_buffer<int, cuda::mr::device_accessible>;
 using base_t   = cuda::device_buffer<int>;
@@ -59,7 +61,7 @@ C2H_CCCLRT_TEST("cuda::__resizable_buffer capacity and resize", "[container][buf
   {
     buffer_t buf{stream, resource};
     REQUIRE(buf.empty());
-    REQUIRE(buf.size() == 0);
+    REQUIRE(buf.size() == 0); // NOLINT(readability-container-size-empty): Test size() directly.
     REQUIRE(buf.capacity() == 0);
     REQUIRE(buf.capacity_bytes() == 0);
     REQUIRE(buf.data() == nullptr);
@@ -190,7 +192,7 @@ C2H_CCCLRT_TEST("cuda::__resizable_buffer capacity and resize", "[container][buf
     buffer_t moved{cuda::std::move(input)};
     REQUIRE(moved.size() == 4);
     REQUIRE(moved.capacity() == values.size());
-    REQUIRE(input.size() == 0);
+    REQUIRE(input.size() == 0); // NOLINT(readability-container-size-empty): Test size() after moving.
     REQUIRE(input.capacity() == 0);
     check_prefix(moved, cuda::std::array<int, 4>{1, 42, 1337, 0});
 
@@ -200,7 +202,7 @@ C2H_CCCLRT_TEST("cuda::__resizable_buffer capacity and resize", "[container][buf
 
     REQUIRE(assigned.size() == 4);
     REQUIRE(assigned.capacity() == values.size());
-    REQUIRE(moved.size() == 0);
+    REQUIRE(moved.size() == 0); // NOLINT(readability-container-size-empty): Test size() after moving.
     REQUIRE(moved.capacity() == 0);
     check_prefix(assigned, cuda::std::array<int, 4>{1, 42, 1337, 0});
 

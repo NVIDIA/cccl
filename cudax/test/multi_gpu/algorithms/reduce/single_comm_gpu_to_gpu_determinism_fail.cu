@@ -8,13 +8,17 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
-#include <cuda/std/__cstddef/types.h>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/std/cstddef>
 #include <cuda/std/execution>
 
 #include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/reduce>
+
+#include <cstdlib>
+
+#include <nccl.h>
 
 int main()
 {

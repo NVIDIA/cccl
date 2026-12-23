@@ -17,6 +17,8 @@
 // variant& operator=(T&&) noexcept(see below);
 
 #include <cuda/std/variant>
+
+#include "test_macros.h"
 // #include <cuda/std/string>
 // #include <cuda/std/memory>
 

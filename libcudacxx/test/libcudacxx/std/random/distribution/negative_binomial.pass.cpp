@@ -18,6 +18,7 @@
 // template<class IntType = int>
 // class negative_binomial_distribution
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/random>
 

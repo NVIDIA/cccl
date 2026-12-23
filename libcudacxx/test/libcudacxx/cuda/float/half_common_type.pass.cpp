@@ -12,8 +12,6 @@
 
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 #if _LIBCUDACXX_HAS_NVFP16()
 static_assert(cuda::std::is_same<cuda::std::common_type<__half, __half>::type, __half>::value);
 static_assert(cuda::std::is_same<cuda::std::common_type<__half, __half&>::type, __half>::value);

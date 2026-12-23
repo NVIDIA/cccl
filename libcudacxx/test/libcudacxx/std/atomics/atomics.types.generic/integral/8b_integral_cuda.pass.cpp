@@ -90,7 +90,15 @@
 //     integral operator^=(integral op);
 // };
 
+#include <cuda/atomic>
+#include <cuda/std/atomic>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
+
 #include "common.h"
+#include "cuda_space_selector.h"
+#include "test_macros.h"
 
 template <class A, class T, template <typename, typename> class Selector>
 TEST_HOST_DEVICE_FUNC __noinline__ void test()

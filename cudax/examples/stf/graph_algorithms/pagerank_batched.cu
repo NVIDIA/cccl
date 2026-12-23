@@ -17,6 +17,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 using namespace cuda::experimental::stf;
@@ -47,7 +52,8 @@ __device__ void calculating_pagerank(
     const int out_degree = loffsets[neighbor + 1] - loffsets[neighbor];
     rank_sum += lpage_rank[neighbor] / static_cast<float>(out_degree);
   }
-  lnew_page_rank[idx] = static_cast<float>(0.85) * rank_sum + static_cast<float>(1.0 - 0.85) * lpersonalization[idx];
+  lnew_page_rank[idx] =
+    (static_cast<float>(0.85) * rank_sum) + (static_cast<float>(1.0 - 0.85) * lpersonalization[idx]);
 }
 
 /**
@@ -148,8 +154,8 @@ int main()
     lpage_rank_slices.push_back(ctx.logical_data(shape_of<slice<float>>(num_vertices)));
   }
 
-  auto loffsets  = ctx.logical_data(&offsets[0], offsets.size());
-  auto lnonzeros = ctx.logical_data(&nonzeros[0], nonzeros.size());
+  auto loffsets  = ctx.logical_data(offsets.data(), offsets.size());
+  auto lnonzeros = ctx.logical_data(nonzeros.data(), nonzeros.size());
 
   loffsets.set_read_only();
   lnonzeros.set_read_only();
@@ -181,7 +187,7 @@ int main()
       double sum_pageranks = 0.0;
       for (int64_t i = 0; i < num_vertices; i++)
       {
-        sum_pageranks += page_rank[i];
+        sum_pageranks += static_cast<double>(page_rank[i]);
       }
       printf("Page rank answer for personalization %d is %s.\n",
              p,
@@ -191,7 +197,7 @@ int main()
       printf("Personalization %d - First 5 vertices: ", p);
       for (size_t i = 0; i < std::min(5UL, page_rank.size()); ++i)
       {
-        printf("%.6f ", page_rank[i]);
+        printf("%.6f ", static_cast<double>(page_rank[i]));
       }
       printf("\n");
     };

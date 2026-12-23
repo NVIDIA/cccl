@@ -71,7 +71,7 @@ int main(int, char**)
   {
     meow(0);
   }
-#if !TEST_COMPILER(MSVC) && !TEST_COMPILER(NVRTC)
+#if !TEST_COMPILER(MSVC) && !TEST_CUDA_COMPILER(NVRTC)
   {
     extern cuda::std::reference_wrapper<int> purr();
     static_assert(cuda::std::is_same_v<decltype(true ? purr() : 0), int>);

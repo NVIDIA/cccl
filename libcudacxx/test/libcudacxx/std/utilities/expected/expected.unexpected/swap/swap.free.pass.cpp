@@ -14,7 +14,6 @@
 // Effects: Equivalent to x.swap(y).
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/expected>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>

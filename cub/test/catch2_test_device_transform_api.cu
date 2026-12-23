@@ -5,12 +5,16 @@
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
 #include <cuda/iterator>
+#include <cuda/std/tuple>
 
+#include <cstddef>
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // need a separate function because the ext. lambda needs to be enclosed by a function with external linkage on Windows
 void test_transform_many_many_api()
@@ -51,7 +55,7 @@ CUB_TEST("DeviceTransform::Transform many->many API example", "[device][device_t
 // need a separate function because the ext. lambda needs to be enclosed by a function with external linkage on Windows
 void test_transform_api()
 {
-  // example-begin transform-many
+  // example-begin transform-many-one
   auto input1 = thrust::device_vector<int>{0, -2, 5, 3};
   auto input2 = thrust::device_vector<float>{5.2f, 3.1f, -1.1f, 3.0f};
   auto input3 = cuda::counting_iterator<int>{100};
@@ -68,7 +72,7 @@ void test_transform_api()
   }
 
   const auto expected = thrust::host_vector<float>{520, 111, 397, 618};
-  // example-end transform-many
+  // example-end transform-many-one
   REQUIRE(error == cudaSuccess);
   CHECK(result == expected);
 }
@@ -80,7 +84,7 @@ CUB_TEST("DeviceTransform::Transform API example", "[device][device_transform]",
 
 void test_transform_if_api()
 {
-  // example-begin transform-if
+  // example-begin transform-if-many
   auto input     = thrust::device_vector<int>{0, -1, 2, -3, 4, -5};
   auto predicate = [] __device__(int value) {
     return value < 0;
@@ -98,7 +102,7 @@ void test_transform_if_api()
   }
 
   const auto expected = thrust::host_vector<float>{0, -2, 0, -6, 0, -10};
-  // example-end transform-if
+  // example-end transform-if-many
   REQUIRE(error == cudaSuccess);
   CHECK(result == expected);
 }

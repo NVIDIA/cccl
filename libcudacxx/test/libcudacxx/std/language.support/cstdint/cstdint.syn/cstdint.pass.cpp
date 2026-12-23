@@ -16,8 +16,6 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   // using cuda::std::int8_t

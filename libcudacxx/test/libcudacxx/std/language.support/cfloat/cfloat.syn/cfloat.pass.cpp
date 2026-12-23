@@ -16,8 +16,6 @@
 
 #include <nv/target>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   // FLT_RADIX

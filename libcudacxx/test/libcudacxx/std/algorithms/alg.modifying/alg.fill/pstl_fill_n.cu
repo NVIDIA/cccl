@@ -12,21 +12,17 @@
 // InputIterator fill_n(const Policy& policy, InputIterator first, Size count, const T& value);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
-#include <thrust/logical.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 inline constexpr int size = 1000;

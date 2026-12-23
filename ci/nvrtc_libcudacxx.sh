@@ -9,8 +9,25 @@ print_environment_details
 PRESET="libcudacxx-nvrtc"
 CMAKE_OPTIONS=("-DCMAKE_CXX_STANDARD=${CXX_STANDARD}" "-DCMAKE_CUDA_STANDARD=${CXX_STANDARD}")
 
+# NVRTC compiles the tests while they run: the traces exist after the test step, not after the build.
+TRACE_TESTS=$TRACE_COMPILES
+TRACE_COMPILES=false
+if $TRACE_TESTS; then
+    CMAKE_OPTIONS+=("-DLIBCUDACXX_TEST_COMPILER_FLAGS=--fdevice-time-trace=-")
+fi
+
 configure_and_build_preset "libcudacxx NVRTC" "$PRESET" "${CMAKE_OPTIONS[@]}"
 
 sccache -z > /dev/null || :
-test_preset "libcudacxx NVRTC" "${PRESET}"
+status=0
+test_preset "libcudacxx NVRTC" "${PRESET}" || status=$?
 sccache --show-adv-stats || :
+
+if $TRACE_TESTS; then
+    find "${BUILD_DIR}/${PRESET}" -name '*.gpu.json' -exec zstd -q -f --rm {} +
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+        upload_traces
+    fi
+fi
+
+exit "$status"

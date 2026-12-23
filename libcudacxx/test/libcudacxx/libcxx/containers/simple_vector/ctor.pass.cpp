@@ -24,6 +24,8 @@
 #  include <new>
 #endif // TEST_HAS_EXCEPTIONS()
 
+#include <nv/target>
+
 TEST_DIAG_SUPPRESS_MSVC(4324) // structure was padded due to alignment specifier
 
 struct NoDefault

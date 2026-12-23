@@ -13,7 +13,10 @@
 #include <cuda/std/cassert>
 #include <cuda/std/optional>
 
+#include <nv/target>
+
 #include "helpers.h"
+#include "test_macros.h"
 
 template <int Value>
 struct int_generator

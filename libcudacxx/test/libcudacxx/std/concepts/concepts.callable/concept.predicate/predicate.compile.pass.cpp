@@ -53,7 +53,7 @@ static_assert(predicate<Predicate&, int, double, char>);
 static_assert(!predicate<const Predicate, int, double, char>);
 static_assert(!predicate<const Predicate&, int, double, char>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class Fun>
 TEST_FUNC constexpr bool check_lambda(Fun)
 {
@@ -82,7 +82,7 @@ struct explicit_bool
 static_assert(!check_lambda([] {
   return explicit_bool();
 }));
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

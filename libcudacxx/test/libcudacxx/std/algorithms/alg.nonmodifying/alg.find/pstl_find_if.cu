@@ -11,15 +11,17 @@
 // template<class ExecutionPolicy, class ForwardIterator, class UnaryPredicate>
 // void find_if(ExecutionPolicy&& exec ForwardIterator first, ForwardIterator last, UnaryPredicate pred);
 
+#include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstddef>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr size_t size = 1000;
 
@@ -36,7 +38,7 @@ void test_find_if(const Policy& policy)
 
   { // same type
     const auto res = cuda::std::find_if(
-      policy, cuda::counting_iterator{int{0}}, cuda::counting_iterator{int{size}}, cuda::equal_to_value{expected});
+      policy, cuda::counting_iterator{0}, cuda::counting_iterator{int{size}}, cuda::equal_to_value{expected});
     CHECK(res == cuda::counting_iterator{expected});
   }
 

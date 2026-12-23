@@ -14,18 +14,19 @@
   class generic_group : public /*group-interface-for*/<generic_group>
   {
   public:
-    using unit_type       = Unit;
-    using level_type      = typename ParentGroup::level_type;
+    using unit_level      = Unit;
+    using boundary_level     = typename ParentGroup::boundary_level;
     using hierarchy_type  = typename ParentGroup::hierarchy_type;
 
-    template <typename Mapping, typename Synchronizer>
-      requires cuda::std::same_as</*mapping-result-of*/<Unit, ParentGroup, Mapping>, MappingResult>
-        && cuda::std::same_as</*synchronizer-instance-for*/<Unit, ParentGroup, MappingResult, Synchronizer>,
+    template <group Parent, typename Mapping, typename Synchronizer>
+      requires cuda::std::same_as</*viewed-group*/<Parent>, ParentGroup>
+        && cuda::std::same_as</*mapping-result-of*/<Unit, Parent, Mapping>, MappingResult>
+        && cuda::std::same_as</*synchronizer-instance-for*/<Unit, Parent, MappingResult, Synchronizer>,
                               SynchronizerInstance>
     __device__ explicit generic_group(const Unit& unit,
-                                     const ParentGroup& parent_group,
-                                     Mapping&& mapping,
-                                     Synchronizer&& synchronizer) noexcept;
+                                      const Parent& parent_group,
+                                      Mapping&& mapping,
+                                      Synchronizer&& synchronizer);
 
     generic_group(const generic_group&) = delete;
 
@@ -37,16 +38,16 @@
   };
 
   template </*hierarchy-level-type*/ Unit,
-            group ParentGroup,
+            group Parent,
             typename Mapping,
             typename Synchronizer,
-            typename MappingResult = /*mapping-result-of*/<Unit, ParentGroup, Mapping>>
-    requires /*unit-same-as-or-below*/<Unit, typename ParentGroup::unit_type>
-  generic_group(const Unit&, const ParentGroup&, Mapping&&, Synchronizer&&)
+            typename MappingResult = /*mapping-result-of*/<Unit, Parent, Mapping>>
+    requires /*unit-same-as-or-below*/<Unit, typename Parent::unit_level>
+  generic_group(const Unit&, const Parent&, Mapping&&, Synchronizer&&)
     -> generic_group<Unit,
-                      ParentGroup,
+                      /*viewed-group*/<Parent>,
                       MappingResult,
-                      /*synchronizer-instance-for*/<Unit, ParentGroup, MappingResult, Synchronizer>>;
+                      /*synchronizer-instance-for*/<Unit, Parent, MappingResult, Synchronizer>>;
 
   } // namespace cuda::experimental::coop
 
@@ -58,7 +59,7 @@ Overview
 Queries
 -------
 
-Sub-unit queries work as with any other group type. The group may be queried for rank and (static) count within the parent group.
+Sub-unit queries work as with any other group type. The group may be queried for (static) rank and (static) count within the parent group.
 
 Examples
 --------
@@ -132,7 +133,7 @@ Examples
       case group_C:
         print_info(work_group, "group_C");
         work_group.sync();
-        work_group.sync_aligned();
+        work_group.sync(cudax::coop::aligned);
         break;
     }
   }

@@ -29,9 +29,6 @@
 #include <cuda/std/chrono>
 #include <cuda/std/type_traits>
 
-#include "test_comparisons.h"
-#include "test_macros.h"
-
 int main(int, char**)
 {
   using month_weekday      = cuda::std::chrono::month_weekday;

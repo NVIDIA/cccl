@@ -17,6 +17,7 @@
 //  Requires: Count <= size().
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/span>
 
 #include "test_macros.h"

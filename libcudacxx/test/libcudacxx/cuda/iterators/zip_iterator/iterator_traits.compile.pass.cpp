@@ -16,9 +16,11 @@
 #include "test_macros.h"
 #include "types.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
+#include <cuda/std/functional>
 
 template <class T>
 _CCCL_CONCEPT HasIterCategory = _CCCL_REQUIRES_EXPR((T))(typename(typename T::iterator_category));
@@ -156,9 +158,9 @@ TEST_FUNC void test()
 TEST_FUNC void test()
 {
   test<cuda::std::iterator_traits>();
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<std::iterator_traits>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)

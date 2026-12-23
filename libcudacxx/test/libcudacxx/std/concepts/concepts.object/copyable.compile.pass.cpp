@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
+#include "type_classification/movable.h"
 
 using cuda::std::copyable;
 

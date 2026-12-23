@@ -20,6 +20,8 @@
 #include <cuda/std/cstdlib>
 #include <cuda/stream>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 using T                            = int;

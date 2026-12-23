@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,19 +21,19 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/device_reference.h>
+#include <thrust/detail/raw_reference_cast.h>
 
-#include <cuda/__atomic/atomic.h>
 #include <cuda/__barrier/barrier.h>
 #include <cuda/__barrier/barrier_block_scope.h>
+#include <cuda/__bit/bit_ffs.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__memcpy_async/memcpy_async.h>
 #include <cuda/__type_traits/is_bitwise_comparable.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
-#include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/aligned_storage.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -46,7 +46,8 @@
 
 #include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/equal_wrapper.cuh>
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
+#include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
+#include <cuda/experimental/__cuco/detail/utility/atomic.cuh>
 #include <cuda/experimental/__cuco/detail/utility/traits.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 
@@ -120,16 +121,16 @@ class __open_addressing_ref_impl
                 "ProbingScheme must inherit from ::cuda::experimental::cuco::detail::__probing_scheme_base");
 
 public:
-  using __key_type            = _Key; ///< Key type
-  using __probing_scheme_type = _ProbingScheme; ///< Type of probing scheme
-  using __hasher              = typename __probing_scheme_type::hasher; ///< Hash function type
-  using __storage_ref_type    = _StorageRef; ///< Type of storage ref
-  using __bucket_type         = typename __storage_ref_type::__bucket_type; ///< Bucket type
-  using __value_type          = typename __storage_ref_type::__value_type; ///< Storage element type
-  using __size_type           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
-  using __key_equal           = _KeyEqual; ///< Type of key equality binary callable
-  using __iterator            = typename __storage_ref_type::__iterator; ///< Slot iterator type
-  using __const_iterator      = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
+  using __key_type _CCCL_NODEBUG            = _Key; ///< Key type
+  using __probing_scheme_type _CCCL_NODEBUG = _ProbingScheme; ///< Type of probing scheme
+  using __hasher _CCCL_NODEBUG              = typename __probing_scheme_type::hasher; ///< Hash function type
+  using __storage_ref_type _CCCL_NODEBUG    = _StorageRef; ///< Type of storage ref
+  using __bucket_type _CCCL_NODEBUG         = typename __storage_ref_type::__bucket_type; ///< Bucket type
+  using __value_type _CCCL_NODEBUG          = typename __storage_ref_type::__value_type; ///< Storage element type
+  using __size_type _CCCL_NODEBUG           = typename __storage_ref_type::__size_type; ///< Probing scheme size type
+  using __key_equal _CCCL_NODEBUG           = _KeyEqual; ///< Type of key equality binary callable
+  using __iterator _CCCL_NODEBUG            = typename __storage_ref_type::__iterator; ///< Slot iterator type
+  using __const_iterator _CCCL_NODEBUG = typename __storage_ref_type::__const_iterator; ///< Const slot iterator type
 
   static constexpr auto __cg_size      = __probing_scheme_type::cg_size; ///< Cooperative group size
   static constexpr auto __bucket_size  = __storage_ref_type::__bucket_size; ///< Bucket size
@@ -328,7 +329,7 @@ public:
     const auto __num_slots = capacity();
 
     // Use raw aligned storage because Clang rejects a directly declared __shared__ barrier
-    using __barrier_type = ::cuda::barrier<::cuda::thread_scope_block>;
+    using __barrier_type _CCCL_NODEBUG = ::cuda::barrier<::cuda::thread_scope_block>;
     __shared__ ::cuda::std::aligned_storage_t<sizeof(__barrier_type), alignof(__barrier_type)> __barrier_storage;
     auto* const __barrier = reinterpret_cast<__barrier_type*>(&__barrier_storage);
 
@@ -369,14 +370,17 @@ public:
       __probing_scheme.template make_iterator<__bucket_size>(__key, __storage_ref.capacity_extent());
     const auto __init_idx = *__probing_iter;
 
+    [[maybe_unused]] bool __searched = false;
     while (true)
     {
       const auto __bucket_slots = __storage_ref[*__probing_iter];
 
-      for (auto& __slot_content : __bucket_slots)
+      for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
       {
-        const auto __eq_res = __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(
-          __key, __extract_key(__slot_content));
+        // The claim expects the slot content the comparison read, not a later read of the slot.
+        const auto __slot = __bucket_slots[__i];
+        const auto __eq_res =
+          __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(__key, __extract_key(__slot));
 
         if constexpr (!__allows_duplicates)
         {
@@ -388,8 +392,21 @@ public:
         }
         if (__eq_res == detail::__equal_result::__available)
         {
-          const auto __intra_bucket_index = &__slot_content - __bucket_slots.data();
-          switch (__attempt_insert(__get_slot_ptr(*__probing_iter, __intra_bucket_index), __slot_content, __val))
+          if constexpr (_SupportsErase && !__allows_duplicates)
+          {
+            // An erased slot can precede an existing key in the probe sequence, an empty slot cannot.
+            // Find that key before reusing the erased slot, otherwise insertion could create a
+            // duplicate. One search is enough: concurrent insertions do not move existing keys.
+            if (!__searched && detail::__bitwise_compare(__extract_key(__slot), erased_key_sentinel()))
+            {
+              if (contains(__key))
+              {
+                return false;
+              }
+              __searched = true;
+            }
+          }
+          switch (__attempt_insert(__get_slot_ptr(*__probing_iter, __i), __slot, __val))
           {
             case __insert_result::__duplicate: {
               if constexpr (!__allows_duplicates)
@@ -434,6 +451,7 @@ public:
       __probing_scheme.template make_iterator<__bucket_size>(__group, __key, __storage_ref.capacity_extent());
     const auto __init_idx = *__probing_iter;
 
+    [[maybe_unused]] bool __searched = false;
     while (true)
     {
       const auto __bucket_slots = __storage_ref[*__probing_iter];
@@ -454,10 +472,33 @@ public:
       {
         const auto __src_lane = __ffs(__group_contains_available) - 1;
         auto __status         = __insert_result::__continue;
+        auto __expected_slot  = empty_slot_sentinel();
+        if constexpr (_SupportsErase)
+        {
+          // The available slot may hold the erased sentinel instead of the empty one.
+          const auto __is_erased =
+            __state == detail::__equal_result::__available
+            && detail::__bitwise_compare(__extract_key(__bucket_slots[__intra_bucket_index]), erased_key_sentinel());
+          if (__group.shfl(__is_erased, __src_lane))
+          {
+            if constexpr (!__allows_duplicates)
+            {
+              // Search past the erased slot before reusing it, as in the scalar overload.
+              if (!__searched)
+              {
+                if (contains(__group, __key))
+                {
+                  return false;
+                }
+                __searched = true;
+              }
+            }
+            __expected_slot = __erased_slot_sentinel();
+          }
+        }
         if (__group.thread_rank() == __src_lane)
         {
-          __status =
-            __attempt_insert(__get_slot_ptr(*__probing_iter, __intra_bucket_index), empty_slot_sentinel(), __val);
+          __status = __attempt_insert(__get_slot_ptr(*__probing_iter, __intra_bucket_index), __expected_slot, __val);
         }
 
         switch (__group.shfl(__status, __src_lane))
@@ -511,6 +552,7 @@ public:
       __probing_scheme.template make_iterator<__bucket_size>(__key, __storage_ref.capacity_extent());
     const auto __init_idx = *__probing_iter;
 
+    [[maybe_unused]] bool __searched = false;
     while (true)
     {
       const auto __bucket_slots = __storage_ref[*__probing_iter];
@@ -529,6 +571,19 @@ public:
         }
         if (__state == detail::__equal_result::__available)
         {
+          if constexpr (_SupportsErase && !__allows_duplicates)
+          {
+            // Search past the erased slot before reusing it, as in `insert`.
+            if (!__searched && detail::__bitwise_compare(__extract_key(__slot), erased_key_sentinel()))
+            {
+              if (const auto __found = find(__key); __found != end())
+              {
+                __maybe_wait_for_payload(__found);
+                return {__found, false};
+              }
+              __searched = true;
+            }
+          }
           switch (__attempt_insert_stable(__slot_ptr, __slot, __val))
           {
             case __insert_result::__success:
@@ -571,44 +626,44 @@ public:
       __probing_scheme.template make_iterator<__bucket_size>(__group, __key, __storage_ref.capacity_extent());
     const auto __init_idx = *__probing_iter;
 
+    [[maybe_unused]] bool __searched = false;
     while (true)
     {
       const auto __bucket_slots = __storage_ref[*__probing_iter];
-      auto __expected_slot      = empty_slot_sentinel();
-      auto __probing_result     = __bucket_probing_results{detail::__equal_result::__unequal, -1};
+      // Only read when a slot is available, which overwrites it; starting from the first slot lets
+      // single-slot buckets use the loaded value directly.
+      auto __expected_slot = __bucket_slots[0];
+      // Zero, not -1, so every lane forms an in-bounds slot index below.
+      auto __probing_result = __bucket_probing_results{detail::__equal_result::__unequal, 0};
 
+      // Scan without `break` so the bucket loop compiles to straight-line code.
+      _CCCL_PRAGMA_UNROLL_FULL()
       for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
       {
-        const auto __slot = __bucket_slots[__i];
-        const auto __state =
-          __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(__key, __extract_key(__slot));
-
-        if (__state == detail::__equal_result::__available)
+        if (__probing_result.__state == detail::__equal_result::__unequal)
         {
-          __expected_slot  = __slot;
-          __probing_result = __bucket_probing_results{__state, __i};
-          break;
-        }
-        if constexpr (!__allows_duplicates)
-        {
-          if (__state == detail::__equal_result::__equal)
+          const auto __slot = __bucket_slots[__i];
+          const auto __state =
+            __predicate.template operator()<detail::__is_insert::__yes, _SupportsErase>(__key, __extract_key(__slot));
+          if (__state == detail::__equal_result::__available
+              || (!__allows_duplicates && __state == detail::__equal_result::__equal))
           {
             __expected_slot  = __slot;
             __probing_result = __bucket_probing_results{__state, __i};
-            break;
           }
         }
       }
 
       const auto [__state, __intra_bucket_index] = __probing_result;
+      // Broadcasting one slot index takes one shuffle instead of two, and forming the pointer from
+      // the storage base after the shuffle keeps it known to address global memory.
+      const auto __slot_index = *__probing_iter + __intra_bucket_index;
 
       const auto __group_finds_equal = __group.ballot(__state == detail::__equal_result::__equal);
       if (__group_finds_equal != 0)
       {
-        const auto __src_lane      = __ffs(__group_finds_equal) - 1;
-        const auto __probing_index = __group.shfl(*__probing_iter, __src_lane);
-        const auto __slot_index    = __group.shfl(__intra_bucket_index, __src_lane);
-        auto* const __slot_ptr     = __get_slot_ptr(__probing_index, __slot_index);
+        const auto __src_lane  = __ffs(__group_finds_equal) - 1;
+        auto* const __slot_ptr = __storage_ref.data() + __group.shfl(__slot_index, __src_lane);
 
         if (__group.thread_rank() == __src_lane)
         {
@@ -621,11 +676,28 @@ public:
       const auto __group_contains_available = __group.ballot(__state == detail::__equal_result::__available);
       if (__group_contains_available != 0)
       {
-        const auto __src_lane      = __ffs(__group_contains_available) - 1;
-        const auto __probing_index = __group.shfl(*__probing_iter, __src_lane);
-        const auto __slot_index    = __group.shfl(__intra_bucket_index, __src_lane);
-        auto* const __slot_ptr     = __get_slot_ptr(__probing_index, __slot_index);
-        auto __status              = __insert_result::__continue;
+        const auto __src_lane  = __ffs(__group_contains_available) - 1;
+        auto* const __slot_ptr = __storage_ref.data() + __group.shfl(__slot_index, __src_lane);
+        auto __status          = __insert_result::__continue;
+
+        if constexpr (_SupportsErase && !__allows_duplicates)
+        {
+          // Search past the erased slot before reusing it, as in `insert`.
+          const auto __is_erased = detail::__bitwise_compare(__extract_key(__expected_slot), erased_key_sentinel());
+          if (!__searched && __group.shfl(__is_erased, __src_lane))
+          {
+            if (const auto __found = find(__group, __key); __found != end())
+            {
+              if (__group.thread_rank() == 0)
+              {
+                __maybe_wait_for_payload(__found);
+              }
+              __group.sync();
+              return {__found, false};
+            }
+            __searched = true;
+          }
+        }
 
         if (__group.thread_rank() == __src_lane)
         {
@@ -657,6 +729,140 @@ public:
       if (_CCCL_BUILTIN_EXPECT(*__probing_iter == __init_idx, 0))
       {
         return {end(), false};
+      }
+    }
+  }
+
+  //!
+  //! @brief Erases the element whose key is equivalent to `__key`.
+  //!
+  //! @tparam _ProbeKey Probe key type
+  //!
+  //! @param __key The key to erase
+  //!
+  //! @return True if the element is successfully erased
+  template <class _ProbeKey>
+  _CCCL_DEVICE_API bool erase(_ProbeKey __key) noexcept
+  {
+    static_assert(__cg_size == 1, "Non-CG operation is incompatible with the current probing scheme");
+    _CCCL_ASSERT(!detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel()),
+                 "erase requires a distinct erased key sentinel");
+    auto __probing_iter =
+      __probing_scheme.template make_iterator<__bucket_size>(__key, __storage_ref.capacity_extent());
+    const auto __init_idx = *__probing_iter;
+
+    while (true)
+    {
+      const auto __bucket_slots = __storage_ref[*__probing_iter];
+
+      for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
+      {
+        const auto __slot  = __bucket_slots[__i];
+        const auto __state = __predicate.template operator()<detail::__is_insert::__no>(__key, __extract_key(__slot));
+
+        if (__state == detail::__equal_result::__empty)
+        {
+          return false;
+        }
+        if (__state == detail::__equal_result::__equal)
+        {
+          switch (__attempt_insert_stable(__get_slot_ptr(*__probing_iter, __i), __slot, __erased_slot_sentinel()))
+          {
+            case __insert_result::__success:
+              return true;
+            // Another thread erased the element first.
+            case __insert_result::__duplicate:
+              return false;
+            case __insert_result::__continue:
+              continue;
+          }
+        }
+      }
+      ++__probing_iter;
+      if (_CCCL_BUILTIN_EXPECT(*__probing_iter == __init_idx, 0))
+      {
+        return false;
+      }
+    }
+  }
+
+  //!
+  //! @brief Cooperative-group variant of `erase`.
+  //!
+  //! @tparam _ProbeKey Probe key type
+  //! @tparam _ParentCG Type of parent Cooperative Group
+  //!
+  //! @param __group The Cooperative Group used to perform the group erase
+  //! @param __key The key to erase
+  //!
+  //! @return True if the element is successfully erased
+  template <class _ProbeKey, class _ParentCG>
+  _CCCL_DEVICE_API bool
+  erase(::cooperative_groups::thread_block_tile<__cg_size, _ParentCG> __group, _ProbeKey __key) noexcept
+  {
+    _CCCL_ASSERT(!detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel()),
+                 "erase requires a distinct erased key sentinel");
+    auto __probing_iter =
+      __probing_scheme.template make_iterator<__bucket_size>(__group, __key, __storage_ref.capacity_extent());
+    const auto __init_idx = *__probing_iter;
+
+    while (true)
+    {
+      const auto __bucket_slots = __storage_ref[*__probing_iter];
+
+      // The erasure expects the slot content the scan compared, not a later read of the slot.
+      auto __expected_slot  = __bucket_slots[0];
+      auto __probing_result = __bucket_probing_results{detail::__equal_result::__unequal, 0};
+
+      _CCCL_PRAGMA_UNROLL_FULL()
+      for (::cuda::std::int32_t __i = 0; __i < __bucket_size; ++__i)
+      {
+        if (__probing_result.__state == detail::__equal_result::__unequal)
+        {
+          const auto __slot = __bucket_slots[__i];
+          const auto __res  = __predicate.template operator()<detail::__is_insert::__no>(__key, __extract_key(__slot));
+          if (__res != detail::__equal_result::__unequal)
+          {
+            __expected_slot  = __slot;
+            __probing_result = __bucket_probing_results{__res, __i};
+          }
+        }
+      }
+
+      const auto [__state, __intra_bucket_index] = __probing_result;
+
+      const auto __group_finds_equal = __group.ballot(__state == detail::__equal_result::__equal);
+      if (__group_finds_equal != 0)
+      {
+        const auto __src_lane = ::cuda::bit_ffs(__group_finds_equal) - 1;
+        auto __status         = __insert_result::__continue;
+        if (__group.thread_rank() == __src_lane)
+        {
+          __status = __attempt_insert_stable(
+            __get_slot_ptr(*__probing_iter, __intra_bucket_index), __expected_slot, __erased_slot_sentinel());
+        }
+
+        switch (__group.shfl(__status, __src_lane))
+        {
+          case __insert_result::__success:
+            return true;
+          // Another thread erased the element first.
+          case __insert_result::__duplicate:
+            return false;
+          case __insert_result::__continue:
+            continue;
+        }
+      }
+
+      if (__group.any(__state == detail::__equal_result::__empty))
+      {
+        return false;
+      }
+
+      ++__probing_iter;
+      if (_CCCL_BUILTIN_EXPECT(*__probing_iter == __init_idx, 0))
+      {
+        return false;
       }
     }
   }
@@ -1163,12 +1369,11 @@ public:
     using packed_type =
       ::cuda::std::__make_nbit_uint_t<sizeof(__value_type) * ::cuda::std::numeric_limits<unsigned char>::digits>;
 
-    auto __slot_ref             = ::cuda::atomic_ref<packed_type, _Scope>{*reinterpret_cast<packed_type*>(__address)};
+    auto* const __slot_ptr      = reinterpret_cast<packed_type*>(__address);
     auto __expected_packed      = ::cuda::std::bit_cast<packed_type>(__expected);
     const auto __desired_packed = ::cuda::std::bit_cast<packed_type>(__native_value(__desired));
 
-    const auto success =
-      __slot_ref.compare_exchange_strong(__expected_packed, __desired_packed, ::cuda::memory_order_relaxed);
+    const auto success = detail::__atomic_compare_exchange<_Scope>(__slot_ptr, __expected_packed, __desired_packed);
 
     if (success)
     {
@@ -1205,28 +1410,26 @@ public:
     auto __expected_key     = __expected.first;
     auto __expected_payload = empty_value_sentinel();
 
-    ::cuda::atomic_ref<__key_type, _Scope> key_ref(__address->first);
-    ::cuda::atomic_ref<mapped_type, _Scope> payload_ref(__address->second);
-
     const auto key_cas_success =
-      key_ref.compare_exchange_strong(__expected_key, __key_type{__desired.first}, ::cuda::memory_order_relaxed);
+      detail::__atomic_compare_exchange<_Scope>(&__address->first, __expected_key, __key_type{__desired.first});
     auto payload_cas_success =
-      payload_ref.compare_exchange_strong(__expected_payload, __desired.second, ::cuda::memory_order_relaxed);
+      detail::__atomic_compare_exchange<_Scope>(&__address->second, __expected_payload, mapped_type{__desired.second});
 
     // if __key success
     if (key_cas_success)
     {
       while (!payload_cas_success)
       {
-        payload_cas_success = payload_ref.compare_exchange_strong(
-          __expected_payload = empty_value_sentinel(), __desired.second, ::cuda::memory_order_relaxed);
+        __expected_payload  = empty_value_sentinel();
+        payload_cas_success = detail::__atomic_compare_exchange<_Scope>(
+          &__address->second, __expected_payload, mapped_type{__desired.second});
       }
       return __insert_result::__success;
     }
     else if (payload_cas_success)
     {
       // This is insert-specific, cannot for `erase` operations
-      payload_ref.store(empty_value_sentinel(), ::cuda::memory_order_relaxed);
+      detail::__atomic_store(&__address->second, empty_value_sentinel());
     }
 
     // Our __key was already present in the slot, so our __key is a duplicate
@@ -1255,16 +1458,14 @@ public:
   {
     using mapped_type = ::cuda::std::decay_t<decltype(empty_value_sentinel())>;
 
-    ::cuda::atomic_ref<__key_type, _Scope> key_ref(__address->first);
     auto __expected_key = __expected.first;
     const auto success =
-      key_ref.compare_exchange_strong(__expected_key, __key_type{__desired.first}, ::cuda::memory_order_relaxed);
+      detail::__atomic_compare_exchange<_Scope>(&__address->first, __expected_key, __key_type{__desired.first});
 
     // if __key success
     if (success)
     {
-      ::cuda::atomic_ref<mapped_type, _Scope> payload_ref(__address->second);
-      payload_ref.store(__desired.second, ::cuda::memory_order_relaxed);
+      detail::__atomic_store(&__address->second, mapped_type{__desired.second});
       return __insert_result::__success;
     }
 
@@ -1366,12 +1567,11 @@ public:
   template <class _Value>
   _CCCL_DEVICE_API void __wait_for_payload(_Value& __slot, _Value __sentinel) const noexcept
   {
-    auto __ref = ::cuda::atomic_ref<_Value, _Scope>{__slot};
     _Value __current;
     // TODO exponential backoff strategy
     do
     {
-      __current = __ref.load(::cuda::std::memory_order_relaxed);
+      __current = detail::__atomic_load(&__slot);
     } while (detail::__bitwise_compare(__current, __sentinel));
   }
 

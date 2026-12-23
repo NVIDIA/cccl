@@ -3,17 +3,32 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/double_buffer.cuh>
 #include <cub/device/device_segmented_sort.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/std/cstdint>
 #include <cuda/stream>
 
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_radix_rank.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
+#  include <cub/thread/thread_load.cuh>
+#  include <cub/warp/warp_load.cuh>
+#  include <cub/warp/warp_store.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceSegmentedSort::SortKeys env-based API", "[segmented_sort][keys][env]", CUB_SMALL)
 {
@@ -315,7 +330,7 @@ struct SegmentedSortPolicySelector
 
 CUB_TEST("cub::DeviceSegmentedSort::SortKeys with custom policy selector", "[segmented_sort][keys][env]", CUB_SMALL)
 {
-  // example-begin sort-keys-custom-policy
+  // example-begin sort-keys-tuning
   auto keys_in  = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto keys_out = thrust::device_vector<int>(7, thrust::no_init);
   auto offsets  = thrust::device_vector<int>{0, 3, 7};
@@ -330,7 +345,7 @@ CUB_TEST("cub::DeviceSegmentedSort::SortKeys with custom policy selector", "[seg
     cuda::execution::tune(SegmentedSortPolicySelector{}));
 
   thrust::device_vector<int> expected{6, 7, 8, 0, 3, 5, 9};
-  // example-end sort-keys-custom-policy
+  // example-end sort-keys-tuning
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(keys_out == expected);

@@ -1,21 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Allow nested NVTX ranges for this algorithm
-// #include "insert_nested_NVTX_range_guard.h"
+#include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/config.cuh>
+#include <cub/detail/mdspan_utils.cuh>
+
+#include <cuda/__cccl_config>
+
+#include <c2h/catch2_test_helper.h>
 
 // MSVC doesn't support __device__ lambdas
 #if !_CCCL_COMPILER(MSVC)
 
 #  include <cub/device/device_for.cuh>
 
-#  include <thrust/detail/raw_pointer_cast.h>
 #  include <thrust/device_vector.h>
-#  include <thrust/equal.h>
 #  include <thrust/fill.h>
 #  include <thrust/host_vector.h>
+#  include <thrust/memory.h>
 
 #  include <cuda/std/array>
 #  include <cuda/std/mdspan>
@@ -33,7 +35,7 @@ struct linear_store_3D
 
   cuda::std::span<data_t> d_output1_raw;
 
-  __device__ void operator()(int idx, int x, int y, int z)
+  __device__ void operator()(int idx, int x, int y, int z) const
   {
     d_output1_raw[idx] = {x, y, z};
   }

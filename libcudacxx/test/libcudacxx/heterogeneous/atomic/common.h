@@ -6,10 +6,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/atomic>
 #include <cuda/std/cassert>
 
 #include "../helpers.h"
+#include "../meta.h"
 #include "test_macros.h"
 
 template <int Operand>

@@ -14,6 +14,9 @@
 
 #include <cuda/experimental/execution.cuh>
 
+#include <utility>
+#include <vector>
+
 // IWYU pragma: begin_keep
 #include <condition_variable>
 #include <functional>

@@ -42,10 +42,7 @@
  */
 
 // includes, system
-#include <iostream>
-#include <map>
-#include <set>
-#include <utility>
+#include <cmath>
 
 #include <cuda_runtime.h>
 #include <stdio.h>
@@ -53,7 +50,6 @@
 #include <string.h>
 
 // Utilities and system includes
-#include <cuda/experimental/__places/partitions/blocked_partition.cuh>
 #include <cuda/experimental/stf.cuh>
 
 #include <cooperative_groups.h>

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -192,7 +192,7 @@ template <class _Interface>
 struct __find_index_of_base
 {
   template <class... _Interfaces>
-  static constexpr size_t __index = __find_index({__subsumes<_Interface, _Interfaces>...});
+  static constexpr size_t __index = ::cuda::__find_index({__subsumes<_Interface, _Interfaces>...});
 
   template <class... _Interfaces>
   using __call _CCCL_NODEBUG = ::cuda::std::integral_constant<size_t, __index<_Interfaces...>>;

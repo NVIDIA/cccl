@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -18,19 +18,22 @@
 #endif // no system header
 
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/constant.cuh>
-#include <cub/detail/log2.cuh>
+#include <cub/detail/match_any.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
 #include <cub/thread/thread_scan.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
+#include <cuda/__cmath/ilog.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__bit/countl.h>
 #include <cuda/std/__bit/popcount.h>
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -98,9 +101,11 @@ namespace detail
 }
 } // namespace detail
 
-inline ::std::ostream& operator<<(::std::ostream& os, RadixRankAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, RadixRankAlgorithm algo)
 {
-  return os << CUB_NS_QUALIFIER::detail::to_string(algo);
+  return os << _CUB::detail::to_string(algo);
 }
 #endif // _CCCL_HOSTED() && !_CCCL_DOXYGEN_INVOKED
 
@@ -108,12 +113,12 @@ CUB_NAMESPACE_END
 
 #if __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
 template <::cuda::std::same_as<char> CharT>
-struct std::formatter<CUB_NS_QUALIFIER::RadixRankAlgorithm, CharT> : formatter<const CharT*, CharT>
+struct std::formatter<_CUB::RadixRankAlgorithm, CharT> : formatter<const CharT*, CharT>
 {
   template <class FmtCtx>
-  auto format(const CUB_NS_QUALIFIER::RadixRankAlgorithm& algo, FmtCtx& ctx) const
+  auto format(const _CUB::RadixRankAlgorithm& algo, FmtCtx& ctx) const
   {
-    return formatter<const CharT*, CharT>::format(CUB_NS_QUALIFIER::detail::to_string(algo), ctx);
+    return formatter<const CharT*, CharT>::format(_CUB::detail::to_string(algo), ctx);
   }
 };
 #endif // __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
@@ -124,7 +129,7 @@ CUB_NAMESPACE_BEGIN
 template <int BinsPerThread>
 struct BlockRadixRankEmptyCallback
 {
-  _CCCL_DEVICE _CCCL_FORCEINLINE void operator()(int (&bins)[BinsPerThread]) {}
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void operator()(int (&bins)[BinsPerThread]) {}
 };
 
 #ifndef _CCCL_DOXYGEN_INVOKED // Do not document
@@ -133,23 +138,23 @@ namespace detail
 template <int Bits, int PartialWarpThreads, int PartialWarpId>
 struct warp_in_block_matcher_t
 {
-  static _CCCL_DEVICE ::cuda::std::uint32_t match_any(::cuda::std::uint32_t label, ::cuda::std::uint32_t warp_id)
+  _CCCL_DEVICE_API static ::cuda::std::uint32_t match_any(::cuda::std::uint32_t label, ::cuda::std::uint32_t warp_id)
   {
     if (warp_id == static_cast<::cuda::std::uint32_t>(PartialWarpId))
     {
-      return MatchAny<Bits, PartialWarpThreads>(label);
+      return _CUB::MatchAny<Bits, PartialWarpThreads>(label);
     }
 
-    return MatchAny<Bits>(label);
+    return _CUB::MatchAny<Bits>(label);
   }
 };
 
 template <int Bits, int PartialWarpId>
 struct warp_in_block_matcher_t<Bits, 0, PartialWarpId>
 {
-  static _CCCL_DEVICE ::cuda::std::uint32_t match_any(::cuda::std::uint32_t label, ::cuda::std::uint32_t warp_id)
+  _CCCL_DEVICE_API static ::cuda::std::uint32_t match_any(::cuda::std::uint32_t label, ::cuda::std::uint32_t warp_id)
   {
-    return MatchAny<Bits>(label);
+    return _CUB::MatchAny<Bits>(label);
   }
 };
 } // namespace detail
@@ -173,7 +178,8 @@ struct warp_in_block_matcher_t<Bits, 0, PartialWarpId>
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/block/block_radix_rank.cuh>
+//!    #include <cub/block/radix_rank_sort_operations.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -249,15 +255,14 @@ template <int BlockDimX,
           int BlockDimZ                         = 1>
 class BlockRadixRank
 {
-private:
   // Integer type for digit counters (to be packed into words of type PackedCounters)
   using DigitCounter = unsigned short;
 
   // Integer type for packing DigitCounters into columns of shared memory banks
   using PackedCounter =
-    ::cuda::std::_If<SMemConfig == cudaSharedMemBankSizeEightByte, unsigned long long, unsigned int>;
+    ::cuda::std::conditional_t<SMemConfig == cudaSharedMemBankSizeEightByte, unsigned long long, unsigned int>;
 
-  static constexpr DigitCounter max_tile_size = ::cuda::std::numeric_limits<DigitCounter>::max();
+  static constexpr DigitCounter max_tile_size = (::cuda::std::numeric_limits<DigitCounter>::max)();
 
   // The thread block size in threads
   static constexpr int BLOCK_THREADS = BlockDimX * BlockDimY * BlockDimZ;
@@ -269,13 +274,13 @@ private:
   static constexpr int WARPS            = (BLOCK_THREADS + WARP_THREADS - 1) / WARP_THREADS;
 
   static constexpr int BYTES_PER_COUNTER     = sizeof(DigitCounter);
-  static constexpr int LOG_BYTES_PER_COUNTER = Log2<BYTES_PER_COUNTER>::VALUE;
+  static constexpr int LOG_BYTES_PER_COUNTER = ::cuda::ilog2(BYTES_PER_COUNTER);
 
   static constexpr int PACKING_RATIO     = static_cast<int>(sizeof(PackedCounter) / sizeof(DigitCounter));
-  static constexpr int LOG_PACKING_RATIO = Log2<PACKING_RATIO>::VALUE;
+  static constexpr int LOG_PACKING_RATIO = ::cuda::ilog2(PACKING_RATIO);
 
   // Always at least one lane
-  static constexpr int LOG_COUNTER_LANES = ::cuda::std::max(RadixBits - LOG_PACKING_RATIO, 0);
+  static constexpr int LOG_COUNTER_LANES = (::cuda::std::max) (RadixBits - LOG_PACKING_RATIO, 0);
   static constexpr int COUNTER_LANES     = 1 << LOG_COUNTER_LANES;
 
   // The number of packed counters per thread (plus one for padding)
@@ -285,7 +290,7 @@ private:
 public:
   /// Number of bin-starting offsets tracked per thread
   static constexpr int BINS_TRACKED_PER_THREAD =
-    ::cuda::std::max(1, (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS);
+    (::cuda::std::max) (1, (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS);
 
 private:
   /// BlockScan type
@@ -318,7 +323,7 @@ private:
   /**
    * Internal storage allocator
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
   {
     __shared__ _TempStorage private_storage;
     return private_storage;
@@ -327,7 +332,7 @@ private:
   /**
    * Performs upsweep raking reduction, returning the aggregate
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE PackedCounter Upsweep()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE PackedCounter Upsweep()
   {
     auto& smem_raking_ptr = temp_storage.aliasable.raking_grid[linear_tid];
     if constexpr (MemoizeOuterScan)
@@ -338,23 +343,23 @@ private:
       {
         cached_segment[i] = smem_raking_ptr[i];
       }
-      return cub::ThreadReduce(::cuda::std::span<PackedCounter, RAKING_SEGMENT>{cached_segment}, ::cuda::std::plus<>{});
+      return _CUB::ThreadReduce(::cuda::std::span<PackedCounter, RAKING_SEGMENT>{cached_segment}, ::cuda::std::plus<>{});
     }
     else
     {
-      return cub::ThreadReduce(smem_raking_ptr, ::cuda::std::plus<>{});
+      return _CUB::ThreadReduce(smem_raking_ptr, ::cuda::std::plus<>{});
     }
   }
 
   /// Performs exclusive downsweep raking scan
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveDownsweep(PackedCounter raking_partial)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveDownsweep(PackedCounter raking_partial)
   {
     PackedCounter* smem_raking_ptr = temp_storage.aliasable.raking_grid[linear_tid];
 
-    PackedCounter* raking_ptr = (MemoizeOuterScan) ? cached_segment : smem_raking_ptr;
+    PackedCounter* raking_ptr = MemoizeOuterScan ? cached_segment : smem_raking_ptr;
 
     // Exclusive raking downsweep scan
-    detail::ThreadScanExclusive<RAKING_SEGMENT>(raking_ptr, raking_ptr, ::cuda::std::plus<>{}, raking_partial);
+    _CUB::detail::ThreadScanExclusive<RAKING_SEGMENT>(raking_ptr, raking_ptr, ::cuda::std::plus<>{}, raking_partial);
 
     if (MemoizeOuterScan)
     {
@@ -370,7 +375,7 @@ private:
   /**
    * Reset shared memory digit counters
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ResetCounters()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ResetCounters()
   {
     // Reset shared memory digit counters
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -385,7 +390,7 @@ private:
    */
   struct PrefixCallBack
   {
-    _CCCL_DEVICE _CCCL_FORCEINLINE PackedCounter operator()(PackedCounter block_aggregate)
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE PackedCounter operator()(PackedCounter block_aggregate)
     {
       PackedCounter block_prefix = 0;
 
@@ -403,7 +408,7 @@ private:
   /**
    * Scan shared memory digit counters.
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScanCounters()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScanCounters()
   {
     // Upsweep scan
     const PackedCounter raking_partial = Upsweep();
@@ -426,9 +431,9 @@ public:
   //! @{
 
   //! @brief Collective constructor using a private static allocation of shared memory as temporary storage.
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixRank()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixRank()
       : temp_storage(PrivateStorage())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   /**
@@ -437,9 +442,9 @@ public:
    * @param[in] temp_storage
    *   Reference to memory allocation having layout type TempStorage
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixRank(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixRank(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -459,7 +464,7 @@ public:
    *   The digit extractor
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], DigitExtractorT digit_extractor)
   {
     static_assert(BLOCK_THREADS * KeysPerThread <= max_tile_size,
@@ -537,7 +542,7 @@ public:
    *    (threadIdx.x * BINS_TRACKED_PER_THREAD) + BINS_TRACKED_PER_THREAD - 1]
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread],
            int (&ranks)[KeysPerThread],
            DigitExtractorT digit_extractor,
@@ -565,7 +570,7 @@ public:
         // Obtain ex/inclusive digit counts.  (Unfortunately these all reside in the
         // first counter column, resulting in unavoidable bank conflicts.)
         const unsigned int counter_lane = (bin_idx & (COUNTER_LANES - 1));
-        const unsigned int sub_counter  = bin_idx >> (LOG_COUNTER_LANES);
+        const unsigned int sub_counter  = bin_idx >> LOG_COUNTER_LANES;
 
         exclusive_digit_prefix[track] = temp_storage.aliasable.digit_counters[counter_lane][0][sub_counter];
       }
@@ -586,7 +591,6 @@ template <int BlockDimX,
           int BlockDimZ                         = 1>
 class BlockRadixRankMatch
 {
-private:
   using RankT         = int32_t;
   using DigitCounterT = int32_t;
 
@@ -609,7 +613,7 @@ private:
 public:
   /// Number of bin-starting offsets tracked per thread
   static constexpr int BINS_TRACKED_PER_THREAD =
-    ::cuda::std::max(1, (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS);
+    (::cuda::std::max) (1, (RADIX_DIGITS + BLOCK_THREADS - 1) / BLOCK_THREADS);
 
 private:
   /// BlockScan type
@@ -648,9 +652,9 @@ public:
    * @param[in] temp_storage
    *   Reference to memory allocation having layout type TempStorage
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixRankMatch(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixRankMatch(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -672,7 +676,7 @@ public:
    * separate output parameter of RankKeys().
    */
   template <int KeysPerThread, typename CountsCallback>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void CallBack(CountsCallback callback)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void CallBack(CountsCallback callback)
   {
     int bins[BINS_TRACKED_PER_THREAD];
     // Get count for each digit
@@ -718,7 +722,7 @@ public:
    *   Callback to receive digit counts
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT, typename CountsCallback>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread],
            int (&ranks)[KeysPerThread],
            DigitExtractorT digit_extractor,
@@ -753,7 +757,7 @@ public:
 
       // Mask of peers who have same digit as me
       ::cuda::std::uint32_t peer_mask =
-        detail::warp_in_block_matcher_t<RadixBits, PARTIAL_WARP_THREADS, WARPS - 1>::match_any(digit, warp_id);
+        _CUB::detail::warp_in_block_matcher_t<RadixBits, PARTIAL_WARP_THREADS, WARPS - 1>::match_any(digit, warp_id);
 
       // Pointer to smem digit counter for this key
       digit_counters[ITEM] = &temp_storage.aliasable.warp_digit_counters[digit][warp_id];
@@ -762,7 +766,7 @@ public:
       const DigitCounterT warp_digit_prefix = *digit_counters[ITEM];
 
       // Warp-sync
-      __syncwarp(0xFFFFFFFF);
+      ::__syncwarp(0xFFFFFFFF);
 
       // Number of peers having same digit as me
       const int32_t digit_count = ::cuda::std::popcount(peer_mask);
@@ -777,7 +781,7 @@ public:
       }
 
       // Warp-sync
-      __syncwarp(0xFFFFFFFF);
+      ::__syncwarp(0xFFFFFFFF);
 
       // Number of prior keys having same digit
       ranks[ITEM] = warp_digit_prefix + DigitCounterT(peer_digit_prefix);
@@ -818,7 +822,7 @@ public:
   }
 
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], DigitExtractorT digit_extractor)
   {
     RankKeys(keys, ranks, digit_extractor, BlockRadixRankEmptyCallback<BINS_TRACKED_PER_THREAD>());
@@ -847,7 +851,7 @@ public:
    *   Callback to receive digit counts
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT, typename CountsCallback>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void RankKeys(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void RankKeys(
     UnsignedBits (&keys)[KeysPerThread],
     int (&ranks)[KeysPerThread],
     DigitExtractorT digit_extractor,
@@ -888,7 +892,7 @@ public:
    *    (threadIdx.x * BINS_TRACKED_PER_THREAD) + BINS_TRACKED_PER_THREAD - 1]
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread],
            int (&ranks)[KeysPerThread],
            DigitExtractorT digit_extractor,
@@ -970,19 +974,19 @@ struct BlockRadixRankMatchEarlyCounts
     int warp;
     int lane;
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE ::cuda::std::uint32_t Digit(UnsignedBits key)
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE ::cuda::std::uint32_t Digit(UnsignedBits key)
     {
       ::cuda::std::uint32_t digit = digit_extractor.Digit(key);
       return IsDescending ? RADIX_DIGITS - 1 - digit : digit;
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE int ThreadBin(int u)
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE int ThreadBin(int u)
     {
-      const int bin = threadIdx.x * BINS_PER_THREAD + u;
+      const int bin = (threadIdx.x * BINS_PER_THREAD) + u;
       return IsDescending ? RADIX_DIGITS - 1 - bin : bin;
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void ComputeHistogramsWarp(UnsignedBits (&keys)[KeysPerThread])
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void ComputeHistogramsWarp(UnsignedBits (&keys)[KeysPerThread])
     {
       // int* warp_offsets = &s.warp_offsets[warp][0];
       int (&warp_histograms)[RADIX_DIGITS][NumParts] = s.warp_histograms[warp];
@@ -1007,7 +1011,7 @@ struct BlockRadixRankMatchEarlyCounts
           match_masks[bin] = 0;
         }
       }
-      __syncwarp(WARP_MASK);
+      ::__syncwarp(WARP_MASK);
 
       // compute private per-part histograms
       const int part = lane % NumParts;
@@ -1015,22 +1019,22 @@ struct BlockRadixRankMatchEarlyCounts
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int u = 0; u < KeysPerThread; ++u)
       {
-        atomicAdd(&warp_histograms[Digit(keys[u])][part], 1);
+        ::atomicAdd(&warp_histograms[Digit(keys[u])][part], 1);
       }
 
       // sum different parts;
       // no extra work is necessary if NumParts == 1
       if constexpr (NumParts > 1)
       {
-        __syncwarp(WARP_MASK);
+        ::__syncwarp(WARP_MASK);
         constexpr int WARP_BINS_PER_THREAD = RADIX_DIGITS / WARP_THREADS;
         int bins[WARP_BINS_PER_THREAD];
 
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int u = 0; u < WARP_BINS_PER_THREAD; ++u)
         {
-          const int bin = lane + u * WARP_THREADS;
-          bins[u]       = cub::ThreadReduce(warp_histograms[bin], ::cuda::std::plus<>{});
+          const int bin = lane + (u * WARP_THREADS);
+          bins[u]       = _CUB::ThreadReduce(warp_histograms[bin], ::cuda::std::plus<>{});
         }
         __syncthreads();
 
@@ -1040,13 +1044,13 @@ struct BlockRadixRankMatchEarlyCounts
         _CCCL_PRAGMA_UNROLL_FULL()
         for (int u = 0; u < WARP_BINS_PER_THREAD; ++u)
         {
-          const int bin     = lane + u * WARP_THREADS;
+          const int bin     = lane + (u * WARP_THREADS);
           warp_offsets[bin] = bins[u];
         }
       }
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void ComputeOffsetsWarpUpsweep(int (&bins)[BINS_PER_THREAD])
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void ComputeOffsetsWarpUpsweep(int (&bins)[BINS_PER_THREAD])
     {
       // sum up warp-private histograms
       _CCCL_PRAGMA_UNROLL_FULL()
@@ -1067,7 +1071,7 @@ struct BlockRadixRankMatchEarlyCounts
       }
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void ComputeOffsetsWarpDownsweep(int (&offsets)[BINS_PER_THREAD])
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void ComputeOffsetsWarpDownsweep(int (&offsets)[BINS_PER_THREAD])
     {
       _CCCL_PRAGMA_UNROLL_FULL()
       for (int u = 0; u < BINS_PER_THREAD; ++u)
@@ -1085,7 +1089,7 @@ struct BlockRadixRankMatchEarlyCounts
       }
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void ComputeRanksItem(
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void ComputeRanksItem(
       UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], detail::constant_t<WARP_MATCH_ATOMIC_OR>)
     {
       // compute key ranks
@@ -1098,8 +1102,8 @@ struct BlockRadixRankMatchEarlyCounts
       {
         ::cuda::std::uint32_t bin           = Digit(keys[u]);
         ::cuda::std::uint32_t* p_match_mask = &match_masks[bin];
-        atomicOr(p_match_mask, lane_mask);
-        __syncwarp(WARP_MASK);
+        ::atomicOr(p_match_mask, lane_mask);
+        ::__syncwarp(WARP_MASK);
         ::cuda::std::uint32_t bin_mask = *p_match_mask;
         // TODO(bgruber): __bit_log2 regresses cub.bench.radix_sort.keys.base up to 30% on H200, see cccl_private/#586
         // int leader      = ::cuda::std::__bit_log2(bin_mask);
@@ -1109,19 +1113,19 @@ struct BlockRadixRankMatchEarlyCounts
         if (lane == leader)
         {
           // atomic is a bit faster
-          warp_offset = atomicAdd(&warp_offsets[bin], popc);
+          warp_offset = ::atomicAdd(&warp_offsets[bin], popc);
         }
-        warp_offset = __shfl_sync(WARP_MASK, warp_offset, leader);
+        warp_offset = ::__shfl_sync(WARP_MASK, warp_offset, leader);
         if (lane == leader)
         {
           *p_match_mask = 0;
         }
-        __syncwarp(WARP_MASK);
+        ::__syncwarp(WARP_MASK);
         ranks[u] = warp_offset + popc - 1;
       }
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void ComputeRanksItem(
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void ComputeRanksItem(
       UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], detail::constant_t<WARP_MATCH_ANY>)
     {
       // compute key ranks
@@ -1132,7 +1136,7 @@ struct BlockRadixRankMatchEarlyCounts
       {
         ::cuda::std::uint32_t bin = Digit(keys[u]);
         ::cuda::std::uint32_t bin_mask =
-          detail::warp_in_block_matcher_t<RadixBits, PARTIAL_WARP_THREADS, BLOCK_WARPS - 1>::match_any(bin, warp);
+          _CUB::detail::warp_in_block_matcher_t<RadixBits, PARTIAL_WARP_THREADS, BLOCK_WARPS - 1>::match_any(bin, warp);
         // TODO(bgruber): __bit_log2 regresses cub.bench.radix_sort.keys.base up to 30% on H200, see cccl_private/#586
         // int leader      = ::cuda::std::__bit_log2(bin_mask);
         const int leader = (WARP_THREADS - 1) - ::cuda::std::countl_zero(bin_mask);
@@ -1141,14 +1145,14 @@ struct BlockRadixRankMatchEarlyCounts
         if (lane == leader)
         {
           // atomic is a bit faster
-          warp_offset = atomicAdd(&warp_offsets[bin], popc);
+          warp_offset = ::atomicAdd(&warp_offsets[bin], popc);
         }
-        warp_offset = __shfl_sync(WARP_MASK, warp_offset, leader);
+        warp_offset = ::__shfl_sync(WARP_MASK, warp_offset, leader);
         ranks[u]    = warp_offset + popc - 1;
       }
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE void RankKeys(
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE void RankKeys(
       UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], int (&exclusive_digit_prefix)[BINS_PER_THREAD])
     {
       ComputeHistogramsWarp(keys);
@@ -1165,7 +1169,7 @@ struct BlockRadixRankMatchEarlyCounts
       ComputeRanksItem(keys, ranks, detail::constant_v<MatchAlgorithm>);
     }
 
-    _CCCL_DEVICE _CCCL_FORCEINLINE
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE
     BlockRadixRankMatchInternal(TempStorage& temp_storage, DigitExtractorT digit_extractor, CountsCallback callback)
         : s(temp_storage)
         , digit_extractor(digit_extractor)
@@ -1175,7 +1179,7 @@ struct BlockRadixRankMatchEarlyCounts
     {}
   };
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixRankMatchEarlyCounts(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixRankMatchEarlyCounts(TempStorage& temp_storage)
       : temp_storage(temp_storage)
   {}
 
@@ -1184,7 +1188,7 @@ struct BlockRadixRankMatchEarlyCounts
    *        provided for the corresponding thread.
    */
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT, typename CountsCallback>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void RankKeys(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void RankKeys(
     UnsignedBits (&keys)[KeysPerThread],
     int (&ranks)[KeysPerThread],
     DigitExtractorT digit_extractor,
@@ -1197,7 +1201,7 @@ struct BlockRadixRankMatchEarlyCounts
   }
 
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread],
            int (&ranks)[KeysPerThread],
            DigitExtractorT digit_extractor,
@@ -1210,7 +1214,7 @@ struct BlockRadixRankMatchEarlyCounts
   }
 
   template <typename UnsignedBits, int KeysPerThread, typename DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(UnsignedBits (&keys)[KeysPerThread], int (&ranks)[KeysPerThread], DigitExtractorT digit_extractor)
   {
     int exclusive_digit_prefix[BINS_PER_THREAD];
@@ -1230,16 +1234,16 @@ namespace detail
 // - Support multi-dimensional thread blocks in the rest of implementations
 // - Repurpose BlockRadixRank as an entry name with the algorithm template parameter
 template <RadixRankAlgorithm RankAlgorithm, int BlockDimX, int RadixBits, bool IsDescending, BlockScanAlgorithm ScanAlgorithm>
-using block_radix_rank_t = ::cuda::std::_If<
+using block_radix_rank_t = ::cuda::std::conditional_t<
   RankAlgorithm == RADIX_RANK_BASIC,
   BlockRadixRank<BlockDimX, RadixBits, IsDescending, false, ScanAlgorithm>,
-  ::cuda::std::_If<
+  ::cuda::std::conditional_t<
     RankAlgorithm == RADIX_RANK_MEMOIZE,
     BlockRadixRank<BlockDimX, RadixBits, IsDescending, true, ScanAlgorithm>,
-    ::cuda::std::_If<
+    ::cuda::std::conditional_t<
       RankAlgorithm == RADIX_RANK_MATCH,
       BlockRadixRankMatch<BlockDimX, RadixBits, IsDescending, ScanAlgorithm>,
-      ::cuda::std::_If<
+      ::cuda::std::conditional_t<
         RankAlgorithm == RADIX_RANK_MATCH_EARLY_COUNTS_ANY,
         BlockRadixRankMatchEarlyCounts<BlockDimX, RadixBits, IsDescending, ScanAlgorithm, WARP_MATCH_ANY>,
         BlockRadixRankMatchEarlyCounts<BlockDimX, RadixBits, IsDescending, ScanAlgorithm, WARP_MATCH_ATOMIC_OR>>>>>;

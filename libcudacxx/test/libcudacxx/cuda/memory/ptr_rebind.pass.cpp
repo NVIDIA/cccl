@@ -16,6 +16,8 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <typename T, typename U, typename V>
@@ -39,7 +41,7 @@ TEST_HOST_DEVICE_FUNC bool test()
   return true;
 }
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test_device()
 {
   __shared__ int smem_value[4];
   auto ptr = smem_value;
@@ -49,6 +51,6 @@ __global__ void test_kernel()
 int main(int, char**)
 {
   assert(test());
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 1>>>(); assert(cudaDeviceSynchronize() == cudaSuccess);))
+  NV_IF_TARGET(NV_IS_DEVICE, (test_device();))
   return 0;
 }

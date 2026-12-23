@@ -15,6 +15,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 #include "cg_solver.cuh"
 #include "dot.cuh"
 

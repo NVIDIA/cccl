@@ -10,6 +10,8 @@
 #ifndef TEST_STD_CONTAINERS_VIEWS_MDSPAN_CONVERTIBLE_TO_INTEGRAL_H
 #define TEST_STD_CONTAINERS_VIEWS_MDSPAN_CONVERTIBLE_TO_INTEGRAL_H
 
+#include <cuda/std/type_traits>
+
 #include "CommonHelpers.h"
 #include "test_macros.h"
 

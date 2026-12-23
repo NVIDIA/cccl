@@ -22,18 +22,23 @@
  * fake domains run correctly.
  */
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+
+#include <cuda.h>
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 
 __global__ void add_one(slice<double> x)
 {
-  const int tid      = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid      = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   const int nthreads = static_cast<int>(gridDim.x * blockDim.x);
 
   const size_t n = x.extent(0);

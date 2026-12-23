@@ -6,16 +6,16 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_copy.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,11 +23,14 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/device/dispatch/dispatch_batch_memcpy.cuh>
 #include <cub/device/dispatch/dispatch_copy_mdspan.cuh>
 #include <cub/device/dispatch/tuning/tuning_batch_memcpy.cuh>
+#include <cub/util_namespace.cuh>
 
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
@@ -41,8 +44,8 @@ CUB_NAMESPACE_BEGIN
 //! Tuning
 //! +++++++++++++++++++++++++++++++++++++++++++++
 //!
-//! The Batched algorithms in DeviceCopy that accept an environment can be tuned by passing a custom :ref:`policy
-//! selector <cub-policy-selectors>` that returns a :cpp:struct:`cub::BatchedCopyPolicy`, as shown in the example below:
+//! The Batched algorithms in DeviceCopy can be tuned by passing a custom :ref:`policy selector <cub-policy-selectors>`
+//! that returns a :cpp:struct:`cub::BatchedCopyPolicy`, as shown in the example below:
 //!
 //!  .. literalinclude:: ../../../cub/test/catch2_test_device_copy_env_api.cu
 //!      :language: c++
@@ -189,9 +192,9 @@ struct DeviceCopy
     using BlockOffsetT            = uint32_t;
     using default_policy_selector = detail::batch_memcpy::policy_selector;
 
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       d_temp_storage, temp_storage_bytes, env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) {
-        return detail::batch_memcpy::dispatch<CopyAlg::Copy, BlockOffsetT>(
+        return _CUB::detail::batch_memcpy::dispatch<CopyAlg::Copy, BlockOffsetT>(
           storage, bytes, input_it, output_it, sizes, num_ranges, stream, policy_selector);
       });
   }
@@ -266,9 +269,9 @@ struct DeviceCopy
     using BlockOffsetT            = uint32_t;
     using default_policy_selector = detail::batch_memcpy::policy_selector;
 
-    return detail::dispatch_with_env_and_tuning<default_policy_selector>(
+    return _CUB::detail::dispatch_with_env_and_tuning<default_policy_selector>(
       env, [&](auto policy_selector, void* storage, size_t& bytes, auto stream) {
-        return detail::batch_memcpy::dispatch<CopyAlg::Copy, BlockOffsetT>(
+        return _CUB::detail::batch_memcpy::dispatch<CopyAlg::Copy, BlockOffsetT>(
           storage, bytes, input_it, output_it, sizes, num_ranges, stream, policy_selector);
       });
   }
@@ -373,7 +376,7 @@ struct DeviceCopy
     }
 
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceCopy::Copy");
-    return detail::copy_mdspan::copy(mdspan_in, mdspan_out, env);
+    return _CUB::detail::copy_mdspan::copy(mdspan_in, mdspan_out, env);
   }
 
   //! @rst
@@ -462,7 +465,7 @@ struct DeviceCopy
        const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceCopy::Copy");
-    return detail::copy_mdspan::copy(mdspan_in, mdspan_out, env);
+    return _CUB::detail::copy_mdspan::copy(mdspan_in, mdspan_out, env);
   }
 };
 

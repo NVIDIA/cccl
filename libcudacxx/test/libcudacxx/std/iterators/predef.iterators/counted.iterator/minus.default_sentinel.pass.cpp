@@ -13,6 +13,7 @@
 // friend constexpr iter_difference_t<I> operator-(
 //   default_sentinel_t, const counted_iterator& y);
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

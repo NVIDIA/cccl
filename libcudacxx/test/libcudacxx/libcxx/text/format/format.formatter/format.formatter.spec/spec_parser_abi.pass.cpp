@@ -21,6 +21,8 @@
 #include <cuda/std/cstring>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <class CharT>
@@ -138,7 +140,7 @@ TEST_HOST_DEVICE_FUNC void test()
 #endif // _CCCL_HAS_WCHAR_T()
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <class T>
 __global__ void test_host_device_abi_compatiblity_kernel(cuda::std::__fmt_spec_parser<T> value)
 {
@@ -181,7 +183,7 @@ void test_host_device_abi_compatiblity()
   test_host_device_abi_compatiblity<wchar_t>();
 #  endif // _CCCL_HAS_WCHAR_T()
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

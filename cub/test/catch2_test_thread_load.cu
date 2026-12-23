@@ -3,7 +3,10 @@
 
 #include <cub/thread/thread_load.cuh>
 
+#include <thrust/memory.h>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 struct non_default_constructible
 {
@@ -56,5 +59,44 @@ CUB_TEST("ThreadLoad works with non-default-constructible types", "[thread][load
   {
     REQUIRE(h_output[i].a == i);
     REQUIRE(h_output[i].b == -i);
+  }
+}
+
+struct alignas(32) aligned_to_32_bytes
+{
+  int values[8];
+};
+
+// LOAD_LDG loads types aligned to 32 bytes with a single access on sm_100 and newer, and with two 16 byte accesses
+// before
+CUB_TEST("ThreadLoad loads types aligned to 32 bytes", "[thread][load]", CUB_SMALL, modifiers)
+{
+  using T                 = aligned_to_32_bytes;
+  constexpr auto modifier = c2h::get<0, TestType>::value;
+  constexpr int num_items = 128;
+
+  c2h::host_vector<T> h_input(num_items);
+  for (int i = 0; i < num_items; i++)
+  {
+    for (int j = 0; j < 8; j++)
+    {
+      h_input[i].values[j] = (8 * i) + j;
+    }
+  }
+  const c2h::device_vector<T> d_input(h_input);
+  c2h::device_vector<T> d_output(num_items);
+
+  thread_load_kernel<modifier>
+    <<<1, num_items>>>(thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_output.data()));
+  REQUIRE(cudaSuccess == cudaPeekAtLastError());
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  const c2h::host_vector<T> h_output(d_output);
+  for (int i = 0; i < num_items; i++)
+  {
+    for (int j = 0; j < 8; j++)
+    {
+      REQUIRE(h_output[i].values[j] == (8 * i) + j);
+    }
   }
 }

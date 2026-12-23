@@ -3,20 +3,27 @@
 
 #include <cub/device/device_find.cuh>
 #include <cub/device/dispatch/tuning/tuning_find_bound_sorted_values.cuh>
+#include <cub/util_device.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 
 #include <cuda/cmath>
+#include <cuda/devices>
 #include <cuda/iterator>
+#include <cuda/std/functional>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -215,7 +222,7 @@ void test_sorted_heterogeneous(Variant variant, HostVariant host_variant)
   c2h::host_vector<int> values_h(values_num_items);
   for (int i = 0; i < values_num_items; ++i)
   {
-    values_h[i] = i * 7 - 10; // includes values before, inside, and after the range
+    values_h[i] = (i * 7) - 10; // includes values before, inside, and after the range
   }
 
   const c2h::device_vector<heterogeneous_key> range_d = range_h;
@@ -261,7 +268,7 @@ void test_sorted_uint32_limit(Variant variant, HostVariant host_variant)
   CAPTURE(range_num_items, values_num_items, tile_size);
 
   const auto range  = cuda::counting_iterator<value_type>{0};
-  const auto values = cuda::counting_iterator<value_type>{range_num_items - values_num_items / 2};
+  const auto values = cuda::counting_iterator<value_type>{range_num_items - (values_num_items / 2)};
 
   c2h::device_vector<value_type> offsets_d(values_num_items, max_count);
   variant(range,

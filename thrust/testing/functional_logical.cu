@@ -1,7 +1,10 @@
-#include <thrust/functional.h>
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/transform.h>
 
-#include <algorithm>
+#include <cuda/std/functional>
+
+#include <cstddef>
 #include <functional>
 
 #include <unittest/unittest.h>

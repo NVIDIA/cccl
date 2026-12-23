@@ -12,7 +12,6 @@
 // <cuda/__mdspan/layout_stride_relaxed.h>
 
 #include <cuda/mdspan>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>

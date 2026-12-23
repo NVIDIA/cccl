@@ -21,8 +21,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 

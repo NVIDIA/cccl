@@ -12,16 +12,17 @@
 #include <cuda/devices>
 #include <cuda/memory_resource>
 #include <cuda/std/algorithm>
-#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
-#include <cuda/std/tuple>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
+#include <cstddef>
 #include <stdexcept>
 
+#include <testing.cuh>
+
 #include "helper.h"
-#include "types.h"
 
 template <class T, class = void>
 inline constexpr bool has_at = false;

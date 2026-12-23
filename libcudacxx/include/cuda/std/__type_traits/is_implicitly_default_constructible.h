@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -41,15 +41,17 @@ struct __is_implicitly_default_constructible : false_type
 {};
 
 template <class _Tp>
-struct __is_implicitly_default_constructible<_Tp,
-                                             decltype(__test_implicit_default_constructible<_Tp const&>({})),
-                                             true_type> : true_type
+struct __is_implicitly_default_constructible<
+  _Tp,
+  decltype(::cuda::std::__test_implicit_default_constructible<_Tp const&>({})),
+  true_type> : true_type
 {};
 
 template <class _Tp>
-struct __is_implicitly_default_constructible<_Tp,
-                                             decltype(__test_implicit_default_constructible<_Tp const&>({})),
-                                             false_type> : false_type
+struct __is_implicitly_default_constructible<
+  _Tp,
+  decltype(::cuda::std::__test_implicit_default_constructible<_Tp const&>({})),
+  false_type> : false_type
 {};
 
 _CCCL_END_NAMESPACE_CUDA_STD

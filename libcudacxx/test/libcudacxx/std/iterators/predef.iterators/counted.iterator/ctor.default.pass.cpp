@@ -10,6 +10,7 @@
 
 // constexpr counted_iterator() requires default_initializable<I> = default;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

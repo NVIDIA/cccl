@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,6 +27,7 @@
 #  include <cuda/__mdspan/__copy/mdspan_d2d.h>
 #  include <cuda/__mdspan/host_device_accessor.h>
 #  include <cuda/__mdspan/host_device_mdspan.h>
+#  include <cuda/__nvtx/nvtx.h>
 #  include <cuda/__stream/get_stream.h>
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/__concepts/concept_macros.h>
@@ -62,6 +63,7 @@ struct __pstl_dispatch<__pstl_algorithm::__mdspan_copy, __execution_backend::__c
     const ::cuda::std::mdspan<_TpIn, _ExtentsIn, _LayoutPolicyIn, ::cuda::device_accessor<_AccessorPolicyIn>>& __src,
     const ::cuda::std::mdspan<_TpOut, _ExtentsOut, _LayoutPolicyOut, ::cuda::device_accessor<_AccessorPolicyOut>>& __dst)
   {
+    _CCCL_NVTX_RANGE_SCOPE("cuda::std::copy");
     const auto __stream = ::cuda::__call_or(::cuda::get_stream, ::cuda::stream_ref{::cudaStream_t{}}, __policy);
     [[maybe_unused]] const auto __ctx = ::cuda::std::execution::__pstl_ensure_current_ctx_for(__policy);
 

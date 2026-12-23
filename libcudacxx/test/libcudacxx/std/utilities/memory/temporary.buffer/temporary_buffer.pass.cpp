@@ -29,8 +29,6 @@
 #include <cuda/std/memory>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   cuda::std::pair<int*, cuda::std::ptrdiff_t> ip = cuda::std::get_temporary_buffer<int>(5);

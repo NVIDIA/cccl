@@ -13,8 +13,11 @@
 // <random>
 
 #include <cuda/__random/pcg_engine.h>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 
 #include "random_utilities/test_engine.h"
+#include "test_macros.h"
 
 #if _CCCL_HAS_INT128()
 TEST_HOST_DEVICE_FUNC constexpr void compare(__uint128_t x, cuda::__pcg_uint128_fallback b)

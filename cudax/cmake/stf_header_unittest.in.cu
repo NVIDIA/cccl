@@ -3,7 +3,7 @@
 // clang-format off
 #define UNITTESTED_FILE "@source@"
 
-#include <cuda/experimental/__stf/utility/unittest.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh> // IWYU pragma: keep
 
-#include <@source@>
+#include <@source@> // IWYU pragma: keep
 //clang-format on

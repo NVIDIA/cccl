@@ -11,11 +11,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#include <cub/util_namespace.cuh>
-
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,18 +26,23 @@
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/deferred_parameter.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/warpspeed/look_ahead.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_scan_lookahead.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 #include <cub/thread/thread_load.cuh>
+#include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
@@ -99,11 +102,28 @@ struct DeviceScanKernelSource
                      StableReductionOrder,
                      IsDeferred>)
 
-  CUB_DEFINE_KERNEL_GETTER(BatchInitKernel, DeviceScanBatchInitKernel<PolicySelector, ScanTileStateT, AccumT>)
+  CUB_DEFINE_KERNEL_GETTER(LookaheadBatchInitKernel, DeviceScanLookaheadBatchInitKernel<PolicySelector, AccumT>)
+
+  CUB_DEFINE_KERNEL_GETTER(
+    LookaheadBatchScanKernel,
+    DeviceScanLookaheadBatchKernel<
+      PolicySelector,
+      UnwrappedInputIteratorT,
+      UnwrappedOutputIteratorT,
+      ScanOpT,
+      InitValueT,
+      OffsetT,
+      KernelNumItemsT,
+      AccumT,
+      EnforceInclusive == ForceInclusive::Yes,
+      StableReductionOrder>)
+
+  CUB_DEFINE_KERNEL_GETTER(BatchInitKernel,
+                           DeviceScanBatchInitKernel<batch_policy_selector<PolicySelector>, ScanTileStateT, AccumT>)
 
   CUB_DEFINE_KERNEL_GETTER(
     BatchScanKernel,
-    DeviceScanBatchKernel<PolicySelector,
+    DeviceScanBatchKernel<batch_policy_selector<PolicySelector>,
                           UnwrappedInputIteratorT,
                           UnwrappedOutputIteratorT,
                           ScanTileStateT,
@@ -155,6 +175,12 @@ struct DeviceScanKernelSource
     return sizeof(scan_batch_state<AccumT>);
   }
 
+  CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_batch_state_size(int num_buffers)
+  {
+    return sizeof(warpspeed::lookahead_batch_state<AccumT, 1>)
+         + (static_cast<::cuda::std::size_t>(num_buffers - 1) * sizeof(warpspeed::lookahead_buffer_state<AccumT>));
+  }
+
   CUB_RUNTIME_FUNCTION static constexpr ::cuda::std::size_t lookahead_tile_state_size()
   {
     return sizeof(warpspeed::tile_state_t<AccumT>);
@@ -172,8 +198,8 @@ struct DeviceScanKernelSource
     return arg;
   }
 
-  CUB_RUNTIME_FUNCTION static constexpr auto
-  lookahead_make_tile_state_kernel_arg(void* ts, ::cuda::std::uint32_t* atomic_counter = nullptr)
+  CUB_RUNTIME_FUNCTION static constexpr auto lookahead_make_tile_state_kernel_arg(
+    void* ts, ::cuda::std::uint32_t* atomic_counter = nullptr) // NOLINT(readability-non-const-parameter)
   {
     tile_state_kernel_arg_t<ScanTileStateT, AccumT> arg;
     ::cuda::std::__construct_at(
@@ -208,9 +234,9 @@ _CCCL_HOST_DEVICE_API constexpr auto convert_policy() -> ScanPolicy
 template <typename PolicyHub>
 struct policy_selector_from_hub
 {
-  [[nodiscard]] _CCCL_DEVICE_API constexpr auto operator()(::cuda::compute_capability /*cc*/) const -> ScanPolicy
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability /*cc*/) const -> ScanPolicy
   {
-    return convert_policy<typename PolicyHub::MaxPolicy::ActivePolicy>();
+    return _CUB::detail::scan::convert_policy<typename PolicyHub::MaxPolicy::ActivePolicy>();
   }
 };
 } // namespace detail::scan
@@ -254,9 +280,9 @@ template <
   typename OffsetT,
   typename AccumT = ::cuda::std::__accumulator_t<ScanOpT,
                                                  cub::detail::it_value_t<InputIteratorT>,
-                                                 ::cuda::std::_If<::cuda::std::is_same_v<InitValueT, NullType>,
-                                                                  cub::detail::it_value_t<InputIteratorT>,
-                                                                  typename InitValueT::value_type>>,
+                                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                                            cub::detail::it_value_t<InputIteratorT>,
+                                                                            typename InitValueT::value_type>>,
   ForceInclusive EnforceInclusive = ForceInclusive::No,
   typename PolicyHub              = detail::scan::
     policy_hub<detail::it_value_t<InputIteratorT>, detail::it_value_t<OutputIteratorT>, AccumT, OffsetT, ScanOpT>,
@@ -400,7 +426,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     // the necessary size of the blob)
     void* allocations[1] = {};
     if (const auto error =
-          CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+          CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
     {
       return error;
     }
@@ -430,14 +456,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -445,7 +465,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     // Get SM occupancy for scan_kernel (only needed for logging)
     int scan_sm_occupancy = 0;
 #ifndef CUB_DEBUG_LOG
-    if (detail::logging_enabled())
+    if (_CUB::detail::logging_enabled())
 #endif // CUB_DEBUG_LOG
     {
       if (const auto error =
@@ -463,7 +483,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     }
 
     // Run grids in epochs (in case number of tiles exceeds max x-dimension
-    const int scan_grid_size = ::cuda::std::min(num_tiles, max_dim_x);
+    const int scan_grid_size = (::cuda::std::min) (num_tiles, max_dim_x);
     for (int start_tile = 0; start_tile < num_tiles; start_tile += scan_grid_size)
     {
       // Log scan_kernel configuration
@@ -496,14 +516,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -570,7 +584,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
 
     auto scan_kernel                 = kernel_source.ScanKernel();
     [[maybe_unused]] auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const. eval.
-    CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = detail::scan::smem_for_stages(
+    CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
       lookahead_policy,
       1,
       static_cast<int>(kernel_src.InputSize()),
@@ -578,7 +592,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
       static_cast<int>(kernel_src.OutputAlign()),
       static_cast<int>(kernel_src.AccumSize()),
       static_cast<int>(kernel_src.AccumAlign()));
-#  if defined(CUB_DEFINE_RUNTIME_POLICIES)
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
     _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
                  "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
 #  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
@@ -599,7 +613,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
 
         while (num_stages <= max_stages_for_even_workload)
         {
-          const int next_smem_size = detail::scan::smem_for_stages(
+          const int next_smem_size = _CUB::detail::scan::smem_for_stages(
             lookahead_policy,
             num_stages + 1,
             static_cast<int>(kernel_source.InputSize()),
@@ -648,14 +662,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -663,7 +671,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
 
     // Invoke scan kernel
     {
-      const int block_dim = detail::scan::num_total_threads(lookahead_policy);
+      const int block_dim = _CUB::detail::scan::num_total_threads(lookahead_policy);
 
       _CUB_LOG_KERNEL_LAUNCH("DeviceScanKernel", grid_dim, 1, 1, block_dim, smem_size, stream, "");
 
@@ -682,14 +690,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -729,7 +731,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     // the necessary size of the blob)
     void* allocations[1] = {};
     if (const auto error =
-          CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+          CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
     {
       return error;
     }
@@ -760,14 +762,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -775,7 +771,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     // Get SM occupancy for scan_kernel (only needed for logging)
     int scan_sm_occupancy = 0;
 #ifndef CUB_DEBUG_LOG
-    if (detail::logging_enabled())
+    if (_CUB::detail::logging_enabled())
 #endif // CUB_DEBUG_LOG
     {
       if (const auto error = CubDebug(launcher_factory.MaxSmOccupancy(
@@ -793,7 +789,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     }
 
     // Run grids in epochs (in case number of tiles exceeds max x-dimension
-    const int scan_grid_size = ::cuda::std::min(num_tiles, max_dim_x);
+    const int scan_grid_size = (::cuda::std::min) (num_tiles, max_dim_x);
     for (int start_tile = 0; start_tile < num_tiles; start_tile += scan_grid_size)
     {
       // Log scan_kernel configuration
@@ -826,14 +822,8 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
-      if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+      if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
         return error;
       }
@@ -848,9 +838,9 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceScan") DispatchScan
     struct policy_getter
     {
       // host-device not api, because clang warns about exclude_from_explicit_instantiation in local types
-      _CCCL_HOST_DEVICE _CCCL_FORCEINLINE constexpr auto operator()() const
+      _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE constexpr auto operator()() const
       {
-        return detail::scan::convert_policy<ActivePolicyT>();
+        return _CUB::detail::scan::convert_policy<ActivePolicyT>();
       }
     };
 
@@ -962,6 +952,132 @@ template <typename PolicyGetter,
           typename NumItemsT,
           typename KernelSource,
           typename KernelLauncherFactory>
+CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_lookahead(
+  PolicyGetter policy_getter,
+  void* d_temp_storage,
+  size_t& temp_storage_bytes,
+  InputIteratorT d_in,
+  OutputIteratorT d_out,
+  ScanOpT scan_op,
+  InitValueT init_value,
+  NumItemsT num_items,
+  cudaStream_t stream,
+  bool dependent_launch,
+  KernelSource kernel_source,
+  KernelLauncherFactory launcher_factory)
+{
+#if __cccl_ptx_isa >= 860
+  CUB_DETAIL_CONSTEXPR_ISH const ScanLookaheadPolicy policy = policy_getter().lookahead;
+  CUB_DETAIL_CONSTEXPR_ISH int num_tile_states              = policy.num_buffers * policy.tiles_per_batch;
+  size_t allocation_sizes[2] = {static_cast<size_t>(num_tile_states) * kernel_source.lookahead_tile_state_size(),
+                                kernel_source.lookahead_batch_state_size(policy.num_buffers)};
+  void* allocations[2]{};
+  if (const auto error =
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+  {
+    return error;
+  }
+  if (d_temp_storage == nullptr)
+  {
+    return cudaSuccess;
+  }
+
+  auto* tile_states          = static_cast<warpspeed::tile_state_t<typename KernelSource::accum_type>*>(allocations[0]);
+  void* batch_state          = allocations[1];
+  constexpr int init_threads = 128;
+  CUB_DETAIL_CONSTEXPR_ISH int init_grid = ::cuda::ceil_div(num_tile_states, init_threads);
+  _CUB_LOG_KERNEL_LAUNCH("DeviceScanLookaheadBatchInitKernel", init_grid, 1, 1, init_threads, 0, stream, "");
+  if (const auto error = CubDebug(launcher_factory(init_grid, init_threads, 0, stream, dependent_launch)
+                                    .doit(kernel_source.LookaheadBatchInitKernel(), tile_states, batch_state)))
+  {
+    return error;
+  }
+  int sm_count = 0;
+  if (const auto error = CubDebug(launcher_factory.MultiProcessorCount(sm_count)))
+  {
+    return error;
+  }
+  auto scan_kernel = kernel_source.LookaheadBatchScanKernel();
+  int max_dynamic_smem_size{};
+  if (const auto error = CubDebug(launcher_factory.max_dynamic_smem_size_for(max_dynamic_smem_size, scan_kernel)))
+  {
+    return error;
+  }
+
+  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
+    policy,
+    1,
+    static_cast<int>(kernel_source.InputSize()),
+    static_cast<int>(kernel_source.InputAlign()),
+    static_cast<int>(kernel_source.OutputAlign()),
+    static_cast<int>(kernel_source.AccumSize()),
+    static_cast<int>(kernel_source.AccumAlign()));
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
+  _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
+               "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
+#  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
+  _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
+#  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
+
+  int num_stages = 1;
+  int smem_size  = smem_size_1_stage;
+  NV_IF_TARGET(
+    NV_IS_HOST, ({
+      while (true)
+      {
+        const int next_smem_size = _CUB::detail::scan::smem_for_stages(
+          policy,
+          num_stages + 1,
+          static_cast<int>(kernel_source.InputSize()),
+          static_cast<int>(kernel_source.InputAlign()),
+          static_cast<int>(kernel_source.OutputAlign()),
+          static_cast<int>(kernel_source.AccumSize()),
+          static_cast<int>(kernel_source.AccumAlign()));
+        if (next_smem_size > max_dynamic_smem_size)
+        {
+          break;
+        }
+        smem_size = next_smem_size;
+        ++num_stages;
+      }
+      if (const auto error = launcher_factory.set_max_dynamic_smem_size_for(scan_kernel, max_dynamic_smem_size))
+      {
+        return error;
+      }
+    }))
+
+  const int block_dim = _CUB::detail::scan::num_total_threads(policy);
+  _CUB_LOG_KERNEL_LAUNCH("DeviceScanLookaheadBatchKernel", sm_count, 1, 1, block_dim, smem_size, stream, "");
+  if (const auto error = CubDebug(
+        launcher_factory(sm_count, block_dim, smem_size, stream, dependent_launch)
+          .doit(scan_kernel,
+                THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_in),
+                THRUST_NS_QUALIFIER::try_unwrap_contiguous_iterator(d_out),
+                tile_states,
+                batch_state,
+                ::cuda::std::move(scan_op),
+                init_value,
+                _CUB::detail::make_num_items_kernel_arg(num_items),
+                num_stages)))
+  {
+    return error;
+  }
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
+#else
+  static_assert(sizeof(policy_getter) == 0,
+                "Implementation bug: Tuning policy selected lookahead, but supported PTX ISA is too low");
+  return cudaSuccess;
+#endif
+}
+
+template <typename PolicyGetter,
+          typename InputIteratorT,
+          typename OutputIteratorT,
+          typename ScanOpT,
+          typename InitValueT,
+          typename NumItemsT,
+          typename KernelSource,
+          typename KernelLauncherFactory>
 CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_lookback(
   PolicyGetter policy_getter,
   void* d_temp_storage,
@@ -991,7 +1107,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
   // Compute allocation pointers into the single storage blob
   void* allocations[2]{};
   if (const auto error =
-        CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
     return error;
   }
@@ -1044,13 +1160,13 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_batched_loo
                 batch_state,
                 ::cuda::std::move(scan_op),
                 init_value,
-                detail::make_num_items_kernel_arg(num_items))))
+                _CUB::detail::make_num_items_kernel_arg(num_items))))
   {
     return error;
   }
 
   // Sync the stream if specified to flush runtime errors
-  return CubDebug(detail::DebugSyncStream(stream));
+  return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
 template <typename PolicyGetter,
@@ -1086,18 +1202,19 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
                                "The memory consistency model does not apply to texture accesses");
   CUB_DETAIL_STATIC_ISH_ASSERT(active_policy.tiles_per_batch > 0, "Lookback scan batch size must be positive");
   CUB_DETAIL_STATIC_ISH_ASSERT(
-    active_policy.tiles_per_batch <= ::cuda::std::numeric_limits<int>::max() - detail::warp_threads,
+    active_policy.tiles_per_batch <= (::cuda::std::numeric_limits<int>::max)() - detail::warp_threads,
     "Lookback scan batch size must leave room for tile-state padding");
 
   // Number of input tiles
-  const int tile_size  = active_policy.threads_per_block * active_policy.items_per_thread;
-  const auto max_tiles = ::cuda::ceil_div(static_cast<::cuda::std::uint64_t>(detail::num_items_upper_bound(num_items)),
-                                          static_cast<::cuda::std::uint64_t>(tile_size));
+  const int tile_size = active_policy.threads_per_block * active_policy.items_per_thread;
+  const auto max_tiles =
+    ::cuda::ceil_div(static_cast<::cuda::std::uint64_t>(_CUB::detail::num_items_upper_bound(num_items)),
+                     static_cast<::cuda::std::uint64_t>(tile_size));
   if constexpr (::cuda::args::__is_deferred_v<NumItemsT>)
   {
     if (max_tiles > static_cast<::cuda::std::uint64_t>(active_policy.tiles_per_batch))
     {
-      return invoke_batched_lookback(
+      return _CUB::detail::scan::invoke_batched_lookback(
         policy_getter,
         d_temp_storage,
         temp_storage_bytes,
@@ -1127,7 +1244,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
   // the necessary size of the blob)
   void* allocations[1] = {};
   if (const auto error =
-        CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
     return error;
   }
@@ -1158,14 +1275,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
     return error;
   }
 
-  // Check for failure to launch
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
-  if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+  if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
     return error;
   }
@@ -1173,7 +1284,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
   // Get SM occupancy for scan_kernel (only needed for logging)
   int scan_sm_occupancy = 0;
 #ifndef CUB_DEBUG_LOG
-  if (logging_enabled())
+  if (_CUB::detail::logging_enabled())
 #endif // CUB_DEBUG_LOG
   {
     if (const auto error = CubDebug(launcher_factory.MaxSmOccupancy(
@@ -1191,7 +1302,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
   }
 
   // Run grids in epochs (in case number of tiles exceeds max x-dimension
-  const int scan_grid_size = ::cuda::std::min(num_tiles, max_dim_x);
+  const int scan_grid_size = (::cuda::std::min) (num_tiles, max_dim_x);
   for (int start_tile = 0; start_tile < num_tiles; start_tile += scan_grid_size)
   {
     // Log scan_kernel configuration
@@ -1217,20 +1328,14 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookback(
                   start_tile,
                   scan_op,
                   init_value,
-                  detail::make_num_items_kernel_arg(num_items),
+                  _CUB::detail::make_num_items_kernel_arg(num_items),
                   /* num_stages, unused */ 1)))
     {
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -1244,7 +1349,7 @@ template <typename PolicyGetter,
           typename OutputIteratorT,
           typename ScanOpT,
           typename InitValueT,
-          typename OffsetT,
+          typename NumItemsT,
           typename KernelSource,
           typename KernelLauncherFactory>
 CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
@@ -1255,7 +1360,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   OutputIteratorT d_out,
   ScanOpT scan_op,
   InitValueT init_value,
-  OffsetT num_items,
+  NumItemsT num_items,
   cudaStream_t stream,
   bool dependent_launch,
   bool atomic_scheduling,
@@ -1263,7 +1368,9 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
   KernelLauncherFactory launcher_factory)
 {
 #if __cccl_ptx_isa >= 860
-  if (num_items == 0)
+  using offset_t           = _CUB::detail::num_items_offset_t<NumItemsT>;
+  const auto max_num_items = _CUB::detail::num_items_upper_bound(num_items);
+  if (max_num_items == 0)
   {
     temp_storage_bytes = 1; // just fulfill the contract that CUB always requires some temporary storage
     return cudaSuccess;
@@ -1276,15 +1383,43 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
     lookahead_policy.items_per_thread >= 1, "Lookahead scan policy must have at least 1 item per thread");
   CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.lookahead_items_per_thread >= 1,
                                "Lookahead scan policy must look ahead at least 1 item per thread");
+  CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.tiles_per_batch > 0, "Lookahead scan batch size must be positive");
+  CUB_DETAIL_STATIC_ISH_ASSERT(lookahead_policy.num_buffers >= 2, "Lookahead scan requires at least two buffers");
+  CUB_DETAIL_STATIC_ISH_ASSERT(
+    lookahead_policy.completed_tiles_per_flush > 0, "Lookahead scan completed tiles per flush must be positive");
+  CUB_DETAIL_STATIC_ISH_ASSERT(
+    static_cast<::cuda::std::uint64_t>(lookahead_policy.num_buffers) * lookahead_policy.tiles_per_batch
+      <= static_cast<::cuda::std::uint64_t>((::cuda::std::numeric_limits<int>::max)()),
+    "Lookahead scan tile-state count must fit in int");
 
-  const int num_tiles =
-    static_cast<int>(::cuda::ceil_div(num_items, static_cast<OffsetT>(lookahead_policy.tile_size())));
+  const auto max_tiles = ::cuda::ceil_div(static_cast<::cuda::std::uint64_t>(max_num_items),
+                                          static_cast<::cuda::std::uint64_t>(lookahead_policy.tile_size()));
+  if constexpr (::cuda::args::__is_deferred_v<NumItemsT>)
+  {
+    if (max_tiles > static_cast<::cuda::std::uint64_t>(lookahead_policy.tiles_per_batch))
+    {
+      return _CUB::detail::scan::invoke_batched_lookahead(
+        policy_getter,
+        d_temp_storage,
+        temp_storage_bytes,
+        d_in,
+        d_out,
+        scan_op,
+        init_value,
+        num_items,
+        stream,
+        dependent_launch,
+        kernel_source,
+        launcher_factory);
+    }
+  }
+  const int num_tiles = static_cast<int>(max_tiles);
 
   size_t allocation_sizes[2] = {
     static_cast<size_t>(num_tiles) * kernel_source.lookahead_tile_state_size(), sizeof(::cuda::std::uint32_t)};
   void* allocations[2] = {};
   if (const auto error =
-        CubDebug(detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
+        CubDebug(_CUB::detail::alias_temporaries(d_temp_storage, temp_storage_bytes, allocations, allocation_sizes)))
   {
     return error;
   }
@@ -1314,7 +1449,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
 
   auto scan_kernel                 = kernel_source.ScanKernel();
   [[maybe_unused]] auto kernel_src = kernel_source; // need to pull a copy to not access `this` during const. eval.
-  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = detail::scan::smem_for_stages(
+  CUB_DETAIL_CONSTEXPR_ISH int smem_size_1_stage = _CUB::detail::scan::smem_for_stages(
     lookahead_policy,
     1,
     static_cast<int>(kernel_src.InputSize()),
@@ -1322,11 +1457,11 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
     static_cast<int>(kernel_src.OutputAlign()),
     static_cast<int>(kernel_src.AccumSize()),
     static_cast<int>(kernel_src.AccumAlign()));
-#  if defined(CUB_DEFINE_RUNTIME_POLICIES)
+#  ifdef CUB_DEFINE_RUNTIME_POLICIES
   _CCCL_ASSERT(smem_size_1_stage <= int{detail::max_smem_per_block},
                "Single-stage lookahead scan exceeds architecture independent SMEM (48KiB)");
 #  else // defined(CUB_DEFINE_RUNTIME_POLICIES)
-  check_lookahead_smem<smem_size_1_stage>();
+  _CUB::detail::scan::check_lookahead_smem<smem_size_1_stage>();
 #  endif // defined(CUB_DEFINE_RUNTIME_POLICIES)
 
   int num_stages = 1;
@@ -1339,11 +1474,11 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
       // 1 CTA per SM +1 since it tends to improve performance
       // TODO(bgruber): make the +1 a tuning parameter
       const int max_stages_for_even_workload = static_cast<int>(
-        ::cuda::ceil_div(num_items, static_cast<OffsetT>(sm_count * lookahead_policy.tile_size())) + 1);
+        ::cuda::ceil_div(max_num_items, static_cast<offset_t>(sm_count * lookahead_policy.tile_size())) + 1);
 
       while (num_stages <= max_stages_for_even_workload)
       {
-        const int next_smem_size = detail::scan::smem_for_stages(
+        const int next_smem_size = _CUB::detail::scan::smem_for_stages(
           lookahead_policy,
           num_stages + 1,
           static_cast<int>(kernel_source.InputSize()),
@@ -1388,14 +1523,8 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -1403,7 +1532,7 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
 
   // Invoke scan kernel
   {
-    const int block_dim = detail::scan::num_total_threads(lookahead_policy);
+    const int block_dim = _CUB::detail::scan::num_total_threads(lookahead_policy);
     _CUB_LOG_KERNEL_LAUNCH("DeviceScanKernel", scan_grid_dim, 1, 1, block_dim, smem_size, stream, "");
 
     if (const auto error = CubDebug(
@@ -1415,20 +1544,14 @@ CUB_RUNTIME_FUNCTION _CCCL_HOST _CCCL_FORCEINLINE cudaError_t invoke_lookahead(
                   /* start_tile, unused */ 0,
                   ::cuda::std::move(scan_op),
                   init_value,
-                  num_items,
+                  _CUB::detail::make_num_items_kernel_arg(num_items),
                   num_stages)))
     {
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
-    if (const auto error = CubDebug(detail::DebugSyncStream(stream)))
+    if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
       return error;
     }
@@ -1463,46 +1586,27 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t invoke(
   KernelLauncherFactory launcher_factory)
 {
   const bool dependent_launch = cc >= ::cuda::compute_capability{9, 0};
-  if constexpr (!::cuda::args::__is_deferred_v<NumItemsT>)
+  if CUB_DETAIL_CONSTEXPR_ISH (policy_getter().algorithm == ScanAlgorithm::lookahead)
   {
-    if CUB_DETAIL_CONSTEXPR_ISH (policy_getter().algorithm == ScanAlgorithm::lookahead)
-    {
-      const bool atomic_scheduling = cc == ::cuda::compute_capability{9, 0};
-      return invoke_lookahead(
-        policy_getter,
-        d_temp_storage,
-        temp_storage_bytes,
-        d_in,
-        d_out,
-        scan_op,
-        init_value,
-        num_items,
-        stream,
-        dependent_launch,
-        atomic_scheduling,
-        kernel_source,
-        launcher_factory);
-    }
-    else
-    {
-      return invoke_lookback(
-        policy_getter,
-        d_temp_storage,
-        temp_storage_bytes,
-        d_in,
-        d_out,
-        scan_op,
-        init_value,
-        num_items,
-        stream,
-        dependent_launch,
-        kernel_source,
-        launcher_factory);
-    }
+    const bool atomic_scheduling = cc == ::cuda::compute_capability{9, 0};
+    return _CUB::detail::scan::invoke_lookahead(
+      policy_getter,
+      d_temp_storage,
+      temp_storage_bytes,
+      d_in,
+      d_out,
+      scan_op,
+      init_value,
+      num_items,
+      stream,
+      dependent_launch,
+      atomic_scheduling,
+      kernel_source,
+      launcher_factory);
   }
   else
   {
-    return invoke_lookback(
+    return _CUB::detail::scan::invoke_lookback(
       policy_getter,
       d_temp_storage,
       temp_storage_bytes,
@@ -1526,11 +1630,11 @@ template <
   typename ScanOpT,
   typename InitValueT,
   typename NumItemsT,
-  typename AccumT         = ::cuda::std::__accumulator_t<ScanOpT,
-                                                         cub::detail::it_value_t<InputIteratorT>,
-                                                         ::cuda::std::_If<::cuda::std::is_same_v<InitValueT, NullType>,
-                                                                          cub::detail::it_value_t<InputIteratorT>,
-                                                                          typename InitValueT::value_type>>,
+  typename AccumT = ::cuda::std::__accumulator_t<ScanOpT,
+                                                 cub::detail::it_value_t<InputIteratorT>,
+                                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                                            cub::detail::it_value_t<InputIteratorT>,
+                                                                            typename InitValueT::value_type>>,
   typename OffsetT        = detail::num_items_offset_t<NumItemsT>,
   typename PolicySelector = policy_selector_from_types<InputIteratorT,
                                                        OutputIteratorT,
@@ -1578,14 +1682,9 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
   }
 
   const auto invoke_with_policy = [&](auto policy_getter) {
-    if constexpr (::cuda::args::__is_deferred_v<NumItemsT>)
-    {
-      static_assert(policy_getter().algorithm == ScanAlgorithm::lookback,
-                    "Deferred DeviceScan counts require a tuning policy selecting lookback.");
-    }
-    detail::log_dispatch("DeviceScan", cc, policy_getter());
+    _CUB::detail::log_dispatch("DeviceScan", cc, policy_getter());
 
-    return invoke(
+    return _CUB::detail::scan::invoke(
       policy_getter,
       d_temp_storage,
       temp_storage_bytes,
@@ -1600,7 +1699,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       launcher_factory);
   };
 
-  return dispatch_compute_cap(policy_selector, cc, invoke_with_policy);
+  return _CUB::detail::dispatch_compute_cap(policy_selector, cc, invoke_with_policy);
 }
 
 template <
@@ -1646,15 +1745,16 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch_with_accum(
   KernelSource kernel_source             = {},
   KernelLauncherFactory launcher_factory = {}) -> cudaError_t
 {
-  return dispatch<EnforceInclusive,
-                  StableReductionOrder,
-                  InputIteratorT,
-                  OutputIteratorT,
-                  ScanOpT,
-                  InitValueT,
-                  NumItemsT,
-                  AccumT,
-                  OffsetT>(
+  return _CUB::detail::scan::dispatch<
+    EnforceInclusive,
+    StableReductionOrder,
+    InputIteratorT,
+    OutputIteratorT,
+    ScanOpT,
+    InitValueT,
+    NumItemsT,
+    AccumT,
+    OffsetT>(
     d_temp_storage,
     temp_storage_bytes,
     d_in,

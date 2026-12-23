@@ -18,7 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/string_view>
 
-#include "literal.h"
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC constexpr bool test()

@@ -18,8 +18,6 @@
 #include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::is_scoped_enum_v<cuda::std::endian>);

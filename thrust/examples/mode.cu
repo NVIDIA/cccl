@@ -1,8 +1,7 @@
+#include <thrust/copy.h>
 #include <thrust/device_vector.h>
 #include <thrust/extrema.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
-#include <thrust/iterator/zip_iterator.h>
 #include <thrust/random.h>
 #include <thrust/reduce.h>
 #include <thrust/sort.h>
@@ -10,6 +9,7 @@
 
 #include <cuda/iterator>
 
+#include <cstddef>
 #include <iostream>
 #include <iterator>
 

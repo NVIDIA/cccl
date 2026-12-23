@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,6 +23,7 @@
 
 #include <cuda/__cmath/mul_hi.h>
 #include <cuda/std/__bit/rotr.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_seed_sequence.h>
 #include <cuda/std/__utility/pair.h>
@@ -30,6 +31,18 @@
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA
 
@@ -360,11 +373,13 @@ public:
 
     __is.flags(ios_base::dec | ios_base::skipws);
 
-    ::cuda::std::uint64_t __low, __hi;
-    __is >> __low;
-    __is >> __hi;
-    // Read engine state from stream: low 64 bits then high 64 bits.
-    __e.__x_ = (static_cast<__pcg64_uint128_t>(__hi) << 64) | __low;
+    ::cuda::std::uint64_t __low{};
+    ::cuda::std::uint64_t __hi{};
+    // Read the low 64 bits followed by the high 64 bits.
+    if (__is >> __low >> __hi)
+    {
+      __e.__x_ = (static_cast<__pcg64_uint128_t>(__hi) << 64) | __low;
+    }
     // restore flags
     __is.flags(__flags);
 
@@ -398,6 +413,15 @@ using pcg64 =
   pcg64_engine<2549297995355413924ull, 4865540595714422341ull, 6364136223846793005ull, 1442695040888963407ull>;
 
 _CCCL_END_NAMESPACE_CUDA
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

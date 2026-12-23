@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,8 +20,10 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/constant.cuh>
 #include <cub/detail/uninitialized.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/specializations/warp_scan_shfl.cuh>
 #include <cub/warp/specializations/warp_scan_smem.cuh>
 #include <cub/warp/warp_utils.cuh>
@@ -75,7 +77,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_scan.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -102,7 +104,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/warp/warp_scan.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -140,7 +142,6 @@ CUB_NAMESPACE_BEGIN
 template <typename T, int LogicalWarpThreads = detail::warp_threads>
 class WarpScan
 {
-private:
   /******************************************************************************
    * Constants and type definitions
    ******************************************************************************/
@@ -153,8 +154,10 @@ private:
 
   /// Internal specialization.
   /// Use SHFL-based scan if LogicalWarpThreads is a power-of-two
-  using InternalWarpScan = ::cuda::std::
-    _If<IS_POW_OF_TWO, detail::WarpScanShfl<T, LogicalWarpThreads>, detail::WarpScanSmem<T, LogicalWarpThreads>>;
+  using InternalWarpScan =
+    ::cuda::std::conditional_t<IS_POW_OF_TWO,
+                               detail::WarpScanShfl<T, LogicalWarpThreads>,
+                               detail::WarpScanSmem<T, LogicalWarpThreads>>;
 
   /// Shared memory storage layout type for WarpScan
   using _TempStorage _CCCL_NODEBUG = typename InternalWarpScan::TempStorage;
@@ -165,7 +168,7 @@ private:
 
   /// Shared storage reference
   _TempStorage& temp_storage;
-  unsigned int lane_id = CUB_NS_QUALIFIER::detail::logical_lane_id<LogicalWarpThreads>();
+  unsigned int lane_id = _CUB::detail::logical_lane_id<LogicalWarpThreads>();
 
   /******************************************************************************
    * Public types
@@ -183,7 +186,7 @@ public:
   //!
   //! @param[in] temp_storage
   //!   Reference to memory allocation having layout type TempStorage
-  _CCCL_DEVICE _CCCL_FORCEINLINE WarpScan(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE WarpScan(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
   {}
 
@@ -207,7 +210,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -235,7 +238,7 @@ public:
   //!
   //! @param[out] inclusive_output
   //!   Calling thread's output item. May be aliased with `input`.
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T input, T& inclusive_output)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveSum(T input, T& inclusive_output)
   {
     InclusiveScan(input, inclusive_output, ::cuda::std::plus<>{});
   }
@@ -257,7 +260,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -290,7 +293,7 @@ public:
   //!
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T input, T& inclusive_output, T& warp_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveSum(T input, T& inclusive_output, T& warp_aggregate)
   {
     InclusiveScan(input, inclusive_output, ::cuda::std::plus<>{}, warp_aggregate);
   }
@@ -317,7 +320,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -345,7 +348,7 @@ public:
   //!
   //! @param[out] exclusive_output
   //!   Calling thread's output item. May be aliased with `input`.
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T input, T& exclusive_output)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveSum(T input, T& exclusive_output)
   {
     T initial_value{};
     ExclusiveScan(input, exclusive_output, initial_value, ::cuda::std::plus<>{});
@@ -370,7 +373,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -405,7 +408,7 @@ public:
   //!
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T input, T& exclusive_output, T& warp_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveSum(T input, T& exclusive_output, T& warp_aggregate)
   {
     T initial_value{};
     ExclusiveScan(input, exclusive_output, initial_value, ::cuda::std::plus<>{}, warp_aggregate);
@@ -432,7 +435,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -468,7 +471,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, ScanOp scan_op)
   {
     InternalWarpScan(temp_storage).InclusiveScan(input, inclusive_output, scan_op);
   }
@@ -491,8 +494,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-warp-scan-init-value
-  //!     :end-before: example-end inclusive-warp-scan-init-value
+  //!     :start-after: example-begin inclusive-warp-scan-init-value-basic
+  //!     :end-before: example-end inclusive-warp-scan-init-value-basic
   //!
   //! Suppose the set of input ``thread_data`` in the first warp is
   //! ``{0, 1, 2, 3, ..., 31}``, in the second warp is ``{1, 2, 3, 4, ..., 32}`` etc.
@@ -517,7 +520,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, T initial_value, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, T initial_value, ScanOp scan_op)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -546,7 +549,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -588,7 +591,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items.
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, ScanOp scan_op, T& warp_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& inclusive_output, ScanOp scan_op, T& warp_aggregate)
   {
     InternalWarpScan(temp_storage).InclusiveScan(input, inclusive_output, scan_op, warp_aggregate);
   }
@@ -612,8 +615,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-warp-scan-init-value-aggregate
-  //!     :end-before: example-end inclusive-warp-scan-init-value-aggregate
+  //!     :start-after: example-begin inclusive-warp-scan-init-value-aggregate-basic
+  //!     :end-before: example-end inclusive-warp-scan-init-value-aggregate-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{1, 1, 1, 1, ..., 1}``. For initial value equal to 3, the corresponding output
@@ -643,7 +646,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items.
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T input, T& inclusive_output, T initial_value, ScanOp scan_op, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
@@ -680,7 +683,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -722,7 +725,8 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScanPartial(T input, T& inclusive_output, ScanOp scan_op, int valid_items)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  InclusiveScanPartial(T input, T& inclusive_output, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan(temp_storage).InclusiveScanPartial(input, inclusive_output, scan_op, valid_items);
   }
@@ -741,7 +745,7 @@ public:
   //! The code snippet below illustrates four concurrent warp-wide inclusive prefix sum scans
   //! within a block of 128 threads (one per each of the 32-thread warps).
   //!
-  //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_partial_api.cu
+  //! .. literalinclude:: ../../../cub/test/catch2_test_warp_scan_api.cu
   //!     :language: c++
   //!     :dedent:
   //!     :start-after: example-begin inclusive-warp-scan-init-value-partial
@@ -773,7 +777,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScanPartial(T input, T& inclusive_output, T initial_value, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan internal(temp_storage);
@@ -802,7 +806,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -851,7 +855,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items.
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScanPartial(T input, T& inclusive_output, ScanOp scan_op, int valid_items, T& warp_aggregate)
   {
     InternalWarpScan(temp_storage).InclusiveScanPartial(input, inclusive_output, scan_op, valid_items, warp_aggregate);
@@ -911,7 +915,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items.
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScanPartial(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScanPartial(
     T input, T& inclusive_output, T initial_value, ScanOp scan_op, int valid_items, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
@@ -949,7 +953,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -986,7 +990,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -1013,7 +1017,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1055,7 +1059,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, T initial_value, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, T initial_value, ScanOp scan_op)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -1087,7 +1091,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1132,7 +1136,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op, T& warp_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& exclusive_output, ScanOp scan_op, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -1161,7 +1165,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1210,7 +1214,7 @@ public:
   //!   Warp-wide aggregate reduction of input items
   //!
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T input, T& exclusive_output, T initial_value, ScanOp scan_op, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
@@ -1246,7 +1250,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1289,7 +1293,8 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScanPartial(T input, T& exclusive_output, ScanOp scan_op, int valid_items)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  ExclusiveScanPartial(T input, T& exclusive_output, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -1316,7 +1321,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1361,7 +1366,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScanPartial(T input, T& exclusive_output, T initial_value, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan internal(temp_storage);
@@ -1390,7 +1395,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1439,7 +1444,7 @@ public:
   //! @param[out] warp_aggregate
   //!   Warp-wide aggregate reduction of input items
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScanPartial(T input, T& exclusive_output, ScanOp scan_op, int valid_items, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
@@ -1468,7 +1473,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1521,7 +1526,7 @@ public:
   //!   Warp-wide aggregate reduction of input items
   //!
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScanPartial(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScanPartial(
     T input, T& exclusive_output, T initial_value, ScanOp scan_op, int valid_items, T& warp_aggregate)
   {
     InternalWarpScan internal(temp_storage);
@@ -1557,7 +1562,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1602,7 +1607,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Scan(T input, T& inclusive_output, T& exclusive_output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Scan(T input, T& inclusive_output, T& exclusive_output, ScanOp scan_op)
   {
     InternalWarpScan internal(temp_storage);
 
@@ -1628,7 +1633,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1677,7 +1682,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan operator
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Scan(T input, T& inclusive_output, T& exclusive_output, T initial_value, ScanOp scan_op)
   {
     InternalWarpScan internal(temp_storage);
@@ -1706,7 +1711,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1756,7 +1761,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ScanPartial(T input, T& inclusive_output, T& exclusive_output, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan internal(temp_storage);
@@ -1782,7 +1787,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1835,7 +1840,7 @@ public:
   //! @param[in] valid_items
   //!   Number of valid items in warp
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ScanPartial(T input, T& inclusive_output, T& exclusive_output, T initial_value, ScanOp scan_op, int valid_items)
   {
     InternalWarpScan internal(temp_storage);
@@ -1867,7 +1872,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
+  //!    #include <cub/warp/warp_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1896,7 +1901,7 @@ public:
   //!
   //! @param[in] src_lane
   //!   Which warp lane is to do the broadcasting
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Broadcast(T input, unsigned int src_lane)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, unsigned int src_lane)
   {
     return InternalWarpScan(temp_storage).Broadcast(input, src_lane);
   }

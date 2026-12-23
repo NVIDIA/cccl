@@ -16,6 +16,7 @@
 // concept formattable = ...
 
 #include <cuda/std/__format_>
+#include <cuda/std/__memory/unique_ptr.h>
 #include <cuda/std/array>
 #include <cuda/std/bitset>
 #include <cuda/std/chrono>
@@ -24,11 +25,11 @@
 #include <cuda/std/memory>
 #include <cuda/std/optional>
 #include <cuda/std/span>
+#include <cuda/std/string_view>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
-#include "min_allocator.h"
 #include "test_macros.h"
 
 template <class T, class CharT>

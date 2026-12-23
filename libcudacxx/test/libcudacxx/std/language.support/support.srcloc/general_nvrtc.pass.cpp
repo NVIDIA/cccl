@@ -10,6 +10,7 @@
 // UNSUPPORTED: !nvrtc
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/source_location>
 #include <cuda/std/type_traits>
@@ -82,7 +83,7 @@ TEST_FUNC void test()
   assert(global_source.line() != 0);
 
 // nvrtc only supports this in C++20
-#if TEST_STD_VER >= 2020 || _CCCL_COMPILER(NVRTC, >=, 12, 9)
+#if TEST_STD_VER >= 2020 || _CCCL_CUDA_COMPILER(NVRTC, >=, 12, 9)
   assert(global_source.column() != 0);
 #else
   assert(global_source.column() == 0);
@@ -93,7 +94,7 @@ TEST_FUNC void test()
   assert(compare_strings(global_source.file_name(), local.file_name()));
 
 // nvrtc only supports this in C++20
-#if TEST_STD_VER >= 2020 || _CCCL_COMPILER(NVRTC, >=, 12, 9)
+#if TEST_STD_VER >= 2020 || _CCCL_CUDA_COMPILER(NVRTC, >=, 12, 9)
   assert(local.line() == 2000);
 #else
   assert(global_source.line() == local.line());

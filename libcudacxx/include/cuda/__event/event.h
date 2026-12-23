@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__device/device_ref.h>
 #  include <cuda/__driver/driver_api.h>
@@ -156,7 +156,7 @@ private:
       : event_ref(::cudaEvent_t{})
   {
     [[maybe_unused]] const __ensure_current_context __ctx_setter(__device);
-    __event_ = ::cuda::__driver::__eventCreate(static_cast<unsigned>(__flags));
+    __event_ = ::cuda::__driver::__eventCreate(__flags);
   }
 };
 
@@ -164,6 +164,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___EVENT_EVENT_H

@@ -13,6 +13,7 @@
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 static_assert(cuda::std::input_or_output_iterator<int*>);
 static_assert(cuda::std::input_or_output_iterator<int const*>);

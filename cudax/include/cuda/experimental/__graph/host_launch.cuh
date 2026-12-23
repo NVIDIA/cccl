@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -32,12 +32,13 @@
 #  include <cuda/std/__type_traits/is_pointer.h>
 #  include <cuda/std/__type_traits/remove_pointer.h>
 #  include <cuda/std/__utility/move.h>
+#  include <cuda/std/__utility/pod_tuple.h>
 
 #  include <cuda/experimental/__driver/driver_api.cuh>
 #  include <cuda/experimental/__graph/graph_node_ref.cuh>
 #  include <cuda/experimental/__graph/path_builder.cuh>
 
-#  include <memory>
+#  include <cuda.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -59,7 +60,7 @@ _CCCL_HOST_API inline void CUDA_CB __graph_callback_launcher(void* __data_ptr)
   auto* __data = static_cast<_CallbackData*>(__data_ptr);
   // Copy, not move — the graph may be launched multiple times.
   // Data lifetime is managed by a graph user object.
-  ::cuda::std::apply(__data->__callable_, __data->__args_);
+  ::cuda::std::__apply(::cuda::__invoke_host_callback{}, __data->__args_, __data->__callable_);
 }
 
 template <class _CallbackData>
@@ -115,7 +116,7 @@ _CCCL_HOST_API graph_node_ref host_launch(path_builder& __pb, _Callable __callab
   {
     // Heap-allocate the callback data. Lifetime is tied to the graph via a user object.
     using _CallbackData = ::cuda::__stream_callback_data<_Callable, _Args...>;
-    auto __data         = new _CallbackData{::cuda::std::move(__callable), {::cuda::std::move(__args)...}};
+    auto __data         = _CallbackData::__create(::cuda::std::move(__callable), ::cuda::std::move(__args)...);
     __fn                = __graph_callback_launcher<_CallbackData>;
     __user_data         = __data;
     ::cuda::experimental::__driver::__graphRetainUserObject(

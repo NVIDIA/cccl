@@ -14,6 +14,7 @@
 #define CASES_H
 
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
 

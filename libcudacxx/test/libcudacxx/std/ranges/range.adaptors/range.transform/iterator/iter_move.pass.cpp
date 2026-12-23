@@ -11,6 +11,7 @@
 // friend constexpr decltype(auto) iter_move(const iterator& i)
 //    noexcept(noexcept(invoke(i.parent_->fun_, *i.current_)))
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "../types.h"
@@ -49,7 +50,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_ADDRESSOF)
+#ifdef _CCCL_BUILTIN_ADDRESSOF
   static_assert(test());
 #endif // _CCCL_BUILTIN_ADDRESSOF
 

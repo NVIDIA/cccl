@@ -16,6 +16,7 @@
 _CCCL_DIAG_SUPPRESS_NVHPC(deprecated_entity_with_custom_message)
 _CCCL_DIAG_SUPPRESS_NVHPC(deprecated_entity)
 
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"

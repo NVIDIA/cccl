@@ -15,7 +15,6 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/chrono>
-#include <cuda/std/limits>
 
 #include "../../rep.h"
 #include "test_macros.h"

@@ -7,19 +7,31 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_histogram.cuh> // IWYU pragma: keep
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_histogram.cuh>
+#include <cub/device/dispatch/tuning/tuning_histogram.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/devices>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <sstream>
+#include <cstddef>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceHistogram::HistogramEven, histogram_even);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceHistogram::HistogramRange, histogram_range);
@@ -38,8 +50,7 @@ DECLARE_TMPL_LAUNCH_WRAPPER_ENV(
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 
@@ -1474,6 +1485,17 @@ struct histogram_tuning
   }
 };
 
+template <int BlockThreads>
+struct histogram_tuning_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::HistogramPolicy policy) const
+    -> cub::HistogramPolicy
+  {
+    policy.threads_per_block = BlockThreads;
+    return policy;
+  }
+};
+
 using block_sizes =
   c2h::type_list<cuda::std::integral_constant<unsigned int, 64>, cuda::std::integral_constant<unsigned int, 128>>;
 
@@ -1489,6 +1511,38 @@ CUB_TEST("DeviceHistogram::HistogramEven can be tuned", "[histogram][device]", C
   auto d_histogram      = c2h::device_vector<int>(num_levels - 1, 0);
 
   auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+
+  histogram_even(
+    d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST("DeviceHistogram::HistogramEven tuning can be modified", "[histogram][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  c2h::device_vector<unsigned int> d_block_size(1);
+  const block_size_extracting_constant_iterator d_samples(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const int num_samples = 256;
+  const int num_levels  = 257;
+  const int lower_level = 0;
+  const int upper_level = 256;
+  auto d_histogram      = c2h::device_vector<int>(num_levels - 1, thrust::no_init);
+
+  {
+    histogram_even(
+      d_samples,
+      thrust::raw_pointer_cast(d_histogram.data()),
+      num_levels,
+      lower_level,
+      upper_level,
+      num_samples,
+      stdexec::env{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  auto env = cuda::execution::tune(histogram_tuning_transformer<target_block_size>{});
 
   histogram_even(
     d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
@@ -2031,6 +2085,12 @@ CUB_TEST("Test HistogramPolicy properties", "[histogram][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

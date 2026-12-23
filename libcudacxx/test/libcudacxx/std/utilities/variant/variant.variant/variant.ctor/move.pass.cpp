@@ -16,8 +16,11 @@
 // constexpr variant(variant&&) noexcept(see below);
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
+
+#include <nv/target>
 
 #include "test_macros.h"
 #include "test_workarounds.h"

@@ -12,7 +12,10 @@ Param(
     [string]$CMAKE_OPTIONS = "",
     [Parameter(Mandatory = $false)]
     [Alias("enable-tile")]
-    [switch]$ENABLE_TILE = $false
+    [switch]$ENABLE_TILE = $false,
+    [Parameter(Mandatory = $false)]
+    [Alias("trace")]
+    [switch]$TRACE_COMPILES = $false
 )
 
 $CURRENT_PATH = Split-Path $pwd -leaf
@@ -22,7 +25,7 @@ If($CURRENT_PATH -ne "ci") {
 }
 
 Remove-Module -Name build_common -ErrorAction SilentlyContinue
-Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE)
+Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE, $TRACE_COMPILES)
 
 $PRESET = "cudax"
 $LOCAL_CMAKE_OPTIONS = "-DCMAKE_CXX_STANDARD=$CXX_STANDARD -DCMAKE_CUDA_STANDARD=$CXX_STANDARD"

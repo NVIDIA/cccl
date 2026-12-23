@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__ptx/instructions/fence.h>
 #  include <cuda/std/__atomic/order.h>
@@ -137,6 +137,6 @@ _CCCL_END_NAMESPACE_CUDA
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___FABRIC_FENCE_H

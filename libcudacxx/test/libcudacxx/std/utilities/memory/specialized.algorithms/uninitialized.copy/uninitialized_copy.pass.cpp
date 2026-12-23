@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/memory>
 
+#include <nv/target>
+
 #include "../overload_compare_iterator.h"
 #include "test_macros.h"
 

@@ -15,10 +15,18 @@
  *
  */
 
-#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/graph/graph_ctx.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/internal/constants.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 
+#include <cassert>
 #include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include <signal.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 

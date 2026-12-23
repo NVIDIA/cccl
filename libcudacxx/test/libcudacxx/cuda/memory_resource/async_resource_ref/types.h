@@ -11,6 +11,7 @@
 #define TEST_MEMORY_RESOURCE_ASYNC_RESOURCE_REF_TYPES_H
 
 #include <cuda/memory_resource>
+#include <cuda/std/cstddef>
 
 template <class T>
 struct property_with_value

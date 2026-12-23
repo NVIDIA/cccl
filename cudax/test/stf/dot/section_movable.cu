@@ -15,8 +15,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <optional>
-#include <vector>
+#include <cstddef>
+#include <optional> // IWYU pragma: keep
+#include <vector> // IWYU pragma: keep
 
 using namespace cuda::experimental::stf;
 

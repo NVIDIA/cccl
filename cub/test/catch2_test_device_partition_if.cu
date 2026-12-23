@@ -5,11 +5,12 @@
 
 #include <cub/device/device_partition.cuh>
 
-#include <thrust/distance.h>
-#include <thrust/partition.h>
+#include <thrust/device_vector.h>
+#include <thrust/distance.h> // IWYU pragma: keep
+#include <thrust/memory.h>
+#include <thrust/partition.h> // IWYU pragma: keep
 #include <thrust/reverse.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/cmath>
 #include <cuda/functional>
 #include <cuda/iterator>
@@ -17,13 +18,17 @@
 #include <cuda/std/iterator>
 
 #include <algorithm>
+#include <cstddef> // IWYU pragma: keep
+#include <cstdint>
 
 #include "catch2_large_problem_helper.cuh"
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DevicePartition::If, partition_if);
 

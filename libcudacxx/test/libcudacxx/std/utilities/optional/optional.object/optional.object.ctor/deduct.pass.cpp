@@ -23,8 +23,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/optional>
 
-#include "test_macros.h"
-
 struct A
 {};
 

@@ -8,10 +8,19 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/stream/interfaces/slice.cuh>
 #include <cuda/experimental/__stf/stream/reduction.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <iostream>
+#include <memory>
+#include <string>
 
 using namespace cuda::experimental::stf;
 
@@ -47,8 +56,8 @@ public:
     const exec_place& /*unused*/,
     cudaStream_t s) override
   {
-    auto& in_instance    = d.instance<typename scalar_t::element_type>(in_instance_id);
-    auto& inout_instance = d.instance<typename scalar_t::element_type>(inout_instance_id);
+    auto& in_instance    = d.instance<scalar_t::element_type>(in_instance_id);
+    auto& inout_instance = d.instance<scalar_t::element_type>(inout_instance_id);
     add<<<1, 1, 0, s>>>(in_instance.data_handle(), inout_instance.data_handle());
   }
 
@@ -58,7 +67,7 @@ public:
                       const exec_place& /*unused*/,
                       cudaStream_t s) override
   {
-    auto& out_instance = d.instance<typename scalar_t::element_type>(out_instance_id);
+    auto& out_instance = d.instance<scalar_t::element_type>(out_instance_id);
     // fprintf(stderr, "REDUX INIT d %p memory node %d instance id %d => addr %p\n", d, out_memory_node,
     //        out_instance_id, *out_instance);
     set_value<<<1, 1, 0, s>>>(out_instance.data_handle(), 0);

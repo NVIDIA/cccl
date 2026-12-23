@@ -1,7 +1,12 @@
+#include <thrust/detail/config.h>
+
 #include <thrust/count.h>
-#include <thrust/device_malloc_allocator.h>
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
 #include <thrust/uninitialized_copy.h>
+
+#include <cstddef>
 
 #include "copy_construct_test.h"
 #include <unittest/unittest.h>
@@ -103,7 +108,8 @@ TEST_CASE("TestUninitializedCopyNonPODDevice", "[uninitialized_copy]")
 {
   using T = CopyConstructTest;
 
-  thrust::device_vector<T> v1(5), v2(5);
+  thrust::device_vector<T> v1(5);
+  thrust::device_vector<T> v2(5);
 
   thrust::uninitialized_copy(v1.begin(), v1.end(), v2.begin());
 
@@ -125,7 +131,8 @@ TEST_CASE("TestUninitializedCopyNNonPODDevice", "[uninitialized_copy]")
 {
   using T = CopyConstructTest;
 
-  thrust::device_vector<T> v1(5), v2(5);
+  thrust::device_vector<T> v1(5);
+  thrust::device_vector<T> v2(5);
 
   thrust::uninitialized_copy_n(v1.begin(), v1.size(), v2.begin());
 
@@ -147,7 +154,8 @@ TEST_CASE("TestUninitializedCopyNonPODHost", "[uninitialized_copy]")
 {
   using T = CopyConstructTest;
 
-  thrust::host_vector<T> v1(5), v2(5);
+  thrust::host_vector<T> v1(5);
+  thrust::host_vector<T> v2(5);
 
   T x;
   REQUIRE_FALSE(x.copy_constructed_on_device);
@@ -169,7 +177,8 @@ TEST_CASE("TestUninitializedCopyNNonPODHost", "[uninitialized_copy]")
 {
   using T = CopyConstructTest;
 
-  thrust::host_vector<T> v1(5), v2(5);
+  thrust::host_vector<T> v1(5);
+  thrust::host_vector<T> v2(5);
 
   T x;
   REQUIRE_FALSE(x.copy_constructed_on_device);
@@ -185,4 +194,37 @@ TEST_CASE("TestUninitializedCopyNNonPODHost", "[uninitialized_copy]")
   const size_t n_host   = thrust::count_if(v2.begin(), v2.end(), is_copy_constructed_on_host{});
   REQUIRE(n_device == 0u);
   REQUIRE(n_host == v2.size());
+}
+
+struct deleted_address_of
+{
+  int value; // no initializer: `thrust::default_init` only skips a trivial default constructor
+
+  deleted_address_of() = default;
+
+  // NOLINTNEXTLINE(modernize-use-equals-default) a trivial copy constructor would not construct each element
+  _CCCL_HOST_DEVICE deleted_address_of(const deleted_address_of& other)
+      : value(other.value)
+  {}
+
+  deleted_address_of& operator=(const deleted_address_of&) = default;
+
+  void operator&() const = delete;
+};
+
+TEST_CASE("TestUninitializedCopyDeletedAddressOf", "[uninitialized_copy]")
+{
+  using T = deleted_address_of;
+
+  // Elements must be constructed without their operator&
+  thrust::host_vector<T> h1(2);
+  thrust::host_vector<T> h2(2, thrust::default_init);
+  h1[1].value = 1;
+  thrust::uninitialized_copy(h1.begin(), h1.end(), h2.begin());
+  REQUIRE(h2[1].value == 1);
+
+  const thrust::device_vector<T> d1 = h1;
+  thrust::device_vector<T> d2(2, thrust::default_init);
+  thrust::uninitialized_copy(d1.begin(), d1.end(), d2.begin());
+  REQUIRE(static_cast<T>(d2[1]).value == 1);
 }

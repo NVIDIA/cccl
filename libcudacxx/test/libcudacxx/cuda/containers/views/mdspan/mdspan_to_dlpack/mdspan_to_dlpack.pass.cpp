@@ -10,13 +10,18 @@
 // UNSUPPORTED: nvrtc
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 #include <cuda/utility>
 
-#include "test_macros.h"
+#include <nv/target>
+
+#include "cuda_fp_types.h"
+#include <dlpack/dlpack.h>
 
 void check_datatype(const DLDataType& dt, uint8_t code, uint8_t bits, uint16_t lanes)
 {
@@ -68,6 +73,35 @@ bool test_mdspan_to_dlpack_host_layout_left()
   assert(dltensor.strides[1] == 2);
   assert(dltensor.byte_offset == 0);
   assert(dltensor.data == data);
+  return true;
+}
+
+bool test_mdspan_to_dlpack_host_layout_stride_relaxed()
+{
+  int data[]      = {10, 20, 30, 40, 50, 60, 70, 80};
+  int64_t shape[] = {2, 2};
+  for (int64_t row_stride : cuda::std::array<int64_t, 3>{3, 0, -3})
+  {
+    int64_t strides[]     = {row_stride, 1};
+    const uint64_t offset = row_stride < 0 ? 3 : 2;
+    DLTensor input{data, {kDLCPU, 0}, 2, {kDLInt, 32, 1}, shape, strides, offset * sizeof(int)};
+    auto view    = cuda::to_host_mdspan<int, 2>(input);
+    auto wrapper = cuda::to_dlpack_tensor(view);
+    auto output  = wrapper.get();
+
+    assert(output.data == data);
+    assert(output.byte_offset == input.byte_offset);
+    assert(output.strides[0] == row_stride);
+    assert(output.strides[1] == 1);
+    auto roundtrip = cuda::to_host_mdspan<int, 2>(output);
+    assert(roundtrip(0, 0) == view(0, 0));
+    assert(roundtrip(1, 1) == view(1, 1));
+  }
+
+  DLTensor scalar{data, {kDLCPU, 0}, 0, {kDLInt, 32, 1}, nullptr, nullptr, sizeof(int)};
+  auto wrapper = cuda::to_dlpack_tensor(cuda::to_host_mdspan<int, 0>(scalar));
+  assert(wrapper.get().data == data);
+  assert(wrapper.get().byte_offset == scalar.byte_offset);
   return true;
 }
 
@@ -513,6 +547,7 @@ int main(int, char**)
 {
   NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_host_layout_right());))
   NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_host_layout_left());))
+  NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_host_layout_stride_relaxed());))
   NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_empty_size());))
   NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_rank_0());))
   NV_IF_TARGET(NV_IS_HOST, (assert(test_mdspan_to_dlpack_const_pointer());))

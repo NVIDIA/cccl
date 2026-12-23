@@ -257,6 +257,8 @@ try
 #include <cub/device/dispatch/tuning/tuning_merge_sort.cuh>
 #include <cub/device/dispatch/kernels/kernel_merge_sort.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
   char data[{0}];
 }};

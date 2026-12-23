@@ -12,6 +12,7 @@
 // constexpr discard_iterator operator--(int)
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_macros.h"
 

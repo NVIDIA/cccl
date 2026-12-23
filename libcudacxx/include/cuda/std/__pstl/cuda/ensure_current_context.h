@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -38,7 +38,7 @@ template <class _Policy>
 {
   if constexpr (__is_callable_v<get_stream_t, const _Policy&>)
   {
-    return __ensure_current_context{get_stream(__policy)};
+    return __ensure_current_context{::cuda::get_stream(__policy)};
   }
   else
   {

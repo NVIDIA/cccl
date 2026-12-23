@@ -16,8 +16,10 @@
 
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
-#include <cuda/std/cstddef>
 #include <cuda/std/functional>
+#include <cuda/std/iterator>
+
+#include <nv/target>
 
 #include "../cases.h"
 #include "test_iterators.h"
@@ -67,9 +69,9 @@ TEST_FUNC constexpr bool test()
   test<random_access_iterator<const int*>>();
   test<const int*>();
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<const int*>>();))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<const int*>>();))
 #endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS

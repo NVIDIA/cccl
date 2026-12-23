@@ -1,8 +1,16 @@
 #include <thrust/detail/config.h>
 
+#include <thrust/iterator/iterator_facade.h>
+#include <thrust/iterator/iterator_traits.h>
+#include <thrust/iterator/iterator_traversal_tags.h>
+#include <thrust/mr/memory_resource.h>
 #include <thrust/mr/new.h>
 #include <thrust/mr/pool.h>
+#include <thrust/mr/pool_options.h>
 #include <thrust/mr/sync_pool.h>
+
+#include <cstddef>
+#include <cstring>
 
 #include <unittest/unittest.h>
 
@@ -344,6 +352,39 @@ TEST_CASE("TestUnsynchronizedPoolCachingOversized", "[mr_pool]")
 TEST_CASE("TestSynchronizedPoolCachingOversized", "[mr_pool]")
 {
   test_pool_caching_oversized<thrust::mr::synchronized_pool_resource>();
+}
+
+template <template <typename> class PoolTemplate>
+void test_pool_zero_min_blocks_per_chunk()
+{
+  thrust::mr::new_delete_resource upstream;
+
+  using Pool = PoolTemplate<thrust::mr::new_delete_resource>;
+
+  thrust::mr::pool_options opts = Pool::get_default_options();
+  opts.min_blocks_per_chunk     = 0;
+  REQUIRE(opts.validate());
+
+  Pool pool(&upstream, opts);
+
+  // buckets bigger than min_bytes_per_chunk need no block for it, the first chunk must still hold one block
+  for (std::size_t bytes = opts.smallest_block_size; bytes <= opts.largest_block_size; bytes *= 2)
+  {
+    void* const p = pool.do_allocate(bytes);
+    REQUIRE(p != nullptr);
+    std::memset(p, 0xff, bytes);
+    pool.do_deallocate(p, bytes);
+  }
+}
+
+TEST_CASE("TestUnsynchronizedPoolZeroMinBlocksPerChunk", "[mr_pool]")
+{
+  test_pool_zero_min_blocks_per_chunk<thrust::mr::unsynchronized_pool_resource>();
+}
+
+TEST_CASE("TestSynchronizedPoolZeroMinBlocksPerChunk", "[mr_pool]")
+{
+  test_pool_zero_min_blocks_per_chunk<thrust::mr::synchronized_pool_resource>();
 }
 
 template <template <typename> class PoolTemplate>

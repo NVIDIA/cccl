@@ -180,18 +180,20 @@ class CXXCompiler(object):
             # Treat C++ as clang-cuda when the compiler is Clang.
             self.source_lang = "cu"
 
+    def _launcher(self, mode):
+        if not self.use_ccache or mode in (
+            self.CM_Link,
+            self.CM_PreProcess,
+            self.CM_CheckCompileFlag,
+        ):
+            return []
+        # A CMake list: `bash;<script>` on Windows.
+        return os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER").split(";")
+
     def _basicCmdCl(
         self, source_files, out, mode=CM_Default, flags=[], input_is_cxx=False
     ):
-        cmd = []
-
-        if (
-            self.use_ccache
-            and not mode == self.CM_Link
-            and not mode == self.CM_PreProcess
-            and not mode == self.CM_CheckCompileFlag
-        ):
-            cmd += [os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER")]
+        cmd = self._launcher(mode)
 
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
 
@@ -238,15 +240,7 @@ class CXXCompiler(object):
         if self.path.startswith("cl") and not self.path.startswith("clang"):
             return self._basicCmdCl(source_files, out, mode, flags)
 
-        cmd = []
-
-        if (
-            self.use_ccache
-            and not mode == self.CM_Link
-            and not mode == self.CM_PreProcess
-            and not mode == self.CM_CheckCompileFlag
-        ):
-            cmd += [os.environ.get("CMAKE_CUDA_COMPILER_LAUNCHER")]
+        cmd = self._launcher(mode)
         cmd += [self.path] + ([self.first_arg] if self.first_arg != "" else [])
         if out is not None:
             cmd += ["-o", out]
@@ -519,8 +513,18 @@ class CXXCompiler(object):
             return self.hasCompileFlag(flag)
         flags = ["-Werror", flag]
         old_use_warnings = self.use_warnings
+        old_source_lang = self.source_lang
         self.useWarnings(False)
+        if self.type == "clang":
+            # Probe as C++. In CUDA mode, clang can reject the input for unrelated reasons, e.g. a CUDA version it does
+            # not support, before it diagnoses an unknown warning option, and the flag would wrongly be reported as
+            # supported.
+            self.source_lang = "c++"
+            # CUDA-only driver arguments such as --cuda-gpu-arch are unused when compiling C++. With -Werror, the driver
+            # rejects them before the frontend can diagnose the unknown warning option.
+            flags += ["-Wno-unused-command-line-argument"]
         cmd = self.compileCmd("-", os.devnull, flags)
+        self.source_lang = old_source_lang
         self.useWarnings(old_use_warnings)
         # Remove '-v' because it will cause the command line invocation
         # to be printed as part of the error output.

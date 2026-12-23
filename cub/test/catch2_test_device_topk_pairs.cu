@@ -3,21 +3,29 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/device/device_topk.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sort.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/output_ordering.h>
-#include <cuda/__execution/require.h>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.output_ordering.h>
+#include <cuda/execution.require.h>
 #include <cuda/iterator>
+#include <cuda/std/execution>
 #include <cuda/std/type_traits>
+
+#include <cstddef>
 
 #include "catch2_large_problem_helper.cuh"
 #include "catch2_test_device_topk_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <cub::detail::topk::select SelectDirection,
           typename KeyInputIteratorT,
@@ -75,8 +83,9 @@ bool check_results(
   c2h::host_vector<ValueT> h_values_out(values_out);
 
   // i for results from gpu (MinPairs() and MaxPairs()); j for reference results
-  NumItemsT i = 0, j = 0;
-  bool res = true;
+  NumItemsT i = 0;
+  NumItemsT j = 0;
+  bool res    = true;
   while (i < k && j < num_items)
   {
     if (h_keys_out[i] == h_keys_in[j])

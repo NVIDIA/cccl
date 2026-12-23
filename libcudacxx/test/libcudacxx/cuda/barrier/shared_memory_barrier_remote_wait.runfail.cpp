@@ -21,6 +21,8 @@
 #include <cuda/barrier>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include <cooperative_groups.h>

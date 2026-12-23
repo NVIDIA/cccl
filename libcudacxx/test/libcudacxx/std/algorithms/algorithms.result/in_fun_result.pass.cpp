@@ -16,6 +16,7 @@
 #include <cuda/std/utility>
 
 #include "MoveOnly.h"
+#include "test_macros.h"
 
 #if !TEST_CUDA_COMPILER(NVCC, <, 12, 9) || TEST_STD_VER == 2017 // nvbug4460443
 struct A

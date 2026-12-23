@@ -18,8 +18,11 @@
 #include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/atomic>
+#include <cuda/std/cassert>
 #include <cuda/std/utility>
 
+#include <cstddef>
+#include <cstdio>
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include "test_macros.h"
@@ -128,7 +131,7 @@ struct assign_n
 template <int N>
 struct verify_n
 {
-  TEST_DEVICE_FUNC void operator()(int* pi) const noexcept
+  TEST_DEVICE_FUNC void operator()(const int* pi) const noexcept
   {
     // TODO: fix clang CUDA require macro
     // CCCLRT_REQUIRE(*pi == N);

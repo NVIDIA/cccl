@@ -12,7 +12,6 @@
 // template<class T, T... Values>
 //   struct tuple_size<integer_sequence<T, Values...>>;
 
-#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "test_macros.h"

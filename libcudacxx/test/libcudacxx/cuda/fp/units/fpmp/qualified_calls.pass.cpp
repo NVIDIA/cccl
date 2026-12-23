@@ -33,7 +33,6 @@
 
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

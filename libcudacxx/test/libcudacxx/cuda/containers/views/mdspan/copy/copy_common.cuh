@@ -16,7 +16,10 @@
 
 #include <cuda/mdspan>
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/stream>
+
+#include <cstddef>
 
 #include <testing.cuh>
 

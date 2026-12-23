@@ -12,6 +12,7 @@
 //   friend constexpr iter_difference_t<I2> operator-(
 //     const counted_iterator& x, const counted_iterator<I2>& y);
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

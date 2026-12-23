@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/memory>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_GLOBAL_VARIABLE int Nasty_count = 0;

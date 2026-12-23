@@ -17,6 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+
 using namespace cuda::experimental::stf;
 
 int main()
@@ -26,7 +28,7 @@ int main()
   int array[1024];
   for (size_t i = 0; i < 1024; i++)
   {
-    array[i] = static_cast<int>(1 + i * i);
+    array[i] = static_cast<int>(1 + (i * i));
   }
 
   auto lA = ctx.logical_data(array).set_symbol("A");

@@ -12,6 +12,7 @@
 // constexpr permutation_iterator operator--(int)
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
 #include "test_iterators.h"
 #include "test_macros.h"

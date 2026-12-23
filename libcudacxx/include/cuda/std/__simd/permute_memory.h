@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -53,16 +53,17 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD_SIMD
 // gather helpers
 
 template <typename _Range, typename _Ip, typename _IAbi>
-using __default_gather_vec_t = vec<ranges::range_value_t<_Range>, __simd_size_v<_Ip, _IAbi>>;
+using __default_gather_vec_t _CCCL_NODEBUG = vec<ranges::range_value_t<_Range>, __simd_size_v<_Ip, _IAbi>>;
 
 template <typename _Vp, typename _Range, typename _Ip, typename _IAbi>
-using __gather_result_t = conditional_t<is_same_v<_Vp, void>, __default_gather_vec_t<_Range, _Ip, _IAbi>, _Vp>;
+using __gather_result_t _CCCL_NODEBUG =
+  conditional_t<is_same_v<_Vp, void>, __default_gather_vec_t<_Range, _Ip, _IAbi>, _Vp>;
 
 template <typename>
 inline constexpr bool __is_basic_vec_v = false;
 
 template <typename _Tp, typename _Abi>
-inline constexpr bool __is_basic_vec_v<basic_vec<_Tp, _Abi>> = __is_vectorizable_v<_Tp> && __is_enabled_abi_v<_Abi>;
+inline constexpr bool __is_basic_vec_v<basic_vec<_Tp, _Abi>> = __is_enabled_vec_v<_Tp, _Abi>;
 
 //----------------------------------------------------------------------------------------------------------------------
 // gather constraints concept
@@ -80,7 +81,7 @@ _CCCL_CONCEPT __gather_constraints =
 template <typename _Vp, typename _Ptr, typename _Ip, typename _IAbi, typename _Mp>
 struct __gather_generator
 {
-  using __value_type = typename _Vp::value_type;
+  using __value_type _CCCL_NODEBUG = typename _Vp::value_type;
 
   const _Ptr __data_;
   const __simd_size_type __size_;
@@ -183,13 +184,13 @@ _CCCL_REQUIRES(__gather_constraints<_Vp, _Range, _Ip, _IAbi>)
     const auto __range_size = ::cuda::std::ranges::size(__range);
     _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__range_size),
                  "cuda::std::simd::unchecked_gather_from: ranges::size(in) is not representable as __simd_size_type");
-    const auto __size = static_cast<__simd_size_type>(__range_size);
+    [[maybe_unused]] const auto __size = static_cast<__simd_size_type>(__range_size);
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < __simd_size_v<_Ip, _IAbi>; ++__i)
     {
       if (__mask[__i])
       {
-        const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
+        [[maybe_unused]] const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
         _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__indices[__i])
                        && ::cuda::in_range(__idx, __simd_size_type{0}, __size),
                      "cuda::std::simd::unchecked_gather_from: indices[i] must be in [0, ranges::size(in)) for every "
@@ -305,13 +306,13 @@ _CCCL_HOST_DEVICE_API constexpr void unchecked_scatter_to(
     const auto __range_size = ::cuda::std::ranges::size(__range);
     _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__range_size),
                  "cuda::std::simd::unchecked_scatter_to: ranges::size(out) is not representable as __simd_size_type");
-    const auto __size = static_cast<__simd_size_type>(__range_size);
+    [[maybe_unused]] const auto __size = static_cast<__simd_size_type>(__range_size);
     _CCCL_PRAGMA_UNROLL_FULL()
     for (__simd_size_type __i = 0; __i < basic_vec<_Tp, _Abi>::__size; ++__i)
     {
       if (__mask[__i])
       {
-        const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
+        [[maybe_unused]] const auto __idx = static_cast<__simd_size_type>(__indices[__i]);
         _CCCL_ASSERT(::cuda::std::in_range<__simd_size_type>(__indices[__i])
                        && ::cuda::in_range(__idx, __simd_size_type{0}, __size),
                      "cuda::std::simd::unchecked_scatter_to: indices[i] must be in [0, ranges::size(out)) for every "

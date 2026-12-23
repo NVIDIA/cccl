@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,6 +31,8 @@
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
@@ -165,14 +167,14 @@ struct AgentReduceByKey
     int num_remaining;
 
     /// Constructor
-    _CCCL_HOST_DEVICE _CCCL_FORCEINLINE GuardedInequalityWrapper(EqualityOpT op, int num_remaining)
+    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE GuardedInequalityWrapper(EqualityOpT op, int num_remaining)
         : op(op)
         , num_remaining(num_remaining)
     {}
 
     /// Boolean inequality operator, returns <tt>(a != b)</tt>
     template <typename T>
-    _CCCL_HOST_DEVICE _CCCL_FORCEINLINE bool operator()(const T& a, const T& b, int idx) const
+    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator()(const T& a, const T& b, int idx) const
     {
       if (idx < num_remaining)
       {
@@ -205,28 +207,28 @@ struct AgentReduceByKey
   // for keys Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedKeysInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
-                     KeysInputIteratorT>;
+  using WrappedKeysInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
+    KeysInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedValuesInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                     ValuesInputIteratorT>;
+  using WrappedValuesInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    ValuesInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for fixup values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedFixupInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                     AggregatesOutputIteratorT>;
+  using WrappedFixupInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    AggregatesOutputIteratorT>;
 
   // Reduce-value-by-segment scan operator
   using ReduceBySegmentOpT = ReduceBySegmentOp<ReductionOpT>;
@@ -348,7 +350,7 @@ struct AgentReduceByKey
    *   Streaming context providing context about this partition for streaming invocations
    */
   template <typename StreamingContext>
-  _CCCL_DEVICE _CCCL_FORCEINLINE AgentReduceByKey(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE AgentReduceByKey(
     TempStorage& temp_storage,
     KeysInputIteratorT d_keys_in,
     UniqueOutputIteratorT d_unique_out,
@@ -370,7 +372,7 @@ struct AgentReduceByKey
       , streaming_context(streaming_context)
   {}
 
-  _CCCL_DEVICE _CCCL_FORCEINLINE AgentReduceByKey(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE AgentReduceByKey(
     TempStorage& temp_storage,
     KeysInputIteratorT d_keys_in,
     UniqueOutputIteratorT d_unique_out,
@@ -399,7 +401,7 @@ struct AgentReduceByKey
   /**
    * Directly scatter flagged items to output offsets
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterDirect(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterDirect(
     KeyValuePairT (&scatter_items)[ITEMS_PER_THREAD],
     OffsetT (&segment_flags)[ITEMS_PER_THREAD],
     OffsetT (&segment_indices)[ITEMS_PER_THREAD])
@@ -423,7 +425,7 @@ struct AgentReduceByKey
    * value aggregate: the scatter offsets must be decremented for value
    * aggregates
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ScatterTwoPhase(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ScatterTwoPhase(
     KeyValuePairT (&scatter_items)[ITEMS_PER_THREAD],
     OffsetT (&segment_flags)[ITEMS_PER_THREAD],
     OffsetT (&segment_indices)[ITEMS_PER_THREAD],
@@ -455,7 +457,7 @@ struct AgentReduceByKey
   /**
    * Scatter flagged items
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Scatter(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Scatter(
     KeyValuePairT (&scatter_items)[ITEMS_PER_THREAD],
     OffsetT (&segment_flags)[ITEMS_PER_THREAD],
     OffsetT (&segment_indices)[ITEMS_PER_THREAD],
@@ -497,7 +499,7 @@ struct AgentReduceByKey
    *   Global tile state descriptor
    */
   template <bool IsLastTile>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ConsumeTile(OffsetT num_remaining, int tile_idx, OffsetT tile_offset, ScanTileStateT& tile_state)
   {
     // Tile keys
@@ -524,7 +526,9 @@ struct AgentReduceByKey
     // Load keys
     if (IsLastTile)
     {
-      BlockLoadKeysT(temp_storage.load_keys).Load(d_keys_in + tile_offset, keys, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadKeysT(temp_storage.load_keys)
+        .Load(d_keys_in + tile_offset, keys, num_remaining, *(d_keys_in + tile_offset));
     }
     else
     {
@@ -546,7 +550,7 @@ struct AgentReduceByKey
       }
       else
       {
-        tile_predecessor = (tile_idx == 0) ? keys[0] : d_keys_in[tile_offset - 1];
+        tile_predecessor = (tile_idx == 0) ? keys[0] : static_cast<KeyInputT>(d_keys_in[tile_offset - 1]);
       }
     }
 
@@ -555,7 +559,9 @@ struct AgentReduceByKey
     // Load values
     if (IsLastTile)
     {
-      BlockLoadValuesT(temp_storage.load_values).Load(d_values_in + tile_offset, values, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadValuesT(temp_storage.load_values)
+        .Load(d_values_in + tile_offset, values, num_remaining, *(d_values_in + tile_offset));
     }
     else
     {
@@ -681,7 +687,7 @@ struct AgentReduceByKey
     Scatter(scatter_items, head_flags, segment_indices, num_tile_segments, num_segments_prefix);
 
     // Last thread in last tile will output final count (and last pair, if necessary)
-    if ((IsLastTile) && (threadIdx.x == BLOCK_THREADS - 1))
+    if (IsLastTile && (threadIdx.x == BLOCK_THREADS - 1))
     {
       OffsetT num_segments = num_segments_prefix + num_tile_segments;
 
@@ -741,7 +747,7 @@ struct AgentReduceByKey
    * @param start_tile
    *   The starting tile for the current grid
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ConsumeRange(OffsetT num_items, ScanTileStateT& tile_state, int start_tile)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ConsumeRange(OffsetT num_items, ScanTileStateT& tile_state, int start_tile)
   {
     // Blocks are launched in increasing order, so just assign one tile per
     // block

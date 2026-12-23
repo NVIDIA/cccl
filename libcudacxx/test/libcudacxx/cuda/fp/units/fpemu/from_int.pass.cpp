@@ -13,6 +13,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// fpemu helpers are host/device functions and are not supported in tile mode.
+
 #include <cuda/fpemu>
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
@@ -54,7 +57,7 @@ TEST_HOST_DEVICE_FUNC void check_all(const T (&vals)[N])
 // Converts a spread of boundary integers (type limits, 2^53 rounding thresholds,
 // power-of-two edges) of every supported width and checks each against the native
 // cast to double.
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   const int32_t int32_vals[] = {
     0,

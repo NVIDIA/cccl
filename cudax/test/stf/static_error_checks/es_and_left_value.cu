@@ -18,6 +18,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <stdexcept> // IWYU pragma: keep
+
 using namespace cuda::experimental::stf;
 
 int main()

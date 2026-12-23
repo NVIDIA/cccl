@@ -17,7 +17,6 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
 
-#include "counting_predicates.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 

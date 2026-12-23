@@ -8,8 +8,6 @@
 
 #include <cuda/std/cstddef>
 
-#include "test_macros.h"
-
 #ifndef NULL
 #  error NULL not defined
 #endif

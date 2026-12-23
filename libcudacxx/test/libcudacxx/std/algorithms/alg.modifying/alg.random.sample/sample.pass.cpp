@@ -24,6 +24,8 @@
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

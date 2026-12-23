@@ -8,9 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__stream/stream_ref.h>
-#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/concepts>
 

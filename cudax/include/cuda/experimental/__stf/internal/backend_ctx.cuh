@@ -22,7 +22,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -30,26 +30,46 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/cstdio>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__places/machine.cuh>
 #include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/internal/async_resources_handle.cuh>
+#include <cuda/experimental/__stf/internal/constants.cuh>
 #include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/dot.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
 #include <cuda/experimental/__stf/internal/execution_policy.cuh> // backend_ctx<T>::launch() uses execution_policy
 #include <cuda/experimental/__stf/internal/interpreted_execution_policy.cuh>
+#include <cuda/experimental/__stf/internal/reduction_base.cuh>
 #include <cuda/experimental/__stf/internal/reorderer.cuh> // backend_ctx_untyped::impl uses reorderer
 #include <cuda/experimental/__stf/internal/repeat.cuh>
 #include <cuda/experimental/__stf/internal/scheduler.cuh> // backend_ctx_untyped::impl uses scheduler
 #include <cuda/experimental/__stf/internal/slice.cuh> // backend_ctx<T> uses shape_of
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/thread_hierarchy.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/localization/composite_slice.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
+#include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
-#include <fstream>
+#include <cstdlib>
+#include <functional>
 #include <mutex>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -623,29 +643,99 @@ protected:
     // Resources associated to the context (e.g. allocator resources, host
     // callbacks argument buffers)
     ctx_resource_set ctx_resources;
+    ::std::mutex ctx_resources_mutex;
 
   public:
-    // Release context resources using the provided stream
-    void release_ctx_resources(cudaStream_t stream)
+    // Release context resources using the provided stream. A release that fails (the stream cannot
+    // be synchronized, the callback cannot be enqueued) is not something a caller can recover from:
+    // it aborts.
+    void release_ctx_resources(cudaStream_t stream) noexcept
     {
-      ctx_resources.release(stream);
+      // A blocking release waits for the work of the context, and that work (a host task) must
+      // not wait for the lock in turn: resources are only released outside the lock. Resources
+      // may be added in the meantime, so this repeats until none is left.
+      for (;;)
+      {
+        ctx_resource_set pending;
+        {
+          auto guard = ::std::scoped_lock(ctx_resources_mutex);
+          if (ctx_resources.empty())
+          {
+            // Nothing to release: this only marks the set of the context as released
+            sump::abort->*[&] {
+              ctx_resources.release(stream);
+            };
+            return;
+          }
+          pending = ctx_resources.export_resources();
+        }
+
+        sump::abort->*[&] {
+          pending.release(stream);
+        };
+      }
     }
 
     // Add a resource to be managed by the context
     void add_resource(::std::shared_ptr<ctx_resource> resource)
     {
+      if (resource->release_is_blocking() && !allows_blocking_resources())
+      {
+        _CCCL_THROW(::std::logic_error,
+                    "this context finalizes asynchronously and cannot hold a resource whose release must wait "
+                    "for its work to complete");
+      }
+      // Tasks submitted from several threads and logical data destroyed on any thread add resources
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       ctx_resources.add(mv(resource));
     }
 
+    // Export the blocking resources only, for the context this one depends on
+    ctx_resource_set export_blocking_resources()
+    {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
+      return ctx_resources.export_blocking_resources();
+    }
+
+    // Whether finalize() waits for the work of the context to complete. A context bound to a
+    // caller-provided stream does not.
+    virtual bool finalize_is_blocking() const
+    {
+      return true;
+    }
+
+    // Whether the context may hold blocking resources (ctx_resource::release_is_blocking): either
+    // it releases them itself in a blocking finalize(), or it hands them to a context that does
+    // (a scope of a stackable context, see forward_blocking_resources).
+    bool allows_blocking_resources() const
+    {
+      return blocking_resources_forwarded ? forwarded_blocking_resources_allowed : finalize_is_blocking();
+    }
+
+    // The blocking resources of this context will be exported to another context, which allows
+    // them or not
+    void forward_blocking_resources(bool allowed_by_receiver)
+    {
+      blocking_resources_forwarded         = true;
+      forwarded_blocking_resources_allowed = allowed_by_receiver;
+    }
+
+  private:
+    bool blocking_resources_forwarded         = false;
+    bool forwarded_blocking_resources_allowed = false;
+
+  public:
     // Export all resources by moving them to a new ctx_resource_set
     ctx_resource_set export_resources()
     {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       return ctx_resources.export_resources();
     }
 
     // Import all resources from another ctx_resource_set
     void import_resources(ctx_resource_set&& other)
     {
+      auto guard = ::std::scoped_lock(ctx_resources_mutex);
       ctx_resources.import_resources(mv(other));
     }
   };
@@ -730,6 +820,25 @@ public:
     pimpl->release_ctx_resources(stream);
   }
 
+  //! Whether this context may hold resources whose release must wait for its work to complete
+  //! (ctx_resource::release_is_blocking). A context that finalizes asynchronously may not.
+  bool allows_blocking_resources() const
+  {
+    return pimpl->allows_blocking_resources();
+  }
+
+  //! Declare that the blocking resources of this context are exported to another context
+  void forward_blocking_resources(bool allowed_by_receiver)
+  {
+    pimpl->forward_blocking_resources(allowed_by_receiver);
+  }
+
+  //! Export the blocking resources only, leaving the others in this context
+  ctx_resource_set export_blocking_resources()
+  {
+    return pimpl->export_blocking_resources();
+  }
+
   //! Add a resource to be managed by this context
   void add_resource(::std::shared_ptr<ctx_resource> resource)
   {
@@ -784,6 +893,65 @@ public:
   void update_uncached_allocator(block_allocator_untyped uncached_allocator)
   {
     pimpl->update_uncached_allocator(mv(uncached_allocator));
+  }
+
+  /**
+   * @brief Allocate `size` bytes on `where` through one of the context's allocators
+   *
+   * This is a raw allocation: the context does not track who uses the memory.
+   * `cached` selects the allocator: true uses the context's current allocator
+   * (`get_allocator()`, by default one that recycles freed blocks), false its
+   * uncached allocator (`get_uncached_allocator()`).
+   *
+   * The allocator decides whether it can serve a raw allocation
+   * (`block_allocator_interface::allocation_is_stream_ordered`): an allocator
+   * that records allocation nodes in a CUDA graph cannot, since only work
+   * ordered after the node may use the memory, and `std::invalid_argument` is
+   * thrown.
+   *
+   * Like every STF operation the allocation is asynchronous with respect to the
+   * context: the events reported by the allocator, if any, have no consumer the
+   * context knows of, so they are registered as dangling events and joined by
+   * `fence()` and when the context is finalized.
+   *
+   * @return The allocated block (never null; throws `std::runtime_error` if the allocator fails)
+   */
+  void* allocate(size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc        = raw_allocator(cached);
+    ::std::ptrdiff_t s = static_cast<::std::ptrdiff_t>(size);
+    event_list prereqs;
+    void* p = alloc.allocate(*this, where, s, prereqs);
+    if (p == nullptr)
+    {
+      _CCCL_THROW(::std::runtime_error, "allocation of " + ::std::to_string(size) + " bytes failed");
+    }
+    // If the events cannot be registered, the caller never sees the pointer: give the block back.
+    // Its allocation events are not registered, so it is released without them.
+    SCOPE(fail)
+    {
+      event_list none;
+      alloc.deallocate(*this, where, none, p, size);
+    };
+    register_raw_allocation_events(prereqs);
+    return p;
+  }
+
+  /**
+   * @brief Return a block obtained from `allocate()` to the same allocator
+   *
+   * `size`, `cached` and `where` must be those of the allocation. The memory
+   * must no longer be in use by work the context does not track, unless the
+   * allocator defers releases (the uncached allocator of a stackable scope
+   * does, until the scope is popped). The release is asynchronous with respect
+   * to the context, as the allocation is.
+   */
+  void deallocate(void* ptr, size_t size, bool cached = false, const data_place& where = data_place::current_device())
+  {
+    auto& alloc = raw_allocator(cached);
+    event_list prereqs;
+    alloc.deallocate(*this, where, prereqs, ptr, size);
+    register_raw_allocation_events(prereqs);
   }
 
   void attach_allocator(block_allocator_untyped a)
@@ -860,6 +1028,31 @@ public:
     return pimpl->track_dangling_events();
   }
 
+private:
+  // The allocator serving allocate() / deallocate(), checked to be able to do so
+  block_allocator_untyped& raw_allocator(bool cached)
+  {
+    auto& alloc = cached ? get_allocator() : get_uncached_allocator();
+    if (!alloc.allocation_is_stream_ordered(*this))
+    {
+      _CCCL_THROW(::std::invalid_argument,
+                  "the context's allocator (" + alloc.to_string()
+                    + ") is not stream-ordered and cannot serve a raw allocation; install a stream-ordered allocator "
+                      "(e.g. stream_adapter) or allocate from a stackable scope");
+    }
+    return alloc;
+  }
+
+  // Events of a raw allocation or release have no consumer the context knows of
+  void register_raw_allocation_events(event_list& prereqs)
+  {
+    if (!prereqs.empty() && track_dangling_events())
+    {
+      get_state().add_dangling_events(*this, prereqs);
+    }
+  }
+
+public:
   // protected:
   impl& get_state()
   {

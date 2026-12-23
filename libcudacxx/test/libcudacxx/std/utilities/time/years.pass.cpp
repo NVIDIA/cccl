@@ -12,9 +12,8 @@
 
 #include <cuda/std/chrono>
 #include <cuda/std/limits>
+#include <cuda/std/ratio>
 #include <cuda/std/type_traits>
-
-#include "test_macros.h"
 
 int main(int, char**)
 {

@@ -15,8 +15,9 @@ from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import (
     get_value_type,
     set_cccl_iterator_state,
-    to_cccl_value_state,
+    set_cccl_value_state,
 )
+from .._proxy import ProxyValue
 from .._serialization import (
     BUILD_RESULTS,
     CONDITIONAL,
@@ -30,7 +31,7 @@ from .._utils import get_init_kind
 from .._utils.protocols import get_data_pointer, get_dtype, validate_and_get_stream
 from .._utils.temp_storage_buffer import TempStorageBuffer
 from ..determinism import Determinism
-from ..op import OpAdapter, make_op_adapter
+from ..op import UNCHANGED, OpAdapter, _Unchanged, make_op_adapter, rebind_op_state
 from ..typing import (
     DeviceArrayLike,
     GpuStruct,
@@ -50,8 +51,12 @@ class _Reduce(Serializable):
         "op_cccl",
         "init_kind",
         "build_results",
-        "loaded_build_result",
         "device_reduce_fn",
+        "_args_with_unset_state",
+        # Perf cache, keyed by identity (strong ref, so no GC-reuse false
+        # positives). h_init isn't cached this way: it's mutable, and
+        # identity can't detect an in-place change.
+        "_last_loaded_build_result",
     ]
 
     __serialization_schema__ = (
@@ -115,8 +120,9 @@ class _Reduce(Serializable):
         # Compile the op with value types
         self.op_cccl = op.compile((value_type, value_type), value_type)
 
-        # loaded_build_result / device_reduce_fn are bound lazily on the first
-        # __call__ (see _bind_device_reduce_fn).
+        # The compute method is bound lazily on the first __call__.
+        self._last_loaded_build_result = None
+        self._args_with_unset_state: tuple[str, ...] = ()
         self.build_results, self._bound_build_result = cache_build_results(
             _bindings.DeviceReduceBuildResult,
             d_in,
@@ -138,17 +144,49 @@ class _Reduce(Serializable):
             ),
         )
 
-    def _bind_device_reduce_fn(self) -> None:
+    def _after_deserialize(self) -> None:
+        # deserialize() bypasses __init__ (see Serializable.deserialize),
+        # where this cache is otherwise initialized -- without this, a
+        # deserialized _Reduce would raise AttributeError the first time
+        # _bind_device_reduce_fn reads it.
+        self._last_loaded_build_result = None
+        # The descriptor codecs restore sizes and types with zero-filled state.
+        self._args_with_unset_state = ("op",) if self.op_cccl.state else ()
+        if self.init_kind is _bindings.InitKind.VALUE_INIT:
+            self._args_with_unset_state += ("h_init",)
+
+    def _copy_for_factory(
+        self,
+        *,
+        op: Operator,
+        h_init: np.ndarray | GpuStruct | ProxyValue | None = None,
+        **kwargs,
+    ) -> _Reduce:
+        # The factory cache already selected the device. Reuse the loaded
+        # build result so calls through the copy need no device query.
+        executor = self._copy_descriptors(bound_build_result=self._bound_build_result)
+        rebind_op_state(executor.op_cccl, op)
+        if isinstance(h_init, ProxyValue):
+            executor._args_with_unset_state = ("h_init",)
+        else:
+            if h_init is not None:
+                executor.h_init_cccl = cccl.to_cccl_value(h_init)
+            executor._args_with_unset_state = ()
+        return executor
+
+    def _bind_device_reduce_fn(self, loaded_build_result) -> None:
         # Derived from the loaded build result (not serialized); bound at __call__
         # once resolve_build_result picks + loads the current device's build result.
         # compute() handles both init kinds: it ignores h_init for NO_INIT builds.
-        if (
-            Determinism(self.loaded_build_result.determinism)
-            is Determinism.NOT_GUARANTEED
-        ):
-            self.device_reduce_fn = self.loaded_build_result.compute_nondeterministic
+        # Perf: device_reduce_fn depends only on loaded_build_result's
+        # identity, so skip re-deriving it when that's unchanged.
+        if loaded_build_result is self._last_loaded_build_result:
+            return
+        if Determinism(loaded_build_result.determinism) is Determinism.NOT_GUARANTEED:
+            self.device_reduce_fn = loaded_build_result.compute_nondeterministic
         else:
-            self.device_reduce_fn = self.loaded_build_result.compute
+            self.device_reduce_fn = loaded_build_result.compute
+        self._last_loaded_build_result = loaded_build_result
 
     def __call__(
         self,
@@ -157,35 +195,58 @@ class _Reduce(Serializable):
         d_in,
         d_out,
         num_items: int,
-        op: Callable | OpAdapter,
-        h_init: np.ndarray | GpuStruct | None,
+        op: Callable | OpAdapter | _Unchanged = UNCHANGED,
+        h_init: np.ndarray | GpuStruct | None | _Unchanged = UNCHANGED,
         stream=None,
     ):
+        """Omit ``op`` or ``h_init`` to reuse the value passed at construction
+        or the last value supplied in a call.
+
+        A cloned or deserialized executor requires an explicit ``h_init``
+        if it uses an initializer, and an explicit ``op`` if the operator
+        has runtime state. After binding, later calls may omit them.
+        """
+        args_with_unset_state = self._args_with_unset_state
+        if args_with_unset_state:
+            if h_init is UNCHANGED and "h_init" in args_with_unset_state:
+                raise ValueError(
+                    "Pass h_init explicitly to bind the reduction initializer"
+                )
+            if op is UNCHANGED and "op" in args_with_unset_state:
+                raise ValueError(
+                    "Pass op explicitly to bind the reduction operator state"
+                )
+
         # Select (and lazily load) the current device's build result, then bind the
         # derived compute fn from it.
-        self.loaded_build_result = cccl.resolve_build_result(
+        loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
-        self._bind_device_reduce_fn()
+        self._bind_device_reduce_fn(loaded_build_result)
+
+        stream_handle = validate_and_get_stream(stream)
 
         set_cccl_iterator_state(self.d_in_cccl, d_in)
         set_cccl_iterator_state(self.d_out_cccl, d_out)
 
-        # Update op state for stateful ops
-        op_adapter = make_op_adapter(op)
-        self.op_cccl.state = op_adapter.get_state()
+        # Derive the operator state before changing the initializer, and
+        # publish it only after the initializer update succeeds.
+        op_state = make_op_adapter(op).get_state() if op is not UNCHANGED else None
 
-        if self.init_kind is _bindings.InitKind.VALUE_INIT:
+        if h_init is not UNCHANGED and self.init_kind is _bindings.InitKind.VALUE_INIT:
             # We know that h_init_cccl is a Value here, so this cast tells MyPy
             # what the actual type is. cast() is a no-op at runtime, which makes
             # it better than isinstance() since this is a hot path and we have
             # to minimize the work we do prior to calling the kernel.
             self.h_init_cccl = cast(_bindings.Value, self.h_init_cccl)
-            self.h_init_cccl.state = to_cccl_value_state(
-                cast("np.ndarray | GpuStruct", h_init)
+            set_cccl_value_state(
+                self.h_init_cccl, cast("np.ndarray | GpuStruct", h_init)
             )
 
-        stream_handle = validate_and_get_stream(stream)
+        if op_state is not None:
+            self.op_cccl.state = op_state
+        if args_with_unset_state:
+            self._args_with_unset_state = ()
 
         if temp_storage is None:
             temp_storage_bytes = 0
@@ -207,7 +268,7 @@ class _Reduce(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_Reduce._copy_for_factory)
 def make_reduce_into(
     *,
     d_in: DeviceArrayLike | IteratorT,
@@ -233,6 +294,10 @@ def make_reduce_into(
             The signature is ``(T, T) -> T``, where ``T`` is the data type of
             the initial value ``h_init`` (or of the input items when ``h_init``
             is None).
+            Keep any captured device arrays alive at their bound addresses
+            through completion of every launch that uses that operator state,
+            including calls that omit ``op``. Pass ``op`` again to refresh the
+            binding if those addresses change.
         h_init: Numpy array or GPU struct storing initial value of the
             reduction, or None for no initial value
         compute_capability: Compute capability, or list of capabilities, to
@@ -242,7 +307,7 @@ def make_reduce_into(
             architecture is used.
 
     Returns:
-        A callable object that can be used to perform the reduction
+        A callable reduction executor with bindings independent of other factory results.
     """
     if h_init is not None:
         try:
@@ -324,8 +389,6 @@ def reduce_into(
         d_in=d_in,
         d_out=d_out,
         num_items=num_items,
-        op=op,
-        h_init=h_init,
         stream=stream,
     )
     tmp_storage = TempStorageBuffer(tmp_storage_bytes, stream)
@@ -334,7 +397,5 @@ def reduce_into(
         d_in=d_in,
         d_out=d_out,
         num_items=num_items,
-        op=op,
-        h_init=h_init,
         stream=stream,
     )

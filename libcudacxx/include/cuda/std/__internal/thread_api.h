@@ -12,7 +12,7 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -32,10 +32,10 @@
 #define _CCCL_HAS_THREAD_API_WIN32()    0
 #define _CCCL_HAS_THREAD_API_PTHREAD()  0
 
-#if _CCCL_COMPILER(NVRTC) || defined(__EMSCRIPTEN__) || _CCCL_HOSTJIT()
+#if _CCCL_CUDA_COMPILER(NVRTC) || defined(__EMSCRIPTEN__) || _CCCL_HOSTJIT()
 #  undef _CCCL_HAS_THREAD_API_EXTERNAL
 #  define _CCCL_HAS_THREAD_API_EXTERNAL() 1
-#endif // _CCCL_COMPILER(NVRTC) || defined(__EMSCRIPTEN__) || _CCCL_HOSTJIT()
+#endif // _CCCL_CUDA_COMPILER(NVRTC) || defined(__EMSCRIPTEN__) || _CCCL_HOSTJIT()
 
 #if (_CCCL_DEVICE_COMPILATION() && !_CCCL_CUDA_COMPILER(NVHPC)) || _CCCL_HAS_THREAD_API_EXTERNAL()
 #  undef _CCCL_HAS_THREAD_API_CUDA
@@ -47,7 +47,7 @@
 #elif _CCCL_OS(WINDOWS)
 #  undef _CCCL_HAS_THREAD_API_WIN32
 #  define _CCCL_HAS_THREAD_API_WIN32() 1
-#endif // (!_CCCL_COMPILER(NVRTC) && _CCCL_OS(WINDOWS))
+#endif // (!_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_OS(WINDOWS))
 
 #if _CCCL_HAS_THREAD_API_EXTERNAL()
 // No pthread

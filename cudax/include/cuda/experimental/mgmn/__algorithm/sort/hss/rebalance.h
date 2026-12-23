@@ -14,7 +14,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,12 +24,16 @@
 
 #include <cub/device/device_copy.cuh>
 #include <cub/device/device_transform.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__container/simple_vector.h>
 #include <cuda/__iterator/counting_iterator.h>
+#include <cuda/__runtime/types.h>
+#include <cuda/__utility/no_init.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__mdspan/mdspan.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/size.h>
@@ -75,8 +79,8 @@ struct __rebalance_counts_fn
     const auto __peer_dst_begin = __desired_offsets[__peer];
     const auto __peer_dst_end   = __peer + 1 == __comm_size ? __N : __desired_offsets[__peer + 1];
 
-    const auto __send_begin = ::cuda::std::max(__my_src_begin, __peer_dst_begin);
-    const auto __send_end   = ::cuda::std::min(__my_src_end, __peer_dst_end);
+    const auto __send_begin = (::cuda::std::max) (__my_src_begin, __peer_dst_begin);
+    const auto __send_end   = (::cuda::std::min) (__my_src_end, __peer_dst_end);
 
     const auto __my_dst_begin = __desired_offsets[__rank];
     const auto __my_dst_end   = __rank + 1 == __comm_size ? __N : __desired_offsets[__rank + 1];
@@ -84,8 +88,8 @@ struct __rebalance_counts_fn
     const auto __peer_src_begin = __current_offsets[__peer];
     const auto __peer_src_end   = __peer + 1 == __comm_size ? __N : __current_offsets[__peer + 1];
 
-    const auto __recv_begin = ::cuda::std::max(__peer_src_begin, __my_dst_begin);
-    const auto __recv_end   = ::cuda::std::min(__peer_src_end, __my_dst_end);
+    const auto __recv_begin = (::cuda::std::max) (__peer_src_begin, __my_dst_begin);
+    const auto __recv_end   = (::cuda::std::min) (__peer_src_end, __my_dst_end);
 
     const auto __send_count =
       __send_begin < __send_end ? static_cast<::cuda::std::size_t>(__send_end - __send_begin) : ::cuda::std::size_t{0};

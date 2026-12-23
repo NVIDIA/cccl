@@ -13,6 +13,8 @@
 #include <cuda/std/cassert>
 #include <cuda/stream>
 
+#include <nv/target>
+
 #include <atomic>
 #include <chrono>
 #include <thread>

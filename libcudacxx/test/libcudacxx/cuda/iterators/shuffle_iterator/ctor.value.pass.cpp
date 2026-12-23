@@ -16,6 +16,7 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,10 +23,24 @@
 #include <cuda/std/__cmath/exponential_functions.h>
 #include <cuda/std/__cmath/gamma.h>
 #include <cuda/std/__cmath/logarithms.h>
+#include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_valid.h>
 #include <cuda/std/__random/uniform_real_distribution.h>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -58,7 +72,10 @@ public:
     {
       if (0 < __p_ && __p_ < 1)
       {
-        __r0_ = static_cast<result_type>((__t_ + 1) * __p_);
+        // Add before converting to double whenever the integer sum is representable.
+        const double __t_plus_one =
+          __t_ == numeric_limits<result_type>::max() ? __t_ + 1.0 : static_cast<double>(__t_ + 1);
+        __r0_ = static_cast<result_type>(__t_plus_one * __p_);
         __pr_ = ::cuda::std::exp(
           ::cuda::std::lgamma(__t_ + 1.) - ::cuda::std::lgamma(__r0_ + 1.) - ::cuda::std::lgamma(__t_ - __r0_ + 1.)
           + __r0_ * ::cuda::std::log(__p_) + (__t_ - __r0_) * ::cuda::std::log(1 - __p_));
@@ -155,9 +172,9 @@ public:
       {
         --__rd;
       }
-      ++__ru;
-      if (__ru <= __pr.__t_)
+      if (__ru < __pr.__t_)
       {
+        ++__ru;
         __pu *= (__pr.__t_ - __ru + 1) * __pr.__odds_ratio_ / __ru;
         __u -= __pu;
         __break = false;
@@ -216,7 +233,7 @@ public:
 
 #if _CCCL_HOSTED()
   template <class _CharT, class _Traits>
-  friend ::std::basic_ostream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_ostream<_CharT, _Traits>&
   operator<<(::std::basic_ostream<_CharT, _Traits>& __os, const binomial_distribution& __x)
   {
     using ostream_type                        = ::std::basic_ostream<_CharT, _Traits>;
@@ -230,7 +247,7 @@ public:
   }
 
   template <class _CharT, class _Traits>
-  friend ::std::basic_istream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_istream<_CharT, _Traits>&
   operator>>(::std::basic_istream<_CharT, _Traits>& __is, binomial_distribution& __x)
   {
     using istream_type                        = ::std::basic_istream<_CharT, _Traits>;
@@ -252,6 +269,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

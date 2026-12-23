@@ -21,6 +21,8 @@
 #include <cuda/std/cmath>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 constexpr double epsilon = 1e-4;

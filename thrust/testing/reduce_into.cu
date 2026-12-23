@@ -1,8 +1,11 @@
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/counting_iterator.h>
+#include <thrust/iterator/iterator_traits.h>
 #include <thrust/iterator/retag.h>
 #include <thrust/reduce.h>
 
-#include <limits>
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -98,13 +101,13 @@ TEST_CASE("TestReduceIntoMixedTypesHost", "[reduce_into]")
 
   // float -> int should use using plus<int> operator by default
   thrust::host_vector<int> int_output(1);
-  thrust::reduce_into(float_input.begin(), float_input.end(), int_output.begin(), int(0));
+  thrust::reduce_into(float_input.begin(), float_input.end(), int_output.begin(), 0);
   REQUIRE(int_output[0] == 10);
 
   // int -> float should use using plus<float> operator by default
   thrust::host_vector<float> float_output(1);
   thrust::reduce_into(int_input.begin(), int_input.end(), float_output.begin(), float(0.5));
-  REQUIRE(float_output[0] == 10.5);
+  REQUIRE(float_output[0] == 10.5f);
 }
 TEST_CASE("TestReduceIntoMixedTypesDevice", "[reduce_into]")
 {
@@ -115,13 +118,13 @@ TEST_CASE("TestReduceIntoMixedTypesDevice", "[reduce_into]")
 
   // float -> int should use using plus<int> operator by default
   thrust::device_vector<int> int_output(1);
-  thrust::reduce_into(float_input.begin(), float_input.end(), int_output.begin(), int(0));
+  thrust::reduce_into(float_input.begin(), float_input.end(), int_output.begin(), 0);
   REQUIRE(int_output[0] == 10);
 
   // int -> float should use using plus<float> operator by default
   thrust::device_vector<float> float_output(1);
   thrust::reduce_into(int_input.begin(), int_input.end(), float_output.begin(), float(0.5));
-  REQUIRE(float_output[0] == 10.5);
+  REQUIRE(float_output[0] == 10.5f);
 }
 
 template <typename T>

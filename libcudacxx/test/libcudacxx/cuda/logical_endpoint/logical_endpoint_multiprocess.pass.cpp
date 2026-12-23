@@ -20,13 +20,13 @@
 #include <cuda/logical_endpoint>
 #include <cuda/memory_pool>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/span>
 #include <cuda/stream>
 
 #include "logical_endpoint_test_helper.h"
 #include "process_pair_test_helper.h"
-#include "test_macros.h"
 
 #if _CCCL_CTK_AT_LEAST(13, 3)
 

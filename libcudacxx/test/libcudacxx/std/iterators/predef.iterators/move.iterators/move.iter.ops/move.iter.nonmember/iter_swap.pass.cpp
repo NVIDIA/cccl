@@ -15,6 +15,7 @@
 //       noexcept(noexcept(ranges::iter_swap(x.current, y.current))); // Since C++20
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>

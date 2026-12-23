@@ -21,6 +21,7 @@
 //  If no such value of fractional_width exists, then fractional_width is 6.
 
 #include <cuda/std/chrono>
+#include <cuda/std/ratio>
 
 #include "test_macros.h"
 

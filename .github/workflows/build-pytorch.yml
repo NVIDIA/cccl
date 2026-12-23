@@ -13,11 +13,6 @@ on:
         required: false
         default: ""
         type: string
-      enable_slack_alerts:
-        description: "If true, a message will be posted to the CCCL GHA CI Alert channel if the workflow fails."
-        required: false
-        default: false
-        type: boolean
   workflow_call:
     inputs:
       override_cccl_tag:
@@ -30,18 +25,15 @@ on:
         required: false
         default: ""
         type: string
-      enable_slack_alerts:
-        description: "If true, a message will be posted to the CCCL GHA CI Alert channel if the workflow fails."
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   build-pytorch:
     name: Build PyTorch
+    # Fresh CUDA tracing bypasses the cache; allow the same 24-hour budget as FlashInfer.
+    timeout-minutes: 1440
     runs-on: |-
       ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) &&
-          'linux-amd64-cpu16m' || 'ubuntu-latest' }}
+          'linux-amd64-cpu32' || 'ubuntu-latest' }}
     permissions:
       id-token: write
       contents: read
@@ -72,6 +64,7 @@ jobs:
           cat <<"EOF" > "$RUNNER_TEMP/ci.sh"
           #! /usr/bin/env bash
           set -eo pipefail
+          export CMAKE_CUDA_COMPILER_LAUNCHER="$HOME/cccl/ci/util/trace_nvcc.sh"
           ulimit -n $(ulimit -Hn)
           ~/cccl/ci/pytorch/build_pytorch.sh
           sccache --show-adv-stats
@@ -110,13 +103,14 @@ jobs:
 
           echo "::add-mask::$SCCACHE_DIST_AUTH_TOKEN"
 
+          # Trace actual NVCC compilations, with bounded local parallelism instead of sccache.
+          # CPU32 provides 500 GB of disk for traces; keep NVCC concurrency capped at 16.
+          parallel_level=$(nproc)
           .devcontainer/launch.sh \
             --docker \
-            --cuda 13.4 \
-            --host gcc14 \
             --cuda-ext \
             --env "AWS_ROLE_ARN=" \
-            --env "PARALLEL_LEVEL=$(ulimit -Hn)" \
+            --env "PARALLEL_LEVEL=$(( parallel_level < 16 ? parallel_level : 16 ))" \
             --env "CCCL_TAG=${CCCL_TAG}" \
             --env "CCCL_VERSION=${CCCL_VERSION}" \
             --env "GITHUB_SHA=$GITHUB_SHA" \
@@ -125,24 +119,15 @@ jobs:
             --env "SCCACHE_DIST_URL=$SCCACHE_DIST_URL" \
             --env "SCCACHE_DIST_AUTH_TYPE=token" \
             --env "SCCACHE_DIST_AUTH_TOKEN=$SCCACHE_DIST_AUTH_TOKEN" \
+            --env "DISABLE_SCCACHE=1" \
+            --env "USE_CCACHE=OFF" \
             --volume "$RUNNER_TEMP/ci.sh:/ci.sh" \
             -- /ci.sh
 
-  notify-failure:
-    name: Notify Slack of PyTorch failure
-    if: ${{ failure() && inputs.enable_slack_alerts }}
-    needs: build-pytorch
-    runs-on: ubuntu-slim
-    steps:
-      - name: Notify
-        uses: slackapi/slack-github-action@v1.26.0
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_NOTIFIER_BOT_TOKEN }}
-          WORKFLOW_TYPE: ${{ github.workflow }}
-          SUMMARY_URL: https://github.com/${{github.repository}}/actions/runs/${{github.run_id}}
+      - name: Upload NVCC traces
+        if: ${{ always() }}
+        uses: ./.github/actions/upload-nvcc-traces
         with:
-          channel-id: ${{ secrets.SLACK_CHANNEL_CI_ALERT }}
-          slack-message: |
-            PyTorch build in workflow '${{ env.WORKFLOW_TYPE }}' failed.
-
-            Details: ${{ env.SUMMARY_URL }}
+          name: zz_traces-pytorch
+          # The repository root: paths are build/<toolchain>/..., as in the traces of CCCL's own jobs.
+          directory: .

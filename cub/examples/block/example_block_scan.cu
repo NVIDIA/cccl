@@ -18,8 +18,12 @@
 #include <cub/block/block_store.cuh>
 #include <cub/util_debug.cuh>
 
+#include <cuda/functional>
+
+#include <climits>
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
+#include <ctime>
 
 #include "../../test/test_util.h"
 
@@ -229,10 +233,10 @@ void Test()
   CubDebugExit(cudaDeviceSynchronize());
 
   // Display timing results
-  const float avg_millis          = elapsed_millis / static_cast<float>(g_timing_iterations);
-  const float avg_items_per_sec   = float(TILE_SIZE * g_grid_size) / avg_millis / 1000.0f;
-  const float avg_clocks          = float(elapsed_clocks) / static_cast<float>(g_timing_iterations);
-  const float avg_clocks_per_item = avg_clocks / TILE_SIZE;
+  const double avg_millis          = static_cast<double>(elapsed_millis) / g_timing_iterations;
+  const double avg_items_per_sec   = double(TILE_SIZE * g_grid_size) / avg_millis / 1000.0;
+  const double avg_clocks          = double(elapsed_clocks) / g_timing_iterations;
+  const double avg_clocks_per_item = avg_clocks / TILE_SIZE;
 
   printf("\tAverage BlockScan::Sum clocks: %.3f\n", avg_clocks);
   printf("\tAverage BlockScan::Sum clocks per item: %.3f\n", avg_clocks_per_item);
@@ -240,18 +244,9 @@ void Test()
   printf("\tAverage million items / sec: %.4f\n", avg_items_per_sec);
 
   // Cleanup
-  if (h_in)
-  {
-    delete[] h_in;
-  }
-  if (h_reference)
-  {
-    delete[] h_reference;
-  }
-  if (h_gpu)
-  {
-    delete[] h_gpu;
-  }
+  delete[] h_in;
+  delete[] h_reference;
+  delete[] h_gpu;
   if (d_in)
   {
     CubDebugExit(cudaFree(d_in));
@@ -270,20 +265,20 @@ void Test()
 // Documentation examples
 //---------------------------------------------------------------------
 
-// example-begin exclusive-sum-array
+// example-begin exclusive-sum-array-basic
 __global__ void ExclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide exclusive prefix sum
@@ -292,19 +287,19 @@ __global__ void ExclusiveSumArrayKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end exclusive-sum-array
+// example-end exclusive-sum-array-basic
 
-// example-begin exclusive-sum-single
+// example-begin exclusive-sum-single-basic
 __global__ void ExclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -315,7 +310,7 @@ __global__ void ExclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end exclusive-sum-single
+// example-end exclusive-sum-single-basic
 
 // example-begin exclusive-sum-aggregate
 __global__ void ExclusiveSumAggregateKernel(int* d_data)
@@ -324,7 +319,7 @@ __global__ void ExclusiveSumAggregateKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -373,9 +368,9 @@ __global__ void ExclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
   // Allocate aliased shared memory for BlockLoad, BlockStore, and BlockScan
   __shared__ union
   {
-    typename BlockLoadT::TempStorage load;
-    typename BlockScanT::TempStorage scan;
-    typename BlockStoreT::TempStorage store;
+    BlockLoadT::TempStorage load;
+    BlockScanT::TempStorage scan;
+    BlockStoreT::TempStorage store;
   } temp_storage;
 
   // Initialize running total
@@ -407,7 +402,7 @@ __global__ void ExclusiveScanSingleKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -420,7 +415,7 @@ __global__ void ExclusiveScanSingleKernel(int* d_data)
 }
 // example-end exclusive-scan-single
 
-// example-begin inclusive-scan-prefix-callback
+// example-begin inclusive-sum-prefix-callback
 __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
 {
   // Specialize BlockLoad, BlockStore, and BlockScan for a 1D block of 128 threads, 4 ints per thread
@@ -431,9 +426,9 @@ __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
   // Allocate aliased shared memory for BlockLoad, BlockStore, and BlockScan
   __shared__ union
   {
-    typename BlockLoadT::TempStorage load;
-    typename BlockScanT::TempStorage scan;
-    typename BlockStoreT::TempStorage store;
+    BlockLoadT::TempStorage load;
+    BlockScanT::TempStorage scan;
+    BlockStoreT::TempStorage store;
   } temp_storage;
 
   // Initialize running total
@@ -456,22 +451,22 @@ __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
     __syncthreads();
   }
 }
-// example-end inclusive-scan-prefix-callback
+// example-end inclusive-sum-prefix-callback
 
-// example-begin inclusive-sum-array
+// example-begin inclusive-sum-array-basic
 __global__ void InclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide inclusive prefix sum
@@ -480,19 +475,19 @@ __global__ void InclusiveSumArrayKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end inclusive-sum-array
+// example-end inclusive-sum-array-basic
 
-// example-begin inclusive-sum-single
+// example-begin inclusive-sum-single-basic
 __global__ void InclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -503,7 +498,7 @@ __global__ void InclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end inclusive-sum-single
+// example-end inclusive-sum-single-basic
 
 // example-begin exclusive-scan-array
 __global__ void ExclusiveScanArrayKernel(int* d_data)
@@ -512,13 +507,13 @@ __global__ void ExclusiveScanArrayKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide exclusive prefix max scan
@@ -527,7 +522,7 @@ __global__ void ExclusiveScanArrayKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
 // example-end exclusive-scan-array
@@ -539,7 +534,7 @@ __global__ void ExclusiveScanAggregateKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -588,9 +583,9 @@ __global__ void ExclusiveScanPrefixCallbackKernel(int* d_data, int num_items)
   // Allocate aliased shared memory for BlockLoad, BlockStore, and BlockScan
   __shared__ union
   {
-    typename BlockLoadT::TempStorage load;
-    typename BlockScanT::TempStorage scan;
-    typename BlockStoreT::TempStorage store;
+    BlockLoadT::TempStorage load;
+    BlockScanT::TempStorage scan;
+    BlockStoreT::TempStorage store;
   } temp_storage;
 
   // Initialize running total
@@ -622,7 +617,7 @@ __global__ void ExclusiveSumSinglePrefixCallbackKernel(int* d_data, int num_item
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Initialize running total
   BlockPrefixCallbackOp prefix_op(0);
@@ -650,13 +645,13 @@ __global__ void ExclusiveSumArrayAggregateKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide exclusive prefix sum
@@ -666,7 +661,7 @@ __global__ void ExclusiveSumArrayAggregateKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
 // example-end exclusive-sum-array-aggregate
@@ -678,13 +673,13 @@ __global__ void InclusiveScanArrayKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide inclusive prefix max scan
@@ -693,7 +688,7 @@ __global__ void InclusiveScanArrayKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
 // example-end inclusive-scan-array
@@ -705,7 +700,7 @@ __global__ void InclusiveScanSingleKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -729,9 +724,9 @@ __global__ void InclusiveScanPrefixCallbackKernel(int* d_data, int num_items)
   // Allocate aliased shared memory for BlockLoad, BlockStore, and BlockScan
   __shared__ union
   {
-    typename BlockLoadT::TempStorage load;
-    typename BlockScanT::TempStorage scan;
-    typename BlockStoreT::TempStorage store;
+    BlockLoadT::TempStorage load;
+    BlockScanT::TempStorage scan;
+    BlockStoreT::TempStorage store;
   } temp_storage;
 
   // Initialize running total
@@ -763,13 +758,13 @@ __global__ void InclusiveSumArrayAggregateKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain a segment of consecutive items that are blocked across threads
   int thread_data[4];
   for (int i = 0; i < 4; i++)
   {
-    thread_data[i] = d_data[threadIdx.x * 4 + i];
+    thread_data[i] = d_data[(threadIdx.x * 4) + i];
   }
 
   // Collectively compute the block-wide inclusive prefix sum
@@ -779,7 +774,7 @@ __global__ void InclusiveSumArrayAggregateKernel(int* d_data)
   // Store results
   for (int i = 0; i < 4; i++)
   {
-    d_data[threadIdx.x * 4 + i] = thread_data[i];
+    d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
 // example-end inclusive-sum-array-aggregate
@@ -791,7 +786,7 @@ __global__ void InclusiveSumSingleAggregateKernel(int* d_data)
   using BlockScan = cub::BlockScan<int, 128>;
 
   // Allocate shared memory for BlockScan
-  __shared__ typename BlockScan::TempStorage temp_storage;
+  __shared__ BlockScan::TempStorage temp_storage;
 
   // Obtain input item for each thread
   int thread_data = d_data[threadIdx.x];
@@ -836,10 +831,10 @@ void TestDocumentationExamples()
     {
       for (int j = 0; j < 4 && passed; j++)
       {
-        const int expected = i * 4 + j;
-        if (h_data[i * 4 + j] != expected)
+        const int expected = (i * 4) + j;
+        if (h_data[(i * 4) + j] != expected)
         {
-          printf("FAILED at [%d]: expected %d, got %d\n", i * 4 + j, expected, h_data[i * 4 + j]);
+          printf("FAILED at [%d]: expected %d, got %d\n", (i * 4) + j, expected, h_data[(i * 4) + j]);
           passed     = false;
           all_passed = false;
         }
@@ -972,10 +967,10 @@ void TestDocumentationExamples()
     {
       for (int j = 0; j < 4 && passed; j++)
       {
-        const int expected = i * 4 + j + 1;
-        if (h_data[i * 4 + j] != expected)
+        const int expected = (i * 4) + j + 1;
+        if (h_data[(i * 4) + j] != expected)
         {
-          printf("FAILED at [%d]: expected %d, got %d\n", i * 4 + j, expected, h_data[i * 4 + j]);
+          printf("FAILED at [%d]: expected %d, got %d\n", (i * 4) + j, expected, h_data[(i * 4) + j]);
           passed     = false;
           all_passed = false;
         }
@@ -1029,7 +1024,7 @@ void TestDocumentationExamples()
     {
       for (int j = 0; j < 4 && passed; j++)
       {
-        const int idx      = i * 4 + j;
+        const int idx      = (i * 4) + j;
         const int expected = running_max;
         if (h_data[idx] != expected)
         {
@@ -1121,7 +1116,7 @@ void TestDocumentationExamples()
     {
       for (int j = 0; j < 4 && passed; j++)
       {
-        const int idx = i * 4 + j;
+        const int idx = (i * 4) + j;
         running_max   = (idx > running_max) ? idx : running_max;
         if (h_data[idx] != running_max)
         {

@@ -3,24 +3,41 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/key_value_pair.cuh>
 #include <cub/device/device_segmented_reduce.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <iostream>
+#include <limits>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_reduce.cuh>
+#  include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#  include <cub/device/dispatch/tuning/tuning_segmented_reduce.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts env with stream and determinism requirements",
          "[segmented_reduce][env]",
          CUB_SMALL)
 {
-  // example-begin segmented-reduce-sum-env
+  // example-begin segmented-reduce-sum-env-both
   const int num_segments               = 3;
   thrust::device_vector<int> d_offsets = {0, 3, 3, 7};
   auto d_offsets_it                    = thrust::raw_pointer_cast(d_offsets.data());
@@ -40,7 +57,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts env with stream and determinis
   {
     std::cerr << "cub::DeviceSegmentedReduce::Sum failed with status: " << error << '\n';
   }
-  // example-end segmented-reduce-sum-env
+  // example-end segmented-reduce-sum-env-both
 
   stream.sync();
   REQUIRE(d_out == expected);
@@ -130,7 +147,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Sum accepts not_guaranteed determinism req
 
 CUB_TEST("cub::DeviceSegmentedReduce::Reduce env-based API", "[segmented_reduce][env]", CUB_SMALL)
 {
-  // example-begin segmented-reduce-reduce-env
+  // example-begin segmented-reduce-reduce-env-stream
   const int num_segments               = 3;
   thrust::device_vector<int> d_offsets = {0, 3, 3, 7};
   auto d_offsets_it                    = thrust::raw_pointer_cast(d_offsets.data());
@@ -148,7 +165,7 @@ CUB_TEST("cub::DeviceSegmentedReduce::Reduce env-based API", "[segmented_reduce]
   {
     std::cerr << "cub::DeviceSegmentedReduce::Reduce failed with status: " << error << '\n';
   }
-  // example-end segmented-reduce-reduce-env
+  // example-end segmented-reduce-reduce-env-stream
   stream.sync();
 
   REQUIRE(d_out == expected);

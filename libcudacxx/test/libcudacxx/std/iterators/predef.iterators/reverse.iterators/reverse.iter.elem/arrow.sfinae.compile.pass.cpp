@@ -16,9 +16,9 @@
 // pointer operator->() const;
 
 #include <cuda/std/iterator>
-#include <cuda/std/type_traits>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class T>
 concept HasArrow = requires(T t) { t.operator->(); };

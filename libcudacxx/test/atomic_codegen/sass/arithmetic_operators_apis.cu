@@ -13,6 +13,8 @@
 // %PARAM% OP,FILECHECK_PREFIX_RESULT,FILECHECK_PREFIX_OPERAND op post_inc=post_increment,post_inc,inc:post_dec=post_decrement,post_dec,dec:pre_inc=pre_increment,pre_inc,inc:pre_dec=pre_decrement,pre_dec,dec
 // clang-format on
 
+#include <cstdint>
+
 #include "atomic_codegen_helpers.h"
 
 template <class Atomic>

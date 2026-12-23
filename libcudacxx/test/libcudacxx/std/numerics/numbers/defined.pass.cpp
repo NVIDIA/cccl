@@ -19,6 +19,8 @@
 
 #include <test_macros.h>
 
+#include "cuda_fp_types.h"
+
 template <class ExpectedT, class T>
 TEST_FUNC constexpr bool test_defined(const T& value)
 {

@@ -33,7 +33,8 @@ Flags
      - flag
      - false
      - Select the extended-CTK-libraries image. Adds the ``ext`` suffix to the
-       container name.
+       container name. Without ``--cuda`` and ``--host``, selects the newest
+       CUDA version and gcc that have an extended image.
    * - ``-d``, ``--docker``
      - flag
      - false
@@ -62,7 +63,9 @@ Container selection
 -------------------
 
 With no ``--cuda`` and no ``--host``, ``launch.sh`` uses the top-level
-``.devcontainer/devcontainer.json`` (the default environment).
+``.devcontainer/devcontainer.json`` (the default environment). Adding
+``--cuda-ext`` selects the extended container with the newest CUDA version and,
+for that version, the newest gcc.
 
 Set both ``--cuda`` and ``--host`` to select a generated container.
 With both set, ``launch.sh`` builds a directory name and loads

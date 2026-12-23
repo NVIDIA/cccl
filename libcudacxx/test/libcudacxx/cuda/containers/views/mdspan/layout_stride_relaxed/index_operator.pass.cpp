@@ -23,7 +23,9 @@
 // Returns: offset_ + (indices * strides_[r] + ...)
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include "../ConvertibleToIntegral.h"

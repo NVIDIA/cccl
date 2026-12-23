@@ -8,6 +8,23 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__container/uninitialized_async_buffer.h>
+#include <cuda/algorithm>
+#include <cuda/memory_pool>
+#include <cuda/memory_resource>
+#include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/stream>
+
+#include <cuda/experimental/container.cuh>
+
+#include <cstddef>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "common.cuh"
 
 C2H_TEST("1d Copy", "[data_manipulation]")

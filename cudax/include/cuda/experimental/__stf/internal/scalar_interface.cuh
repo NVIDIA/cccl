@@ -19,7 +19,7 @@
 #include <cuda/__cccl_config>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,9 +27,19 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/graph/graph_data_interface.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_data_interface.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+
+#include <functional>
 
 namespace cuda::experimental::stf
 {
@@ -282,10 +292,16 @@ public:
     return true;
   }
 
-  void unpin_host_memory(instance_id_t) override
+  void unpin_host_memory(instance_id_t instance_id) override
   {
-    // no-op ... we unfortunately cannot unpin memory safely yet because
-    // the graph may be executed a long time after this unpinning occurs.
+    auto s = this->instance(instance_id);
+    unpin_memory(s.addr);
+  }
+
+  // The copies are graph nodes: the memory is in use until the graph has run
+  bool unpin_host_memory_is_deferred() const override
+  {
+    return true;
   }
 };
 

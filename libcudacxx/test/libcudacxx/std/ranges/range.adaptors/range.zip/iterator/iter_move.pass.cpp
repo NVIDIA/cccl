@@ -40,7 +40,7 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
     static_assert(noexcept(cuda::std::ranges::iter_move(it)));
   }
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   {
     // underlying iter_move may throw
     auto throwingMoveRange = cuda::std::views::iota(0, 2) | cuda::std::views::transform([](auto) noexcept {
@@ -51,7 +51,7 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
 
     static_assert(!noexcept(cuda::std::ranges::iter_move(it)));
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // underlying iterators' iter_move are called through ranges::iter_move

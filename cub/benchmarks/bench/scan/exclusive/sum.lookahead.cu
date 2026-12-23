@@ -27,9 +27,10 @@
 // %RANGE% TUNE_NUM_REDUCE_SCAN_WARPS wrps 1:8:1
 // %RANGE% TUNE_NUM_LOOKBACK_ITEMS lbi 1:8:1
 
-// TODO(bgruber): find a good range and step width, items per thread should be coprime with 32 to avoid SMEM conflicts.
-// Should we specify nominal items per thread instead?
-// %RANGE% TUNE_ITEMS_PLUS_ONE ipt 8:256:8
+// The k-th number of items per thread which minimizes shared memory bank conflicts, see
+// cub::detail::scan::bank_conflict_optimal_items. This covers up to 508 items for 1 byte, 254 items for 2 byte and 127
+// items for larger types. Tunings exceeding the available shared memory fail to compile.
+// %RANGE% TUNE_ITEMS_K iptk 1:64:1
 
 // %RANGE% TUNE_LOOKBACK_STAGES lbs -2:2:1
 

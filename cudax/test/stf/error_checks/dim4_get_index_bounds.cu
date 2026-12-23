@@ -16,8 +16,11 @@
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
 
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#include <signal.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 

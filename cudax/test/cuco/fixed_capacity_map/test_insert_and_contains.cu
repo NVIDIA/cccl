@@ -9,7 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 // Temporary nvcc workaround __host__ __device__ dtor conflict in cuda::buffer
-#if defined(__CUDACC__)
+#ifdef __CUDACC__
 #  pragma nv_diag_suppress 20011
 #endif
 
@@ -20,15 +20,18 @@
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/__bit/has_single_bit.h>
+#include <cuda/std/atomic>
+#include <cuda/std/bit>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map.cuh>
+#include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <testing.cuh>
 
@@ -140,12 +143,12 @@ using __map_of _CCCL_NODEBUG = cudax::cuco::fixed_capacity_map<
 
 C2H_TEST("fixed_capacity_map key and slot size constraint", "[container]")
 {
-  static_assert(sizeof(typename __map_of<::cuda::std::uint8_t, ::cuda::std::uint8_t>::value_type) == 2,
+  static_assert(sizeof(__map_of<::cuda::std::uint8_t, ::cuda::std::uint8_t>::value_type) == 2,
                 "<uint8_t, uint8_t> is a valid 2-byte slot");
-  static_assert(sizeof(typename __map_of<::cuda::std::uint16_t, ::cuda::std::uint16_t>::value_type) == 4,
+  static_assert(sizeof(__map_of<::cuda::std::uint16_t, ::cuda::std::uint16_t>::value_type) == 4,
                 "<uint16_t, uint16_t> is a valid 4-byte slot");
-  static_assert(sizeof(typename __map_of<::cuda::std::uint32_t, ::cuda::std::uint32_t>::value_type) == 8,
+  static_assert(sizeof(__map_of<::cuda::std::uint32_t, ::cuda::std::uint32_t>::value_type) == 8,
                 "<uint32_t, uint32_t> is a valid 8-byte slot");
-  static_assert(sizeof(typename __map_of<::cuda::std::uint8_t, ::cuda::std::uint32_t>::value_type) == 8,
+  static_assert(sizeof(__map_of<::cuda::std::uint8_t, ::cuda::std::uint32_t>::value_type) == 8,
                 "a mismatched <uint8_t, uint32_t> slot is a valid 8-byte slot");
 }

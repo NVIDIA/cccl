@@ -5,21 +5,28 @@
 
 #include <cub/device/device_radix_sort.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h> // for examples
 #include <thrust/gather.h>
-#include <thrust/reverse.h>
+#include <thrust/iterator/zip_iterator.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
+
+#include <cuda/std/tuple>
 
 #include <algorithm>
 #include <bitset>
 #include <climits>
-#include <limits>
+#include <cstddef>
+#include <cstdint> // IWYU pragma: keep
+#include <ostream> // IWYU pragma: keep
+#include <utility>
 
 #include "catch2_radix_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub/util_type.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortKeys, sort_keys);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceRadixSort::SortPairs, sort_pairs);
@@ -513,7 +520,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
 {
   SECTION("Keys")
   {
-    // example-begin keys
+    // example-begin keys-basic
     constexpr int num_items = 6;
 
     c2h::device_vector<custom_t> in = {
@@ -555,14 +562,14 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+2.5f, 4}, //
       {+3.7f, 5} //
     };
-    // example-end keys
+    // example-end keys-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("KeysDescending")
   {
-    // example-begin keys-descending
+    // example-begin keys-descending-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -601,14 +608,14 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
       {+0.0f, 3}, //
       {-2.5f, 5} //
     };
-    // example-end keys-descending
+    // example-end keys-descending-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("Pairs")
   {
-    // example-begin pairs
+    // example-begin pairs-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -657,7 +664,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 3, 4, 5};
-    // example-end pairs
+    // example-end pairs-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -665,7 +672,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
 
   SECTION("PairsDescending")
   {
-    // example-begin pairs-descending
+    // example-begin pairs-descending-basic
     std::uint8_t* d_temp_storage{};
     std::size_t temp_storage_bytes{};
 
@@ -714,7 +721,7 @@ CUB_TEST("Device radix sort works against some corner cases", "[radix][sort][dev
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1, 2, 4, 3, 5};
-    // example-end pairs-descending
+    // example-end pairs-descending-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -956,15 +963,15 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 {
   SECTION("Keys")
   {
-    // example-begin keys-bits
+    // example-begin keys-bits-basic
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {
       {24.2f, 1ll << 61}, //
       {42.4f, 1ll << 60} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1006,19 +1013,19 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
       {42.4f, 1ll << 60}, //
       {24.2f, 1ll << 61} //
     };
-    // example-end keys-bits
+    // example-end keys-bits-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("KeysDescending")
   {
-    // example-begin keys-descending-bits
+    // example-begin keys-descending-bits-basic
     constexpr int num_items         = 2;
     c2h::device_vector<custom_t> in = {{42.4f, 1ll << 60}, {24.2f, 1ll << 61}};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1060,14 +1067,14 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
       {24.2f, 1ll << 61}, //
       {42.4f, 1ll << 60} //
     };
-    // example-end keys-descending-bits
+    // example-end keys-descending-bits-basic
 
     REQUIRE(expected_output == out);
   }
 
   SECTION("Pairs")
   {
-    // example-begin pairs-bits
+    // example-begin pairs-bits-basic
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {24.2f, 1ll << 61}, //
@@ -1076,8 +1083,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     c2h::device_vector<int> vals_in = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1144,7 +1151,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
-    // example-end pairs-bits
+    // example-end pairs-bits-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -1152,7 +1159,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
   SECTION("PairsDescending")
   {
-    // example-begin pairs-descending-bits
+    // example-begin pairs-descending-bits-basic
     constexpr int num_items              = 2;
     c2h::device_vector<custom_t> keys_in = {
       {42.4f, 1ll << 60}, //
@@ -1161,8 +1168,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
 
     c2h::device_vector<int> vals_in = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1229,7 +1236,7 @@ CUB_TEST("Device radix sort works against some corner cases (bits)", "[radix][so
     };
 
     const c2h::device_vector<int> expected_vals = {0, 1};
-    // example-end pairs-descending-bits
+    // example-end pairs-descending-bits-basic
 
     REQUIRE(expected_keys == keys_out);
     REQUIRE(expected_vals == vals_out);
@@ -1248,8 +1255,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
       {42.4f, 1ll << 60} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1311,8 +1318,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
       {24.2f, 1ll << 61} //
     };
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1375,8 +1382,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<int> vals_buf = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //
@@ -1450,8 +1457,8 @@ CUB_TEST("Device radix sort works against some corner cases (bits) (db)", "[radi
 
     c2h::device_vector<int> vals_buf = {1, 0};
 
-    constexpr int begin_bit = sizeof(long long int) * 8 - 4; // 60
-    constexpr int end_bit   = sizeof(long long int) * 8 + 4; // 68
+    constexpr int begin_bit = (sizeof(long long int) * 8) - 4; // 60
+    constexpr int end_bit   = (sizeof(long long int) * 8) + 4; // 68
 
     // Decomposition orders the bits as follows:
     //

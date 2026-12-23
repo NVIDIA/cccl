@@ -14,7 +14,10 @@
  */
 
 #include <cuda/experimental/__places/places.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <algorithm>
+#include <cstdio>
 #include <thread>
 #include <vector>
 

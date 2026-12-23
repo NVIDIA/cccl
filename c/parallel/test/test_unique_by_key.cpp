@@ -9,8 +9,12 @@
 //===----------------------------------------------------------------------===//
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
 #include <optional> // std::optional
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <cuda_runtime.h>
@@ -18,6 +22,7 @@
 #include "algorithm_execution.h"
 #include "build_result_caching.h"
 #include "test_util.h"
+#include <cccl/c/types.h>
 #include <cccl/c/unique_by_key.h>
 
 using key_types = c2h::type_list<uint8_t, int16_t, uint32_t, int64_t>;
@@ -119,7 +124,7 @@ C2H_TEST("DeviceSelect::UniqueByKey can run with empty input", "[unique_by_key]"
 
   constexpr int num_items = 0;
 
-  operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   const std::vector<key_t> input_keys(num_items);
 
   pointer_t<key_t> input_keys_it(input_keys);
@@ -153,7 +158,7 @@ C2H_TEST("DeviceSelect::UniqueByKey works", "[unique_by_key]", key_types)
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op                   = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op             = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   std::vector<key_t> input_keys    = generate<key_t>(num_items);
   std::vector<item_t> input_values = generate<item_t>(num_items);
 
@@ -213,7 +218,7 @@ C2H_TEST("DeviceSelect::UniqueByKey works with keys only", "[unique_by_key]", ke
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op                = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op          = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   std::vector<key_t> input_keys = generate<key_t>(num_items);
 
   pointer_t<key_t> input_keys_it(input_keys);
@@ -262,7 +267,7 @@ C2H_TEST("DeviceSelect::UniqueByKey works with floating point types", "[unique_b
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op                   = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op             = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   const std::vector<int> int_input = generate<int>(num_items);
   // Suppress harmless conversion warnings on MSVC
   _CCCL_DIAG_PUSH
@@ -386,7 +391,7 @@ C2H_TEST("DeviceSelect::UniqueByKey handles none equal", "[device][select_unique
 
   const int num_items = 250; // to ensure that we get none equal for smaller data types
 
-  operation_t op                   = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op             = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   std::vector<key_t> input_keys    = make_shuffled_sequence<key_t>(num_items);
   std::vector<item_t> input_values = generate<item_t>(num_items);
 
@@ -422,7 +427,7 @@ C2H_TEST("DeviceSelect::UniqueByKey handles all equal", "[device][select_unique_
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
+  const operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<key_t>().type));
   std::vector<key_t> input_keys(num_items, static_cast<key_t>(1));
   std::vector<item_t> input_values = generate<item_t>(num_items);
 
@@ -467,7 +472,7 @@ C2H_TEST("DeviceSelect::UniqueByKey works with custom types", "[device][select_u
 {
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op              = make_operation("op",
+  const operation_t op        = make_operation("op",
                                                R"(struct key_pair { short a; size_t b; };
 extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
   key_pair* lhs = static_cast<key_pair*>(lhs_ptr);
@@ -512,8 +517,8 @@ extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
     input_pairs.emplace_back(input_keys[i], input_values[i]);
   }
 
-  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& a, const auto& b) {
-    return a.first == b.first;
+  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& lhs, const auto& rhs) {
+    return lhs.first == rhs.first;
   });
 
   const int num_selected = output_num_selected_it[0];
@@ -540,7 +545,7 @@ C2H_TEST("DeviceSelect::UniqueByKey works with custom types with well-known oper
 {
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op_state        = make_operation("op",
+  const operation_t op_state  = make_operation("op",
                                                R"(struct key_pair { short a; size_t b; };
 extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
   key_pair* lhs = static_cast<key_pair*>(lhs_ptr);
@@ -587,8 +592,8 @@ extern "C" __device__ void op(void* lhs_ptr, void* rhs_ptr, bool* out_ptr) {
     input_pairs.emplace_back(input_keys[i], input_values[i]);
   }
 
-  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& a, const auto& b) {
-    return a.first == b.first;
+  const auto boundary = std::unique(input_pairs.begin(), input_pairs.end(), [](const auto& lhs, const auto& rhs) {
+    return lhs.first == rhs.first;
   });
 
   const int num_selected = output_num_selected_it[0];
@@ -616,7 +621,7 @@ C2H_TEST("DeviceMergeSort::SortPairs works with input and output iterators", "[u
 
   const int num_items = GENERATE_COPY(take(2, random(1, 1000000)));
 
-  operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<int>().type));
+  const operation_t op = make_operation("op", get_unique_by_key_op(get_type_info<int>().type));
   iterator_t<T, random_access_iterator_state_t<T>> input_keys_it =
     make_random_access_iterator<T>(iterator_kind::INPUT, "int", "key");
   iterator_t<T, random_access_iterator_state_t<T>> input_values_it =
@@ -705,7 +710,7 @@ C2H_TEST("DeviceSelect::UniqueByKey fails to build for large types due to no vsm
 {
   const int num_items = 1;
 
-  operation_t op           = make_operation("op",
+  const operation_t op     = make_operation("op",
                                             R"(struct large_key_pair { int a; char c[500]; };
 extern "C" __device__ bool op(large_key_pair lhs, large_key_pair rhs) {
   return lhs.a == rhs.a;
@@ -839,14 +844,14 @@ C2H_TEST("UniqueByKey works with C++ source operations", "[unique_by_key]")
     }
   )";
 
-  operation_t op = make_cpp_operation("op", cpp_source);
+  const operation_t op = make_cpp_operation("op", cpp_source);
 
   // Generate input with some duplicates
   std::vector<key_t> input_keys(num_items);
   std::vector<value_t> input_values(num_items);
   for (std::size_t i = 0; i < num_items; ++i)
   {
-    input_keys[i]   = static_cast<key_t>(i % (num_items / 10 + 1)); // Create duplicates
+    input_keys[i]   = static_cast<key_t>(i % ((num_items / 10) + 1)); // Create duplicates
     input_values[i] = static_cast<value_t>(i);
   }
 
@@ -927,14 +932,14 @@ C2H_TEST("UniqueByKey works with C++ source operations using custom headers", "[
     }
   )";
 
-  operation_t op = make_cpp_operation("op", cpp_source);
+  const operation_t op = make_cpp_operation("op", cpp_source);
 
   // Generate input with some duplicates
   std::vector<key_t> input_keys(num_items);
   std::vector<value_t> input_values(num_items);
   for (std::size_t i = 0; i < num_items; ++i)
   {
-    input_keys[i]   = static_cast<key_t>(i % (num_items / 10 + 1)); // Create duplicates
+    input_keys[i]   = static_cast<key_t>(i % ((num_items / 10) + 1)); // Create duplicates
     input_values[i] = static_cast<value_t>(i);
   }
 
@@ -1070,7 +1075,7 @@ C2H_TEST("UniqueByKey build result has serialization metadata populated", "[uniq
       build_info.get_libcudacxx_path(),
       build_info.get_ctk_path()));
 
-  CHECK(build.cc == build_info.get_cc_major() * 10 + build_info.get_cc_minor());
+  CHECK(build.cc == (build_info.get_cc_major() * 10) + build_info.get_cc_minor());
   CHECK((build.payload != nullptr && build.payload_kind == CCCL_PAYLOAD_CUBIN));
   CHECK(build.payload_size > 0);
   CHECK(build.runtime_policy != nullptr);

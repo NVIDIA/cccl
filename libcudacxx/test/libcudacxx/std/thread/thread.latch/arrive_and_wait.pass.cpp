@@ -17,6 +17,8 @@
 #include <cuda/latch>
 #include <cuda/std/latch>
 
+#include <nv/target>
+
 #include "concurrent_agents.h"
 #include "cuda_space_selector.h"
 #include "test_macros.h"

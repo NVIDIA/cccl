@@ -10,6 +10,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <ctime>
+#include <limits>
 #include <string>
 
 /*

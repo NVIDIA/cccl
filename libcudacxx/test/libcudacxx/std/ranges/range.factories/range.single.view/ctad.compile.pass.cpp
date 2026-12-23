@@ -15,9 +15,6 @@
 #include <cuda/std/concepts>
 #include <cuda/std/ranges>
 
-#include "test_iterators.h"
-#include "test_macros.h"
-
 struct Empty
 {};
 

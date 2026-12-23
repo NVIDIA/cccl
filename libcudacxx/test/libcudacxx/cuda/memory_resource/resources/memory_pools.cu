@@ -9,12 +9,20 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__device/all_devices.h>
+#include <cuda/__device/attributes.h>
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/__runtime/ensure_current_context.h>
+#include <cuda/buffer>
+#include <cuda/devices>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <cstring>
 #include <stdexcept>
 
 #include <testing.cuh>
@@ -692,7 +700,7 @@ C2H_CCCLRT_TEST("device_memory_pool::enable_access", "[memory_resource]")
   if (cuda::devices.size() > 1)
   {
     auto peers = cuda::devices[0].peers();
-    if (peers.size() > 0)
+    if (!peers.empty())
     {
       cuda::device_memory_pool pool{cuda::devices[0]};
       CHECK(pool.is_accessible_from(cuda::devices[0]));

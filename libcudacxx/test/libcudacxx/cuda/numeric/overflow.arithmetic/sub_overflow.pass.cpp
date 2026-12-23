@@ -40,7 +40,7 @@ TEST_FUNC constexpr void test_sub_overflow(Lhs lhs, Rhs rhs, bool overflow)
   // test bool sub_overflow(Lhs lhs, Rhs rhs, Result & result) overload
   {
     Result result{};
-    bool has_overflow = cuda::sub_overflow<Result>(result, lhs, rhs);
+    const bool has_overflow = cuda::sub_overflow<Result>(result, lhs, rhs);
     // nvcc 12.0 seems not to be able to compute this correctly during constant evaluation.
 #if _CCCL_CUDA_COMPILER(NVCC, ==, 12, 0)
     if (!overflow || cuda::std::is_unsigned_v<Result>)
@@ -208,6 +208,13 @@ TEST_FUNC constexpr bool test()
   static_assert(noexcept(cuda::sub_overflow(int{}, int{})));
   static_assert(noexcept(cuda::sub_overflow<unsigned>(cuda::std::declval<unsigned&>(), int{}, int{})));
   static_assert(is_same_v<decltype(cuda::sub_overflow<unsigned>(cuda::std::declval<unsigned&>(), int{}, int{})), bool>);
+
+  // Crossing the unsigned intermediate's maximum can leave a low byte that fits the destination.
+  constexpr auto uint_max = cuda::std::numeric_limits<unsigned>::max();
+  test_sub_overflow<cuda::std::int8_t>(0u, -127, false);
+  test_sub_overflow<cuda::std::int8_t>(uint_max, -128, true);
+  test_sub_overflow<cuda::std::uint8_t>(0u, -255, false);
+  test_sub_overflow<cuda::std::uint8_t>(uint_max, -256, true);
 
   test_type<signed char>();
   test_type<unsigned char>();

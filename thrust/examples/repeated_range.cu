@@ -1,12 +1,13 @@
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
-#include <thrust/fill.h>
-#include <thrust/functional.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/iterator/permutation_iterator.h>
 #include <thrust/iterator/transform_iterator.h>
 
+#include <cuda/std/iterator>
+
 #include <iostream>
+#include <iterator>
 
 // this example illustrates how to make repeated access to a range of values
 // examples:
@@ -56,7 +57,7 @@ public:
 
   iterator end() const
   {
-    return begin() + repeats * (last - first);
+    return begin() + (repeats * (last - first));
   }
 
 private:

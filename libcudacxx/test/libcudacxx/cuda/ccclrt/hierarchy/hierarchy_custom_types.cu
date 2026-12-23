@@ -8,10 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <iostream>
+#include <cuda/__fwd/hierarchy.h>
+#include <cuda/hierarchy>
+#include <cuda/std/mdspan>
 
 #include <cooperative_groups.h>
 #include <host_device.cuh>
+
+#include "test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 struct custom_level : public cuda::hierarchy_level_base<custom_level>
 {
@@ -42,7 +47,7 @@ struct custom_level_test
 #endif // !_CCCL_CUDA_COMPILER(CLANG)
   }
 
-  void run()
+  void run() const
   {
     // Check extending hierarchy_level_desc with custom info
     custom_level_dims<cuda::block_level, cuda::std::extents<int, 64, 1, 1>> custom_block;

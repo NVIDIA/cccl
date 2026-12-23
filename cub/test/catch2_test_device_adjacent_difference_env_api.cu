@@ -7,13 +7,23 @@
 
 #include <thrust/device_vector.h>
 
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_store.cuh>
+#  include <cub/device/dispatch/tuning/tuning_adjacent_difference.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceAdjacentDifference::SubtractLeftCopy accepts stream", "[adjacent_difference][env]", CUB_SMALL)
 {
@@ -143,6 +153,45 @@ CUB_TEST("cub::DeviceAdjacentDifference::SubtractLeftCopy accepts a custom polic
 
   thrust::device_vector<int> expected{1, 1, -1, 1, -1, 1, -1, 1};
   // example-end subtract-left-copy-tuning
+
+  REQUIRE(error == cudaSuccess);
+  REQUIRE(output == expected);
+}
+
+// example-begin subtract-left-copy-policy-transformer
+struct AdjacentDifferencePolicyTransformer
+{
+  __host__ __device__ constexpr auto operator()(cuda::compute_capability, cub::AdjacentDifferencePolicy policy) const
+    -> cub::AdjacentDifferencePolicy
+  {
+    // tweak block size, but keep all other values of CUB's default tuning
+    policy.threads_per_block = 64;
+    return policy;
+  }
+};
+// example-end subtract-left-copy-policy-transformer
+
+CUB_TEST("cub::DeviceAdjacentDifference::SubtractLeftCopy accepts a custom policy transformer",
+         "[adjacent_difference][env]",
+         CUB_SMALL)
+{
+  // example-begin subtract-left-copy-transformer-tuning
+  auto input  = thrust::device_vector<int>{1, 2, 1, 2, 1, 2, 1, 2};
+  auto output = thrust::device_vector<int>(8, thrust::no_init);
+
+  const auto error = cub::DeviceAdjacentDifference::SubtractLeftCopy(
+    input.begin(),
+    output.begin(),
+    input.size(),
+    cuda::std::minus{},
+    cuda::execution::tune(AdjacentDifferencePolicyTransformer{}));
+  if (error != cudaSuccess)
+  {
+    std::cerr << "cub::DeviceAdjacentDifference::SubtractLeftCopy failed with status: " << error << '\n';
+  }
+
+  thrust::device_vector<int> expected{1, 1, -1, 1, -1, 1, -1, 1};
+  // example-end subtract-left-copy-transformer-tuning
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);

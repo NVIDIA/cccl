@@ -13,6 +13,7 @@
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 TEST_FUNC constexpr bool test()
 {

@@ -14,6 +14,11 @@
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/cstddef>
 
+#include <cstddef>
+#include <iterator>
+#include <stdexcept>
+
+#include <cuda.h>
 #include <testing.cuh>
 
 namespace
@@ -290,7 +295,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
       const cuda::compute_capability compute_cap = device_ref(0).attribute(attributes::compute_capability);
       const int compute_cap_major                = device_ref(0).attribute(attributes::compute_capability_major);
       const int compute_cap_minor                = device_ref(0).attribute(attributes::compute_capability_minor);
-      REQUIRE(compute_cap.get() == 10 * compute_cap_major + compute_cap_minor);
+      REQUIRE(compute_cap.get() == (10 * compute_cap_major) + compute_cap_minor);
     }
 
     SECTION("Total global memory")
@@ -303,7 +308,7 @@ C2H_CCCLRT_TEST("Smoke", "[device]")
   SECTION("Name")
   {
     const auto name = device_ref(0).name();
-    REQUIRE(name.length() != 0);
+    REQUIRE(!name.empty());
     REQUIRE(name[0] != 0);
   }
 }

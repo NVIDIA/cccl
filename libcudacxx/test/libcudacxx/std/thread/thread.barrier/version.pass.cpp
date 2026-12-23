@@ -13,8 +13,6 @@
 
 #include <cuda/std/barrier>
 
-#include "test_macros.h"
-
 #ifndef _CUDA_STD_VERSION
 #  error _CUDA_STD_VERSION not defined
 #endif

@@ -12,16 +12,21 @@
 #include <thrust/fill.h>
 #include <thrust/reduce.h>
 
+#include <cuda/__container/allocation_info.h>
 #include <cuda/__container/uninitialized_async_buffer.h>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/cassert>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/functional>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
+
+#include <cstddef>
+#include <stdexcept>
 
 #include <test_resources.h>
 
@@ -112,6 +117,34 @@ C2H_TEST_LIST(
         ::std::invalid_argument,
         Catch::Matchers::ExceptionMessageMatcher("cuda::__uninitialized_async_buffer: Input size overflow"));
     }
+  }
+
+  SECTION("release preserves allocation metadata before resetting the source")
+  {
+    const auto count                      = GENERATE(cuda::std::size_t{0}, cuda::std::size_t{42});
+    constexpr cuda::std::size_t alignment = 64;
+    __uninitialized_async_buffer input{resource, stream, count, alignment};
+    const TestType* ptr = input.data();
+
+    auto released = cuda::std::move(input).__release_allocation();
+    static_assert(
+      cuda::std::is_same_v<decltype(released), cuda::__allocation_info<TestType, cuda::mr::device_accessible>>);
+    static_assert(cuda::std::is_nothrow_move_constructible_v<decltype(released)>);
+    REQUIRE(released.ptr == ptr);
+    REQUIRE(released.capacity == count);
+    REQUIRE(released.size == count);
+    REQUIRE(released.alignment == alignment);
+    REQUIRE(released.stream == cuda::stream_ref{stream});
+    REQUIRE(input.data() == nullptr);
+    REQUIRE(input.size() == 0);
+    REQUIRE(input.alignment() == alignof(TestType));
+    REQUIRE(input.stream() == cuda::stream_ref{cuda::invalid_stream});
+
+    auto acquired = __uninitialized_async_buffer::__adopt_allocation(cuda::std::move(released));
+    REQUIRE(acquired.data() == ptr);
+    REQUIRE(acquired.size() == count);
+    REQUIRE(acquired.alignment() == alignment);
+    REQUIRE(acquired.stream() == cuda::stream_ref{stream});
   }
 
   SECTION("conversion")

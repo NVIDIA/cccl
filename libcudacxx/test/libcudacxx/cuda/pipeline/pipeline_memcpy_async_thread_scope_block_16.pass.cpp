@@ -13,6 +13,9 @@
 // UNSUPPORTED: force-tile
 // error: asm statement unsupported in tile mode
 
+#include <cuda/std/atomic>
+#include <cuda/std/cstdint>
+
 #include "pipeline_memcpy_async_thread_scope_generic.h"
 
 int main(int argc, char** argv)

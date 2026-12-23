@@ -20,5 +20,21 @@ foreach (src IN LISTS test_srcs)
   string(REGEX REPLACE "\\.cu$" "" test_name "${src}")
   string(REPLACE "/" "." test_name "${test_name}")
   string(PREPEND test_name "coop.")
-  cudax_add_catch2_test("test_target" "${test_name}" "${src}")
+  if (test_name MATCHES "_fail$")
+    set(test_target "cudax.test.${test_name}")
+    cccl_add_executable(
+      ${test_target}
+      SOURCES "${src}"
+      NO_METATARGETS
+      NO_CLANG_TIDY
+    )
+    target_link_libraries(${test_target} PRIVATE cudax.compiler_interface)
+    cccl_add_xfail_compile_target_test(
+      ${test_target}
+      SOURCE_FILE "${src}"
+      ERROR_REGEX_LABEL "expected-error"
+    )
+  else()
+    cudax_add_catch2_test("test_target" "${test_name}" "${src}")
+  endif()
 endforeach()

@@ -8,6 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/hierarchy>
+
+#include <functional>
+
 #include <cuda.h>
 
 void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, void* args[]);
@@ -18,9 +22,15 @@ void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, v
 // function if it does. If the configuration does not match, it will fail the
 // test.
 #define _CCCLRT_LAUNCH_CONFIG_TEST
+#include <cuda/__driver/driver_api.h>
 #include <cuda/launch>
+#include <cuda/std/tuple>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <host_device.cuh>
+
+#include <c2h/catch2_test_helper.h>
 
 static CUlaunchConfig expectedConfig;
 static bool replacementCalled = false;
@@ -81,7 +91,7 @@ void test_launch_kernel_replacement(CUlaunchConfig& config, CUfunction kernel, v
 
   if (!has_cluster || !skip_device_exec(arch_filter<std::less<int>, 90>))
   {
-    return ::cuda::__driver::__launchKernel(config, kernel, args);
+    ::cuda::__driver::__launchKernel(config, kernel, args);
   }
 }
 

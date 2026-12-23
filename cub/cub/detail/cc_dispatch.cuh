@@ -3,15 +3,18 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/std/__cstddef/types.h>
@@ -45,7 +48,7 @@ struct device_policy_getter : PolicySelector
   }
 };
 
-#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#if !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 #  if _CCCL_STD_VER < 2020 && !_CCCL_COMPILER(GCC, <, 8)
 template <typename CudaCcSeq, typename PolicySelector, size_t... Is>
 struct lowest_cc_resolver;
@@ -144,14 +147,14 @@ dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability 
 {
   // when not using CCCL.C, policy_selector is empty since all information is contained in its type
   static_assert(::cuda::std::is_empty_v<PolicySelector>);
-  return dispatch_to_cc_list(
+  return _CUB::detail::dispatch_to_cc_list(
     policy_selector,
     device_cc,
     ::cuda::std::forward<F>(f),
     ::cuda::std::make_index_sequence<::cuda::__target_compute_capabilities().size()>{});
 }
 
-#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#else // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // if we are compiling CCCL.C with runtime policies, we cannot query the policy hub at compile time
 _CCCL_EXEC_CHECK_DISABLE
@@ -163,7 +166,7 @@ dispatch_compute_cap(PolicySelector policy_selector, ::cuda::compute_capability 
     return policy_selector(device_cc);
   });
 }
-#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_COMPILER(NVRTC)
+#endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 } // namespace detail
 
 CUB_NAMESPACE_END

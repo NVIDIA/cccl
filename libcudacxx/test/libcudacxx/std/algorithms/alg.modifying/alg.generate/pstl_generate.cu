@@ -15,18 +15,14 @@
 //               Generator gen);
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
-#include <thrust/execution_policy.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -47,8 +43,9 @@ struct gen_val
   }
 };
 
+#include <cuda/memory_resource>
+
 #include "test_iterators.h"
-#include "test_macros.h"
 #include "test_pstl.h"
 
 template <class Policy, class T>

@@ -13,6 +13,8 @@
 #include <cuda/__device/logical_device.h>
 #include <cuda/__device/logical_device_ref.h>
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/entry_point.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
@@ -22,9 +24,12 @@
 #include <set>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include <cuda.h>
 #include <testing.cuh>
+#include <utility.cuh>
 
 namespace
 {

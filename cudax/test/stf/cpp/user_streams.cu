@@ -8,7 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 
 using namespace cuda::experimental::stf;
 
@@ -42,7 +44,10 @@ void cuda_sleep(double ms, cudaStream_t stream)
 int main()
 {
   stream_ctx ctx;
-  double vA, vB, vC, vD;
+  double vA;
+  double vB;
+  double vC;
+  double vD;
   auto A = ctx.logical_data(make_slice(&vA, 1));
   auto B = ctx.logical_data(make_slice(&vB, 1));
   auto C = ctx.logical_data(make_slice(&vC, 1));

@@ -21,6 +21,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "../alloc_constexpr_types.h"
 #include "../alloc_first.h"
 #include "../alloc_last.h"

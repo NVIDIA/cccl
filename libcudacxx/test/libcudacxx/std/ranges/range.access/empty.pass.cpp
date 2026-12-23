@@ -12,6 +12,7 @@
 // cuda::std::ranges::empty
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/ranges>
 #include <cuda/std/utility>
 
@@ -34,7 +35,7 @@ static_assert(!cuda::std::is_invocable_v<RangeEmptyT, Incomplete[]>);
 static_assert(!cuda::std::is_invocable_v<RangeEmptyT, Incomplete (&)[]>);
 static_assert(!cuda::std::is_invocable_v<RangeEmptyT, Incomplete (&&)[]>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 extern Incomplete array_of_incomplete[42];
 static_assert(!cuda::std::ranges::empty(array_of_incomplete));
 static_assert(!cuda::std::ranges::empty(cuda::std::move(array_of_incomplete)));
@@ -42,7 +43,7 @@ static_assert(!cuda::std::ranges::empty(cuda::std::move(array_of_incomplete)));
 extern const Incomplete const_array_of_incomplete[42];
 static_assert(!cuda::std::ranges::empty(const_array_of_incomplete));
 static_assert(!cuda::std::ranges::empty(static_cast<const Incomplete (&&)[42]>(array_of_incomplete)));
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 
 struct InputRangeWithoutSize
 {

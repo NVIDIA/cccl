@@ -21,6 +21,7 @@
 //          direct-non-list-initializes strides_[d] with layout_right::mapping<extents_type>().stride(d).
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 

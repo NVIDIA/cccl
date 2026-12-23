@@ -7,14 +7,16 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_for.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
+#include <cub/device/device_for.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_for.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
+#include <thrust/memory.h>
 
-#include <cuda/__execution/policy.h>
-#include <cuda/__execution/tune.h>
 #include <cuda/devices>
+#include <cuda/execution.policy.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/functional>
 #include <cuda/std/execution>
 #include <cuda/std/mdspan>
@@ -22,14 +24,16 @@ struct stream_registry_factory_t;
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cstddef>
 #include <cstdint>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include <block_size_extracting_helpers.h>
 
-#include "cub_test_macros.h"
+#include "cub_test_macros.h" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 #include <c2h/device_and_stream.h>
-#include <catch2_test_launch_helper.h>
+#include <catch2_test_launch_helper.h> // IWYU pragma: keep
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -45,7 +49,7 @@ struct square_idx_op
 {
   int* d_ptr;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     d_ptr[i] *= d_ptr[i];
   }
@@ -55,7 +59,7 @@ struct odd_count_op
 {
   int* d_count;
 
-  __device__ void operator()(int i)
+  __device__ void operator()(int i) const
   {
     if (i % 2 == 1)
     {
@@ -72,7 +76,7 @@ struct store_coords_op
 
   __device__ void operator()(int index, int x, int y) const
   {
-    output[index] = x * 10 + y;
+    output[index] = (x * 10) + y;
   }
 };
 
@@ -95,6 +99,17 @@ struct for_each_tuning
   _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability) const -> cub::ForPolicy
   {
     return {ThreadsPerBlock, 2};
+  }
+};
+
+template <int ThreadsPerBlock>
+struct for_each_tuning_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::ForPolicy policy) const
+    -> cub::ForPolicy
+  {
+    policy.threads_per_block = ThreadsPerBlock;
+    return policy;
   }
 };
 
@@ -976,6 +991,30 @@ CUB_TEST("DeviceFor::ForEachInLayout two-phase API propagates tuning", "[for][de
 
 #endif // TEST_LAUNCH == 0
 
+// DeviceFor::Bulk allocates no temporary storage, so it cannot be driven through a launch wrapper
+#if TEST_LAUNCH == 0
+
+CUB_TEST("DeviceFor::Bulk tuning can be modified", "[for][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  c2h::device_vector<unsigned int> d_block_size(1);
+  const block_size_check_t op{thrust::raw_pointer_cast(d_block_size.data())};
+
+  {
+    REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, cuda::std::execution::env<>{}));
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  const auto env = cuda::execution::tune(for_each_tuning_transformer<target_block_size>{});
+
+  REQUIRE(cudaSuccess == cub::DeviceFor::Bulk(4, op, env));
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+#endif // TEST_LAUNCH == 0
+
 // Compile-time checks; cheap enough to keep a test in every TEST_LAUNCH variant.
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
 CUB_TEST("Test ForPolicy properties", "[for][device]", CUB_SMALL)
@@ -1000,6 +1039,12 @@ CUB_TEST("Test ForPolicy properties", "[for][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1) == "ForPolicy { .threads_per_block = 128, .items_per_thread = 4 }");

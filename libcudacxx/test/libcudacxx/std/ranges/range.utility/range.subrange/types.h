@@ -59,7 +59,7 @@ struct MoveOnlyForwardIter
   {
     return lhs.base == rhs;
   }
-#if TEST_STD_VER < 2020 || TEST_COMPILER(CLANG) || TEST_COMPILER(NVRTC) || TEST_COMPILER(MSVC)
+#if TEST_STD_VER < 2020 || TEST_COMPILER(CLANG) || TEST_CUDA_COMPILER(NVRTC) || TEST_COMPILER(MSVC)
   TEST_FUNC friend constexpr bool operator==(int* rhs, const self& lhs)
   {
     return lhs.base == rhs;

@@ -10,6 +10,10 @@
 #ifndef TEST_STD_RANGES_RANGE_ADAPTORS_RANGE_TRANSFORM_TYPES_H
 #define TEST_STD_RANGES_RANGE_ADAPTORS_RANGE_TRANSFORM_TYPES_H
 
+#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/ranges>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 #include "test_range.h"

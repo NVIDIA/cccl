@@ -22,6 +22,10 @@
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
 
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 _CCCL_DIAG_SUPPRESS_GCC("-Wmissing-braces")
 _CCCL_DIAG_SUPPRESS_CLANG("-Wmissing-braces")
 _CCCL_DIAG_SUPPRESS_MSVC(5246)
@@ -324,7 +328,7 @@ void test_exceptions()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   static_assert(test());
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 

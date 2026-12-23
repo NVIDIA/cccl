@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,7 +25,7 @@
 #include <cuda/std/__type_traits/remove_reference.h> // IWYU pragma: keep
 
 #if _CCCL_COMPILER(CLANG, >=, 15) || _CCCL_COMPILER(GCC, >=, 12) \
-  || (_CCCL_COMPILER(NVRTC) && defined(__NV_BUILTIN_MOVE_FORWARD))
+  || (_CCCL_CUDA_COMPILER(NVRTC) && defined(__NV_BUILTIN_MOVE_FORWARD))
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 1
 #else // ^^^ has builtin std::forward ^^^ / vvv no builtin std::forward vvv
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 0
@@ -39,13 +39,13 @@
 
 // We cannot use host features if we are building in freestanding
 // However, NVRTC handles it specially
-#if _CCCL_FREESTANDING() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_FREESTANDING() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  undef _CCCL_HAS_BUILTIN_STD_FORWARD
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 0
 #endif // _CCCL_ENABLE_FREESTANDING
 
 // In tile mode the builtin is tile annotated which can have unintended consequences in SIMT code with e.g int128
-#if defined(__CUDACC_TILE__)
+#ifdef __CUDACC_TILE__
 #  undef _CCCL_HAS_BUILTIN_STD_FORWARD
 #  define _CCCL_HAS_BUILTIN_STD_FORWARD() 0
 #endif // defined(__CUDACC_TILE__)
@@ -56,6 +56,8 @@
 #    include <bits/move.h> // IWYU pragma: keep
 #  elif _CCCL_HOST_STD_LIB(LIBCXX) && __has_include(<__utility/forward.h>)
 #    include <__utility/forward.h>
+#  elif _CCCL_HOST_STD_LIB(STL)
+#    include <type_traits> // for ::std::forward
 #  elif _CCCL_HOSTED()
 #    include <utility>
 #  endif // _CCCL_HOSTED()
@@ -74,13 +76,13 @@ using ::std::forward;
 #else // ^^^ _CCCL_HAS_BUILTIN_STD_FORWARD() ^^^ / vvv !_CCCL_HAS_BUILTIN_STD_FORWARD() vvv
 
 template <class _Tp>
-[[nodiscard]] _CCCL_INTRINSIC _CCCL_API constexpr _Tp&& forward(remove_reference_t<_Tp>& __t) noexcept
+[[nodiscard]] _CCCL_INTRINSIC _CCCL_NODEBUG_API constexpr _Tp&& forward(remove_reference_t<_Tp>& __t) noexcept
 {
   return static_cast<_Tp&&>(__t);
 }
 
 template <class _Tp>
-[[nodiscard]] _CCCL_INTRINSIC _CCCL_API constexpr _Tp&& forward(remove_reference_t<_Tp>&& __t) noexcept
+[[nodiscard]] _CCCL_INTRINSIC _CCCL_NODEBUG_API constexpr _Tp&& forward(remove_reference_t<_Tp>&& __t) noexcept
 {
   static_assert(!is_lvalue_reference_v<_Tp>, "cannot forward an rvalue as an lvalue");
   return static_cast<_Tp&&>(__t);

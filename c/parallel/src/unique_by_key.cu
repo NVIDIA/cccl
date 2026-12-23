@@ -248,6 +248,8 @@ try
 #include <cub/device/dispatch/kernels/kernel_scan.cuh>
 #include <cub/device/dispatch/kernels/kernel_unique_by_key.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
+#include <cuda_bf16.h>
+#include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
   char data[{0}];
 }};

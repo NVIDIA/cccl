@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,11 +22,13 @@
 #include <cub/detail/segmented_params.cuh> // detail::params::__validate_uniform{,_or_per_segment}_integral_param
 #include <cub/device/dispatch/dispatch_batched_topk.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh> // topk::select::{min, max}
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__execution/determinism.h>
 #include <cuda/__execution/output_ordering.h>
 #include <cuda/__execution/require.h>
 #include <cuda/__execution/tie_break.h>
+#include <cuda/__nvtx/nvtx.h>
 #include <cuda/argument>
 #include <cuda/std/__execution/env.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -227,22 +229,24 @@ _CCCL_HOST_API cudaError_t dispatch_batched_topk(
     // The total-number-of-items guarantee is intentionally not part of the initial public API surface. The dispatch
     // only uses its element type to size internal large-segment offsets (the value itself is unused), so we pass a
     // conservative 64-bit upper bound here.
-    constexpr auto total_num_items = ::cuda::args::immediate{::cuda::std::numeric_limits<::cuda::std::int64_t>::max()};
+    constexpr auto total_num_items =
+      ::cuda::args::immediate{(::cuda::std::numeric_limits<::cuda::std::int64_t>::max)()};
 
-    return batched_topk::dispatch<requested_determinism_t::value, requested_tie_break_t::value, requested_order_t::value>(
-      d_temp_storage,
-      temp_storage_bytes,
-      d_keys_in,
-      d_keys_out,
-      d_values_in,
-      d_values_out,
-      segment_sizes,
-      k,
-      ::cuda::args::constant<SelectDirection>{},
-      num_segments,
-      total_num_items,
-      stream,
-      tuning);
+    return _CUB::detail::batched_topk::
+      dispatch<requested_determinism_t::value, requested_tie_break_t::value, requested_order_t::value>(
+        d_temp_storage,
+        temp_storage_bytes,
+        d_keys_in,
+        d_keys_out,
+        d_values_in,
+        d_values_out,
+        segment_sizes,
+        k,
+        ::cuda::args::constant<SelectDirection>{},
+        num_segments,
+        total_num_items,
+        stream,
+        tuning);
   }
   else
   {
@@ -513,9 +517,9 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceBatchedTopK::MaxKeys");
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::dispatch_batched_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_batched_topk<detail::topk::select::max>(
           storage,
           bytes,
           d_keys_in,
@@ -617,8 +621,8 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceBatchedTopK::MaxKeys");
-    return detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::dispatch_batched_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::dispatch_batched_topk<detail::topk::select::max>(
         storage,
         bytes,
         d_keys_in,
@@ -728,9 +732,9 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceBatchedTopK::MinKeys");
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::dispatch_batched_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_batched_topk<detail::topk::select::min>(
           storage,
           bytes,
           d_keys_in,
@@ -830,8 +834,8 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceBatchedTopK::MinKeys");
-    return detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::dispatch_batched_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::dispatch_batched_topk<detail::topk::select::min>(
         storage,
         bytes,
         d_keys_in,
@@ -962,9 +966,9 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceBatchedTopK::MaxPairs");
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::dispatch_batched_topk<detail::topk::select::max>(
+        return _CUB::detail::dispatch_batched_topk<detail::topk::select::max>(
           storage,
           bytes,
           d_keys_in,
@@ -1076,8 +1080,8 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceBatchedTopK::MaxPairs");
-    return detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::dispatch_batched_topk<detail::topk::select::max>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::dispatch_batched_topk<detail::topk::select::max>(
         storage,
         bytes,
         d_keys_in,
@@ -1205,9 +1209,9 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE_IF(d_temp_storage, "cub::DeviceBatchedTopK::MinPairs");
-    return detail::dispatch_with_env(
+    return _CUB::detail::dispatch_with_env(
       d_temp_storage, temp_storage_bytes, env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-        return detail::dispatch_batched_topk<detail::topk::select::min>(
+        return _CUB::detail::dispatch_batched_topk<detail::topk::select::min>(
           storage,
           bytes,
           d_keys_in,
@@ -1319,8 +1323,8 @@ struct DeviceBatchedTopK
     const EnvT& env = {})
   {
     _CCCL_NVTX_RANGE_SCOPE("cub::DeviceBatchedTopK::MinPairs");
-    return detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
-      return detail::dispatch_batched_topk<detail::topk::select::min>(
+    return _CUB::detail::dispatch_with_env(env, [&](auto tuning, void* storage, size_t& bytes, cudaStream_t stream) {
+      return _CUB::detail::dispatch_batched_topk<detail::topk::select::min>(
         storage,
         bytes,
         d_keys_in,

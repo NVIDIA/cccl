@@ -13,7 +13,10 @@
 // Test conversion operator from layout_stride_relaxed::mapping to layout_stride::mapping:
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

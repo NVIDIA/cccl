@@ -13,10 +13,11 @@
 #include <cuda/iterator>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include <iterator>
 
 #include "test_iterators.h"
-#include "test_macros.h"
 
 constexpr bool test()
 {

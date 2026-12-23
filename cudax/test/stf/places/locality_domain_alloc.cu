@@ -19,12 +19,15 @@
  * lands in the requested domain) as well as the VMM `mem_create` path.
  */
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::stf;
 

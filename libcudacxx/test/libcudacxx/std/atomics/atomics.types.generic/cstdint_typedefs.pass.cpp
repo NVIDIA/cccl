@@ -44,8 +44,6 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(

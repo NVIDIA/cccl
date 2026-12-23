@@ -9,8 +9,13 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <cmath>
+#include <cstddef>
 #include <iostream>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -26,11 +31,11 @@ class data_block
 public:
   data_block(size_t beg, size_t end, size_t ghost_size)
       : ghost_size(ghost_size)
-      , block_size(end - beg + 1)
-      , array(new T[block_size + 2 * ghost_size])
+      , block_size(end - beg)
+      , array(new T[block_size + (2 * ghost_size)])
       , left_interface(new T[ghost_size])
       , right_interface(new T[ghost_size])
-      , handle(ctx.logical_data(array.get(), block_size + 2 * ghost_size))
+      , handle(ctx.logical_data(array.get(), block_size + (2 * ghost_size)))
       , left_handle(ctx.logical_data(left_interface.get(), ghost_size))
       , right_handle(ctx.logical_data(right_interface.get(), ghost_size))
   {}
@@ -45,7 +50,6 @@ public:
     return array.get();
   }
 
-public:
   size_t ghost_size;
   size_t block_size;
   std::unique_ptr<T[]> array;
@@ -65,7 +69,7 @@ public:
 template <typename T>
 __global__ void copy_kernel(size_t cnt, T* dst, const T* src)
 {
-  for (int idx = static_cast<int>(threadIdx.x + blockIdx.x * blockDim.x); idx < cnt;
+  for (int idx = static_cast<int>(threadIdx.x + (blockIdx.x * blockDim.x)); idx < cnt;
        idx += static_cast<int>(blockDim.x * gridDim.x))
   {
     dst[idx] = src[idx];
@@ -75,11 +79,11 @@ __global__ void copy_kernel(size_t cnt, T* dst, const T* src)
 template <typename T>
 __global__ void stencil_kernel(size_t cnt, size_t ghost_size, T* array, const T* array1)
 {
-  for (int idx = static_cast<int>(threadIdx.x + blockIdx.x * blockDim.x); idx < cnt;
+  for (int idx = static_cast<int>(threadIdx.x + (blockIdx.x * blockDim.x)); idx < cnt;
        idx += static_cast<int>(blockDim.x * gridDim.x))
   {
     const int idx2 = static_cast<int>(idx + ghost_size);
-    array[idx2]    = 0.9 * array1[idx2] + 0.05 * array1[idx2 - 1] + 0.05 * array1[idx2 + 1];
+    array[idx2]    = (0.9 * array1[idx2]) + (0.05 * array1[idx2 - 1]) + (0.05 * array1[idx2 + 1]);
   }
 }
 
@@ -125,7 +129,7 @@ template <typename T>
 void copy_array(data_block<T>& bn, data_block<T>& bn1)
 {
   ctx.task(bn1.handle.rw(), bn.handle.read())
-      ->*[sz = bn.block_size + 2 * bn.ghost_size](cudaStream_t stream, auto s1, auto s2) {
+      ->*[sz = bn.block_size + (2 * bn.ghost_size)](cudaStream_t stream, auto s1, auto s2) {
             copy_kernel<<<256, 64, 0, stream>>>(sz, s1.data_handle(), s2.data_handle());
           };
 }
@@ -164,11 +168,12 @@ int main(int argc, char** argv)
 
     double* Un_vals  = Un[b].get_array();
     double* Un1_vals = Un1[b].get_array();
-    // Attention, unusual loop: index goes all through BLOCK_SIZE inclusive.
-    for (size_t local_idx = 0; local_idx <= BLOCK_SIZE; local_idx++)
+    // Initialize the block and its two ghost cells (periodic domain)
+    for (size_t local_idx = 0; local_idx < BLOCK_SIZE + 2; local_idx++)
     {
-      Un_vals[local_idx]  = U0[(beg + local_idx - 1) % TOTAL_SIZE];
-      Un1_vals[local_idx] = U0[(beg + local_idx - 1) % TOTAL_SIZE];
+      const size_t global_idx = (beg + local_idx + TOTAL_SIZE - 1) % TOTAL_SIZE;
+      Un_vals[local_idx]      = U0[global_idx];
+      Un1_vals[local_idx]     = U0[global_idx];
     }
   }
 
@@ -200,6 +205,19 @@ int main(int argc, char** argv)
     }
   }
 
+  // The stencil preserves the sum of the elements over the periodic domain
+  // One accumulator per block, as the host tasks of different blocks are independent
+  ::std::vector<double> block_sum(NBLOCKS, 0.0);
+  for (size_t b = 0; b < NBLOCKS; b++)
+  {
+    ctx.host_launch(Un[b].handle.read())->*[&block_sum, b](auto s) {
+      for (size_t i = 1; i <= BLOCK_SIZE; i++)
+      {
+        block_sum[b] += s(i);
+      }
+    };
+  }
+
   ctx.submit();
 
   if (argc > 1)
@@ -209,4 +227,11 @@ int main(int argc, char** argv)
   }
 
   ctx.finalize();
+
+  double sum = 0.0;
+  for (size_t b = 0; b < NBLOCKS; b++)
+  {
+    sum += block_sum[b];
+  }
+  EXPECT(fabs(sum - 1.0) < 1e-10);
 }

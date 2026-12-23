@@ -134,9 +134,9 @@ TEST_FUNC constexpr bool test()
 #if !TEST_COMPILER(GCC, <, 9) && !TEST_COMPILER(MSVC)
     static_assert(!cuda::std::is_nothrow_constructible_v<DefaultConstructible>); // therefore,
 #endif // !TEST_COMPILER(GCC, <, 9) && !TEST_COMPILER(MSVC)
-#if !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC) // nvbug3910409
+#if !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC) // nvbug3910409
     static_assert(!cuda::std::is_nothrow_constructible_v<cuda::std::ranges::owning_view<DefaultConstructible>>);
-#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVCC) && !TEST_CUDA_COMPILER(NVRTC)
 
     static_assert(cuda::std::is_nothrow_move_constructible_v<NoexceptChecker>); // therefore,
     static_assert(cuda::std::is_nothrow_move_constructible_v<cuda::std::ranges::owning_view<NoexceptChecker>>);

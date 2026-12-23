@@ -18,6 +18,7 @@
 // template<class IntType = int>
 // class uniform_int_distribution
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/random>
 

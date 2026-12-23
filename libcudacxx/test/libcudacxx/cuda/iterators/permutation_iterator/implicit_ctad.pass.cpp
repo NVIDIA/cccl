@@ -14,8 +14,6 @@
 
 #include <cuda/iterator>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   int buffer[] = {1, 2, 3};

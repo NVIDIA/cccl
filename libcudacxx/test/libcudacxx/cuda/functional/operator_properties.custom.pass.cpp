@@ -22,7 +22,10 @@ struct MyInt
   int value;
 };
 
-struct MyAdd
+struct CommutativeAssociative
+{};
+
+struct NonCommutative
 {};
 
 /***********************************************************************************************************************
@@ -30,19 +33,22 @@ struct MyAdd
  **********************************************************************************************************************/
 
 template <>
-inline constexpr bool cuda::is_associative_v<MyAdd, MyInt> = true;
+inline constexpr bool cuda::is_associative_v<CommutativeAssociative, MyInt> = true;
 
 template <>
-inline constexpr bool cuda::is_commutative_v<MyAdd, MyInt> = true;
+inline constexpr bool cuda::is_associative_v<NonCommutative, MyInt> = false;
 
 template <>
-TEST_FUNC constexpr auto cuda::identity_element<MyAdd, MyInt>() noexcept
+inline constexpr bool cuda::is_commutative_v<CommutativeAssociative, MyInt> = true;
+
+template <>
+TEST_FUNC constexpr auto cuda::identity_element<CommutativeAssociative, MyInt>() noexcept
 {
   return MyInt{3};
 }
 
 template <>
-TEST_FUNC constexpr auto cuda::absorbing_element<MyAdd, MyInt>() noexcept
+TEST_FUNC constexpr auto cuda::absorbing_element<CommutativeAssociative, MyInt>() noexcept
 {
   return MyInt{4};
 }
@@ -53,12 +59,17 @@ TEST_FUNC constexpr auto cuda::absorbing_element<MyAdd, MyInt>() noexcept
 
 TEST_FUNC constexpr bool test()
 {
-  static_assert(cuda::is_associative_v<MyAdd, MyInt>);
-  static_assert(cuda::is_commutative_v<MyAdd, MyInt>);
-  static_assert(cuda::has_identity_element_v<MyAdd, MyInt>);
-  static_assert(cuda::has_absorbing_element_v<MyAdd, MyInt>);
-  assert((cuda::identity_element<MyAdd, MyInt>().value == MyInt{3}.value));
-  assert((cuda::absorbing_element<MyAdd, MyInt>().value == MyInt{4}.value));
+  static_assert(cuda::is_associative_v<CommutativeAssociative, MyInt>);
+  static_assert(!cuda::is_associative_v<NonCommutative, MyInt>);
+
+  static_assert(cuda::is_commutative_v<CommutativeAssociative, MyInt>);
+  static_assert(!cuda::is_commutative_v<CommutativeAssociative, int>);
+  static_assert(!cuda::is_commutative_v<cuda::std::plus<>, MyInt>);
+
+  static_assert(cuda::has_identity_element_v<CommutativeAssociative, MyInt>);
+  static_assert(cuda::has_absorbing_element_v<CommutativeAssociative, MyInt>);
+  assert((cuda::identity_element<CommutativeAssociative, MyInt>().value == 3)); // NOLINT(misc-static-assert)
+  assert((cuda::absorbing_element<CommutativeAssociative, MyInt>().value == 4)); // NOLINT(misc-static-assert)
   return true;
 }
 

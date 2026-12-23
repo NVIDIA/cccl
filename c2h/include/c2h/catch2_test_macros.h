@@ -31,7 +31,7 @@
 #endif
 // The nv_diagnostic pragmas in Catch2 macros cause cicc to hang indefinitely in CTK 13.0.
 // See NVBugs 5475335.
-#if _CCCL_VERSION_COMPARE(_CCCL_CTK_, _CCCL_CTK, ==, 13, 0)
+#if _CCCL_CTK_EQUAL(13, 0)
 #  undef CATCH_INTERNAL_START_WARNINGS_SUPPRESSION
 #  undef CATCH_INTERNAL_STOP_WARNINGS_SUPPRESSION
 #  define CATCH_INTERNAL_START_WARNINGS_SUPPRESSION

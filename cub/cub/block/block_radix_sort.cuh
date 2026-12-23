@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -26,8 +26,9 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/constant.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -130,7 +131,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+//!    #include <cub/block/block_radix_sort.cuh>
 //!
 //!    __global__ void kernel(...)
 //!    {
@@ -209,7 +210,6 @@ template <typename KeyT,
           int BlockDimZ                         = 1>
 class BlockRadixSort
 {
-private:
   /******************************************************************************
    * Constants and type definitions
    ******************************************************************************/
@@ -268,7 +268,7 @@ private:
    ******************************************************************************/
 
   /// Internal storage allocator
-  _CCCL_DEVICE _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
   {
     __shared__ _TempStorage private_storage;
     return private_storage;
@@ -276,7 +276,7 @@ private:
 
   /// Rank keys (specialized for ascending sort)
   template <class DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(bit_ordered_type (&unsigned_keys)[ItemsPerThread],
            int (&ranks)[ItemsPerThread],
            DigitExtractorT digit_extractor,
@@ -287,7 +287,7 @@ private:
 
   /// Rank keys (specialized for descending sort)
   template <class DigitExtractorT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   RankKeys(bit_ordered_type (&unsigned_keys)[ItemsPerThread],
            int (&ranks)[ItemsPerThread],
            DigitExtractorT digit_extractor,
@@ -297,7 +297,7 @@ private:
   }
 
   /// ExchangeValues (specialized for key-value sort, to-blocked arrangement)
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExchangeValues(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExchangeValues(
     ValueT (&values)[ItemsPerThread],
     int (&ranks)[ItemsPerThread],
     ::cuda::std::false_type /*is_keys_only*/,
@@ -310,7 +310,7 @@ private:
   }
 
   /// ExchangeValues (specialized for key-value sort, to-striped arrangement)
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExchangeValues(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExchangeValues(
     ValueT (&values)[ItemsPerThread],
     int (&ranks)[ItemsPerThread],
     ::cuda::std::false_type /*is_keys_only*/,
@@ -324,7 +324,7 @@ private:
 
   /// ExchangeValues (specialized for keys-only sort)
   template <bool IsBlocked>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExchangeValues(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExchangeValues(
     ValueT (& /*values*/)[ItemsPerThread],
     int (& /*ranks*/)[ItemsPerThread],
     ::cuda::std::true_type /*is_keys_only*/,
@@ -357,7 +357,7 @@ private:
    *   constituent arithmetic types
    */
   template <bool DESCENDING, bool KeysOnly, class DecomposerT = detail::identity_decomposer_t>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SortBlocked(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SortBlocked(
     KeyT (&keys)[ItemsPerThread],
     ValueT (&values)[ItemsPerThread],
     int begin_bit,
@@ -377,7 +377,7 @@ private:
     // Radix sorting passes
     while (true)
     {
-      const int pass_bits = ::cuda::std::min(RadixBits, end_bit - begin_bit);
+      const int pass_bits = (::cuda::std::min) (RadixBits, end_bit - begin_bit);
       auto digit_extractor =
         traits::template digit_extractor<fundamental_digit_extractor_t>(begin_bit, pass_bits, decomposer);
 
@@ -436,7 +436,7 @@ public:
    *   Tag whether is keys-only sort
    */
   template <bool DESCENDING, bool KeysOnly, class DecomposerT = detail::identity_decomposer_t>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SortBlockedToStriped(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SortBlockedToStriped(
     KeyT (&keys)[ItemsPerThread],
     ValueT (&values)[ItemsPerThread],
     int begin_bit,
@@ -456,7 +456,7 @@ public:
     // Radix sorting passes
     while (true)
     {
-      const int pass_bits = ::cuda::std::min(RadixBits, end_bit - begin_bit);
+      const int pass_bits = (::cuda::std::min) (RadixBits, end_bit - begin_bit);
       auto digit_extractor =
         traits::template digit_extractor<fundamental_digit_extractor_t>(begin_bit, pass_bits, decomposer);
 
@@ -511,9 +511,9 @@ public:
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //! @endrst
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixSort()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixSort()
       : temp_storage(PrivateStorage())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   /**
@@ -527,9 +527,9 @@ public:
    * @param[in] temp_storage
    *   Reference to memory allocation having layout type TempStorage
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockRadixSort(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockRadixSort(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -555,7 +555,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -586,7 +586,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Sort(KeyT (&keys)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     NullType values[ItemsPerThread];
@@ -654,7 +654,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   Sort(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer, int begin_bit, int end_bit)
@@ -696,8 +696,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys
-  //!     :end-before: example-end keys
+  //!     :start-after: example-begin keys-basic
+  //!     :end-before: example-end keys-basic
   //!
   //! @endrst
   //!
@@ -717,11 +717,11 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>> Sort(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -748,7 +748,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -786,7 +786,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Sort(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Sort(
     KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     SortBlocked(keys, values, begin_bit, end_bit, ::cuda::std::false_type(), detail::bool_constant_v<KEYS_ONLY>);
@@ -860,7 +860,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   Sort(
@@ -906,8 +906,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs
-  //!     :end-before: example-end pairs
+  //!     :start-after: example-begin pairs-basic
+  //!     :end-before: example-end pairs-basic
   //!
   //! @endrst
   //!
@@ -930,12 +930,12 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   Sort(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
   {
-    Sort(keys, values, decomposer, 0, detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
+    Sort(keys, values, decomposer, 0, _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer));
   }
 
   //! @rst
@@ -957,7 +957,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -989,7 +989,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   SortDescending(KeyT (&keys)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     NullType values[ItemsPerThread];
@@ -1057,7 +1057,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescending(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer, int begin_bit, int end_bit)
@@ -1099,8 +1099,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending
-  //!     :end-before: example-end keys-descending
+  //!     :start-after: example-begin keys-descending-basic
+  //!     :end-before: example-end keys-descending-basic
   //!
   //! @endrst
   //!
@@ -1120,7 +1120,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescending(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
@@ -1131,7 +1131,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1161,7 +1161,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1197,7 +1197,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SortDescending(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SortDescending(
     KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     SortBlocked(keys, values, begin_bit, end_bit, ::cuda::std::true_type(), detail::bool_constant_v<KEYS_ONLY>);
@@ -1271,7 +1271,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescending(
@@ -1317,8 +1317,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending
-  //!     :end-before: example-end pairs-descending
+  //!     :start-after: example-begin pairs-descending-basic
+  //!     :end-before: example-end pairs-descending-basic
   //!
   //! @endrst
   //!
@@ -1341,7 +1341,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescending(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
@@ -1350,7 +1350,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1379,7 +1379,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1411,7 +1411,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   SortBlockedToStriped(KeyT (&keys)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     NullType values[ItemsPerThread];
@@ -1481,7 +1481,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortBlockedToStriped(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer, int begin_bit, int end_bit)
@@ -1524,8 +1524,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped
-  //!     :end-before: example-end keys-striped
+  //!     :start-after: example-begin keys-striped-basic
+  //!     :end-before: example-end keys-striped-basic
   //!
   //! @endrst
   //!
@@ -1545,7 +1545,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortBlockedToStriped(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
@@ -1556,7 +1556,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1586,7 +1586,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1622,7 +1622,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SortBlockedToStriped(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SortBlockedToStriped(
     KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     SortBlockedToStriped(
@@ -1693,7 +1693,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortBlockedToStriped(
@@ -1735,8 +1735,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped
-  //!     :end-before: example-end pairs-striped
+  //!     :start-after: example-begin pairs-striped-basic
+  //!     :end-before: example-end pairs-striped-basic
   //!
   //! @endrst
   //!
@@ -1759,7 +1759,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortBlockedToStriped(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
@@ -1768,7 +1768,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::false_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1793,7 +1793,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1825,7 +1825,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   SortDescendingBlockedToStriped(KeyT (&keys)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     NullType values[ItemsPerThread];
@@ -1894,7 +1894,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescendingBlockedToStriped(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer, int begin_bit, int end_bit)
@@ -1937,8 +1937,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-striped-descending
-  //!     :end-before: example-end keys-striped-descending
+  //!     :start-after: example-begin keys-striped-descending-basic
+  //!     :end-before: example-end keys-striped-descending-basic
   //!
   //! @endrst
   //!
@@ -1958,7 +1958,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescendingBlockedToStriped(KeyT (&keys)[ItemsPerThread], DecomposerT decomposer)
@@ -1969,7 +1969,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);
@@ -1999,7 +1999,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_radix_sort.cuh>
+  //!    #include <cub/block/block_radix_sort.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -2035,7 +2035,7 @@ public:
   //!
   //! @param[in] end_bit
   //!   **[optional]** The past-the-end (most-significant) bit index needed for key comparison
-  _CCCL_DEVICE _CCCL_FORCEINLINE void SortDescendingBlockedToStriped(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void SortDescendingBlockedToStriped(
     KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], int begin_bit = 0, int end_bit = sizeof(KeyT) * 8)
   {
     SortBlockedToStriped(keys, values, begin_bit, end_bit, ::cuda::std::true_type(), detail::bool_constant_v<KEYS_ONLY>);
@@ -2105,7 +2105,7 @@ public:
   //!   The most-significant bit index (exclusive) needed for key
   //!   comparison (e.g., `(sizeof(float) + sizeof(long long int)) * 8`)
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescendingBlockedToStriped(
@@ -2147,8 +2147,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_block_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-striped-descending
-  //!     :end-before: example-end pairs-striped-descending
+  //!     :start-after: example-begin pairs-striped-descending-basic
+  //!     :end-before: example-end pairs-striped-descending-basic
   //!
   //! @endrst
   //!
@@ -2171,7 +2171,7 @@ public:
   //!   the tuple is considered the most significant. The call operator must not
   //!   modify members of the key.
   template <class DecomposerT>
-  _CCCL_DEVICE _CCCL_FORCEINLINE //
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE //
   ::cuda::std::enable_if_t< //
     !::cuda::std::is_convertible_v<DecomposerT, int>>
   SortDescendingBlockedToStriped(KeyT (&keys)[ItemsPerThread], ValueT (&values)[ItemsPerThread], DecomposerT decomposer)
@@ -2180,7 +2180,7 @@ public:
       keys,
       values,
       0,
-      detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
+      _CUB::detail::radix::traits_t<KeyT>::default_end_bit(decomposer),
       ::cuda::std::true_type(),
       detail::bool_constant_v<KEYS_ONLY>,
       decomposer);

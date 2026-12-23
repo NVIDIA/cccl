@@ -17,7 +17,6 @@
 #include <string>
 
 #include "testing.cuh"
-#include <catch2/matchers/catch_matchers_string.hpp>
 
 C2H_TEST("cudax::demangle", "[binutils]")
 {

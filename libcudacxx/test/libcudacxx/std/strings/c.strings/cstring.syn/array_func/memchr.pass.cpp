@@ -7,8 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstring>
-#include <cuda/std/type_traits>
 
 #include "test_macros.h"
 

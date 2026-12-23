@@ -11,8 +11,8 @@
 // constexpr iter_difference_t<I> offset() const noexcept;
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 
-#include "test_iterators.h"
 #include "test_macros.h"
 
 TEST_FUNC constexpr bool test()

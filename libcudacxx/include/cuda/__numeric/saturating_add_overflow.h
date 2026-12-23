@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -41,11 +41,11 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
     if constexpr (::cuda::std::is_signed_v<_Tp>)
     {
       __result.value =
-        (__y < _Tp{0}) ? ::cuda::std::numeric_limits<_Tp>::min() : ::cuda::std::numeric_limits<_Tp>::max();
+        (__y < _Tp{0}) ? (::cuda::std::numeric_limits<_Tp>::min)() : (::cuda::std::numeric_limits<_Tp>::max)();
     }
     else
     {
-      __result.value = ::cuda::std::numeric_limits<_Tp>::max();
+      __result.value = (::cuda::std::numeric_limits<_Tp>::max)();
     }
   }
   return __result;

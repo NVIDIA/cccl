@@ -99,7 +99,7 @@ TEST_FUNC constexpr bool tests()
   }
 
 // NVCC believes `copy = array` accesses uninitialized memory
-#if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
   if (!TEST_IS_CONSTANT_EVALUATED())
 #endif // TEST_CUDA_COMPILER(NVCC)
   {
@@ -111,7 +111,7 @@ TEST_FUNC constexpr bool tests()
     unused(copy);
   }
 // NVCC believes `copy = array` accesses uninitialized memory
-#if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
   if (!TEST_IS_CONSTANT_EVALUATED())
 #endif // TEST_CUDA_COMPILER(NVCC)
   {
@@ -129,7 +129,7 @@ TEST_FUNC constexpr bool tests()
 int main(int, char**)
 {
   tests();
-#if defined(_CCCL_BUILTIN_IS_CONSTANT_EVALUATED)
+#ifdef _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
   static_assert(tests());
 #endif
   return 0;

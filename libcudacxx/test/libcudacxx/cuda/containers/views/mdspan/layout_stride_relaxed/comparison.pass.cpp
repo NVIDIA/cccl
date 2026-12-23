@@ -25,7 +25,10 @@
 //            each x.stride(r) == y.stride(r) for r in [0, rank()).
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include "../CustomTestLayouts.h"

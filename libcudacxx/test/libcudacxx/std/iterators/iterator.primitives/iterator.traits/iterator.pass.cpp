@@ -26,10 +26,10 @@
 
 TEST_DIAG_SUPPRESS_MSVC(4324) // structure was padded due to alignment specifier
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
 #  include <vector>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 struct A
 {};
@@ -43,7 +43,7 @@ struct test_iterator
   using iterator_category = cuda::std::forward_iterator_tag;
 };
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 struct specialized_test_iterator
 {};
 
@@ -63,7 +63,7 @@ struct iterator_traits<specialized_test_iterator>
 static_assert(!cuda::std::__is_primary_std_template<specialized_test_iterator>::value);
 static_assert(cuda::std::__specialized_from_std<specialized_test_iterator>);
 
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
@@ -76,7 +76,7 @@ int main(int, char**)
     static_assert((cuda::std::is_same<It::iterator_category, cuda::std::forward_iterator_tag>::value));
   }
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   { // std::vector
     using It = cuda::std::iterator_traits<typename std::vector<int>::iterator>;
     static_assert((cuda::std::is_same<It::difference_type, std::ptrdiff_t>::value));
@@ -96,7 +96,7 @@ int main(int, char**)
     static_assert((cuda::std::is_same<It::reference, long&>::value));
     static_assert((cuda::std::is_same<It::iterator_category, cuda::std::bidirectional_iterator_tag>::value));
   }
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

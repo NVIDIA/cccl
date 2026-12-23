@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -14,6 +14,7 @@
 #endif // no system header
 
 #include <cub/util_debug.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/__device/arch_traits.h>
@@ -70,8 +71,8 @@ public:
       const auto traits = ::cuda::arch_traits_for(__compute_capability());
 
       blocks_per_sm =
-        ::cuda::std::min(traits.max_blocks_per_multiprocessor,
-                         traits.max_warps_per_multiprocessor / ::cuda::ceil_div(threads_per_block, traits.warp_size));
+        (::cuda::std::min) (traits.max_blocks_per_multiprocessor,
+                            traits.max_warps_per_multiprocessor / ::cuda::ceil_div(threads_per_block, traits.warp_size));
 
       return ::cudaSuccess;
     }

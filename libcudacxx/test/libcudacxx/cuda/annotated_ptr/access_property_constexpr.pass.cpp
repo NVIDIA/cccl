@@ -17,6 +17,7 @@
 // UNSUPPORTED: clang-14, gcc-11, gcc-10, gcc-9, gcc-8, gcc-7, msvc-19.29
 
 #include <cuda/annotated_ptr>
+#include <cuda/std/cstdint>
 
 #include "test_macros.h"
 

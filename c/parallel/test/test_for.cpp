@@ -9,10 +9,12 @@
 //===----------------------------------------------------------------------===//
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <iostream> // std::cerr
+#include <format>
 #include <optional> // std::optional
 #include <string>
+#include <vector>
 
 #include <cuda_runtime.h>
 
@@ -20,6 +22,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/for.h>
+#include <cccl/c/types.h>
 
 using BuildResultT = cccl_device_for_build_result_t;
 
@@ -50,7 +53,7 @@ struct for_each_run
   {
     *nbytes = 1;
     // only run if scratch is not null
-    return (scratch) ? cccl_device_for(build, args...) : CUDA_SUCCESS;
+    return scratch ? cccl_device_for(build, args...) : CUDA_SUCCESS;
   }
 };
 
@@ -93,7 +96,7 @@ C2H_TEST("for works with integral types", "[for]", integral_types)
 
   const uint64_t num_items = GENERATE(0, 42, take(4, random(1 << 12, 1 << 24)));
 
-  operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
+  const operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
   std::vector<T> input(num_items, T(1));
   pointer_t<T> input_ptr(input);
 
@@ -117,8 +120,8 @@ C2H_TEST("for works with custom types", "[for]")
 {
   const int num_items = GENERATE(0, 42, take(4, random(1 << 12, 1 << 24)));
 
-  operation_t op = make_operation("op",
-                                  R"XXX(
+  const operation_t op = make_operation("op",
+                                        R"XXX(
 struct pair { short a; size_t b; };
 extern "C" __device__ void op(void* a_ptr) {
   pair* a = static_cast<pair*>(a_ptr);
@@ -221,7 +224,7 @@ C2H_TEST("for works with C++ source operations", "[for]")
     }
   )";
 
-  operation_t op = make_cpp_operation("op", cpp_source);
+  const operation_t op = make_cpp_operation("op", cpp_source);
 
   std::vector<T> input(num_items, T(1));
   pointer_t<T> input_ptr(input);
@@ -257,7 +260,7 @@ C2H_TEST("For works with C++ source operations using custom headers", "[for]")
     }
   )";
 
-  operation_t op = make_cpp_operation("op", cpp_source);
+  const operation_t op = make_cpp_operation("op", cpp_source);
 
   const std::vector<T> input(num_items, T(1));
   pointer_t<T> input_ptr(input);
@@ -310,7 +313,7 @@ C2H_TEST("For build result has serialization metadata populated", "[for][seriali
   constexpr int device_id = 0;
   const auto& build_info  = BuildInformation<device_id>::init();
 
-  operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
+  const operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
   pointer_t<T> input_ptr(1);
 
   BuildResultT build{};
@@ -327,7 +330,7 @@ C2H_TEST("For build result has serialization metadata populated", "[for][seriali
       build_info.get_libcudacxx_path(),
       build_info.get_ctk_path()));
 
-  CHECK(build.cc == build_info.get_cc_major() * 10 + build_info.get_cc_minor());
+  CHECK(build.cc == (build_info.get_cc_major() * 10) + build_info.get_cc_minor());
   CHECK((build.payload != nullptr && build.payload_kind == CCCL_PAYLOAD_CUBIN));
   CHECK(build.payload_size > 0);
   REQUIRE(build.static_kernel_lowered_name != nullptr);
@@ -345,7 +348,7 @@ C2H_TEST("For compile/load round-trip", "[for][serialization]")
   constexpr std::size_t n = 16;
   const std::vector<T> input_h(n, T{1});
 
-  operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
+  const operation_t op = make_operation("op", get_for_op(get_type_info<T>().type));
   pointer_t<T> input_ptr(input_h);
 
   BuildResultT build{};

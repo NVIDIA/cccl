@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// nvbug6077402: Cannot invoke non-tile function '__builtin_sqrtf' from tile code
+
 // <cmath>
 
 #include <cuda/std/cassert>
@@ -15,7 +18,6 @@
 #include <cuda/std/type_traits>
 
 #include "comparison.h"
-#include "fp_compare.h"
 #include "test_macros.h"
 
 TEST_DIAG_SUPPRESS_MSVC(4244) // conversion from 'const double' to 'int', possible loss of data

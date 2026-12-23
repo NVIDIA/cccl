@@ -23,8 +23,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 _CCCL_DIAG_SUPPRESS_GCC("-Wtautological-compare")
 
 struct a_dummy_class_type

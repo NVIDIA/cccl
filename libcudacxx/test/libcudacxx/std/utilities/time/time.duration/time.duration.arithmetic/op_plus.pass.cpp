@@ -18,8 +18,6 @@
 #include <cuda/std/ratio>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   {

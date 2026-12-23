@@ -1,0 +1,98 @@
+# Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. ALL RIGHTS RESERVED.
+#
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""Declare static types for adjacent differences and discontinuity flags.
+
+Differences keep the input element type. Heads and tails use Int32, and only
+``heads_and_tails`` returns a tuple. The ``adjacent_difference`` overload for
+CuTe register payloads returns ``ThreadData[Any]`` because the element type is
+known only during kernel tracing. Runtime checks validate boundary options.
+"""
+
+from typing import Any, Literal, overload
+
+from typing_extensions import TypeVar
+
+from cutlass import Int32
+
+from ._temp_storage import TempStorage
+from ._thread_data import ThreadData
+from ._typing import (
+    BlockGroup,
+    ContextualInitialValue,
+    IntegerValue,
+    NumericScalar,
+    _RegisterPayload,
+)
+
+_T = TypeVar("_T", bound=NumericScalar)
+
+@overload
+def adjacent_difference(
+    group: BlockGroup,
+    values: ThreadData[_T],
+    /,
+    *,
+    direction: Literal["left", "right"] = "left",
+    valid_items: IntegerValue | None = None,
+    tile_predecessor_item: ContextualInitialValue[_T] | None = None,
+    tile_successor_item: ContextualInitialValue[_T] | None = None,
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[_T]: ...
+@overload
+def adjacent_difference(
+    group: BlockGroup,
+    values: _RegisterPayload,
+    /,
+    *,
+    direction: Literal["left", "right"] = "left",
+    valid_items: IntegerValue | None = None,
+    tile_predecessor_item: NumericScalar | None = None,
+    tile_successor_item: NumericScalar | None = None,
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Any]: ...
+@overload
+def discontinuity(
+    group: BlockGroup,
+    values: ThreadData[_T],
+    /,
+    *,
+    mode: Literal["heads", "tails"] = "heads",
+    tile_predecessor_item: ContextualInitialValue[_T] | None = None,
+    tile_successor_item: ContextualInitialValue[_T] | None = None,
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Int32]: ...
+@overload
+def discontinuity(
+    group: BlockGroup,
+    values: _RegisterPayload,
+    /,
+    *,
+    mode: Literal["heads", "tails"] = "heads",
+    tile_predecessor_item: NumericScalar | None = None,
+    tile_successor_item: NumericScalar | None = None,
+    temp_storage: TempStorage | None = None,
+) -> ThreadData[Int32]: ...
+@overload
+def discontinuity(
+    group: BlockGroup,
+    values: ThreadData[_T],
+    /,
+    *,
+    mode: Literal["heads_and_tails"],
+    tile_predecessor_item: ContextualInitialValue[_T] | None = None,
+    tile_successor_item: ContextualInitialValue[_T] | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[Int32], ThreadData[Int32]]: ...
+@overload
+def discontinuity(
+    group: BlockGroup,
+    values: _RegisterPayload,
+    /,
+    *,
+    mode: Literal["heads_and_tails"],
+    tile_predecessor_item: NumericScalar | None = None,
+    tile_successor_item: NumericScalar | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[Int32], ThreadData[Int32]]: ...

@@ -14,7 +14,6 @@
 //     noexcept(is_nothrow_invocable_r_v<R, F, Args...>);
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility> // declval

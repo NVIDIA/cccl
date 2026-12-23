@@ -149,7 +149,7 @@ int main(int, char**)
   test();
   test_arrays();
 #if TEST_STD_VER > 2017
-#  if !TEST_COMPILER(NVRTC)
+#  if !TEST_CUDA_COMPILER(NVRTC)
 #    if TEST_COMPILER(CLANG, >, 10) || (TEST_COMPILER(GCC, >, 9) && TEST_COMPILER(GCC, <, 14)) \
       || TEST_COMPILER(MSVC2022) || TEST_COMPILER(NVHPC)
   static_assert(test());
@@ -157,7 +157,7 @@ int main(int, char**)
   //       in a constexpr context (see https://reviews.llvm.org/D114903).
   // static_assert(test_arrays());
 #    endif
-#  endif // TEST_COMPILER(NVRTC)
+#  endif // TEST_CUDA_COMPILER(NVRTC)
 #endif // TEST_STD_VER > 2017
   return 0;
 }

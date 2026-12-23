@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -52,7 +52,7 @@ public:
 
   _CCCL_API friend constexpr void swap(host_mdspan& __x, host_mdspan& __y) noexcept
   {
-    swap(static_cast<__base&>(__x), static_cast<__base&>(__y));
+    swap(static_cast<__base&>(__x), static_cast<__base&>(__y)); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -95,7 +95,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES host_mdspan(_ElementType*, const _MappingType&)
 
 template <class _MappingType, class _AccessorType>
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-host_mdspan(const typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
+host_mdspan(typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
   -> host_mdspan<typename _AccessorType::element_type,
                  typename _MappingType::extents_type,
                  typename _MappingType::layout_type,
@@ -114,7 +114,7 @@ public:
 
   _CCCL_API friend constexpr void swap(device_mdspan& __x, device_mdspan& __y) noexcept
   {
-    swap(static_cast<__base&>(__x), static_cast<__base&>(__y));
+    swap(static_cast<__base&>(__x), static_cast<__base&>(__y)); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -158,7 +158,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES device_mdspan(_ElementType*, const _MappingType
 
 template <class _MappingType, class _AccessorType>
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-device_mdspan(const typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
+device_mdspan(typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
   -> device_mdspan<typename _AccessorType::element_type,
                    typename _MappingType::extents_type,
                    typename _MappingType::layout_type,
@@ -177,7 +177,7 @@ public:
 
   _CCCL_API friend constexpr void swap(managed_mdspan& __x, managed_mdspan& __y) noexcept
   {
-    swap(static_cast<__base&>(__x), static_cast<__base&>(__y));
+    swap(static_cast<__base&>(__x), static_cast<__base&>(__y)); // NOLINT(cccl-avoid-adl)
   }
 };
 
@@ -221,7 +221,7 @@ _CCCL_DEDUCTION_GUIDE_ATTRIBUTES managed_mdspan(_ElementType*, const _MappingTyp
 
 template <class _MappingType, class _AccessorType>
 _CCCL_DEDUCTION_GUIDE_ATTRIBUTES
-managed_mdspan(const typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
+managed_mdspan(typename _AccessorType::data_handle_type, const _MappingType&, const _AccessorType&)
   -> managed_mdspan<typename _AccessorType::element_type,
                     typename _MappingType::extents_type,
                     typename _MappingType::layout_type,

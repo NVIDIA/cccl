@@ -11,7 +11,6 @@
 // Test that reverse_view conforms to range and view concepts.
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"

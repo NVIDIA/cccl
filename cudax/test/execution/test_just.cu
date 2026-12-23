@@ -8,12 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/type_traits>
+
 #include <cuda/experimental/execution.cuh>
 
 #include <system_error>
 
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"
+#include <c2h/catch2_test_helper.h>
 
 #if _CCCL_COMPILER(GCC, <, 12)
 // suppress buggy warning on older gcc versions

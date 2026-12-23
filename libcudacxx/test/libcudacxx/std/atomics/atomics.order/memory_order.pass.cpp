@@ -23,8 +23,6 @@
 #include <cuda/std/atomic>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   assert(static_cast<int>(cuda::std::memory_order_relaxed) == 0);

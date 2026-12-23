@@ -71,16 +71,16 @@ inline constexpr bool HasNoexceptAssign<T, R, true> =
 static_assert(!HasAssign<cuda::std::constant_wrapper<5>, cuda::std::constant_wrapper<3>>);
 static_assert(!HasNoexceptAssign<cuda::std::constant_wrapper<5>, cuda::std::constant_wrapper<3>>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 static_assert(HasAssign<cuda::std::constant_wrapper<WithOps{5}>, cuda::std::constant_wrapper<3>>);
 static_assert(HasNoexceptAssign<cuda::std::constant_wrapper<WithOps{5}>, cuda::std::constant_wrapper<3>>);
 
 static_assert(!HasAssign<cuda::std::constant_wrapper<OpsReturnNonStructural{5}>, cuda::std::constant_wrapper<5>>);
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 TEST_FUNC constexpr bool test()
 {
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 // nvcc == 13.0 produces invalid source file for the host compilers. It replaces contexpr variables with their values
 // which doesn't work for assignment.
 #  if !(_CCCL_CUDA_COMPILER(NVCC, ==, 13, 0) && _CCCL_HOST_COMPILATION())
@@ -102,7 +102,7 @@ TEST_FUNC constexpr bool test()
     static_assert(result.__get().value == 8);
   }
 #  endif // !(_CCCL_CUDA_COMPILER(NVCC, ==, 13, 0) && _CCCL_HOST_COMPILATION())
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   return true;
 }

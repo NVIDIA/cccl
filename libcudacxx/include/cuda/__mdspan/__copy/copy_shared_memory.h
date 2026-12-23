@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -75,7 +75,7 @@ template <bool _UseOptimizedSmemLayout, typename _Tp, ::cuda::std::size_t _MaxRa
     // Align each row to the next 32-bit bank word. The resulting 36-char and 34-short pitches distribute transposed
     // accesses across all 32 shared-memory banks.
     constexpr __tile_extent_t __smem_padding = sizeof(unsigned) / sizeof(_Tp);
-    return __offset + (__offset / __max_tile_size_32) * __smem_padding;
+    return __offset + ((__offset / __max_tile_size_32) * __smem_padding);
   }
   else if constexpr (_UseOptimizedSmemLayout)
   {
@@ -208,9 +208,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
       {
         const auto __inner      = static_cast<__tile_extent_t>(__i) % __max_tile_size_32;
         const auto __outer      = static_cast<__tile_extent_t>(__i) / __max_tile_size_32;
-        const auto __src_offset = static_cast<_StrideTIn>(__inner) * __src_perm_src_strides[0]
-                                + static_cast<_StrideTIn>(__outer) * __src_perm_src_strides[1];
-        const auto __raw_offset = __inner * __tile_src_perm_smem_strides[0] + __outer * __tile_src_perm_smem_strides[1];
+        const auto __src_offset = (static_cast<_StrideTIn>(__inner) * __src_perm_src_strides[0])
+                                + (static_cast<_StrideTIn>(__outer) * __src_perm_src_strides[1]);
+        const auto __raw_offset =
+          (__inner * __tile_src_perm_smem_strides[0]) + (__outer * __tile_src_perm_smem_strides[1]);
         const auto __smem_offset = ::cuda::__smem_offset<true, _Tp, _MaxRankUZ>(__raw_offset);
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
         __smem[__smem_offset] = __src_accessor.access(const_cast<__src_value_type*>(__src_ptr), __src_offset);
@@ -241,9 +242,10 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
       {
         const auto __inner      = static_cast<__tile_extent_t>(__i) % __max_tile_size_32;
         const auto __outer      = static_cast<__tile_extent_t>(__i) / __max_tile_size_32;
-        const auto __dst_offset = static_cast<_StrideTOut>(__inner) * __dst_perm_dst_strides[0]
-                                + static_cast<_StrideTOut>(__outer) * __dst_perm_dst_strides[1];
-        const auto __raw_offset = __inner * __tile_dst_perm_smem_strides[0] + __outer * __tile_dst_perm_smem_strides[1];
+        const auto __dst_offset = (static_cast<_StrideTOut>(__inner) * __dst_perm_dst_strides[0])
+                                + (static_cast<_StrideTOut>(__outer) * __dst_perm_dst_strides[1]);
+        const auto __raw_offset =
+          (__inner * __tile_dst_perm_smem_strides[0]) + (__outer * __tile_dst_perm_smem_strides[1]);
         const auto __smem_offset                       = ::cuda::__smem_offset<true, _Tp, _MaxRankUZ>(__raw_offset);
         __dst_accessor.access(__dst_ptr, __dst_offset) = __smem[__smem_offset];
       }
@@ -282,7 +284,7 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
     {
       const auto __block_start  = static_cast<__uextent_t>(__grid_coords[__k] * __tile_sizes[__k]);
       const auto __diff         = static_cast<__tile_extent_t>(__extents[__k] - __block_start);
-      __partial_tile_sizes[__k] = ::cuda::std::min(__tile_sizes[__k], __diff);
+      __partial_tile_sizes[__k] = (::cuda::std::min) (__tile_sizes[__k], __diff);
       __partial_tile_total *= __partial_tile_sizes[__k];
     }
 
@@ -303,14 +305,16 @@ _CCCL_KERNEL_ATTRIBUTES void __copy_shared_mem_kernel(
 }
 _CCCL_DIAG_POP
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Elements can be staged in shared memory requires a trivially copyable type assignable from/to the accessor
 // references.
 template <typename _TpIn, typename _SrcAccessor, typename _DstAccessor>
 inline constexpr bool __can_stage_in_shared_mem_v =
   ::cuda::is_trivially_copyable_v<::cuda::std::remove_cvref_t<_TpIn>>
+  // NOLINTNEXTLINE(readability-redundant-typename): Clang 22 misidentifies required dependent types.
   && ::cuda::std::assignable_from<::cuda::std::remove_cvref_t<_TpIn>&, typename _SrcAccessor::reference>
+  // NOLINTNEXTLINE(readability-redundant-typename): Clang 22 misidentifies required dependent types.
   && ::cuda::std::is_assignable_v<typename _DstAccessor::reference, ::cuda::std::remove_cvref_t<_TpIn>&>;
 
 //! @brief Launch the shared-memory tiled transpose kernel.
@@ -551,7 +555,7 @@ _CCCL_HOST_API void __launch_copy_shared_mem_kernel(
   }
 }
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 _CCCL_END_NAMESPACE_ARCH_DEPENDENT
 _CCCL_END_NAMESPACE_CUDA

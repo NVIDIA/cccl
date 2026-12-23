@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,7 +23,6 @@
 
 #if _CCCL_HOSTED()
 
-#  include <cuda/__nvtx/nvtx.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__fwd/mdspan.h>
 #  include <cuda/std/__pstl/dispatch.h>
@@ -60,7 +59,6 @@ _CCCL_HOST_API void copy(_ExecutionPolicy&& __policy, const _Src& __src, const _
   constexpr bool __can_dispatch  = ::cuda::std::execution::__pstl_can_dispatch<remove_cvref_t<decltype(__dispatch)>>;
   static_assert(__can_dispatch, "Parallel cuda::std::copy for mdspan requires at least one selected backend");
 
-  _CCCL_NVTX_RANGE_SCOPE("cuda::std::copy");
   __dispatch(::cuda::std::forward<_ExecutionPolicy>(__policy), __src, __dst);
 }
 

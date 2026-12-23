@@ -15,6 +15,8 @@
 
 #include <cuda/experimental/__places/places.cuh>
 
+#include <cstdlib>
+
 using namespace cuda::experimental::places;
 
 int main()

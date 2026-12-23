@@ -16,6 +16,7 @@
 // this view.
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/functional>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/ranges>

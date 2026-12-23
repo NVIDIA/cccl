@@ -18,7 +18,11 @@
 // <cuda/barrier>
 
 #include <cuda/barrier>
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/utility> // cuda::std::move
+
+#include <nv/target>
 
 #include "test_macros.h" // TEST_NV_DIAG_SUPPRESS
 

@@ -16,6 +16,8 @@
 
 // <cuda/barrier>
 
+#include <nv/target>
+
 #include "arrive_tx.h"
 
 int main(int, char**)

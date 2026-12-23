@@ -9,8 +9,11 @@
 //===----------------------------------------------------------------------===//
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
+#include <regex>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <cuda.h>

@@ -18,9 +18,9 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 
-#include "../ConvertibleToIntegral.h"
 #include "CtorTestCombinations.h"
 #include "test_macros.h"
 

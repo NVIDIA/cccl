@@ -10,9 +10,10 @@
 
 #include <thrust/device_vector.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
-#include <cuda/stream>
+
+#include <cstddef>
+#include <vector>
 
 #include "nvbench_helper.cuh"
 

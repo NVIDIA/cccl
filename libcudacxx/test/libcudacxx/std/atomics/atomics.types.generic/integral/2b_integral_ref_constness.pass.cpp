@@ -90,7 +90,14 @@
 //     integral operator^=(integral op);
 // };
 
+#include <cuda/std/atomic>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
+
 #include "common_ref.h"
+#include "cuda_space_selector.h"
+#include "test_macros.h"
 
 template <template <typename, cuda::thread_scope> class Atomic,
           cuda::thread_scope Scope,

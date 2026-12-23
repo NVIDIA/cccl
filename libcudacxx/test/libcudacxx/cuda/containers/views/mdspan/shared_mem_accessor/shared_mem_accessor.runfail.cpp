@@ -13,6 +13,8 @@
 
 #include <cuda/mdspan>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_GLOBAL_VARIABLE int device_array[] = {1, 2, 3, 4};

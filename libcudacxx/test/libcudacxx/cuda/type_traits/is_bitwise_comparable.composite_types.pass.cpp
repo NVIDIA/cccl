@@ -14,6 +14,7 @@
 #include <cuda/std/utility>
 #include <cuda/type_traits>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 struct WithNoPadding

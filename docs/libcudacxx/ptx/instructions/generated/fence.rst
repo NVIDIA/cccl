@@ -9,7 +9,7 @@ fence.sc.cta
    // .sem       = { .sc }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_sc_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -21,7 +21,7 @@ fence.sc.gpu
    // .sem       = { .sc }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_sc_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -33,7 +33,7 @@ fence.sc.sys
    // .sem       = { .sc }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_sc_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -45,7 +45,7 @@ fence.sc.cluster
    // .sem       = { .sc }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_sc_t,
      cuda::ptx::scope_cluster_t);
 
@@ -57,7 +57,7 @@ fence.acq_rel.cta
    // .sem       = { .acq_rel }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acq_rel_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -69,7 +69,7 @@ fence.acq_rel.gpu
    // .sem       = { .acq_rel }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acq_rel_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -81,7 +81,7 @@ fence.acq_rel.sys
    // .sem       = { .acq_rel }
    // .scope     = { .cta, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acq_rel_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -93,7 +93,7 @@ fence.acq_rel.cluster
    // .sem       = { .acq_rel }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acq_rel_t,
      cuda::ptx::scope_cluster_t);
 
@@ -105,7 +105,7 @@ fence.acquire.cta
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -117,7 +117,7 @@ fence.acquire.cluster
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -129,7 +129,7 @@ fence.acquire.gpu
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -141,7 +141,7 @@ fence.acquire.sys
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -153,7 +153,7 @@ fence.release.cta
    // .sem       = { .release }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -165,7 +165,7 @@ fence.release.cluster
    // .sem       = { .release }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -177,7 +177,7 @@ fence.release.gpu
    // .sem       = { .release }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope);
 
@@ -189,6 +189,6 @@ fence.release.sys
    // .sem       = { .release }
    // .scope     = { .cta, .cluster, .gpu, .sys }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline void fence(
+   __device__ void fence(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope);

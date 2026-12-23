@@ -18,6 +18,7 @@
 
 #include "literal.h"
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <class It, class Sentinel, class CharT>
 TEST_FUNC constexpr void test_ctad(cuda::std::basic_string_view<CharT> val)

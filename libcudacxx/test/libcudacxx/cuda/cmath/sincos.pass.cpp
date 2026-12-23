@@ -18,6 +18,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC bool is_about(float x, float y)

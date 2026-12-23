@@ -39,9 +39,13 @@
 #define _CCCL_DISABLE_MDSPAN_ACCESSOR_DETECT_INVALIDITY
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "../CustomTestAccessors.h"
 #include "../CustomTestLayouts.h"

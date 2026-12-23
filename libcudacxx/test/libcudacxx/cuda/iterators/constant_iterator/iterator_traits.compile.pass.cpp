@@ -15,11 +15,10 @@
 #include <cuda/std/cstdint>
 
 #include "test_macros.h"
-#include "types.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <iterator>
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 template <template <class...> class Traits>
 TEST_FUNC void test()
@@ -37,9 +36,9 @@ TEST_FUNC void test()
 TEST_FUNC void test()
 {
   test<cuda::std::iterator_traits>();
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   test<std::iterator_traits>();
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 }
 
 int main(int, char**)

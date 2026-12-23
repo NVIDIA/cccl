@@ -17,6 +17,9 @@
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
+#include <string>
 #include <string_view>
 
 #include "literal.h"

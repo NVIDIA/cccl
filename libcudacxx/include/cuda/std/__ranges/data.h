@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -55,22 +55,16 @@ concept __ranges_begin_invocable = !__member_data<_Tp> && __can_borrow<_Tp> && r
 };
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__member_data_,
-                       requires(_Tp&& __t)(requires(__can_borrow<_Tp>),
-                                           requires(__workaround_52970<_Tp>),
-                                           requires(__ptr_to_object<decltype(_LIBCUDACXX_AUTO_CAST(__t.data()))>)));
+_CCCL_CONCEPT __member_data = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(__can_borrow<_Tp>),
+  requires(__workaround_52970<_Tp>),
+  _Satisfies(__ptr_to_object) _LIBCUDACXX_AUTO_CAST(__t.data()));
 
 template <class _Tp>
-_CCCL_CONCEPT __member_data = _CCCL_FRAGMENT(__member_data_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__ranges_begin_invocable_,
-                       requires(_Tp&& __t)(requires(!__member_data<_Tp>),
-                                           requires(__can_borrow<_Tp>),
-                                           requires(contiguous_iterator<decltype(::cuda::std::ranges::begin(__t))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __ranges_begin_invocable = _CCCL_FRAGMENT(__ranges_begin_invocable_, _Tp);
+_CCCL_CONCEPT __ranges_begin_invocable = _CCCL_REQUIRES_EXPR((_Tp), _Tp&& __t)(
+  requires(!__member_data<_Tp>),
+  requires(__can_borrow<_Tp>),
+  _Satisfies(contiguous_iterator)::cuda::std::ranges::begin(__t));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 struct __fn

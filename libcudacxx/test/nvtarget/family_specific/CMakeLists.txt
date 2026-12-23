@@ -7,12 +7,9 @@ if ("${CMAKE_CUDA_COMPILER_VERSION}" VERSION_LESS "12.9")
   return()
 endif()
 
-set_directory_properties(
-  PROPERTIES INCLUDE_DIRECTORIES "${libcudacxx_SOURCE_DIR}/include"
-)
-
 set(target_name "libcudacxx.test.nvtarget.family_specific")
 add_library(${target_name} OBJECT family_specific.cu)
+target_link_libraries(${target_name} PRIVATE libcudacxx.compiler_interface)
 set_target_properties(
   ${target_name}
   PROPERTIES CUDA_ARCHITECTURES "103f-virtual"

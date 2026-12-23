@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 #  include <cuda/__barrier/shared_mbarrier.h>
 #  include <cuda/__fwd/barrier.h>
 #  include <cuda/__memory/address_space.h>
@@ -68,6 +68,9 @@ class shared_memory_barrier : private ::cuda::__shared_mbarrier_impl<_Scope>
     _Scope>(::cuda::shared_memory_barrier<_Scope>& __b);
 
 public:
+  //! @brief The thread scope of the barrier.
+  static constexpr thread_scope scope = _Scope;
+
   //! @brief Result of a status-bearing wait operation.
   //!
   //! An `operation_status` records whether the waited phase completed and whether a status report was produced. If a
@@ -1230,6 +1233,6 @@ _CCCL_END_NAMESPACE_CUDA_DEVICE
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC) && _CCCL_CUDACC_AT_LEAST(13, 4)
 
 #endif // _CUDA___BARRIER_SHARED_MEMORY_BARRIER_H

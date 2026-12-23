@@ -13,9 +13,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
-#include "test_iterators.h"
 #include "test_macros.h"
-#include "test_range.h"
 #include "types.h"
 
 template <class T>

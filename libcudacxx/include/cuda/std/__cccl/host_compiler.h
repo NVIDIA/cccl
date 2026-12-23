@@ -13,14 +13,14 @@
 
 #include <cuda/std/__cccl/compiler.h>
 
-#define _CCCL_HOST_COMPILER_MAKE_VERSION(_MAJOR, _MINOR) _CCCL_COMPILER_MAKE_VERSION(_MAJOR, _MINOR)
-#define _CCCL_HOST_COMPILER_NVHPC()                      _CCCL_COMPILER_NVHPC()
-#define _CCCL_HOST_COMPILER_CLANG()                      _CCCL_COMPILER_CLANG()
-#define _CCCL_HOST_COMPILER_GCC()                        _CCCL_COMPILER_GCC()
-#define _CCCL_HOST_COMPILER_MSVC()                       _CCCL_COMPILER_MSVC()
-#define _CCCL_HOST_COMPILER_MSVC2019()                   _CCCL_COMPILER_MSVC2019()
-#define _CCCL_HOST_COMPILER_MSVC2022()                   _CCCL_COMPILER_MSVC2022()
-#define _CCCL_HOST_COMPILER_MSVC2026()                   _CCCL_COMPILER_MSVC2026()
+// Use a separate prefix for the public macro so it can paste compiler names without exposing NVRTC.
+#define _CCCL_HOST_COMPILER_NVHPC    _CCCL_COMPILER_NVHPC
+#define _CCCL_HOST_COMPILER_CLANG    _CCCL_COMPILER_CLANG
+#define _CCCL_HOST_COMPILER_GCC      _CCCL_COMPILER_GCC
+#define _CCCL_HOST_COMPILER_MSVC     _CCCL_COMPILER_MSVC
+#define _CCCL_HOST_COMPILER_MSVC2019 _CCCL_COMPILER_MSVC2019
+#define _CCCL_HOST_COMPILER_MSVC2022 _CCCL_COMPILER_MSVC2022
+#define _CCCL_HOST_COMPILER_MSVC2026 _CCCL_COMPILER_MSVC2026
 
 //! @def CCCL_HOST_COMPILER(...) /* implementation defined */
 //!
@@ -77,10 +77,7 @@
 #ifdef _CCCL_DOXYGEN_INVOKED
 #  define CCCL_HOST_COMPILER(...) /* implementation defined */
 #else
-#  define CCCL_HOST_COMPILER(...) _CCCL_VERSION_COMPARE(_CCCL_HOST_COMPILER_, _CCCL_HOST_COMPILER_##__VA_ARGS__)
+#  define CCCL_HOST_COMPILER(...) _CCCL_VERSION_COMPARE(_CCCL_HOST_COMPILER_##__VA_ARGS__)
 #endif
-
-// The implementation is duplicated to guard against the compiler targets being accidentally
-// defined by the user and to exclude NVRTC.
 
 #endif // __CCCL_HOST_COMPILER_H

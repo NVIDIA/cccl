@@ -29,6 +29,26 @@ static_assert(cuda::std::semiregular<NonAssignable>);
 static_assert(cuda::std::is_assignable_v<NonAssignable, int>);
 static_assert(!cuda::std::assignable_from<NonAssignable, int>);
 
+struct AssignableOnly
+{
+  int value = 0;
+
+  TEST_FUNC constexpr AssignableOnly& operator=(int i)
+  {
+    value = i;
+    return *this;
+  }
+
+  // assignable_from also requires a common reference with const int&.
+  TEST_FUNC constexpr operator int() const
+  {
+    return value;
+  }
+};
+static_assert(cuda::std::semiregular<AssignableOnly>);
+static_assert(cuda::std::assignable_from<AssignableOnly&, const int&>);
+static_assert(!cuda::std::convertible_to<const int&, AssignableOnly>);
+
 TEST_FUNC constexpr bool test()
 {
   // Assigning from an lvalue.
@@ -46,12 +66,21 @@ TEST_FUNC constexpr bool test()
     assert(m2.base() == 43L);
   }
 
+  // Assigning without a converting constructor.
+  {
+    cuda::std::move_sentinel<int> m(44);
+    cuda::std::move_sentinel<AssignableOnly> m2;
+    m2 = m;
+    assert(m2.base().value == 44);
+  }
+
   // SFINAE checks.
   {
     static_assert(cuda::std::is_assignable_v<cuda::std::move_sentinel<int>, cuda::std::move_sentinel<long>>);
     static_assert(!cuda::std::is_assignable_v<cuda::std::move_sentinel<int*>, cuda::std::move_sentinel<const int*>>);
     static_assert(cuda::std::is_assignable_v<cuda::std::move_sentinel<const int*>, cuda::std::move_sentinel<int*>>);
     static_assert(!cuda::std::is_assignable_v<cuda::std::move_sentinel<NonAssignable>, cuda::std::move_sentinel<int>>);
+    static_assert(cuda::std::is_assignable_v<cuda::std::move_sentinel<AssignableOnly>, cuda::std::move_sentinel<int>>);
   }
   return true;
 }

@@ -2,28 +2,40 @@
 // SPDX-License-Identifier: BSD-3
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_radix_rank.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_radix_sort.cuh>
-#include <cub/util_type.cuh>
+#include <cub/device/dispatch/tuning/tuning_radix_sort.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_segmented_radix_sort.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
+#include <cub/util_type.cuh> // IWYU pragma: keep
 
-#include <thrust/functional.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/memory.h>
-#include <thrust/scatter.h>
-#include <thrust/transform.h>
+#include <thrust/scatter.h> // IWYU pragma: keep
 
-#include <cuda/__execution/tune.h>
-#include <cuda/iterator>
+#include <cuda/cmath> // IWYU pragma: keep
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
+#include <cuda/iterator> // IWYU pragma: keep
+#include <cuda/std/limits> // IWYU pragma: keep
 #include <cuda/std/type_traits>
 
-#include <algorithm>
-#include <functional>
-#include <limits>
+#include <algorithm> // IWYU pragma: keep
+#include <climits>
+#include <cstddef>
+#include <cstdint> // IWYU pragma: keep
+#include <functional> // IWYU pragma: keep
 
 #include "catch2_radix_sort_helper.cuh"
-#include "catch2_segmented_sort_helper.cuh"
+#include "catch2_segmented_sort_helper.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/catch2_allocation_failure.h>
-#include <c2h/extended_types.h>
+#include <c2h/catch2_allocation_failure.h> // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 // %PARAM% TEST_KEY_BITS key_bits 8:16:32:64
@@ -133,7 +145,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: basic testing",
   REQUIRE((ref_keys == out_keys) == true);
 }
 
-#if defined(SINGLE_TEST_CASE_INSTANTIATION)
+#ifdef SINGLE_TEST_CASE_INSTANTIATION
 
 CUB_TEST("DeviceSegmentedRadixSort::SortKeys: empty data",
          "[keys][segmented][radix][sort][device]",
@@ -265,7 +277,7 @@ CUB_TEST("DeviceSegmentedRadixSort::SortKeys: bit windows",
   REQUIRE((ref_keys == out_keys) == true);
 }
 
-#if defined(SINGLE_TEST_CASE_INSTANTIATION)
+#ifdef SINGLE_TEST_CASE_INSTANTIATION
 
 CUB_TEST("DeviceSegmentedRadixSort::SortKeys: large segments",
          "[keys][segmented][radix][sort][device]",
@@ -505,7 +517,7 @@ catch (...)
 }
 
 // Currently, size of a single segment in DeviceRadixSort is limited to INT_MAX
-#  if defined(CCCL_TEST_ENABLE_LARGE_SEGMENTED_SORT)
+#  ifdef CCCL_TEST_ENABLE_LARGE_SEGMENTED_SORT
 CUB_TEST("DeviceSegmentedRadixSort::SortKeys: very large segments",
          "[keys][segmented][radix][sort][device][skip-cs-initcheck][skip-cs-racecheck][skip-cs-synccheck]",
          CUB_LARGE,

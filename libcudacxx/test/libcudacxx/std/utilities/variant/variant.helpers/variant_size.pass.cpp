@@ -19,6 +19,7 @@
 //     = variant_size<T>::value;
 
 // #include <cuda/std/memory>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 #include <cuda/std/variant>
 

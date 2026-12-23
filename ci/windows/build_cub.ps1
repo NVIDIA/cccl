@@ -14,6 +14,9 @@ Param(
     [Alias("enable-tile")]
     [switch]$ENABLE_TILE = $false,
     [Parameter(Mandatory = $false)]
+    [Alias("trace")]
+    [switch]$TRACE_COMPILES = $false,
+    [Parameter(Mandatory = $false)]
     [Alias("no-lid")]
     [switch]$NO_LID_SWITCH = $false,
     [Parameter(Mandatory = $false)]
@@ -35,7 +38,7 @@ If($CURRENT_PATH -ne "ci") {
     pushd "$PSScriptRoot/.."
 }
 
-Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE)
+Import-Module $PSScriptRoot/build_common.psm1 -ArgumentList @($CXX_STANDARD, $CUDA_ARCH, $CMAKE_OPTIONS, $ENABLE_TILE, $TRACE_COMPILES)
 
 $PRESET = "cub"
 $artifactTags = @()

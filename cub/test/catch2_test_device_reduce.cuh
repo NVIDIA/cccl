@@ -7,12 +7,14 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_type.cuh>
 
-#include <cuda/__functional/maximum.h>
-#include <cuda/__functional/minimum.h>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/limits>
 
 #include <nv/target>
 
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <numeric>
 #include <type_traits>
@@ -235,7 +237,7 @@ void compute_fixed_size_segmented_argmax_reference(
       auto seg_begin          = h_begin + static_cast<long>(seg) * segment_size;
       auto seg_end            = seg_begin + segment_size;
       auto expected_result_it = std::max_element(seg_begin, seg_end);
-      const int result_offset = static_cast<int>(::cuda::std::distance((seg_begin), expected_result_it));
+      const int result_offset = static_cast<int>(::cuda::std::distance(seg_begin, expected_result_it));
       h_results[seg]          = {result_offset, *expected_result_it};
     }
   }
@@ -263,7 +265,7 @@ void compute_fixed_size_segmented_argmin_reference(
       auto seg_begin          = h_begin + static_cast<long>(seg) * segment_size;
       auto seg_end            = seg_begin + segment_size;
       auto expected_result_it = std::min_element(seg_begin, seg_end);
-      const int result_offset = static_cast<int>(::cuda::std::distance((seg_begin), expected_result_it));
+      const int result_offset = static_cast<int>(::cuda::std::distance(seg_begin, expected_result_it));
       h_results[seg]          = {result_offset, *expected_result_it};
     }
   }

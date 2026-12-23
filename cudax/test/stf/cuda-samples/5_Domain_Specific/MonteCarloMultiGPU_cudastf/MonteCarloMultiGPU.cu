@@ -41,6 +41,11 @@
  * See supplied whitepaper for more explanations.
  */
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include "MonteCarlo_common.cuh"
 #include "MonteCarlo_gold.cu"
 #include "MonteCarlo_kernel.cu"
 

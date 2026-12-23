@@ -13,6 +13,7 @@
 // constexpr counted_iterator operator--(int)
 //  requires bidirectional_iterator<I>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
 #include "test_iterators.h"

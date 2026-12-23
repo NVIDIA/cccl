@@ -27,6 +27,8 @@
 #  include <utility>
 #endif // _CCCL_HAS_HOST_STD_LIB()
 
+#include <nv/target>
+
 #include "MoveOnly.h"
 #include "test_macros.h"
 

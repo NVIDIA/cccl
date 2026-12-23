@@ -15,11 +15,28 @@
 
 #pragma once
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+
+#include <cuda/experimental/__stf/allocators/adapters.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__stf/allocators/block_allocator.cuh>
 #include <cuda/experimental/__stf/allocators/pooled_allocator.cuh>
+#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
 #include <cuda/experimental/__stf/internal/context.cuh>
+#include <cuda/experimental/__stf/internal/executable_graph_cache.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 
+#include <cstdlib>
 #include <map>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -288,8 +305,7 @@ public:
       eg = {new cudaGraphExec_t{}, [](cudaGraphExec_t* p) {
               if (*p)
               {
-                ON_THROW(notify)
-                {
+                sump::notify->*[&] {
                   cuda_try<cudaGraphExecDestroy>(*p);
                 };
               }
@@ -356,8 +372,7 @@ public:
       eg = {new cudaGraphExec_t{}, [](cudaGraphExec_t* p) {
               if (*p)
               {
-                ON_THROW(notify)
-                {
+                sump::notify->*[&] {
                   cuda_try<cudaGraphExecDestroy>(*p);
                 };
               }
@@ -383,8 +398,7 @@ private:
       static int print_to_dot_cnt = 0; // Warning: not thread-safe
       ::std::string filename      = "algo_" + symbol + "_" + ::std::to_string(print_to_dot_cnt++) + ".dot";
       // A debugging aid that cannot write its file says so; it does not end the computation.
-      ON_THROW(notify)
-      {
+      sump::notify->*[&] {
         cuda_try<cudaGraphDebugDotPrint>(*gctx_graph, filename.c_str(), cudaGraphDebugDotFlags(0));
       };
     }

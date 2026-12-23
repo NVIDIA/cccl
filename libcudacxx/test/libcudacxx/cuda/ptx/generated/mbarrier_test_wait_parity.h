@@ -126,7 +126,7 @@ __global__ void test_mbarrier_test_wait_parity(void** fn_ptr)
     NV_PROVIDES_SM_90,
     (
         // mbarrier.test_wait.parity.phase_type::primary.acquire.cluster.shared::cta.b64 waitComplete|isReportSeen,
-        // [addr], phaseParity;
+        // reportValue, [addr], phaseParity;
         * fn_ptr++ = reinterpret_cast<void*>(
           static_cast<bool (*)(cuda::ptx::mbarrier_phase_primary_t,
                                cuda::ptx::sem_acquire_t,
@@ -152,7 +152,7 @@ __global__ void test_mbarrier_test_wait_parity(void** fn_ptr)
     NV_PROVIDES_SM_90,
     (
         // mbarrier.test_wait.parity.phase_type::primary.relaxed.cluster.shared::cta.b64 waitComplete|isReportSeen,
-        // [addr], phaseParity;
+        // reportValue, [addr], phaseParity;
         * fn_ptr++ = reinterpret_cast<void*>(
           static_cast<bool (*)(cuda::ptx::mbarrier_phase_primary_t,
                                cuda::ptx::sem_relaxed_t,

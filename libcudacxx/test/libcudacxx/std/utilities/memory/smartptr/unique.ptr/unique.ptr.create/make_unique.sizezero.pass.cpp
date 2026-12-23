@@ -20,8 +20,6 @@
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
 
-#include "test_macros.h"
-
 struct A
 {
   int m[0];

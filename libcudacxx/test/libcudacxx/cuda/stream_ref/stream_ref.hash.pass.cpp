@@ -15,10 +15,11 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <nv/target>
+
+#include <cstddef>
 #include <functional>
 #include <unordered_set>
-
-#include "test_macros.h"
 
 #if _CCCL_HAS_HOST_STD_LIB()
 

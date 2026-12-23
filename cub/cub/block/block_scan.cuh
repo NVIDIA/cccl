@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -20,12 +20,14 @@
 
 #include <cub/block/specializations/block_scan_raking.cuh>
 #include <cub/block/specializations/block_scan_warp_scans.cuh>
+#include <cub/detail/arch_constants.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/conditional.h>
 
 #if __cpp_lib_format >= 201907L
@@ -124,9 +126,11 @@ namespace detail
 }
 } // namespace detail
 
-inline ::std::ostream& operator<<(::std::ostream& os, BlockScanAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, BlockScanAlgorithm algo)
 {
-  return os << CUB_NS_QUALIFIER::detail::to_string(algo);
+  return os << _CUB::detail::to_string(algo);
 }
 #endif // _CCCL_HOSTED() && !_CCCL_DOXYGEN_INVOKED
 
@@ -134,12 +138,12 @@ CUB_NAMESPACE_END
 
 #if __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
 template <::cuda::std::same_as<char> CharT>
-struct std::formatter<CUB_NS_QUALIFIER::BlockScanAlgorithm, CharT> : formatter<const CharT*, CharT>
+struct std::formatter<_CUB::BlockScanAlgorithm, CharT> : formatter<const CharT*, CharT>
 {
   template <class FmtCtx>
-  auto format(const CUB_NS_QUALIFIER::BlockScanAlgorithm& algo, FmtCtx& ctx) const
+  _CCCL_HOST_API auto format(const _CUB::BlockScanAlgorithm& algo, FmtCtx& ctx) const
   {
-    return formatter<const CharT*, CharT>::format(CUB_NS_QUALIFIER::detail::to_string(algo), ctx);
+    return formatter<const CharT*, CharT>::format(_CUB::detail::to_string(algo), ctx);
   }
 };
 #endif // __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
@@ -198,8 +202,8 @@ CUB_NAMESPACE_BEGIN
 //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
 //!     :language: c++
 //!     :dedent:
-//!     :start-after: example-begin exclusive-sum-array
-//!     :end-before: example-end exclusive-sum-array
+//!     :start-after: example-begin exclusive-sum-array-basic
+//!     :end-before: example-end exclusive-sum-array-basic
 //!
 //! Suppose the set of input ``thread_data`` across the block of threads is
 //! ``{[1,1,1,1], [1,1,1,1], ..., [1,1,1,1]}``.
@@ -235,7 +239,6 @@ CUB_NAMESPACE_BEGIN
 template <typename T, int BlockDimX, BlockScanAlgorithm Algorithm = BLOCK_SCAN_RAKING, int BlockDimY = 1, int BlockDimZ = 1>
 class BlockScan
 {
-private:
   /// The thread block size in threads
   static constexpr int BLOCK_THREADS = BlockDimX * BlockDimY * BlockDimZ;
 
@@ -255,7 +258,7 @@ private:
     detail::BlockScanRaking<T, BlockDimX, BlockDimY, BlockDimZ, (SAFE_ALGORITHM == BLOCK_SCAN_RAKING_MEMOIZE)>;
 
   /// Define the delegate type for the desired algorithm
-  using InternalBlockScan = ::cuda::std::_If<SAFE_ALGORITHM == BLOCK_SCAN_WARP_SCANS, WarpScans, Raking>;
+  using InternalBlockScan = ::cuda::std::conditional_t<SAFE_ALGORITHM == BLOCK_SCAN_WARP_SCANS, WarpScans, Raking>;
 
   /// Shared memory storage layout type for BlockScan
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockScan::TempStorage;
@@ -267,7 +270,7 @@ private:
   unsigned int linear_tid;
 
   /// Internal storage allocator
-  _CCCL_DEVICE _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
   {
     __shared__ _TempStorage private_storage;
     return private_storage;
@@ -286,9 +289,9 @@ public:
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //! @endrst
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockScan()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockScan()
       : temp_storage(PrivateStorage())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   /**
@@ -302,9 +305,9 @@ public:
    * @param[in] temp_storage
    *   Reference to memory allocation having layout type TempStorage
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockScan(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockScan(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -332,8 +335,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-sum-single
-  //!     :end-before: example-end exclusive-sum-single
+  //!     :start-after: example-begin exclusive-sum-single-basic
+  //!     :end-before: example-end exclusive-sum-single-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is ``1, 1, ..., 1``.
   //! The corresponding output ``thread_data`` in those threads will be ``0, 1, ..., 127``.
@@ -345,7 +348,7 @@ public:
   //!
   //! @param[out] output
   //!   Calling thread's output item (may be aliased to `input`)
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T input, T& output)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveSum(T input, T& output)
   {
     T initial_value{};
 
@@ -391,7 +394,7 @@ public:
   //!
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T input, T& output, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveSum(T input, T& output, T& block_aggregate)
   {
     T initial_value{};
 
@@ -456,7 +459,8 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T input, T& output, BlockPrefixCallbackOp& block_prefix_callback_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  ExclusiveSum(T input, T& output, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     ExclusiveScan(input, output, ::cuda::std::plus<>{}, block_prefix_callback_op);
   }
@@ -488,8 +492,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-sum-array
-  //!     :end-before: example-end exclusive-sum-array
+  //!     :start-after: example-begin exclusive-sum-array-basic
+  //!     :end-before: example-end exclusive-sum-array-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{ [1,1,1,1], [1,1,1,1], ..., [1,1,1,1] }``.
@@ -507,7 +511,7 @@ public:
   //! @param[out] output
   //!   Calling thread's output items (may be aliased to `input`)
   template <int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread])
   {
     T initial_value{};
 
@@ -561,7 +565,7 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T& block_aggregate)
   {
     // Reduce consecutive thread items in registers
@@ -635,7 +639,7 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <int ItemsPerThread, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     ExclusiveScan(input, output, ::cuda::std::plus<>{}, block_prefix_callback_op);
@@ -690,7 +694,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, T initial_value, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, T initial_value, ScanOp scan_op)
   {
     InternalBlockScan(temp_storage).ExclusiveScan(input, output, initial_value, scan_op);
   }
@@ -751,7 +755,7 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T input, T& output, T initial_value, ScanOp scan_op, T& block_aggregate)
   {
     InternalBlockScan(temp_storage).ExclusiveScan(input, output, initial_value, scan_op, block_aggregate);
@@ -783,7 +787,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.
@@ -859,7 +863,7 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T input, T& output, ScanOp scan_op, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     InternalBlockScan(temp_storage).ExclusiveScan(input, output, scan_op, block_prefix_callback_op);
@@ -922,17 +926,17 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T initial_value, ScanOp scan_op)
   {
     // Reduce consecutive thread items in registers
-    T thread_prefix = cub::ThreadReduce(input, scan_op);
+    T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_prefix, thread_prefix, initial_value, scan_op);
 
     // Exclusive scan in registers with prefix as seed
-    detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
+    _CUB::detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
   }
 
   //! @rst
@@ -957,7 +961,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1012,17 +1016,17 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(
     T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T initial_value, ScanOp scan_op, T& block_aggregate)
   {
     // Reduce consecutive thread items in registers
-    T thread_prefix = cub::ThreadReduce(input, scan_op);
+    T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_prefix, thread_prefix, initial_value, scan_op, block_aggregate);
 
     // Exclusive scan in registers with prefix as seed
-    detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
+    _CUB::detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
   }
 
   //! @rst
@@ -1096,20 +1100,20 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <int ItemsPerThread, typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(
     T (&input)[ItemsPerThread],
     T (&output)[ItemsPerThread],
     ScanOp scan_op,
     BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     // Reduce consecutive thread items in registers
-    T thread_prefix = cub::ThreadReduce(input, scan_op);
+    T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_prefix, thread_prefix, scan_op, block_prefix_callback_op);
 
     // Exclusive scan in registers with prefix as seed
-    detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
+    _CUB::detail::ThreadScanExclusive(input, output, scan_op, thread_prefix);
   }
 
   //! @}
@@ -1141,7 +1145,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op)
   {
     InternalBlockScan(temp_storage).ExclusiveScan(input, output, scan_op);
   }
@@ -1173,7 +1177,7 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void ExclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
   {
     InternalBlockScan(temp_storage).ExclusiveScan(input, output, scan_op, block_aggregate);
   }
@@ -1209,17 +1213,17 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], ScanOp scan_op)
   {
     // Reduce consecutive thread items in registers
-    T thread_partial = cub::ThreadReduce(input, scan_op);
+    T thread_partial = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_partial, thread_partial, scan_op);
 
     // Exclusive scan in registers with prefix
-    detail::ThreadScanExclusive(input, output, scan_op, thread_partial, (linear_tid != 0));
+    _CUB::detail::ThreadScanExclusive(input, output, scan_op, thread_partial, (linear_tid != 0));
   }
 
   //! @rst
@@ -1253,17 +1257,17 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   ExclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], ScanOp scan_op, T& block_aggregate)
   {
     // Reduce consecutive thread items in registers
-    T thread_partial = cub::ThreadReduce(input, scan_op);
+    T thread_partial = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_partial, thread_partial, scan_op, block_aggregate);
 
     // Exclusive scan in registers with prefix
-    detail::ThreadScanExclusive(input, output, scan_op, thread_partial, (linear_tid != 0));
+    _CUB::detail::ThreadScanExclusive(input, output, scan_op, thread_partial, (linear_tid != 0));
   }
 
   //! @}
@@ -1291,8 +1295,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-sum-single
-  //!     :end-before: example-end inclusive-sum-single
+  //!     :start-after: example-begin inclusive-sum-single-basic
+  //!     :end-before: example-end inclusive-sum-single-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is ``1, 1, ..., 1``.
   //! The corresponding output ``thread_data`` in those threads will be ``1, 2, ..., 128``.
@@ -1304,7 +1308,7 @@ public:
   //!
   //! @param[out] output
   //!   Calling thread's output item (may be aliased to `input`)
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T input, T& output)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveSum(T input, T& output)
   {
     InclusiveScan(input, output, ::cuda::std::plus<>{});
   }
@@ -1346,7 +1350,7 @@ public:
   //!
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T input, T& output, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveSum(T input, T& output, T& block_aggregate)
   {
     InclusiveScan(input, output, ::cuda::std::plus<>{}, block_aggregate);
   }
@@ -1377,7 +1381,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.
@@ -1446,7 +1450,8 @@ public:
   //!   to the logical input sequence.
   //!   @endrst
   template <typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T input, T& output, BlockPrefixCallbackOp& block_prefix_callback_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
+  InclusiveSum(T input, T& output, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     InclusiveScan(input, output, ::cuda::std::plus<>{}, block_prefix_callback_op);
   }
@@ -1476,8 +1481,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-sum-array
-  //!     :end-before: example-end inclusive-sum-array
+  //!     :start-after: example-begin inclusive-sum-array-basic
+  //!     :end-before: example-end inclusive-sum-array-basic
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
   //! ``{ [1,1,1,1], [1,1,1,1], ..., [1,1,1,1] }``. The corresponding output
@@ -1494,7 +1499,7 @@ public:
   //! @param[out] output
   //!   Calling thread's output items (may be aliased to `input`)
   template <int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread])
   {
     if constexpr (ItemsPerThread == 1)
     {
@@ -1504,13 +1509,13 @@ public:
     {
       // Reduce consecutive thread items in registers
       const ::cuda::std::plus<> scan_op;
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan
       ExclusiveSum(thread_prefix, thread_prefix);
 
       // Inclusive scan in registers with prefix as seed
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
     }
   }
 
@@ -1559,7 +1564,7 @@ public:
   //! @param[out] block_aggregate
   //!   block-wide aggregate reduction of input items
   template <int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T& block_aggregate)
   {
     if constexpr (ItemsPerThread == 1)
@@ -1570,13 +1575,13 @@ public:
     {
       // Reduce consecutive thread items in registers
       const ::cuda::std::plus<> scan_op;
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan
       ExclusiveSum(thread_prefix, thread_prefix, block_aggregate);
 
       // Inclusive scan in registers with prefix as seed
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
     }
   }
 
@@ -1615,8 +1620,8 @@ public:
   //! .. literalinclude:: ../../../cub/examples/block/example_block_scan.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-prefix-callback
-  //!     :end-before: example-end inclusive-scan-prefix-callback
+  //!     :start-after: example-begin inclusive-sum-prefix-callback
+  //!     :end-before: example-end inclusive-sum-prefix-callback
   //!
   //! Suppose the input ``d_data`` is ``1, 1, 1, 1, 1, 1, 1, 1, ...``.
   //! The corresponding output for the first segment will be
@@ -1643,7 +1648,7 @@ public:
   //!   logical input sequence.
   //!   @endrst
   template <int ItemsPerThread, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveSum(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     if constexpr (ItemsPerThread == 1)
@@ -1654,13 +1659,13 @@ public:
     {
       // Reduce consecutive thread items in registers
       const ::cuda::std::plus<> scan_op;
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan
       ExclusiveSum(thread_prefix, thread_prefix, block_prefix_callback_op);
 
       // Inclusive scan in registers with prefix as seed
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
     }
   }
 
@@ -1709,7 +1714,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op)
   {
     InternalBlockScan(temp_storage).InclusiveScan(input, output, scan_op);
   }
@@ -1734,7 +1739,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1774,7 +1779,7 @@ public:
   //! @param[out] block_aggregate
   //!   Block-wide aggregate reduction of input items
   template <typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(T input, T& output, ScanOp scan_op, T& block_aggregate)
   {
     InternalBlockScan(temp_storage).InclusiveScan(input, output, scan_op, block_aggregate);
   }
@@ -1845,7 +1850,7 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T input, T& output, ScanOp scan_op, BlockPrefixCallbackOp& block_prefix_callback_op)
   {
     InternalBlockScan(temp_storage).InclusiveScan(input, output, scan_op, block_prefix_callback_op);
@@ -1902,7 +1907,7 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], ScanOp scan_op)
   {
     if constexpr (ItemsPerThread == 1)
@@ -1912,13 +1917,13 @@ public:
     else
     {
       // Reduce consecutive thread items in registers
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan
       ExclusiveScan(thread_prefix, thread_prefix, scan_op);
 
       // Inclusive scan in registers with prefix as seed (first thread does not seed)
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
     }
   }
 
@@ -1967,17 +1972,17 @@ public:
   //! @param[in] scan_op
   //!   Binary scan functor
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T initial_value, ScanOp scan_op)
   {
     // Reduce consecutive thread items in registers
-    T thread_prefix = cub::ThreadReduce(input, scan_op);
+    T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_prefix, thread_prefix, initial_value, scan_op);
 
     // Exclusive scan in registers with prefix as seed
-    detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
+    _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
   }
 
   //! @rst
@@ -2002,7 +2007,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_scan.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -2046,7 +2051,7 @@ public:
   //! @param[out] block_aggregate
   //!   Block-wide aggregate reduction of input items
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   InclusiveScan(T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], ScanOp scan_op, T& block_aggregate)
   {
     if (ItemsPerThread == 1)
@@ -2056,13 +2061,13 @@ public:
     else
     {
       // Reduce consecutive thread items in registers
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan (with no initial value)
       ExclusiveScan(thread_prefix, thread_prefix, scan_op, block_aggregate);
 
       // Inclusive scan in registers with prefix as seed (first thread does not seed)
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix, (linear_tid != 0));
     }
   }
 
@@ -2122,17 +2127,17 @@ public:
   //! @param[out] block_aggregate
   //!   Block-wide aggregate reduction of input items
   template <int ItemsPerThread, typename ScanOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(
     T (&input)[ItemsPerThread], T (&output)[ItemsPerThread], T initial_value, ScanOp scan_op, T& block_aggregate)
   {
     // Reduce consecutive thread items in registers
-    T thread_prefix = cub::ThreadReduce(input, scan_op);
+    T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
     // Exclusive thread block-scan
     ExclusiveScan(thread_prefix, thread_prefix, initial_value, scan_op, block_aggregate);
 
     // Exclusive scan in registers with prefix as seed
-    detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
+    _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
   }
 
   //! @rst
@@ -2163,7 +2168,9 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_load.cuh>
+  //!    #include <cub/block/block_scan.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    // A stateful callback functor that maintains a running prefix to be applied
   //!    // during consecutive scan operations.
@@ -2251,7 +2258,7 @@ public:
   //!   the logical input sequence.
   //!   @endrst
   template <int ItemsPerThread, typename ScanOp, typename BlockPrefixCallbackOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void InclusiveScan(
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void InclusiveScan(
     T (&input)[ItemsPerThread],
     T (&output)[ItemsPerThread],
     ScanOp scan_op,
@@ -2264,13 +2271,13 @@ public:
     else
     {
       // Reduce consecutive thread items in registers
-      T thread_prefix = cub::ThreadReduce(input, scan_op);
+      T thread_prefix = _CUB::ThreadReduce(input, scan_op);
 
       // Exclusive thread block-scan
       ExclusiveScan(thread_prefix, thread_prefix, scan_op, block_prefix_callback_op);
 
       // Inclusive scan in registers with prefix as seed
-      detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
+      _CUB::detail::ThreadScanInclusive(input, output, scan_op, thread_prefix);
     }
   }
 

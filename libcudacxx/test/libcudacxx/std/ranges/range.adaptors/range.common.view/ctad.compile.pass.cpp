@@ -14,6 +14,7 @@
 #include <cuda/std/ranges>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 struct View : cuda::std::ranges::view_base
 {

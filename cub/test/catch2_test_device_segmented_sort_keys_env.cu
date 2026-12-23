@@ -6,20 +6,37 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_radix_rank.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/detail/double_buffer.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_sort.cuh>
+#include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
+#include <cub/thread/thread_load.cuh>
+#include <cub/warp/warp_load.cuh>
+#include <cub/warp/warp_store.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/tune.h>
+#include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>
+#include <cuda/devices>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <sstream>
+#include <cstddef>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedSort::SortKeys, sort_keys);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSegmentedSort::SortKeysDescending, sort_keys_descending);
@@ -855,6 +872,57 @@ CUB_TEST("DeviceSegmentedSort keys two-phase overloads can be tuned",
   REQUIRE(d_block_size[0] == target_block_size);
 }
 
+template <int BlockThreads>
+struct segmented_sort_tuning_transform
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::SegmentedSortPolicy policy) const
+    -> cub::SegmentedSortPolicy
+  {
+    policy.large_segment.threads_per_block  = BlockThreads;
+    policy.medium_segment.threads_per_block = BlockThreads;
+    policy.small_segment.threads_per_block  = BlockThreads;
+    return policy;
+  }
+};
+
+CUB_TEST("DeviceSegmentedSort::SortKeys tuning can be modified", "[segmented_sort][keys][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  auto keys_in                             = c2h::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
+  auto keys_out                            = c2h::device_vector<int>(7, thrust::no_init);
+  auto begin_offsets                       = c2h::device_vector<int>{0};
+  c2h::device_vector<unsigned int> d_block_size(1);
+
+  const block_size_extracting_constant_iterator end_offsets(7, thrust::raw_pointer_cast(d_block_size.data()));
+
+  {
+    sort_keys(thrust::raw_pointer_cast(keys_in.data()),
+              thrust::raw_pointer_cast(keys_out.data()),
+              static_cast<int>(keys_in.size()),
+              1,
+              thrust::raw_pointer_cast(begin_offsets.data()),
+              end_offsets,
+              cuda::std::execution::env<>{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0u;
+  }
+
+  auto env = cuda::execution::tune(segmented_sort_tuning_transform<target_block_size>{});
+
+  sort_keys(thrust::raw_pointer_cast(keys_in.data()),
+            thrust::raw_pointer_cast(keys_out.data()),
+            static_cast<int>(keys_in.size()),
+            1,
+            thrust::raw_pointer_cast(begin_offsets.data()),
+            end_offsets,
+            env);
+
+  const c2h::device_vector<int> expected{0, 3, 5, 6, 7, 8, 9};
+  REQUIRE(keys_out == expected);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
 #endif // TEST_LAUNCH != 1
 
 #if _CCCL_COMPILER(GCC, >=, 8) // gcc 7 cannot preserve constexpr-ness from p1 to p2
@@ -925,6 +993,12 @@ CUB_TEST("Test SegmentedSortPolicy properties", "[segmented_sort][device]", CUB_
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1_large)

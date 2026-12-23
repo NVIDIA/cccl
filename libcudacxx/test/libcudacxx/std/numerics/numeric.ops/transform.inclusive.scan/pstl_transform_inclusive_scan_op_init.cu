@@ -16,17 +16,18 @@
 //                               BinaryOperator op)
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstdint>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -46,7 +47,7 @@ struct sum_of_int
   TEST_DEVICE_FUNC constexpr int operator()(const int val) const noexcept
   { // Eulers sum with initial value, account for plus_two and start at one
     const plus_two<int> op{};
-    return 42 + op(val) * (op(val) + 1) / 2 - op(1);
+    return 42 + (op(val) * (op(val) + 1) / 2) - op(1);
   }
 };
 
@@ -70,7 +71,7 @@ void test_inclusive_scan(
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type
     auto res = cuda::std::transform_inclusive_scan(
-      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<int>{}, int{42});
+      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<int>{}, 42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
@@ -78,7 +79,7 @@ void test_inclusive_scan(
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type, conversion with binary op
     auto res = cuda::std::transform_inclusive_scan(
-      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<long>{}, plus_two<int>{}, int{42});
+      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<long>{}, plus_two<int>{}, 42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
@@ -86,7 +87,7 @@ void test_inclusive_scan(
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // same output type, conversion with unary op
     auto res = cuda::std::transform_inclusive_scan(
-      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<long>{}, int{42});
+      policy, input.begin(), input.end(), output.begin(), cuda::std::plus<int>{}, plus_two<long>{}, 42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
@@ -124,7 +125,7 @@ void test_inclusive_scan(
       output.begin(),
       cuda::std::plus<int>{},
       plus_two<int>{},
-      int{42});
+      42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
@@ -150,7 +151,7 @@ void test_inclusive_scan(
       output.begin(),
       cuda::std::plus<long>{},
       plus_two<int>{},
-      int{42});
+      42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }
@@ -163,7 +164,7 @@ void test_inclusive_scan(
       output.begin(),
       cuda::std::plus<int>{},
       plus_two<long>{},
-      int{42});
+      42);
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }

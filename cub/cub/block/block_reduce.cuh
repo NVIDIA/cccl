@@ -8,9 +8,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,12 +21,13 @@
 #include <cub/block/specializations/block_reduce_raking.cuh>
 #include <cub/block/specializations/block_reduce_raking_commutative_only.cuh>
 #include <cub/block/specializations/block_reduce_warp_reductions.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_reduce.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__functional/operations.h>
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/conditional.h>
 
 #if __cpp_lib_format >= 201907L
@@ -141,10 +142,11 @@ enum BlockReduceAlgorithm // NOLINT(cppcoreguidelines-use-enum-class)
   //!   #. Lane 0 of warp 0 stores its warp aggregate, while lane 0 of other warps use atomic
   //!      operations to accumulate their warp aggregates into a shared location, making the final
   //!      order non-deterministic.
-  //!   #. The final block-wide result is available to all threads.
   //!
   //! Atomic accumulation is only used with ``cuda::std::plus``. Other reduction operators combine the
   //! warp aggregates in order, as with ``BLOCK_REDUCE_WARP_REDUCTIONS``.
+  //!
+  //! For all reduction operators, the return value is defined only in thread\ :sub:`0`.
   //!
   //! Performance Considerations
   //! ++++++++++++++++++++++++++
@@ -177,9 +179,11 @@ namespace detail
 }
 } // namespace detail
 
-inline ::std::ostream& operator<<(::std::ostream& os, BlockReduceAlgorithm algo)
+template <class CharT, class Traits>
+_CCCL_HOST_API ::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& os, BlockReduceAlgorithm algo)
 {
-  return os << CUB_NS_QUALIFIER::detail::to_string(algo);
+  return os << _CUB::detail::to_string(algo);
 }
 #endif // _CCCL_HOSTED() && !_CCCL_DOXYGEN_INVOKED
 
@@ -187,12 +191,12 @@ CUB_NAMESPACE_END
 
 #if __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
 template <::cuda::std::same_as<char> CharT>
-struct std::formatter<CUB_NS_QUALIFIER::BlockReduceAlgorithm, CharT> : formatter<const CharT*, CharT>
+struct std::formatter<_CUB::BlockReduceAlgorithm, CharT> : formatter<const CharT*, CharT>
 {
   template <class FmtCtx>
-  auto format(const CUB_NS_QUALIFIER::BlockReduceAlgorithm& algo, FmtCtx& ctx) const
+  _CCCL_HOST_API auto format(const _CUB::BlockReduceAlgorithm& algo, FmtCtx& ctx) const
   {
-    return formatter<const CharT*, CharT>::format(CUB_NS_QUALIFIER::detail::to_string(algo), ctx);
+    return formatter<const CharT*, CharT>::format(_CUB::detail::to_string(algo), ctx);
   }
 };
 #endif // __cpp_lib_format >= 201907L && !defined(_CCCL_DOXYGEN_INVOKED)
@@ -250,7 +254,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+//!    #include <cub/block/block_reduce.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -292,12 +296,11 @@ CUB_NAMESPACE_BEGIN
 //! @tparam BlockDimZ
 //!   **[optional]** The thread block length in threads along the Z dimension (default: 1)
 //!
-// WarpAggregateThreshold: minimum number of warps required to use the parallel
-// warp-0 reduction path. Only applies when Algorithm is BLOCK_REDUCE_WARP_REDUCTIONS
-// or BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC.
-//   -1 (default): only use parallel path when HW redux is available.
-//    0: always use sequential path.
-//   >0: use parallel path when warps >= threshold.
+// WarpAggregateThreshold controls how BLOCK_REDUCE_WARP_REDUCTIONS combines warp aggregates.
+// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC also uses this threshold when it does not use atomics.
+// With -1 (default) or 0, thread 0 combines the warp aggregates sequentially.
+// A positive value sets the minimum number of warps for parallel reduction in warp 0.
+// Blocks with fewer than 32 threads always use the sequential path.
 template <typename T,
           int BlockDimX,
           BlockReduceAlgorithm Algorithm = BLOCK_REDUCE_WARP_REDUCTIONS,
@@ -306,7 +309,6 @@ template <typename T,
           int WarpAggregateThreshold     = -1>
 class BlockReduce
 {
-private:
   /// The thread block size in threads
   static constexpr int BLOCK_THREADS = BlockDimX * BlockDimY * BlockDimZ;
 
@@ -318,20 +320,20 @@ private:
   using Raking                = detail::BlockReduceRaking<T, BlockDimX, BlockDimY, BlockDimZ>;
 
   /// Internal specialization type
-  using InternalBlockReduce =
-    ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
-                     WarpReductions,
-                     ::cuda::std::_If<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
-                                      WarpReductionsNondeterministic,
-                                      ::cuda::std::_If<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
-                                                       RakingCommutativeOnly,
-                                                       Raking>>>; // BlockReduceRaking
+  using InternalBlockReduce = ::cuda::std::conditional_t<
+    Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS,
+    WarpReductions,
+    ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
+                               WarpReductionsNondeterministic,
+                               ::cuda::std::conditional_t<Algorithm == BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
+                                                          RakingCommutativeOnly,
+                                                          Raking>>>; // BlockReduceRaking
 
   /// Shared memory storage layout type for BlockReduce
   using _TempStorage _CCCL_NODEBUG = typename InternalBlockReduce::TempStorage;
 
   /// Internal storage allocator
-  _CCCL_DEVICE _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE _TempStorage& PrivateStorage()
   {
     __shared__ _TempStorage private_storage;
     return private_storage;
@@ -357,9 +359,9 @@ public:
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //! @endrst
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockReduce()
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockReduce()
       : temp_storage(PrivateStorage())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   /**
@@ -373,9 +375,9 @@ public:
    * @param[in] temp_storage
    *   Reference to memory allocation having layout type TempStorage
    */
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockReduce(TempStorage& temp_storage)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockReduce(TempStorage& temp_storage)
       : temp_storage(temp_storage.Alias())
-      , linear_tid(RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
+      , linear_tid(_CUB::RowMajorTid(BlockDimX, BlockDimY, BlockDimZ))
   {}
 
   //! @}
@@ -401,7 +403,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -430,7 +432,7 @@ public:
   //! @param[in] reduction_op
   //!   Binary reduction functor
   template <typename ReductionOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op)
   {
     return InternalBlockReduce(temp_storage).template Reduce<true>(input, BLOCK_THREADS, reduction_op);
   }
@@ -455,7 +457,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -487,10 +489,10 @@ public:
   //! @param[in] reduction_op
   //!   Binary reduction functor
   template <int ItemsPerThread, typename ReductionOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Reduce(T (&inputs)[ItemsPerThread], ReductionOp reduction_op)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T (&inputs)[ItemsPerThread], ReductionOp reduction_op)
   {
     // Reduce partials
-    T partial = cub::ThreadReduce(inputs, reduction_op);
+    T partial = _CUB::ThreadReduce(inputs, reduction_op);
     return Reduce(partial, reduction_op);
   }
 
@@ -513,7 +515,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int num_valid, ...)
   //!    {
@@ -545,17 +547,14 @@ public:
   //! @param[in] num_valid
   //!   Number of threads containing valid elements (may be less than BLOCK_THREADS)
   template <typename ReductionOp>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op, int num_valid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T input, ReductionOp reduction_op, int num_valid)
   {
     // Determine if we skip bounds checking
     if (num_valid >= BLOCK_THREADS)
     {
       return InternalBlockReduce(temp_storage).template Reduce<true>(input, BLOCK_THREADS, reduction_op);
     }
-    else
-    {
-      return InternalBlockReduce(temp_storage).template Reduce<false>(input, num_valid, reduction_op);
-    }
+    return InternalBlockReduce(temp_storage).template Reduce<false>(input, num_valid, reduction_op);
   }
 
   //! @}
@@ -581,7 +580,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -603,7 +602,7 @@ public:
   //!
   //! @param[in] input
   //!   Calling thread's input
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Sum(T input)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input)
   {
     return InternalBlockReduce(temp_storage).template Sum<true>(input, BLOCK_THREADS);
   }
@@ -628,7 +627,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -654,10 +653,10 @@ public:
   //! @param[in] inputs
   //!   Calling thread's input segment
   template <int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Sum(T (&inputs)[ItemsPerThread])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T (&inputs)[ItemsPerThread])
   {
     // Reduce partials
-    T partial = cub::ThreadReduce(inputs, ::cuda::std::plus<>{});
+    T partial = _CUB::ThreadReduce(inputs, ::cuda::std::plus<>{});
     return Sum(partial);
   }
 
@@ -680,7 +679,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_reduce.cuh>
+  //!    #include <cub/block/block_reduce.cuh>
   //!
   //!    __global__ void ExampleKernel(int num_valid, ...)
   //!    {
@@ -706,17 +705,14 @@ public:
   //!
   //! @param[in] num_valid
   //!   Number of threads containing valid elements (may be less than BLOCK_THREADS)
-  _CCCL_DEVICE _CCCL_FORCEINLINE T Sum(T input, int num_valid)
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Sum(T input, int num_valid)
   {
     // Determine if we skip bounds checking
     if (num_valid >= BLOCK_THREADS)
     {
       return InternalBlockReduce(temp_storage).template Sum<true>(input, BLOCK_THREADS);
     }
-    else
-    {
-      return InternalBlockReduce(temp_storage).template Sum<false>(input, num_valid);
-    }
+    return InternalBlockReduce(temp_storage).template Sum<false>(input, num_valid);
   }
 
   //! @}

@@ -8,7 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "disable_nvfp_conversions_and_operators.h"
+#include "disable_nvfp_conversions_and_operators.h" // IWYU pragma: keep
 
 // Keep the conversion-disable macros ahead of any CUDA floating-point headers.
 #include <testing.cuh>
@@ -17,9 +17,18 @@
 
 #  include <cuda/fabric>
 #  include <cuda/launch>
-#  include <cuda/std/array>
+#  include <cuda/std/array> // IWYU pragma: keep
 #  include <cuda/std/type_traits>
 #  include <cuda/stream>
+
+#  if _CCCL_HAS_NVFP16()
+#    include <cuda_fp16.h>
+#  endif
+#  if _CCCL_HAS_NVBF16()
+#    include <cuda_bf16.h>
+#  endif
+
+#  include "test_macros.h"
 
 namespace
 {

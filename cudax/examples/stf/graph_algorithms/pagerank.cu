@@ -17,6 +17,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
 #include <vector>
 
 using namespace cuda::experimental::stf;
@@ -46,7 +51,7 @@ __device__ void calculating_pagerank(
     const int out_degree = loffsets[neighbor + 1] - loffsets[neighbor];
     rank_sum += lpage_rank[neighbor] / static_cast<float>(out_degree);
   }
-  lnew_page_rank[idx] = static_cast<float>(0.85) * rank_sum + static_cast<float>(1.0 - 0.85) * init_rank;
+  lnew_page_rank[idx] = (static_cast<float>(0.85) * rank_sum) + (static_cast<float>(1.0 - 0.85) * init_rank);
 }
 
 int main()
@@ -67,10 +72,10 @@ int main()
   std::vector<float> page_rank(num_vertices, init_rank);
   std::vector<float> new_page_rank(num_vertices);
 
-  auto loffsets       = ctx.logical_data(&offsets[0], offsets.size());
-  auto lnonzeros      = ctx.logical_data(&nonzeros[0], nonzeros.size());
-  auto lpage_rank     = ctx.logical_data(&page_rank[0], page_rank.size());
-  auto lnew_page_rank = ctx.logical_data(&new_page_rank[0], new_page_rank.size());
+  auto loffsets       = ctx.logical_data(offsets.data(), offsets.size());
+  auto lnonzeros      = ctx.logical_data(nonzeros.data(), nonzeros.size());
+  auto lpage_rank     = ctx.logical_data(page_rank.data(), page_rank.size());
+  auto lnew_page_rank = ctx.logical_data(new_page_rank.data(), new_page_rank.size());
   auto lmax_diff      = ctx.logical_data(shape_of<scalar_view<float>>());
 
   for (int iter = 0; iter < NITER; ++iter)
@@ -107,14 +112,14 @@ int main()
   double sum_pageranks = 0.0;
   for (int64_t i = 0; i < num_vertices; i++)
   {
-    sum_pageranks += page_rank[i];
+    sum_pageranks += static_cast<double>(page_rank[i]);
   }
   printf("Page rank answer is %s.\n", abs(sum_pageranks - 1.0) < 0.001 ? "correct" : "not correct");
 
   printf("PageRank Results:\n");
   for (size_t i = 0; i < page_rank.size(); ++i)
   {
-    printf("Vertex %zu: %f\n", i, page_rank[i]);
+    printf("Vertex %zu: %f\n", i, static_cast<double>(page_rank[i]));
   }
 
   return 0;

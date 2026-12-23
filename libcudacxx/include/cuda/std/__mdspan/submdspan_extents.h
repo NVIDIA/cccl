@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -28,10 +28,12 @@
 #include <cuda/std/__mdspan/concepts.h>
 #include <cuda/std/__mdspan/extents.h>
 #include <cuda/std/__mdspan/submdspan_helper.h>
+#include <cuda/std/__tuple_dir/tuple_element.h>
 #include <cuda/std/__type_traits/integral_constant_like.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/remove_cv.h>
+#include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/integer_sequence.h>
-#include <cuda/std/tuple>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -154,8 +156,9 @@ struct __get_subextent
   template <class _Extents, class... _Slices>
   [[nodiscard]] _CCCL_API constexpr auto operator()(const _Extents& __src, _Slices... __slices) noexcept
   {
-    const auto __filtered_indices = __filter_slices_convertible_to_index<typename _Extents::index_type, _Slices...>(
-      index_sequence<>{}, ::cuda::std::index_sequence_for<_Slices...>());
+    const auto __filtered_indices =
+      ::cuda::std::__filter_slices_convertible_to_index<typename _Extents::index_type, _Slices...>(
+        index_sequence<>{}, ::cuda::std::index_sequence_for<_Slices...>());
     return __impl(__filtered_indices, __src, __slices...);
   }
 };

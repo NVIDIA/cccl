@@ -53,15 +53,21 @@ Checks:
   - '-modernize-avoid-variadic-functions'
   - '-modernize-type-traits'
 
-  # - 'readability-*'
-  - 'readability-identifier-naming'
+  - 'readability-*'
+  # ============================================================================
+  # TODO: REENABLE readability-function-cognitive-complexity LATER.
+  # This exclusion is temporary. Address the outstanding complexity diagnostics,
+  # then remove this exclusion to restore the check.
+  # ============================================================================
   - '-readability-function-cognitive-complexity'
   - '-readability-implicit-bool-conversion'
   - '-readability-braces-around-statements'
   - '-readability-qualified-auto'
-  - '-readability-isolate-declaration'
   - '-readability-named-parameter'
   - '-readability-identifier-length'
+  # This is just noise. 95% of the time we have such static accesses to make things like
+  # cuda::this_thread.foo() work nicely.
+  - '-readability-static-accessed-through-instance'
   # Generally speaking if something is static then it has an express reason to be. 99% of
   # the candidates identified by this check were because they just so happened not to
   # touch any member variables, not because they are logically static. So we disable the
@@ -84,6 +90,12 @@ Checks:
   # again. It is easier to just follow the rule of "always explicitly default initialize
   # members" than to remember to change 2 places at once.
   - '-readability-redundant-member-init'
+  - '-readability-magic-numbers'
+  - '-readability-uppercase-literal-suffix'
+  - '-readability-avoid-nested-conditional-operator'
+  - '-readability-suspicious-call-argument'
+  # Handled by clang-tidy
+  - '-readability-misleading-indentation'
 
   # - 'clang-analyzer-*'
 
@@ -153,7 +165,6 @@ Checks:
   - '-misc-use-anonymous-namespace'
   - '-misc-use-internal-linkage'
   - '-misc-non-private-member-variables-in-classes'
-  - '-misc-include-cleaner'
   - '-misc-header-include-cycle'
   # Covered by -Wunused-parameter, which is the better tool here. clang-tidy analyzes a
   # single target branch, so it reports parameters that are used only inside NV_IF_TARGET,
@@ -209,7 +220,7 @@ Checks:
   # Same as readability-uppercase-literal-suffix
   - '-cert-dcl16-c'
   # Same as misc-static-assert
-  - 'cert-dcl03-c'
+  - '-cert-dcl03-c'
 
   - 'portability-*'
   - '-portability-template-virtual-member-function'
@@ -241,8 +252,6 @@ Checks:
   # Covered by modernize-avoid-c-style-cast, and also is buggier. It seems to fire on
   # `_v`-style constexpr bools as well sometimes.
   - '-google-readability-casting'
-  # readability-* as a whole is not enabled yet; only turn on the specific sub-checks we have
-  # vetted so far.
 
   - 'cppcoreguidelines-*'
   - '-cppcoreguidelines-pro-bounds-pointer-arithmetic'
@@ -315,6 +324,7 @@ HeaderFilterRegex: '.*/(thrust|cub|cuda|nv|cccl|c2h|cudastf|test)/.*'
 ExtraArgsBefore:
   # To match _CCCL_DOXYGEN_INVOKED
   - '-D_CCCL_CLANG_TIDY_INVOKED=1'
+  - '-DCCCL_ENABLE_ASSERTIONS=1'
   - '-ftemplate-backtrace-limit=0'
   - '-fmacro-backtrace-limit=0'
 ExtraArgs:
@@ -334,6 +344,9 @@ CheckOptions:
   readability-enum-initial-value.AllowExplicitZeroFirstInitialValue: 'false'
   readability-enum-initial-value.AllowExplicitSequentialInitialValues: 'false'
   readability-redundant-access-specifiers.CheckFirstDeclaration: 'true'
+  # Parenthesizing a call like `(::cuda::std::numeric_limits<T>::max)()` keeps the function-like
+  # `min` and `max` macros of <windows.h> from expanding.
+  readability-redundant-parentheses.AllowedDecls: 'max;min'
   # readability-identifier-naming.ClassCase: 'lower_case'
   # readability-identifier-naming.UnionCase: 'lower_case'
   # readability-identifier-naming.ClassConstantCase: 'UPPER_CASE'
@@ -403,4 +416,8 @@ CheckOptions:
   # have the builtin.
   cppcoreguidelines-rvalue-reference-param-not-moved.MoveFunction: 'std::move'
   cppcoreguidelines-rvalue-reference-param-not-moved.AllowPartialMove: true
+  # misc-*
+  # Ignore headers whose symbols are implicitly provided (CUDA runtime/CTK/Clang CUDA
+  # wrappers, internal CCCL/Thrust config macros, external nvbench, and libstdc++ internals).
+  misc-include-cleaner.IgnoreHeaders: 'cuda_runtime\.h;cuda_runtime_api\.h;cuda_device_runtime_api\.h;driver_types\.h;driver_functions\.h;vector_types\.h;vector_functions\.h;device_types\.h;surface_types\.h;texture_types\.h;channel_descriptor\.h;cuda\.h;cuda_fp16\.h;cuda_fp16\.hpp;cuda_bf16\.h;cuda_bf16\.hpp;cuda_fp8\.h;cuda_fp8\.hpp;cuda_fp4\.h;cuda_fp4\.hpp;cuda_fp6\.h;cuda_fp6\.hpp;device_atomic_functions\.h;device_launch_parameters\.h;math_functions\.h;crt/.*;sm_[0-9]+_.*\.h;__clang_cuda_.*\.h;cooperative_groups.*;nvbench/.*;cuda/std/__cccl/.*;cuda/__cccl_config;thrust/detail/config/.*;bits/.*;pstl/.*'
 ...

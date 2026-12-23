@@ -9,11 +9,14 @@
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: nvrtc
 
+#include <cuda/std/climits>
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
 
 #include <cassert>
 #include <cstdio>
+
+#include "cuda_fp_types.h"
 
 #define CUDA_SAFE_CALL(...)                                                           \
   do                                                                                  \

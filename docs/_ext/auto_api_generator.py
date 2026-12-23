@@ -4,13 +4,36 @@ Replicates repo-docs' automatic API generation functionality.
 """
 
 import os
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from breathe.directives.item import _DoxygenBaseItemDirective
+from breathe.renderer.filter import extend_member_with_compound
+from docutils.parsers.rst.directives import unchanged_required
 from sphinx.application import Sphinx
 from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
+
+
+class DoxygenFunctionById(_DoxygenBaseItemDirective):
+    """Render the exact overload already identified by the Doxygen index."""
+
+    kind = "function"
+
+    option_spec = {**_DoxygenBaseItemDirective.option_spec, "refid": unchanged_required}
+
+    def finder_filter(self, namespace, name, project_info, index, matches):
+        for member, compound in index.members[name]:
+            if compound.name == namespace and member.refid == self.options["refid"]:
+                matches.append(
+                    extend_member_with_compound(
+                        self.dox_parser, project_info, member, compound, index.root
+                    )
+                )
+                return
+
 
 # Symbols whose Doxygen XML produces C++ declarations that breathe/Sphinx
 # cannot parse.  Skip generating individual API pages for these to avoid
@@ -198,7 +221,7 @@ def extract_function_signatures(func_name, refids, xml_dir, namespace=""):
     return signatures
 
 
-def extract_doxygen_items(xml_dir):
+def extract_doxygen_items(xml_dir, project_name):
     """Extract all items (classes, structs, functions, etc.) from Doxygen XML."""
     items = {
         "classes": [],
@@ -208,6 +231,7 @@ def extract_doxygen_items(xml_dir):
         "enums": [],
         "variables": [],
         "macros": [],
+        "deduction_guides": {},
         "function_groups": {},  # Group functions by name for overloads
         "groups": [],  # Doxygen groups
     }
@@ -229,9 +253,10 @@ def extract_doxygen_items(xml_dir):
         namespace_compounds = []
         for compound in root.findall('.//compound[@kind="namespace"]'):
             name = compound.find("name").text
-            # Match primary namespaces and nested namespaces for cudax
-            if name in ["cub", "thrust", "cuda"] or name.startswith(
-                "cuda::experimental"
+            if (
+                name in ["cub", "thrust", "cuda"]
+                or name.startswith("cuda::experimental")
+                or (project_name == "libcudacxx" and name.startswith("cuda::"))
             ):
                 namespace_compounds.append(compound)
 
@@ -369,21 +394,44 @@ def extract_doxygen_items(xml_dir):
         for namespace_compound in namespace_compounds:
             namespace_name = namespace_compound.find("name").text
 
+            # Deduction guides have no declared return type and use a trailing
+            # class-template specialization. Ordinary functions may share a class name.
+            guide_ids = set()
+            if project_name == "libcudacxx":
+                namespace_xml = xml_path / (namespace_compound.get("refid") + ".xml")
+                for decl in ET.parse(namespace_xml).findall(
+                    './/memberdef[@kind="function"]'
+                ):
+                    if not "".join(decl.find("type").itertext()).strip() and "->" in (
+                        decl.findtext("argsstring") or ""
+                    ):
+                        guide_ids.add(decl.get("id"))
             for member in namespace_compound.findall('member[@kind="function"]'):
                 name = member.find("name").text
+                if project_name == "libcudacxx" and re.match(r"operator\b", name):
+                    continue
                 refid = member.get("refid")
-                # Only include full namespace for nested namespaces (cudax)
+                # Include the full namespace for nested namespaces.
                 # For simple namespaces like 'thrust', 'cub', just use the function name
-                if namespace_name and "::" in namespace_name:
+                if project_name == "libcudacxx" or "::" in namespace_name:
                     full_name = f"{namespace_name}::{name}"
                 else:
                     full_name = name
+                if refid in guide_ids:
+                    items["deduction_guides"].setdefault(full_name, []).append(refid)
+                    continue
                 items["functions"].append((full_name, refid))
 
                 # Also track function groups for overloads
                 if full_name not in items["function_groups"]:
                     items["function_groups"][full_name] = []
                 items["function_groups"][full_name].append(refid)
+
+            # Only free-function discovery extends to all nested CUDA namespaces.
+            if namespace_name.startswith("cuda::") and not namespace_name.startswith(
+                "cuda::experimental"
+            ):
+                continue
 
             for member in namespace_compound.findall('member[@kind="typedef"]'):
                 name = member.find("name").text
@@ -458,7 +506,7 @@ def extract_doxygen_classes(xml_dir, project_name=None):
 
     # Only categorize for CUB
     if project_name == "cub":
-        items = extract_doxygen_items(xml_dir)
+        items = extract_doxygen_items(xml_dir, project_name)
 
         # Filter out internal implementation details
         internal_patterns = [
@@ -745,6 +793,18 @@ def generate_member_api_page(
     content.append(f"{qualified_name}")
     content.append("=" * (len(qualified_name) + 4))
     content.append("")
+
+    if member_type == "function" and project_name == "libcudacxx" and overload_refids:
+        for member_id in overload_refids:
+            content.extend(
+                [
+                    f".. cccl-doxygenfunction:: {qualified_name}",
+                    f"   :refid: {member_id}",
+                    f"   :project: {project_name}",
+                    "",
+                ]
+            )
+        return "\n".join(content)
 
     if member_type == "function" and overload_refids:
         # Check if functions are in a group
@@ -1158,7 +1218,7 @@ def generate_namespace_api_page(project_name, items, title=None, doc_prefix=""):
     content.append("")
 
     # Determine namespace name
-    namespace_name = project_name  # e.g., 'cub', 'thrust', etc.
+    namespace_name = "cuda" if project_name == "libcudacxx" else project_name
 
     # Title - use provided title or default
     if not title:
@@ -1320,7 +1380,7 @@ def generate_api_docs(app, config):
             continue
 
         # Extract all items from Doxygen XML
-        items = extract_doxygen_items(xml_dir)
+        items = extract_doxygen_items(xml_dir, project_name)
 
         # Also extract categorized classes for category pages
         classes = extract_doxygen_classes(xml_dir, project_name)
@@ -1414,6 +1474,11 @@ def generate_api_docs(app, config):
 
             # Generate individual page
             content = generate_individual_api_page(name, refid, project_name)
+            # Doxygen indexes deduction guides as namespace functions named for the class.
+            if name in items["deduction_guides"]:
+                content += "\nDeduction guides\n----------------\n\n"
+                for guide_id in items["deduction_guides"][name]:
+                    content += f".. cccl-doxygenfunction:: {name}\n   :refid: {guide_id}\n   :project: {project_name}\n\n"
             output_file = api_dir / f"{refid}.rst"
 
             # Write the individual class page
@@ -1538,6 +1603,7 @@ def generate_api_docs(app, config):
 
 def setup(app: Sphinx):
     """Setup the extension."""
+    app.add_directive("cccl-doxygenfunction", DoxygenFunctionById)
     app.connect("config-inited", generate_api_docs)
 
     return {
