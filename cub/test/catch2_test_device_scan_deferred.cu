@@ -642,7 +642,7 @@ CUB_TEST("DeviceScan with a deferred size preserves a lookahead policy", "[devic
   const auto env =
     cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(lookahead_preferred_int_policy{})};
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.data(), output.data(), count, env));
   const auto host_output = c2h::make_host_buffer<scan_value_t>(stream, output);
   stream.sync();
   for (count_t i = 0; i < num_items; ++i)
@@ -689,12 +689,12 @@ CUB_TEST("DeviceScan lookahead reads deferred counts after PDL producers complet
   size_t storage_bytes = 0;
   REQUIRE(cudaSuccess
           == tuned_exclusive_scan_t{}(
-            nullptr, storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}, stream.get()));
+            nullptr, storage_bytes, input.data(), output.data(), count, policy_selector_t{}, stream.get()));
   auto storage = c2h::make_device_buffer<uint8_t>(stream, storage_bytes, cuda::no_init);
   REQUIRE(cudaSuccess == launcher(1, 1, 0, stream.get(), true).doit(publish_scan_count_pdl, count_ptr, num_items));
   REQUIRE(cudaSuccess
           == tuned_exclusive_scan_t{}(
-            storage.data(), storage_bytes, input.begin(), output.begin(), count, policy_selector_t{}, stream.get()));
+            storage.data(), storage_bytes, input.data(), output.data(), count, policy_selector_t{}, stream.get()));
 
   auto expected = c2h::make_host_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
   for (count_t index = 0; index < num_items; ++index)
@@ -727,7 +727,7 @@ CUB_TEST("DeviceScan bounded lookahead skips initial and stolen tiles beyond the
   const auto env =
     cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(lookahead_preferred_int_policy{})};
 
-  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.begin(), output.begin(), count, env));
+  REQUIRE(cudaSuccess == cub::DeviceScan::ExclusiveSum(input.data(), output.data(), count, env));
 
   auto expected = c2h::make_host_buffer<scan_value_t>(stream, capacity + 1, scan_value_t{-1});
   for (large_count_t index = 0; index < num_items; ++index)
