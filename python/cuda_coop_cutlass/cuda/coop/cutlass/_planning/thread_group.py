@@ -360,6 +360,8 @@ class GroupByMapping:
         Must be ``lane`` for thread units and ``barrier`` for warp units.
         Construction rejects any other pairing. Code generation emits the
         matching synchronizer.
+    first_warp : int
+        Physical warp at which the first complete pair begins.
     """
 
     unit: str
@@ -367,6 +369,7 @@ class GroupByMapping:
     count: int
     exhaustive: bool
     synchronizer: str
+    first_warp: int = 0
 
     def __post_init__(self) -> None:
         """Check partition controls before attaching them to a group."""
@@ -381,6 +384,16 @@ class GroupByMapping:
             raise ValueError("GroupByMapping count must be positive")
         if not isinstance(self.exhaustive, bool):
             raise TypeError("GroupByMapping exhaustive must be a bool")
+        if type(self.first_warp) is not int:
+            raise TypeError("first_warp must be a static integer")
+        if self.first_warp < 0:
+            raise ValueError("first_warp must be nonnegative")
+        if self.first_warp and (
+            self.unit != "warp" or self.count != 2 or self.exhaustive
+        ):
+            raise ValueError(
+                "first_warp requires block.group_by(2, exhaustive=False)"
+            )
         expected_synchronizer = "lane" if self.unit == "thread" else "barrier"
         if self.synchronizer != expected_synchronizer:
             raise ValueError(
@@ -392,13 +405,14 @@ class GroupByMapping:
     def semantic_key(self) -> tuple[Any, ...]:
         """Identify partition size, coverage, and synchronization."""
 
-        return (
+        key = (
             self.unit,
             self.parent,
             self.count,
             self.exhaustive,
             self.synchronizer,
         )
+        return (*key, self.first_warp) if self.first_warp else key
 
 
 def _validate_mapped_group_extent(
@@ -427,7 +441,7 @@ def _validate_mapped_group_extent(
     else:
         if block_threads is None:
             return
-        parent_units = block_threads // 32
+        parent_units = block_threads // 32 - mapping.first_warp
         if mapping.count > parent_units:
             raise ValueError(
                 "block group_by count cannot exceed the parent warp count"
@@ -628,7 +642,7 @@ class ThreadGroup:
         parent_units = self.parent_unit_count
         if parent_units is None:
             return None
-        return parent_units // self.mapping.count
+        return (parent_units - self.mapping.first_warp) // self.mapping.count
 
     @property
     def remainder_count(self) -> int | None:
@@ -643,7 +657,9 @@ class ThreadGroup:
         parent_units = self.parent_unit_count
         if parent_units is None:
             return None
-        return parent_units % self.mapping.count
+        groups = self.groups_per_parent
+        assert groups is not None
+        return parent_units - groups * self.mapping.count
 
     @property
     def complete_membership(self) -> bool | None:
@@ -668,6 +684,8 @@ class ThreadGroup:
         if self.mapping is None:
             return f"{self.kind}_{self.hierarchy.symbol_suffix}"  # type: ignore[union-attr]
         mode = "all" if self.mapping.exhaustive else "partial"
+        if self.mapping.first_warp:
+            mode += f"_from{self.mapping.first_warp}"
         return (
             f"{self.kind}_{self.mapping.count}_{mode}_"
             f"{self.hierarchy.symbol_suffix}"  # type: ignore[union-attr]
@@ -729,6 +747,7 @@ class ThreadGroup:
         count: int,
         *,
         exhaustive: bool = True,
+        first_warp: int = 0,
     ) -> _ThreadGroupT:
         """Split a warp into groups of lanes, or a block into groups of warps.
 
@@ -745,6 +764,11 @@ class ThreadGroup:
             the lanes or warps left over at the end belong to no group, and
             :meth:`~cuda.coop.cutlass.ThreadGroup.is_member` tells a thread
             whether it is in one.
+        first_warp : int, optional
+            Start pairing warps at this zero-based warp rank. A nonzero
+            start requires ``block.group_by(2, exhaustive=False)``. Earlier
+            warps and any trailing single warp are outside the pairs.
+            The first thread of the first pair has rank zero.
 
         Returns
         -------
@@ -814,6 +838,7 @@ class ThreadGroup:
             count=count,
             exhaustive=exhaustive,
             synchronizer=synchronizer,
+            first_warp=first_warp,
         )
         return type(self)(
             kind=kind,

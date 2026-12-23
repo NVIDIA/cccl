@@ -268,6 +268,7 @@ def resolve_thread_group(
         parent_units = (
             32 if group.kind == "threads_within_warp" else block_threads // 32
         )
+        parent_units -= group.mapping.first_warp
         if group.mapping.count > parent_units:
             return _resolution_failure(
                 group,
