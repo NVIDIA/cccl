@@ -87,6 +87,28 @@ A thread's rank is its position in its group. ``rank`` returns it,
 barrier. :ref:`Thread groups <coop-thread-groups>` in the API reference
 lists the groups each primitive takes.
 
+Assign different work to whole warps
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In this example five warps read the same 32 rows of three integers.
+
+.. literalinclude:: ../../../python/cuda_coop_cutlass/examples/warp_dispatch.py
+   :language: python
+   :start-after: docs: start warp-dispatch
+   :end-before: docs: end warp-dispatch
+
+The first warp writes 32 row sums. The second writes 32 squared norms.
+The other three write the transpose, one column per warp. Each thread
+writes a separate element, so the groups can work without waiting for
+one another.
+
+:meth:`~cuda.coop.cutlass.ThreadGroup.group_as` sets the group sizes.
+:meth:`~cuda.coop.cutlass.WarpPartition.dispatch` selects the code to
+compile. Here both one-warp groups need their own code, so the example
+uses ``"group_rank"``. For work that depends only on size, ``"unit_count"``
+would compile two copies of the callback instead of three. A larger
+number of copies can increase compilation time and kernel size.
+
 .. _coop-concepts-payloads:
 
 ThreadData

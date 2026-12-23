@@ -13,7 +13,7 @@ queries and Uint32 otherwise.
 from collections.abc import Callable
 from typing import Generic, Literal, TypeAlias, overload
 
-from typing_extensions import TypeVar
+from typing_extensions import TypeVar, TypeVarTuple, Unpack
 
 from cutlass import Uint8, Uint32, Uint64
 
@@ -26,6 +26,7 @@ from ._typing import (
     ThreadLevel,
 )
 
+_Args = TypeVarTuple("_Args")
 _ItemT = TypeVar("_ItemT", bound=ThreadGroupQueryScalar)
 _BuiltinIntDType: TypeAlias = Callable[[str | bytes | bytearray, int], int]
 _PhysicalGroupKind: TypeAlias = Literal[
@@ -293,8 +294,27 @@ class ThreadGroup(
     ) -> ThreadGroup[Literal["warps_within_block"]]:
         """Partition a block into groups of physical warps."""
 
+    def group_as(
+        self: ThreadGroup[Literal["block"]], *warp_counts: int
+    ) -> WarpPartition: ...
     def is_member(self) -> Uint8:
         """Return a CuTe ``Uint8`` membership flag."""
+
+class WarpPartition:
+    @property
+    def warp_counts(self) -> tuple[int, ...]: ...
+    @property
+    def static_group_rank(self) -> int | None: ...
+    @property
+    def static_unit_count(self) -> int | None: ...
+    def rank(self, level: _WarpsWithinBlockLevel = "thread") -> Uint32: ...
+    def count(self, level: _WarpsWithinBlockLevel = "thread") -> Uint32: ...
+    def dispatch(
+        self,
+        policy: Literal["group_rank", "unit_count"],
+        callback: Callable[[WarpPartition, Unpack[_Args]], None],
+        *args: Unpack[_Args],
+    ) -> None: ...
 
 BlockGroup: TypeAlias = ThreadGroup[Literal["block"]]
 
@@ -320,6 +340,7 @@ __all__ = [
     "Hierarchy",
     "ThreadGroup",
     "ThreadHierarchy",
+    "WarpPartition",
     "this_block",
     "this_cluster",
     "this_grid",
