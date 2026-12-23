@@ -810,13 +810,13 @@ thrust::host_vector<thrust::complex<T>> eval_device(const thrust::host_vector<th
 
 TEMPLATE_LIST_TEST_CASE("ComplexSpecialValuesDR471", "[complex]", FloatingPointTypes)
 {
-  using T          = TestType;
-  const T pos_z    = T(+0.0);
-  const T neg_z    = T(-0.0);
-  const T one      = T(1.0);
-  const T subnorm  = ::cuda::std::numeric_limits<T>::denorm_min();
-  const T inf      = ::cuda::std::numeric_limits<T>::infinity();
-  const T nan      = ::cuda::std::numeric_limits<T>::quiet_NaN();
+  using T         = TestType;
+  const T pos_z   = T(+0.0);
+  const T neg_z   = T(-0.0);
+  const T one     = T(1.0);
+  const T subnorm = ::cuda::std::numeric_limits<T>::denorm_min();
+  const T inf     = ::cuda::std::numeric_limits<T>::infinity();
+  const T nan     = ::cuda::std::numeric_limits<T>::quiet_NaN();
 
   // log and log10: (+-inf, NaN) and (NaN, +-inf) -> (+inf, NaN); (NaN, NaN) and (1, NaN) -> (NaN, NaN)
   {
