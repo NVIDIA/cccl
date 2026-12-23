@@ -31,9 +31,8 @@ coop.reduce(
     scalar,
     binary_op=callback,  # expected-error: [arg-type]
 )
-coop.sum(  # expected-error: [call-overload]
-    block, scalar, broadcast=False
-)
+coop.sum(block, scalar, broadcast=True)  # expected-error: [arg-type]
+coop.reduce(warp, scalar, broadcast=1)  # expected-error: [call-overload]
 coop.sum(  # expected-error: [call-overload]
     block, values, valid_items=7
 )
