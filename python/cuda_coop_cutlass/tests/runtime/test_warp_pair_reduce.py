@@ -73,16 +73,23 @@ def test_repeated_offset_pairs(dtype):
     np.testing.assert_array_equal(ranks, expected)
 
 
-def test_independent_progress(tmp_path):
+@pytest.mark.parametrize(
+    "first_warp, barrier_ids",
+    [pytest.param(2, (5,), id="shifted"), pytest.param(0, (3, 5), id="full")],
+)
+def test_independent_progress(tmp_path, first_warp, barrier_ids):
     """The first two warps wait for the other two to finish the reduction."""
 
     @cute.kernel
     def kernel(signal: cute.Pointer, observed: cute.Pointer):
         block = coop.this_block()
         tid = block.rank_as(int)
+        # In the full partition, the first pair belongs but skips the call.
+        pair = block.group_by(
+            2, exhaustive=first_warp == 0, first_warp=first_warp
+        )
         if tid >= 64:
-            pair = block.group_by(2, exhaustive=False, first_warp=2)
-            total = coop.sum(pair, tid, barrier_ids=(5,))
+            total = coop.sum(pair, tid, barrier_ids=barrier_ids)
             if pair.rank() == 0:
                 cute.arch.atomic_exch(signal, total, sem="release", scope="cta")
         else:
@@ -109,6 +116,9 @@ def test_independent_progress(tmp_path):
         compiled(flag, out)
     assert signal[0] == 6112
     np.testing.assert_array_equal(observed, 6112)
+    if first_warp == 0:
+        # A full partition can retain both barrier cases after inlining.
+        return
     tool = find_nvidia_binary_utility("cuobjdump")
     if tool is None:
         pytest.skip("cuobjdump is required for the final barrier check")
