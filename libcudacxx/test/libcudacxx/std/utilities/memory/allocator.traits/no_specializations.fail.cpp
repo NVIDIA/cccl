@@ -25,10 +25,12 @@ struct Alloc
 };
 
 template <>
+// expected-error@+1 {{Users are not allowed to specialize this cccl entity}}
 struct cuda::std::allocator_traits<Alloc>
 {};
 
 #else // ^^^ _CCCL_HAS_ATTRIBUTE_NO_SPECIALIZATIONS() ^^^ / vvv !_CCCL_HAS_ATTRIBUTE_NO_SPECIALIZATIONS() vvv
+// expected-error@+1 {{no_specializations attribute not supported}}
 static_assert(false, "no_specializations attribute not supported");
 #endif // ^^^ !_CCCL_HAS_ATTRIBUTE_NO_SPECIALIZATIONS() ^^^
 
