@@ -40,6 +40,7 @@
 #include <cuda/std/__type_traits/remove_const.h>
 #include <cuda/std/__type_traits/remove_reference.h>
 #include <cuda/std/__type_traits/void_t.h>
+#include <cuda/std/__utility/ctad_support.h>
 #include <cuda/std/__utility/declval.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/cstring> // IWYU pragma: keep
@@ -323,8 +324,20 @@ inline constexpr bool __is_cpp17_copy_insertable<
               && __has_construct<_Alloc, typename _Alloc::value_type*, const typename _Alloc::value_type&>>> =
   __is_cpp17_move_insertable<_Alloc>;
 
+template <class _Alloc, class _SizeType>
+_CCCL_CONCEPT __has_allocate_at_least =
+  _CCCL_REQUIRES_EXPR((_Alloc, _SizeType), _Alloc& __alloc, _SizeType __n)(__alloc.allocate_at_least(__n));
+
+template <class _Pointer, class _SizeType = size_t>
+struct allocation_result
+{
+  _Pointer ptr;
+  _SizeType count;
+};
+_CCCL_CTAD_SUPPORTED_FOR_TYPE(allocation_result);
+
 template <class _Alloc>
-struct _CCCL_TYPE_VISIBILITY_DEFAULT allocator_traits
+struct _CCCL_TYPE_VISIBILITY_DEFAULT _CCCL_NO_SPECIALIZATIONS allocator_traits
 {
   using allocator_type     = _Alloc;
   using value_type         = typename allocator_type::value_type;
@@ -363,6 +376,20 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT allocator_traits
     else
     {
       return __a.allocate(__n);
+    }
+  }
+
+  _CCCL_EXEC_CHECK_DISABLE
+  [[nodiscard]] _CCCL_API static constexpr allocation_result<pointer, size_type>
+  allocate_at_least(allocator_type& __a, size_type __n)
+  {
+    if constexpr (__has_allocate_at_least<allocator_type, size_type>)
+    {
+      return __a.allocate_at_least(__n);
+    }
+    else
+    {
+      return {__a.allocate(__n), __n};
     }
   }
 

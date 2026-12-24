@@ -10,9 +10,12 @@
 
 // <memory>
 
-// template<class Allocator>
-// [[nodiscard]] constexpr allocation_result<typename allocator_traits<Allocator>::pointer>
-//   allocate_at_least(Allocator& a, size_t n);
+// template <class Alloc>
+// struct allocator_traits
+// {
+//     static constexpr allocation_result<pointer, size_type> allocate_at_least(allocator_type& a, size_type n);
+//     ...
+// };
 
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
@@ -21,70 +24,77 @@
 
 #include "test_macros.h"
 
-// check that cuda::std::allocation_result exists and isn't restricted to pointers
 using AllocResult = cuda::std::allocation_result<int>;
+static_assert(cuda::std::same_as<decltype(AllocResult::count), cuda::std::size_t>);
 
 template <class T>
+struct fancy_ptr
+{
+  using element_type    = T;
+  using difference_type = cuda::std::ptrdiff_t;
+  template <class U>
+  using rebind = fancy_ptr<U>;
+
+  T* ptr;
+};
+
+template <class SizeType>
 struct no_allocate_at_least
 {
-  using value_type = T;
+  using value_type = int;
+  using pointer    = fancy_ptr<int>;
+  using size_type  = SizeType;
 
-  T t;
+  int t;
+  SizeType requested;
 
-  TEST_FUNC constexpr T* allocate(cuda::std::size_t)
+  TEST_FUNC constexpr pointer allocate(SizeType n)
   {
-    return &t;
+    requested = n;
+    return {&t};
   }
-
-  TEST_FUNC constexpr void deallocate(T*, cuda::std::size_t) noexcept {}
 };
 
-template <class T>
-struct has_allocate_at_least
+template <class SizeType>
+struct has_allocate_at_least : no_allocate_at_least<SizeType>
 {
-  using value_type = T;
+  int t2;
 
-  T t1;
-  T t2;
-
-  TEST_FUNC constexpr T* allocate(cuda::std::size_t)
+  TEST_FUNC constexpr cuda::std::allocation_result<fancy_ptr<int>, SizeType> allocate_at_least(SizeType n)
   {
-    return &t1;
-  }
-
-  TEST_FUNC constexpr void deallocate(T*, cuda::std::size_t) noexcept {}
-
-  TEST_FUNC constexpr cuda::std::allocation_result<T*> allocate_at_least(cuda::std::size_t)
-  {
-    return {&t2, 2};
+    this->requested = n;
+    return {{&t2}, static_cast<SizeType>(n + 1)};
   }
 };
 
+template <class SizeType>
 TEST_FUNC constexpr bool test()
 {
-  { // check that cuda::std::allocate_at_least forwards to allocator::allocate if no allocate_at_least exists
-    no_allocate_at_least<int> alloc{};
-    decltype(auto) ret = cuda::std::allocate_at_least(alloc, 1);
-    static_assert(cuda::std::same_as<cuda::std::allocation_result<int*>, decltype(ret)>);
-    assert(ret.count == 1);
-    assert(ret.ptr == &alloc.t);
+  {
+    no_allocate_at_least<SizeType> alloc{};
+    decltype(auto) ret = cuda::std::allocator_traits<decltype(alloc)>::allocate_at_least(alloc, 3);
+    static_assert(cuda::std::same_as<cuda::std::allocation_result<fancy_ptr<int>, SizeType>, decltype(ret)>);
+    assert(alloc.requested == 3);
+    assert(ret.count == 3);
+    assert(ret.ptr.ptr == &alloc.t);
   }
-
-  { // check that cuda::std::allocate_at_least forwards to allocator::allocate_at_least if allocate_at_least exists
-    has_allocate_at_least<int> alloc{};
-    decltype(auto) ret = cuda::std::allocate_at_least(alloc, 1);
-    static_assert(cuda::std::same_as<cuda::std::allocation_result<int*>, decltype(ret)>);
-    assert(ret.count == 2);
-    assert(ret.ptr == &alloc.t2);
+  {
+    has_allocate_at_least<SizeType> alloc{};
+    decltype(auto) ret = cuda::std::allocator_traits<decltype(alloc)>::allocate_at_least(alloc, 3);
+    static_assert(cuda::std::same_as<cuda::std::allocation_result<fancy_ptr<int>, SizeType>, decltype(ret)>);
+    static_assert(!noexcept(cuda::std::allocator_traits<decltype(alloc)>::allocate_at_least(alloc, 3)));
+    assert(alloc.requested == 3);
+    assert(ret.count == 4);
+    assert(ret.ptr.ptr == &alloc.t2);
   }
-
   return true;
 }
 
 int main(int, char**)
 {
-  test();
-  static_assert(test());
-
+  test<cuda::std::size_t>();
+  test<unsigned short>();
+  static_assert(test<cuda::std::size_t>());
+  static_assert(test<unsigned short>());
   return 0;
 }
