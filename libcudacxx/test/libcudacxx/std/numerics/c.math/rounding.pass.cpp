@@ -719,9 +719,9 @@ TEST_FUNC void test_float128_nextup_nextdown_exceptions(float val)
                  using limits = cuda::std::numeric_limits<T>;
 
                  // depend on val, so that the calls can not be evaluated at compile time
-                 const T zero      = T(val) - T(val);
-                 const T max       = limits::max() + zero;
-                 const int excepts = FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
+                 const T zero          = T(val) - T(val);
+                 const T max           = limits::max() + zero;
+                 constexpr int excepts = FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
 
                  feclearexcept(excepts);
                  assert(eq(cuda::std::nextup(max), limits::infinity()));
