@@ -709,6 +709,39 @@ TEST_FUNC void test_float128_nextup_nextdown(float val)
   assert(cuda::std::isnan(cuda::std::nextdown(limits::quiet_NaN())));
 }
 
+#  if _CCCL_HOSTED()
+// nextup and nextdown must not raise range exceptions, neither at the finite limits nor for subnormal results
+TEST_FUNC void test_float128_nextup_nextdown_exceptions(float val)
+{
+  unused(val);
+  NV_IF_TARGET(NV_IS_HOST, ({
+                 using T      = __float128;
+                 using limits = cuda::std::numeric_limits<T>;
+
+                 // depend on val, so that the calls can not be evaluated at compile time
+                 const T zero      = T(val) - T(val);
+                 const T max       = limits::max() + zero;
+                 const int excepts = FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextup(max), limits::infinity()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextdown(-max), -limits::infinity()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextup(zero), limits::denorm_min()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextdown(zero), -limits::denorm_min()));
+                 assert(!fetestexcept(excepts));
+               }))
+}
+#  endif // _CCCL_HOSTED()
+
 TEST_FUNC void test_float128_nextafter_mixed(float val)
 {
   using T     = __float128;
@@ -754,6 +787,9 @@ TEST_FUNC void test_float128(const float val)
   test_float128_lround_edge_cases();
   test_float128_nextafter_mixed(val);
   test_float128_nextup_nextdown(val);
+#  if _CCCL_HOSTED()
+  test_float128_nextup_nextdown_exceptions(val);
+#  endif // _CCCL_HOSTED()
 }
 #endif // _CCCL_HAS_FLOAT128()
 
