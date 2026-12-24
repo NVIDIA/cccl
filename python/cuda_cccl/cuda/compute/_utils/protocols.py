@@ -129,7 +129,8 @@ def get_size(arr: DeviceArrayLike) -> int:
 def is_contiguous(arr: DeviceArrayLike) -> bool:
     cai = arr.__cuda_array_interface__
 
-    strides = cai["strides"]
+    # "strides" is optional. A missing entry means C-contiguous, like None.
+    strides = cai.get("strides")
 
     if strides is None:
         return True

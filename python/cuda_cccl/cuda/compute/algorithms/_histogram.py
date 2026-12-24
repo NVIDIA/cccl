@@ -13,7 +13,11 @@ import numpy as np
 from .. import _bindings, types
 from .. import _cccl_interop as cccl
 from .._caching import cache_build_results, cache_with_registered_key_functions
-from .._cccl_interop import set_cccl_iterator_state, to_cccl_value_state
+from .._cccl_interop import (
+    bind_cccl_iterator_state,
+    get_cccl_iterator_state,
+    to_cccl_value_state,
+)
 from .._serialization import BUILD_RESULTS, ITER, U64, VALUE, Serializable
 from .._utils.protocols import (
     get_data_pointer,
@@ -119,15 +123,10 @@ class _Histogram(Serializable):
             self.build_results, self._bound_build_result
         )
 
-        # The stream protocol can run a nested histogram that shares this wrapper,
-        # so read the stream before binding any launch state.
+        # Reading the stream, the temporary storage or the arrays can run a nested
+        # histogram that shares this wrapper, so read them all before binding any
+        # launch state.
         stream_handle = validate_and_get_stream(stream)
-
-        set_cccl_iterator_state(self.d_samples_cccl, d_samples)
-        set_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
-        self.h_num_output_levels_cccl.state = to_cccl_value_state(h_num_output_levels)
-        self.h_lower_level_cccl.state = to_cccl_value_state(h_lower_level)
-        self.h_upper_level_cccl.state = to_cccl_value_state(h_upper_level)
 
         if temp_storage is None:
             temp_storage_bytes = 0
@@ -137,6 +136,15 @@ class _Histogram(Serializable):
             # Note: this is slightly slower, but supports all ndarray-like objects as long as they support CAI
             # TODO: switch to use gpumemoryview once it's ready
             d_temp_storage = get_data_pointer(temp_storage)
+
+        d_samples_state = get_cccl_iterator_state(self.d_samples_cccl, d_samples)
+        d_histogram_state = get_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
+
+        bind_cccl_iterator_state(self.d_samples_cccl, d_samples_state)
+        bind_cccl_iterator_state(self.d_histogram_cccl, d_histogram_state)
+        self.h_num_output_levels_cccl.state = to_cccl_value_state(h_num_output_levels)
+        self.h_lower_level_cccl.state = to_cccl_value_state(h_lower_level)
+        self.h_upper_level_cccl.state = to_cccl_value_state(h_upper_level)
 
         temp_storage_bytes = loaded_build_result.compute_even(
             d_temp_storage,
