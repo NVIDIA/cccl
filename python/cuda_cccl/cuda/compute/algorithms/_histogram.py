@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from typing import Union
+from typing import Union, cast
 
 import numpy as np
 
@@ -15,7 +15,12 @@ from .. import _cccl_interop as cccl
 from .._caching import cache_build_results, cache_with_registered_key_functions
 from .._cccl_interop import set_cccl_iterator_state, to_cccl_value_state
 from .._serialization import BUILD_RESULTS, ITER, U64, VALUE, Serializable
-from .._utils.protocols import get_data_pointer, validate_and_get_stream
+from .._utils.protocols import (
+    get_data_pointer,
+    is_contiguous,
+    is_device_array,
+    validate_and_get_stream,
+)
 from .._utils.temp_storage_buffer import TempStorageBuffer
 from ..typing import DeviceArrayLike, IteratorT
 
@@ -114,13 +119,16 @@ class _Histogram(Serializable):
             self.build_results, self._bound_build_result
         )
 
+        # The stream protocol can run a nested histogram that shares this wrapper,
+        # so read the stream before binding any launch state.
+        stream_handle = validate_and_get_stream(stream)
+
         set_cccl_iterator_state(self.d_samples_cccl, d_samples)
         set_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
         self.h_num_output_levels_cccl.state = to_cccl_value_state(h_num_output_levels)
         self.h_lower_level_cccl.state = to_cccl_value_state(h_lower_level)
         self.h_upper_level_cccl.state = to_cccl_value_state(h_upper_level)
 
-        stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
             temp_storage_bytes = 0
             d_temp_storage = 0
@@ -234,6 +242,12 @@ def make_histogram_even(
     Returns:
         A callable object that can be used to perform the histogram
     """
+    # The cache key does not include the array layout, so a cache hit would skip
+    # the contiguity check made at build time.
+    for array in (d_samples, d_histogram):
+        if is_device_array(array) and not is_contiguous(cast(DeviceArrayLike, array)):
+            raise ValueError("Non-contiguous arrays are not supported.")
+
     # Extract compile-relevant cache inputs from arrays.
     num_output_levels_val = int(h_num_output_levels[0])
     if h_lower_level.dtype != h_upper_level.dtype:

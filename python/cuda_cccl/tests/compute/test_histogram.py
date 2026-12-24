@@ -608,6 +608,69 @@ def test_histogram_cache_reuses_artifact_across_level_counts():
         )
 
 
+@pytest.mark.parametrize("strided_arg", ["d_samples", "d_histogram"])
+def test_histogram_even_rejects_non_contiguous_on_cache_hit(strided_arg):
+    class DeviceArrayView:
+        def __init__(self, size, step):
+            h_base = np.zeros(size * step, dtype=np.int32)
+            self._base = DeviceArray.from_numpy(h_base)
+            self.__cuda_array_interface__ = {
+                **self._base.__cuda_array_interface__,
+                "shape": (size,),
+                "strides": (step * h_base.itemsize,),
+            }
+
+    num_samples = 8
+
+    def make(num_levels, strided_arg=None):
+        def view(name, size):
+            return DeviceArrayView(size, 2 if name == strided_arg else 1)
+
+        return cuda.compute.make_histogram_even(
+            d_samples=view("d_samples", num_samples),
+            d_histogram=view("d_histogram", num_levels - 1),
+            h_num_output_levels=np.array([num_levels], dtype=np.int32),
+            h_lower_level=np.array([0], dtype=np.int32),
+            h_upper_level=np.array([8], dtype=np.int32),
+            num_samples=num_samples,
+        )
+
+    # Warm the cache with contiguous arrays of the same type.
+    make(5)
+
+    with pytest.raises(ValueError, match="Non-contiguous arrays are not supported."):
+        make(9, strided_arg)
+
+
+def test_histogram_even_nested_call_from_stream_protocol(cuda_stream):
+    h_samples = np.arange(8, dtype=np.int32)
+    d_samples = DeviceArray.from_numpy(h_samples, stream=cuda_stream)
+
+    def run(d_histogram, stream):
+        cuda.compute.histogram_even(
+            d_samples=d_samples,
+            d_histogram=d_histogram,
+            num_output_levels=len(d_histogram) + 1,
+            lower_level=np.int32(0),
+            upper_level=np.int32(8),
+            num_samples=h_samples.size,
+            stream=stream,
+        )
+
+    d_outer = DeviceArray.from_numpy(np.zeros(4, dtype=np.int32), stream=cuda_stream)
+    d_inner = DeviceArray.from_numpy(np.zeros(8, dtype=np.int32), stream=cuda_stream)
+
+    class NestingStream:
+        def __cuda_stream__(self):
+            run(d_inner, cuda_stream)
+            return cuda_stream.__cuda_stream__()
+
+    run(d_outer, NestingStream())
+
+    np.testing.assert_array_equal(d_outer.copy_to_host(stream=cuda_stream), [2] * 4)
+    np.testing.assert_array_equal(d_inner.copy_to_host(stream=cuda_stream), [1] * 8)
+
+
 def test_make_histogram_even_rejects_mismatched_bound_dtypes():
     num_samples = 8
     d_samples = DeviceArray.from_numpy(np.arange(num_samples, dtype=np.int32))
