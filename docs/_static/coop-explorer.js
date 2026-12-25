@@ -50,7 +50,7 @@
       <div class="coop-load-settings"></div>
       <p class="coop-load-detail" data-detail></p>
       <div class="coop-load-phases" role="group" aria-label="Algorithm phases"></div>
-      <div class="coop-load-scroll" tabindex="0" role="region" aria-label="Algorithm diagram; scroll horizontally to see all values">
+      <div class="coop-load-scroll" tabindex="0" role="region">
         <svg class="coop-load-diagram" role="group" aria-labelledby="${prefix}-title" aria-describedby="${prefix}-description"></svg>
       </div>
       <p class="coop-load-status" data-status aria-live="off" aria-atomic="true"></p>
@@ -62,6 +62,7 @@
       <p class="coop-load-caption" data-caption></p>`;
     const query = (selector) => root.querySelector(selector);
     const svg = query("svg");
+    query(".coop-load-scroll").setAttribute("aria-label", `${definition.title}. Scroll horizontally to see all values.`);
     query("[data-title]").textContent = definition.title;
     query("[data-eyebrow]").textContent = definition.eyebrow;
 

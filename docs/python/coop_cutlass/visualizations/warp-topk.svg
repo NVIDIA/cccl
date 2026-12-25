@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. -->
+<!-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 354" role="img" aria-labelledby="title desc">
+  <title id="title">Warp TopK returns the three largest key/value pairs in each group</title>
+  <desc id="desc">Each two-lane group has four valid input pairs. Read each row from
+    left to right within its group, then move down to the next row. Lanes 0 and 1
+    start with 7:A, 2:B, then 3:E, 6:F. They return 7:A, 6:F, then 3:E and an
+    unspecified pair. Lanes 2 and 3 start with 5:C, 0:D, then 1:G, 4:H. They return
+    5:C, 4:H, then 1:G and an unspecified pair.</desc>
+  <rect width="408" height="354" rx="10" fill="#f7f9fc"/>
+  <g font-family="sans-serif" fill="#172b3a">
+    <text x="12" y="28" font-size="22" font-weight="bold">Three largest pairs per group</text>
+    <text x="12" y="52" font-size="17">k = 3 · valid_items = 4 per group</text>
+
+    <g fill="#fff" stroke="#adbcc9">
+      <rect x="87" y="68" width="148" height="218" rx="7"/>
+      <rect x="247" y="68" width="148" height="218" rx="7"/>
+    </g>
+    <g text-anchor="middle" font-size="19" font-weight="bold">
+      <text x="161" y="94">Group 0</text>
+      <text x="321" y="94">Group 1</text>
+    </g>
+    <g text-anchor="middle" font-size="17">
+      <text x="124" y="119">Lane 0</text><text x="198" y="119">Lane 1</text>
+      <text x="284" y="119">Lane 2</text><text x="358" y="119">Lane 3</text>
+    </g>
+    <path d="M87 128h148m12 0h148 M87 201h148m12 0h148" stroke="#adbcc9"/>
+    <g font-size="17">
+      <text x="12" y="139" font-weight="bold">Input</text>
+      <text x="19" y="160">Item 0</text>
+      <text x="19" y="188">Item 1</text>
+      <text x="12" y="218" font-weight="bold">Output</text>
+      <text x="19" y="241">Item 0</text>
+      <text x="19" y="271">Item 1</text>
+    </g>
+    <g fill="#e5f1dc" stroke="#74a063">
+      <rect x="94" y="219" width="61" height="27" rx="5"/>
+      <rect x="168" y="219" width="61" height="27" rx="5"/>
+      <rect x="94" y="250" width="61" height="27" rx="5"/>
+      <rect x="254" y="219" width="61" height="27" rx="5"/>
+      <rect x="328" y="219" width="61" height="27" rx="5"/>
+      <rect x="254" y="250" width="61" height="27" rx="5"/>
+    </g>
+    <g fill="#e9edf2" stroke="#8b99a6" stroke-dasharray="4 3">
+      <rect x="168" y="250" width="61" height="27" rx="5"/>
+      <rect x="328" y="250" width="61" height="27" rx="5"/>
+    </g>
+    <g text-anchor="middle" font-family="monospace" font-size="21">
+      <text x="124" y="160">7:A</text><text x="198" y="160">2:B</text>
+      <text x="284" y="160">5:C</text><text x="358" y="160">0:D</text>
+      <text x="124" y="188">3:E</text><text x="198" y="188">6:F</text>
+      <text x="284" y="188">1:G</text><text x="358" y="188">4:H</text>
+      <text x="124" y="240">7:A</text><text x="198" y="240">6:F</text>
+      <text x="284" y="240">5:C</text><text x="358" y="240">4:H</text>
+      <text x="124" y="271">3:E</text><text x="198" y="271">?</text>
+      <text x="284" y="271">1:G</text><text x="358" y="271">?</text>
+    </g>
+    <g font-size="17">
+      <text x="12" y="315">Read each group across lanes, then down.</text>
+      <text x="12" y="340">? marks an unspecified output pair.</text>
+    </g>
+  </g>
+</svg>
