@@ -143,7 +143,8 @@ struct __mapping_result<__uniform_static_unit_count<_StaticGroupCount, _StaticUn
     return _StaticUnitCount;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i)
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t
+  static_unit_count([[maybe_unused]] ::cuda::std::size_t __i)
   {
     if constexpr (_StaticGroupCount == 0)
     {

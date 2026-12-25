@@ -130,6 +130,15 @@ template <class _HierarchyLike>
 using __hierarchy_type_of _CCCL_NODEBUG =
   ::cuda::std::remove_cvref_t<decltype(::cuda::__hierarchy_of(::cuda::std::declval<_HierarchyLike>()))>;
 
+//! @brief Whether `_Hierarchy` is the hierarchy type of `_HierarchyLike`. NVRTC 12.0 rejects `__hierarchy_type_of` in
+//! a requires-clause.
+template <class _Hierarchy, class _HierarchyLike, class = void>
+inline constexpr bool __is_hierarchy_type_of_v = false;
+template <class _Hierarchy, class _HierarchyLike>
+inline constexpr bool
+  __is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike, ::cuda::std::void_t<__hierarchy_type_of<_HierarchyLike>>> =
+    ::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>;
+
 template <class _Unit, class _Level>
 inline constexpr bool __unit_same_as_or_below_v = __is_natively_reachable_hierarchy_level_v<_Unit, _Level>;
 template <class _Level>

@@ -91,7 +91,8 @@ public:
     return ::cuda::std::dynamic_extent;
   }
 
-  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t static_unit_count(::cuda::std::size_t __i)
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr ::cuda::std::size_t
+  static_unit_count([[maybe_unused]] ::cuda::std::size_t __i)
   {
     _CCCL_ASSERT(__i < static_group_count(), "__i out of range");
     return ::cuda::std::dynamic_extent;
@@ -153,7 +154,7 @@ public:
   }
 
   _CCCL_TEMPLATE(class _HierarchyLike)
-  _CCCL_REQUIRES(::cuda::std::is_same_v<_Hierarchy, __hierarchy_type_of<_HierarchyLike>>)
+  _CCCL_REQUIRES(__is_hierarchy_type_of_v<_Hierarchy, _HierarchyLike>)
   _CCCL_DEVICE_API explicit coalesced_group(const _HierarchyLike&) {}
 
   // Groups can't be copied, moved nor assigned.
