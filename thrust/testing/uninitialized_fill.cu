@@ -5,8 +5,11 @@
 #include <thrust/device_malloc.h>
 #include <thrust/device_malloc_allocator.h>
 #include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/iterator/retag.h>
 #include <thrust/uninitialized_fill.h>
+
+#include <cuda/std/utility>
 
 #include "copy_construct_test.h"
 #include <unittest/unittest.h>
@@ -109,4 +112,67 @@ TEST_CASE("TestUninitializedFillNonPOD", "[uninitialized_fill]")
   }
 
   thrust::device_free(v);
+}
+
+// https://github.com/NVIDIA/cccl/issues/723
+TEST_CASE("TestUninitializedFillNotAssignable", "[uninitialized_fill]")
+{
+  using T = cuda::std::pair<const int, float>;
+  const T exemplar{7, 1.5f};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), exemplar);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.first == 7);
+    REQUIRE(x.second == 1.5f);
+  }
+
+  const thrust::host_vector<T> v(3, exemplar);
+  REQUIRE(v.size() == 3);
+  REQUIRE(v[2].first == 7);
+}
+
+TEST_CASE("TestUninitializedFillDoesNotAssign", "[uninitialized_fill]")
+{
+  using T = AssignmentTest;
+  const T exemplar{7};
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), exemplar);
+  for (const T& x : storage)
+  {
+    REQUIRE_FALSE(x.assigned);
+    REQUIRE(x.value == 7);
+  }
+
+  const thrust::host_vector<T> v(3, exemplar);
+  for (const T& x : v)
+  {
+    REQUIRE_FALSE(x.assigned);
+  }
+}
+
+TEST_CASE("TestUninitializedFillConstructsFromTheValueType", "[uninitialized_fill]")
+{
+  using T = ConstructFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
+}
+
+TEST_CASE("TestUninitializedFillExplicitConstructor", "[uninitialized_fill]")
+{
+  using T = ExplicitFromIntTest;
+
+  UninitializedStorage<T, 3> storage;
+  thrust::uninitialized_fill(storage.begin(), storage.end(), 7);
+  for (const T& x : storage)
+  {
+    REQUIRE(x.value == 8);
+  }
 }
