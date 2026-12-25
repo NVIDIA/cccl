@@ -147,9 +147,12 @@ class TupleSyntheticProvider:
         self.update()
 
     def update(self) -> bool:
-        # cuda::std::tuple<> can compile with no debug-visible __base_ member.
+        # cuda::hierarchy passes __tuple_impl directly. An empty tuple can
+        # also lack __base_, in which case the value has no leaves.
         self.base = self.value.GetChildMemberWithName("__base_")
-        self.leaves = _leaf_bases(self.base.GetType()) if self.base.IsValid() else []
+        if not self.base.IsValid():
+            self.base = self.value
+        self.leaves = _leaf_bases(self.base.GetType())
         return True
 
     def num_children(self) -> int:
