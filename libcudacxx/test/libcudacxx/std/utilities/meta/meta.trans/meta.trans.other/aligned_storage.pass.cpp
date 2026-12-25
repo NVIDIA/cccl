@@ -6,7 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// cuda::std::pod is deprecated in C++20
+// is_pod is deprecated in C++20 and aligned_storage is deprecated in C++23.
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_IGNORE_DEPRECATED_API
 
 // type_traits
