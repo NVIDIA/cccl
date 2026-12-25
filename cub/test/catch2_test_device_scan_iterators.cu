@@ -7,8 +7,6 @@
 #include <cub/detail/it_traits.cuh>
 #include <cub/device/device_scan.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
 #include <thrust/transform.h>
 
 #include <cuda/buffer>
@@ -25,9 +23,12 @@
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
 #include <c2h/device_and_stream.h>
+#include <c2h/device_policy.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveSum, device_exclusive_sum);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScan, device_exclusive_scan);
@@ -68,22 +69,23 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
   init_default_constant(default_constant);
   auto in_it = cuda::constant_iterator(default_constant);
 
+  const auto stream = c2h::make_current_device_stream();
+
   SECTION("inclusive sum")
   {
     using op_t    = cuda::std::plus<>;
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, input_t>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_inclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), op_t{}, accum_t{});
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_inclusive_sum(in_it, d_out_it, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_inclusive_sum(in_it, out_result.data(), num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive sum")
@@ -92,16 +94,15 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, input_t>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), accum_t{}, op_t{});
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_exclusive_sum(in_it, d_out_it, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_exclusive_sum(in_it, out_result.data(), num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("inclusive scan")
@@ -110,17 +111,16 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, input_t>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_inclusive_scan_reference(
       in_it, in_it + num_items, expected_result.begin(), op_t{}, cuda::std::numeric_limits<accum_t>::max());
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_inclusive_scan(in_it, d_out_it, op_t{}, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_inclusive_scan(in_it, out_result.data(), op_t{}, num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan")
@@ -129,16 +129,15 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
     using accum_t = cuda::std::__accumulator_t<op_t, input_t, input_t>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), accum_t{}, op_t{});
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-    device_exclusive_scan(in_it, d_out_it, op_t{}, input_t{}, num_items);
+    auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    device_exclusive_scan(in_it, out_result.data(), op_t{}, input_t{}, num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan with future-init value")
@@ -149,20 +148,19 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
     // Prepare verification data
     accum_t init_value{};
     init_default_constant(init_value);
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
     compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), init_value, op_t{});
 
     // Run test
-    c2h::device_vector<output_t> out_result(num_items);
-    auto d_out_it      = thrust::raw_pointer_cast(out_result.data());
-    using init_value_t = cub::detail::it_value_t<decltype(unwrap_it(d_out_it))>;
-    c2h::device_vector<init_value_t> d_initial_value(1);
-    d_initial_value[0]     = static_cast<init_value_t>(init_value);
-    auto future_init_value = cub::FutureValue<init_value_t>(thrust::raw_pointer_cast(d_initial_value.data()));
-    device_exclusive_scan(in_it, d_out_it, op_t{}, future_init_value, num_items);
+    auto out_result      = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+    using init_value_t   = cub::detail::it_value_t<decltype(unwrap_it(out_result.data()))>;
+    auto d_initial_value = c2h::make_device_buffer<init_value_t>(stream, 1, init_value_t{});
+    c2h::fill(stream, d_initial_value.subspan(0, 1), static_cast<init_value_t>(init_value));
+    auto future_init_value = cub::FutureValue<init_value_t>(d_initial_value.data());
+    device_exclusive_scan(in_it, out_result.data(), op_t{}, future_init_value, num_items, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_result);
+    REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan with future-init value, non-pointer iterator")
@@ -177,28 +175,26 @@ CUB_TEST("Device scan works with iterators", "[scan][device]", CUB_SMALL, iterat
       // Prepare verification data
       accum_t init_value{};
       init_default_constant(init_value);
-      c2h::host_vector<output_t> expected_result(num_items);
+      auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, output_t{});
       compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), init_value, op_t{});
 
       // Run test
-      c2h::device_vector<output_t> out_result(num_items);
-      auto d_out_it      = thrust::raw_pointer_cast(out_result.data());
-      using init_value_t = cub::detail::it_value_t<decltype(unwrap_it(d_out_it))>;
+      auto out_result    = c2h::make_device_buffer<output_t>(stream, num_items, output_t{});
+      using init_value_t = cub::detail::it_value_t<decltype(unwrap_it(out_result.data()))>;
       // Note using device buffer here because dereferencing the iterator will return a raw
       // device reference and cause a segfault if the detail::InputValue is convert-constructed
       // from the future value below.
-      auto d_initial_value = cuda::make_device_buffer<init_value_t>(
-        cuda::stream_ref{cudaStream_t{}}, c2h::current_device(), /*__size=*/1, static_cast<init_value_t>(init_value));
+      auto d_initial_value = c2h::make_device_buffer<init_value_t>(stream, 1, static_cast<init_value_t>(init_value));
 
       using device_buffer_t = decltype(d_initial_value);
       using future_t = cub::FutureValue<typename device_buffer_t::value_type, typename device_buffer_t::iterator>;
 
       auto future_init_value = future_t{d_initial_value.begin()};
 
-      device_exclusive_scan(in_it, d_out_it, op_t{}, future_init_value, num_items);
+      device_exclusive_scan(in_it, out_result.data(), op_t{}, future_init_value, num_items, stream);
 
       // Verify result
-      REQUIRE(expected_result == out_result);
+      REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
     }
   }
 }
@@ -218,34 +214,36 @@ CUB_TEST("Device scan works with transform_output_iterator", "[scan][device]", C
 
   auto in_it = cuda::constant_iterator(1);
 
-  c2h::device_vector<int> out_result(num_items, thrust::no_init);
-  auto out_it = cuda::make_transform_output_iterator(thrust::raw_pointer_cast(out_result.data()), times_two_op{});
+  const auto stream = c2h::make_current_device_stream();
 
-  c2h::host_vector<int> expected_result(num_items, thrust::no_init);
+  auto out_result = c2h::make_device_buffer<int>(stream, num_items, cuda::no_init);
+  auto out_it     = cuda::make_transform_output_iterator(out_result.data(), times_two_op{});
+
+  auto expected_result = c2h::make_host_buffer<int>(stream, num_items, cuda::no_init);
 
   SECTION("inclusive sum")
   {
     compute_inclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), cuda::std::plus<>{}, 0);
-    device_inclusive_sum(in_it, out_it, num_items);
+    device_inclusive_sum(in_it, out_it, num_items, stream);
   }
 
   SECTION("exclusive sum")
   {
     compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), 0, cuda::std::plus<>{});
-    device_exclusive_sum(in_it, out_it, num_items);
+    device_exclusive_sum(in_it, out_it, num_items, stream);
   }
 
   SECTION("exclusive scan")
   {
     constexpr int init = 5;
     compute_exclusive_scan_reference(in_it, in_it + num_items, expected_result.begin(), init, cuda::std::plus<>{});
-    device_exclusive_scan(in_it, out_it, cuda::std::plus<>{}, init, num_items);
+    device_exclusive_scan(in_it, out_it, cuda::std::plus<>{}, init, num_items, stream);
   }
 
   // the output iterator doubles every result
   std::transform(expected_result.begin(), expected_result.end(), expected_result.begin(), times_two_op{});
 
-  REQUIRE(expected_result == out_result);
+  REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
 }
 
 class custom_input_t
@@ -357,21 +355,22 @@ CUB_TEST("Device scan works complex accumulator types", "[scan][device]", CUB_SM
 
   const custom_accumulator_t init{};
 
-  c2h::device_vector<custom_input_t> d_input(static_cast<size_t>(num_items), custom_input_t{1});
-  c2h::device_vector<custom_output_t> d_output{static_cast<size_t>(num_items), custom_output_t{nullptr, 0}};
-  c2h::device_vector<int> d_ok_count(1);
+  const auto stream = c2h::make_current_device_stream();
+
+  auto d_input = c2h::make_device_buffer<custom_input_t>(stream, static_cast<size_t>(num_items), custom_input_t{1});
+  auto d_output =
+    c2h::make_device_buffer<custom_output_t>(stream, static_cast<size_t>(num_items), custom_output_t{nullptr, 0});
+  auto d_ok_count = c2h::make_device_buffer<int>(stream, 1, int{});
 
   auto index_it = cuda::counting_iterator(0);
   thrust::transform(
-    c2h::device_policy,
+    c2h::device_policy.on(stream.get()),
     index_it,
     index_it + num_items,
     d_output.begin(),
-    index_to_custom_output_op{thrust::raw_pointer_cast(d_ok_count.data())});
+    index_to_custom_output_op{d_ok_count.data()});
 
-  auto d_in_it  = thrust::raw_pointer_cast(d_input.data());
-  auto d_out_it = thrust::raw_pointer_cast(d_output.data());
-  device_exclusive_scan(d_in_it, d_out_it, cuda::std::plus<>{}, init, num_items);
+  device_exclusive_scan(d_input.data(), d_output.data(), cuda::std::plus<>{}, init, num_items, stream);
 
-  REQUIRE(d_ok_count[0] == num_items);
+  REQUIRE(c2h::read_single(stream, d_ok_count) == num_items);
 }

@@ -3,17 +3,20 @@
 
 #include <cub/device/device_scan.cuh>
 
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include <cstddef>
 
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 /* Consider free monoid with two generators, ``q`` and ``p``, modulo defining relationship (``p * q == 1``).
  * Elements of this algebra are ``q^m * p^n``, identified by a pair of integral exponents. The identity
@@ -61,36 +64,34 @@ CUB_TEST("Device inclusive scan works with non-commutative operator", "[scan][de
   using pair_t = cuda::std::pair<unsigned, unsigned>;
   using op_t   = impl::bicyclic_monoid_op<unsigned>;
 
-  c2h::device_vector<pair_t> input{
-    {0, 1}, {2, 3}, {4, 1}, {2, 5}, {7, 1}, {1, 1}, {0, 4}, {3, 1}, {1, 2}, {3, 2}, {4, 5}, {3, 5},
-    {1, 9}, {0, 1}, {0, 1}, {0, 1}, {1, 0}, {1, 0}, {1, 0}, {2, 2}, {2, 2}, {0, 0}, {1, 1}, {2, 3}};
-  c2h::device_vector<pair_t> output(input.size());
+  const auto stream = c2h::make_current_device_stream();
 
-  pair_t* d_input  = thrust::raw_pointer_cast(input.data());
-  pair_t* d_output = thrust::raw_pointer_cast(output.data());
+  auto input = c2h::make_device_buffer<pair_t>(
+    stream, {{0, 1}, {2, 3}, {4, 1}, {2, 5}, {7, 1}, {1, 1}, {0, 4}, {3, 1}, {1, 2}, {3, 2}, {4, 5}, {3, 5},
+             {1, 9}, {0, 1}, {0, 1}, {0, 1}, {1, 0}, {1, 0}, {1, 0}, {2, 2}, {2, 2}, {0, 0}, {1, 1}, {2, 3}});
+  auto output = c2h::make_device_buffer<pair_t>(stream, input.size(), pair_t{});
 
   size_t tmp_size{};
   const cudaError_t status1 =
-    cub::DeviceScan::InclusiveScan(nullptr, tmp_size, d_input, d_output, op_t{}, input.size());
+    cub::DeviceScan::InclusiveScan(nullptr, tmp_size, input.data(), output.data(), op_t{}, input.size(), stream);
   REQUIRE(cudaSuccess == status1);
   REQUIRE(tmp_size > 0);
 
   using cuda::std::byte;
 
-  c2h::device_vector<byte> tmp(tmp_size);
-  byte* d_tmp = thrust::raw_pointer_cast(tmp.data());
+  auto tmp = c2h::make_device_buffer<byte>(stream, tmp_size, cuda::no_init);
 
-  REQUIRE(d_tmp != nullptr);
+  REQUIRE(tmp.data() != nullptr);
 
-  const cudaError_t status2 = cub::DeviceScan::InclusiveScan(d_tmp, tmp_size, d_input, d_output, op_t{}, input.size());
+  const cudaError_t status2 =
+    cub::DeviceScan::InclusiveScan(tmp.data(), tmp_size, input.data(), output.data(), op_t{}, input.size(), stream);
   REQUIRE(cudaSuccess == status2);
 
-  // transfer to host_vector is synchronizing
-  const c2h::host_vector<pair_t> h_output(output);
-  c2h::host_vector<pair_t> h_input(input);
-  c2h::host_vector<pair_t> h_expected(input.size());
+  auto h_input = c2h::make_host_buffer<pair_t>(stream, input);
+  stream.sync();
+  auto h_expected = c2h::make_host_buffer<pair_t>(stream, input.size(), pair_t{});
 
   compute_inclusive_scan_reference(h_input.begin(), h_input.end(), h_expected.begin(), op_t{}, pair_t{0, 0});
 
-  REQUIRE(h_expected == h_output);
+  REQUIRE_THAT_QUIET(output, c2h::Equals(stream, h_expected));
 }

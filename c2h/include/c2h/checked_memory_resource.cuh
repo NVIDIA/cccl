@@ -14,6 +14,7 @@
 #include <cuda/devices>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__memory/uninitialized_algorithms.h>
+#include <cuda/std/__utility/as_const.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/initializer_list>
 #include <cuda/std/type_traits>
@@ -216,6 +217,19 @@ make_host_buffer(::cuda::stream_ref stream, ::cuda::device_ref device, Args&&...
   ::c2h::detail::assert_current_device(device.get());
   return ::cuda::make_buffer<T>(
     stream, checked_host_buffer_memory_resource{device}, ::cuda::std::forward<Args>(args)...);
+}
+
+//! @brief Copies a mutable buffer into a host buffer backed by the checked C2H memory resource.
+//!
+//! @pre @p device must refer to the current C2H test device.
+//! @pre @p stream must be valid for @p device.
+template <typename T, typename FirstProperty, typename... Properties>
+[[nodiscard]] _CCCL_HOST_API ::cuda::host_buffer<T> make_host_buffer(
+  ::cuda::stream_ref stream, ::cuda::device_ref device, ::cuda::buffer<T, FirstProperty, Properties...>& source)
+{
+  // Clang 21 CUDA/C++20 can select an incompatible range overload after a host/device iterator-concept query.
+  // Copy through the const-buffer overload without making the caller's buffer immutable.
+  return ::c2h::make_host_buffer<T>(stream, device, ::cuda::std::as_const(source));
 }
 
 //! @brief Creates an initialized host buffer backed by the checked C2H memory resource.

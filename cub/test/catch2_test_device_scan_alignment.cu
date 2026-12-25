@@ -6,25 +6,28 @@
 #include <cub/device/device_scan.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan.cuh>
 
-#include <thrust/device_ptr.h>
-#include <thrust/device_vector.h>
-
+#include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/execution.tune.h>
 #include <cuda/functional>
 #include <cuda/std/cstdint>
+#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <cstdint>
 
 #include "catch2_test_device_reduce.cuh" // IWYU pragma: keep
-#include "catch2_test_device_scan.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 // %PARAM% TEST_LAUNCH lid 0
 
@@ -51,13 +54,14 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
   CAPTURE(num_items, offset, out_offset);
 
   // Generate input data
-  c2h::device_vector<input_t> in_items(num_items + offset + 1, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in_items);
-  auto d_in_it = thrust::raw_pointer_cast(in_items.data());
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input_buffers = c2h::gen_buffers<input_t>(stream, C2H_SEED(1), num_items + offset + 1);
+  const auto& in_items     = input_buffers.d_items;
+  const auto& host_items   = input_buffers.h_items;
 
   // Prepare verification data
-  const c2h::host_vector<input_t> host_items(in_items);
-  c2h::host_vector<output_t> expected_result(num_items, thrust::no_init);
+  auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
 
   // Compute verification data
   compute_inclusive_scan_reference(
@@ -65,21 +69,22 @@ CUB_TEST("Device scan works with all device interfaces", "[scan][device]", CUB_S
 
   // Run test
   constexpr output_t out_sentinel_value = 123;
-  c2h::device_vector<output_t> out_result(num_items + out_offset + 1, out_sentinel_value);
-  auto d_out_it = thrust::raw_pointer_cast(out_result.data());
-  device_inclusive_scan(unwrap_it(d_in_it + offset), unwrap_it(d_out_it + out_offset), op_t{}, num_items);
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_items + out_offset + 1, out_sentinel_value);
+  device_inclusive_scan(
+    unwrap_it(in_items.data() + offset), unwrap_it(out_result.data() + out_offset), op_t{}, num_items, stream);
 
-  c2h::host_vector<output_t> out_result_vec(num_items);
-  thrust::copy_n(out_result.begin() + out_offset, num_items, out_result_vec.begin());
-
-  REQUIRE_THAT_QUIET(out_result_vec, Equals(expected_result));
+  auto host_result = c2h::make_host_buffer<output_t>(stream, out_result);
+  stream.sync();
+  REQUIRE_THAT_QUIET(host_result.subspan(out_offset, num_items),
+                     Catch::Matchers::RangeEquals(expected_result.subspan(0)));
 
   // the elements before and after the output must not be overwritten
   if (out_offset > 0)
   {
-    REQUIRE(out_result[out_offset - 1] == out_sentinel_value);
+    REQUIRE(host_result[out_offset - 1] == out_sentinel_value);
   }
-  const output_t out_sentinel = out_result[out_offset + num_items]; // NOLINT(bugprone-misplaced-widening-cast)
+  const auto sentinel_offset  = out_offset + num_items;
+  const output_t out_sentinel = host_result[sentinel_offset];
   REQUIRE(out_sentinel == out_sentinel_value);
 }
 
@@ -115,31 +120,30 @@ CUB_TEST("Device scan works with 1 and 2 byte items and any items per thread",
   const int num_items         = GENERATE_COPY(values({1, 2, 3, max_num_items}), take(8, random(4, max_num_items - 1)));
   CAPTURE(num_items, offset, out_offset);
 
-  c2h::device_vector<input_t> in_items(num_items + offset, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in_items);
+  const auto stream = c2h::make_current_device_stream();
 
-  const c2h::host_vector<input_t> host_items(in_items);
-  c2h::host_vector<output_t> expected_result(num_items, thrust::no_init);
+  const auto input_buffers = c2h::gen_buffers<input_t>(stream, C2H_SEED(1), num_items + offset);
+  const auto& in_items     = input_buffers.d_items;
+  const auto& host_items   = input_buffers.h_items;
+
+  auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
   compute_inclusive_scan_reference(host_items.cbegin() + offset, host_items.cend(), expected_result.begin(), op_t{}, 0);
 
   // the sentinels before and after the output must not be overwritten
   constexpr output_t out_sentinel_value = 123;
-  c2h::device_vector<output_t> out_result(num_items + out_offset + 2, out_sentinel_value);
-  const auto env = cuda::execution::tune(lookahead_items_per_thread<c2h::get<0, TestType>::value>{});
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_items + out_offset + 2, out_sentinel_value);
+  const auto env  = cuda::std::execution::env{
+    cuda::stream_ref{stream}, cuda::execution::tune(lookahead_items_per_thread<c2h::get<0, TestType>::value>{})};
   REQUIRE(cudaSuccess
           == cub::DeviceScan::InclusiveScan(
-            thrust::raw_pointer_cast(in_items.data()) + offset,
-            thrust::raw_pointer_cast(out_result.data()) + out_offset + 1,
-            op_t{},
-            num_items,
-            env));
+            in_items.data() + offset, out_result.data() + out_offset + 1, op_t{}, num_items, env));
 
-  const c2h::host_vector<output_t> host_result(out_result);
+  auto host_result = c2h::make_host_buffer<output_t>(stream, out_result);
+  stream.sync();
   REQUIRE(host_result[out_offset] == out_sentinel_value);
   REQUIRE(host_result[out_offset + 1 + num_items] == out_sentinel_value);
-  const c2h::host_vector<output_t> scan_result(
-    host_result.cbegin() + out_offset + 1, host_result.cbegin() + out_offset + 1 + num_items);
-  REQUIRE_THAT_QUIET(scan_result, Equals(expected_result));
+  const auto scan_result = host_result.subspan(out_offset + 1, num_items);
+  REQUIRE_THAT_QUIET(scan_result, Catch::Matchers::RangeEquals(expected_result.subspan(0)));
 }
 
 // Force loading small items as 4 byte words, also for operators where that is not the default
@@ -172,32 +176,28 @@ CUB_TEST("Device scan sign and zero extends 1 and 2 byte items loaded as words",
   const int num_items         = GENERATE_COPY(values({1, 2, 3, max_num_items}), take(8, random(4, max_num_items - 1)));
   CAPTURE(num_items, offset);
 
-  c2h::device_vector<input_t> in_items(num_items + offset, thrust::no_init);
-  c2h::gen(C2H_SEED(1), in_items);
+  const auto stream = c2h::make_current_device_stream();
+
+  const auto input_buffers = c2h::gen_buffers<input_t>(stream, C2H_SEED(1), num_items + offset);
+  const auto& in_items     = input_buffers.d_items;
+  const auto& host_items   = input_buffers.h_items;
 
   // an initial value between the smallest and largest item, so that a wrong extension changes the result of both
   // operators
   constexpr output_t init_value = -42;
-  const c2h::host_vector<input_t> host_items(in_items);
-  c2h::host_vector<output_t> expected_result(num_items, thrust::no_init);
-  output_t aggregate = init_value;
+  auto expected_result          = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
+  output_t aggregate            = init_value;
   for (int i = 0; i < num_items; ++i)
   {
     expected_result[i] = aggregate;
     aggregate          = op_t{}(aggregate, static_cast<output_t>(host_items[offset + i]));
   }
 
-  c2h::device_vector<output_t> out_result(num_items, thrust::no_init);
-  const auto env = cuda::execution::tune(lookahead_word_loads{});
+  auto out_result = c2h::make_device_buffer<output_t>(stream, num_items, cuda::no_init);
+  const auto env  = cuda::std::execution::env{cuda::stream_ref{stream}, cuda::execution::tune(lookahead_word_loads{})};
   REQUIRE(
     cudaSuccess
-    == cub::DeviceScan::ExclusiveScan(
-      thrust::raw_pointer_cast(in_items.data()) + offset,
-      thrust::raw_pointer_cast(out_result.data()),
-      op_t{},
-      init_value,
-      num_items,
-      env));
+    == cub::DeviceScan::ExclusiveScan(in_items.data() + offset, out_result.data(), op_t{}, init_value, num_items, env));
 
-  REQUIRE_THAT_QUIET(out_result, Equals(expected_result));
+  REQUIRE_THAT_QUIET(out_result, c2h::Equals(stream, expected_result));
 }

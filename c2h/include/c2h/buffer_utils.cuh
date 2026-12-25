@@ -3,6 +3,12 @@
 
 #pragma once
 
+#include <cuda/__cccl_config>
+
+#if _CCCL_CUDA_COMPILATION()
+#  include <cub/device/device_transform.cuh>
+#endif // _CCCL_CUDA_COMPILATION()
+
 #include <cuda/__algorithm/copy.h>
 #include <cuda/__driver/driver_api.h>
 #include <cuda/buffer>
@@ -43,6 +49,26 @@ template <typename T>
   return cuda::device_ref{device};
 }
 } // namespace detail
+
+#if _CCCL_CUDA_COMPILATION()
+// Enqueues a value fill on stream and checks the launch result without synchronizing.
+// Requires: items denotes mutable device memory accessible on stream's device.
+template <typename T, cuda::std::size_t Extent, typename Value>
+void fill(cuda::stream_ref stream, cuda::std::span<T, Extent> items, Value value)
+{
+  if (items.empty())
+  {
+    return;
+  }
+  REQUIRE(cudaSuccess == CUB_NS_QUALIFIER::DeviceTransform::Fill(items.data(), items.size(), value, stream.get()));
+}
+
+template <typename T, typename Value>
+void fill(cuda::stream_ref stream, cuda::device_buffer<T>& items, Value value)
+{
+  c2h::fill(stream, items.first(items.size()), value);
+}
+#endif // _CCCL_CUDA_COMPILATION()
 
 // Copies device items to an equally sized host range and waits for completion.
 // Requires: writes to device_items are ordered on stream or have already completed.
