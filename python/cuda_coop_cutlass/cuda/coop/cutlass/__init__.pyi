@@ -38,6 +38,8 @@ from ._group_topk import topk_max_keys as topk_max_keys
 from ._group_topk import topk_max_pairs as topk_max_pairs
 from ._group_topk import topk_min_keys as topk_min_keys
 from ._group_topk import topk_min_pairs as topk_min_pairs
+from ._ordered_key import from_ordered_key as from_ordered_key
+from ._ordered_key import to_ordered_key as to_ordered_key
 from ._temp_storage import TempStorage as TempStorage
 from ._thread_data import ThreadData as ThreadData
 from ._thread_data import ThreadDataLoadSource as ThreadDataLoadSource

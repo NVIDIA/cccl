@@ -7,17 +7,20 @@ TopK
 ====
 
 A top-k call selects the smallest or largest keys of a block's :term:`tile`
-and returns them in the first positions of the result, in no defined order.
+and returns them in the first positions of the result. By default their order
+is unspecified, and ``sorted=True`` puts them in order.
 :func:`~cuda.coop.cutlass.topk_min_pairs` and
 :func:`~cuda.coop.cutlass.topk_max_pairs` also return the value that came
 with each selected key.
 
 The explorer covers all four functions. It draws one block of eight teaching
 threads with one, two or four items each. Change ``k`` and ``valid_items``
-to see which positions of the result hold a selected key. With
-``Repeated keys`` or ``All keys equal``, several equal keys can compete for
-the last selected positions, and the explorer shows one of the selections
-that top-k may return.
+to see which positions of the result hold a selected key. Switch ``Output
+order`` to ``Sorted`` to place the selected prefix in ascending or descending
+order. With ``Repeated keys`` or ``All keys equal``, several equal keys can
+compete for the last selected positions. ``Tie breaking`` shows either one
+permitted unordered boundary selection or ``tie_break="lowest_index"``, which
+selects the smallest index values among equal keys.
 
 .. coop-visualization:: topk
 
@@ -72,9 +75,12 @@ marks input positions, and items move only in the last stage,
 CUB's block top-k follows the same idea with eight-bit digits. It builds
 histograms from the most significant digit down to find the bucket that
 holds the last key to select, then moves the selected items through shared
-memory into the first positions of the result. The tile is never sorted.
-When ``k`` is zero or at least ``valid_items``, the explorer goes from
-``Inputs`` to ``Defined output`` with no counting stage.
+memory into the first positions of the result. With ``sorted=False``, the
+tile is never sorted. With ``sorted=True``, a radix sort orders the selected
+prefix. With ``tie_break="lowest_index"``, equal keys at the boundary prefer
+the smallest integer values. When ``k`` is zero or at least ``valid_items``,
+the explorer goes from ``Inputs`` to ``Defined output`` with no counting
+stage.
 
 :ref:`Top-k selection <coop-cutlass-topk>` in the API reference has the
 rules for both counts, for equal keys and for the positions after the

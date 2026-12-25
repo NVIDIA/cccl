@@ -92,8 +92,95 @@ def test_full_prefix_identity():
     assert explicit.implementation.method_name == "min_keys_partial"
     source = _rendering.render_bundle_source([full, explicit])
     assert source.count("class BlockTopKCoop") == 1
+    assert "BlockTopKOrderedCoop" not in source
+    assert "#include <cub/block/block_radix_sort.cuh>" not in source
     assert source.index("class BlockTopKCoop") < source.index('extern "C"')
     assert "static_cast<int>(k)" in source
+
+
+@pytest.mark.parametrize(
+    "sorted_flag,tie_break",
+    (
+        (True, "any"),
+        (False, "lowest_index"),
+        (True, "lowest_index"),
+    ),
+)
+@pytest.mark.parametrize("selection", ("min", "max"))
+def test_ordered_and_tie_break_plans(sorted_flag, tie_break, selection):
+    default_req = _request(value_type=cutlass.Int32, selection=selection)
+    ordered_req = _request(
+        value_type=cutlass.Int32,
+        selection=selection,
+        sorted=sorted_flag,
+        tie_break=tie_break,
+    )
+    assert ordered_req.implementation.struct_name == "BlockTopKOrderedCoop"
+    assert ordered_req.implementation.method_name == f"{selection}_pairs_full"
+    assert ordered_req.symbol_name != default_req.symbol_name
+    assert (
+        ordered_req.scratch_requirement_key
+        != default_req.scratch_requirement_key
+    )
+    source = _rendering.render_bundle_source([default_req, ordered_req])
+    assert source.count("class BlockTopKCoop") == 1
+    assert source.count("class BlockTopKOrderedCoop") == 1
+    assert "#include <cub/block/block_radix_sort.cuh>" in source
+    assert "#include <cub/block/block_scan.cuh>" in source
+    assert source.index("class BlockTopKOrderedCoop") < source.index(
+        'extern "C"'
+    )
+
+
+def test_ordered_variants_have_distinct_identities():
+    variants = [
+        _request(
+            value_type=cutlass.Int32,
+            sorted=sorted_flag,
+            tie_break=tie_break,
+        )
+        for sorted_flag in (False, True)
+        for tie_break in ("any", "lowest_index")
+    ]
+    assert len({req.symbol_name for req in variants}) == 4
+    assert len({req.scratch_requirement_key for req in variants}) == 4
+
+
+def test_sorted_tile_size_limit():
+    large_launch = LaunchFacts(exact_block_dim=(1024, 1, 1))
+    unsorted = _request(launch=large_launch, items=65, sorted=False)
+    assert unsorted.implementation.struct_name == "BlockTopKCoop"
+    at_limit = _request(
+        launch=LaunchFacts(exact_block_dim=(255, 1, 1)),
+        items=257,
+        sorted=True,
+    )
+    assert at_limit.implementation.struct_name == "BlockTopKOrderedCoop"
+    with pytest.raises(ValueError, match="65535"):
+        _request(launch=large_launch, items=65, sorted=True)
+
+
+@pytest.mark.parametrize(
+    "value_type",
+    (
+        cutlass.Float16,
+        cutlass.BFloat16,
+        cutlass.Float32,
+        cutlass.Float64,
+    ),
+)
+def test_lowest_index_rejects_noninteger_or_missing_values(value_type):
+    with pytest.raises(TypeError, match="integer values"):
+        _request(value_type=value_type, tie_break="lowest_index")
+    with pytest.raises(ValueError, match="requires pairs"):
+        _request(value_type=None, tie_break="lowest_index")
+
+
+def test_invalid_ordering_controls():
+    with pytest.raises(TypeError, match="bool"):
+        _request(sorted=1)
+    with pytest.raises(ValueError, match="tie_break"):
+        _request(value_type=cutlass.Int32, tie_break="first")
 
 
 @pytest.mark.parametrize("sharing", ("shared", "exclusive"))

@@ -43,6 +43,8 @@
     const count = Math.min(k, valid);
     const pairs = state.payload === "pairs";
     const minimum = state.algorithm === "min";
+    const sorted_output = state.order === "sorted";
+    const lowest_index = pairs && state.tie_break === "lowest_index";
     const records = Array.from({ length: capacity }, (_, index) => ({
       index, key: state.pattern === "equal" ? 9 : (state.pattern === "ties" ? tied : mixed)[index % 16],
     }));
@@ -61,7 +63,7 @@
     rows.push(
       { id: "histogram", label: "Candidate histogram · digit buckets b0..b3 (* marks boundary bucket)", count: 4, groups: bucket_groups() },
       { id: "candidates", label: "Selection status at source positions · ✓ selected · ? boundary · faded excluded", count: capacity, groups: groups(items) },
-      { id: "output", label: `Returned keys · first ${count} blocked positions defined · ? is unspecified`, count: capacity, groups: groups(items) },
+      { id: "output", label: `Returned keys · first ${count} blocked positions ${sorted_output ? (minimum ? "sorted ascending" : "sorted descending") : "defined"} · ? is unspecified`, count: capacity, groups: groups(items) },
     );
     if (pairs) rows.push({ id: "output-values", label: "Returned values · same key/value pairing · ? is unspecified", count: capacity, groups: groups(items) });
     const phases = [{ label: "Inputs", description: `${valid} of ${capacity} input items are valid. All eight threads participate, and the input payloads remain unchanged.`, tokens: source }];
@@ -113,10 +115,27 @@
       }
     }
 
-    // Reverse source order chooses one permitted tie subset and output order.
-    // No full sort is needed to implement the illustrative selection.
-    const chosen = new Set([...accepted, ...candidates.slice().reverse().slice(0, count - accepted.length)].map(record => record.index));
-    const selected = count === valid ? records.slice(0, valid) : records.slice(0, valid).reverse().filter(record => chosen.has(record.index));
+    // Default unordered tie selection uses reverse source order so the initial
+    // diagram matches topk.svg. Lowest-index tie-breaking picks the smallest
+    // paired position values, and sorted=True orders the selected prefix.
+    const boundary_picks = lowest_index
+      ? candidates.slice(0, count - accepted.length)
+      : candidates.slice().reverse().slice(0, count - accepted.length);
+    const chosen = new Set([...accepted, ...boundary_picks].map(record => record.index));
+    const unordered = count === valid
+      ? records.slice(0, valid)
+      : records.slice(0, valid).reverse().filter(record => chosen.has(record.index));
+    const selected = sorted_output
+      ? unordered.slice().sort((left, right) => {
+          if (left.key !== right.key) return minimum ? left.key - right.key : right.key - left.key;
+          return lowest_index ? left.index - right.index : 0;
+        })
+      : unordered;
+    const order_description = sorted_output
+      ? (minimum ? "Ordered ascending by key" : "Ordered descending by key") + (lowest_index ? ", then ascending index value." : ".")
+      : lowest_index
+        ? "Unordered prefix with lowest-index boundary tie-breaking."
+        : "This is one permitted unordered selection.";
     const output = Array.from({ length: capacity }, (_, index) => {
       const record = selected[index];
       const owner = Math.floor(index / items);
@@ -127,7 +146,7 @@
         return entries;
       }
       const color = Math.floor(record.index / items);
-      const detail = `Output T${owner}, slot ${index % items} receives key ${record.key} from original position ${record.index}. This is one permitted unordered selection.`;
+      const detail = `Output T${owner}, slot ${index % items} receives key ${record.key} from original position ${record.index}. ${order_description}`;
       const entries = [token(`key-${record.index}`, record.key, "output", index, color, detail, false, { row: previous, index: record.index })];
       if (pairs) entries.push(token(`value-${record.index}`, record.index, "output-values", index, color,
         `Output value ${record.index} stays paired with original key ${record.key} at blocked output position ${index}.`, false, { row: "input-values", index: record.index }));
@@ -136,18 +155,26 @@
     const gather_links = previous === "candidates"
       ? selected.map((record, index) => ({ from: { row: "candidates", index: record.index }, to: { row: "output", index } }))
       : [];
-    const boundary_note = count === 0 ? "No output items are defined because k or valid_items is zero." : count === valid ?
+    const boundary_note = count === 0 ? "No output items are defined because k or valid_items is zero." : count === valid && !sorted_output ?
       "All valid items are selected in their original blocked positions." :
-      "The selected items fill a blocked prefix in one permitted order. Equal keys at the boundary have no fixed tie order.";
+      sorted_output
+        ? `The selected items fill the first ${count} blocked positions in ${minimum ? "ascending" : "descending"} key order${lowest_index ? ", breaking equal keys by smallest index value" : ""}.`
+        : lowest_index
+          ? "The selected items fill a blocked prefix. Equal keys at the boundary prefer the smallest index values."
+          : "The selected items fill a blocked prefix in one permitted order. Equal keys at the boundary have no fixed tie order.";
     phases.push({ label: "Defined output", description: boundary_note, tokens: [...source, ...output], links: gather_links });
     return {
       rows, phases,
-      detail: `Block TopK ${minimum ? "minimum" : "maximum"} ${pairs ? "pairs" : "keys"}: k = ${k}, valid_items = ${valid}, capacity = ${capacity}. Defined output length = min(${k}, ${valid}) = ${count}.`,
+      detail: `Block TopK ${minimum ? "minimum" : "maximum"} ${pairs ? "pairs" : "keys"}: k = ${k}, valid_items = ${valid}, sorted = ${sorted_output ? "True" : "False"}${pairs ? `, tie_break = "${lowest_index ? "lowest_index" : "any"}"` : ""}, capacity = ${capacity}. Defined output length = min(${k}, ${valid}) = ${count}.`,
       summary: `Defined keys: [${selected.map(record => record.key).join(", ")}].${pairs ? ` Paired original positions: [${selected.map(record => record.index).join(", ")}].` : ""} ${capacity - count} output slots are unspecified.`,
       notes: [
         "Only the first min(k, valid_items) blocked output positions may be read or stored. Both counts are uniform across the block and lie between zero and capacity, inclusive.",
         "The input payloads are preserved. For pairs, each selected value remains attached to its original key.",
-        "The result is unordered. The illustrated order and tied-key choices are examples. Sort the prefix separately when order is needed.",
+        sorted_output
+          ? `sorted=True orders the selected prefix ${minimum ? "from smallest to largest" : "from largest to smallest"}${lowest_index ? " and orders equal keys by ascending integer value" : ""}.`
+          : lowest_index
+            ? 'sorted=False leaves the selected prefix unordered, while tie_break="lowest_index" selects the smallest integer values among boundary ties.'
+            : "With sorted=False and tie_break=\"any\", the result is unordered and the illustrated tied-key choices are examples.",
         "The histogram passes illustrate most-significant-digit candidate filtering for small unsigned keys. CUB uses eight-bit digits and its own stopping conditions.",
       ],
       caption: "One complete one-dimensional block with eight teaching threads. Each thread owns consecutive blocked items. Select a value to inspect it, or use arrow keys to move between values.",
@@ -155,7 +182,7 @@
   }
 
   window.CoopExplorer.register("topk", {
-    title: "Follow a block TopK selection", eyebrow: "Candidates to an unordered prefix", defaultAlgorithm: "max",
+    title: "Follow a block TopK selection", eyebrow: "Candidates to a selected prefix", defaultAlgorithm: "max",
     algorithms: [
       { id: "max", label: "Largest keys", tag: "topk_max_keys / topk_max_pairs" },
       { id: "min", label: "Smallest keys", tag: "topk_min_keys / topk_min_pairs" },
@@ -171,6 +198,13 @@
         choice("half", `Half tile (${threads * Number(state.items) / 2})`),
         choice("one", "One item"), choice("zero", "Zero items"),
       ] },
+      { id: "order", label: "Output order", value: "unordered", choices: [
+        choice("unordered", "Unordered (sorted=False)"),
+        choice("sorted", "Sorted (sorted=True)"),
+      ] },
+      { id: "tie_break", label: "Tie breaking", value: "any", choices: state => state.payload === "pairs"
+        ? [choice("any", 'Any (tie_break="any")'), choice("lowest_index", 'Lowest index (tie_break="lowest_index")')]
+        : [choice("any", "Any (pairs only)")] },
     ],
     build: build_topk,
   });
