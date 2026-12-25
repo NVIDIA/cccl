@@ -302,18 +302,27 @@ TEST_FUNC constexpr void test_adaptors()
   test_cvref<ranges::common_view<NonCommonStaticView>, 5>();
   test_cvref<ranges::common_view<NonCommonDynamicView>, dynamic>();
   test_cvref<ranges::ref_view<ranges::common_view<NonCommonStaticView>>, 5>();
+  test_cvref<ranges::as_rvalue_view<Static>, 5>();
+  test_cvref<ranges::as_rvalue_view<Dynamic>, dynamic>();
+  test_cvref<ranges::as_rvalue_view<NonCommonStaticView>, 5>();
+  test_cvref<ranges::as_rvalue_view<NonCommonDynamicView>, dynamic>();
+  test_cvref<ranges::as_rvalue_view<ranges::transform_view<Static, Identity>>, 5>();
+  test_cvref<ranges::ref_view<ranges::as_rvalue_view<NonCommonStaticView>>, 5>();
 
   test_cvref<ranges::transform_view<CvSizedView, Identity>, 5, 3>();
   test_cvref<ranges::reverse_view<CvCommonSizedView>, 5, 3>();
   test_cvref<ranges::common_view<CvSizedView>, 5, 3>();
+  test_cvref<ranges::as_rvalue_view<CvSizedView>, 5, 3>();
   test_cvref<ranges::ref_view<const ranges::transform_view<CvSizedView, Identity>>, 3>();
   test_cvref<ranges::ref_view<const ranges::reverse_view<CvCommonSizedView>>, 3>();
   test_cvref<ranges::ref_view<const ranges::common_view<CvSizedView>>, 3>();
+  test_cvref<ranges::ref_view<const ranges::as_rvalue_view<CvSizedView>>, 3>();
 
   // Unsized bases and runtime counts or predicates must not expose a nonzero static size.
   test_cvref<ranges::transform_view<UnsizedView, Identity>, dynamic>();
   test_cvref<ranges::reverse_view<UnsizedView>, dynamic>();
   test_cvref<ranges::common_view<UnsizedView>, dynamic>();
+  test_cvref<ranges::as_rvalue_view<UnsizedView>, dynamic>();
   test_cvref<ranges::take_view<Static>, dynamic>();
   test_cvref<ranges::drop_view<Static>, dynamic>();
   test_cvref<ranges::take_view<Dynamic>, dynamic>();
