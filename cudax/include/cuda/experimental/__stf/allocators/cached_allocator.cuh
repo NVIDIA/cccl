@@ -34,10 +34,10 @@
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/monitor.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdlib>
-#include <mutex>
 #include <queue>
 #include <string>
 #include <unordered_map>
@@ -63,6 +63,10 @@ public:
       : root_allocator(mv(root_allocator_))
   {}
 
+  // A copy would duplicate the cache entries of buffers it does not own
+  cached_block_allocator(const cached_block_allocator&)            = delete;
+  cached_block_allocator& operator=(const cached_block_allocator&) = delete;
+
   /**
    * @brief Allocates a memory block.
    *
@@ -79,22 +83,23 @@ public:
   {
     EXPECT(s > 0);
 
-    ::std::scoped_lock g(allocator_mutex);
-    if (auto it = free_cache.find(memory_node); it != free_cache.end())
-    {
-      per_place_map_t& m = it->second;
-      if (auto it2 = m.find(s); it2 != m.end())
+    return free_cache->*[&](free_cache_t& cache) {
+      if (auto it = cache.find(memory_node); it != cache.end())
       {
-        alloc_cache_entry& e = it2->second;
-        prereqs.merge(mv(e.prereq));
-        void* result = e.ptr;
-        m.erase(it2);
-        return result;
+        per_place_map_t& m = it->second;
+        if (auto it2 = m.find(s); it2 != m.end())
+        {
+          alloc_cache_entry& e = it2->second;
+          prereqs.merge(mv(e.prereq));
+          void* result = e.ptr;
+          m.erase(it2);
+          return result;
+        }
       }
-    }
 
-    // That is a miss, we need to allocate data using the root allocator
-    return root_allocator.allocate(ctx, memory_node, s, prereqs);
+      // That is a miss, we need to allocate data using the root allocator
+      return root_allocator.allocate(ctx, memory_node, s, prereqs);
+    };
   }
 
   /**
@@ -112,9 +117,10 @@ public:
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
     (void) ctx;
-    ::std::scoped_lock g(allocator_mutex);
-    // We do not call the deallocate method of the root allocator, we discard buffers instead
-    free_cache[memory_node].emplace(sz, alloc_cache_entry{ptr, prereqs});
+    free_cache->*[&](free_cache_t& cache) {
+      // We do not call the deallocate method of the root allocator, we discard buffers instead
+      cache[memory_node].emplace(sz, alloc_cache_entry{ptr, prereqs});
+    };
   }
 
   /**
@@ -123,11 +129,7 @@ public:
    */
   event_list deinit(backend_ctx_untyped& ctx) override
   {
-    ::std::unordered_map<data_place, per_place_map_t, hash<data_place>> free_cache_janitor;
-    {
-      ::std::scoped_lock g(allocator_mutex);
-      free_cache.swap(free_cache_janitor);
-    }
+    free_cache_t free_cache_janitor = free_cache.release();
 
     event_list result;
     for (auto& entry : free_cache_janitor)
@@ -184,9 +186,8 @@ protected:
   using per_place_map_t = ::std::unordered_multimap<size_t, alloc_cache_entry>;
 
   /// Top-level cache map mapping data_place to per_place_map_t.
-  ::std::unordered_map<data_place, per_place_map_t, hash<data_place>> free_cache;
-
-  ::std::mutex allocator_mutex;
+  using free_cache_t = ::std::unordered_map<data_place, per_place_map_t, hash<data_place>>;
+  monitor<free_cache_t> free_cache;
 };
 
 /**
@@ -225,6 +226,10 @@ public:
       : root_allocator(mv(root_allocator_))
   {}
 
+  // A copy would duplicate the cache entries of buffers it does not own
+  cached_block_allocator_fifo(const cached_block_allocator_fifo&)            = delete;
+  cached_block_allocator_fifo& operator=(const cached_block_allocator_fifo&) = delete;
+
   /**
    * @brief Allocates a memory block.
    *
@@ -241,50 +246,51 @@ public:
   {
     EXPECT(s > 0);
 
-    ::std::scoped_lock g(allocator_mutex);
-    if (auto it = free_cache.find(memory_node); it != free_cache.end())
-    {
-      per_place_map_t& size_map = it->second;
-      if (auto it2 = size_map.find(s); it2 != size_map.end() && !it2->second.empty())
+    return cache->*[&](cache_t& c) -> void* {
+      if (auto it = c.free.find(memory_node); it != c.free.end())
       {
-        // Retrieve the first (oldest) entry.
-        alloc_cache_entry e = std::move(it2->second.front());
-        it2->second.pop();
-
-        // Optionally, remove the key if the queue is now empty.
-        if (it2->second.empty())
+        per_place_map_t& size_map = it->second;
+        if (auto it2 = size_map.find(s); it2 != size_map.end() && !it2->second.empty())
         {
-          size_map.erase(it2);
+          // Retrieve the first (oldest) entry.
+          alloc_cache_entry e = std::move(it2->second.front());
+          it2->second.pop();
+
+          // Optionally, remove the key if the queue is now empty.
+          if (it2->second.empty())
+          {
+            size_map.erase(it2);
+          }
+
+          prereqs.merge(std::move(e.prereq));
+          return e.ptr;
         }
-
-        prereqs.merge(std::move(e.prereq));
-        return e.ptr;
       }
-    }
 
-    // That is a miss, we need to allocate data using the root allocator
+      // That is a miss, we need to allocate data using the root allocator
 
-    /* Create one large block of memory */
-    static const size_t cnt = [] {
-      const char* fifo_env = ::std::getenv("CUDASTF_CACHED_FIFO");
-      return (fifo_env ? atol(fifo_env) : 50);
-    }();
+      /* Create one large block of memory */
+      static const size_t cnt = [] {
+        const char* fifo_env = ::std::getenv("CUDASTF_CACHED_FIFO");
+        return (fifo_env ? atol(fifo_env) : 50);
+      }();
 
-    ::std::ptrdiff_t large_sz = cnt * s;
-    auto* base                = root_allocator.allocate(ctx, memory_node, large_sz, prereqs);
-    _CCCL_ASSERT(large_sz >= 0, "failed to allocate large buffer");
+      ::std::ptrdiff_t large_sz = cnt * s;
+      auto* base                = root_allocator.allocate(ctx, memory_node, large_sz, prereqs);
+      _CCCL_ASSERT(large_sz >= 0, "failed to allocate large buffer");
 
-    large_allocations[memory_node].push_back(::std::make_pair(base, large_sz));
+      c.large_allocations[memory_node].push_back(::std::make_pair(base, large_sz));
 
-    /* Populate the cache with sub-entries from this large block, except the
-     * first entry which is used immediately */
-    auto& per_node = free_cache[memory_node][s];
-    for (size_t k = 1; k < cnt; k++)
-    {
-      per_node.push(alloc_cache_entry{(char*) base + s * k, prereqs});
-    }
+      /* Populate the cache with sub-entries from this large block, except the
+       * first entry which is used immediately */
+      auto& per_node = c.free[memory_node][s];
+      for (size_t k = 1; k < cnt; k++)
+      {
+        per_node.push(alloc_cache_entry{(char*) base + s * k, prereqs});
+      }
 
-    return base;
+      return base;
+    };
   }
 
   /**
@@ -302,10 +308,11 @@ public:
     backend_ctx_untyped& ctx, const data_place& memory_node, event_list& prereqs, void* ptr, size_t sz) override
   {
     (void) ctx;
-    ::std::scoped_lock g(allocator_mutex);
-    // We do not call the deallocate method of the root allocator, we discard buffers instead.
-    // Note that we do not need to keep track of the "large buffer" from which this originated
-    free_cache[memory_node][sz].push(alloc_cache_entry{ptr, prereqs});
+    cache->*[&](cache_t& c) {
+      // We do not call the deallocate method of the root allocator, we discard buffers instead.
+      // Note that we do not need to keep track of the "large buffer" from which this originated
+      c.free[memory_node][sz].push(alloc_cache_entry{ptr, prereqs});
+    };
   }
 
   /**
@@ -314,14 +321,10 @@ public:
    */
   event_list deinit(backend_ctx_untyped& ctx) override
   {
-    decltype(free_cache) free_cache_janitor;
-    {
-      ::std::scoped_lock g(allocator_mutex);
-      free_cache.swap(free_cache_janitor);
-    }
+    cache_t janitor = cache.release();
 
     event_list result;
-    for (auto& [where, size_map] : free_cache_janitor)
+    for (auto& [where, size_map] : janitor.free)
     {
       event_list per_place_result;
 
@@ -339,7 +342,7 @@ public:
       }
 
       // Then we actually deallocate memory: for each place, there is a vector of large allocations
-      for (auto& alloc : large_allocations[where])
+      for (auto& alloc : janitor.large_allocations[where])
       {
         void* base      = alloc.first;
         size_t large_sz = alloc.second;
@@ -401,9 +404,11 @@ protected:
   // suballocations. The deallocate method only return ptr/sz so we loose track
   // of the connection between large blocks from the root allocator, and
   // small allocations, but we simply clear these blocks at the end.
-  ::std::unordered_map<data_place, per_place_map_t, hash<data_place>> free_cache;
-  ::std::unordered_map<data_place, ::std::vector<::std::pair<void*, size_t>>, hash<data_place>> large_allocations;
-
-  ::std::mutex allocator_mutex;
+  struct cache_t
+  {
+    ::std::unordered_map<data_place, per_place_map_t, hash<data_place>> free;
+    ::std::unordered_map<data_place, ::std::vector<::std::pair<void*, size_t>>, hash<data_place>> large_allocations;
+  };
+  monitor<cache_t> cache;
 };
 } // end namespace cuda::experimental::stf

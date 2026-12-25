@@ -228,9 +228,9 @@ public:
     refcnt.store(0);
 
     // This will automatically create a weak_ptr from the shared_ptr
-    ctx.get_state().logical_data_ids_mutex.lock();
-    ctx.get_state().logical_data_ids.emplace(get_unique_id(), *this);
-    ctx.get_state().logical_data_ids_mutex.unlock();
+    ctx.get_state().logical_data_ids->*[&](auto& ids) {
+      ids.emplace(get_unique_id(), *this);
+    };
 
     // It is possible that there is no valid copy (e.g. with temporary accesses)
     if (memory_node.is_invalid())
@@ -268,11 +268,9 @@ public:
         dinterface->unpin_host_memory(instance_id);
         inst.automatically_pinned = false;
         // The object is not constructed: the context must not keep a reference to it
-        {
-          auto& ctx_st = this->ctx.get_state();
-          ::std::scoped_lock guard(ctx_st.logical_data_ids_mutex);
-          ctx_st.logical_data_ids.erase(get_unique_id());
-        }
+        this->ctx.get_state().logical_data_ids->*[&](auto& ids) {
+          ids.erase(get_unique_id());
+        };
         _CCCL_THROW(::std::logic_error,
                     "host memory that is not registered cannot be given to a context that finalizes "
                     "asynchronously and records its copies in a CUDA graph: register it first (e.g. "
@@ -1947,21 +1945,19 @@ inline void reserved::logical_data_untyped_impl::erase() noexcept
     // data may be called after finalize()
     h_state.clear();
 
-    ctx_st.logical_data_ids_mutex.lock();
+    ctx_st.logical_data_ids->*[&](auto& ids) {
+      // This unique ID is not associated to a pointer anymore (and should never be reused !)
+      //
+      // This SHOULD be in the table because that piece of data was created
+      // in this context and cannot already have been destroyed.
+      auto erased = ids.erase(get_unique_id());
+      EXPECT(erased == 1UL, "ERROR: prematurely destroyed data");
 
-    // This unique ID is not associated to a pointer anymore (and should never be reused !)
-    //
-    // This SHOULD be in the table because that piece of data was created
-    // in this context and cannot already have been destroyed.
-    auto erased = ctx_st.logical_data_ids.erase(get_unique_id());
-    EXPECT(erased == 1UL, "ERROR: prematurely destroyed data");
-
-    if (ctx_st.logical_data_stats_enabled)
-    {
-      ctx_st.previous_logical_data_stats.push_back(::std::make_pair(get_symbol(), dinterface->data_footprint()));
-    }
-
-    ctx_st.logical_data_ids_mutex.unlock();
+      if (ctx_st.logical_data_stats_enabled)
+      {
+        ctx_st.previous_logical_data_stats.push_back(::std::make_pair(get_symbol(), dinterface->data_footprint()));
+      }
+    };
 
     // Make sure this we do not erase this twice. For example after calling
     // finalize() there is no need to erase it again in the constructor
@@ -2259,9 +2255,9 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
 inline void backend_ctx_untyped::impl::erase_all_logical_data()
 {
   /* Since we modify the map while iterating on it, we will copy it */
-  logical_data_ids_mutex.lock();
-  auto logical_data_ids_cpy = logical_data_ids;
-  logical_data_ids_mutex.unlock();
+  auto logical_data_ids_cpy = logical_data_ids->*[](const logical_data_ids_t& ids) {
+    return ids;
+  };
 
   /* Erase all logical data created in this context */
   for (auto p : logical_data_ids_cpy)
@@ -2273,89 +2269,89 @@ inline void backend_ctx_untyped::impl::erase_all_logical_data()
 
 inline void backend_ctx_untyped::impl::print_logical_data_summary() const
 {
-  ::std::scoped_lock guard(logical_data_ids_mutex);
+  logical_data_ids->*[&](const logical_data_ids_t& ids) {
+    fprintf(stderr, "Context current logical data summary\n");
+    fprintf(stderr, "====================================\n");
 
-  fprintf(stderr, "Context current logical data summary\n");
-  fprintf(stderr, "====================================\n");
+    size_t total_footprint = 0;
 
-  size_t total_footprint = 0;
+    // Map to aggregate counts based on (symbol, footprint)
+    ::std::map<::std::string, ::std::map<size_t, size_t>> data_summary;
 
-  // Map to aggregate counts based on (symbol, footprint)
-  ::std::map<::std::string, ::std::map<size_t, size_t>> data_summary;
-
-  for (const auto& [id, data_impl] : logical_data_ids)
-  {
-    size_t footprint = data_impl.dinterface->data_footprint();
-    total_footprint += footprint;
-
-    ::std::string symbol = data_impl.get_symbol();
-    data_summary[symbol][footprint]++;
-  }
-
-  // Print summary
-  for (const auto& [symbol, footprints] : data_summary)
-  {
-    fprintf(stderr, "- %s,", symbol.c_str());
-    bool first = true;
-    for (const auto& [footprint, count] : footprints)
+    for (const auto& [id, data_impl] : ids)
     {
-      if (!first)
-      {
-        fprintf(stderr, " |");
-      }
-      first = false;
+      size_t footprint = data_impl.dinterface->data_footprint();
+      total_footprint += footprint;
 
-      fprintf(stderr, " %s", pretty_print_bytes(footprint).c_str());
-      if (count > 1)
-      {
-        fprintf(stderr, " (x%zu)", count);
-      }
+      ::std::string symbol = data_impl.get_symbol();
+      data_summary[symbol][footprint]++;
     }
-    fprintf(stderr, "\n");
-  }
 
-  fprintf(stderr, "====================================\n");
-  fprintf(stderr, "Current footprint : %s\n", pretty_print_bytes(total_footprint).c_str());
-  fprintf(stderr, "====================================\n");
-
-  size_t total_footprint_destroyed = 0;
-
-  // Map to aggregate counts based on (symbol, footprint)
-  ::std::map<::std::string, ::std::map<size_t, size_t>> destroyed_data_summary;
-
-  for (const auto& [symbol, footprint] : previous_logical_data_stats)
-  {
-    total_footprint_destroyed += footprint;
-    destroyed_data_summary[symbol][footprint]++;
-  }
-
-  // Print summary
-  for (const auto& [symbol, footprints] : destroyed_data_summary)
-  {
-    fprintf(stderr, "- %s,", symbol.c_str());
-    bool first = true;
-    for (const auto& [footprint, count] : footprints)
+    // Print summary
+    for (const auto& [symbol, footprints] : data_summary)
     {
-      if (!first)
+      fprintf(stderr, "- %s,", symbol.c_str());
+      bool first = true;
+      for (const auto& [footprint, count] : footprints)
       {
-        fprintf(stderr, " |");
-      }
-      first = false;
+        if (!first)
+        {
+          fprintf(stderr, " |");
+        }
+        first = false;
 
-      fprintf(stderr, " %s", pretty_print_bytes(footprint).c_str());
-      if (count > 1)
-      {
-        fprintf(stderr, " (x%zu)", count);
+        fprintf(stderr, " %s", pretty_print_bytes(footprint).c_str());
+        if (count > 1)
+        {
+          fprintf(stderr, " (x%zu)", count);
+        }
       }
+      fprintf(stderr, "\n");
     }
-    fprintf(stderr, "\n");
-  }
 
-  fprintf(stderr, "====================================\n");
-  fprintf(stderr, "Destroyed footprint : %s\n", pretty_print_bytes(total_footprint_destroyed).c_str());
-  fprintf(stderr, "====================================\n");
-  fprintf(stderr, "Total footprint : %s\n", pretty_print_bytes(total_footprint + total_footprint_destroyed).c_str());
-  fprintf(stderr, "====================================\n");
+    fprintf(stderr, "====================================\n");
+    fprintf(stderr, "Current footprint : %s\n", pretty_print_bytes(total_footprint).c_str());
+    fprintf(stderr, "====================================\n");
+
+    size_t total_footprint_destroyed = 0;
+
+    // Map to aggregate counts based on (symbol, footprint)
+    ::std::map<::std::string, ::std::map<size_t, size_t>> destroyed_data_summary;
+
+    for (const auto& [symbol, footprint] : previous_logical_data_stats)
+    {
+      total_footprint_destroyed += footprint;
+      destroyed_data_summary[symbol][footprint]++;
+    }
+
+    // Print summary
+    for (const auto& [symbol, footprints] : destroyed_data_summary)
+    {
+      fprintf(stderr, "- %s,", symbol.c_str());
+      bool first = true;
+      for (const auto& [footprint, count] : footprints)
+      {
+        if (!first)
+        {
+          fprintf(stderr, " |");
+        }
+        first = false;
+
+        fprintf(stderr, " %s", pretty_print_bytes(footprint).c_str());
+        if (count > 1)
+        {
+          fprintf(stderr, " (x%zu)", count);
+        }
+      }
+      fprintf(stderr, "\n");
+    }
+
+    fprintf(stderr, "====================================\n");
+    fprintf(stderr, "Destroyed footprint : %s\n", pretty_print_bytes(total_footprint_destroyed).c_str());
+    fprintf(stderr, "====================================\n");
+    fprintf(stderr, "Total footprint : %s\n", pretty_print_bytes(total_footprint + total_footprint_destroyed).c_str());
+    fprintf(stderr, "====================================\n");
+  };
 }
 
 // Defined here to avoid circular dependencies
@@ -2633,103 +2629,108 @@ inline void reclaim_memory(
   for (int pass = first_pass; (reclaimed_s < requested_s) && (eligible_data_size < requested_s) && (pass <= 2); pass++)
   {
     // Get the table of all logical data ids used in this context (the parent of the task)
-    ::std::scoped_lock guard(ctx_state.logical_data_ids_mutex);
-    auto& logical_data_ids = ctx_state.logical_data_ids;
-    for (auto& e : logical_data_ids)
-    {
-      auto& d = e.second;
-
-      // fprintf(stderr, "Trying to reclaim logical data (id %d)\n", e.first);
-
-      if (d.has_ref())
+    const bool reclaimed_enough = ctx_state.logical_data_ids->*[&](auto& logical_data_ids) {
+      for (auto& e : logical_data_ids)
       {
-        // Ignore logical data which are currently being used (e.g. those being acquired)
-        continue;
-      }
+        auto& d = e.second;
 
-      // Do not try to reclaim memory from a frozen logical data (XXX we might restrict this for write-only or rw
-      // frozen data)
-      if (d.frozen_flag)
-      {
-        continue;
-      }
+        // fprintf(stderr, "Trying to reclaim logical data (id %d)\n", e.first);
 
-      // We go through all data instances
+        if (d.has_ref())
+        {
+          // Ignore logical data which are currently being used (e.g. those being acquired)
+          continue;
+        }
 
-      size_t ninstances = d.get_data_instance_count();
-      for (auto i : each(instance_id_t(ninstances)))
-      {
-        auto& inst = d.get_data_instance(i);
-
-        // Some data instances are not eligible for reclaiming (e.g. memory allocated by users)
-        if (!inst.reclaimable)
+        // Do not try to reclaim memory from a frozen logical data (XXX we might restrict this for write-only or rw
+        // frozen data)
+        if (d.frozen_flag)
         {
           continue;
         }
 
-        // Only reclaim allocated memory
-        if (!inst.is_allocated())
+        // We go through all data instances
+
+        size_t ninstances = d.get_data_instance_count();
+        for (auto i : each(instance_id_t(ninstances)))
         {
-          continue;
-        }
+          auto& inst = d.get_data_instance(i);
 
-        // Only reclaim on the requested data place
-        if (to_index(inst.get_dplace()) != memory_node)
-        {
-          continue;
-        }
-
-        assert(inst.get_used());
-
-        bool eligible      = true;
-        auto current_state = inst.get_msir();
-
-        switch (pass)
-        {
-          case 0:
-            // Only process locally invalid instances
-            if (current_state != reserved::msir_state_id::invalid)
-            {
-              eligible = false;
-            }
-            break;
-          case 1:
-            // Only process instances which will not require a write back (ie. exclude
-            // reserved::msir_state_id::modified)
-            if (current_state == reserved::msir_state_id::modified)
-            {
-              eligible = false;
-            }
-            break;
-          default:
-            // no-op
-            break;
-        }
-
-        // If this data instance meets all criteria, do reclaim it
-        if (eligible)
-        {
-          if (pass == 2 || pass == 1)
+          // Some data instances are not eligible for reclaiming (e.g. memory allocated by users)
+          if (!inst.reclaimable)
           {
-            // In this case, we do not try to reclaim it
-            // immediately, but we put it in a vector which will be
-            // sorted after in order to implement a LRU policy
-            eligible_data.emplace_back(&inst, &d, instance_id_t(i), inst.max_prereq_id());
-            eligible_data_size += inst.allocated_size;
             continue;
           }
-          // This does not consumes prereqs, but produces new ones
-          prereqs.merge(d.do_reclaim(place, i));
 
-          reclaimed_s += inst.allocated_size;
-          // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
-          if (reclaimed_s >= requested_s)
+          // Only reclaim allocated memory
+          if (!inst.is_allocated())
           {
-            return;
+            continue;
           }
-        }
-      } // end loop over of data instances
-    } // end loop over logical data ids
+
+          // Only reclaim on the requested data place
+          if (to_index(inst.get_dplace()) != memory_node)
+          {
+            continue;
+          }
+
+          assert(inst.get_used());
+
+          bool eligible      = true;
+          auto current_state = inst.get_msir();
+
+          switch (pass)
+          {
+            case 0:
+              // Only process locally invalid instances
+              if (current_state != reserved::msir_state_id::invalid)
+              {
+                eligible = false;
+              }
+              break;
+            case 1:
+              // Only process instances which will not require a write back (ie. exclude
+              // reserved::msir_state_id::modified)
+              if (current_state == reserved::msir_state_id::modified)
+              {
+                eligible = false;
+              }
+              break;
+            default:
+              // no-op
+              break;
+          }
+
+          // If this data instance meets all criteria, do reclaim it
+          if (eligible)
+          {
+            if (pass == 2 || pass == 1)
+            {
+              // In this case, we do not try to reclaim it
+              // immediately, but we put it in a vector which will be
+              // sorted after in order to implement a LRU policy
+              eligible_data.emplace_back(&inst, &d, instance_id_t(i), inst.max_prereq_id());
+              eligible_data_size += inst.allocated_size;
+              continue;
+            }
+            // This does not consumes prereqs, but produces new ones
+            prereqs.merge(d.do_reclaim(place, i));
+
+            reclaimed_s += inst.allocated_size;
+            // fprintf(stderr, "RECLAIMED %ld / %ld - last prereq id was %d\n", reclaimed_s, requested_s);
+            if (reclaimed_s >= requested_s)
+            {
+              return true;
+            }
+          }
+        } // end loop over of data instances
+      } // end loop over logical data ids
+      return false;
+    };
+    if (reclaimed_enough)
+    {
+      return;
+    }
   } // end loop pass
 
   // Setting this variable to a non-zero value will disable the LRU policy
