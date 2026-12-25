@@ -168,6 +168,7 @@ file(
   *.cu
   *.cpp
 )
+cccl_shard_list(example_srcs)
 
 foreach (thrust_target IN LISTS THRUST_TARGETS)
   foreach (example_src IN LISTS example_srcs)

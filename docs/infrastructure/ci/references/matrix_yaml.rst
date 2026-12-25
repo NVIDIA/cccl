@@ -112,6 +112,11 @@ Current defaults for all tags are defined in the ``tags`` section of ``ci/matrix
        ``ci/util/build_and_test_targets.sh`` for the ``target`` project, but works for any job.
    * - ``cmake_options``
      - Extra CMake defines, passed as ``-cmake_options "<value>"``.
+   * - ``num_shards``
+     - Number of shards. Each job of the entry runs once for each shard, with
+       ``-num-shards <num_shards> -shard <1 to num_shards>``, and does one part of the work. The test
+       job of a shard uses the build job of the same shard. Only for projects whose CMake code
+       splits its lists of tests with ``cccl_shard_list``.
    * - ``environment``
      - Environment variables injected into the job.
 

@@ -105,6 +105,7 @@ file(
   *.cu
   *.cpp
 )
+cccl_shard_list(test_srcs)
 
 # Add common tests to all configs:
 foreach (thrust_target IN LISTS THRUST_TARGETS)

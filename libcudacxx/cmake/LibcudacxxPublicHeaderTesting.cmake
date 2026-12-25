@@ -23,6 +23,8 @@ if ("Clang" STREQUAL "${CMAKE_CUDA_COMPILER_ID}")
   list(REMOVE_ITEM public_headers "annotated_ptr")
 endif()
 
+cccl_shard_list(public_headers)
+
 function(libcudacxx_add_public_header_test_target target_name)
   if (NOT ARGN)
     return()

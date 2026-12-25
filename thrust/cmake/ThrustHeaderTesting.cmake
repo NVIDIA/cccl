@@ -79,6 +79,7 @@ function(thrust_add_header_test thrust_target label definitions)
     ${headers_exclude_details_globs}
   )
   list(REMOVE_ITEM headers ${headers_exclude_details})
+  cccl_shard_list(headers)
 
   foreach (lang IN LISTS langs)
     set(headertest_target ${config_prefix}.headers.${label})
