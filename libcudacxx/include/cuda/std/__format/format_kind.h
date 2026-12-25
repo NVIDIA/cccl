@@ -23,6 +23,7 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__concepts/same_as.h>
 #include <cuda/std/__fwd/format.h>
+#include <cuda/std/__fwd/optional.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__tuple_dir/tuple_like.h>
 #include <cuda/std/__type_traits/always_false.h>
@@ -76,9 +77,13 @@ template <class _Rp>
 }
 
 template <class _Rp>
-inline constexpr range_format
-  format_kind<_Rp, enable_if_t<ranges::input_range<_Rp> && same_as<_Rp, remove_cvref_t<_Rp>>>> =
-    ::cuda::std::__fmt_format_kind_default<_Rp>();
+inline constexpr range_format format_kind<
+  _Rp,
+  enable_if_t<!__is_cuda_std_optional_v<_Rp> && ranges::input_range<_Rp> && same_as<_Rp, remove_cvref_t<_Rp>>>> =
+  ::cuda::std::__fmt_format_kind_default<_Rp>();
+
+template <class _Tp>
+inline constexpr range_format format_kind<optional<_Tp>> = range_format::disabled;
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

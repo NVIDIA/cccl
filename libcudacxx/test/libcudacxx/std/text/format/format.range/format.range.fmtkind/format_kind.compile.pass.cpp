@@ -40,8 +40,12 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
+#include <cuda/std/optional>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
+
+static_assert(cuda::std::format_kind<cuda::std::optional<int>> == cuda::std::range_format::disabled);
+static_assert(cuda::std::format_kind<cuda::std::optional<int&>> == cuda::std::range_format::disabled);
 
 // [format.range.fmtkind]
 // If same_as<remove_cvref_t<ranges::range_reference_t<R>>, R> is true,
