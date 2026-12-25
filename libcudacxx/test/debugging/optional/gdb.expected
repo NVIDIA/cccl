@@ -43,33 +43,33 @@ cuda::std::array<cuda::std::optional<int>, 2> = {
 cuda::std::nullopt
 =============== optional_ref.disengaged end ===============
 =============== optional_ref.engaged begin ===============
-const cuda::std::optional<int &> & = {
+const cuda::std::optional<int&> & = {
   value = 88
 }
 =============== optional_ref.engaged end ===============
 =============== optional_ref.engaged_zero begin ===============
-const cuda::std::optional<int &> & = {
+const cuda::std::optional<int&> & = {
   value = 0
 }
 =============== optional_ref.engaged_zero end ===============
 =============== optional_ref.update.before begin ===============
-const cuda::std::optional<int &> & = {
+const cuda::std::optional<int&> & = {
   value = 1
 }
 =============== optional_ref.update.before end ===============
 =============== optional_ref.update.after begin ===============
-const cuda::std::optional<int &> & = {
+const cuda::std::optional<int&> & = {
   value = 2
 }
 =============== optional_ref.update.after end ===============
 =============== optional_ref.alias begin ===============
-const cuda::std::optional<int &> & = {
+const cuda::std::optional<int&> & = {
   value = 88
 }
 =============== optional_ref.alias end ===============
 =============== optional_ref.nested begin ===============
-cuda::std::array<cuda::std::optional<int &>, 2> = {
-  [0] = cuda::std::optional<int &> = {
+cuda::std::array<cuda::std::optional<int&>, 2> = {
+  [0] = cuda::std::optional<int&> = {
     value = 88
   },
   [1] = cuda::std::nullopt

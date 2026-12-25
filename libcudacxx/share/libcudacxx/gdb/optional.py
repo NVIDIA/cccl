@@ -28,9 +28,15 @@ class OptionalPrinter:
     """Expose cuda::std::optional metadata and value to GDB."""
 
     def __init__(self, value: gdb.Value) -> None:
-        # Use strip_typedefs() to resolve type aliases/typedefs (e.g. optional_alias)
-        # while keeping const/reference qualifiers.
-        self.type_name = cccl_common.public_type_name(value.type.strip_typedefs())
+        # GDB leaves the alias on a reference target when stripping the outer type.
+        value_type = value.type.strip_typedefs()
+        target_type = cccl_common.strip_reference(value_type).strip_typedefs()
+        self.type_name = cccl_common.public_type_name(target_type)
+        if value_type.code == gdb.TYPE_CODE_REF:
+            self.type_name += " &"
+        elif value_type.code == gdb.TYPE_CODE_RVALUE_REF:
+            self.type_name += " &&"
+
         value = cccl_common.strip_reference_value(value)
         self.value = value
         self.type = cccl_common.canonical_type(value.type)
