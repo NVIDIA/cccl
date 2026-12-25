@@ -25,6 +25,7 @@
 #include <cuda/std/__concepts/invocable.h>
 #include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__fwd/optional.h>
+#include <cuda/std/__iterator/wrap_iter.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__optional/bad_optional_access.h>
 #include <cuda/std/__optional/nullopt.h>
@@ -84,6 +85,7 @@ class optional<_Tp&>
 
 public:
   using value_type = __raw_type&;
+  using iterator   = __wrap_iter<_Tp*>;
 
   // Use of {} vs = default is deliberate. = default may value-initialize, while {} is
   // guaranteed to do absolutely nothing.
@@ -242,6 +244,19 @@ public:
   _CCCL_API constexpr void swap(optional& __rhs) noexcept
   {
     return ::cuda::std::swap(__value_, __rhs.__value_);
+  }
+
+  // [optional.ref.iterators]
+  //! @brief Returns an iterator to the referenced object, or the end iterator when disengaged.
+  [[nodiscard]] _CCCL_API constexpr iterator begin() const noexcept
+  {
+    return iterator{get_ptr()};
+  }
+
+  //! @brief Returns the past-the-end iterator.
+  [[nodiscard]] _CCCL_API constexpr iterator end() const noexcept
+  {
+    return begin() + has_value();
   }
 
   _CCCL_API constexpr _Tp* operator->() const noexcept

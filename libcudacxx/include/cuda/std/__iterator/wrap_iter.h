@@ -137,6 +137,8 @@ private:
   friend class basic_string;
   template <class _Tp, class _Alloc>
   friend class vector;
+  template <class _Tp>
+  friend class optional;
   template <class _Tp, size_t>
   friend class span;
 };
