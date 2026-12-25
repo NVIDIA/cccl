@@ -556,9 +556,12 @@
       evaluated as sinpi(x) = pi*x on a scaled argument, so denormal inputs keep
       their precision.  sin(r) and cos(r) reuse the sincos kernels: the
       Taylor kernel at fpmp2_accuracy::high, the minimax kernels otherwise.
-      sinpi and cospi call sincospi. fp64mp2 stays on the double-precision
-      fallback, the same at every level.
+      sinpi and cospi call sincospi.
       Accuracy: 46 bits.
+      fp64mp2 splits both limbs the same way, so the parity of n counts the
+      low limb at every magnitude, multiplies the folded fraction by a pi
+      pair and evaluates the Taylor kernel of sincos, the same at every
+      level.  Below 2^-500 sinpi(f) = pi*f on a scaled argument.
 
     asin(x), acos(x), atan(x), atan2(y, x) for fp32mp2:
       Two kernels behind one entry code, selected by the accuracy level of
