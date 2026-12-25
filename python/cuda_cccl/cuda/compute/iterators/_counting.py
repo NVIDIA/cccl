@@ -66,7 +66,7 @@ class CountingIterator(IteratorBase):
 
             extern "C" __device__ void {symbol}(void* state, void* offset) {{
                 auto* s = static_cast<{cpp_type}*>(state);
-                auto dist = *static_cast<uint64_t*>(offset);
+                auto dist = *static_cast<int64_t*>(offset);
                 *s += static_cast<{cpp_type}>(dist);
             }}
         """).strip()
