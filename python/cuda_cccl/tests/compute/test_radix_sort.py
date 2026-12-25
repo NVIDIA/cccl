@@ -513,6 +513,35 @@ def test_radix_sort_double_buffer():
     np.testing.assert_array_equal(h_out_values, h_in_values)
 
 
+def test_radix_sort_double_buffer_after_empty_call():
+    def sort_pairs(h_in_keys):
+        num_items = h_in_keys.size
+        keys_double_buffer = DoubleBuffer(
+            DeviceArray.from_numpy(h_in_keys),
+            DeviceArray.empty(h_in_keys.shape, h_in_keys.dtype),
+        )
+        values_double_buffer = DoubleBuffer(
+            DeviceArray.from_numpy(np.arange(num_items, dtype="int64")),
+            DeviceArray.empty(h_in_keys.shape, "int64"),
+        )
+        cuda.compute.radix_sort(
+            d_in_keys=keys_double_buffer,
+            d_out_keys=None,
+            d_in_values=values_double_buffer,
+            d_out_values=None,
+            num_items=num_items,
+            order=SortOrder.ASCENDING,
+        )
+        return values_double_buffer.current().copy_to_host()
+
+    # A call with zero-length buffers must not change the result of later calls
+    sort_pairs(np.zeros(0, dtype="int32"))
+    h_in_keys = np.array([5, 3, 9, 1, 7, 0, 8, 2], dtype="int32")
+    np.testing.assert_array_equal(
+        sort_pairs(h_in_keys), np.argsort(h_in_keys, stable=True)
+    )
+
+
 def _run(sorter, *, d_in_keys, d_out_keys, d_in_values, d_out_values, num_items):
     bytes_needed = sorter(
         temp_storage=None,
