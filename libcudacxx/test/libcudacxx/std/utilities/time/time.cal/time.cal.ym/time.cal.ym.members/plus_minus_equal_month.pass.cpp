@@ -83,5 +83,11 @@ int main(int, char**)
     assert(ym.year() == y);
   }
 
+  { // carry into the year
+    year_month ym{year{2000}, month{12}};
+    assert((ym += months{1}) == year_month(year{2001}, month{1}));
+    assert((ym -= months{1}) == year_month(year{2000}, month{12}));
+  }
+
   return 0;
 }
