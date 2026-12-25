@@ -14,6 +14,7 @@
 
 #include <cuda/std/bitset>
 #include <cuda/std/cassert>
+#include <cuda/std/type_traits>
 
 #include <nv/target>
 // #include <cuda/std/algorithm> // for 'min' and 'max'
@@ -26,6 +27,17 @@
 #endif // TEST_HAS_EXCEPTIONS()
 
 TEST_NV_DIAG_SUPPRESS(186)
+
+// A character type must be trivially default constructible.
+class PrivateDefaultCtor
+{
+  PrivateDefaultCtor() = default;
+
+public:
+  TEST_FUNC explicit PrivateDefaultCtor(char) {}
+};
+
+static_assert(!cuda::std::is_constructible_v<cuda::std::bitset<8>, const PrivateDefaultCtor*>);
 
 #if TEST_HAS_EXCEPTIONS()
 template <cuda::std::size_t N>
