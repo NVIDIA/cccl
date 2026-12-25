@@ -114,6 +114,15 @@ TEST_CASE("TestMismatchBoundedWithExec", "[mismatch]")
   REQUIRE(result.second - b.begin() == 2);
 }
 
+TEST_CASE("TestMismatchDifferentValueTypes", "[mismatch]")
+{
+  thrust::device_vector<int> a{1, 2, 3, 4};
+  thrust::device_vector<double> b{1.0, 2.0, 3.5, 4.0};
+
+  REQUIRE(thrust::mismatch(a.begin(), a.end(), b.begin()).first - a.begin() == 2);
+  REQUIRE(thrust::mismatch(a.begin(), a.end(), b.begin(), b.end()).first - a.begin() == 2);
+}
+
 template <typename InputIterator1, typename InputIterator2>
 cuda::std::pair<InputIterator1, InputIterator2>
 mismatch(my_system& system, InputIterator1 first, InputIterator1, InputIterator2)
