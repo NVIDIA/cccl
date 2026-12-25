@@ -251,13 +251,13 @@ try
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 struct __align__({1}) storage_t {{
-  char data[{0}];
+  {0};
 }};
 struct __align__({3}) items_storage_t {{
-  char data[{2}];
+  {2};
 }};
 struct __align__({5}) num_out_storage_t {{
-  char data[{4}];
+  {4};
 }};
 {6}
 {7}
@@ -293,11 +293,11 @@ static_assert(
   cub::detail::vsmem_helper_impl<typename device_unique_by_key_vsmem::agent_t>::vsmem_per_block == 0,
   "CCCL.C DeviceSelect::UniqueByKey does not support VSMEM-backed kernels");
 )XXX",
-    input_keys_it.value_type.size, // 0
+    make_storage_member(input_keys_it.value_type.size, input_keys_it.value_type.alignment), // 0
     input_keys_it.value_type.alignment, // 1
-    input_values_it.value_type.size, // 2
+    make_storage_member(input_values_it.value_type.size, input_values_it.value_type.alignment), // 2
     input_values_it.value_type.alignment, // 3
-    output_values_it.value_type.size, // 4
+    make_storage_member(output_values_it.value_type.size, output_values_it.value_type.alignment), // 4
     output_values_it.value_type.alignment, // 5
     input_keys_iterator_src, // 6
     input_values_iterator_src, // 7

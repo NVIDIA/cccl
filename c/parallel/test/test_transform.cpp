@@ -109,6 +109,10 @@ C2H_TEST("Transform generates UBLKCP on SM90", "[transform][ublkcp]")
   {
     return;
   }
+  if (!has_nvdisasm())
+  {
+    SKIP("nvdisasm is required to check for UBLKCP");
+  }
 
   cccl_device_transform_build_result_t build{};
   operation_t op = make_operation("op", get_unary_op(get_type_info<int>().type));

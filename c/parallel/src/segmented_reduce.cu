@@ -187,7 +187,7 @@ try
 #include <cub/device/dispatch/kernels/kernel_segmented_reduce.cuh>
 {0}
 struct __align__({2}) storage_t {{
-  char data[{1}];
+  {1};
 }};
 {3}
 {4}
@@ -203,7 +203,7 @@ static_assert(
   "Host generated and JIT compiled policy mismatch");
 )XXX",
     jit_template_header_contents, // 0
-    input_it.value_type.size, // 1
+    make_storage_member(input_it.value_type.size, input_it.value_type.alignment), // 1
     input_it.value_type.alignment, // 2
     input_iterator_src, // 3
     output_iterator_src, // 4
