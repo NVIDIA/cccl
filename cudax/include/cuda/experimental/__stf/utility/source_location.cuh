@@ -40,6 +40,10 @@
 
 #include <functional>
 
+#ifdef UNITTESTED_FILE
+#  include <unordered_map>
+#endif // UNITTESTED_FILE
+
 namespace cuda::experimental::stf
 {
 /**
@@ -192,5 +196,36 @@ UNITTEST("with_location")
     EXPECT(w.payload.x == 3);
   };
   consume_rref(widget{3});
+};
+
+UNITTEST("source_location as the key of a hash map")
+{
+  using namespace cuda::experimental::stf;
+
+  ::std::unordered_map<::cuda::std::source_location, int, reserved::source_location_hash, reserved::source_location_equal>
+    counts;
+
+  // The default argument is evaluated where count is called
+  auto count = [&counts](::cuda::std::source_location loc = ::cuda::std::source_location::current()) {
+    counts[loc]++;
+    return loc;
+  };
+
+  ::cuda::std::source_location loc_a;
+  ::cuda::std::source_location loc_b;
+  for (int i = 0; i < 10; i++)
+  {
+    loc_a = count();
+    for (int j = 0; j < 2; j++)
+    {
+      loc_b = count();
+    }
+  }
+
+  // Two call sites give two keys, and the calls from one site fall on the same key
+  EXPECT(counts.size() == 2);
+  EXPECT(counts[loc_a] == 10);
+  EXPECT(counts[loc_b] == 20);
+  EXPECT(!reserved::source_location_equal{}(loc_a, loc_b));
 };
 #endif // UNITTESTED_FILE
