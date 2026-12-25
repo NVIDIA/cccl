@@ -24,6 +24,7 @@
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__algorithm/min.h>
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__numeric/exclusive_scan.h>
 #include <cuda/std/__numeric/inclusive_scan.h>
@@ -175,7 +176,7 @@ OutputIterator inclusive_scan(
   OutputIterator result,
   BinaryFunction binary_op)
 {
-  return inclusive_scan(exec, first, last, result, __no_init_tag{}, binary_op);
+  return scan_impl<true>(exec, first, last, result, __no_init_tag{}, binary_op);
 }
 
 template <typename DerivedPolicy,
@@ -191,7 +192,10 @@ OutputIterator inclusive_scan(
   InitialValueType init,
   BinaryFunction binary_op)
 {
-  return scan_impl<true>(exec, first, last, result, init, binary_op);
+  // accumulate in the type from https://wg21.link/P2322, like the sequential, TBB and CUDA backends
+  using ValueType =
+    ::cuda::std::__accumulator_t<BinaryFunction, thrust::detail::it_value_t<InputIterator>, InitialValueType>;
+  return scan_impl<true>(exec, first, last, result, ValueType(init), binary_op);
 }
 
 template <typename DerivedPolicy,
