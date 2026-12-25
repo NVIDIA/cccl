@@ -35,8 +35,9 @@ THRUST_NAMESPACE_BEGIN
 template <typename T, typename Allocator, bool Uninitialized = false>
 struct allocator_delete final
 {
-  using allocator_type = typename ::cuda::std::remove_cvref_t<Allocator>::template rebind<T>::other;
-  using pointer        = typename ::cuda::std::allocator_traits<allocator_type>::pointer;
+  using allocator_type =
+    typename ::cuda::std::allocator_traits<::cuda::std::remove_cvref_t<Allocator>>::template rebind_alloc<T>;
+  using pointer = typename ::cuda::std::allocator_traits<allocator_type>::pointer;
 
   _CCCL_HIDE_FROM_ABI allocator_delete(const allocator_delete&)     = default;
   _CCCL_HIDE_FROM_ABI allocator_delete(allocator_delete&&) noexcept = default;
@@ -73,7 +74,7 @@ struct allocator_delete final
 
   _CCCL_HOST_API void operator()(pointer p)
   {
-    using traits = ::cuda::std::allocator_traits<::cuda::std::remove_cvref_t<Allocator>>;
+    using traits = ::cuda::std::allocator_traits<allocator_type>;
     typename traits::allocator_type alloc_T(alloc);
 
     if (nullptr != ::cuda::std::to_address(p))
@@ -111,8 +112,9 @@ using uninitialized_allocator_delete = allocator_delete<T, Allocator, true>;
 template <typename T, typename Allocator, bool Uninitialized = false>
 struct array_allocator_delete final
 {
-  using allocator_type = typename ::cuda::std::remove_cvref_t<Allocator>::template rebind<T>::other;
-  using pointer        = typename ::cuda::std::allocator_traits<allocator_type>::pointer;
+  using allocator_type =
+    typename ::cuda::std::allocator_traits<::cuda::std::remove_cvref_t<Allocator>>::template rebind_alloc<T>;
+  using pointer = typename ::cuda::std::allocator_traits<allocator_type>::pointer;
 
   template <typename UAllocator>
   _CCCL_HOST_API array_allocator_delete(UAllocator&& other, std::size_t n) noexcept
@@ -148,7 +150,7 @@ struct array_allocator_delete final
 
   _CCCL_HOST_API void operator()(pointer p)
   {
-    using traits = ::cuda::std::allocator_traits<::cuda::std::remove_cvref_t<Allocator>>;
+    using traits = ::cuda::std::allocator_traits<allocator_type>;
     typename traits::allocator_type alloc_T(get_allocator());
     if (nullptr != ::cuda::std::to_address(p))
     {
@@ -177,6 +179,10 @@ struct array_allocator_delete final
   }
 
 private:
+  // the converting constructors and assignments read the count of other specializations
+  template <typename, typename, bool>
+  friend struct array_allocator_delete;
+
   allocator_type alloc;
   std::size_t count;
 };
