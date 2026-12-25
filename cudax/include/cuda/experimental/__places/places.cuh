@@ -375,8 +375,25 @@ public:
   }
 
   /**
-   * @brief Returns an index guaranteed to be >= 0 (0 for managed CPU, 1 for pinned CPU,  2 for device 0, 3 for device
-   * 1, ...). Requires that `p` is initialized and different from `data_place::invalid()`.
+   * @brief Whether the ordinal index fully identifies this data place.
+   *
+   * Managed memory, host memory and ordinary devices are canonical.
+   * For a canonical place `p`, `from_index(to_index(p)) == p`.
+   * A resolved place can still require additional identity, such as a
+   * green context handle or a locality domain ID.
+   */
+  _CCCL_HOST_API bool is_canonical() const
+  {
+    return is_device() || is_host() || is_managed();
+  }
+
+  /**
+   * @brief Returns the index corresponding to the device ordinal of `p`.
+   *
+   * Distinct places can share an index. Only use the index as a place
+   * identifier when `is_canonical()` holds for every place being indexed.
+   *
+   * @pre The ordinal is managed (-2), host (-1) or a valid device ordinal.
    */
   _CCCL_HOST_API friend size_t to_index(const data_place& p)
   {
@@ -387,8 +404,12 @@ public:
   }
 
   /**
-   * @brief Inverse of `to_index`: converts an index back to a `data_place`.
-   * Index 0 -> managed, 1 -> host, 2 -> device(0), 3 -> device(1), ...
+   * @brief Returns the canonical data place for an ordinal index.
+   *
+   * For every valid index, `to_index(from_index(n)) == n`. An index shared
+   * by a green context and its device always decodes to the ordinary device.
+   *
+   * @pre `n` is 0 for managed memory, 1 for host memory or 2 plus a valid device ordinal.
    */
   _CCCL_HOST_API friend data_place from_index(size_t n)
   {
@@ -2433,6 +2454,26 @@ _CCCL_HOST_API inline augmented_stream data_place::getDataStream(exec_place_reso
 }
 
 #ifdef UNITTESTED_FILE
+UNITTEST("Canonical data places round trip through ordinal indices")
+{
+  const auto check = [](const data_place& place, size_t index) {
+    EXPECT(place.is_canonical());
+    EXPECT(to_index(place) == index);
+    EXPECT(from_index(index) == place);
+  };
+  check(data_place::managed(), 0);
+  check(data_place::host(), 1);
+  const int ndevices = ::cuda::experimental::places::cuda_try<cudaGetDeviceCount>();
+  for (int d = 0; d < ndevices; ++d)
+  {
+    check(data_place::device(d), static_cast<size_t>(d) + 2);
+  }
+
+  EXPECT(!data_place::invalid().is_canonical());
+  EXPECT(!data_place::affine().is_canonical());
+  EXPECT(!data_place::device_auto().is_canonical());
+};
+
 UNITTEST("Data place equality")
 {
   // Same place type should be equal
