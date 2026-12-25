@@ -1052,6 +1052,7 @@ struct policy_selector
   int accum_size;
   type_t accum_t;
   int value_size; //!< Size of the input values. 0 means unknown, in which case accum_size is assumed.
+  bool small_input = false;
 
 private:
   // Input values smaller than the accumulator are promoted (e.g. 1-byte values summed with plus<> into an int)
@@ -1109,6 +1110,11 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto get_lookback_policy(::cuda::compute_capability cc) const
     -> ReduceByKeyLookbackPolicy
   {
+    if (cc >= ::cuda::compute_capability{9, 0} && key_size == 1 && accum_size == 2 && !small_input)
+    {
+      return __make_thrust_policy(11, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_LDG);
+    }
+
     if (cc >= ::cuda::compute_capability{12, 0})
     {
       // The SM100 tunings for small keys and accumulators use large tiles, which lose occupancy on SM120
@@ -1921,13 +1927,14 @@ struct policy_selector_from_hub
   }
 };
 
-template <class AccumT, class KeyT, class ValueT = AccumT>
+template <class AccumT, class KeyT, class ValueT = AccumT, bool SmallInput = false>
 struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
     -> ReduceByKeyPolicy
   {
-    return policy_selector{int{sizeof(KeyT)}, int{sizeof(AccumT)}, classify_type<AccumT>, int{sizeof(ValueT)}}(cc);
+    return policy_selector{
+      int{sizeof(KeyT)}, int{sizeof(AccumT)}, classify_type<AccumT>, int{sizeof(ValueT)}, SmallInput}(cc);
   }
 };
 } // namespace detail::reduce_by_key
