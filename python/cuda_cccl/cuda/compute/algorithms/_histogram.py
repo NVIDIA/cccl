@@ -123,28 +123,32 @@ class _Histogram(Serializable):
             self.build_results, self._bound_build_result
         )
 
-        # Reading the stream, the temporary storage or the arrays can run a nested
-        # histogram that shares this wrapper, so read them all before binding any
-        # launch state.
+        # Reading or converting an argument can run a nested histogram that shares
+        # this wrapper, so do that for every argument before binding any launch
+        # state.
         stream_handle = validate_and_get_stream(stream)
 
         if temp_storage is None:
             temp_storage_bytes = 0
             d_temp_storage = 0
         else:
-            temp_storage_bytes = temp_storage.nbytes
+            temp_storage_bytes = int(temp_storage.nbytes)
             # Note: this is slightly slower, but supports all ndarray-like objects as long as they support CAI
             # TODO: switch to use gpumemoryview once it's ready
-            d_temp_storage = get_data_pointer(temp_storage)
+            d_temp_storage = int(get_data_pointer(temp_storage))
 
         d_samples_state = get_cccl_iterator_state(self.d_samples_cccl, d_samples)
         d_histogram_state = get_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
+        h_num_output_levels_state = to_cccl_value_state(h_num_output_levels)
+        h_lower_level_state = to_cccl_value_state(h_lower_level)
+        h_upper_level_state = to_cccl_value_state(h_upper_level)
+        num_samples = int(num_samples)
 
         bind_cccl_iterator_state(self.d_samples_cccl, d_samples_state)
         bind_cccl_iterator_state(self.d_histogram_cccl, d_histogram_state)
-        self.h_num_output_levels_cccl.state = to_cccl_value_state(h_num_output_levels)
-        self.h_lower_level_cccl.state = to_cccl_value_state(h_lower_level)
-        self.h_upper_level_cccl.state = to_cccl_value_state(h_upper_level)
+        self.h_num_output_levels_cccl.state = h_num_output_levels_state
+        self.h_lower_level_cccl.state = h_lower_level_state
+        self.h_upper_level_cccl.state = h_upper_level_state
 
         temp_storage_bytes = loaded_build_result.compute_even(
             d_temp_storage,

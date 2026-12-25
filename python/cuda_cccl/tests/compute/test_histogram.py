@@ -642,6 +642,45 @@ def test_histogram_even_rejects_non_contiguous_on_cache_hit(strided_arg):
         make(9, strided_arg)
 
 
+@pytest.mark.thread_unsafe(
+    reason="Clears the process-wide caches, which a concurrent instance could refill."
+)
+@pytest.mark.parametrize("warm_cache", [False, True])
+@pytest.mark.parametrize("view_order", ["C", "F"])
+def test_histogram_even_accepts_size_one_axis_with_any_stride(view_order, warm_cache):
+    class DeviceArrayView:
+        def __init__(self, h_array, canonical):
+            self.base = DeviceArray.from_numpy(h_array)
+            shape = (1, h_array.size)
+            strides = (h_array.nbytes if canonical else 0, h_array.itemsize)
+            if view_order == "F":
+                shape, strides = shape[::-1], strides[::-1]
+            self.__cuda_array_interface__ = {
+                **self.base.__cuda_array_interface__,
+                "shape": shape,
+                "strides": strides,
+            }
+
+    cuda.compute.clear_all_caches()
+    h_samples = np.arange(8, dtype=np.int32)
+
+    def run(canonical):
+        d_histogram = DeviceArrayView(np.zeros(4, dtype=np.int32), canonical)
+        cuda.compute.histogram_even(
+            d_samples=DeviceArrayView(h_samples, canonical),
+            d_histogram=d_histogram,
+            num_output_levels=5,
+            lower_level=np.int32(0),
+            upper_level=np.int32(8),
+            num_samples=h_samples.size,
+        )
+        np.testing.assert_array_equal(d_histogram.base.copy_to_host(), [2] * 4)
+
+    if warm_cache:
+        run(canonical=True)
+    run(canonical=False)
+
+
 def test_histogram_even_nested_call_from_stream_protocol(cuda_stream):
     h_samples = np.arange(8, dtype=np.int32)
     d_samples = DeviceArray.from_numpy(h_samples, stream=cuda_stream)
@@ -671,8 +710,19 @@ def test_histogram_even_nested_call_from_stream_protocol(cuda_stream):
     np.testing.assert_array_equal(d_inner.copy_to_host(stream=cuda_stream), [1] * 8)
 
 
-@pytest.mark.parametrize("nesting_arg", ["temp_storage", "d_samples", "d_histogram"])
-def test_histogram_even_nested_call_from_array_interface(nesting_arg):
+@pytest.mark.parametrize(
+    "nesting_arg",
+    [
+        "temp_storage",
+        "d_samples",
+        "d_histogram",
+        "h_num_output_levels",
+        "h_lower_level",
+        "h_upper_level",
+        "num_samples",
+    ],
+)
+def test_histogram_even_nested_call_from_argument(nesting_arg):
     h_samples = np.arange(8, dtype=np.int32)
     d_samples = DeviceArray.from_numpy(h_samples)
     d_outer = DeviceArray.from_numpy(np.zeros(4, dtype=np.int32))
@@ -681,27 +731,49 @@ def test_histogram_even_nested_call_from_array_interface(nesting_arg):
     # binding would go unnoticed.
     d_inner_samples = DeviceArray.from_numpy(np.zeros(8, dtype=np.int32))
 
-    class NestingArray:
-        def __init__(self, base):
-            self._base = base
-            self.nbytes = base.nbytes
-            self.on_read = None
+    class Nesting:
+        on_read = None
 
-        @property
-        def __cuda_array_interface__(self):
+        def notify_read(self):
             on_read, self.on_read = self.on_read, None
             if on_read is not None:
                 on_read()
+
+    class NestingArray(Nesting):
+        def __init__(self, base):
+            self._base = base
+            self.nbytes = base.nbytes
+
+        @property
+        def __cuda_array_interface__(self):
+            self.notify_read()
             return self._base.__cuda_array_interface__
+
+    class NestingHostArray(Nesting, np.ndarray):
+        @property
+        def data(self):
+            self.notify_read()
+            return super().data
+
+    class NestingInt(Nesting):
+        def __init__(self, value):
+            self._value = value
+
+        def __int__(self):
+            self.notify_read()
+            return self._value
+
+    def host_array(value):
+        return np.array([value], dtype=np.int32).view(NestingHostArray)
 
     def launch_args(d_samples, d_histogram):
         num_output_levels = d_histogram.nbytes // np.dtype(np.int32).itemsize + 1
         return {
             "d_samples": d_samples,
             "d_histogram": d_histogram,
-            "h_num_output_levels": np.array([num_output_levels], dtype=np.int32),
-            "h_lower_level": np.array([0], dtype=np.int32),
-            "h_upper_level": np.array([8], dtype=np.int32),
+            "h_num_output_levels": host_array(num_output_levels),
+            "h_lower_level": host_array(0),
+            "h_upper_level": host_array(8),
             "num_samples": h_samples.size,
         }
 
@@ -723,6 +795,7 @@ def test_histogram_even_nested_call_from_array_interface(nesting_arg):
         nested_calls.append(nesting_arg)
         histogram(**inner)
 
+    outer["num_samples"] = NestingInt(h_samples.size)
     outer[nesting_arg].on_read = run_nested
     histogram(**outer)
 

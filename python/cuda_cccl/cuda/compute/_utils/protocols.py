@@ -145,6 +145,11 @@ def is_contiguous(arr: DeviceArrayLike) -> bool:
         # there is a single element:
         return True
 
+    # The stride of a size-one axis is never used, so it can have any value.
+    shape, strides = zip(
+        *((dim, stride) for dim, stride in zip(shape, strides) if dim != 1)
+    )
+
     itemsize = get_dtype(arr).itemsize
 
     if strides[-1] == itemsize:
