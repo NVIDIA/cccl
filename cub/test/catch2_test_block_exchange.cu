@@ -518,3 +518,12 @@ CUB_TEST("Block exchange flagged scatter to striped works in-place",
 
   require_valid_scatter_outputs(data, input, params::block_threads, params::items_per_thread);
 }
+
+CUB_TEST_CASE("BlockExchange::TempStorage can be the value type of a device vector", "[exchange][block]", CUB_SMALL)
+{
+  // constructing the vector launches kernels templated on TempStorage, and nvcc rejects private types as template
+  // arguments of kernels, so TempStorage must only name public types
+  c2h::device_vector<cub::BlockExchange<int, 64, 2>::TempStorage> storage_0(1);
+  c2h::device_vector<cub::BlockExchange<int, 64, 2, true>::TempStorage> storage_1(1);
+  SUCCEED();
+}

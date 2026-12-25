@@ -485,3 +485,14 @@ CUB_TEST_CASE("LoadDirectStripedVectorized converts the items to the destination
   test_load_direct_striped_vectorized<4>(d_expected, input);
 }
 #endif
+
+CUB_TEST_CASE("BlockLoad::TempStorage can be the value type of a device vector", "[load][block]", CUB_SMALL)
+{
+  // constructing the vector launches kernels templated on TempStorage, and nvcc rejects private types as template
+  // arguments of kernels, so TempStorage must only name public types
+  c2h::device_vector<cub::BlockLoad<int, 64, 2, cub::BLOCK_LOAD_DIRECT>::TempStorage> storage_0(1);
+  c2h::device_vector<cub::BlockLoad<int, 64, 2, cub::BLOCK_LOAD_TRANSPOSE>::TempStorage> storage_1(1);
+  c2h::device_vector<cub::BlockLoad<int, 64, 2, cub::BLOCK_LOAD_WARP_TRANSPOSE>::TempStorage> storage_2(1);
+  c2h::device_vector<cub::BlockLoad<int, 64, 2, cub::BLOCK_LOAD_WARP_TRANSPOSE_TIMESLICED>::TempStorage> storage_3(1);
+  SUCCEED();
+}
