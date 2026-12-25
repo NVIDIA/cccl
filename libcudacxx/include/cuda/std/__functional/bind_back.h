@@ -23,6 +23,7 @@
 
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__functional/nttp_callable.h>
 #include <cuda/std/__functional/perfect_forward.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tie.h>
@@ -33,6 +34,7 @@
 #include <cuda/std/__type_traits/fold.h>
 #include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_move_constructible.h>
+#include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #include <cuda/std/__utility/delegate_constructors.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/integer_sequence.h>
@@ -64,18 +66,37 @@ struct __bind_back_t : __perfect_forward<__bind_back_op<tuple_size_v<_BoundArgs>
     __bind_back_t, __perfect_forward, __bind_back_op<tuple_size_v<_BoundArgs>>, _Fn, _BoundArgs);
 };
 
+//! @brief Bind arguments after the call arguments of a callable.
 template <class _Fn,
           class... _Args,
           class = enable_if_t<__fold_and_v<is_constructible_v<decay_t<_Fn>, _Fn>,
                                            is_move_constructible_v<decay_t<_Fn>>,
                                            is_constructible_v<decay_t<_Args>, _Args>...,
                                            is_move_constructible_v<decay_t<_Args>>...>>>
-// clang-format off
-_CCCL_API constexpr auto __bind_back(_Fn&& __f, _Args&&... __args)
-    noexcept(noexcept(__bind_back_t<decay_t<_Fn>, tuple<decay_t<_Args>...>>(::cuda::std::forward<_Fn>(__f), ::cuda::std::forward_as_tuple(::cuda::std::forward<_Args>(__args)...))))
-    -> decltype(      __bind_back_t<decay_t<_Fn>, tuple<decay_t<_Args>...>>(::cuda::std::forward<_Fn>(__f), ::cuda::std::forward_as_tuple(::cuda::std::forward<_Args>(__args)...)))
-    { return          __bind_back_t<decay_t<_Fn>, tuple<decay_t<_Args>...>>(::cuda::std::forward<_Fn>(__f), ::cuda::std::forward_as_tuple(::cuda::std::forward<_Args>(__args)...)); }
-// clang-format on
+[[nodiscard]] _CCCL_API constexpr auto bind_back(_Fn&& __f, _Args&&... __args) noexcept(
+  is_nothrow_constructible_v<decay_t<_Fn>, _Fn> && (is_nothrow_constructible_v<decay_t<_Args>, _Args> && ...))
+{
+  using _Binder _CCCL_NODEBUG = __bind_back_t<decay_t<_Fn>, tuple<decay_t<_Args>...>>;
+  if constexpr (sizeof...(_Args) == 1)
+  {
+    // tuple<T> can construct T from the whole forwarding tuple if T has a converting constructor.
+    return _Binder(::cuda::std::forward<_Fn>(__f), ::cuda::std::forward<_Args>(__args)...);
+  }
+  else
+  {
+    return _Binder(::cuda::std::forward<_Fn>(__f),
+                   ::cuda::std::forward_as_tuple(::cuda::std::forward<_Args>(__args)...));
+  }
+}
+
+//! @brief Bind arguments after the call arguments of a compile-time callable.
+template <auto _Fn, class... _Args>
+[[nodiscard]] _CCCL_API constexpr auto bind_back(_Args&&... __args) noexcept(
+  noexcept(::cuda::std::bind_back(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...)))
+  -> decltype(::cuda::std::bind_back(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...))
+{
+  return ::cuda::std::bind_back(__nttp_callable<_Fn>{}, ::cuda::std::forward<_Args>(__args)...);
+}
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

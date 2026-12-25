@@ -23,6 +23,7 @@
 
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__functional/nttp_callable.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_move_constructible.h>
@@ -111,6 +112,13 @@ _CCCL_REQUIRES(is_constructible_v<decay_t<_Fn>, _Fn> _CCCL_AND is_move_construct
 [[nodiscard]] _CCCL_API constexpr auto not_fn(_Fn&& __f)
 {
   return __not_fn_t<decay_t<_Fn>>(::cuda::std::forward<_Fn>(__f));
+}
+
+//! @brief Return a call wrapper that negates the result of a compile-time callable.
+template <auto _Fn>
+[[nodiscard]] _CCCL_API constexpr auto not_fn() noexcept
+{
+  return __not_fn_t<__nttp_callable<_Fn>>{};
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

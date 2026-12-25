@@ -86,7 +86,7 @@ struct __pipeable
 };
 _CCCL_CTAD_SUPPORTED_FOR_TYPE(__pipeable);
 
-// `__pipeable(__bind_back(...))` materializes the binder and then move-constructs it into the closure.
+// `__pipeable(bind_back(...))` materializes the binder and then move-constructs it into the closure.
 // Building the binder in place constructs each bound argument once from the original argument.
 template <class _Fn, class... _Args>
 [[nodiscard]] _CCCL_API constexpr auto __pipeable_bind_back(_Fn&& __f, _Args&&... __args) noexcept(
