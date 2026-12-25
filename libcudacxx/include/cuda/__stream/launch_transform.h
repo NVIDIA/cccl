@@ -25,10 +25,11 @@
 
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/__type_traits/is_instantiable_with.h>
-#  include <cuda/std/__memory/addressof.h>
-#  include <cuda/std/__optional/optional.h>
+#  include <cuda/std/__concepts/convertible_to.h>
+#  include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #  include <cuda/std/__tuple_dir/ignore.h>
 #  include <cuda/std/__type_traits/is_callable.h>
+#  include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #  include <cuda/std/__type_traits/is_reference.h>
 #  include <cuda/std/__utility/declval.h>
 #  include <cuda/std/__utility/forward.h>
@@ -87,79 +88,54 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __launch_transform_t
   using __transformed_argument_t _CCCL_NODEBUG =
     __remove_rvalue_reference_t<decltype(::cuda::std::declval<_Arg>().transformed_argument())>;
 
-  // The use of `optional` here is to move the destruction of the object returned from
-  // transform_launch_argument into the caller's full-expression. The storage is a temporary
-  // created by a default argument and bound to a reference parameter, so it persists until the
-  // completion of the full-expression containing the call ([class.temporary]/6.9). This is so
-  // that a use of `launch_transform` such as:
-  //
-  //   kernel<<<grid, block, 0, stream>>>(launch_transform(stream, arg));
-  //
-  // is equivalent to:
-  //
-  //   kernel<<<grid, block, 0, stream>>>(transform_launch_argument(stream, arg).transformed_argument());
-  //
-  // where the object returned from `transform_launch_argument` is destroyed *after* the kernel
-  // launch.
-  //
-  // What I really wanted to do was:
-  //
-  //   template <typename Arg>
-  //   auto operator()(::cuda::stream_ref stream, Arg&& arg, auto&& action = transform_launch_argument(arg))
-  //
-  // but sadly that is not valid C++.
-  // TODO move to use __variant type once cuda/experimental/execution/__variant is moved to libcudacxx
-  //
-  // NOTE: The storage must not be a by-value parameter. Whether a by-value parameter is destroyed
-  // when the callee returns or at the end of the caller's full-expression is implementation-defined
-  // ([expr.call]/7). The Itanium C++ ABI (gcc, clang) destroys it in the caller after the kernel
-  // launch, but the Microsoft C++ ABI (MSVC) destroys it in the callee, i.e. before the kernel is
-  // launched, so post-launch actions would run too early.
-  template <typename _Tp>
-  struct __optional_with_a_destructor : ::cuda::std::optional<_Tp>
+  template <class _Tp>
+  struct __action_storage
   {
-    using ::cuda::std::optional<_Tp>::optional;
-    // Use of explicit destructor is intentional. Without it, the argument may have a trivial
-    // destructor and hence would be performed by the callee.
-    _CCCL_HOST_API ~__optional_with_a_destructor() {} // NOLINT(modernize-use-equals-default)
+    alignas(_Tp) unsigned char __data_[sizeof(_Tp)];
+    _Tp* __action_;
 
-    template <class _Fn>
-    _CCCL_API inline _CCCL_CONSTEXPR_CXX20 _Tp& __emplace_from_fn(_Fn&& __fn)
+    _CCCL_HOST_API __action_storage() noexcept
+        : __action_(nullptr)
+    {}
+
+    __action_storage(const __action_storage&)            = delete;
+    __action_storage& operator=(const __action_storage&) = delete;
+
+    _CCCL_HOST_API ~__action_storage() noexcept
     {
-      _CCCL_ASSERT(!this->has_value(), "__construct called for engaged __optional_storage");
-      new (::cuda::std::addressof(this->__get())) _Tp(::cuda::std::invoke(::cuda::std::forward<_Fn>(__fn)));
-      this->__set_engaged(true);
-      return this->__get();
+      if (__action_)
+      {
+        __action_->~_Tp();
+      }
     }
   };
 
+  // Bind a temporary to a reference parameter so the action is destroyed at the end of the
+  // caller's full-expression, after the kernel launch ([class.temporary]/6.9). A by-value
+  // parameter can be destroyed when the callee returns ([expr.call]/7), as on MSVC.
   _CCCL_TEMPLATE(typename _Stream, typename _Arg)
   _CCCL_REQUIRES(::cuda::std::convertible_to<_Stream, ::cuda::stream_ref> _CCCL_AND(
     !::cuda::std::is_reference_v<__transform_result_t<_Arg>>))
-  [[nodiscard]] _CCCL_HOST_API auto operator()(
-    _Stream&& __stream,
-    _Arg&& __arg,
-    __optional_with_a_destructor<__transform_result_t<_Arg>>&& __storage = ::cuda::std::nullopt) const -> decltype(auto)
+  [[nodiscard]] _CCCL_HOST_API auto
+  operator()(_Stream&& __stream, _Arg&& __arg, __action_storage<__transform_result_t<_Arg>>&& __storage = {}) const
+    -> decltype(auto)
   {
-    // Calls to transform_launch_argument are intentionally unqualified so as to use ADL.
-    if constexpr (__is_instantiable_with<__transformed_argument_t, __transform_result_t<_Arg>>)
+    // Construct the ADL result directly in the caller's storage, even if it is immovable.
+    using _Result = __transform_result_t<_Arg>;
+    _CCCL_ASSERT(!__storage.__action_, "launch transform storage already engaged");
+    __storage.__action_ = ::new (static_cast<void*>(__storage.__data_))
+      _Result(transform_launch_argument(__stream, ::cuda::std::forward<_Arg>(__arg))); // NOLINT(cccl-avoid-adl)
+    if constexpr (__is_instantiable_with<__transformed_argument_t, _Result>)
     {
-      return _CCCL_MOVE(__storage.__emplace_from_fn([&]() {
-               return transform_launch_argument(__stream, ::cuda::std::forward<_Arg>(__arg)); // NOLINT(cccl-avoid-adl)
-             }))
-        .transformed_argument();
+      return ::cuda::std::move(*__storage.__action_).transformed_argument();
     }
     else
     {
-      return _CCCL_MOVE(__storage.__emplace_from_fn([&]() {
-        return transform_launch_argument(__stream, ::cuda::std::forward<_Arg>(__arg)); // NOLINT(cccl-avoid-adl)
-      }));
+      return ::cuda::std::move(*__storage.__action_);
     }
   }
 
-  // If transform_launch_argument returns a reference type, then there are no pre- and
-  // post-launch actions. (References types don't have ctors/dtors.) There is no need to
-  // store the result of transform_launch_argument.
+  // A reference returned by transform_launch_argument does not require storage.
   _CCCL_TEMPLATE(typename _Stream, typename _Arg)
   _CCCL_REQUIRES(::cuda::std::convertible_to<_Stream, ::cuda::stream_ref>
                    _CCCL_AND ::cuda::std::is_reference_v<__transform_result_t<_Arg>>)
