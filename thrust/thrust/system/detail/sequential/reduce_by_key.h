@@ -56,6 +56,7 @@ _CCCL_HOST_DEVICE_API ::cuda::std::pair<OutputIterator1, OutputIterator2> reduce
 
       if (binary_pred(temp_key, key))
       {
+        temp_key   = key;
         temp_value = binary_op(temp_value, value);
       }
       else

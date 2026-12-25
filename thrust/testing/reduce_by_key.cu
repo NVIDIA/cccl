@@ -83,6 +83,27 @@ void test_reduce_by_key_simple()
   ref_values = {1, 20, 15};
   REQUIRE(output_values == ref_values);
 
+  // test BinaryPredicate: the last key of each group is copied
+  keys   = {10, 11, 12, 21, 25, 30};
+  values = {1, 2, 3, 4, 5, 6};
+
+  output_keys.resize(keys.size());
+  output_values.resize(values.size());
+
+  new_last = thrust::reduce_by_key(
+    keys.begin(), keys.end(), values.begin(), output_keys.begin(), output_values.begin(), is_equal_div_10_reduce<T>());
+
+  REQUIRE(new_last.first - output_keys.begin() == 3);
+  output_keys.resize(new_last.first - output_keys.begin());
+  REQUIRE(new_last.second - output_values.begin() == 3);
+  output_values.resize(new_last.second - output_values.begin());
+
+  ref_keys = {12, 25, 30};
+  REQUIRE(output_keys == ref_keys);
+
+  ref_values = {6, 9, 6};
+  REQUIRE(output_values == ref_values);
+
   // test BinaryFunction
   initialize_keys(keys);
   initialize_values(values);
