@@ -25,6 +25,7 @@
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__tuple_dir/sfinae_helpers.h>
+#include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_copy_assignable.h>
 #include <cuda/std/__type_traits/is_copy_constructible.h>
 #include <cuda/std/__type_traits/is_default_constructible.h>
@@ -56,6 +57,24 @@ struct __expected_construct_from_invoke_tag
 {
   _CCCL_HIDE_FROM_ABI explicit __expected_construct_from_invoke_tag() = default;
 };
+
+struct __expected_construct_from_expected_tag
+{
+  _CCCL_HIDE_FROM_ABI explicit __expected_construct_from_expected_tag() = default;
+};
+
+// Builds the union of an expected from another expected as a prvalue, which initializes the union member in place
+// without changing its active member, so the converting constructors are constexpr before C++20.
+_CCCL_EXEC_CHECK_DISABLE
+template <class _Union, class _Other>
+[[nodiscard]] _CCCL_API constexpr _Union __expected_union_from(_Other&& __other)
+{
+  if (__other.has_value())
+  {
+    return _Union(in_place_t{}, *::cuda::std::forward<_Other>(__other));
+  }
+  return _Union(unexpect, ::cuda::std::forward<_Other>(__other).error());
+}
 
 template <class _Tp, class _Err, bool = is_trivially_destructible_v<_Tp> && is_trivially_destructible_v<_Err>>
 union __expected_union_t
@@ -375,6 +394,13 @@ struct __expected_destruct<_Tp, _Err, true, true>
 
   _CCCL_HIDE_FROM_ABI constexpr __expected_destruct() = default;
 
+  template <class _Other>
+  _CCCL_API constexpr __expected_destruct(__expected_construct_from_expected_tag, _Other&& __other)
+      : __union_(
+          ::cuda::std::__expected_union_from<__expected_union_t<_Tp, _Err>>(::cuda::std::forward<_Other>(__other)))
+      , __has_val_(__other.has_value())
+  {}
+
   _CCCL_API constexpr __expected_destruct(const bool __has_val) noexcept(is_nothrow_default_constructible_v<_Tp>)
       : __has_val_(__has_val)
   {}
@@ -422,6 +448,39 @@ template <class _Tp, class _Err>
 struct __expected_storage : __expected_destruct<_Tp, _Err>
 {
   _CCCL_DELEGATE_CONSTRUCTORS(__expected_storage, __expected_destruct, _Tp, _Err);
+
+  // Only the specialization for trivially destructible types builds its union from a prvalue. The others mark the union
+  // [[no_unique_address]], which may stop it from being initialized from a prvalue in place, so the value or error is
+  // constructed into it instead. Their types aren't literal before C++20, so nothing is lost.
+  template <class _Other>
+  _CCCL_API constexpr __expected_storage(__expected_construct_from_expected_tag __tag, _Other&& __other)
+      : __expected_storage(
+          bool_constant<is_trivially_destructible_v<_Tp> && is_trivially_destructible_v<_Err>>{},
+          __tag,
+          ::cuda::std::forward<_Other>(__other))
+  {}
+
+  template <class _Other>
+  _CCCL_API constexpr __expected_storage(true_type, __expected_construct_from_expected_tag __tag, _Other&& __other)
+      : __base(__tag, ::cuda::std::forward<_Other>(__other))
+  {}
+
+  _CCCL_EXEC_CHECK_DISABLE
+  template <class _Other>
+  _CCCL_API inline _CCCL_CONSTEXPR_CXX20
+  __expected_storage(false_type, __expected_construct_from_expected_tag, _Other&& __other)
+      : __base(__other.has_value())
+  {
+    if (__other.has_value())
+    {
+      ::cuda::std::__construct_at(::cuda::std::addressof(this->__union_.__val_), *::cuda::std::forward<_Other>(__other));
+    }
+    else
+    {
+      ::cuda::std::__construct_at(
+        ::cuda::std::addressof(this->__union_.__unex_), ::cuda::std::forward<_Other>(__other).error());
+    }
+  }
 
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _T1, class _T2, class... _Args)
