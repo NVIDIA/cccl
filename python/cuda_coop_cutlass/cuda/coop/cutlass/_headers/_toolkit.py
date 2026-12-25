@@ -72,6 +72,9 @@ class _ToolkitRootCandidates:
 # stays empty until the native linker loads. Later identity or version
 # failures must retry validation against those same resident handles.
 _PRELOADED_WINDOWS_CANDIDATES: _ToolkitRootCandidates | None = None
+# A pack can load just the linker, before a JIT pins an NVRTC pair. Retain
+# the exact path even when the following Pathfinder or version check fails.
+_WINDOWS_PACK_LINKER_PATH: str | None = None
 
 
 @dataclass(frozen=True)
@@ -289,14 +292,22 @@ def _probe_windows_compiler_paths() -> None:
     sys.path.insert(0, finder_site)
     site.PREFIXES[:] = [wheel_site] if wheel_site else []
     root = Path(os.environ["CUDA_PATH"])
-    paths = [
-        _find_windows_compiler_dll(
-            name, root, tuple(headers), files, exact=exact
-        )
-        for name, files in candidates.items()
-    ]
+    try:
+        result: list[tuple[str, ...]] | str = [
+            _find_windows_compiler_dll(
+                name, root, tuple(headers), files, exact=exact
+            )
+            for name, files in candidates.items()
+        ]
+    except (OSError, RuntimeError) as exc:
+        # Distinguish a rejected toolkit from a helper that never finished.
+        result = str(exc)
     # Frame the response between startup and shutdown output.
-    print("\n" + _WINDOWS_PROBE_RESULT + json.dumps(paths))
+    print("\n" + _WINDOWS_PROBE_RESULT + json.dumps(result))
+
+
+class _WindowsProbeUnavailable(RuntimeError):
+    """The helper could not determine whether the toolkit is usable."""
 
 
 def _windows_compiler_paths(
@@ -337,27 +348,32 @@ def _windows_compiler_paths(
             timeout=_WINDOWS_PROBE_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Windows CUDA Pathfinder probe timed out after {exc.timeout}s "
             f"for {toolkit_root}"
         ) from exc
     except OSError as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Cannot start Windows CUDA Pathfinder probe for {toolkit_root}: "
             f"{exc}"
         ) from exc
     if probe.returncode:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Windows CUDA Pathfinder probe failed for {toolkit_root}: "
             f"{probe.stderr.strip() or f'exit code {probe.returncode}'}"
         )
     try:
         _, _, response = probe.stdout.partition("\n" + _WINDOWS_PROBE_RESULT)
-        return json.loads(response.partition("\n")[0])
+        result = json.loads(response.partition("\n")[0])
     except ValueError as exc:
-        raise RuntimeError(
+        raise _WindowsProbeUnavailable(
             f"Invalid Windows CUDA Pathfinder probe output for {toolkit_root}"
         ) from exc
+    if isinstance(result, str):
+        raise RuntimeError(
+            f"Windows CUDA Pathfinder probe failed for {toolkit_root}: {result}"
+        )
+    return result
 
 
 def _rooted_windows_candidates(
@@ -526,6 +542,10 @@ def _toolkit_root_candidates(
             candidates = _windows_toolkit_candidates(
                 include_dir, candidates, (major, minor)
             )
+        except _WindowsProbeUnavailable:
+            # An interrupted probe must not pin a standalone DLL for the
+            # entire process. Let the next pack lookup retry discovery.
+            raise
         except RuntimeError as exc:
             return None, str(exc)
         except (OSError, ValueError) as exc:
@@ -682,6 +702,25 @@ def _preload_toolkit_root(
     if selected_nvrtc is None:
         return None
 
+    if os.name == "nt" and _WINDOWS_PACK_LINKER_PATH is not None:
+        nvjitlink_path = _WINDOWS_PACK_LINKER_PATH
+    else:
+        nvjitlink_path = _preload_linker(candidates, linker_root, version)
+    if os.name == "nt":
+        nvrtc_path, builtins_path = selected_nvrtc
+        _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
+            candidates.toolkit_root,
+            ((Path(nvrtc_path), Path(builtins_path)),),
+            (Path(nvjitlink_path),),
+        )
+    return (*selected_nvrtc, nvjitlink_path)
+
+
+def _preload_linker(
+    candidates: _ToolkitRootCandidates,
+    linker_root: Path,
+    version: tuple[int, int],
+) -> str:
     nvjitlink_failures: list[tuple[Path, OSError | RuntimeError]] = []
     for nvjitlink in candidates.nvjitlink:
         if not _can_try_fallback(
@@ -696,14 +735,7 @@ def _preload_toolkit_root(
         except OSError as exc:
             nvjitlink_failures.append((nvjitlink, exc))
             continue
-        if os.name == "nt":
-            nvrtc_path, builtins_path = selected_nvrtc
-            _PRELOADED_WINDOWS_CANDIDATES = _ToolkitRootCandidates(
-                candidates.toolkit_root,
-                ((Path(nvrtc_path), Path(builtins_path)),),
-                (Path(nvjitlink_path),),
-            )
-        return (*selected_nvrtc, nvjitlink_path)
+        return nvjitlink_path
 
     rendered = "; ".join(
         f"{candidate}: {error}" for candidate, error in nvjitlink_failures
@@ -712,6 +744,58 @@ def _preload_toolkit_root(
         "failed loading all resolved CUDA Toolkit nvJitLink candidates below "
         f"{candidates.toolkit_root}: {rendered}"
     ) from nvjitlink_failures[-1][1]
+
+
+def _check_pathfinder_libraries(expected: dict[str, str]) -> None:
+    """Require Pathfinder to use the exact libraries loaded by the toolkit."""
+    from cuda.pathfinder import load_nvidia_dynamic_lib
+
+    loaded = {kind: load_nvidia_dynamic_lib(kind) for kind in expected}
+    for kind, result in loaded.items():
+        actual = os.path.realpath(result.abs_path) if result.abs_path else None
+        if actual != expected[kind]:
+            raise RuntimeError(
+                f"resolved CUDA headers expect {expected[kind]}, "
+                f"but the process uses {actual} for {kind}"
+            )
+
+
+def preload_windows_pack_linker() -> None:
+    """Keep a pack hit and a later JIT miss on the same Windows DLL.
+
+    Pathfinder remembers the first linker it loads. When a complete toolkit
+    is available, use the JIT preflight but load only the linker here. A
+    pack-only installation can rely on Pathfinder without headers or NVRTC.
+    """
+    from . import _cuda_include_paths
+
+    global _WINDOWS_PACK_LINKER_PATH
+
+    with _PRELOAD_LOCK:
+        if _WINDOWS_PACK_LINKER_PATH is not None:
+            path = _WINDOWS_PACK_LINKER_PATH
+        elif _PRELOADED_WINDOWS_CANDIDATES is not None:
+            if not _PRELOADED_WINDOWS_CANDIDATES.nvjitlink:
+                raise RuntimeError("Incomplete Windows compiler library load")
+            path = str(_PRELOADED_WINDOWS_CANDIDATES.nvjitlink[0])
+        else:
+            includes = _cuda_include_dirs(_cuda_include_paths())
+            version = _toolkit_version(includes)
+            if version is None:
+                return
+            primary = includes[0]
+            candidates, _ = _toolkit_root_candidates(
+                primary, major=version[0], minor=version[1]
+            )
+            if candidates is None:
+                return
+            root = candidates.toolkit_root
+            _, linker_root = _component_roots(root, primary)
+            path = _preload_linker(candidates, linker_root, version)
+            _claim_process_toolkit(root, version)
+            _WINDOWS_PACK_LINKER_PATH = path
+
+        _check_pathfinder_libraries({"nvJitLink": path})
 
 
 def _exact_library_handle(path: str, *, kind: str) -> object:
@@ -789,10 +873,6 @@ def preload_toolkit_compiler_libraries(
     Incompatible paths, versions, or later toolkit selections raise an error.
     """
 
-    # Keep CUDA bindings out of root import. Pathfinder is loaded only once a
-    # provider actually needs compiler libraries.
-    from cuda.pathfinder import load_nvidia_dynamic_lib
-
     cuda_include_dirs = _cuda_include_dirs(include_dirs)
     if not cuda_include_dirs:
         raise RuntimeError(
@@ -865,24 +945,9 @@ def preload_toolkit_compiler_libraries(
             ) from builtins_failures[-1][1]
 
         nvrtc_path, builtins_path, nvjitlink_path = paths
-        exact_paths = {
-            "nvrtc": nvrtc_path,
-            "nvJitLink": nvjitlink_path,
-        }
-        loaded = {
-            kind: load_nvidia_dynamic_lib(kind)
-            for kind in ("nvrtc", "nvJitLink")
-        }
-        actual_paths = {
-            kind: os.path.realpath(result.abs_path) if result.abs_path else None
-            for kind, result in loaded.items()
-        }
-        for kind, exact_path in exact_paths.items():
-            if actual_paths[kind] != exact_path:
-                raise RuntimeError(
-                    f"resolved CUDA headers expect {exact_path}, "
-                    f"but the process uses {actual_paths[kind]} for {kind}"
-                )
+        _check_pathfinder_libraries(
+            {"nvrtc": nvrtc_path, "nvJitLink": nvjitlink_path}
+        )
 
         nvrtc_version = _nvrtc_version(
             nvrtc_path, _exact_library_handle(nvrtc_path, kind="NVRTC")
@@ -973,6 +1038,7 @@ def _check_nvjitlink_header_version(
 __all__ = [
     "ToolkitCompilerLibraries",
     "preload_toolkit_compiler_libraries",
+    "preload_windows_pack_linker",
     "validate_nvjitlink_version",
     "validate_nvrtc_version",
 ]

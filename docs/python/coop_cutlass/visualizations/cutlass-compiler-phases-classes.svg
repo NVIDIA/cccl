@@ -95,8 +95,8 @@
       <rect x="527.0" y="851.5" width="473.0" height="85.0" rx="6" fill="#ffffff" stroke="#cfdbe6" stroke-width="1"/>
       <text x="539.0" y="869.5" font-size="11px" font-weight="bold" fill="#526577">Compilation result record</text>
       <text x="539.0" y="887.0" font-family="monospace" font-size="13px" font-weight="bold" fill="#172b3a">BundleCompilation</text>
-      <text x="539.0" y="904.5" font-size="12.3px" font-weight="normal" fill="#33475b">Return cached or fresh LTO-IR path plus resolved</text>
-      <text x="539.0" y="921.0" font-size="12.3px" font-weight="normal" fill="#33475b">ScratchLayout map.</text>
+      <text x="539.0" y="904.5" font-size="12.3px" font-weight="normal" fill="#33475b">Return the LTO-IR path and ScratchLayout map</text>
+      <text x="539.0" y="921.0" font-size="12.3px" font-weight="normal" fill="#33475b">from an AOT pack, cache entry or JIT compile.</text>
     </g>
     <line x1="520.0" y1="952.5" x2="520.0" y2="969.0" stroke="#44556b" stroke-width="1.5"/>
     <polygon points="515.5,969.0 524.5,969.0 520.0,976.0" fill="#44556b"/>
