@@ -30,7 +30,7 @@
 template <typename Resource>
 void resource_static_asserts()
 {
-  static_assert(!cuda::std::is_trivial_v<Resource>);
+  static_assert(cuda::std::is_trivially_copyable_v<Resource>);
   static_assert(!cuda::std::is_trivially_default_constructible_v<Resource>);
   static_assert(cuda::std::is_trivially_copy_constructible_v<Resource>);
   static_assert(cuda::std::is_trivially_move_constructible_v<Resource>);

@@ -57,9 +57,10 @@
 #include <cuda/std/__type_traits/is_nothrow_move_assignable.h>
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #include <cuda/std/__type_traits/is_swappable.h>
-#include <cuda/std/__type_traits/is_trivial.h>
 #include <cuda/std/__type_traits/is_trivially_copy_assignable.h>
 #include <cuda/std/__type_traits/is_trivially_copy_constructible.h>
+#include <cuda/std/__type_traits/is_trivially_copyable.h>
+#include <cuda/std/__type_traits/is_trivially_default_constructible.h>
 #include <cuda/std/__type_traits/is_trivially_destructible.h>
 #include <cuda/std/__type_traits/is_trivially_move_assignable.h>
 #include <cuda/std/__type_traits/is_trivially_move_constructible.h>
@@ -96,7 +97,7 @@ template <class _Tp, size_t _Capacity>
   {
     return __inplace_vector_specialization::__empty;
   }
-  else if (is_trivial_v<_Tp>)
+  else if (is_trivially_copyable_v<_Tp> && is_trivially_default_constructible_v<_Tp>)
   {
     return __inplace_vector_specialization::__trivial;
   }

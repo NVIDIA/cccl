@@ -84,4 +84,10 @@
 #  define _CCCL_DEPRECATED_IN_CXX23
 #endif // ^^^ _CCCL_STD_VER < 2023 ^^^
 
+#if _CCCL_STD_VER > 2023
+#  define _CCCL_DEPRECATED_IN_CXX26 CCCL_DEPRECATED
+#else // ^^^ _CCCL_STD_VER > 2023 ^^^ / vvv _CCCL_STD_VER <= 2023 vvv
+#  define _CCCL_DEPRECATED_IN_CXX26
+#endif // ^^^ _CCCL_STD_VER <= 2023 ^^^
+
 #endif // __CCCL_DEPRECATED_H

@@ -25,9 +25,12 @@ TEST_FUNC void test()
   static_assert(cuda::std::is_empty<cuda::std::inplace_vector<Trivial, 0>>::value);
   static_assert(cuda::std::is_empty<cuda::std::inplace_vector<NonTrivial, 0>>::value);
 
-  static_assert(cuda::std::is_trivial<cuda::std::inplace_vector<int, 0>>::value);
-  static_assert(cuda::std::is_trivial<cuda::std::inplace_vector<Trivial, 0>>::value);
-  static_assert(cuda::std::is_trivial<cuda::std::inplace_vector<NonTrivial, 0>>::value);
+  static_assert(cuda::std::is_trivially_copyable_v<cuda::std::inplace_vector<int, 0>>);
+  static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::inplace_vector<int, 0>>);
+  static_assert(cuda::std::is_trivially_copyable_v<cuda::std::inplace_vector<Trivial, 0>>);
+  static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::inplace_vector<Trivial, 0>>);
+  static_assert(cuda::std::is_trivially_copyable_v<cuda::std::inplace_vector<NonTrivial, 0>>);
+  static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::inplace_vector<NonTrivial, 0>>);
 
   static_assert(sizeof(cuda::std::inplace_vector<char, 4>) == 4 + sizeof(cuda::std::uint8_t));
   static_assert(sizeof(cuda::std::inplace_vector<char, cuda::std::numeric_limits<cuda::std::uint8_t>::max()>)

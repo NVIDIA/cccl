@@ -29,7 +29,7 @@
 
 #include "pool_availability.cuh"
 
-static_assert(!cuda::std::is_trivial_v<cuda::device_memory_pool_ref>);
+static_assert(cuda::std::is_trivially_copyable_v<cuda::device_memory_pool_ref>);
 static_assert(!cuda::std::is_trivially_default_constructible_v<cuda::device_memory_pool_ref>);
 static_assert(cuda::std::is_copy_constructible_v<cuda::device_memory_pool_ref>);
 static_assert(cuda::std::is_move_constructible_v<cuda::device_memory_pool_ref>);

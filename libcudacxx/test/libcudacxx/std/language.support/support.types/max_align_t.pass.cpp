@@ -12,8 +12,7 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
-// max_align_t is a trivial standard-layout type whose alignment requirement
-//   is at least as great as that of every scalar type
+// The alignment requirement of max_align_t is at least as great as that of every scalar type.
 #include "test_macros.h"
 
 #if !TEST_CUDA_COMPILER(NVRTC)
@@ -22,7 +21,12 @@
 
 int main(int, char**)
 {
-#if TEST_STD_VER > 2017
+#if TEST_STD_VER > 2023
+  // P3247R2
+  static_assert(cuda::std::is_trivially_copyable_v<cuda::std::max_align_t>);
+  static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::max_align_t>);
+  static_assert(cuda::std::is_standard_layout_v<cuda::std::max_align_t>);
+#elif TEST_STD_VER > 2017
   //  P0767
   static_assert(cuda::std::is_trivial<cuda::std::max_align_t>::value,
                 "cuda::std::is_trivial<cuda::std::max_align_t>::value");

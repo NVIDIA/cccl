@@ -264,26 +264,13 @@ TEST_FUNC constexpr void test_range()
 }
 #endif // !TEST_COMPILER(MSVC)
 
-template <class T, cuda::std::enable_if_t<cuda::std::is_trivial<T>::value, int> = 0>
-TEST_FUNC constexpr void test()
-{
-  test_default<T>();
-  test_copy_move<T>();
-  test_size<T>();
-  test_size_value<T>();
-  test_iter<T>();
-  test_init_list<T>();
-#if !TEST_COMPILER(MSVC)
-  test_range<T>();
-#endif // !TEST_COMPILER(MSVC)
-}
-
-template <class T, cuda::std::enable_if_t<!cuda::std::is_trivial<T>::value, int> = 0>
+template <class T>
 TEST_FUNC constexpr void test()
 {
   test_default<T>();
 
-  if (!cuda::std::is_constant_evaluated())
+  if (!cuda::std::is_constant_evaluated()
+      || (cuda::std::is_trivially_copyable_v<T> && cuda::std::is_trivially_default_constructible_v<T>) )
   {
     test_copy_move<T>();
     test_size<T>();
@@ -296,8 +283,18 @@ TEST_FUNC constexpr void test()
   }
 }
 
+// Constructing an empty vector must not call a private trivial default constructor.
+class PrivateDefaultCtor
+{
+  PrivateDefaultCtor() = default;
+
+public:
+  TEST_FUNC explicit PrivateDefaultCtor(int) {}
+};
+
 TEST_FUNC constexpr bool test()
 {
+  test_default<PrivateDefaultCtor>();
   test<int>();
   test<Trivial>();
   test<NonTrivial>();

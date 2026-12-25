@@ -29,11 +29,11 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 template <class _Tp>
-struct _CCCL_TYPE_VISIBILITY_DEFAULT is_trivial : bool_constant<_CCCL_BUILTIN_IS_TRIVIAL(_Tp)>
+struct _CCCL_DEPRECATED_IN_CXX26 _CCCL_TYPE_VISIBILITY_DEFAULT is_trivial : bool_constant<_CCCL_BUILTIN_IS_TRIVIAL(_Tp)>
 {};
 
 template <class _Tp>
-inline constexpr bool is_trivial_v = _CCCL_BUILTIN_IS_TRIVIAL(_Tp);
+_CCCL_DEPRECATED_IN_CXX26 inline constexpr bool is_trivial_v = _CCCL_BUILTIN_IS_TRIVIAL(_Tp);
 
 _CCCL_END_NAMESPACE_CUDA_STD
 
