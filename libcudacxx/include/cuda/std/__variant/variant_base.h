@@ -23,7 +23,6 @@
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__fwd/variant.h>
 #include <cuda/std/__memory/addressof.h>
-#include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/fold.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -117,7 +116,7 @@ template <size_t _Index, class _Tp, class... _Types>
 union _CCCL_TYPE_VISIBILITY_DEFAULT __union<_Trait::_Available, _Index, _Tp, _Types...>
 {
   _LIBCUDACXX_VARIANT_UNION_BODY(_Trait::_Available)
-  _CCCL_API ~__union() {}
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 ~__union() {}
 };
 
 template <size_t _Index, class _Tp, class... _Types>
@@ -212,7 +211,7 @@ __dtor<__traits<_Types...>, _Trait::_TriviallyAvailable> : public __base<_Trait:
   _CCCL_HIDE_FROM_ABI ~__dtor() = default;
 
 protected:
-  _CCCL_API void __destroy() noexcept
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __destroy() noexcept
   {
     this->__index_ = __variant_npos<__index_t>;
   }
@@ -235,13 +234,13 @@ __dtor<__traits<_Types...>, _Trait::_Available> : public __base<_Trait::_Availab
 
   _LIBCUDACXX_VARIANT_DESTRUCTOR_BODY(_Trait::_Available)
 
-  _CCCL_API ~__dtor() noexcept
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 ~__dtor() noexcept
   {
     __destroy();
   }
 
 protected:
-  _CCCL_API void __destroy() noexcept
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __destroy() noexcept
   {
     if (!this->valueless_by_exception())
     {
@@ -253,7 +252,8 @@ protected:
 
 private:
   template <size_t _CurrentIndex>
-  _CCCL_API void __destroy(integral_constant<size_t, _CurrentIndex>, const size_t __index_) noexcept
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void
+  __destroy(integral_constant<size_t, _CurrentIndex>, const size_t __index_) noexcept
   {
     if (__index_ == _CurrentIndex)
     {
@@ -264,7 +264,7 @@ private:
     }
     __destroy(integral_constant<size_t, _CurrentIndex - 1>{}, __index_);
   }
-  _CCCL_API void __destroy(integral_constant<size_t, 0>, const size_t __index_) noexcept
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __destroy(integral_constant<size_t, 0>, const size_t __index_) noexcept
   {
     if (__index_ == 0)
     {
@@ -303,10 +303,8 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __ctor : public __dtor<_Traits>
   {
     if (__index_ == _CurrentIndex)
     {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(
-          ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(__lhs.__as_base())),
-        in_place_t{},
+      ::cuda::std::__variant_detail::__access::__union::__construct_alt<_CurrentIndex>(
+        __lhs.__data_,
         ::cuda::std::__variant_detail::__access::__base::__get_alt<_CurrentIndex>(
           ::cuda::std::forward<_Rhs>(__rhs).__as_base())
           .__value);
@@ -322,9 +320,8 @@ class _CCCL_TYPE_VISIBILITY_DEFAULT __ctor : public __dtor<_Traits>
   {
     if (__index_ == 0)
     {
-      ::cuda::std::__construct_at(
-        ::cuda::std::addressof(::cuda::std::__variant_detail::__access::__base::__get_alt<0>(__lhs.__as_base())),
-        in_place_t{},
+      ::cuda::std::__variant_detail::__access::__union::__construct_alt<0>(
+        __lhs.__data_,
         ::cuda::std::__variant_detail::__access::__base::__get_alt<0>(::cuda::std::forward<_Rhs>(__rhs).__as_base())
           .__value);
       return;
@@ -338,15 +335,8 @@ public:
   using __base_type::operator=;
 
 protected:
-  template <size_t _Ip, class _Tp, class... _Args>
-  _CCCL_API static _Tp& __construct_alt(__alt<_Ip, _Tp>& __a, _Args&&... __args)
-  {
-    ::cuda::std::__construct_at(::cuda::std::addressof(__a), in_place_t{}, ::cuda::std::forward<_Args>(__args)...);
-    return __a.__value;
-  }
-
   template <class _Rhs>
-  _CCCL_API static void __generic_construct(__ctor& __lhs, _Rhs&& __rhs)
+  _CCCL_API static _CCCL_CONSTEXPR_CXX20 void __generic_construct(__ctor& __lhs, _Rhs&& __rhs)
   {
     __lhs.__destroy();
     if (!__rhs.valueless_by_exception())
@@ -385,7 +375,7 @@ _LIBCUDACXX_VARIANT_MOVE_CONSTRUCTOR(_Trait::_TriviallyAvailable,
 
 _LIBCUDACXX_VARIANT_MOVE_CONSTRUCTOR(
   _Trait::_Available,
-  _CCCL_API __move_constructor(__move_constructor&& __that) noexcept(
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 __move_constructor(__move_constructor&& __that) noexcept(
     __fold_and_v<is_nothrow_move_constructible_v<_Types>...>) : __move_constructor(__valueless_t{}) {
     this->__generic_construct(*this, ::cuda::std::move(__that));
   });
@@ -420,7 +410,8 @@ _LIBCUDACXX_VARIANT_COPY_CONSTRUCTOR(
 
 _LIBCUDACXX_VARIANT_COPY_CONSTRUCTOR(
   _Trait::_Available,
-  _CCCL_API __copy_constructor(const __copy_constructor& __that) : __copy_constructor(__valueless_t{}) {
+  _CCCL_API
+  _CCCL_CONSTEXPR_CXX20 __copy_constructor(const __copy_constructor& __that) : __copy_constructor(__valueless_t{}) {
     this->__generic_construct(*this, __that);
   });
 
@@ -469,13 +460,13 @@ public:
   using __base_type::operator=;
 
   template <size_t _Ip, class... _Args>
-  _CCCL_API auto& __emplace(_Args&&... __args)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 auto& __emplace(_Args&&... __args)
   {
     this->__destroy();
-    auto& __res = this->__construct_alt(
-      ::cuda::std::__variant_detail::__access::__base::__get_alt<_Ip>(*this), ::cuda::std::forward<_Args>(__args)...);
+    ::cuda::std::__variant_detail::__access::__union::__construct_alt<_Ip>(
+      this->__data_, ::cuda::std::forward<_Args>(__args)...);
     this->__index_ = _Ip;
-    return __res;
+    return ::cuda::std::__variant_detail::__access::__base::__get_alt<_Ip>(*this).__value;
   }
 
 protected:
@@ -484,7 +475,7 @@ protected:
             class _Tp,
             class _Arg,
             enable_if_t<is_nothrow_constructible_v<_Tp, _Arg> || !is_nothrow_move_constructible_v<_Tp>, int> = 0>
-  _CCCL_API void __assign_alt(__alt<_Ip, _Tp>& __a, _Arg&& __arg)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __assign_alt(__alt<_Ip, _Tp>& __a, _Arg&& __arg)
   {
     if (this->index() == _Ip)
     {
@@ -501,7 +492,7 @@ protected:
             class _Tp,
             class _Arg,
             enable_if_t<!is_nothrow_constructible_v<_Tp, _Arg> && is_nothrow_move_constructible_v<_Tp>, int> = 0>
-  _CCCL_API void __assign_alt(__alt<_Ip, _Tp>& __a, _Arg&& __arg)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __assign_alt(__alt<_Ip, _Tp>& __a, _Arg&& __arg)
   {
     if (this->index() == _Ip)
     {
@@ -514,7 +505,7 @@ protected:
   }
 
   template <class _That>
-  _CCCL_API void __generic_assign(_That&& __that)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __generic_assign(_That&& __that)
   {
     if (this->valueless_by_exception() && __that.valueless_by_exception())
     {
@@ -558,7 +549,7 @@ _LIBCUDACXX_VARIANT_MOVE_ASSIGNMENT(
 
 _LIBCUDACXX_VARIANT_MOVE_ASSIGNMENT(
   _Trait::_Available,
-  _CCCL_API __move_assignment&
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 __move_assignment&
   operator=(__move_assignment&& __that) noexcept(
     __fold_and_v<(is_nothrow_move_constructible_v<_Types> && is_nothrow_move_assignable_v<_Types>) ...>) {
     this->__generic_assign(::cuda::std::move(__that));
@@ -595,7 +586,7 @@ _LIBCUDACXX_VARIANT_COPY_ASSIGNMENT(
   _CCCL_HIDE_FROM_ABI __copy_assignment& operator=(const __copy_assignment& __that) = default;);
 
 _LIBCUDACXX_VARIANT_COPY_ASSIGNMENT(
-  _Trait::_Available, _CCCL_API __copy_assignment& operator=(const __copy_assignment& __that) {
+  _Trait::_Available, _CCCL_API _CCCL_CONSTEXPR_CXX20 __copy_assignment& operator=(const __copy_assignment& __that) {
     this->__generic_assign(__that);
     return *this;
   });
@@ -646,13 +637,13 @@ public:
   _CCCL_HIDE_FROM_ABI __impl& operator=(__impl&&)      = default;
 
   template <size_t _Ip, class _Arg>
-  _CCCL_API void __assign(_Arg&& __arg)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __assign(_Arg&& __arg)
   {
     this->__assign_alt(::cuda::std::__variant_detail::__access::__base::__get_alt<_Ip>(*this),
                        ::cuda::std::forward<_Arg>(__arg));
   }
 
-  _CCCL_API void __swap(__impl& __that)
+  _CCCL_API _CCCL_CONSTEXPR_CXX20 void __swap(__impl& __that)
   {
     if (this->valueless_by_exception() && __that.valueless_by_exception())
     {
@@ -671,12 +662,9 @@ public:
       {
         ::cuda::std::swap(__lhs, __rhs);
       }
-      else
-      {
-        __impl __tmp(::cuda::std::move(*__rhs));
-        this->__generic_construct(*__rhs, ::cuda::std::move(*__lhs));
-        this->__generic_construct(*__lhs, ::cuda::std::move(__tmp));
-      }
+      __impl __tmp(::cuda::std::move(*__rhs));
+      this->__generic_construct(*__rhs, ::cuda::std::move(*__lhs));
+      this->__generic_construct(*__lhs, ::cuda::std::move(__tmp));
     }
   }
 
