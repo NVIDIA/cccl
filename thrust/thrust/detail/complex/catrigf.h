@@ -378,10 +378,10 @@ _CCCL_HOST_DEVICE_API inline complex<float> cacoshf(complex<float> z)
   {
     return (complex<float>(::cuda::std::fabsf(ry), rx));
   }
-  /* cacosh(0 + I*NaN) = NaN + I*NaN */
+  /* cacosh(+-0 + I*NaN) = NaN + I*PI/2 (C11 DR471) */
   if (::cuda::std::isnan(ry))
   {
-    return (complex<float>(ry, ry));
+    return (complex<float>(ry, rx));
   }
   return (complex<float>(::cuda::std::fabsf(ry), ::cuda::std::copysignf(rx, z.imag())));
 }

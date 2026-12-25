@@ -8,10 +8,15 @@
 #include <thrust/complex.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
+#include <thrust/transform.h>
 
+#include <cuda/std/cmath>
+#include <cuda/std/limits>
+#include <cuda/std/numbers>
 #include <cuda/std/type_traits>
 
 #include <complex>
+#include <cstddef>
 #include <sstream>
 #include <vector>
 
@@ -712,4 +717,217 @@ TEMPLATE_LIST_TEST_CASE("ComplexExplicitConstruction", "[complex]", FloatingPoin
 
   const thrust::complex<T> input(42.0, 1337.0);
   [[maybe_unused]] const user_complex result = thrust::exp(input);
+}
+
+struct complex_log_op
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& z) const
+  {
+    return thrust::log(z);
+  }
+};
+
+struct complex_log10_op
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& z) const
+  {
+    return thrust::log10(z);
+  }
+};
+
+struct complex_tanh_op
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& z) const
+  {
+    return thrust::tanh(z);
+  }
+};
+
+struct complex_tan_op
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& z) const
+  {
+    return thrust::tan(z);
+  }
+};
+
+struct complex_acosh_op
+{
+  template <typename T>
+  _CCCL_HOST_DEVICE thrust::complex<T> operator()(const thrust::complex<T>& z) const
+  {
+    return thrust::acosh(z);
+  }
+};
+
+namespace
+{
+template <typename T>
+void check_signed_zero(T value, bool expected_negative)
+{
+  CHECK(value == T(0));
+  CHECK(::cuda::std::signbit(value) == expected_negative);
+}
+
+template <typename T>
+void check_pos_inf_nan(const thrust::complex<T>& value)
+{
+  CHECK(::cuda::std::isinf(value.real()));
+  CHECK(!::cuda::std::signbit(value.real()));
+  CHECK(::cuda::std::isnan(value.imag()));
+}
+
+template <typename T>
+void check_nan_nan(const thrust::complex<T>& value)
+{
+  CHECK(::cuda::std::isnan(value.real()));
+  CHECK(::cuda::std::isnan(value.imag()));
+}
+
+template <typename T>
+void check_acosh_zero_nan(const thrust::complex<T>& value)
+{
+  const T half_pi = ::cuda::std::numbers::pi_v<T> / T(2);
+  CHECK(::cuda::std::isnan(value.real()));
+  // WG14 DR 471 specifies NaN +- i*pi/2 (sign unspecified); assert +pi/2 for consistency with libcudacxx and cacos.
+  CHECK(value.imag() == Catch::Approx(half_pi).epsilon(DEFAULT_RELATIVE_TOL));
+  CHECK(!::cuda::std::signbit(value.imag()));
+}
+
+template <typename T, typename Op>
+thrust::host_vector<thrust::complex<T>> eval_device(const thrust::host_vector<thrust::complex<T>>& input, Op op)
+{
+  thrust::device_vector<thrust::complex<T>> d_in = input;
+  thrust::device_vector<thrust::complex<T>> d_out(input.size());
+  thrust::transform(d_in.begin(), d_in.end(), d_out.begin(), op);
+  return d_out;
+}
+} // anonymous namespace
+
+TEMPLATE_LIST_TEST_CASE("ComplexSpecialValuesDR471", "[complex]", FloatingPointTypes)
+{
+  using T         = TestType;
+  const T pos_z   = T(+0.0);
+  const T neg_z   = T(-0.0);
+  const T one     = T(1.0);
+  const T subnorm = ::cuda::std::numeric_limits<T>::denorm_min();
+  const T inf     = ::cuda::std::numeric_limits<T>::infinity();
+  const T nan     = ::cuda::std::numeric_limits<T>::quiet_NaN();
+
+  // log and log10: (+-inf, NaN) and (NaN, +-inf) -> (+inf, NaN); (NaN, NaN) and (1, NaN) -> (NaN, NaN)
+  {
+    thrust::host_vector<thrust::complex<T>> inputs(6);
+    inputs[0] = thrust::complex<T>(inf, nan);
+    inputs[1] = thrust::complex<T>(-inf, nan);
+    inputs[2] = thrust::complex<T>(nan, inf);
+    inputs[3] = thrust::complex<T>(nan, -inf);
+    inputs[4] = thrust::complex<T>(nan, nan);
+    inputs[5] = thrust::complex<T>(one, nan);
+
+    const auto d_log   = eval_device(inputs, complex_log_op{});
+    const auto d_log10 = eval_device(inputs, complex_log10_op{});
+
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+      check_pos_inf_nan(thrust::log(inputs[i]));
+      check_pos_inf_nan(d_log[i]);
+      check_pos_inf_nan(thrust::log10(inputs[i]));
+      check_pos_inf_nan(d_log10[i]);
+    }
+    for (std::size_t i = 4; i < inputs.size(); ++i)
+    {
+      check_nan_nan(thrust::log(inputs[i]));
+      check_nan_nan(d_log[i]);
+      check_nan_nan(thrust::log10(inputs[i]));
+      check_nan_nan(d_log10[i]);
+    }
+  }
+
+  // tanh: (+-0, +-inf/NaN) -> (+-0, NaN); nonzero finite/subnormal controls -> (NaN, NaN)
+  {
+    thrust::host_vector<thrust::complex<T>> inputs(11);
+    inputs[0]  = thrust::complex<T>(pos_z, inf);
+    inputs[1]  = thrust::complex<T>(pos_z, -inf);
+    inputs[2]  = thrust::complex<T>(pos_z, nan);
+    inputs[3]  = thrust::complex<T>(neg_z, inf);
+    inputs[4]  = thrust::complex<T>(neg_z, -inf);
+    inputs[5]  = thrust::complex<T>(neg_z, nan);
+    inputs[6]  = thrust::complex<T>(one, inf);
+    inputs[7]  = thrust::complex<T>(one, -inf);
+    inputs[8]  = thrust::complex<T>(one, nan);
+    inputs[9]  = thrust::complex<T>(subnorm, inf);
+    inputs[10] = thrust::complex<T>(subnorm, nan);
+
+    const auto d_tanh = eval_device(inputs, complex_tanh_op{});
+
+    for (std::size_t i = 0; i < 6; ++i)
+    {
+      const bool expected_neg = (i >= 3);
+      const auto h_res        = thrust::tanh(inputs[i]);
+      check_signed_zero(h_res.real(), expected_neg);
+      CHECK(::cuda::std::isnan(h_res.imag()));
+      check_signed_zero(d_tanh[i].real(), expected_neg);
+      CHECK(::cuda::std::isnan(d_tanh[i].imag()));
+    }
+    for (std::size_t i = 6; i < inputs.size(); ++i)
+    {
+      check_nan_nan(thrust::tanh(inputs[i]));
+      check_nan_nan(d_tanh[i]);
+    }
+  }
+
+  // tan: (+-inf/NaN, +-0) -> (NaN, +-0); nonzero finite/subnormal controls -> (NaN, NaN)
+  {
+    thrust::host_vector<thrust::complex<T>> inputs(11);
+    inputs[0]  = thrust::complex<T>(inf, pos_z);
+    inputs[1]  = thrust::complex<T>(-inf, pos_z);
+    inputs[2]  = thrust::complex<T>(nan, pos_z);
+    inputs[3]  = thrust::complex<T>(inf, neg_z);
+    inputs[4]  = thrust::complex<T>(-inf, neg_z);
+    inputs[5]  = thrust::complex<T>(nan, neg_z);
+    inputs[6]  = thrust::complex<T>(inf, one);
+    inputs[7]  = thrust::complex<T>(-inf, one);
+    inputs[8]  = thrust::complex<T>(nan, one);
+    inputs[9]  = thrust::complex<T>(inf, subnorm);
+    inputs[10] = thrust::complex<T>(nan, subnorm);
+
+    const auto d_tan = eval_device(inputs, complex_tan_op{});
+
+    for (std::size_t i = 0; i < 6; ++i)
+    {
+      const bool expected_neg = (i >= 3);
+      const auto h_res        = thrust::tan(inputs[i]);
+      CHECK(::cuda::std::isnan(h_res.real()));
+      check_signed_zero(h_res.imag(), expected_neg);
+      CHECK(::cuda::std::isnan(d_tan[i].real()));
+      check_signed_zero(d_tan[i].imag(), expected_neg);
+    }
+    for (std::size_t i = 6; i < inputs.size(); ++i)
+    {
+      check_nan_nan(thrust::tan(inputs[i]));
+      check_nan_nan(d_tan[i]);
+    }
+  }
+
+  // acosh: (+-0, NaN) -> (NaN, +pi/2); finite nonzero control (1, NaN) -> (NaN, NaN)
+  {
+    thrust::host_vector<thrust::complex<T>> inputs(3);
+    inputs[0] = thrust::complex<T>(pos_z, nan);
+    inputs[1] = thrust::complex<T>(neg_z, nan);
+    inputs[2] = thrust::complex<T>(one, nan);
+
+    const auto d_acosh = eval_device(inputs, complex_acosh_op{});
+
+    for (std::size_t i = 0; i < 2; ++i)
+    {
+      check_acosh_zero_nan(thrust::acosh(inputs[i]));
+      check_acosh_zero_nan(d_acosh[i]);
+    }
+    check_nan_nan(thrust::acosh(inputs[2]));
+    check_nan_nan(d_acosh[2]);
+  }
 }
