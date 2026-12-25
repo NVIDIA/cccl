@@ -53,7 +53,7 @@ namespace detail
  *   Data type being scanned
  *
  * @tparam LogicalWarpThreads
- *   Number of threads per logical warp (must be a power-of-two)
+ *   Number of threads per logical warp
  */
 template <typename T, int LogicalWarpThreads>
 struct WarpScanShfl
@@ -62,11 +62,15 @@ struct WarpScanShfl
   // Constants and type definitions
   //---------------------------------------------------------------------
 
+  // Non-power-of-two groups start at lane zero. An upward shuffle only needs the lower bound.
+  static constexpr int shuffle_threads =
+    ::cuda::is_power_of_two(LogicalWarpThreads) ? LogicalWarpThreads : warp_threads;
+
   /// The number of warp scan steps
-  static constexpr int STEPS = ::cuda::ilog2(LogicalWarpThreads);
+  static constexpr int STEPS = ::cuda::ceil_ilog2(LogicalWarpThreads);
 
   /// The 5-bit SHFL mask for logically splitting warps into sub-segments starts 8-bits up
-  static constexpr int SHFL_C = (warp_threads - LogicalWarpThreads) << 8;
+  static constexpr int SHFL_C = (warp_threads - shuffle_threads) << 8;
 
   template <typename S>
   struct IntegerTraits
@@ -373,7 +377,7 @@ struct WarpScanShfl
   template <typename Tp, typename ScanOpT>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE Tp InclusiveScanStep(Tp input, ScanOpT scan_op, int first_lane, int offset)
   {
-    Tp temp = _CUB::ShuffleUp<LogicalWarpThreads>(input, offset, first_lane, member_mask);
+    Tp temp = _CUB::ShuffleUp<shuffle_threads>(input, offset, first_lane, member_mask);
 
     // Perform scan op if from a valid peer
     Tp output = scan_op(temp, input);
@@ -411,7 +415,7 @@ struct WarpScanShfl
                  "first_lane must be in range [0, lane_id]");
     _CCCL_ASSERT((offset > 0) && (offset < LogicalWarpThreads), "offset must be in the range [1, LogicalWarpThreads)");
     _CCCL_ASSERT(::cuda::is_power_of_two(offset), "offset must be a power of two");
-    Tp temp = ::cuda::device::warp_shuffle_up<LogicalWarpThreads>(input, offset, member_mask);
+    Tp temp = ::cuda::device::warp_shuffle_up<shuffle_threads>(input, offset, member_mask);
 
     // Perform scan op if from a valid peer
     Tp output = input;
@@ -492,7 +496,7 @@ struct WarpScanShfl
    */
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, int src_lane)
   {
-    return _CUB::ShuffleIndex<LogicalWarpThreads>(input, src_lane, member_mask);
+    return _CUB::ShuffleIndex<shuffle_threads>(input, src_lane, member_mask);
   }
 
   //---------------------------------------------------------------------
@@ -583,7 +587,7 @@ struct WarpScanShfl
   {
     inclusive_output = input;
 
-    KeyT pred_key = _CUB::ShuffleUp<LogicalWarpThreads>(inclusive_output.key, 1, 0, member_mask);
+    KeyT pred_key = _CUB::ShuffleUp<shuffle_threads>(inclusive_output.key, 1, 0, member_mask);
 
     unsigned int ballot = ::__ballot_sync(member_mask, (pred_key != inclusive_output.key));
 
@@ -629,7 +633,7 @@ struct WarpScanShfl
     InclusiveScan(input, inclusive_output, scan_op);
 
     // Grab aggregate from last warp lane
-    warp_aggregate = _CUB::ShuffleIndex<LogicalWarpThreads>(inclusive_output, LogicalWarpThreads - 1, member_mask);
+    warp_aggregate = _CUB::ShuffleIndex<shuffle_threads>(inclusive_output, LogicalWarpThreads - 1, member_mask);
   }
 
   /**
@@ -658,8 +662,7 @@ struct WarpScanShfl
 
     // Grab aggregate from last valid warp lane
     const int last_valid_lane = ::cuda::std::clamp(valid_items - 1, 0, LogicalWarpThreads - 1);
-    warp_aggregate =
-      ::cuda::device::warp_shuffle_idx<LogicalWarpThreads>(inclusive_output, last_valid_lane, member_mask);
+    warp_aggregate = ::cuda::device::warp_shuffle_idx<shuffle_threads>(inclusive_output, last_valid_lane, member_mask);
   }
 
   //---------------------------------------------------------------------
@@ -684,7 +687,7 @@ struct WarpScanShfl
   Update(T /*input*/, T& inclusive, T& exclusive, ScanOpT /*scan_op*/, IsIntegerT /*is_integer*/)
   {
     // initial value unknown
-    exclusive = _CUB::ShuffleUp<LogicalWarpThreads>(inclusive, 1, 0, member_mask);
+    exclusive = _CUB::ShuffleUp<shuffle_threads>(inclusive, 1, 0, member_mask);
   }
 
   /**
@@ -707,7 +710,7 @@ struct WarpScanShfl
   Update(T /*input*/, T& inclusive, T& exclusive, ScanOpT scan_op, T initial_value, IsIntegerT /*is_integer*/)
   {
     inclusive = scan_op(initial_value, inclusive);
-    exclusive = _CUB::ShuffleUp<LogicalWarpThreads>(inclusive, 1, 0, member_mask);
+    exclusive = _CUB::ShuffleUp<shuffle_threads>(inclusive, 1, 0, member_mask);
 
     if (lane_id == 0)
     {
@@ -738,7 +741,7 @@ struct WarpScanShfl
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void
   Update(T input, T& inclusive, T& exclusive, T& warp_aggregate, ScanOpT scan_op, IsIntegerT is_integer)
   {
-    warp_aggregate = _CUB::ShuffleIndex<LogicalWarpThreads>(inclusive, LogicalWarpThreads - 1, member_mask);
+    warp_aggregate = _CUB::ShuffleIndex<shuffle_threads>(inclusive, LogicalWarpThreads - 1, member_mask);
     Update(input, inclusive, exclusive, scan_op, is_integer);
   }
 
@@ -750,7 +753,7 @@ struct WarpScanShfl
   _CCCL_DEVICE_API _CCCL_FORCEINLINE void Update(
     T input, T& inclusive, T& exclusive, T& warp_aggregate, ScanOpT scan_op, T initial_value, IsIntegerT is_integer)
   {
-    warp_aggregate = _CUB::ShuffleIndex<LogicalWarpThreads>(inclusive, LogicalWarpThreads - 1, member_mask);
+    warp_aggregate = _CUB::ShuffleIndex<shuffle_threads>(inclusive, LogicalWarpThreads - 1, member_mask);
     Update(input, inclusive, exclusive, scan_op, initial_value, is_integer);
   }
 
@@ -787,7 +790,7 @@ struct WarpScanShfl
     else
     {
       // initial value unknown
-      T temp = ::cuda::device::warp_shuffle_up<LogicalWarpThreads>(inclusive, 1, member_mask);
+      T temp = ::cuda::device::warp_shuffle_up<shuffle_threads>(inclusive, 1, member_mask);
       if (static_cast<int>(lane_id) < valid_items)
       {
         exclusive = temp;
@@ -868,7 +871,7 @@ struct WarpScanShfl
   {
     // Get aggregate
     const int last_valid_lane = ::cuda::std::clamp(valid_items - 1, 0, LogicalWarpThreads - 1);
-    warp_aggregate = ::cuda::device::warp_shuffle_idx<LogicalWarpThreads>(inclusive, last_valid_lane, member_mask);
+    warp_aggregate = ::cuda::device::warp_shuffle_idx<shuffle_threads>(inclusive, last_valid_lane, member_mask);
     // Compute exclusive
     UpdatePartial(input, inclusive, exclusive, scan_op, valid_items);
   }
@@ -905,7 +908,7 @@ struct WarpScanShfl
   {
     // Get aggregate (excluding initial_value)
     const int last_valid_lane = ::cuda::std::clamp(valid_items - 1, 0, LogicalWarpThreads - 1);
-    warp_aggregate = ::cuda::device::warp_shuffle_idx<LogicalWarpThreads>(inclusive, last_valid_lane, member_mask);
+    warp_aggregate = ::cuda::device::warp_shuffle_idx<shuffle_threads>(inclusive, last_valid_lane, member_mask);
     // Update inclusive with initial value and compute exclusive
     UpdatePartial(input, inclusive, exclusive, scan_op, valid_items, initial_value);
   }

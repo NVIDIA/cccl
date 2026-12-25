@@ -337,7 +337,7 @@ c2h::host_vector<T> compute_host_reference(
 }
 
 using types                = c2h::type_list<std::uint8_t, std::uint16_t, std::int32_t, std::int64_t>;
-using logical_warp_threads = c2h::enum_type_list<int, 32, 16, 9, 2>;
+using logical_warp_threads = c2h::enum_type_list<int, 32, 16, 9, 7, 2>;
 using modes                = c2h::enum_type_list<scan_mode, scan_mode::exclusive, scan_mode::inclusive>;
 
 using vec_types = c2h::type_list<
@@ -378,11 +378,11 @@ struct params_t
   static constexpr int tile_size            = total_warps * logical_warp_threads;
 };
 
-CUB_TEST("Warp scan by key uses logical lane IDs", "[scan][warp]", CUB_SMALL)
+CUB_TEST("Warp scan by key uses logical lane IDs", "[scan][warp]", CUB_SMALL, c2h::enum_type_list<int, 7, 8, 31>)
 {
   using pair_t                       = cub::KeyValuePair<std::int32_t, std::int32_t>;
-  constexpr int logical_warp_threads = 8;
-  constexpr int total_warps          = 4;
+  constexpr int logical_warp_threads = c2h::get<0, TestType>::value;
+  constexpr int total_warps          = cuda::is_power_of_two(logical_warp_threads) ? 32 / logical_warp_threads : 1;
   constexpr int num_items            = logical_warp_threads * total_warps;
 
   c2h::host_vector<pair_t> h_in(num_items);

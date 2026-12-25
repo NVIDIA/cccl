@@ -54,10 +54,9 @@ The second scan writes ``1, 3, 6, 10, 15, 21, 28``.
 Specialization
 ====================================
 
-``WarpScan`` selects its implementation from the logical warp size.
-For a power of two, ``detail::WarpScanShfl`` uses shuffle instructions to exchange values between lanes.
-For other sizes, ``detail::WarpScanSmem`` uses a shared array.
-The selected implementation supplies the storage type.
+``WarpScan`` uses shuffle instructions for all logical warp sizes.
+For a power of two, the shuffle width equals the logical warp size.
+For other sizes, the width is 32 and the mask selects the first ``LogicalWarpThreads`` lanes.
 
 .. literalinclude:: ../../../cub/cub/warp/warp_scan.cuh
    :language: c++
@@ -67,7 +66,6 @@ The selected implementation supplies the storage type.
 
 The public ``TempStorage`` alias wraps ``_TempStorage`` in ``Uninitialized``.
 The constructor gets a reference to the underlying storage with ``temp_storage.Alias()``.
-Both implementations expose the same ``InclusiveSum`` interface through ``WarpScan``.
 
 Warp specializations are in ``cub/warp/specializations/``.
 For code that requires a specific GPU architecture, use the target macros described in
