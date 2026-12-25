@@ -914,6 +914,19 @@ template <class _Tp, enable_if_t<is_same_v<_Tp, __float128>, int> = 0>
   return ::cuda::std::__nextafter_fp128_impl(__x, __y);
 #  endif // ^^^ !_CCCL_BUILTIN_NEXTAFTERF128 ^^^
 }
+
+// Use the bitwise step directly so crossing the finite range does not raise range exceptions.
+template <class _Tp, enable_if_t<is_same_v<_Tp, __float128>, int> = 0>
+[[nodiscard]] _CCCL_API __float128 nextup(_Tp __x) noexcept
+{
+  return ::cuda::std::__nextafter_fp128_impl(__x, numeric_limits<__float128>::infinity());
+}
+
+template <class _Tp, enable_if_t<is_same_v<_Tp, __float128>, int> = 0>
+[[nodiscard]] _CCCL_API __float128 nextdown(_Tp __x) noexcept
+{
+  return ::cuda::std::__nextafter_fp128_impl(__x, -numeric_limits<__float128>::infinity());
+}
 #endif // _CCCL_HAS_FLOAT128()
 
 // Admitting __float128 promotes mixed calls like nextafter(__float128, double) to __float128, rather than converting

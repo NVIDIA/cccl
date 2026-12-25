@@ -677,6 +677,71 @@ TEST_FUNC void test_float128_lround_edge_cases()
   assert(cuda::std::lround(nan) == cuda::std::numeric_limits<long>::min());
 }
 
+TEST_FUNC void test_float128_nextup_nextdown(float val)
+{
+  using T      = __float128;
+  using limits = cuda::std::numeric_limits<T>;
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextup(T{})), T>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextdown(T{})), T>);
+
+  const T one  = T(val) / T(val);
+  const T eps  = limits::epsilon();
+  const T tiny = limits::denorm_min();
+  const T inf  = limits::infinity();
+  const T max  = limits::max();
+  assert(eq(cuda::std::nextup(one), one + eps));
+  assert(eq(cuda::std::nextdown(one), one - eps / T(2)));
+  assert(eq(cuda::std::nextup(-one), -one + eps / T(2)));
+  assert(eq(cuda::std::nextdown(-one), -one - eps));
+  assert(eq(cuda::std::nextup(T(-0.0)), tiny));
+  assert(eq(cuda::std::nextdown(T(0)), -tiny));
+  assert(eq(cuda::std::nextup(-tiny), T(0)));
+  assert(cuda::std::signbit(cuda::std::nextup(-tiny)));
+  assert(eq(cuda::std::nextdown(tiny), T(0)));
+  assert(!cuda::std::signbit(cuda::std::nextdown(tiny)));
+  assert(eq(cuda::std::nextup(max), inf));
+  assert(eq(cuda::std::nextdown(-max), -inf));
+  assert(eq(cuda::std::nextup(-inf), -max));
+  assert(eq(cuda::std::nextdown(inf), max));
+  assert(eq(cuda::std::nextup(inf), inf));
+  assert(eq(cuda::std::nextdown(-inf), -inf));
+  assert(cuda::std::isnan(cuda::std::nextup(limits::quiet_NaN())));
+  assert(cuda::std::isnan(cuda::std::nextdown(limits::quiet_NaN())));
+}
+
+#  if _CCCL_HOSTED()
+// nextup and nextdown must not raise range exceptions, neither at the finite limits nor for subnormal results
+TEST_FUNC void test_float128_nextup_nextdown_exceptions(float val)
+{
+  unused(val);
+  NV_IF_TARGET(NV_IS_HOST, ({
+                 using T      = __float128;
+                 using limits = cuda::std::numeric_limits<T>;
+
+                 // depend on val, so that the calls can not be evaluated at compile time
+                 const T zero          = T(val) - T(val);
+                 const T max           = limits::max() + zero;
+                 constexpr int excepts = FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextup(max), limits::infinity()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextdown(-max), -limits::infinity()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextup(zero), limits::denorm_min()));
+                 assert(!fetestexcept(excepts));
+
+                 feclearexcept(excepts);
+                 assert(eq(cuda::std::nextdown(zero), -limits::denorm_min()));
+                 assert(!fetestexcept(excepts));
+               }))
+}
+#  endif // _CCCL_HOSTED()
+
 TEST_FUNC void test_float128_nextafter_mixed(float val)
 {
   using T     = __float128;
@@ -721,6 +786,10 @@ TEST_FUNC void test_float128(const float val)
 #  endif // _CCCL_HOSTED()
   test_float128_lround_edge_cases();
   test_float128_nextafter_mixed(val);
+  test_float128_nextup_nextdown(val);
+#  if _CCCL_HOSTED()
+  test_float128_nextup_nextdown_exceptions(val);
+#  endif // _CCCL_HOSTED()
 }
 #endif // _CCCL_HAS_FLOAT128()
 
