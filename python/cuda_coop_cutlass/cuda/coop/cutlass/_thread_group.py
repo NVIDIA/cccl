@@ -105,6 +105,8 @@ These rules hold for block and warp primitives:
 
 ``this_thread()``, ``this_cluster()`` and ``this_grid()`` name the other
 levels of a launch, and ``this_block().group_by(n)`` names ``n`` whole warps.
+For unequal groups of warps, see
+:meth:`~cuda.coop.cutlass.ThreadGroup.group_as`.
 All groups answer queries that tell a thread where it is.
 Here a block, a warp and a group of lanes answer them:
 
@@ -166,6 +168,8 @@ ask.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from cuda.coop.cutlass._planning import (
     COMPLETE_WARP_GROUP_KINDS,
     LaunchFacts,
@@ -186,9 +190,54 @@ class ThreadGroup(PlanningThreadGroup):
     A kernel gets one from :func:`cuda.coop.cutlass.this_block`,
     :func:`cuda.coop.cutlass.this_warp` or another ``this_`` function, and
     splits a warp or a block with
-    :meth:`~cuda.coop.cutlass.ThreadGroup.group_by`. Creating a group emits
-    no code. A primitive or one of the methods below does.
+    :meth:`~cuda.coop.cutlass.ThreadGroup.group_by`. A block can also assign
+    different numbers of warps with
+    :meth:`~cuda.coop.cutlass.ThreadGroup.group_as`.
+    Creating a group emits no code.
     """
+
+    def group_as(self, *warp_counts):
+        """Assign consecutive whole warps of a block to groups in order.
+
+        For example, ``this_block().group_as(1, 1, 3)`` splits a 160-thread
+        block as follows.
+
+        .. list-table::
+           :header-rows: 1
+
+           * - Group rank
+             - Warps in the block
+             - Local warp ranks
+             - Local thread ranks
+           * - 0
+             - 0
+             - 0
+             - 0 to 31
+           * - 1
+             - 1
+             - 0
+             - 0 to 31
+           * - 2
+             - 2, 3, 4
+             - 0, 1, 2
+             - 0 to 95
+
+        Give one positive Python integer per group. Together the groups
+        must cover exactly the block size fixed by the launch. The result
+        is a :class:`~cuda.coop.cutlass.WarpPartition` for queries and
+        dispatch only. It has no barrier or scratch. Primitives reject it
+        even when a group has just one warp.
+        """
+        if self.kind != "block":
+            raise NotImplementedError("group_as requires a physical block")
+        if not warp_counts:
+            raise ValueError("group_as requires at least one warp count")
+        for count in warp_counts:
+            if not isinstance(count, int) or isinstance(count, bool):
+                raise TypeError("group_as requires static integer warp counts")
+            if count <= 0:
+                raise ValueError("group_as requires positive warp counts")
+        return WarpPartition(self, warp_counts)
 
     def rank(self, level="thread"):
         """Return where this thread, or this group, sits.
@@ -342,6 +391,70 @@ class ThreadGroup(PlanningThreadGroup):
         return provider_group_membership(group=self)
 
 
+@dataclass(frozen=True)
+class WarpPartition:
+    """A view of the warps assigned by :meth:`ThreadGroup.group_as`.
+
+    ``warp_counts`` is the original tuple of Python integers. Before
+    dispatch, ``static_group_rank`` and ``static_unit_count`` are ``None``.
+    The callback receives a view with the selected constants.
+    """
+
+    _block: ThreadGroup
+    warp_counts: tuple[int, ...]
+    static_group_rank: int | None = None
+    static_unit_count: int | None = None
+
+    def rank(self, level="thread"):
+        """Return a CuTe ``Uint32`` rank.
+
+        Use ``"thread"`` or ``"warp"`` for the local rank starting at zero
+        in each group. Use ``"block"`` for the group's rank in the block.
+        """
+        from ._lowering._thread_group import partition_query
+
+        return partition_query(self, "rank", level)
+
+    def count(self, level="thread"):
+        """Return a CuTe ``Uint32`` count.
+
+        Use ``"thread"`` or ``"warp"`` for the size of the calling thread's
+        group. Use ``"block"`` for the number of groups.
+        """
+        from ._lowering._thread_group import partition_query
+
+        return partition_query(self, "count", level)
+
+    def dispatch(self, policy, callback, *args):
+        """Call ``callback(view, *args)`` once per calling thread.
+
+        .. list-table::
+           :header-rows: 1
+
+           * - Policy
+             - Copies for ``(1, 1, 3)``
+           * - ``"group_rank"``
+             - Three, one per group
+           * - ``"unit_count"``
+             - Two, one per size
+
+        Both policies set ``view.static_unit_count`` to the number of warps
+        in this group. With ``"group_rank"``, ``view.static_group_rank`` is
+        also a Python integer. Use these constants with ``cutlass.const_expr``.
+
+        With ``"unit_count"``, ``view.static_group_rank`` is ``None``.
+        Equal-sized groups share code and keep separate origins.
+        Use ``view.rank("block")`` to tell them apart at run time.
+
+        Write results through the arguments. The callback must return
+        ``None``. Nested dispatch is unsupported. Keep block barriers
+        outside these branches where every thread reaches the same call.
+        """
+        from ._lowering._thread_group import partition_dispatch
+
+        partition_dispatch(self, policy, callback, args)
+
+
 def _resolve_primitive_group_from_launch(
     group: ThreadGroup,
     launch: LaunchFacts,
@@ -460,6 +573,7 @@ __all__ = [
     "Hierarchy",
     "ThreadGroup",
     "ThreadHierarchy",
+    "WarpPartition",
     "_require_complete_warp_partition",
     "_resolve_primitive_group_from_launch",
     "this_block",

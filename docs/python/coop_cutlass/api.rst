@@ -44,6 +44,7 @@ Thread groups
    :no-special-members:
 
    .. automethod:: group_by
+   .. automethod:: group_as
    .. automethod:: rank
    .. automethod:: count
    .. automethod:: rank_as
@@ -51,6 +52,14 @@ Thread groups
    .. automethod:: is_member
    .. automethod:: sync
    .. automethod:: sync_aligned
+
+.. autoclass:: WarpPartition()
+   :no-members:
+   :no-special-members:
+
+   .. automethod:: rank
+   .. automethod:: count
+   .. automethod:: dispatch
 
 .. autoclass:: ThreadHierarchy
    :no-members:
