@@ -23,6 +23,7 @@
 
 #if _CCCL_HAS_BACKEND_CUDA()
 
+#  include <cub/device/device_for.cuh>
 #  include <cub/device/device_transform.cuh>
 
 #  include <cuda/__cmath/pow2.h>
@@ -51,10 +52,10 @@
 #  include <cuda/std/__type_traits/conditional.h>
 #  include <cuda/std/__type_traits/is_assignable.h>
 #  include <cuda/std/__type_traits/is_const.h>
-#  include <cuda/std/__type_traits/is_convertible.h>
 #  include <cuda/std/__type_traits/is_same.h>
 #  include <cuda/std/__type_traits/is_signed.h>
 #  include <cuda/std/__type_traits/remove_cv.h>
+#  include <cuda/std/array>
 #  include <cuda/std/tuple>
 
 #  include <cuda/std/__cccl/prologue.h>
@@ -126,6 +127,37 @@ _CCCL_HOST_API void __copy_simplified_rank(
     __src_narrow, __dst_narrow, ::cuda::__total_size(__src_narrow), __stream, __src_accessor, __dst_accessor);
 }
 
+// A custom accessor can change the semantic of the copy, both for the values and the addresses.
+// There is no way to detect if a custom accessor requires special handling.
+// If a non-default accessor is used, we fall back to a simple element-wise copy using cub::DeviceFor::Bulk.
+template <class _Src, class _Dst>
+struct __copy_mdspan_elements
+{
+  _Src __src;
+  _Dst __dst;
+
+  template <class _View>
+  [[nodiscard]] _CCCL_DEVICE_API static decltype(auto) __at(const _View& __view, ::cuda::std::size_t __index)
+  {
+    // The two views can have different singleton dimensions.
+    using __index_t _CCCL_NODEBUG = typename _View::index_type;
+    ::cuda::std::array<__index_t, _View::rank()> __coords{};
+    _CCCL_PRAGMA_UNROLL_FULL()
+    for (auto __r = _View::rank(); __r > 0; --__r)
+    {
+      const auto __extent = static_cast<::cuda::std::size_t>(__view.extent(__r - 1));
+      __coords[__r - 1]   = static_cast<__index_t>(__index % __extent);
+      __index /= __extent;
+    }
+    return __view[__coords];
+  }
+
+  _CCCL_DEVICE_API void operator()(::cuda::std::size_t __index) const
+  {
+    __at(__dst, __index) = __at(__src, __index);
+  }
+};
+
 //! @brief Asynchronously copy elements between two device mdspans.
 //!
 //! Validates preconditions, converts mdspans to raw tensor descriptors, simplifies the paired layout
@@ -196,14 +228,19 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
   using __default_accessor_in _CCCL_NODEBUG  = ::cuda::std::default_accessor<_TpIn>;
   using __default_accessor_out _CCCL_NODEBUG = ::cuda::std::default_accessor<_TpOut>;
   constexpr bool __have_default_accessors =
-    ::cuda::std::is_convertible_v<_AccessorPolicyIn, __default_accessor_in>
-    && ::cuda::std::is_convertible_v<_AccessorPolicyOut, __default_accessor_out>;
+    ::cuda::std::is_same_v<_AccessorPolicyIn, __default_accessor_in>
+    && ::cuda::std::is_same_v<_AccessorPolicyOut, __default_accessor_out>;
   constexpr bool __are_byte_copyable =
     ::cuda::std::is_same_v<::cuda::std::remove_cv_t<_TpIn>, ::cuda::std::remove_cv_t<_TpOut>>
-    && ::cuda::is_trivially_copyable_v<_TpIn> //
-    && __have_default_accessors;
+    && ::cuda::is_trivially_copyable_v<_TpIn>;
 
-  if (__tensor_size == 1)
+  if constexpr (!__have_default_accessors)
+  {
+    const __copy_mdspan_elements<decltype(__src), decltype(__dst)> __op{__src, __dst};
+    _CCCL_TRY_RUNTIME_API(
+      CUB_NS_QUALIFIER::DeviceFor::__bulk, "cub::DeviceFor::Bulk failed", __tensor_size, __op, __stream.get());
+  }
+  else if (__tensor_size == 1)
   {
     auto __src_ptr = __src.data_handle();
     auto __dst_ptr = __dst.data_handle();
@@ -225,11 +262,9 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
       const __raw_tensor<int, int, _TpOut, 1> __dst_raw{__dst_ptr, 1, {1}, {1}};
       ::cuda::__copy_optimized(__src_raw, __dst_raw, 1, __stream, __src.accessor(), __dst.accessor());
     }
-    return;
   }
-
-  // rank == 0 for both tensors is already handled above -> their size is exactly 1
-  if constexpr (_ExtentsIn::rank() > 0 && _ExtentsOut::rank() > 0)
+  // Rank-zero tensors have exactly one element.
+  else if constexpr (_ExtentsIn::rank() > 0 && _ExtentsOut::rank() > 0)
   {
     // use the most efficient type for device code
     using __src_extent_t _CCCL_NODEBUG = ::cuda::std::common_type_t<typename _ExtentsIn::index_type, int>;
@@ -279,21 +314,18 @@ _CCCL_HOST_API void copy(::cuda::device_mdspan<_TpIn, _ExtentsIn, _LayoutPolicyI
       sizeof(_TpIn) <= __max_memory_access_width && ::cuda::is_power_of_two(sizeof(_TpIn)) && __are_byte_copyable;
 
     // (1) contiguous case
-    if constexpr (__have_default_accessors)
+    if (static_cast<::cuda::std::size_t>(__tile_size) == __tensor_size)
     {
-      if (static_cast<::cuda::std::size_t>(__tile_size) == __tensor_size)
-      {
-        _CCCL_TRY_RUNTIME_API(
-          CUB_NS_QUALIFIER::DeviceTransform::__transform_internal,
-          "cub::DeviceTransform::Transform failed",
-          ::cuda::std::make_tuple(__src_simplified.__data),
-          __dst_simplified.__data,
-          __tensor_size,
-          ::cuda::always_true{},
-          ::cuda::proclaim_copyable_arguments(::cuda::std::identity{}),
-          __stream.get());
-        return;
-      }
+      _CCCL_TRY_RUNTIME_API(
+        CUB_NS_QUALIFIER::DeviceTransform::__transform_internal,
+        "cub::DeviceTransform::Transform failed",
+        ::cuda::std::make_tuple(__src_simplified.__data),
+        __dst_simplified.__data,
+        __tensor_size,
+        ::cuda::always_true{},
+        ::cuda::proclaim_copyable_arguments(::cuda::std::identity{}),
+        __stream.get());
+      return;
     }
 
     // (2) both contiguous and inner size is large
