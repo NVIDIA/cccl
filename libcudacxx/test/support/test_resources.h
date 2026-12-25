@@ -17,6 +17,7 @@
 #include <cuda/std/type_traits>
 
 #include <cstdint>
+#include <cstdlib>
 #include <unordered_map>
 
 #include <testing.cuh>
@@ -30,6 +31,38 @@ inline void get_property(const cuda::mr::legacy_pinned_memory_resource&, other_p
 #if _CCCL_CTK_AT_LEAST(12, 9)
 inline void get_property(const cuda::pinned_memory_pool_ref&, other_property) {}
 #endif // _CCCL_CTK_AT_LEAST(12, 9)
+
+//! @brief Host accessible resource that hands out pageable memory, which is unknown to the CUDA driver. Unlike
+//! pinned memory it is not device accessible, so it is a genuine host-only resource.
+struct pageable_host_resource
+{
+  void* allocate_sync(cuda::std::size_t size, cuda::std::size_t)
+  {
+    return std::malloc(size);
+  }
+  void deallocate_sync(void* ptr, cuda::std::size_t, cuda::std::size_t) noexcept
+  {
+    std::free(ptr);
+  }
+  void* allocate(cuda::stream_ref, cuda::std::size_t size, cuda::std::size_t alignment)
+  {
+    return allocate_sync(size, alignment);
+  }
+  void deallocate(cuda::stream_ref stream, void* ptr, cuda::std::size_t size, cuda::std::size_t alignment) noexcept
+  {
+    stream.sync();
+    deallocate_sync(ptr, size, alignment);
+  }
+  bool operator==(const pageable_host_resource&) const
+  {
+    return true;
+  }
+  bool operator!=(const pageable_host_resource&) const
+  {
+    return false;
+  }
+  friend void get_property(const pageable_host_resource&, cuda::mr::host_accessible) noexcept {}
+};
 
 //! @brief Simple wrapper around a memory resource to ensure that it compares
 //! differently and we can test those code paths
