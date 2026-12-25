@@ -35,6 +35,16 @@ def _request(kind, algorithm, dtype=Int32, **kwargs):
     )
 
 
+@pytest.mark.parametrize("group", (this_block(), this_warp()))
+@pytest.mark.parametrize("kind", ("load", "store"))
+def test_bundle_requires_selected_load_store_header(group, kind):
+    request = _CubLoadStoreRequest(
+        _plan(group, _load_store(kind, dtype=Int32)), Int32
+    )
+    header = f"cub/{group.kind}/{group.kind}_{kind}.cuh"
+    assert _rendering.bundle_headers([request]) == (header,)
+
+
 @pytest.mark.parametrize(
     "group, width", [(this_block(), 64), (this_warp(), 32)]
 )

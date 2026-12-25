@@ -206,6 +206,21 @@ Comparison sorting
 .. autofunction:: merge_sort_keys
 .. autofunction:: merge_sort_pairs
 
+.. _coop-cutlass-bitonic-sort:
+
+Warp bitonic sorting
+--------------------
+
+.. automodule:: cuda.coop.cutlass._group_bitonic_sort
+   :no-members:
+   :no-special-members:
+   :no-index:
+
+.. currentmodule:: cuda.coop.cutlass
+
+.. autofunction:: bitonic_sort_keys
+.. autofunction:: bitonic_sort_pairs
+
 .. _coop-cutlass-radix:
 
 Radix sorting and ranking
