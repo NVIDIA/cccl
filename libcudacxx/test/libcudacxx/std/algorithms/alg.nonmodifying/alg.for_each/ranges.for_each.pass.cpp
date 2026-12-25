@@ -24,6 +24,7 @@
 #include <cuda/std/ranges>
 
 #include "almost_satisfies_types.h"
+#include "MoveOnly.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -174,6 +175,26 @@ TEST_FUNC constexpr bool test()
   test_iterator<random_access_iterator<int*>>();
   test_iterator<contiguous_iterator<int*>>();
   test_iterator<int*>();
+
+  { // P2609R3: pass a move-only projection result to the function by value.
+    struct project
+    {
+      TEST_FUNC constexpr MoveOnly operator()(int value) &
+      {
+        return MoveOnly{value};
+      }
+    };
+    struct accumulate
+    {
+      int total = 0;
+      TEST_FUNC constexpr void operator()(MoveOnly value)
+      {
+        total += value.get();
+      }
+    };
+    int values[] = {1, 2, 3};
+    assert(cuda::std::ranges::for_each(values, accumulate{}, project{}).fun.total == 6);
+  }
 
   { // check that cuda::std::invoke is used
     struct S

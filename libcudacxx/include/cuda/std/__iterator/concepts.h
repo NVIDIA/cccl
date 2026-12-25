@@ -50,6 +50,7 @@
 #include <cuda/std/__type_traits/common_reference.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/remove_cv.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/void_t.h> // IWYU pragma: keep
@@ -57,6 +58,22 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
+
+// [indirectcallable.traits] A projection is applied to the underlying value, including for nested projections.
+template <class _It, class _Value, class = void>
+struct __indirect_value
+{
+  using type = _Value&;
+};
+
+template <class _It, class _Value>
+struct __indirect_value<_It, _Value, enable_if_t<is_same_v<_It, typename _It::__projected_type>>>
+{
+  using type = typename _It::__indirect_value_type;
+};
+
+template <class _It>
+using __indirect_value_t = typename __indirect_value<_It, iter_value_t<_It>>::type;
 
 #if _CCCL_HAS_CONCEPTS()
 
@@ -77,7 +94,7 @@ template <class _In>
 concept indirectly_readable = __indirectly_readable_impl<remove_cvref_t<_In>>;
 
 template <indirectly_readable _Tp>
-using iter_common_reference_t = common_reference_t<iter_reference_t<_Tp>, iter_value_t<_Tp>&>;
+using iter_common_reference_t = common_reference_t<iter_reference_t<_Tp>, __indirect_value_t<_Tp>>;
 
 // [iterator.concept.writable]
 template <class _Out, class _Tp>
@@ -218,45 +235,45 @@ concept __has_const_arrow = (is_pointer_v<_Ip> || requires(const _Ip __i) { __i.
 // [indirectcallable.indirectinvocable]
 template <class _Fp, class _It>
 concept indirectly_unary_invocable =
-  indirectly_readable<_It> && copy_constructible<_Fp> && invocable<_Fp&, iter_value_t<_It>&>
+  indirectly_readable<_It> && copy_constructible<_Fp> && invocable<_Fp&, __indirect_value_t<_It>>
   && invocable<_Fp&, iter_reference_t<_It>> && invocable<_Fp&, iter_common_reference_t<_It>>
-  && common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>;
+  && common_reference_with<invoke_result_t<_Fp&, __indirect_value_t<_It>>, invoke_result_t<_Fp&, iter_reference_t<_It>>>;
 
 template <class _Fp, class _It>
 concept indirectly_regular_unary_invocable =
-  indirectly_readable<_It> && copy_constructible<_Fp> && regular_invocable<_Fp&, iter_value_t<_It>&>
+  indirectly_readable<_It> && copy_constructible<_Fp> && regular_invocable<_Fp&, __indirect_value_t<_It>>
   && regular_invocable<_Fp&, iter_reference_t<_It>> && regular_invocable<_Fp&, iter_common_reference_t<_It>>
-  && common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>;
+  && common_reference_with<invoke_result_t<_Fp&, __indirect_value_t<_It>>, invoke_result_t<_Fp&, iter_reference_t<_It>>>;
 
 template <class _Fp, class _It>
 concept indirect_unary_predicate =
-  indirectly_readable<_It> && copy_constructible<_Fp> && predicate<_Fp&, iter_value_t<_It>&>
+  indirectly_readable<_It> && copy_constructible<_Fp> && predicate<_Fp&, __indirect_value_t<_It>>
   && predicate<_Fp&, iter_reference_t<_It>> && predicate<_Fp&, iter_common_reference_t<_It>>;
 
 template <class _Fp, class _It1, class _It2>
 concept indirect_binary_predicate =
   indirectly_readable<_It1> && indirectly_readable<_It2> && copy_constructible<_Fp>
-  && predicate<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>
-  && predicate<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>
-  && predicate<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>
+  && predicate<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>
+  && predicate<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>
+  && predicate<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>
   && predicate<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>
   && predicate<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>;
 
 template <class _Fp, class _It1, class _It2 = _It1>
 concept indirect_equivalence_relation =
   indirectly_readable<_It1> && indirectly_readable<_It2> && copy_constructible<_Fp>
-  && equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>
-  && equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>
-  && equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>
+  && equivalence_relation<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>
+  && equivalence_relation<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>
+  && equivalence_relation<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>
   && equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>
   && equivalence_relation<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>;
 
 template <class _Fp, class _It1, class _It2 = _It1>
 concept indirect_strict_weak_order =
   indirectly_readable<_It1> && indirectly_readable<_It2> && copy_constructible<_Fp>
-  && strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>
-  && strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>
-  && strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>
+  && strict_weak_order<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>
+  && strict_weak_order<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>
+  && strict_weak_order<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>
   && strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>
   && strict_weak_order<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>;
 
@@ -342,7 +359,7 @@ _CCCL_CONCEPT indirectly_readable = __indirectly_readable_impl<remove_cvref_t<_I
 
 template <class _Tp>
 using iter_common_reference_t =
-  enable_if_t<indirectly_readable<_Tp>, common_reference_t<iter_reference_t<_Tp>, iter_value_t<_Tp>&>>;
+  enable_if_t<indirectly_readable<_Tp>, common_reference_t<iter_reference_t<_Tp>, __indirect_value_t<_Tp>>>;
 
 // [iterator.concept.writable]
 template <class _Out, class _Tp>
@@ -496,27 +513,27 @@ template <class _Fp, class _It>
 _CCCL_CONCEPT indirectly_unary_invocable = _CCCL_REQUIRES_EXPR((_Fp, _It))(
   requires(indirectly_readable<_It>),
   requires(copy_constructible<_Fp>),
-  requires(invocable<_Fp&, iter_value_t<_It>&>),
+  requires(invocable<_Fp&, __indirect_value_t<_It>>),
   requires(invocable<_Fp&, iter_reference_t<_It>>),
   requires(invocable<_Fp&, iter_common_reference_t<_It>>),
-  requires(
-    common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>));
+  requires(common_reference_with<invoke_result_t<_Fp&, __indirect_value_t<_It>>,
+                                 invoke_result_t<_Fp&, iter_reference_t<_It>>>));
 
 template <class _Fp, class _It>
 _CCCL_CONCEPT indirectly_regular_unary_invocable = _CCCL_REQUIRES_EXPR((_Fp, _It))(
   requires(indirectly_readable<_It>),
   requires(copy_constructible<_Fp>),
-  requires(regular_invocable<_Fp&, iter_value_t<_It>&>),
+  requires(regular_invocable<_Fp&, __indirect_value_t<_It>>),
   requires(regular_invocable<_Fp&, iter_reference_t<_It>>),
   requires(regular_invocable<_Fp&, iter_common_reference_t<_It>>),
-  requires(
-    common_reference_with<invoke_result_t<_Fp&, iter_value_t<_It>&>, invoke_result_t<_Fp&, iter_reference_t<_It>>>));
+  requires(common_reference_with<invoke_result_t<_Fp&, __indirect_value_t<_It>>,
+                                 invoke_result_t<_Fp&, iter_reference_t<_It>>>));
 
 template <class _Fp, class _It>
 _CCCL_CONCEPT indirect_unary_predicate = _CCCL_REQUIRES_EXPR((_Fp, _It))(
   requires(indirectly_readable<_It>),
   requires(copy_constructible<_Fp>),
-  requires(predicate<_Fp&, iter_value_t<_It>&>),
+  requires(predicate<_Fp&, __indirect_value_t<_It>>),
   requires(predicate<_Fp&, iter_reference_t<_It>>),
   requires(predicate<_Fp&, iter_common_reference_t<_It>>));
 
@@ -525,9 +542,9 @@ _CCCL_CONCEPT indirect_binary_predicate = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2))
   requires(indirectly_readable<_It1>),
   requires(indirectly_readable<_It2>),
   requires(copy_constructible<_Fp>),
-  requires(predicate<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-  requires(predicate<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-  requires(predicate<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(predicate<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>),
+  requires(predicate<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>),
+  requires(predicate<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>),
   requires(predicate<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
   requires(predicate<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
@@ -536,9 +553,9 @@ _CCCL_CONCEPT indirect_equivalence_relation = _CCCL_REQUIRES_EXPR((_Fp, _It1, _I
   requires(indirectly_readable<_It1>),
   requires(indirectly_readable<_It2>),
   requires(copy_constructible<_Fp>),
-  requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-  requires(equivalence_relation<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-  requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(equivalence_relation<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>),
+  requires(equivalence_relation<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>),
+  requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>),
   requires(equivalence_relation<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
   requires(equivalence_relation<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
@@ -547,9 +564,9 @@ _CCCL_CONCEPT indirect_strict_weak_order = _CCCL_REQUIRES_EXPR((_Fp, _It1, _It2)
   requires(indirectly_readable<_It1>),
   requires(indirectly_readable<_It2>),
   requires(copy_constructible<_Fp>),
-  requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_value_t<_It2>&>),
-  requires(strict_weak_order<_Fp&, iter_value_t<_It1>&, iter_reference_t<_It2>>),
-  requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_value_t<_It2>&>),
+  requires(strict_weak_order<_Fp&, __indirect_value_t<_It1>, __indirect_value_t<_It2>>),
+  requires(strict_weak_order<_Fp&, __indirect_value_t<_It1>, iter_reference_t<_It2>>),
+  requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, __indirect_value_t<_It2>>),
   requires(strict_weak_order<_Fp&, iter_reference_t<_It1>, iter_reference_t<_It2>>),
   requires(strict_weak_order<_Fp&, iter_common_reference_t<_It1>, iter_common_reference_t<_It2>>));
 
