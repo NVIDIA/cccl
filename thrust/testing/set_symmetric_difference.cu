@@ -201,11 +201,11 @@ void test_set_symmetric_difference_key_value(size_t n)
   typename thrust::device_vector<T>::iterator d_end;
 
   h_end = thrust::set_symmetric_difference(h_a.begin(), h_a.end(), h_b.begin(), h_b.end(), h_result.begin());
-  h_result.erase(h_end, h_result.begin());
+  h_result.erase(h_end, h_result.end());
 
   d_end = thrust::set_symmetric_difference(d_a.begin(), d_a.end(), d_b.begin(), d_b.end(), d_result.begin());
 
-  d_result.erase(d_end, d_result.begin());
+  d_result.erase(d_end, d_result.end());
 
   REQUIRE(h_result == d_result);
 }
