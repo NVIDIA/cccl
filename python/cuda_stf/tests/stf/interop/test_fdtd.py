@@ -366,12 +366,7 @@ def test_fdtd_3d_pytorch_simplified_compiled(
         chunk = min(chunk_size, total - n)
 
         with ctx.repeat(chunk):
-            # Explicitly import epsilon and mu as read-only for this
-            # scope. Without this, STF auto-pushes them as RW (the
-            # conservative default), which forces serialization of the
-            # six sibling stencil tasks that only read them. The
-            # "no write access on data pushed with a write mode"
-            # warnings are STF telling us this is happening.
+            # Require epsilon and mu to stay read-only throughout the repeat.
             lepsilon.push(stf.AccessMode.READ)
             lmu.push(stf.AccessMode.READ)
 

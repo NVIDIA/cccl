@@ -131,6 +131,27 @@ def test_multi_data_graph_scope():
     assert np.allclose(Y_host, 7.0), f"Expected 7.0, got {Y_host[0]}"
 
 
+def test_implicit_read_then_write():
+    """Read the incoming value before updating it in a nested graph."""
+    x = np.full(256, 2.0, dtype=np.float32)
+    y = np.ones_like(x)
+    ctx = stf.stackable_context()
+    lx = ctx.logical_data(x)
+    ly = ctx.logical_data(y)
+
+    with ctx.graph_scope(), ctx.graph_scope():
+        with ctx.task(ly.rw(), lx.read()) as t:
+            stream = cuda.external_stream(t.stream_ptr())
+            axpy_kernel[1, 256, stream](get_arg_numba(t, 0), 3.0, get_arg_numba(t, 1))
+        with ctx.task(lx.rw()) as t:
+            stream = cuda.external_stream(t.stream_ptr())
+            add_kernel[1, 256, stream](numba_arguments(t), 6.0)
+
+    ctx.finalize()
+    np.testing.assert_array_equal(y, 7.0)
+    np.testing.assert_array_equal(x, 8.0)
+
+
 def test_graph_scope_for_loop():
     """Multiple graph scopes in a Python for loop (like C++ examples)."""
     n = 1024
