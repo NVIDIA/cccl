@@ -39,6 +39,7 @@ using for_each_n_result = in_fun_result<_Iter, _Func>;
 _CCCL_BEGIN_NAMESPACE_CPO(__for_each_n)
 struct __fn
 {
+  _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Iter, class _Func, class _Proj = identity)
   _CCCL_REQUIRES(input_iterator<_Iter> _CCCL_AND indirectly_unary_invocable<_Func, projected<_Iter, _Proj>>)
   _CCCL_API constexpr for_each_n_result<_Iter, _Func>
