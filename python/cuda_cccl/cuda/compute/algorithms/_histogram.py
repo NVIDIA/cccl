@@ -13,11 +13,7 @@ import numpy as np
 from .. import _bindings, types
 from .. import _cccl_interop as cccl
 from .._caching import cache_build_results, cache_with_registered_key_functions
-from .._cccl_interop import (
-    bind_cccl_iterator_state,
-    get_cccl_iterator_state,
-    to_cccl_value_state,
-)
+from .._cccl_interop import set_cccl_iterator_state, to_cccl_value_state
 from .._serialization import BUILD_RESULTS, ITER, U64, VALUE, Serializable
 from .._utils.protocols import (
     get_data_pointer,
@@ -106,6 +102,9 @@ class _Histogram(Serializable):
             ),
         )
 
+    def _copy_for_factory(self, *args, **kwargs) -> _Histogram:
+        return self._copy_descriptors(bound_build_result=self._bound_build_result)
+
     def __call__(
         self,
         *,
@@ -118,37 +117,30 @@ class _Histogram(Serializable):
         num_samples: int,
         stream=None,
     ):
+        # A v1 build may use 32-bit offsets, which would silently miscount.
+        if not USING_V2 and num_samples > np.iinfo(np.int32).max:
+            raise OverflowError("num_samples must fit in a 32-bit signed integer")
+
         # Select (and lazily load) the build result for the current device.
         loaded_build_result = cccl.resolve_build_result(
             self.build_results, self._bound_build_result
         )
 
-        # Reading or converting an argument can run a nested histogram that shares
-        # this wrapper, so do that for every argument before binding any launch
-        # state.
-        stream_handle = validate_and_get_stream(stream)
+        set_cccl_iterator_state(self.d_samples_cccl, d_samples)
+        set_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
+        self.h_num_output_levels_cccl.state = to_cccl_value_state(h_num_output_levels)
+        self.h_lower_level_cccl.state = to_cccl_value_state(h_lower_level)
+        self.h_upper_level_cccl.state = to_cccl_value_state(h_upper_level)
 
+        stream_handle = validate_and_get_stream(stream)
         if temp_storage is None:
             temp_storage_bytes = 0
             d_temp_storage = 0
         else:
-            temp_storage_bytes = int(temp_storage.nbytes)
+            temp_storage_bytes = temp_storage.nbytes
             # Note: this is slightly slower, but supports all ndarray-like objects as long as they support CAI
             # TODO: switch to use gpumemoryview once it's ready
-            d_temp_storage = int(get_data_pointer(temp_storage))
-
-        d_samples_state = get_cccl_iterator_state(self.d_samples_cccl, d_samples)
-        d_histogram_state = get_cccl_iterator_state(self.d_histogram_cccl, d_histogram)
-        h_num_output_levels_state = to_cccl_value_state(h_num_output_levels)
-        h_lower_level_state = to_cccl_value_state(h_lower_level)
-        h_upper_level_state = to_cccl_value_state(h_upper_level)
-        num_samples = int(num_samples)
-
-        bind_cccl_iterator_state(self.d_samples_cccl, d_samples_state)
-        bind_cccl_iterator_state(self.d_histogram_cccl, d_histogram_state)
-        self.h_num_output_levels_cccl.state = h_num_output_levels_state
-        self.h_lower_level_cccl.state = h_lower_level_state
-        self.h_upper_level_cccl.state = h_upper_level_state
+            d_temp_storage = get_data_pointer(temp_storage)
 
         temp_storage_bytes = loaded_build_result.compute_even(
             d_temp_storage,
@@ -167,7 +159,7 @@ class _Histogram(Serializable):
         return temp_storage_bytes
 
 
-@cache_with_registered_key_functions
+@cache_with_registered_key_functions(copy_result=_Histogram._copy_for_factory)
 def _make_histogram_even_impl(
     d_samples: DeviceArrayLike | IteratorT,
     d_histogram: DeviceArrayLike,
@@ -180,12 +172,9 @@ def _make_histogram_even_impl(
 
     The uses_64bit_offset and uses_privatized_smem parameters ensure
     kernels compiled for different offset and bin count regimes aren't reused.
-    The exact level and sample counts are runtime values and stay out of the
-    key.
     """
     # v1 only needs num_output_levels to select privatized_smem_bins, so use a
-    # representative value for the requested bin count regime. The actual
-    # level count is passed at launch.
+    # representative value for the requested bin count regime.
     if uses_privatized_smem:
         num_output_levels_val = 2
     else:
@@ -282,17 +271,15 @@ def make_histogram_even(
         )
 
     if USING_V2:
-        # v2 (c/parallel.v2/src/histogram.cu) always compiles 64-bit offsets
-        # and takes the level count and row sizing at launch, so one build
-        # serves every level count and sample count. The flags are fixed
-        # placeholders.
-        uses_64bit_offset = False
+        # v2 always compiles 64-bit offsets and takes the level count at launch,
+        # so every call shares one build.
+        uses_64bit_offset = True
         uses_privatized_smem = True
     else:
         # Mirrors v1 c/parallel/src/histogram.cu offset_cpp selection:
         # (num_rows * row_stride_samples * sample_size) < INT_MAX selects int,
-        # otherwise long long. cuda.compute currently builds one-row
-        # histograms, so row_stride_samples is num_samples.
+        # otherwise long long. cuda.compute currently builds one-row histograms,
+        # so row_stride_samples is num_samples.
         sample_size = sample_value_type.size
         int_max = np.iinfo(np.int32).max
         uses_64bit_offset = num_samples * sample_size >= int_max
@@ -300,11 +287,12 @@ def make_histogram_even(
         # Mirrors CUB's even-histogram dispatch:
         # detail::histogram::max_privatized_smem_bins is 256, and
         # dispatch_histogram.cuh uses PRIVATIZED_SMEM_BINS=256 for <=256 bins
-        # and 0 for >256 bins. This is the only build-time use v1 makes of
-        # the level count.
+        # and 0 for >256 bins.
         num_bins = num_output_levels_val - 1
         uses_privatized_smem = num_bins <= _MAX_PRIVATIZED_SMEM_BINS
 
+    # TODO: Once v1 is removed, drop uses_64bit_offset and uses_privatized_smem
+    # from this cache key.
     return _make_histogram_even_impl(
         d_samples,
         d_histogram,

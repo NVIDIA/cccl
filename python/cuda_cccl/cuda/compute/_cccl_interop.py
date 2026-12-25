@@ -235,21 +235,6 @@ def get_value_type(
     return types.from_numpy_dtype(dtype)
 
 
-def get_cccl_iterator_state(cccl_it: Iterator, input_it):
-    """Read the state of ``input_it`` that ``bind_cccl_iterator_state`` binds."""
-    if cccl_it.is_ptr_kind:
-        return get_data_pointer(input_it)
-    return input_it.state
-
-
-def bind_cccl_iterator_state(cccl_it: Iterator, state):
-    """Bind a state read by ``get_cccl_iterator_state`` to ``cccl_it``."""
-    if cccl_it.is_ptr_kind:
-        cccl_it.bind_pointer_state(state)
-    else:
-        cccl_it.state = state
-
-
 def set_cccl_iterator_state(cccl_it: Iterator, input_it):
     """Bind the per-call state of ``input_it`` to the cached ``cccl_it``.
 
@@ -259,7 +244,10 @@ def set_cccl_iterator_state(cccl_it: Iterator, input_it):
     belongs to an algorithm object that lives in the process-wide wrapper
     cache.
     """
-    bind_cccl_iterator_state(cccl_it, get_cccl_iterator_state(cccl_it, input_it))
+    if cccl_it.is_ptr_kind:
+        cccl_it.bind_pointer_state(get_data_pointer(input_it))
+    else:
+        cccl_it.state = input_it.state
 
 
 @functools.lru_cache()

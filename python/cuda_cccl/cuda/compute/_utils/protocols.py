@@ -129,8 +129,7 @@ def get_size(arr: DeviceArrayLike) -> int:
 def is_contiguous(arr: DeviceArrayLike) -> bool:
     cai = arr.__cuda_array_interface__
 
-    # "strides" is optional. A missing entry means C-contiguous, like None.
-    strides = cai.get("strides")
+    strides = cai["strides"]
 
     if strides is None:
         return True
@@ -144,11 +143,6 @@ def is_contiguous(arr: DeviceArrayLike) -> bool:
     if all(dim == 1 for dim in shape):
         # there is a single element:
         return True
-
-    # The stride of a size-one axis is never used, so it can have any value.
-    shape, strides = zip(
-        *((dim, stride) for dim, stride in zip(shape, strides) if dim != 1)
-    )
 
     itemsize = get_dtype(arr).itemsize
 
