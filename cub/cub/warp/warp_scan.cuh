@@ -28,6 +28,7 @@
 #include <cub/warp/specializations/warp_scan_smem.cuh>
 #include <cub/warp/warp_utils.cuh>
 
+#include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -1862,7 +1863,7 @@ public:
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
   //!
-  //! * @smemwarpreuse
+  //! * ``T`` must be default-constructible and trivially copyable.
   //!
   //! Snippet
   //! +++++++
@@ -1901,9 +1902,15 @@ public:
   //!
   //! @param[in] src_lane
   //!   Which warp lane is to do the broadcasting
+  //!
+  //! Deprecated [Since 3.7]
+  //! Use @c cuda::device::warp_shuffle_idx with the mask of participating lanes.
+  CCCL_DEPRECATED_BECAUSE("Use cuda::device::warp_shuffle_idx() from <cuda/warp> instead") //
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, unsigned int src_lane)
   {
-    return InternalWarpScan(temp_storage).Broadcast(input, src_lane);
+    constexpr int width    = IS_POW_OF_TWO ? LogicalWarpThreads : detail::warp_threads;
+    const auto member_mask = _CUB::detail::warp_mask<LogicalWarpThreads>();
+    return ::cuda::device::warp_shuffle_idx<width>(input, src_lane, member_mask).data;
   }
 
   //@}

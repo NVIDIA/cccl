@@ -478,24 +478,6 @@ struct WarpScanShfl
    ******************************************************************************/
 
   //---------------------------------------------------------------------
-  // Broadcast
-  //---------------------------------------------------------------------
-
-  /**
-   * @brief Broadcast
-   *
-   * @param[in] input
-   *   The value to broadcast
-   *
-   * @param[in] src_lane
-   *   Which warp lane is to do the broadcasting
-   */
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE T Broadcast(T input, int src_lane)
-  {
-    return _CUB::ShuffleIndex<LogicalWarpThreads>(input, src_lane, member_mask);
-  }
-
-  //---------------------------------------------------------------------
   // Inclusive operations
   //---------------------------------------------------------------------
 
