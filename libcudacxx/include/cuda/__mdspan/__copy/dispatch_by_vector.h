@@ -26,6 +26,7 @@
 #  include <cuda/__mdspan/__copy/tensor_copy_utils.h>
 #  include <cuda/__mdspan/__copy/types.h>
 #  include <cuda/__mdspan/__copy/vector_access.h>
+#  include <cuda/__memory/__vectorized_storage.h>
 #  include <cuda/std/__algorithm/min.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__type_traits/integral_constant.h>
@@ -65,6 +66,7 @@ inline constexpr auto __const_vector_size = ::cuda::std::integral_constant<int, 
 //!
 //! Computes the maximum safe vector width from the source and destination tensors, reshapes both
 //! tensors to that vector type via @ref __reshape_vectorized, and invokes @p __op with the reshaped tensors.
+//! If one element exceeds the safe width, pass the original tensors to @p __op.
 //!
 //! @param[in] __src Source raw tensor descriptor
 //! @param[in] __dst Destination raw tensor descriptor
@@ -137,7 +139,12 @@ _CCCL_HOST_API void __dispatch_by_vector_size(
   {
     __call_vectorized(__const_vector_size<1>);
   }
-  // no fallthrough (sizeof(T) is never 0)
+  else if constexpr (alignof(_TpIn) < sizeof(_TpIn) || alignof(_TpOut) < sizeof(_TpOut)
+                     || sizeof(_TpIn) > __max_vector_size_pre_sm100)
+  {
+    // The pointer alignment or the GPU access width can be smaller than one element.
+    __op(__src, __dst);
+  }
 }
 
 _CCCL_END_NAMESPACE_CUDA
