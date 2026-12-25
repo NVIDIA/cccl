@@ -70,7 +70,8 @@ _CCCL_REQUIRES(__has_forward_traversal<_InputIterator> _CCCL_AND is_execution_po
       ::cuda::zip_iterator{__first, ::cuda::std::next(__first)},
       ::cuda::zip_iterator{::cuda::std::prev(__last), __last},
       ::cuda::zip_function{::cuda::std::move(__pred)});
-    return ::cuda::std::get<0>(__zipped_ret.__iterators());
+    const auto __ret = ::cuda::std::get<0>(__zipped_ret.__iterators());
+    return __ret == ::cuda::std::prev(__last) ? __last : __ret;
   }
   else
   {
