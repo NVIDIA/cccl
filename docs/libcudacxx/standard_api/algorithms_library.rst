@@ -28,7 +28,9 @@ Extensions
 Restrictions
 ------------
 
-  - Algorithms in namespace `ranges` are not yet supported.
+  - Support for algorithms in ``cuda::std::ranges`` is partial.
+    ``starts_with`` and ``ends_with`` accept either two ranges or two iterator and sentinel pairs.
+    For ``ends_with``, each input must support forward iteration or provide its size.
   - Some sorting algorithms are not yet supported:
 
     * ``inplace_merge``
