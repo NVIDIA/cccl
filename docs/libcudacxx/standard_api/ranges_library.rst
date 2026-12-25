@@ -33,6 +33,22 @@ Extensions
     template<class Range, cuda::std::enable_if_t<cuda::std::contiguous_range<Range>, int> = 0>
     void do_something_with_ranges_in_cpp17(Range&& range) {...}
 
+Grouping adjacent elements
+--------------------------
+
+``cuda::std::views::chunk_by`` splits a forward range into subranges wherever the predicate
+returns false for a pair of adjacent elements. For example, use ``less_equal`` to group
+values into nondecreasing runs.
+
+.. code:: cpp
+
+   #include <cuda/std/functional>
+   #include <cuda/std/ranges>
+
+   int values[] = {1, 2, 2, 0, 3};
+   auto runs = values | cuda::std::views::chunk_by(cuda::std::ranges::less_equal{});
+   // The two subranges contain {1, 2, 2} and {0, 3}.
+
 Restrictions
 ------------
 
@@ -42,5 +58,4 @@ Restrictions
 Omissions
 ---------
 
--  Range based algorithms have *not* been implemented
--  Views have *not* been implemented
+-  Support for range-based algorithms and views is partial.

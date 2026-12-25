@@ -10,6 +10,7 @@
 
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
+#include <cuda/std/functional>
 #include <cuda/std/initializer_list>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
@@ -291,6 +292,11 @@ TEST_FUNC constexpr void test_adaptors()
 
   test_cvref<ranges::empty_view<int>, 0, 0, 0>();
   test_cvref<ranges::single_view<int>, 1, 1, 1>();
+
+  // Only ranges with fewer than two elements have a known number of chunks.
+  test_cvref<ranges::chunk_by_view<ranges::empty_view<int>, ranges::less>, 0, dynamic>();
+  test_cvref<ranges::chunk_by_view<ranges::single_view<int>, ranges::less>, 1, dynamic>();
+  test_cvref<ranges::chunk_by_view<Static, ranges::less>, dynamic>();
 
   // Size-preserving adaptors propagate metadata through compositions.
   test_cvref<ranges::transform_view<Static, Identity>, 5>();
