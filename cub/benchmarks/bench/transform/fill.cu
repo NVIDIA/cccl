@@ -14,6 +14,7 @@
 
 #include <thrust/device_vector.h>
 
+#include <cuda/__functional/return_constant.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 
 #include <new>
@@ -21,17 +22,6 @@
 #include <nvbench_helper.cuh>
 
 #include "common.h"
-
-template <typename T>
-struct return_constant
-{
-  T value;
-
-  _CCCL_DEVICE auto operator()() const -> T
-  {
-    return value;
-  }
-};
 
 template <typename T>
 static void fill(nvbench::state& state, nvbench::type_list<T>)
@@ -47,7 +37,7 @@ try
   state.add_global_memory_reads<T>(0);
   state.add_global_memory_writes<T>(n);
 
-  bench_transform(state, cuda::std::tuple{}, out.begin() + unaligned, n, return_constant<T>{value});
+  bench_transform(state, cuda::std::tuple{}, out.begin() + unaligned, n, ::cuda::__return_constant<T>{value});
 }
 catch (const std::bad_alloc&)
 {
