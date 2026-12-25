@@ -58,6 +58,7 @@
 #include <cuda/std/__expected/unexpected.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
+#include <cuda/std/__numeric/saturating_cast.h>
 #include <cuda/std/__type_traits/always_false.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/cmp.h>
@@ -963,6 +964,12 @@ template <typename PolicySelector>
 }
 #endif // !defined(CUB_DEFINE_RUNTIME_POLICIES) && !_CCCL_CUDA_COMPILER(NVRTC)
 
+// Statically-known upper bound of an annotated parameter as an `int64_t`. The bound of an unsigned 64-bit parameter is
+// not representable in `int64_t`, so it saturates instead of wrapping to a negative value.
+template <typename ParameterT>
+inline constexpr ::cuda::std::int64_t static_upper_bound_v =
+  ::cuda::std::saturating_cast<::cuda::std::int64_t>(+::cuda::args::__traits<ParameterT>::highest);
+
 // Internal entry point: the single dispatch that replaces the standalone baseline / cluster dispatches. It resolves the
 // runtime compute capability, then uses `dispatch_compute_cap` to pick, per architecture, the backend chosen by the
 // resolved policy selector (deterministic -> cluster; otherwise the arch+size crossover). Both host arms launch the
@@ -1019,8 +1026,8 @@ _CCCL_HOST_API cudaError_t dispatch_select(
   using value_t                 = it_value_t<it_value_t<ValueInputItItT>>;
   using LargeSegmentTileOffsetT = typename ::cuda::args::__traits<TotalNumItemsGuaranteeT>::element_type;
 
-  constexpr ::cuda::std::int64_t max_k          = ::cuda::args::__traits<KParameterT>::highest;
-  constexpr ::cuda::std::int64_t static_max_seg = ::cuda::args::__traits<SegmentSizeParameterT>::highest;
+  constexpr ::cuda::std::int64_t max_k          = static_upper_bound_v<KParameterT>;
+  constexpr ::cuda::std::int64_t static_max_seg = static_upper_bound_v<SegmentSizeParameterT>;
 
   // Default automatic selector from the compile-time inputs; it computes its own baseline coverage. A `tune`d selector
   // in the environment (keyed on `topk_policy`) replaces it wholesale.
