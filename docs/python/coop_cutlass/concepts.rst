@@ -82,10 +82,24 @@ of eight lanes. A lane is one thread of a warp.
    The kernel above uses three ways to group 128 threads. A sum over
    ``this_thread()`` returns one result per calling thread.
 
-A thread's rank is its position in its group. ``rank`` returns it,
-``count`` returns the size of the group, and ``sync`` is the group's
+A thread's rank is its position in its group. ``rank()`` returns it,
+``count()`` returns the size of the group, and ``sync()`` is the group's
 barrier. :ref:`Thread groups <coop-thread-groups>` in the API reference
 lists the groups each primitive takes.
+
+The :ref:`explicit query prototype <coop-explicit-queries>` also lets you
+ask which warp contains the thread and which group of eight contains its
+lane. Here ``block``, ``warp`` and ``lanes`` are the groups from the kernel
+above, now in a launch with two blocks of 128 threads.
+
+.. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_concepts_documentation.py
+   :language: python
+   :start-after: # cutlass-concept-explicit-queries-begin
+   :end-before: # cutlass-concept-explicit-queries-end
+   :dedent: 4
+
+Thread 24 in block 1 belongs to warp 0. Its group of eight spans lanes
+24 through 31, so ``lanes_index`` is 3 and ``slot`` is 0.
 
 .. _coop-concepts-payloads:
 

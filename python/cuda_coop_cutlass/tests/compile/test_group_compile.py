@@ -53,6 +53,12 @@ def test_hierarchy_compile():
         output[3] = lanes.count()
         output[4] = warps.is_member()
         output[5] = warps.count("block")
+        output[6] = coop.warp.rank(block)
+        output[7] = coop.gpu_thread.count_as(int, lanes)
+        output[8] = lanes.rank_as(cutlass.Int16, warp)
+        output[9] = warps.count(block)
+        output[10] = block.rank(coop.grid)
+        output[11] = coop.warp.count(coop.block)
         thread.sync()
         warp.sync()
         block.sync_aligned()
@@ -106,6 +112,19 @@ def test_query_rejects_noninteger(dtype):
     @cute.kernel
     def kernel():
         coop.this_block().rank_as(dtype)
+
+    @cute.jit
+    def launch():
+        kernel().launch(grid=1, block=64)
+
+    with pytest.raises(Exception, match="query dtype"):
+        cute.compile[(GPUArch("sm_80"),)](launch)
+
+
+def test_explicit_query_rejects_noninteger():
+    @cute.kernel
+    def kernel():
+        coop.warp.count_as(cutlass.Float32, coop.this_block())
 
     @cute.jit
     def launch():

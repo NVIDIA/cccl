@@ -16,6 +16,7 @@ import cutlass
 import numpy as np
 import pytest
 
+import cuda.coop.cutlass as coop
 from cuda.coop.cutlass import (
     this_block,
     this_cluster,
@@ -150,6 +151,61 @@ def test_query_defaults():
     assert lowering._result_type(this_block(), "thread", None) is cutlass.Uint32
     assert lowering._result_type(this_block(), "grid", None) is cutlass.Uint64
     assert lowering._result_type(this_grid(), "thread", None) is cutlass.Uint64
+
+
+@pytest.mark.parametrize("op", ("rank", "count"))
+@pytest.mark.parametrize("dtype", (None, int, np.uint16, cutlass.Int64))
+def test_explicit_queries_reuse_requests(monkeypatch, op, dtype):
+    """Compare the actual requests, including the resolved group and dtype."""
+    _facts(
+        monkeypatch,
+        exact_block_dim=(128, 1, 1),
+        exact_grid_dim=(2, 1, 1),
+        cluster_launch=False,
+    )
+    monkeypatch.setattr(lowering, "_emit", lambda request, dtype: request)
+    block = this_block()
+    warp = this_warp()
+    lanes = warp.group_by(8)
+    pairs = block.group_by(2)
+
+    def query(unit, scope):
+        if dtype is None:
+            return getattr(unit, op)(scope)
+        return getattr(unit, op + "_as")(dtype, scope)
+
+    assert query(coop.gpu_thread, lanes) == query(lanes, "thread")
+    assert query(coop.warp, block) == query(block, "warp")
+    assert query(coop.warp, coop.block) == query(block, "warp")
+    assert query(lanes, warp) == query(lanes, "warp")
+    assert query(lanes, coop.warp) == query(lanes, "warp")
+    assert query(coop.warp, pairs) == query(pairs, "warp")
+    assert query(pairs, block) == query(pairs, "block")
+    assert query(block, coop.grid) == query(block, "grid")
+    assert query(coop.block, coop.grid) == query(this_grid(), "block")
+    assert query(coop.cluster, this_grid()) == query(this_grid(), "cluster")
+    assert query(coop.grid, this_grid()) == query(this_grid(), "grid")
+
+
+@pytest.mark.parametrize("op", ("rank", "count"))
+def test_explicit_queries_reject_reversed_scopes(op):
+    block = this_block()
+    lanes = this_warp().group_by(8)
+    pairs = block.group_by(2)
+    for unit, scope in (
+        (coop.block, coop.warp),
+        (coop.block, this_warp()),
+        (block, coop.warp),
+        (coop.warp, lanes),
+        (coop.block, pairs),
+    ):
+        with pytest.raises(ValueError, match="cannot query"):
+            getattr(unit, op)(scope)
+    for scope in (block, coop.block, coop.gpu_thread, lanes):
+        with pytest.raises(ValueError, match="immediate parent"):
+            getattr(lanes, op + "_as")(int, scope)
+    with pytest.raises(TypeError, match="hierarchy level or ThreadGroup"):
+        getattr(coop.warp, op)("block")
 
 
 def test_query_registration_rolls_back(monkeypatch):

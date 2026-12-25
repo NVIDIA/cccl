@@ -11,7 +11,7 @@ queries and Uint32 otherwise.
 """
 
 from collections.abc import Callable
-from typing import Generic, Literal, TypeAlias, overload
+from typing import Any, Final, Generic, Literal, TypeAlias, overload
 
 from typing_extensions import TypeVar
 
@@ -32,10 +32,6 @@ _PhysicalGroupKind: TypeAlias = Literal[
     "thread", "warp", "block", "cluster", "grid"
 ]
 _UniversalQueryLevel: TypeAlias = Literal["thread", "gpu_thread", "warp"]
-_ThreadsWithinWarpLevel: TypeAlias = Literal["thread", "gpu_thread", "warp"]
-_WarpsWithinBlockLevel: TypeAlias = Literal[
-    "thread", "gpu_thread", "warp", "block"
-]
 _GroupKindT_co = TypeVar(
     "_GroupKindT_co",
     bound=ThreadGroupKind,
@@ -43,7 +39,86 @@ _GroupKindT_co = TypeVar(
     default=ThreadGroupKind,
 )
 
+_UnitKindT_co = TypeVar("_UnitKindT_co", bound=ThreadGroupKind, covariant=True)
+_ScopeKindT = TypeVar("_ScopeKindT", bound=ThreadGroupKind)
+_InsideT_contra = TypeVar(
+    "_InsideT_contra", bound=ThreadGroupKind, contravariant=True
+)
+
 Hierarchy: TypeAlias = ThreadHierarchy
+
+# A level identifies a unit on the left and constrains the scopes on the right.
+_QueryScope: TypeAlias = (
+    ThreadGroup[_ScopeKindT] | _HierarchyLevel[_ScopeKindT, Any, Any]
+)
+
+# The third parameter lists the physical groups that can query this level.
+class _HierarchyLevel(Generic[_UnitKindT_co, _ScopeKindT, _InsideT_contra]):
+    def rank(self, scope: _QueryScope[_ScopeKindT]) -> Uint32 | Uint64: ...
+    def count(self, scope: _QueryScope[_ScopeKindT]) -> Uint32 | Uint64: ...
+    @overload
+    def rank_as(
+        self, dtype: _BuiltinIntDType, scope: _QueryScope[_ScopeKindT]
+    ) -> int: ...
+    @overload
+    def rank_as(
+        self, dtype: type[_ItemT], scope: _QueryScope[_ScopeKindT]
+    ) -> _ItemT: ...
+    @overload
+    def rank_as(
+        self, dtype: None, scope: _QueryScope[_ScopeKindT]
+    ) -> Uint32 | Uint64: ...
+    @overload
+    def count_as(
+        self, dtype: _BuiltinIntDType, scope: _QueryScope[_ScopeKindT]
+    ) -> int: ...
+    @overload
+    def count_as(
+        self, dtype: type[_ItemT], scope: _QueryScope[_ScopeKindT]
+    ) -> _ItemT: ...
+    @overload
+    def count_as(
+        self, dtype: None, scope: _QueryScope[_ScopeKindT]
+    ) -> Uint32 | Uint64: ...
+
+gpu_thread: Final[
+    _HierarchyLevel[Literal["thread"], ThreadGroupKind, Literal["thread"]]
+]
+warp: Final[
+    _HierarchyLevel[
+        Literal["warp"],
+        Literal["warp", "warps_within_block", "block", "cluster", "grid"],
+        Literal["thread", "warp"],
+    ]
+]
+block: Final[
+    _HierarchyLevel[
+        Literal["block"],
+        Literal["block", "cluster", "grid"],
+        Literal["thread", "warp", "block"],
+    ]
+]
+cluster: Final[
+    _HierarchyLevel[
+        Literal["cluster"],
+        Literal["cluster", "grid"],
+        Literal["thread", "warp", "block", "cluster"],
+    ]
+]
+grid: Final[
+    _HierarchyLevel[Literal["grid"], Literal["grid"], _PhysicalGroupKind]
+]
+
+_PhysicalQueryLevel: TypeAlias = (
+    ThreadLevel | _HierarchyLevel[_PhysicalGroupKind, Any, _InsideT_contra]
+)
+_ThreadsWithinWarpLevel: TypeAlias = (
+    _UniversalQueryLevel | _QueryScope[Literal["warp"]]
+)
+_WarpsWithinBlockLevel: TypeAlias = (
+    Literal["thread", "gpu_thread", "warp", "block"]
+    | _QueryScope[Literal["block"]]
+)
 
 class ThreadGroup(
     GroupDescriptor[_GroupKindT_co],
@@ -56,7 +131,8 @@ class ThreadGroup(
         """Query a universal thread or Warp level on an unnarrowed group."""
     @overload
     def rank(
-        self: ThreadGroup[_PhysicalGroupKind], level: ThreadLevel = "thread"
+        self: ThreadGroup[_PhysicalGroupKind],
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> Uint32 | Uint64:
         """Return an unsigned rank; grid-related queries use 64 bits."""
     @overload
@@ -77,7 +153,8 @@ class ThreadGroup(
         """Query a universal thread or Warp level on an unnarrowed group."""
     @overload
     def count(
-        self: ThreadGroup[_PhysicalGroupKind], level: ThreadLevel = "thread"
+        self: ThreadGroup[_PhysicalGroupKind],
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> Uint32 | Uint64:
         """Return an unsigned count; grid-related queries use 64 bits."""
     @overload
@@ -118,7 +195,7 @@ class ThreadGroup(
     def rank_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: _BuiltinIntDType,
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> int:
         """Use ``int`` to select a signed 32-bit CuTe ``Int32`` rank."""
     @overload
@@ -139,7 +216,7 @@ class ThreadGroup(
     def rank_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: type[_ItemT],
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> _ItemT:
         """Return the group rank converted to an integral dtype."""
     @overload
@@ -160,7 +237,7 @@ class ThreadGroup(
     def rank_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: None = None,
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> Uint32 | Uint64:
         """Use the C++ hierarchy operation's default unsigned dtype."""
     @overload
@@ -203,7 +280,7 @@ class ThreadGroup(
     def count_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: _BuiltinIntDType,
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> int:
         """Use ``int`` to select a signed 32-bit CuTe ``Int32`` count."""
     @overload
@@ -224,7 +301,7 @@ class ThreadGroup(
     def count_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: type[_ItemT],
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> _ItemT:
         """Return the group count converted to an integral dtype."""
     @overload
@@ -245,7 +322,7 @@ class ThreadGroup(
     def count_as(
         self: ThreadGroup[_PhysicalGroupKind],
         dtype: None = None,
-        level: ThreadLevel = "thread",
+        level: _PhysicalQueryLevel[_GroupKindT_co] = "thread",
     ) -> Uint32 | Uint64:
         """Use the C++ hierarchy operation's default unsigned dtype."""
     @overload

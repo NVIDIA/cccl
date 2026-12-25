@@ -118,15 +118,56 @@ Here a block, a warp and a group of lanes answer them:
     :end-before: # cutlass-concept-group-queries-end
     :dedent: 4
 
-``rank`` and ``count`` take a level: ``"thread"`` (the default), ``"warp"``,
-``"block"``, ``"cluster"`` or ``"grid"``. For a level inside the group,
-``rank`` is where this thread, or its warp, sits in the group, and ``count``
-is how many the group holds. For a level outside the group, ``rank`` is
-where the group sits in that level, and ``count`` is how many such groups
-the level holds. A group made with ``group_by`` takes the levels up to the
+The string selectors for ``rank`` and ``count`` are ``"thread"`` (the default),
+``"warp"``, ``"block"``, ``"cluster"`` and ``"grid"``. For a level inside the
+group, ``rank`` is where this thread, or its warp, sits in the group, and
+``count`` is how many the group holds. For an outer level, ``rank`` is where
+the group sits in that level, and ``count`` is how many such groups the
+level holds. A group made with ``group_by`` takes the levels up to the
 group it splits: ``"thread"`` and ``"warp"`` for a group of lanes. A query
 at the ``"grid"`` level needs a launch that states the grid size with
 constants, as it does the block size.
+
+.. _coop-explicit-queries:
+
+**Explicit hierarchy queries (prototype)**
+
+Put the unit on the left and the enclosing scope on the right.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Unit in scope
+     - Equivalent queries
+   * - Warp in block
+     - | ``coop.warp.rank(block)``
+       | ``block.rank("warp")``
+   * - Group of eight in warp
+     - | ``lanes.rank(warp)``
+       | ``lanes.rank("warp")``
+   * - Block in grid
+     - | ``block.rank(coop.grid)``
+       | ``block.rank("grid")``
+
+``coop.gpu_thread``, ``coop.warp``, ``coop.block``, ``coop.cluster`` and
+``coop.grid`` name hierarchy levels. A level can query a group or an
+enclosing level in the current launch. For example,
+``coop.warp.count(coop.block)`` and ``coop.warp.count(block)`` both count
+warps in a block. Use ``coop.this_warp()`` to get the group you can split,
+synchronize or pass to a primitive.
+
+A physical group on the left takes its own level or a higher level.
+At the same level the rank is zero and the count is one.
+A group made with ``group_by`` takes its immediate parent group or that
+parent's level. To query a member inside the group, put the member on
+the left. For example, ``coop.gpu_thread.rank(lanes)`` gives the same
+position as ``lanes.rank()``. A group of eight lanes cannot contain a
+warp, so ``coop.warp.rank(lanes)`` is an error.
+
+``count`` uses the same argument order as ``rank``. To select an integer
+type, pass it first, as in ``coop.warp.rank_as(int, block)`` and
+``lanes.count_as(cutlass.Uint16, warp)``. See
+:meth:`~cuda.coop.cutlass.ThreadGroup.rank_as` for the supported types.
 
 The results are CuTe scalars, so a kernel can use them in
 arithmetic, as an index, or in a condition. A query emits no barrier and
@@ -166,6 +207,8 @@ ask.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from cuda.coop.cutlass._planning import (
     COMPLETE_WARP_GROUP_KINDS,
     LaunchFacts,
@@ -179,6 +222,51 @@ from cuda.coop.cutlass._planning.thread_group import (
 
 Hierarchy = ThreadHierarchy
 
+_LEVEL_ORDER = {"thread": 0, "warp": 1, "block": 2, "cluster": 3, "grid": 4}
+
+
+@dataclass(frozen=True)
+class _HierarchyLevel:
+    """Name the unit of a query without forming a thread group."""
+
+    _name: str
+
+    def _scope(self, scope):
+        if isinstance(scope, _HierarchyLevel):
+            scope = make_thread_group(scope._name, group_type=ThreadGroup)
+        if not isinstance(scope, ThreadGroup):
+            raise TypeError(
+                "query scope must be a hierarchy level or ThreadGroup"
+            )
+        # A mapped group contains its units and everything below them.
+        unit = scope.mapping.unit if scope.mapping else scope.kind
+        if _LEVEL_ORDER[self._name] > _LEVEL_ORDER[unit]:
+            raise ValueError(f"cannot query {self._name} within {scope.kind}")
+        return scope
+
+    def rank(self, scope):
+        """Return the current unit's rank in the enclosing scope."""
+        return self.rank_as(None, scope)
+
+    def count(self, scope):
+        """Return the number of these units in the enclosing scope."""
+        return self.count_as(None, scope)
+
+    def rank_as(self, dtype, scope):
+        """Return the unit's rank as the requested integer type."""
+        return self._scope(scope).rank_as(dtype, self._name)
+
+    def count_as(self, dtype, scope):
+        """Return the unit count as the requested integer type."""
+        return self._scope(scope).count_as(dtype, self._name)
+
+
+gpu_thread = _HierarchyLevel("thread")
+warp = _HierarchyLevel("warp")
+block = _HierarchyLevel("block")
+cluster = _HierarchyLevel("cluster")
+grid = _HierarchyLevel("grid")
+
 
 class ThreadGroup(PlanningThreadGroup):
     """The threads that make a call together.
@@ -190,16 +278,36 @@ class ThreadGroup(PlanningThreadGroup):
     no code. A primitive or one of the methods below does.
     """
 
+    def _query_level(self, level):
+        # Only string selectors infer the direction from the two levels.
+        if isinstance(level, ThreadGroup):
+            if level != self.parent:
+                raise ValueError(
+                    "expected the immediate parent of a mapped group"
+                )
+            return level.kind
+        if isinstance(level, _HierarchyLevel):
+            if self.mapping:
+                if level._name != self.mapping.parent:
+                    raise ValueError("expected the immediate parent level")
+            elif _LEVEL_ORDER[level._name] < _LEVEL_ORDER[self.kind]:
+                raise ValueError(
+                    f"cannot query {self.kind} within {level._name}"
+                )
+            return level._name
+        return level
+
     def rank(self, level="thread"):
         """Return where this thread, or this group, sits.
 
         Parameters
         ----------
-        level : str, optional
-            ``"thread"`` (the default), ``"warp"``, ``"block"``,
-            ``"cluster"`` or ``"grid"``. ``"gpu_thread"`` also means
-            ``"thread"``. ``"grid"`` needs a launch that states the grid
-            size with constants.
+        level : str, hierarchy level or ThreadGroup, optional
+            An :ref:`explicit enclosing scope <coop-explicit-queries>` or a
+            string selector. The strings are ``"thread"`` (the default),
+            ``"warp"``, ``"block"``, ``"cluster"`` and ``"grid"``. The name
+            ``"gpu_thread"`` also means ``"thread"``. A grid query needs a
+            launch that states the grid size with constants.
 
         Returns
         -------
@@ -225,8 +333,8 @@ class ThreadGroup(PlanningThreadGroup):
 
         Parameters
         ----------
-        level : str, optional
-            A level name, as for
+        level : str, hierarchy level or ThreadGroup, optional
+            A string selector or an enclosing scope, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -253,8 +361,8 @@ class ThreadGroup(PlanningThreadGroup):
             CUTLASS type such as ``cutlass.Int32``, a NumPy integer type, or
             Python ``int``, which means ``Int32``. ``None`` keeps the
             default of :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
-        level : str, optional
-            A level name, as for
+        level : str, hierarchy level or ThreadGroup, optional
+            A string selector or an enclosing scope, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -266,7 +374,10 @@ class ThreadGroup(PlanningThreadGroup):
         from ._lowering._thread_group import provider_group_query
 
         return provider_group_query(
-            group=self, op="rank", level=level, result_type=dtype
+            group=self,
+            op="rank",
+            level=self._query_level(level),
+            result_type=dtype,
         )
 
     def count_as(self, dtype=None, level="thread"):
@@ -277,8 +388,8 @@ class ThreadGroup(PlanningThreadGroup):
         dtype : type, optional
             An integer type, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank_as`.
-        level : str, optional
-            A level name, as for
+        level : str, hierarchy level or ThreadGroup, optional
+            A string selector or an enclosing scope, as for
             :meth:`~cuda.coop.cutlass.ThreadGroup.rank`.
 
         Returns
@@ -290,7 +401,10 @@ class ThreadGroup(PlanningThreadGroup):
         from ._lowering._thread_group import provider_group_query
 
         return provider_group_query(
-            group=self, op="count", level=level, result_type=dtype
+            group=self,
+            op="count",
+            level=self._query_level(level),
+            result_type=dtype,
         )
 
     def sync(self):
@@ -462,9 +576,14 @@ __all__ = [
     "ThreadHierarchy",
     "_require_complete_warp_partition",
     "_resolve_primitive_group_from_launch",
+    "block",
+    "cluster",
+    "gpu_thread",
+    "grid",
     "this_block",
     "this_cluster",
     "this_grid",
     "this_thread",
     "this_warp",
+    "warp",
 ]

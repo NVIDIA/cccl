@@ -103,11 +103,16 @@ from ._thread_group import (
     Hierarchy,
     ThreadGroup,
     ThreadHierarchy,
+    block,
+    cluster,
+    gpu_thread,
+    grid,
     this_block,
     this_cluster,
     this_grid,
     this_thread,
     this_warp,
+    warp,
 )
 
 __all__ = [
@@ -149,6 +154,11 @@ __all__ = [
     "ThreadDataSource",
     "ThreadDataTensorMetadata",
     "TempStorage",
+    "block",
+    "cluster",
+    "gpu_thread",
+    "grid",
+    "warp",
     "this_block",
     "this_cluster",
     "this_grid",

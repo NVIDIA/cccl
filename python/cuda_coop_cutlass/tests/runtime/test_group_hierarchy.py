@@ -305,7 +305,8 @@ def test_cluster_queries_and_sync():
     np.testing.assert_array_equal(observed.reshape(fields, threads), expected)
 
 
-def test_mapped_query_cubin(tmp_path):
+@pytest.mark.parametrize("explicit", [False, True])
+def test_mapped_query_cubin(tmp_path, explicit):
     """Query a mapped group without requiring its other members to execute.
 
     Only the first warp queries a two-warp group. The values must be correct
@@ -325,7 +326,11 @@ def test_mapped_query_cubin(tmp_path):
         outputs = cute.make_tensor(observed, cute.make_layout(96))
         if thread < 32:
             group = coop.this_block().group_by(2, exhaustive=False)
-            outputs[thread] = group.rank() + group.count()
+            if cutlass.const_expr(explicit):
+                unit = coop.gpu_thread
+                outputs[thread] = unit.rank(group) + unit.count(group)
+            else:
+                outputs[thread] = group.rank() + group.count()
 
     @cute.jit
     def launch(observed: cute.Pointer):
