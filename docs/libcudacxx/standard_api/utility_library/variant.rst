@@ -5,11 +5,12 @@
 
 See the documentation of the standard header `\<variant\> <https://en.cppreference.com/w/cpp/header/variant>`_
 
-Extensions
-----------
+Constant evaluation
+-------------------
 
--  All features are available from C++14 onwards.
--  All features are available at compile time if the different value types support it.
+In C++20 and later, ``cuda::std::variant`` supports constant evaluation of
+assignment, emplacement, swapping and destruction when the corresponding
+operations on the alternatives support it.
 
 Restrictions
 ------------

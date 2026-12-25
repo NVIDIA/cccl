@@ -21,6 +21,8 @@
 #endif // no system header
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__memory/addressof.h>
+#include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__utility/forward.h>
 #include <cuda/std/__utility/in_place.h>
 
@@ -32,6 +34,23 @@ namespace __variant_detail::__access
 {
 struct __union
 {
+  template <size_t _Ip, class _Vp, class... _Args>
+  _CCCL_API static _CCCL_CONSTEXPR_CXX20 void __construct_alt(_Vp& __v, _Args&&... __args)
+  {
+    // Start the lifetime of the outer union member first. Constructing a nested
+    // __head_ through an inactive __tail_ is invalid in a constant expression.
+    if constexpr (_Ip == 0)
+    {
+      ::cuda::std::__construct_at(
+        ::cuda::std::addressof(__v.__head_), in_place_t{}, ::cuda::std::forward<_Args>(__args)...);
+    }
+    else
+    {
+      ::cuda::std::__construct_at(
+        ::cuda::std::addressof(__v.__tail_), in_place_index<_Ip - 1>, ::cuda::std::forward<_Args>(__args)...);
+    }
+  }
+
   template <class _Vp>
   [[nodiscard]] _CCCL_API static constexpr auto&& __get_alt(_Vp&& __v, in_place_index_t<0>) noexcept
   {
