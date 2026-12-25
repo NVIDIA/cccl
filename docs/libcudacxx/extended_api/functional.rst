@@ -66,3 +66,8 @@ Functional
      - Determines if an operator is associative for a type
      - CCCL 3.3.0
      - CUDA 13.3
+
+   * - :ref:`cuda::is_pseudo_associative_v <libcudacxx-extended-api-functional-operator-properties>`
+     - Determines whether an operator is pseudo-associative for a type
+     - CCCL 3.7.0
+     - CUDA 13.7

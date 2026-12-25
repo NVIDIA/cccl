@@ -7,7 +7,7 @@ Defined in the header ``<cuda/functional>``.
 
 The operator properties traits provide compile-time information about algebraic properties of binary operators.
 These traits are useful for generic algorithms that can apply optimizations based on operator properties,
-such as parallel reductions that can reorder operations for associative operators.
+such as parallel reductions that can regroup operands for associative operators.
 
 Associativity
 -------------
@@ -22,7 +22,7 @@ Associativity
    } // namespace cuda
 
 Determines whether a binary operator ``Op`` is associative for type ``T``, meaning ``op(op(a, b), c) == op(a, op(b, c))``
-for all values ``a``, ``b``, ``c`` of type ``T``. This allows the implementation to reorder operations.
+for all values ``a``, ``b``, ``c`` of type ``T``. This allows the implementation to regroup operands.
 
 The trait defaults to ``false`` for an operator and type without a specialization.
 
@@ -75,6 +75,27 @@ The trait defaults to ``false`` for an operator and type without a specializatio
 .. note::
 
    In the strictest sense of the term, the operations of plus and multiplication for integral values may result in undefined behaviour due to overflow. However, in the context of parallel algorithms, they are considered to be associative.
+
+Pseudo-associativity
+--------------------
+
+.. code:: cuda
+
+   namespace cuda {
+
+   template <class Op, class T>
+   inline constexpr bool is_pseudo_associative_v;
+
+   } // namespace cuda
+
+A pseudo-associative operator is mathematically associative, but rounding can change the result when you regroup the
+operands.
+
+For example, if ``x = 1.0e20f``, ``(x - x) + 1.0f`` gives ``1.0f``,
+while ``x + (-x + 1.0f)`` gives ``0.0f``.
+
+For floating-point ``T``, the trait is ``true`` for ``cuda::std::plus`` and ``cuda::std::multiplies``.
+The trait defaults to ``false`` for all other combinations, including integer addition and multiplication.
 
 Commutativity
 -------------
@@ -292,10 +313,11 @@ Example
 
    template <class Op, class T>
    __host__ __device__ void print_properties() {
-        printf("Associative:   %s\n", cuda::is_associative_v<Op, T> ? "yes" : "no");
-        printf("Commutative:   %s\n", cuda::is_commutative_v<Op, T> ? "yes" : "no");
-        printf("Has identity:  %s\n", cuda::has_identity_element_v<Op, T> ? "yes" : "no");
-        printf("Has absorbing: %s\n", cuda::has_absorbing_element_v<Op, T> ? "yes" : "no");
+        printf("Associative:        %s\n", cuda::is_associative_v<Op, T> ? "yes" : "no");
+        printf("Pseudo-associative: %s\n", cuda::is_pseudo_associative_v<Op, T> ? "yes" : "no");
+        printf("Commutative:        %s\n", cuda::is_commutative_v<Op, T> ? "yes" : "no");
+        printf("Has identity:       %s\n", cuda::has_identity_element_v<Op, T> ? "yes" : "no");
+        printf("Has absorbing:      %s\n", cuda::has_absorbing_element_v<Op, T> ? "yes" : "no");
 
         if constexpr (cuda::has_identity_element_v<Op, T>) {
             printf("Identity element exists\n");
@@ -309,7 +331,7 @@ Example
         // Integer plus: associative, commutative, identity=0, no absorbing
         print_properties<cuda::std::plus<int>, int>();
 
-        // Integer plus: NOT associative, commutative, identity=-0.0f, no absorbing
+        // Floating-point addition is pseudo-associative and commutative.
         print_properties<cuda::std::plus<float>, float>();
 
         // identity element
@@ -321,12 +343,15 @@ Customization
 -------------
 
 Users can extend the operator properties traits to support custom operators or custom types by specializing
-the internal variable templates. The following specializations are available:
+the following templates.
 
 .. code:: cuda
 
    template <>
    inline constexpr bool cuda::is_associative_v<MyOperator, MyType> = true;
+
+   template <>
+   inline constexpr bool cuda::is_pseudo_associative_v<MyRoundedOperator, MyType> = true;
 
    template <>
    inline constexpr bool cuda::is_commutative_v<MyOperator, MyType> = true;
