@@ -21,7 +21,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__functional/invoke.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__memory/construct_at.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -54,6 +53,10 @@ struct __npc_wrapper
   _CCCL_API constexpr explicit __npc_wrapper(__from_tag, const _Fn& __fun)
       : __t_(__fun())
   {}
+
+  // Clang needs an explicitly defaulted destructor to destroy a non-trivial union member in constant evaluation.
+  _CCCL_EXEC_CHECK_DISABLE
+  _CCCL_HIDE_FROM_ABI ~__npc_wrapper() = default;
 
   _Tp __t_;
 };
@@ -189,8 +192,7 @@ public:
   }
 
   template <class _Fn>
-  _CCCL_API constexpr _Tp&
-  __emplace_from(const _Fn& __fun) noexcept(is_nothrow_constructible_v<_Tp, invoke_result_t<_Fn>>)
+  _CCCL_API constexpr _Tp& __emplace_from(const _Fn& __fun) noexcept(noexcept(_Tp(__fun())))
   {
     ::cuda::std::__construct_at(::cuda::std::addressof(this->__val_), __from_tag{}, __fun);
     this->__engaged_ = true;

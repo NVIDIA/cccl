@@ -301,6 +301,8 @@ TEST_FUNC constexpr void test_adaptors()
   test_cvref<ranges::transform_view<ranges::reverse_view<Static>, Identity>, 5>();
   test_cvref<ranges::common_view<NonCommonStaticView>, 5>();
   test_cvref<ranges::common_view<NonCommonDynamicView>, dynamic>();
+  test_cvref<ranges::cache_latest_view<Static>, 5, dynamic>();
+  test_cvref<ranges::cache_latest_view<Dynamic>, dynamic>();
   test_cvref<ranges::ref_view<ranges::common_view<NonCommonStaticView>>, 5>();
 
   test_cvref<ranges::transform_view<CvSizedView, Identity>, 5, 3>();
@@ -381,6 +383,7 @@ TEST_FUNC constexpr void test_empty_views()
   test_cvref<ranges::owning_view<Filter>, 0, dynamic>();
   test_cvref<ranges::transform_view<Filter, Identity>, 0, dynamic>();
   test_cvref<ranges::reverse_view<Filter>, 0, dynamic>();
+  test_cvref<ranges::cache_latest_view<Filter>, 0, dynamic>();
   test_cvref<ranges::common_view<TakeWhile>, 0>();
   test_cvref<ranges::take_view<Filter>, 0, dynamic>();
   test_cvref<ranges::drop_view<Filter>, 0, dynamic>();
