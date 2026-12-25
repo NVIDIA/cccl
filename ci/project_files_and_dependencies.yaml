@@ -237,9 +237,9 @@ projects:
     full_dependencies: []
     include_regexes: ["nvrtcc/"]
 
-  # This is a dummy project, and only really serves to encode dependencies. Any time any
-  # of the C/C++ projects are modified, we want to launch one (and only one) clang-tidy
-  # job for the whole of CCCL.
+  # This project encodes when clang-tidy is needed. Any C/C++ project change selects
+  # all three tidy jobs; ci/matrix.yaml selects the groups for those jobs. Keep group
+  # selection independent of build-project pruning so cross-project checks are preserved.
   tidy:
     name: "clang-tidy"
     matrix_project: "tidy"

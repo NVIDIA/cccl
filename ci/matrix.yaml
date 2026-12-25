@@ -245,7 +245,7 @@ workflows:
     - {jobs: ['build'], project: 'libcudacxx', cudacxx: 'clang', ctk: 'clang-cuda', cxx: 'clang-cuda',  std: 23, sm: '75;80;90;100;120'}
     # libc++ as the host standard library. The nightly workflow covers Thrust, CUB and nvcc.
     - {jobs: ['build'], cpu: ['amd64', 'arm64'], project: 'libcudacxx', std: [17, 20, 23], cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
-    # clang-tidy
+    # clang-tidy: run every group when tidy is selected; together they cover cccl.tidy.
     #
     # The precise value of sm is not important, but it is required for cmake to identify
     # clang as a CUDA compiler (see
@@ -254,7 +254,7 @@ workflows:
     # Standard being exactly "min" is required. clang-tidy may emit additional diagnostics
     # for later C++ versions (for example, warning that you should use designated
     # initializers in C++20 or higher).
-    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75' }
+    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75-real', args: ['-group cub', '-group thrust', '-group rest'] }
 
   # Used when an upstream project changes to reduce time spent smoke testing dependencies.
   pull_request_lite:
@@ -474,8 +474,8 @@ workflows:
     - {jobs: ['build_nolid', 'build_lid0'], cpu: ['amd64', 'arm64'], project: 'cub',                   std: 'all', cxx: 'clang', cmake_options: '-DCCCL_USE_LIBCXX=ON'}
     - {jobs: ['build'],                     cpu: ['amd64', 'arm64'], project: ['libcudacxx', 'thrust'], std: [17, 20, 23], cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
     - {jobs: ['build_nolid', 'build_lid0'], cpu: ['amd64', 'arm64'], project: 'cub',                   std: [17, 20, 23], cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', cmake_options: '-DCCCL_USE_LIBCXX=ON', sm: '75;80;90;100;120'}
-    # clang-tidy
-    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75' }
+    # clang-tidy: run every group when tidy is selected; together they cover cccl.tidy.
+    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75-real', args: ['-group cub', '-group thrust', '-group rest'] }
     # arch-specific and family-specific arch builds
     - {jobs: ['build'], project: ['libcudacxx', 'cub', 'thrust', 'cudax'], std: 'all', sm: '90a;100a;103a;107a;110a;120a;121a'}
     - {jobs: ['build'], project: ['libcudacxx', 'cub', 'thrust', 'cudax'], std: 'all', sm: '100f;103f;107f;110f;120f;121f'}
@@ -617,8 +617,8 @@ workflows:
     - {jobs: ['build'], project: 'libcudacxx', cudacxx: 'clang', ctk: 'clang_preview-cuda', cxx: 'clang_preview-cuda', std: 23, sm: '75;80;90;100;120'}
     # compute-sanitizer
     - {jobs: ['compute_sanitizer'], project: 'cub', std: 'max', gpu: 'rtxa6000', sm: 'gpu', cmake_options: '-DCMAKE_CUDA_FLAGS=-lineinfo'}
-    # clang-tidy
-    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75' }
+    # clang-tidy: run every group when tidy is selected; together they cover cccl.tidy.
+    - { jobs: ['build'], project: 'tidy', std: 'min', cxx: ['clang_preview-cuda'], cudacxx: ['clang'], ctk: 'clang_preview-cuda', sm: '75-real', args: ['-group cub', '-group thrust', '-group rest'] }
     # arch-specific and family-specific arch builds
     - {jobs: ['build'], project: ['libcudacxx', 'cub', 'thrust', 'cudax'], std: 'all', sm: '90a;100a;103a;107a;110a;120a;121a'}
     - {jobs: ['build'], project: ['libcudacxx', 'cub', 'thrust', 'cudax'], std: 'all', sm: '100f;103f;107f;110f;120f;121f'}
