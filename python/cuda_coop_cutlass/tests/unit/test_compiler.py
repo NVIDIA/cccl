@@ -275,6 +275,10 @@ def test_bundle_includes_only_requested_load_store_headers(
             "#include <cuda/std/cstdint>",
         )
     )
+    assert set(_rendering.bundle_headers(requests)) == {
+        f"cub/{load_scope}/{load_scope}_load.cuh",
+        f"cub/{store_scope}/{store_scope}_store.cuh",
+    }
 
 
 @pytest.mark.parametrize(

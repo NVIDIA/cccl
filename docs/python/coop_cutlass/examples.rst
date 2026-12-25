@@ -164,7 +164,8 @@ reduce.py
 
 This program computes three reductions on a block of 64 threads: the sum of
 every item, the largest ``payload[0]`` in each group of eight lanes, and the
-sum of ``payload[0]`` over the first 23 threads.
+sum of ``payload[0]`` over the first 23 threads. Every lane stores its
+group's maximum. Thread 0 stores both sums.
 :ref:`Reduction <coop-cutlass-reduce>` in the API reference explains each
 call.
 

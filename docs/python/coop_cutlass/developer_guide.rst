@@ -419,14 +419,23 @@ Each caller receives a scalar. This path needs no launch dimensions or
 shared storage.
 
 For a block or warp Reduce, the planner
-selects CUB BlockReduce or WarpReduce, checks scalar or per-thread payload
+selects a CUB reduction, checks scalar or per-thread payload
 support, and records scratch requirements. Block reductions accept an explicit
 ``TempStorage`` descriptor. A warp reduction at a power-of-two width uses
 register shuffles. For a group of 17 to 31 lanes, the wrapper reserves one
 scratch slice per physical warp to support CUB implementations that use
 shared memory at those widths.
 The Reduce lowering generates the wrapper and adapts CuTe's values to its
-arguments. The returned scalar is defined only at group rank zero.
+arguments. By default, BlockReduce and WarpReduce define the returned
+scalar only at group rank zero.
+
+With ``broadcast=True``, every lane in the group receives the scalar.
+At power-of-two widths with ``valid_items`` omitted, the planner selects
+``cub::WarpReduceBroadcast``. Floating-point minimum and maximum use
+an ordered operator so every lane agrees on the sign of a zero result.
+For a valid count or a group of 17 to 31
+lanes, the wrapper shuffles the WarpReduce result from the group's first
+lane. The shuffle mask covers the group even when fewer inputs contribute.
 
 .. _coop-cutlass-exact-launch-facts:
 

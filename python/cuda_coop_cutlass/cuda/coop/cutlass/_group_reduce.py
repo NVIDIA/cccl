@@ -5,9 +5,9 @@
 """A reduction combines the values of a group's threads into one result.
 
 Each thread passes one scalar or a payload, and every item of every payload
-goes into the result. The thread with rank 0 in the group receives it: the
-first thread of a block, lane 0 of a warp, and the first lane of each group
-of lanes. With ``this_thread()``, each calling thread sums its own items.
+goes into the result. By default, only rank 0 receives it. With
+``broadcast=True``, every lane of a warp or group of lanes receives it.
+With ``this_thread()``, each calling thread sums its own items.
 
 .. figure:: visualizations/reduce.svg
    :alt: Eight threads hold the values 1 to 16, two each. Each thread adds
@@ -16,9 +16,9 @@ of lanes. With ``this_thread()``, each calling thread sums its own items.
          question mark.
    :width: 100%
 
-   ``sum`` over eight threads with two items each. Each thread adds its own
-   items, and the group combines the eight sums into 136. Only thread 0
-   holds that result.
+   The default ``sum`` over eight threads with two items each. Each thread
+   adds its own items, and the group combines the eight sums into 136.
+   Only thread 0 holds that result.
 
 ``reduce`` takes the operator as ``binary_op``, and ``sum`` is ``reduce``
 with addition. The table lists the seven built-in block and warp operators.
@@ -68,6 +68,9 @@ Both functions take these controls:
      - Blocks and warps
      - Reduces the scalars of the first ``valid_items`` threads of the
        group.
+   * - ``broadcast``
+     - Warps and groups of lanes
+     - Gives every lane its group's result.
    * - ``algorithm``
      - Blocks
      - Selects ``"warp_reductions"``, ``"raking"`` or
@@ -86,7 +89,7 @@ item of a lane's payload.
 # Validate Reduce calls for CuTe kernels and adapt register payloads.
 # ``_as_payload`` converts register tensors and TensorSSA values to
 # ThreadData. The planner selects CUB block or warp reductions and records
-# root-only results and the scratch allocation policy.
+# result ownership and the scratch allocation policy.
 
 from __future__ import annotations
 
@@ -181,6 +184,7 @@ def reduce(
     | None = None,
     initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
+    broadcast: bool = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -188,7 +192,7 @@ def reduce(
 
     With ``this_thread()``, the caller sums its own values. In a block or
     warp group, the operator combines the values of every thread or the
-    first ``valid_items`` threads. Rank 0 receives the group result.
+    first ``valid_items`` threads. By default, only rank 0 receives the result.
 
     Parameters
     ----------
@@ -247,6 +251,11 @@ def reduce(
         the call. A Python count out of range is rejected when the kernel
         is compiled, and a runtime count out of range traps on the device.
         ``None``, the default, takes every thread's value.
+    broadcast : bool, optional
+        A Python boolean. With ``True``, every lane in the warp or group
+        of lanes receives the same scalar, including lanes whose inputs
+        ``valid_items`` leaves out. Lanes outside the group skip the call.
+        For blocks and individual threads, leave it at ``False``.
     algorithm : str, optional
         For blocks. A Python string. ``"warp_reductions"``, the default, is
         CUB's low-latency algorithm. ``"raking"`` is CUB's high-throughput
@@ -267,12 +276,11 @@ def reduce(
     Returns
     -------
     CuTe scalar
-        With ``this_thread()``, every caller holds its own sum. For a
-        block or warp, only the thread with
-        rank 0 in the group holds it: the first thread of a block, lane 0
-        of a warp, the first lane of each group of lanes. The value in
-        every other thread is undefined. The result has the element type
-        of ``value``, and the input keeps its values.
+        The result has the element type of ``value``. The input keeps its
+        values. With ``this_thread()``, every caller holds its own sum.
+        By default, a collective defines its result only at rank 0 of the
+        group. Other members have an undefined value. With
+        ``broadcast=True``, all members hold the result.
 
     Notes
     -----
@@ -308,7 +316,7 @@ def reduce(
     ``maximum`` is the largest ``payload[0]`` in each group of eight lanes.
     ``prefix`` is the sum of ``payload[0]`` over the 23 threads with the
     lowest rank. The thread with rank 0 in the block stores ``total`` and
-    ``prefix``, and the first lane of each group stores its ``maximum``.
+    ``prefix``. Every lane stores its group's ``maximum``.
 
     `Full example on GitHub
     <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/reduce.py>`__
@@ -329,6 +337,14 @@ def reduce(
         raise NotImplementedError(
             f"{_SCOPE}.reduce requires a thread, block, physical warp, "
             "or logical warp group"
+        )
+    if not isinstance(broadcast, bool):
+        raise TypeError(
+            f"{_SCOPE}.reduce broadcast must be a compile-time bool"
+        )
+    if broadcast and group.kind not in {"warp", "threads_within_warp"}:
+        raise NotImplementedError(
+            f"{_SCOPE}.reduce broadcast=True requires a warp or group of lanes"
         )
     if initial_value is not None and group.kind != "thread":
         raise ValueError(
@@ -382,6 +398,7 @@ def reduce(
         temp_storage=temp_storage,
         valid_items=valid_items,
         valid_items_binding=valid_binding,
+        broadcast=broadcast,
         algorithm=algorithm,
     )
 
@@ -393,6 +410,7 @@ def sum(
     *,
     initial_value: NumericScalar | None = None,
     valid_items: ValidItems | None = None,
+    broadcast: bool = False,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
 ) -> _ItemT:
@@ -405,7 +423,8 @@ def sum(
     -------
     CuTe scalar
         The sum, in the element type of ``value``. Each caller holds its
-        own thread sum. Rank 0 holds a block or warp sum.
+        own thread sum. Rank 0 holds a collective sum by default. With
+        ``broadcast=True``, each lane holds its group's sum.
 
     See Also
     --------
@@ -447,6 +466,7 @@ def sum(
         initial_value=initial_value,
         temp_storage=temp_storage,
         valid_items=valid_items,
+        broadcast=broadcast,
         algorithm=algorithm,
     )
 

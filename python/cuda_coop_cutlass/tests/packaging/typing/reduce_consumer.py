@@ -44,6 +44,12 @@ def check_cutlass_reduce_surface(scalar: Uint32) -> None:
     warp = coop.this_warp()
     logical_warp = warp.group_by(8)
     assert_type(coop.sum(warp, values), np.int32)
+    assert_type(coop.sum(warp, values, broadcast=True), np.int32)
+    assert_type(coop.sum(block, scalar, broadcast=False), Uint32)
+    assert_type(
+        coop.reduce(logical_warp, scalar, binary_op="max", broadcast=True),
+        Uint32,
+    )
     assert_type(coop.reduce(logical_warp, values), np.int32)
     fragment = values.to_register_tensor()
     vector = values.to_tensor_ssa()

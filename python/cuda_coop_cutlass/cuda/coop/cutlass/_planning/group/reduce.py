@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""Plan CUB block and warp reductions with leader-owned results.
+"""Plan CUB block and warp reductions and their result ownership.
 
 The planner validates each group's CUB operand and algorithm constraints and
 carries explicit or implementation-owned scratch requirements to the backend.
@@ -81,10 +81,13 @@ class GroupReduceSemantics:
     storage_size_in_bytes: int | None = None
     storage_alignment: int | None = None
     storage_auto_sync: bool = True
+    broadcast: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.primitive, ReduceSemantics):
             raise TypeError("primitive must be ReduceSemantics")
+        if not isinstance(self.broadcast, bool):
+            raise TypeError("broadcast must be a bool")
         if self.cub_algorithm is not None:
             try:
                 algorithm = normalize_block_reduce_algorithm(self.cub_algorithm)
@@ -154,6 +157,8 @@ class GroupReduceSemantics:
 
     @property
     def result_visibility(self) -> ResultVisibility:
+        if self.broadcast:
+            return ResultVisibility.ALL_MEMBERS
         return ResultVisibility.GROUP_ROOT
 
     @property
@@ -170,6 +175,7 @@ class GroupReduceSemantics:
             self.storage_size_in_bytes,
             self.storage_alignment,
             self.storage_auto_sync,
+            self.broadcast,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -219,24 +225,31 @@ def _call_classifications(
             ParameterClassification(
                 "algorithm", ArgumentKind.STATIC, ParameterRole.CONSTANT
             ),
+            ParameterClassification(
+                "broadcast", ArgumentKind.STATIC, ParameterRole.CONSTANT
+            ),
         )
     )
     return tuple(classifications)
 
 
 def _result_contract(operation: GroupReduceSemantics) -> ResultContract:
-    """Define the reduced scalar only at group rank zero."""
+    """Describe which members can use the reduced scalar."""
 
     return ResultContract(
         (
             LogicalResultContract(
                 name="value",
                 dtype=operation.dtype,
-                visibility=ResultVisibility.GROUP_ROOT,
-                ownership=ResultOwnership.GROUP_ROOT,
+                visibility=operation.result_visibility,
+                ownership=(
+                    ResultOwnership.EACH_MEMBER
+                    if operation.broadcast
+                    else ResultOwnership.GROUP_ROOT
+                ),
                 operand_kind=GroupOperandKind.SCALAR,
                 items_per_member=1,
-                root_rank=0,
+                root_rank=None if operation.broadcast else 0,
             ),
         )
     )
@@ -267,7 +280,6 @@ def _plan_cub_reduce(
 ) -> GroupLoweringPlan:
     """Plan a direct CUB reduction and record its limits for the backend.
 
-    CUB defines the result at the group root.
     Blocks and physical or logical warps support scalar or array inputs.
     Reject group shapes, algorithms, and operator combinations
     that this path cannot implement.
@@ -326,7 +338,15 @@ def _plan_cub_reduce(
 
     assert launch.exact_block_dim is not None
     reduce_operator = operation.reduce_operator
+    storage_free = False
     if resolved.kind == "block":
+        if operation.broadcast:
+            return _unsupported(
+                call,
+                resolved,
+                UnsupportedReasonCode.OPERATION_VARIANT,
+                "broadcast=True requires a warp or group of lanes",
+            )
         algorithm = (
             operation.cub_algorithm or BlockReduceAlgorithm.WARP_REDUCTIONS
         )
@@ -377,7 +397,9 @@ def _plan_cub_reduce(
             )
         warp_width = resolved.static_size
         assert warp_width is not None
-        if warp_width < 17 and warp_width & (warp_width - 1):
+        # Older CUB headers use shared scratch for irregular widths.
+        power_of_two = warp_width & (warp_width - 1) == 0
+        if warp_width < 17 and not power_of_two:
             return _unsupported(
                 call,
                 resolved,
@@ -402,16 +424,29 @@ def _plan_cub_reduce(
             include_full_warp=False,
         ).specialization
         target = GroupLoweringTarget.CUB_WARP
-        cpp_class = "cub::WarpReduce"
-        header = "cub/warp/warp_reduce.cuh"
+        storage_free = power_of_two
+        if operation.broadcast:
+            # WarpReduceBroadcast has no count overload and requires a
+            # power-of-two width. Otherwise shuffle the WarpReduce result.
+            if operation.primitive.has_valid_items or not power_of_two:
+                specialization = replace(
+                    specialization,
+                    includes=(
+                        *specialization.includes,
+                        "cuda/warp",
+                        "cuda/ptxs/get_sreg.h",
+                    ),
+                )
+            else:
+                specialization = replace(
+                    specialization,
+                    struct_name="WarpReduceBroadcast",
+                    c_name="warp_reduce_broadcast",
+                    includes=("cub/warp/warp_reduce_broadcast.cuh",),
+                )
+        cpp_class = f"cub::{specialization.struct_name}"
+        header = specialization.includes[0]
 
-    # Older CUB headers use shared scratch for irregular widths.
-    # Power-of-two widths always use shuffles.
-    width = resolved.static_size
-    assert width is not None
-    storage_free = target is GroupLoweringTarget.CUB_WARP and not (
-        width & (width - 1)
-    )
     result = _result_contract(operation)
     requirements = _build_execution_requirements(
         resolved,
