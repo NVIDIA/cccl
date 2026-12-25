@@ -164,7 +164,7 @@ public:
   {}
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
-  _CCCL_API constexpr take_while_view(_View __base, _Pred __pred)
+  _CCCL_API constexpr explicit take_while_view(_View __base, _Pred __pred)
       : view_interface<take_while_view<_View, _Pred>>()
       , __pred_(in_place_t{}, ::cuda::std::move(__pred))
       , __base_(::cuda::std::move(__base))
