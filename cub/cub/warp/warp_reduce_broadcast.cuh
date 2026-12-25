@@ -98,10 +98,14 @@ CUB_NAMESPACE_BEGIN
 //!
 //! @tparam LogicalWarpThreads
 //!   **[optional]** The number of lanes per logical warp. The default is 32.
-template <typename T, int LogicalWarpThreads = detail::warp_threads>
+//!
+//! @tparam SyncPhysicalWarp
+//!   **[optional]** If @c true, all lanes in the physical warp that have not exited must call the same warp collective.
+//!   Each logical warp still reduces only its own inputs.
+template <typename T, int LogicalWarpThreads = detail::warp_threads, bool SyncPhysicalWarp = false>
 class WarpReduceBroadcast
 {
-  using warp_reduce_t _CCCL_NODEBUG     = detail::WarpReduceShfl<T, LogicalWarpThreads, true>;
+  using warp_reduce_t _CCCL_NODEBUG     = detail::WarpReduceShfl<T, LogicalWarpThreads, true, SyncPhysicalWarp>;
   using all_lanes_valid_t _CCCL_NODEBUG = ::cuda::std::true_type;
 
 public:
