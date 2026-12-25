@@ -28,6 +28,7 @@
 #include <cuda/__bit/bit_ffs.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__memcpy_async/memcpy_async.h>
+#include <cuda/__memory/uninitialized.h>
 #include <cuda/__type_traits/is_bitwise_comparable.h>
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/__utility/static_for.h>
@@ -35,7 +36,6 @@
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__limits/numeric_limits.h>
-#include <cuda/std/__type_traits/aligned_storage.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/__type_traits/is_same.h>
@@ -330,8 +330,8 @@ public:
 
     // Use raw aligned storage because Clang rejects a directly declared __shared__ barrier
     using __barrier_type _CCCL_NODEBUG = ::cuda::barrier<::cuda::thread_scope_block>;
-    __shared__ ::cuda::std::aligned_storage_t<sizeof(__barrier_type), alignof(__barrier_type)> __barrier_storage;
-    auto* const __barrier = reinterpret_cast<__barrier_type*>(&__barrier_storage);
+    __shared__ ::cuda::__uninitialized<__barrier_type> __barrier_storage;
+    auto* const __barrier = __barrier_storage.data();
 
     if (__group.thread_rank() == 0)
     {

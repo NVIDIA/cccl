@@ -59,7 +59,7 @@ struct ReduceKernel
     const cudax::coop::this_block block{config};
 
     using Barriers = cuda::barrier<cuda::thread_scope_block>[1];
-    __shared__ cuda::std::aligned_storage_t<sizeof(Barriers), alignof(Barriers)> barriers_storage;
+    alignas(Barriers) __shared__ unsigned char barriers_storage[sizeof(Barriers)];
     auto& barriers = reinterpret_cast<Barriers&>(barriers_storage);
 
     const auto group = cudax::coop::make_group<cudax::coop::generic_group>(
@@ -140,7 +140,7 @@ struct MultiGroupReduceKernel
     const cudax::coop::this_block block{config};
 
     using Barriers = cuda::barrier<cuda::thread_scope_block>[multi_group_count];
-    __shared__ cuda::std::aligned_storage_t<sizeof(Barriers), alignof(Barriers)> barriers_storage;
+    alignas(Barriers) __shared__ unsigned char barriers_storage[sizeof(Barriers)];
     auto& barriers = reinterpret_cast<Barriers&>(barriers_storage);
 
     const auto parent = cudax::coop::make_group<cudax::coop::generic_group>(

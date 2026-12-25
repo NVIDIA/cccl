@@ -42,8 +42,11 @@ struct __static_max<_I0, _I1, _In...>
   static const size_t value = _I0 >= _I1 ? __static_max<_I0, _In...>::value : __static_max<_I1, _In...>::value;
 };
 
+_CCCL_SUPPRESS_DEPRECATED_PUSH
+_CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
+
 template <size_t _Len, class _Type0, class... _Types>
-struct aligned_union
+struct _CCCL_DEPRECATED_IN_CXX23 aligned_union
 {
   static const size_t alignment_value =
     __static_max<_CCCL_PREFERRED_ALIGNOF(_Type0), _CCCL_PREFERRED_ALIGNOF(_Types)...>::value;
@@ -52,7 +55,9 @@ struct aligned_union
 };
 
 template <size_t _Len, class... _Types>
-using aligned_union_t _CCCL_NODEBUG = typename aligned_union<_Len, _Types...>::type;
+using aligned_union_t _CCCL_NODEBUG _CCCL_DEPRECATED_IN_CXX23 = typename aligned_union<_Len, _Types...>::type;
+
+_CCCL_SUPPRESS_DEPRECATED_POP
 
 _CCCL_END_NAMESPACE_CUDA_STD
 
