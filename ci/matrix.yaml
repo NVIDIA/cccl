@@ -373,6 +373,10 @@ workflows:
     # NVRTC tests don't currently support 12.0:
     - {jobs: ['nvrtc'],          project: 'libcudacxx', ctk: [        '12.X', '13.0', '13.X'], cxx: 'gcc12', std: 'all', gpu: 'rtx2080', sm: 'gpu'}
     - {jobs: ['nvrtc'], project: 'libcudacxx', std: 'all', gpu: 'rtx2080', sm: 'gpu'}
+    # The CUB test jobs only run cub.test.nvrtc with the NVRTC of CTK 12.X and 13.X. Also run it with CTK 12.0:
+    - {jobs: ['run_gpu'], project: 'target', ctk: '12.0', cxx: 'gcc12', gpu: 'rtx2080',
+       args: ['--preset cub-nolid-cpp17 --cmake-options "-DCMAKE_CUDA_ARCHITECTURES=75" --build-targets "cub.test.nvrtc" --ctest-targets "cub.test.nvrtc"',
+              '--preset cub-nolid-cpp20 --cmake-options "-DCMAKE_CUDA_ARCHITECTURES=75" --build-targets "cub.test.nvrtc" --ctest-targets "cub.test.nvrtc"']}
     - {jobs: ['verify_codegen'], project: 'libcudacxx'}
     # libcu++ Codegen FileCheck: nightly covers the GCC and Clang host compilers
     # supported by each CTK. Suite-specific architectures are added separately.
@@ -539,6 +543,10 @@ workflows:
     - {jobs: ['build_nolid', 'build_lid0'], project: ['cub'], std: 'max', sm: 'all-cccl'}
     # NVRTC tests don't currently support 12.0:
     - {jobs: ['nvrtc'],          project: 'libcudacxx', ctk: [        '12.X', '13.0', '13.X'], cxx: 'gcc12', std: 'all', gpu: 'rtx2080', sm: 'gpu'}
+    # The CUB test jobs only run cub.test.nvrtc with the NVRTC of CTK 12.X and 13.X. Also run it with CTK 12.0:
+    - {jobs: ['run_gpu'], project: 'target', ctk: '12.0', cxx: 'gcc12', gpu: 'rtx2080',
+       args: ['--preset cub-nolid-cpp17 --cmake-options "-DCMAKE_CUDA_ARCHITECTURES=75" --build-targets "cub.test.nvrtc" --ctest-targets "cub.test.nvrtc"',
+              '--preset cub-nolid-cpp20 --cmake-options "-DCMAKE_CUDA_ARCHITECTURES=75" --build-targets "cub.test.nvrtc" --ctest-targets "cub.test.nvrtc"']}
     - {jobs: ['verify_codegen'], project: 'libcudacxx'}
     # libcu++ Codegen FileCheck: weekly covers the GCC and Clang host compilers
     # supported by each CTK. Suite-specific architectures are added separately.
