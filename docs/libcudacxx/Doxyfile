@@ -10,12 +10,15 @@ XML_OUTPUT             = xml
 XML_PROGRAMLISTING     = YES
 
 INPUT                  = ../../libcudacxx/include/cuda/__algorithm \
+                         ../../libcudacxx/include/cuda/__barrier/shared_memory_barrier.h \
                          ../../libcudacxx/include/cuda/__container \
                          ../../libcudacxx/include/cuda/__device \
                          ../../libcudacxx/include/cuda/__event \
+                         ../../libcudacxx/include/cuda/__fabric \
                          ../../libcudacxx/include/cuda/__hierarchy \
                          ../../libcudacxx/include/cuda/__iterator \
                          ../../libcudacxx/include/cuda/__launch \
+                         ../../libcudacxx/include/cuda/__logical_endpoint \
                          ../../libcudacxx/include/cuda/__memory_pool \
                          ../../libcudacxx/include/cuda/__memory_resource \
                          ../../libcudacxx/include/cuda/__stream \
@@ -39,6 +42,8 @@ EXTRACT_LOCAL_CLASSES  = YES
 HIDE_UNDOC_MEMBERS     = NO
 HIDE_UNDOC_CLASSES     = NO
 SHOW_INCLUDE_FILES     = YES
+# TODO: Add a second, generic Doxygen pass that exposes internal bases and renders their
+# inherited public members. Then remove the documentation-only endpoint declarations.
 INLINE_INHERITED_MEMB  = YES
 FULL_PATH_NAMES        = YES
 STRIP_FROM_PATH        = ../../libcudacxx
@@ -61,12 +66,14 @@ SEARCH_INCLUDES        = YES
 SKIP_FUNCTION_MACROS   = YES
 
 # Predefined macros for libcudacxx
+# Use a high PTX ISA value so Doxygen includes APIs guarded by a minimum ISA version.
 PREDEFINED = \
     "_CCCL_DEDUCTION_GUIDE_ATTRIBUTES=" \
     "__device__=" \
     "__host__=" \
     "__global__=" \
     "__forceinline__=" \
+    "__cccl_ptx_isa=9999" \
     "__declspec(x)=" \
     "__align__(x)=" \
     "_CCCL_DOXYGEN_INVOKED" \
@@ -92,6 +99,7 @@ PREDEFINED = \
     "_CCCL_BEGIN_NAMESPACE_CUDA_DEVICE_EXPERIMENTAL=namespace cuda::device::experimental {" \
     "_CCCL_BEGIN_NAMESPACE_CUDA_DRIVER=namespace cuda::__driver {" \
     "_CCCL_BEGIN_NAMESPACE_CUDA_EXECUTION=namespace cuda::execution {" \
+    "_CCCL_BEGIN_NAMESPACE_CUDA_FABRIC=namespace cuda::fabric {" \
     "_CCCL_BEGIN_NAMESPACE_CUDA_MR=namespace cuda::mr {" \
     "_CCCL_BEGIN_NAMESPACE_CUDA_PTX =namespace cuda::ptx {" \
     "_CCCL_BEGIN_NAMESPACE_CUDA_STD=namespace cuda::std {" \
@@ -121,6 +129,7 @@ PREDEFINED = \
     "_CCCL_END_NAMESPACE_CUDA_DEVICE_EXPERIMENTAL=}" \
     "_CCCL_END_NAMESPACE_CUDA_DRIVER=}" \
     "_CCCL_END_NAMESPACE_CUDA_EXECUTION=}" \
+    "_CCCL_END_NAMESPACE_CUDA_FABRIC=}" \
     "_CCCL_END_NAMESPACE_CUDA_MR=}" \
     "_CCCL_END_NAMESPACE_CUDA_PTX=}" \
     "_CCCL_END_NAMESPACE_CUDA_STD=}" \
