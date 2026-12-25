@@ -17,6 +17,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include "boolean_testable.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -25,6 +26,32 @@ namespace views  = cuda::std::views;
 
 template <class View>
 _CCCL_CONCEPT HasSize = _CCCL_REQUIRES_EXPR((View), View& view)((view.size()));
+
+struct proxy_sentinel
+{
+  int* end;
+
+  // The comparison cannot throw, but converting its result to bool can.
+  TEST_FUNC friend constexpr BooleanTestable operator==(int* it, proxy_sentinel sent) noexcept
+  {
+    return it == sent.end;
+  }
+
+  TEST_FUNC friend constexpr bool operator==(proxy_sentinel sent, int* it) noexcept
+  {
+    return sent.end == it;
+  }
+
+  TEST_FUNC friend constexpr bool operator!=(int* it, proxy_sentinel sent) noexcept
+  {
+    return it != sent.end;
+  }
+
+  TEST_FUNC friend constexpr bool operator!=(proxy_sentinel sent, int* it) noexcept
+  {
+    return sent.end != it;
+  }
+};
 
 template <class Iter, class Sent>
 TEST_FUNC constexpr void test_iterator()
@@ -95,10 +122,25 @@ TEST_FUNC constexpr bool test()
   test_iterator<int*, int*>();
 
   int values[] = {1, 2};
-  auto first   = values | views::cache_latest;
-  auto second  = values | views::cache_latest;
-  auto a       = first.begin();
-  auto b       = second.begin();
+  auto proxy   = ranges::subrange(values, proxy_sentinel{values + 2}) | views::cache_latest;
+  auto it      = proxy.begin();
+  auto end     = proxy.end();
+  static_assert(!noexcept(it == end));
+  static_assert(!noexcept(end == it));
+  static_assert(!noexcept(it != end));
+  static_assert(!noexcept(end != it));
+  assert(it != end);
+  assert(end != it);
+
+  auto first  = values | views::cache_latest;
+  auto second = values | views::cache_latest;
+  auto a      = first.begin();
+  auto b      = second.begin();
+  auto last   = first.end();
+  static_assert(noexcept(a == last));
+  static_assert(noexcept(last == a));
+  static_assert(noexcept(a != last));
+  static_assert(noexcept(last != a));
   ++b;
   static_assert(noexcept(ranges::iter_move(a)));
   static_assert(noexcept(ranges::iter_swap(a, b)));

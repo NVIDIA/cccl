@@ -39,7 +39,7 @@
 #include <cuda/std/__type_traits/add_pointer.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
-#include <cuda/std/__type_traits/is_comparable.h>
+#include <cuda/std/__type_traits/is_nothrow_convertible.h>
 #include <cuda/std/__type_traits/is_nothrow_copy_constructible.h>
 #include <cuda/std/__type_traits/is_nothrow_default_constructible.h>
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
@@ -178,26 +178,26 @@ public:
     }
 
     [[nodiscard]] _CCCL_API friend constexpr bool operator==(const __iterator& __x, const __sentinel& __y) noexcept(
-      __is_cpp17_nothrow_equality_comparable_v<_Iter, _Sent>)
+      noexcept(__x.base() == __y.__end_) && is_nothrow_convertible_v<decltype(__x.base() == __y.__end_), bool>)
     {
       return __x.base() == __y.__end_;
     }
 
 #if _CCCL_STD_VER <= 2017
-    [[nodiscard]] _CCCL_API friend constexpr bool operator==(const __sentinel& __x, const __iterator& __y) noexcept(
-      __is_cpp17_nothrow_equality_comparable_v<_Iter, _Sent>)
+    [[nodiscard]] _CCCL_API friend constexpr bool
+    operator==(const __sentinel& __x, const __iterator& __y) noexcept(noexcept(__y == __x))
     {
       return __y == __x;
     }
 
-    [[nodiscard]] _CCCL_API friend constexpr bool operator!=(const __iterator& __x, const __sentinel& __y) noexcept(
-      __is_cpp17_nothrow_equality_comparable_v<_Iter, _Sent>)
+    [[nodiscard]] _CCCL_API friend constexpr bool
+    operator!=(const __iterator& __x, const __sentinel& __y) noexcept(noexcept(__x == __y))
     {
       return !(__x == __y);
     }
 
-    [[nodiscard]] _CCCL_API friend constexpr bool operator!=(const __sentinel& __x, const __iterator& __y) noexcept(
-      __is_cpp17_nothrow_equality_comparable_v<_Iter, _Sent>)
+    [[nodiscard]] _CCCL_API friend constexpr bool
+    operator!=(const __sentinel& __x, const __iterator& __y) noexcept(noexcept(__x == __y))
     {
       return !(__x == __y);
     }
