@@ -112,11 +112,18 @@ struct policy_selector
   int accum_size;
   int accum_align;
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> SegmentedScanPolicy
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const
+    -> SegmentedScanPolicy
   {
+    // only SM90+ was retuned, older architectures keep their policy
+    const bool retuned = cc >= ::cuda::compute_capability{9, 0};
+
+    // tuned with cub/benchmarks/bench/segmented_scan/sum.cu on H100 and RTX PRO 6000 for 1, 2 and 4-byte values.
+    // The device algorithm scans one segment per block, which does not need the segment flags of the multi-segment
+    // agent. trp_1.ld_0.ipt_7.tpb_128.spb_1 is faster than spb_512 in every benchmarked workload.
     constexpr int nominal_threads_per_block = 128;
-    constexpr int nominal_items_per_thread  = 9;
-    constexpr int max_segments_per_block    = 512;
+    const int nominal_items_per_thread      = retuned ? 7 : 9;
+    const int max_segments_per_block        = retuned ? 1 : 512;
 
     _CCCL_ASSERT(accum_size > 0, "Accumulator size must be positive");
     _CCCL_ASSERT(accum_align > 0, "Accumulator alignment must be positive");
@@ -127,8 +134,17 @@ struct policy_selector
     const int augmented_size_block =
       ::cuda::round_up(accum_size + ((max_segments_per_block == 1) ? 0 : 1), accum_align);
 
+    // tuned with cub/benchmarks/bench/segmented_scan/custom.cu and sum.cu on H100 and GB200, for int8, int16 and
+    // complex32 values. Smaller blocks give more blocks per SM, which pays off for short segments.
+    // 1 byte: trp_1.ld_0.ipt_24.tpb_96.spb_1, 2 bytes: trp_1.ld_0.ipt_12.tpb_128.spb_1,
+    // 8 bytes: trp_1.ld_0.ipt_3.tpb_96.spb_1, and trp_1.ld_0.ipt_4.tpb_96.spb_1 on RTX PRO 6000 (SM120), where 3 items
+    // are up to 3.5% slower than before for long segments
     const auto block_scaled =
-      _CUB::detail::scale_mem_bound(nominal_threads_per_block, nominal_items_per_thread, augmented_size_block);
+      (retuned && accum_size == 1)   ? _CUB::detail::scaling_result{24, 96}
+      : (retuned && accum_size == 2) ? _CUB::detail::scaling_result{12, 128}
+      : (retuned && accum_size == 8)
+        ? _CUB::detail::scaling_result{(cc >= ::cuda::compute_capability{12, 0}) ? 4 : 3, 96}
+        : _CUB::detail::scale_mem_bound(nominal_threads_per_block, nominal_items_per_thread, augmented_size_block);
 
     const bool large_values = augmented_size_block > 128;
     const auto scan_transposed_blockload =

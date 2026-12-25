@@ -17,7 +17,9 @@
 #include <cub/block/block_store.cuh>
 #include <cub/detail/chained_policy.cuh>
 #include <cub/detail/it_traits.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector_concept.cuh>
+#include <cub/device/dispatch/tuning/common.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_sort.cuh>
 #include <cub/util_math.cuh>
@@ -25,6 +27,7 @@
 
 #include <cuda/__device/compute_capability.h>
 #include <cuda/std/__host_stdlib/iosfwd>
+#include <cuda/std/__type_traits/is_same.h>
 
 CUB_NAMESPACE_BEGIN
 
@@ -152,9 +155,41 @@ concept merge_sort_policy_selector = policy_selector<T, MergeSortPolicy>;
 struct policy_selector
 {
   int key_size;
+  type_t key_type = type_t::other;
+  int value_size  = 0; // zero when sorting keys only
 
-  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability) const -> MergeSortPolicy
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> MergeSortPolicy
   {
+    // tuning from cub/benchmarks/bench/merge_sort/pairs.cu on H100, with int64 keys and int32 values and offsets. It
+    // also holds for float64 keys, but complex32 keys get up to 17% slower with it, so other key types are left out.
+    if (cc >= ::cuda::compute_capability{9, 0} && cc < ::cuda::compute_capability{10, 0} && key_size == 8
+        && key_type != type_t::other)
+    {
+      // trp_1.ld_0.ipt_19.tpb_8  1.136790  1.022392  1.124996  1.286706
+      return MergeSortPolicy{256, 9, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_DEFAULT, BLOCK_STORE_WARP_TRANSPOSE};
+    }
+
+    // tunings from cub/benchmarks/bench/merge_sort/pairs.cu on GB200, with int32 values and offsets. They make sorting
+    // keys only up to 22% slower, so they are limited to sorting pairs.
+    if (cc >= ::cuda::compute_capability{10, 0} && cc < ::cuda::compute_capability{11, 0} && value_size != 0)
+    {
+      if (key_size == 1)
+      {
+        // trp_1.ld_0.ipt_9.tpb_7  1.092588  1.029420  1.086342  1.130450
+        return MergeSortPolicy{128, 9, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_DEFAULT, BLOCK_STORE_WARP_TRANSPOSE};
+      }
+      if (key_size == 2)
+      {
+        // trp_1.ld_0.ipt_10.tpb_7  1.068315  0.999758  1.063750  1.113402
+        return MergeSortPolicy{128, 10, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_DEFAULT, BLOCK_STORE_WARP_TRANSPOSE};
+      }
+      if (key_size == 8 && key_type != type_t::other)
+      {
+        // trp_1.ld_0.ipt_20.tpb_8  1.191492  1.010562  1.174341  1.353645 (20 nominal items are 10 for 8-byte keys)
+        return MergeSortPolicy{256, 10, BLOCK_LOAD_WARP_TRANSPOSE, LOAD_DEFAULT, BLOCK_STORE_WARP_TRANSPOSE};
+      }
+    }
+
     // from SM60
     return MergeSortPolicy{
       256,
@@ -169,12 +204,15 @@ struct policy_selector
 static_assert(merge_sort_policy_selector<policy_selector>);
 #endif // _CCCL_HAS_CONCEPTS()
 
-template <typename KeyIteratorT>
+template <typename KeyIteratorT, typename ValueIteratorT = NullType*>
 struct policy_selector_from_types
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr auto operator()(::cuda::compute_capability cc) const -> MergeSortPolicy
   {
-    return policy_selector{int{sizeof(it_value_t<KeyIteratorT>)}}(cc);
+    using key_t          = it_value_t<KeyIteratorT>;
+    using value_t        = it_value_t<ValueIteratorT>;
+    const int value_size = ::cuda::std::is_same_v<value_t, NullType> ? 0 : int{sizeof(value_t)};
+    return policy_selector{int{sizeof(key_t)}, classify_type<key_t>, value_size}(cc);
   }
 };
 
