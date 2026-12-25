@@ -43,6 +43,8 @@ def _run(
     bins=65,
     bins_per_thread=2,
     items_per_thread=3,
+    ignore_oob=False,
+    all_oob=False,
     reuse=False,
     sharing="shared",
     manual_sync=False,
@@ -138,6 +140,7 @@ def _run(
                 bins_per_thread=bins_per_thread,
                 counter_dtype=selector,
                 algorithm=algorithm,
+                ignore_oob=ignore_oob,
                 temp_storage=scratch,
             )
             assert isinstance(counts[0], counter_type)
@@ -165,7 +168,25 @@ def _run(
     source = ((np.arange(size) * 19 + np.arange(size) // tile) % bins).astype(
         dtype
     )
-    source[:tile] = bins - 1
+    source[:tile] = min(bins - 1, int(np.iinfo(dtype).max))
+    if ignore_oob:
+        info = np.iinfo(dtype)
+        if all_oob:
+            if info.min < 0:
+                source[::2] = -1
+                source[1::2] = min(info.max, max(bins, 1))
+            else:
+                source[:] = min(info.max, max(bins, 1))
+        else:
+            if info.min < 0:
+                source[::5] = -1
+                source[1::11] = info.min
+            if bins <= info.max:
+                source[2::7] = bins
+                source[3::13] = info.max
+            if np.dtype(dtype).itemsize == 8 and bins < 32:
+                # Catch 32-bit index truncation on 64-bit out-of-bounds samples.
+                source[4::9] = (1 << 32) + 3
     output = np.full(projection * blocks, 99, dtype=counter_dtype)
     preserved = np.zeros_like(source)
     with (
@@ -183,10 +204,14 @@ def _run(
     np.testing.assert_array_equal(preserved, source)
     for block in range(blocks):
         start = (block * repeats + repeats - 1) * tile
+        tile_samples = source[start : start + tile]
+        if ignore_oob:
+            valid = (tile_samples >= 0) & (tile_samples < bins)
+            in_range = tile_samples[valid].astype(np.int64)
+        else:
+            in_range = tile_samples.astype(np.int64)
         expected = np.zeros(projection, dtype=counter_dtype)
-        expected[:bins] = np.bincount(
-            source[start : start + tile].astype(np.int64), minlength=bins
-        )
+        expected[:bins] = np.bincount(in_range, minlength=bins)
         np.testing.assert_array_equal(
             output[block * projection : (block + 1) * projection], expected
         )
@@ -284,7 +309,8 @@ def test_undersized_storage():
 
 
 @pytest.mark.parametrize("algorithm", ("atomic", "sort"))
-def test_final_cubin(tmp_path, algorithm):
+@pytest.mark.parametrize("ignore_oob", (False, True))
+def test_final_cubin(tmp_path, algorithm, ignore_oob):
     """Check that each generated histogram wrapper is fully inlined.
 
     Each algorithm first passes the host result checks. The final SASS must
@@ -297,6 +323,7 @@ def test_final_cubin(tmp_path, algorithm):
         pytest.skip("cuobjdump is required for final linked code inspection")
     _run(
         algorithm=algorithm,
+        ignore_oob=ignore_oob,
         compile_options=(KeepCUBIN(True), DumpDir(str(tmp_path))),
     )
     cubins = list(tmp_path.rglob("*.cubin"))
@@ -602,3 +629,135 @@ def test_histogram_mixed_algorithms(first, second):
     with device_array(observed) as dst:
         launch(dst)
     np.testing.assert_array_equal(observed, 128)
+
+
+@pytest.mark.parametrize("algorithm", ("atomic", "sort"))
+@pytest.mark.parametrize(
+    "dtype,counter_dtype,bins",
+    [
+        (np.int32, np.int32, 256),
+        (np.int64, np.uint32, 17),
+        (np.uint32, np.int64, 64),
+        (np.uint64, np.uint64, 13),
+        (np.uint8, np.int32, 10),
+        (np.uint8, np.int32, 300),
+    ],
+)
+def test_ignore_oob_fresh_histogram(algorithm, dtype, counter_dtype, bins):
+    """Skip negative, sentinel, and wide out-of-bounds samples."""
+
+    threads = 64
+    _run(
+        dtype=dtype,
+        counter_dtype=counter_dtype,
+        algorithm=algorithm,
+        threads=threads,
+        bins=bins,
+        bins_per_thread=(bins + threads - 1) // threads,
+        items_per_thread=4,
+        ignore_oob=True,
+        reuse=True,
+    )
+
+
+@pytest.mark.parametrize("algorithm", ("atomic", "sort"))
+@pytest.mark.parametrize("dtype", (np.int32, np.uint32))
+def test_ignore_oob_all_invalid_samples(algorithm, dtype):
+    """Produce all-zero counts when every sample is out of bounds."""
+
+    _run(
+        dtype=dtype,
+        counter_dtype=np.int32,
+        algorithm=algorithm,
+        threads=32,
+        bins=32,
+        bins_per_thread=1,
+        items_per_thread=2,
+        ignore_oob=True,
+        all_oob=True,
+    )
+
+
+@pytest.mark.parametrize("algorithm", ("atomic", "sort"))
+@pytest.mark.parametrize(
+    "sample_dtype,counter_dtype",
+    [(np.int32, np.int32), (np.int64, np.uint64), (np.uint8, np.uint32)],
+)
+def test_histogram_composite_ignore_oob(algorithm, sample_dtype, counter_dtype):
+    """Accumulate multi-tile shared histograms while skipping sentinels."""
+
+    value_type = cutlass_dtype(sample_dtype)
+    counter_type = cutlass_dtype(counter_dtype)
+    threads, items, tiles, bins = 64, 4, 3, 64
+    tile_size = threads * items
+
+    @cute.kernel
+    def kernel(
+        source: cute.Pointer,
+        destination: cute.Pointer,
+        valid_count: cutlass.Int32,
+    ):
+        block = coop.this_block()
+        tid = block.rank()
+        counters = coop.histogram_init(
+            block, bins=bins, counter_dtype=counter_type
+        )
+        scratch = (
+            coop.TempStorage(auto_sync=True)
+            if cutlass.const_expr(algorithm == "sort")
+            else None
+        )
+        for tile in cutlass.range(tiles):
+            offset = tile * tile_size
+            remaining = valid_count - offset
+            if remaining < 0:
+                remaining = cutlass.Int32(0)
+            if remaining > tile_size:
+                remaining = cutlass.Int32(tile_size)
+            samples = coop.load(
+                block,
+                source,
+                items_per_thread=items,
+                dtype=value_type,
+                offset=offset,
+                valid_items=remaining,
+                oob_default=bins,
+            )
+            coop.histogram_composite(
+                block,
+                samples,
+                counters,
+                algorithm=algorithm,
+                ignore_oob=True,
+                temp_storage=scratch,
+            )
+        output = cute.recast_tensor(
+            cute.make_tensor(destination, cute.make_layout(bins)), counter_type
+        )
+        output[tid] = counters[tid]
+
+    @cute.jit
+    def launch(
+        source: cute.Pointer,
+        destination: cute.Pointer,
+        valid_count: cutlass.Int32,
+    ):
+        kernel(source, destination, valid_count).launch(grid=1, block=threads)
+
+    extent = tiles * tile_size
+    values = ((np.arange(extent) * 23) % bins).astype(sample_dtype)
+    info = np.iinfo(sample_dtype)
+    if info.min < 0:
+        values[::6] = -1
+        values[1::17] = info.min
+    values[2::9] = min(bins, info.max)
+    if np.dtype(sample_dtype).itemsize == 8:
+        values[3::15] = (1 << 32) + 7
+    valid_count = extent - 37
+    observed = np.full(bins, 99, dtype=counter_dtype)
+    with device_array(values) as src, device_array(observed) as dst:
+        launch(src, dst, cutlass.Int32(valid_count))
+    prefix = values[:valid_count]
+    in_range = prefix[(prefix >= 0) & (prefix < bins)].astype(np.int64)
+    expected = np.bincount(in_range, minlength=bins).astype(counter_dtype)
+    np.testing.assert_array_equal(observed, expected)

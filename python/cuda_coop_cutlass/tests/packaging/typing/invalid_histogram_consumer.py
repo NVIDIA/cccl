@@ -78,3 +78,9 @@ coop.histogram_init(  # expected-error: [call-overload]
 
 counts = coop.histogram(block, values, bins=2, counter_dtype=np.uint64)
 counts[0].item()  # expected-error: [attr-defined]
+coop.histogram(  # expected-error: [call-overload]
+    block, values, bins=2, ignore_oob=1
+)
+coop.histogram_composite(  # expected-error: [call-overload]
+    block, values, counters, ignore_oob="yes"
+)

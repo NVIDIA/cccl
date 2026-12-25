@@ -53,6 +53,7 @@ class GroupHistogramSemantics:
     bins_per_thread: int = 1
     counter_dtype: Any = INT32
     algorithm: str = "atomic"
+    ignore_oob: bool = False
 
     @property
     def semantic_key(self) -> tuple[Any, ...]:
@@ -64,6 +65,7 @@ class GroupHistogramSemantics:
             self.bins_per_thread,
             semantic_token(self.counter_dtype),
             self.algorithm,
+            self.ignore_oob,
         )
 
     def __eq__(self, other: object) -> bool:
@@ -92,6 +94,7 @@ class GroupHistogramCompositeSemantics:
     bins: int
     counter_dtype: Any
     algorithm: str
+    ignore_oob: bool = False
 
     @property
     def semantic_key(self) -> tuple[Any, ...]:
@@ -102,6 +105,7 @@ class GroupHistogramCompositeSemantics:
             self.bins,
             semantic_token(self.counter_dtype),
             self.algorithm,
+            self.ignore_oob,
         )
 
     @property
@@ -145,6 +149,7 @@ def _plan_histogram(call, resolved, launch, operation):
         bins_per_thread=operation.bins_per_thread,
         counter_dtype=operation.counter_dtype,
         algorithm=operation.algorithm,
+        ignore_oob=operation.ignore_oob,
     ).specialization
     result = ResultContract(
         (
@@ -215,6 +220,7 @@ def _plan_composite(call, resolved, launch, operation):
         bins=operation.bins,
         counter_dtype=operation.counter_dtype,
         algorithm=operation.algorithm,
+        ignore_oob=operation.ignore_oob,
     )
     return _block_histogram_plan(call, resolved, launch, specialization, None)
 

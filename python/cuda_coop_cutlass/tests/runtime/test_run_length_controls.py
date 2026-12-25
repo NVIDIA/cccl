@@ -30,8 +30,9 @@ pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
     "arguments",
     (
         "invalid='negative', length_dtype=np.int64",
-        "invalid='padding'",
+        "invalid='negative-after-zero', length_dtype=np.int32",
         "invalid='overflow'",
+        "invalid='sparse-overflow'",
         "invalid='wide-overflow'",
         "offset=-1, control_type=cutlass.Int64",
         "bulk=True, offset=-1, control_type=cutlass.Int64",
@@ -42,8 +43,8 @@ pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
 def test_invalid_runtime_controls_trap(arguments):
     """Reject invalid lengths, offsets, and capacity in child processes.
 
-    Cases include negative lengths, a positive run after zero padding, and
-    lengths above the Uint32 total limit. Window and destination offsets must
+    Cases include negative lengths, including after leading zero lengths, and
+    sums above the Uint32 total limit. Window and destination offsets must
     not be negative. Bulk decoding also rejects offsets beyond the destination
     and destinations too small for the stream. A nonzero exit must include a
     CUDA trap or launch error. No check reads the destination after failure.
@@ -90,7 +91,8 @@ def test_undersized_storage():
 
 
 @pytest.mark.parametrize("bulk", (False, True))
-def test_final_cubin(tmp_path, bulk):
+@pytest.mark.parametrize("zero_pattern", ("tail", "interior"))
+def test_final_cubin(tmp_path, bulk, zero_pattern):
     """Check that each generated window or bulk wrapper is fully inlined.
 
     After successful execution, the retained SASS must contain no generated
@@ -101,7 +103,11 @@ def test_final_cubin(tmp_path, bulk):
     tool = find_nvidia_binary_utility("cuobjdump")
     if tool is None:
         pytest.skip("cuobjdump is required for final linked code inspection")
-    _run(bulk=bulk, compile_options=(KeepCUBIN(True), DumpDir(str(tmp_path))))
+    _run(
+        bulk=bulk,
+        zero_pattern=zero_pattern,
+        compile_options=(KeepCUBIN(True), DumpDir(str(tmp_path))),
+    )
     cubins = list(tmp_path.rglob("*.cubin"))
     assert cubins
     for cubin in cubins:

@@ -239,13 +239,20 @@ tiles.
 Can I zero-pad a partial Histogram tile?
 ----------------------------------------
 
-No. ``histogram`` counts every item of every thread, so each padded zero
-adds one to bin 0. Pad with the index of an extra bin, and leave that bin
-out when you store the counts.
+No. Each padded zero adds one to bin 0. Pass ``ignore_oob=True`` to
+``histogram`` and choose a padding value for ``load`` that fits the sample
+type but falls outside the bin range.
 
-In this kernel ``load`` gives every item at or past ``count`` the value 70.
-``histogram`` counts those items in bin 70, the last of its 71 bins, and
-``store`` writes the counts of bins 0 to 69:
+* For signed samples, use ``oob_default=-1``.
+* For unsigned samples, use ``oob_default=bins`` if the sample type can
+  represent ``bins``. For a ``Uint8`` pointer argument and 70 bins, pass
+  ``dtype=cutlass.Uint8`` and ``oob_default=70`` to ``load``. With 256 or more
+  bins, every ``Uint8`` value is a valid bin index. Store the input in a
+  wider type such as ``Int32`` and pad with ``-1``.
+
+This example uses ``Int32`` samples. ``load`` pads items at or past ``count``
+with ``-1``. ``histogram`` skips those items and counts the rest into 70 bins.
+``store`` writes the 70 counts.
 
 .. literalinclude:: ../../../python/cuda_coop_cutlass/tests/runtime/test_histogram_documentation.py
    :language: python
@@ -254,7 +261,8 @@ In this kernel ``load`` gives every item at or past ``count`` the value 70.
    :dedent: 4
 
 Without ``oob_default`` the items at or past ``count`` would hold undefined
-values, and ``histogram`` would use them as bin indices.
+values, and ``histogram`` could count any that fell between 0 and 69.
+``histogram_composite`` takes ``ignore_oob=True`` with the same rule.
 :ref:`Histogram <coop-cutlass-histogram>` in the API reference has the
 rules for each argument and for the result.
 
@@ -339,10 +347,9 @@ glossary follows one stream through a window.
 How do I pad run inputs and recognize the end of decoded output?
 ----------------------------------------------------------------
 
-End the block's run lengths with zeros. With the runs taken thread by thread
-across the block, every positive length comes before every zero. The value
-paired with a zero length never appears in the output. A block whose lengths
-are all zero decodes to nothing.
+Give unused runs a length of zero. A zero length can appear anywhere in the
+block's runs, and the value paired with it never appears in the output. A
+block whose lengths are all zero decodes to nothing.
 
 :func:`~cuda.coop.cutlass.run_length_decode` puts zero in every item past
 the end of the stream. Zero can also be a run value, so compare an item's

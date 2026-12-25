@@ -90,13 +90,25 @@ def check_cutlass_histogram(
             bins=65,
             bins_per_thread=2,
             algorithm="sort",
+            ignore_oob=True,
         ),
         coop.ThreadData[Int32],
+    )
+    assert_type(
+        coop.histogram(
+            block,
+            samples,
+            bins=64,
+            counter_dtype=Uint32,
+            ignore_oob=True,
+        ),
+        coop.ThreadData[Uint32],
     )
     counters = coop.histogram_init(block, bins=70, counter_dtype=Uint64)
     assert_type(counters, cute.Tensor)
     assert_type(coop.histogram_init(block, counters), cute.Tensor)
     coop.histogram_composite(block, samples, counters)
+    coop.histogram_composite(block, samples, counters, ignore_oob=True)
     coop.histogram_composite(block, samples, counters, algorithm=algorithm)
     coop.histogram_composite(
         block, samples, counters, algorithm="atomic", temp_storage=None
@@ -106,6 +118,7 @@ def check_cutlass_histogram(
         samples,
         counters,
         algorithm="sort",
+        ignore_oob=True,
         temp_storage=optional_storage,
     )
     coop.histogram_composite(

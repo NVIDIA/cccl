@@ -116,8 +116,9 @@ def test_typed_identity_and_driver_deduplication():
     Each request renders an extern C wrapper with a hashed symbol. Bulk mode,
     length type, and a maximum-width static offset change that symbol. All
     wrappers share one BlockRunLengthDecodeCoop class template. Source checks
-    require the Uint64 literal and the overflow-safe capacity check. Negative
-    lengths and any positive run after zero padding must be rejected.
+    require the Uint64 literal, the overflow-safe capacity check, negative
+    length rejection, and active-run compaction when zero lengths precede
+    positive runs.
     """
 
     requests = [
@@ -132,7 +133,8 @@ def test_typed_identity_and_driver_deduplication():
     assert "18446744073709551615ULL" in source
     assert "total > static_cast<wide_t>(capacity) - start" in source
     assert "negative(lengths[i])" in source
-    assert "a.has_zero && b.count != 0" in source
+    assert "a.has_zero && b.active != 0u" in source
+    assert "prepare_runs(" in source
 
 
 def test_result_mismatch_rejected():
