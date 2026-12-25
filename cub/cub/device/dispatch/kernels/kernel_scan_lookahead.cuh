@@ -411,7 +411,7 @@ struct lookahead_scan_closure
     {
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_100,
-        (__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
+        (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdx(squad, refNextBlockIdxW);),
         (_CUB::detail::scan::__scan_detail::squadGetNextBlockIdxAtomic(squad, refNextBlockIdxW, params.atomicCounter);));
     }
   }
