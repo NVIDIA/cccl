@@ -709,7 +709,7 @@ TEST_HOST_DEVICE_FUNC void test_scale_exact()
   // 1.5 * (1, 0.75 h) is (1.5, 1.125 h), h being half a unit in the last place of 1 and of 1.5.
   // Renormalized, the result is the product by a one-limb scalar, renormalized.
   {
-    const T tail = T(1.5) * cuda::std::ldexp(T(1), -cuda::std::numeric_limits<T>::digits - 1);
+    constexpr T tail = T(1.5) * cuda::std::ldexp(T(1), -cuda::std::numeric_limits<T>::digits - 1);
     const P x(T(1), tail);
     assert(x.hi() + x.lo() == x.hi());
     const P r = cuda::scale_exact(x, T(1.5));
