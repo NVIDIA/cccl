@@ -32,7 +32,9 @@ _PhysicalGroupKind: TypeAlias = Literal[
     "thread", "warp", "block", "cluster", "grid"
 ]
 _UniversalQueryLevel: TypeAlias = Literal["thread", "gpu_thread", "warp"]
-_ThreadsWithinWarpLevel: TypeAlias = Literal["thread", "gpu_thread", "warp"]
+_ThreadsWithinWarpLevel: TypeAlias = (
+    Literal["thread", "gpu_thread", "warp"] | WarpGroup
+)
 _WarpsWithinBlockLevel: TypeAlias = Literal[
     "thread", "gpu_thread", "warp", "block"
 ]
@@ -271,18 +273,12 @@ class ThreadGroup(
 
     @overload
     def group_by(
-        self: ThreadGroup[Literal["warp"]],
+        self: WarpGroup,
         count: int,
         *,
         exhaustive: bool = True,
     ) -> ThreadGroup[Literal["threads_within_warp"]]:
-        """Partition a physical warp into groups of ``count`` threads.
-
-        ``count`` is a compile-time value from 1 to 32. With
-        ``exhaustive=False``, a count that does not divide 32 leaves trailing
-        lanes outside every group. Each primitive documents its supported
-        widths; Load/Store accept 1, 2, 4, 8, 16, and 32.
-        """
+        """Split a warp or lane group into groups of ``count`` threads."""
 
     @overload
     def group_by(

@@ -148,6 +148,149 @@ def test_queries():
     np.testing.assert_array_equal(observed.reshape(_FIELDS, _THREADS), expected)
 
 
+def test_nested_lane_groups():
+    """Check each split in group_stacking.cu and a flat split side by side."""
+
+    @cute.kernel
+    def kernel(observed: cute.Pointer):
+        output = cute.make_tensor(observed, cute.make_layout(16 * 64))
+        # cutlass-nested-groups-begin
+        thread = cute.arch.thread_idx()[0]
+        warp = coop.this_warp()
+        half = warp.group_by(16)
+        eight = half.group_by(8)
+        four = eight.group_by(4)
+
+        slot = four.rank()
+        position = four.rank(eight)
+        groups = four.count(eight)
+        total = coop.sum(four, thread)
+        if slot == 0:
+            output[thread] = total
+        # cutlass-nested-groups-end
+
+        half.sync()
+        eight.sync_aligned()
+        four.sync()
+        assert isinstance(position, cutlass.Uint32)
+        assert isinstance(groups, cutlass.Uint32)
+        output[1 * 64 + thread] = half.rank()
+        output[2 * 64 + thread] = half.count()
+        output[3 * 64 + thread] = half.rank(warp)
+        output[4 * 64 + thread] = half.count("warp")
+        output[5 * 64 + thread] = eight.rank()
+        output[6 * 64 + thread] = eight.count()
+        output[7 * 64 + thread] = eight.rank_as(cutlass.Int16, half)
+        output[8 * 64 + thread] = eight.count_as(int, half)
+        output[9 * 64 + thread] = slot
+        output[10 * 64 + thread] = four.count()
+        output[11 * 64 + thread] = position
+        output[12 * 64 + thread] = groups
+        output[13 * 64 + thread] = four.is_member()
+        flat = warp.group_by(4)
+        output[14 * 64 + thread] = flat.rank("warp")
+        output[15 * 64 + thread] = flat.count("warp")
+
+    @cute.jit
+    def launch(observed: cute.Pointer):
+        kernel(observed).launch(grid=1, block=64)
+
+    observed = np.full(16 * 64, -1, dtype=np.int32)
+    with device_array(observed) as out:
+        launch(out)
+    thread = np.arange(64)
+    lane = thread % 32
+    expected = np.full((16, 64), -1, dtype=np.int32)
+    expected[0, ::4] = thread.reshape(-1, 4).sum(axis=1)
+    for offset, width in ((1, 16), (5, 8), (9, 4)):
+        expected[offset] = lane % width
+        expected[offset + 1] = width
+        expected[offset + 2] = (lane % (2 * width)) // width
+        expected[offset + 3] = 2
+    expected[13] = 1
+    expected[14] = lane // 4
+    expected[15] = 8
+    np.testing.assert_array_equal(observed.reshape(16, 64), expected)
+
+
+def test_nested_scratch():
+    """Give each four-lane group a separate tile and scratch slice."""
+
+    @cute.kernel
+    def kernel(source: cute.Pointer, destination: cute.Pointer):
+        thread = coop.this_block().rank()
+        four = coop.this_warp().group_by(16).group_by(8).group_by(4)
+        items = coop.load(
+            four, source, items_per_thread=2, algorithm="transpose"
+        )
+        striped = coop.exchange(four, items, mode="blocked_to_striped")
+        output = cute.make_tensor(destination, cute.make_layout(128))
+        output[2 * thread] = striped[0]
+        output[2 * thread + 1] = striped[1]
+
+    @cute.jit
+    def launch(source: cute.Pointer, destination: cute.Pointer):
+        kernel(source, destination).launch(grid=1, block=(8, 4, 2))
+
+    values = np.arange(128, dtype=np.int32)
+    observed = np.full_like(values, -1)
+    with device_array(values) as src, device_array(observed) as dst:
+        launch(src, dst)
+    expected = values.reshape(-1, 2, 4).transpose(0, 2, 1)
+    np.testing.assert_array_equal(observed, expected.ravel())
+
+
+def test_nested_exclusion():
+    """Leave gaps between parents and keep them through an exact split."""
+
+    @cute.kernel
+    def kernel(observed: cute.Pointer):
+        thread = cute.arch.thread_idx()[0]
+        output = cute.make_tensor(observed, cute.make_layout(9 * 64))
+        parent = coop.this_warp().group_by(14, exhaustive=False)
+        six = parent.group_by(6, exhaustive=False)
+        pair = six.group_by(2)
+        output[thread] = parent.is_member()
+        output[1 * 64 + thread] = six.is_member()
+        output[2 * 64 + thread] = pair.is_member()
+        if pair.is_member():
+            six.sync()
+            output[3 * 64 + thread] = six.rank()
+            output[4 * 64 + thread] = six.rank(parent)
+            output[5 * 64 + thread] = pair.rank()
+            output[6 * 64 + thread] = pair.rank(six)
+            output[7 * 64 + thread] = pair.count(six)
+            total = coop.sum(pair, thread)
+            if pair.rank() == 0:
+                output[8 * 64 + thread] = total
+
+    @cute.jit
+    def launch(observed: cute.Pointer):
+        kernel(observed).launch(grid=1, block=64)
+
+    observed = np.full(9 * 64, -1, dtype=np.int32)
+    with device_array(observed) as out:
+        launch(out)
+    thread = np.arange(64)
+    lane = thread % 32
+    local = lane % 14
+    member = (lane < 28) & (local < 12)
+    expected = np.stack(
+        (
+            lane < 28,
+            member,
+            member,
+            np.where(member, local % 6, -1),
+            np.where(member, local // 6, -1),
+            np.where(member, local % 2, -1),
+            np.where(member, (local % 6) // 2, -1),
+            np.where(member, 3, -1),
+            np.where(member & (local % 2 == 0), 2 * thread + 1, -1),
+        )
+    )
+    np.testing.assert_array_equal(observed.reshape(9, 64), expected)
+
+
 @pytest.mark.parametrize("dtype", NUMPY_DTYPES[:8])
 def test_query_dtype(dtype):
     value_type = cutlass_dtype(dtype)

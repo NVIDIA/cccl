@@ -87,6 +87,16 @@ def test_full_reduce_uses_cub_and_root_owned_results(group, op):
     assert plan.result.visibility is ResultVisibility.GROUP_ROOT
 
 
+def test_nested_partial_reduce_plan():
+    parent = this_warp().group_by(14, exhaustive=False)
+    child = parent.group_by(6, exhaustive=False).group_by(2)
+    plan = _plan(child)
+    assert plan.topology.instances == 2 * 2 * 2 * 3
+    assert not plan.participation.complete_membership
+    assert plan.temp_storage.ownership is StorageOwnership.NONE
+    assert plan.result.visibility is ResultVisibility.GROUP_ROOT
+
+
 @pytest.mark.parametrize(
     "algorithm", ("raking_commutative_only", "raking", "warp_reductions")
 )

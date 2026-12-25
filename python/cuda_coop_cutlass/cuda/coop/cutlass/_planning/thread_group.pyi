@@ -81,12 +81,12 @@ class ThreadGroup(Generic[_GroupKindT_co]):
 
     @overload
     def group_by(
-        self: ThreadGroup[Literal["warp"]],
+        self: ThreadGroup[Literal["warp", "threads_within_warp"]],
         count: int,
         *,
         exhaustive: bool = True,
     ) -> ThreadGroup[Literal["threads_within_warp"]]:
-        """Partition a physical warp into groups of threads."""
+        """Partition a warp or a group of lanes into groups of threads."""
 
     @overload
     def group_by(

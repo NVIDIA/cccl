@@ -197,11 +197,17 @@ def reduce(
         may call it inside a branch and in a partial warp. It uses
         registers and requires no synchronization.
 
-        For a collective, pass ``this_block()``, ``this_warp()``, or
-        ``this_warp().group_by(n)`` with ``n`` of 1, 2, 4, 8, 16 or 32,
-        or from 17 to 31. Every thread of the group makes the call on
-        every trip of a loop that contains it. A warp group needs a block
-        whose size is a multiple of 32.
+        For a collective, pass ``this_block()``, ``this_warp()`` or a group
+        of lanes. Every thread of the group makes the call on every trip
+        of a loop that contains it. A warp group needs a block whose size
+        is a multiple of 32.
+
+        For a group of 1, 2, 4, 8, 16 or 32 lanes, each group's first
+        lane in the warp must be a multiple of the group size. Groups of
+        12 split into aligned groups of four. With groups of 14, the second
+        parent starts at lane 14, so a reduction over fours is rejected.
+        Guard the call with ``if group.is_member():`` when a split leaves
+        lanes out.
 
         A group of 17 to 31 lanes is lanes 0 to ``n - 1`` of each warp.
         Make it with ``group_by(n, exhaustive=False)`` and put the call
