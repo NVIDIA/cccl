@@ -14,7 +14,6 @@
 
 // UNSUPPORTED: nvrtc
 
-#include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/cassert>
@@ -27,6 +26,7 @@
 
 #include <cstddef>
 
+#include "test_device_resource.h"
 #include "test_macros.h"
 
 _CCCL_DIAG_SUPPRESS_GCC("-Wattributes") // __visibility__ attribute ignored
@@ -75,10 +75,8 @@ void test(Policy pol)
 {
   auto old_stream = cuda::__call_or(::cuda::get_stream, cuda::stream_ref{::cudaStream_t{}}, pol);
 
-  // The default memory pool requires stream-ordered memory pools, which are not supported on all devices
-  if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0}))
   { // Ensure that the plain policy is not callable with get_memory_resource
-    auto fallback_resource = ::cuda::device_default_memory_pool(cuda::device_ref{0});
+    auto fallback_resource = get_device_resource();
     assert(cuda::__call_or(::cuda::mr::get_memory_resource, fallback_resource, pol) == fallback_resource);
   }
 
