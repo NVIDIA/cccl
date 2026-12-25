@@ -73,18 +73,10 @@ _CCCL_CONCEPT __subextents_is_index_pair = _CCCL_REQUIRES_EXPR((_Extents, _Slice
   requires(__integral_constant_like<tuple_element_t<1, _SliceType>>));
 
 // [mdspan.sub.extents-4.2.3]
-template <class _Extents, class _SliceType>
-_CCCL_CONCEPT __subextents_is_strided_slice_zero_extent = _CCCL_REQUIRES_EXPR((_Extents, _SliceType))(
-  requires(__is_strided_slice<remove_cv_t<_SliceType>>),
-  requires(__integral_constant_like<typename _SliceType::extent_type>),
-  requires(typename _SliceType::extent_type() == 0));
-
-// [mdspan.sub.extents-4.2.4]
 template <class _SliceType>
-_CCCL_CONCEPT __subextents_is_strided_slice = _CCCL_REQUIRES_EXPR((_SliceType))(
-  requires(__is_strided_slice<remove_cv_t<_SliceType>>),
-  requires(__integral_constant_like<typename _SliceType::extent_type>),
-  requires(__integral_constant_like<typename _SliceType::stride_type>));
+_CCCL_CONCEPT __subextents_is_extent_slice = _CCCL_REQUIRES_EXPR(
+  (_SliceType))(requires(__is_extent_slice<remove_cv_t<_SliceType>>),
+                requires(__integral_constant_like<typename _SliceType::extent_type>));
 
 struct __get_subextent
 {
@@ -103,20 +95,13 @@ struct __get_subextent
            - ::cuda::std::__de_ice(tuple_element_t<0, _SliceType>());
     }
     // [mdspan.sub.extents-4.2.3]
-    else if constexpr (__subextents_is_strided_slice_zero_extent<_Extents, _SliceType>)
+    else if constexpr (__subextents_is_extent_slice<_SliceType>)
     {
-      return 0;
-    }
-    // [mdspan.sub.extents-4.2.4]
-    else if constexpr (__subextents_is_strided_slice<_SliceType>)
-    {
-      return 1
-           + (::cuda::std::__de_ice(typename _SliceType::extent_type()) - 1)
-               / ::cuda::std::__de_ice(typename _SliceType::stride_type());
+      return ::cuda::std::__de_ice(typename _SliceType::extent_type());
     }
     else
     {
-      // [mdspan.sub.extents-4.2.5]
+      // [mdspan.sub.extents-4.2.4]
       return dynamic_extent;
     }
   }
@@ -127,12 +112,10 @@ struct __get_subextent
   {
     using _SliceType = __get_slice_type<_SliceIndex, _Slices...>;
     // [mdspan.sub.extents-5.1]
-    if constexpr (__is_strided_slice<remove_cv_t<_SliceType>>)
+    if constexpr (__is_extent_slice<remove_cv_t<_SliceType>>)
     {
       _SliceType& __slice = ::cuda::std::__get_slice_at<_SliceIndex>(__slices...);
-      return __slice.extent == 0
-             ? 0
-             : 1 + (::cuda::std::__de_ice(__slice.extent) - 1) / ::cuda::std::__de_ice(__slice.stride);
+      return ::cuda::std::__index_cast<typename _Extents::index_type>(::cuda::std::__de_ice(__slice.extent));
     }
     // [mdspan.sub.extents-5.2]
     else
@@ -166,7 +149,7 @@ struct __get_subextent
 template <class _IndexType, class _SliceType>
 inline constexpr bool __is_valid_subextents =
   convertible_to<_SliceType, _IndexType> || __index_pair_like<_SliceType, _IndexType>
-  || is_convertible_v<_SliceType, full_extent_t> || __is_strided_slice<remove_cv_t<_SliceType>>;
+  || is_convertible_v<_SliceType, full_extent_t> || __is_extent_slice<remove_cv_t<_SliceType>>;
 
 _CCCL_TEMPLATE(class _Extents, class... _Slices)
 _CCCL_REQUIRES((_Extents::rank() == sizeof...(_Slices)))

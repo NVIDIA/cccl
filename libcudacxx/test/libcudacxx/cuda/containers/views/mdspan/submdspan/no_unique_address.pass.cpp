@@ -18,18 +18,18 @@
 #include "test_macros.h"
 
 template <size_t ExpectedSize, class OffsetType, class ExtentType, class StrideType>
-TEST_FUNC void test(cuda::std::strided_slice<OffsetType, ExtentType, StrideType> slice, size_t expected_size)
+TEST_FUNC void test(cuda::std::extent_slice<OffsetType, ExtentType, StrideType> slice, size_t expected_size)
 {
-  using strided_slice = cuda::std::strided_slice<OffsetType, ExtentType, StrideType>;
+  using extent_slice = cuda::std::extent_slice<OffsetType, ExtentType, StrideType>;
   assert(slice.offset == 42);
   assert(slice.extent == 1337);
   assert(slice.stride == 7);
-  assert(sizeof(strided_slice) == expected_size);
-  static_assert(sizeof(strided_slice) == ExpectedSize, "Size mismatch");
+  assert(sizeof(extent_slice) == expected_size);
+  static_assert(sizeof(extent_slice) == ExpectedSize, "Size mismatch");
 }
 
 template <size_t ExpectedSize, class OffsetType, class ExtentType, class StrideType>
-__global__ void test_kernel(cuda::std::strided_slice<OffsetType, ExtentType, StrideType> slice, size_t expected_size)
+__global__ void test_kernel(cuda::std::extent_slice<OffsetType, ExtentType, StrideType> slice, size_t expected_size)
 {
   test<ExpectedSize>(slice, expected_size);
 }
@@ -37,50 +37,50 @@ __global__ void test_kernel(cuda::std::strided_slice<OffsetType, ExtentType, Str
 void test()
 {
   { // all non_empty
-    using strided_slice = cuda::std::strided_slice<int, int, int>;
-    strided_slice slice{42, 1337, 7};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
-    test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    using extent_slice = cuda::std::extent_slice<int, int, int>;
+    extent_slice slice{42, 1337, 7};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
+    test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 
   { // OffsetType empty
-    using strided_slice = cuda::std::strided_slice<cuda::std::integral_constant<int, 42>, int, int>;
-    strided_slice slice{{}, 1337, 7};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
-    test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    using extent_slice = cuda::std::extent_slice<cuda::std::integral_constant<int, 42>, int, int>;
+    extent_slice slice{{}, 1337, 7};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
+    test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 
   { // ExtentType empty
-    using strided_slice = cuda::std::strided_slice<int, cuda::std::integral_constant<int, 1337>, int>;
-    strided_slice slice{42, {}, 7};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
-    test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    using extent_slice = cuda::std::extent_slice<int, cuda::std::integral_constant<int, 1337>, int>;
+    extent_slice slice{42, {}, 7};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
+    test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 
   { // StrideType empty
-    using strided_slice = cuda::std::strided_slice<int, int, cuda::std::integral_constant<int, 7>>;
-    strided_slice slice{42, 1337, {}};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
-    test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    using extent_slice = cuda::std::extent_slice<int, int, cuda::std::integral_constant<int, 7>>;
+    extent_slice slice{42, 1337, {}};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
+    test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 
   { // OffsetType + StrideType empty
-    using strided_slice =
-      cuda::std::strided_slice<cuda::std::integral_constant<int, 42>, int, cuda::std::integral_constant<int, 7>>;
-    strided_slice slice{{}, 1337, {}};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
-    test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    using extent_slice =
+      cuda::std::extent_slice<cuda::std::integral_constant<int, 42>, int, cuda::std::integral_constant<int, 7>>;
+    extent_slice slice{{}, 1337, {}};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
+    test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 
   { // All empty
-    using strided_slice =
-      cuda::std::strided_slice<cuda::std::integral_constant<int, 42>,
-                               cuda::std::integral_constant<int, 1337>,
-                               cuda::std::integral_constant<int, 7>>;
-    strided_slice slice{};
-    test<sizeof(strided_slice)>(slice, sizeof(strided_slice));
+    using extent_slice =
+      cuda::std::extent_slice<cuda::std::integral_constant<int, 42>,
+                              cuda::std::integral_constant<int, 1337>,
+                              cuda::std::integral_constant<int, 7>>;
+    extent_slice slice{};
+    test<sizeof(extent_slice)>(slice, sizeof(extent_slice));
     // cannot call a kernel with an Empty parameter type
-    // test_kernel<sizeof(strided_slice)><<<1, 1>>>(slice, sizeof(strided_slice));
+    // test_kernel<sizeof(extent_slice)><<<1, 1>>>(slice, sizeof(extent_slice));
   }
 }
 

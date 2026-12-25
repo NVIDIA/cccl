@@ -68,7 +68,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.2]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{cuda::std::integral_constant<size_t, 1>{}, 2};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -81,7 +81,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.3]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{1, cuda::std::integral_constant<size_t, 2>{}};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -95,8 +95,8 @@ TEST_FUNC constexpr bool test()
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and zero extent.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
 
@@ -104,30 +104,30 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is not zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 2>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and dynamic stride_type.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 2>{}, 2};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
+      static_assert(!cuda::std::__integral_constant_like<decltype(slice)::stride_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
 
       using subextents_t = decltype(sub_ext);
       static_assert(subextents_t::rank() == extents_t::rank());
-      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() + 1);
+      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
       assert(sub_ext.extent(0) == 2);
-      assert(sub_ext.static_extent(0) == cuda::std::dynamic_extent);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like but
-      // extent is zero
-      const auto slice = cuda::std::strided_slice{
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is zero.
+      const auto slice = cuda::std::extent_slice{
         0, cuda::std::integral_constant<size_t, 0>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::stride_type>);
@@ -137,16 +137,16 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like
-      const auto slice = cuda::std::strided_slice{
-        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 1>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::stride_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -155,9 +155,21 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 1);
       assert(sub_ext.static_extent(0) == 1);
+      unused(sub_ext);
+    }
+
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is greater than one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+      cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
+      // [mdspan.sub.extents-5.1]
+      // de-ice(S_k.extent)
+      assert(sub_ext.extent(0) == 2);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
@@ -212,7 +224,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.2]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{cuda::std::integral_constant<size_t, 1>{}, 2};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -225,7 +237,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.3]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{1, cuda::std::integral_constant<size_t, 2>{}};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -239,8 +251,8 @@ TEST_FUNC constexpr bool test()
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and zero extent.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
 
@@ -248,30 +260,29 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is not zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 2>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and dynamic stride_type.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 2>{}, 1};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
 
       using subextents_t = decltype(sub_ext);
       static_assert(subextents_t::rank() == extents_t::rank());
-      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
+      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       assert(sub_ext.extent(0) == 2);
-      assert(sub_ext.static_extent(0) == cuda::std::dynamic_extent);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like but
-      // extent is zero
-      const auto slice = cuda::std::strided_slice{
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is zero.
+      const auto slice = cuda::std::extent_slice{
         0, cuda::std::integral_constant<size_t, 0>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::stride_type>);
@@ -281,16 +292,16 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like
-      const auto slice = cuda::std::strided_slice{
-        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 1>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::stride_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
@@ -299,9 +310,21 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank());
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 1);
       assert(sub_ext.static_extent(0) == 1);
+      unused(sub_ext);
+    }
+
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is greater than one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+      cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, slice);
+      // [mdspan.sub.extents-5.1]
+      // de-ice(S_k.extent)
+      assert(sub_ext.extent(0) == 2);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
@@ -360,7 +383,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.2]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{cuda::std::integral_constant<size_t, 1>{}, 2};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
@@ -373,7 +396,7 @@ TEST_FUNC constexpr bool test()
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.3]
+    { // [mdspan.sub.extents-4.2.4]
       // S_k models index-pair-like<IndexType> and one does not model integral-constant-like
       const auto slice           = cuda::std::pair{1, cuda::std::integral_constant<size_t, 2>{}};
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
@@ -387,8 +410,8 @@ TEST_FUNC constexpr bool test()
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and zero extent.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 0>{}, 1};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
 
@@ -396,30 +419,29 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank() - 2);
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
     { // [mdspan.sub.extents-4.2.3]
-      // S_k is a specialization of strided_slice and extent_type models integral-constant-like and is not zero
-      const auto slice = cuda::std::strided_slice{0, cuda::std::integral_constant<size_t, 2>{}, 1};
+      // S_k is an extent_slice with integral-constant-like extent_type and dynamic stride_type.
+      const auto slice = cuda::std::extent_slice{0, cuda::std::integral_constant<size_t, 2>{}, 1};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
 
       using subextents_t = decltype(sub_ext);
       static_assert(subextents_t::rank() == extents_t::rank() - 2);
-      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic());
+      static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       assert(sub_ext.extent(0) == 2);
-      assert(sub_ext.static_extent(0) == cuda::std::dynamic_extent);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like but
-      // extent is zero
-      const auto slice = cuda::std::strided_slice{
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is zero.
+      const auto slice = cuda::std::extent_slice{
         0, cuda::std::integral_constant<size_t, 0>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<decltype(slice)::stride_type>);
@@ -429,16 +451,16 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank() - 2);
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 0);
       assert(sub_ext.static_extent(0) == 0);
       unused(sub_ext);
     }
 
-    { // [mdspan.sub.extents-4.2.4]
-      // S_k is a specialization of strided_slice and extent_type and stride_type model integral-constant-like
-      const auto slice = cuda::std::strided_slice{
-        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 1>{}, cuda::std::integral_constant<size_t, 2>{}};
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::extent_type>);
       static_assert(cuda::std::__integral_constant_like<typename decltype(slice)::stride_type>);
       cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
@@ -447,9 +469,21 @@ TEST_FUNC constexpr bool test()
       static_assert(subextents_t::rank() == extents_t::rank() - 2);
       static_assert(subextents_t::rank_dynamic() == extents_t::rank_dynamic() - 1);
       // [mdspan.sub.extents-5.1]
-      // S_k.extent == 0 ? 0 : 1 + (de-ice(S_k.extent) - 1) / de-ice(S_k.stride)
+      // de-ice(S_k.extent)
       assert(sub_ext.extent(0) == 1);
       assert(sub_ext.static_extent(0) == 1);
+      unused(sub_ext);
+    }
+
+    { // [mdspan.sub.extents-4.2.3]
+      // S_k is an extent_slice with integral-constant-like extent_type and stride_type, and extent is greater than one.
+      const auto slice = cuda::std::extent_slice{
+        0, cuda::std::integral_constant<size_t, 2>{}, cuda::std::integral_constant<size_t, 2>{}};
+      cuda::std::extents sub_ext = cuda::std::submdspan_extents(ext, 1, slice, 1);
+      // [mdspan.sub.extents-5.1]
+      // de-ice(S_k.extent)
+      assert(sub_ext.extent(0) == 2);
+      assert(sub_ext.static_extent(0) == 2);
       unused(sub_ext);
     }
 
