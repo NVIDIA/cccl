@@ -18,24 +18,22 @@
 //                nvbench's elements per second
 //   latency    : one thread, a chain of 4096 dependent evaluations; clocks per
 //                evaluation (clk/ev)
-//   u2         : the maximum relative error over 2^20 random normalized pairs
-//                against a double reference, in units of u^2 = 2^-48 (fp32mp2).
-//                The fp64mp2 types would need a binary128 reference, which the
-//                device does not have yet: they are checked against double, show
-//                "-" here and cap Bits at 53
+//   u2, Path, Check, Worst at : the accuracy sweep of libcudacxx/test/support/fpmp/sampling.h,
+//                the same random pairs per cell that the accuracy tests
+//                (test/libcudacxx/cuda/fp/units/fpmp/accuracy_sweep_*.pass.cpp) gate on;
+//                here as a summary, so that a table carries accuracy next to speed
 //   Regs       : registers of the chain kernel (cudaFuncGetAttributes)
+//
+// The functions, their reference expressions, accuracy ranges and performance
+// inputs come from the shared catalogue libcudacxx/test/support/fpmp/ops.h; a family
+// file only registers its list with FPB_REGISTER.
 //
 // The SASS instruction count of one evaluation is not a run-time quantity: a
 // noinline "bare" function per cell is compiled into the executable, so that
 // nvdisasm lists it as a labelled block of its own, and
 // libcudacxx/benchmarks/fp/fp_table.py joins the count into the CSV.
-//
-// A family file declares its operations with FPB_OP1 / FPB_OP2 / FPB_OP3 (the pair
-// expression, the double reference, the accuracy input range of each argument and
-// the performance input) and registers them with FPB_REGISTER.
 
 #include <thrust/device_vector.h>
-#include <thrust/host_vector.h>
 
 #include <cuda/fpmp>
 #include <cuda/std/bit>
@@ -46,7 +44,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
+#include "fpmp/sampling.h"
 #include "nvbench_helper.cuh"
 
 namespace fpb
@@ -54,31 +54,24 @@ namespace fpb
 using cuda::std::size_t;
 using cuda::std::uint32_t;
 using cuda::std::uint64_t;
+using fpmp_test::is_pair;
+using fpmp_test::limb_t;
+using fpmp_test::pair_t;
 
-// ---- axes: limb type and accuracy level ----------------------------------------------
-struct type_fp32mp2
+// ---- axes --------------------------------------------------------------------------------
+// the shared type lists as nvbench type lists
+template <class List>
+struct as_nvbench;
+template <class... Ts>
+struct as_nvbench<fpmp_test::type_list<Ts...>>
 {
-  using limb = float;
+  using type _CCCL_NODEBUG = nvbench::type_list<Ts...>;
 };
-struct type_fp64mp2
-{
-  using limb = double;
-};
+template <class List>
+using as_nvbench_t = typename as_nvbench<List>::type;
 
-template <cuda::fpmp2_accuracy A>
-struct accuracy_tag
-{
-  static constexpr cuda::fpmp2_accuracy value = A;
-};
-using acc_low  = accuracy_tag<cuda::fpmp2_accuracy::low>;
-using acc_mid  = accuracy_tag<cuda::fpmp2_accuracy::mid>;
-using acc_high = accuracy_tag<cuda::fpmp2_accuracy::high>;
-
-template <class Type, class Acc>
-using pair_t = cuda::fpmp2<typename Type::limb, Acc::value>;
-
-using fp_types = nvbench::type_list<type_fp32mp2, type_fp64mp2>;
-using fp_accs  = nvbench::type_list<acc_low, acc_mid, acc_high>;
+using fp_types = as_nvbench_t<fpmp_test::fp_types>;
+using fp_accs  = as_nvbench_t<fpmp_test::fp_accs>;
 
 // the reference precision: the scalar a pair type stands in for. The ref_* benchmarks time the
 // double expression of the declaration on it, for the gain columns of the table. fp32mp2 is
@@ -90,140 +83,6 @@ struct type_fp64
 template <class Type>
 using ref_t     = typename Type::value;
 using ref_types = nvbench::type_list<type_fp64>;
-
-// ---- limb helpers ----------------------------------------------------------------------
-// the chain and the bare function also run on the reference scalar, which is its own limb
-template <class T>
-inline constexpr bool is_pair = !cuda::std::is_floating_point_v<T>;
-
-template <class T>
-struct limb_of
-{
-  using type _CCCL_NODEBUG = cuda::std::remove_cvref_t<decltype(cuda::std::declval<T>().hi())>;
-};
-template <>
-struct limb_of<float>
-{
-  using type _CCCL_NODEBUG = float;
-};
-template <>
-struct limb_of<double>
-{
-  using type _CCCL_NODEBUG = double;
-};
-template <class T>
-using limb_t = typename limb_of<T>::type;
-
-template <class T>
-inline constexpr bool has_float_limbs = cuda::std::is_same_v<limb_t<T>, float>;
-
-// the accuracy verdict thresholds of the cccl-fpdev ts/fpmp suite, on the maximum relative
-// error: above `warn` the pair lost a noticeable part of its extended precision, above `fail`
-// all of it. The suite's fp64mp2 WARN level, 1e-28, needs its binary128 reference: against a
-// double, whose own error is about 1e-16, every cell would be a WARN, so fp64mp2 has no WARN
-// level here and PASSes or FAILs.
-template <class T>
-inline constexpr double accuracy_fail_rel = has_float_limbs<T> ? 1e-7 : 1e-15;
-template <class T>
-inline constexpr double accuracy_warn_rel = has_float_limbs<T> ? 1e-13 : accuracy_fail_rel<T>;
-
-template <class T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double wide(const T& x)
-{
-  return static_cast<double>(x.hi()) + static_cast<double>(x.lo());
-}
-
-// ---- accuracy input ranges -------------------------------------------------------------
-// The high limb of an accuracy input is uniform in value over [lo, hi), or, with log_scale,
-// uniform in the exponent over the magnitudes [lo, hi), negated at random when `with_sign`.
-struct input_range
-{
-  double lo;
-  double hi;
-  bool log_scale;
-  bool with_sign;
-};
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr input_range lin(double lo, double hi)
-{
-  return {lo, hi, false, false};
-}
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr input_range logr(double lo, double hi, bool with_sign = false)
-{
-  return {lo, hi, true, with_sign};
-}
-
-// the performance input of the chain: a = start + tid * stride (+ 2e-4), see chain_kernel
-struct perf_input
-{
-  float start;
-  float stride;
-};
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr perf_input perf(float start, float stride)
-{
-  return {start, stride};
-}
-
-// ---- random normalized pairs -----------------------------------------------------------
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE uint32_t lcg(uint32_t& s)
-{
-  s = (s * 1664525u) + 1013904223u;
-  return s;
-}
-// a float with its exponent in [emin, emax] and a random mantissa; the sign from a bit
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE float rnd_float(uint32_t& s, int emin, int emax, bool with_sign)
-{
-  const uint32_t r    = lcg(s);
-  const int e         = emin + static_cast<int>((r >> 23) % static_cast<uint32_t>(emax - emin + 1));
-  const uint32_t sign = with_sign ? (r & 0x80000000u) : 0u;
-  return cuda::std::bit_cast<float>(sign | (static_cast<uint32_t>(e + 127) << 23) | (r & 0x7FFFFFu));
-}
-// a random tail: `below` to `below + 4` binades under the head (25 for a float pair, 54 for
-// a double pair), random sign and mantissa; zero when it would be subnormal as a float. A
-// float pair's head and tail then span at most 53 bits, so that the pair is exactly a
-// double and the reference sees the same argument: one more binade would make the
-// reference round the argument, which near a zero of sin or a pole of erfinv shows up as a
-// huge relative error that is the reference's, not the function's.
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE float rnd_tail(uint32_t& s, int e_head, int below)
-{
-  const uint32_t r = lcg(s);
-  const int e      = e_head - below - static_cast<int>(r % 5u);
-  if (e + 127 < 1 || e + 127 > 254)
-  {
-    return 0.0f;
-  }
-  return cuda::std::bit_cast<float>(
-    (r & 0x80000000u) | (static_cast<uint32_t>(e + 127) << 23) | ((r >> 3) & 0x7FFFFFu));
-}
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double rnd_value(uint32_t& s, const input_range& r)
-{
-  const double u = static_cast<double>(lcg(s) >> 8) * 0x1p-24; // 24 random bits in [0, 1)
-  double v       = r.log_scale ? r.lo * exp2(u * log2(r.hi / r.lo)) : r.lo + (u * (r.hi - r.lo));
-  if (r.with_sign && (lcg(s) & 1u))
-  {
-    v = -v;
-  }
-  return v;
-}
-template <class T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T random_pair(uint32_t& s, const input_range& r)
-{
-  using L        = limb_t<T>;
-  const double v = rnd_value(s, r);
-  if constexpr (cuda::std::is_same_v<L, float>)
-  {
-    const float hi = static_cast<float>(v);
-    const int e    = static_cast<int>((cuda::std::bit_cast<uint32_t>(hi) >> 23) & 0xFFu) - 127;
-    return T(hi, rnd_tail(s, e, 25));
-  }
-  else
-  {
-    // fill the mantissa bits a float cannot give with more random bits
-    const uint64_t extra = static_cast<uint64_t>(lcg(s)) & ((uint64_t{1} << 29) - 1);
-    const double hi      = cuda::std::bit_cast<double>(cuda::std::bit_cast<uint64_t>(v) | extra);
-    const int e          = static_cast<int>((cuda::std::bit_cast<uint64_t>(hi) >> 52) & 0x7FFu) - 1023;
-    return T(hi, static_cast<double>(rnd_tail(s, e, 54)));
-  }
-}
 
 // ---- the dependency chain of the timing kernels -------------------------------------------
 // Consecutive evaluations are made dependent by folding one bit of each limb of the result
@@ -281,45 +140,6 @@ template <class T>
   }
 }
 
-// ---- the operation, by arity -------------------------------------------------------------
-template <class Op>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double eval_ref(double a, double b, double c)
-{
-  if constexpr (Op::arity == 1)
-  {
-    return Op::ref(a);
-  }
-  else if constexpr (Op::arity == 2)
-  {
-    return Op::ref(a, b);
-  }
-  else
-  {
-    return Op::ref(a, b, c);
-  }
-}
-// on a pair the pair expression, on the reference scalar the double expression
-template <class Op, class T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE T eval(const T& a, const T& b, const T& c)
-{
-  if constexpr (!is_pair<T>)
-  {
-    return eval_ref<Op>(a, b, c);
-  }
-  else if constexpr (Op::arity == 1)
-  {
-    return Op::apply(a);
-  }
-  else if constexpr (Op::arity == 2)
-  {
-    return Op::apply(a, b);
-  }
-  else
-  {
-    return Op::apply(a, b, c);
-  }
-}
-
 // ---- kernels ---------------------------------------------------------------------------------
 // The inputs of the timing chain are the suite's: a = start + tid * stride, b = 1.5 + tid * 7e-4,
 // c = 0.5, with the operation's own start and stride where the default would leave its domain.
@@ -335,7 +155,7 @@ _CCCL_KERNEL_ATTRIBUTES void chain_kernel(float start, float stride, int reps, u
 #pragma unroll 16
   for (int i = 0; i < reps; ++i)
   {
-    r = eval<Op, T>(a, b, c);
+    r = fpmp_test::eval<Op, T>(a, b, c);
     // every operand the operation reads depends on the result: with a loop-invariant operand
     // the compiler hoists what depends on it alone out of the loop, and a division by an
     // invariant divisor measures as a multiplication by its hoisted reciprocal
@@ -361,58 +181,12 @@ _CCCL_KERNEL_ATTRIBUTES void chain_kernel(float start, float stride, int reps, u
 template <class Op, class T>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_NOINLINE T bare(const T& a, const T& b, const T& c)
 {
-  return eval<Op, T>(a, b, c);
+  return fpmp_test::eval<Op, T>(a, b, c);
 }
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
 {
   out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[(3 * threadIdx.x) + 1], in[(3 * threadIdx.x) + 2]);
-}
-
-// acc[0]: the maximum relative error against the double reference, as the bits of a non-negative
-// double (which order like integers, so atomicMax works); acc[1]: the samples whose result is
-// not finite where the reference is. A second pass with `worst` set records the arguments of a
-// sample that reached the maximum.
-template <class Op, class T>
-_CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, double* worst)
-{
-  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
-  if (i >= n)
-  {
-    return;
-  }
-  uint32_t s       = 12345u + (7919u * static_cast<uint32_t>(i));
-  const T a        = random_pair<T>(s, Op::in0());
-  const T b        = random_pair<T>(s, Op::in1());
-  const T c        = random_pair<T>(s, Op::in2());
-  const T r        = eval<Op, T>(a, b, c);
-  const double ref = eval_ref<Op>(wide(a), wide(b), wide(c));
-  const double res = wide(r);
-  if (!isfinite(ref) || ref == 0.0)
-  {
-    return;
-  }
-  if (!isfinite(res))
-  {
-    if (worst == nullptr)
-    {
-      atomicAdd(acc + 1, 1ull);
-    }
-    return;
-  }
-  const double rel = fabs(res - ref) / fabs(ref);
-  if (worst == nullptr)
-  {
-    atomicMax(acc, static_cast<unsigned long long>(__double_as_longlong(rel)));
-  }
-  else if (static_cast<unsigned long long>(__double_as_longlong(rel)) == acc[0])
-  {
-    worst[0] = wide(a);
-    worst[1] = wide(b);
-    worst[2] = wide(c);
-    worst[3] = res;
-    worst[4] = ref;
-  }
 }
 
 // ---- summaries -----------------------------------------------------------------------------
@@ -421,29 +195,23 @@ _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, dou
 template <class Op, class T>
 _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
 {
-  constexpr int n = 1 << 20;
-  thrust::device_vector<unsigned long long> d_acc(2, 0ull); // max relative error bits, non-finite results
-  thrust::device_vector<double> d_worst(5, 0.0);
-  accuracy_kernel<Op, T><<<n / 256, 256>>>(thrust::raw_pointer_cast(d_acc.data()), n, nullptr);
-  NVBENCH_CUDA_CALL(cudaGetLastError());
-  accuracy_kernel<Op, T>
-    <<<n / 256, 256>>>(thrust::raw_pointer_cast(d_acc.data()), n, thrust::raw_pointer_cast(d_worst.data()));
-  NVBENCH_CUDA_CALL(cudaGetLastError());
-  NVBENCH_CUDA_CALL(cudaDeviceSynchronize());
-  const thrust::host_vector<unsigned long long> acc = d_acc;
-  const thrust::host_vector<double> worst           = d_worst;
-  const double rel                                  = cuda::std::bit_cast<double>(static_cast<long long>(acc[0]));
-  const unsigned long long bad                      = acc[1];
+  const fpmp_test::sweep_result r = fpmp_test::sweep<Op, T>();
+  NVBENCH_CUDA_CALL(static_cast<cudaError_t>(r.error));
 
   {
     auto& u2 = state.add_summary("fp/accuracy/u2");
     u2.set_string("name", "u2");
-    u2.set_string("description",
-                  "Maximum relative error over 2^20 random normalized pairs, in units of u^2 = 2^-48, against a "
-                  "double reference; '-' for the double-double types until a binary128 reference is available");
-    if constexpr (has_float_limbs<T>)
+    u2.set_string(
+      "description",
+      "Maximum relative error over 2^" + std::to_string(fpmp_test::sweep_log2_samples_of<Op, T>)
+        + " random normalized pairs, in units of the pair's u^2 (2^-48 for fp32mp2, against double; "
+          "2^-106 for fp64mp2, against binary128); '-' for fp64mp2 on a device without binary128 "
+          "(before compute capability 10.0), where the sweep sees its gross errors only, and for an "
+          "fp64mp2 function the library computes in double by design, checked against the double "
+          "library instead");
+    if constexpr (fpmp_test::u2_meaningful<Op, T>)
     {
-      u2.set_float64("value", rel / 0x1p-48);
+      u2.set_float64("value", fpmp_test::to_u2<T>(r.rel));
     }
     else
     {
@@ -451,51 +219,36 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     }
   }
   {
-    auto& bits = state.add_summary("fp/accuracy/bits");
-    bits.set_string("name", "Bits");
-    bits.set_string("description",
-                    "Correct bits, -log2 of the maximum relative error; capped at 53 for the double-double types, "
-                    "whose reference is a double for now");
-    constexpr int cap = has_float_limbs<T> ? 48 : 53;
-    const int value   = rel > 0.0 ? static_cast<int>(cuda::std::floor(-cuda::std::log2(rel))) : cap;
-    bits.set_int64("value", value < cap ? value : cap);
+    auto& path = state.add_summary("fp/accuracy/path");
+    path.set_string("name", "Path");
+    path.set_string(
+      "description",
+      "The implementation the cell measures: pair (a pair algorithm), binary128 (the library's binary128 "
+      "path for fp64mp2 math, where the device has binary128 and the build opts into CUDA's intrinsics) or "
+      "double (an fp64mp2 function computed in double at the rounded argument)");
+    path.set_string("value", fpmp_test::path_name_of<Op, T>());
   }
   {
-    // the rough verdict of the ts/fpmp suite: the maximum relative error against the thresholds
-    // of the limb type, and no non-finite result where the reference is finite
     auto& chk = state.add_summary("fp/accuracy/check");
     chk.set_string("name", "Check");
     chk.set_string("description",
                    "PASS, WARN or FAIL: the maximum relative error against the thresholds of the cccl-fpdev ts/fpmp "
-                   "suite (fp32mp2: WARN above 1e-13, FAIL above 1e-7; fp64mp2: FAIL above 1e-15, no WARN level "
-                   "until a binary128 reference), FAIL also when a result is not finite where the reference is");
-    chk.set_string("value",
-                   (bad > 0 || rel > accuracy_fail_rel<T>) ? "FAIL"
-                   : rel > accuracy_warn_rel<T>            ? "WARN"
-                                                           : "PASS");
+                   "suite (fp32mp2: WARN above 1e-13, FAIL above 1e-7; fp64mp2: WARN above 1e-28 with the binary128 "
+                   "reference, FAIL above 1e-15), FAIL also when a result is not finite where the reference is, or not "
+                   "zero where the reference is zero");
+    chk.set_string("value", fpmp_test::verdict_name(fpmp_test::gross_verdict<Op, T>(r)));
   }
   {
     // the arguments of the worst sample, for a look at where an accuracy change comes from;
     // C99 hexadecimal floats (0x1.8p+1) are exact and read back without rounding
     char buf[160];
-    if (Op::arity == 1)
-    {
-      std::snprintf(buf, sizeof(buf), "%a", worst[0]);
-    }
-    else if (Op::arity == 2)
-    {
-      std::snprintf(buf, sizeof(buf), "%a; %a", worst[0], worst[1]);
-    }
-    else
-    {
-      std::snprintf(buf, sizeof(buf), "%a; %a; %a", worst[0], worst[1], worst[2]);
-    }
+    fpmp_test::format_worst_args<Op, T>(r, buf, sizeof(buf));
     auto& w = state.add_summary("fp/accuracy/worst_args");
     w.set_string("name", "Worst at");
     w.set_string("description",
-                 "The arguments (as doubles in C99 hexadecimal format, ';'-separated) of the sample with the "
-                 "maximum relative error");
-    w.set_string("value", rel > 0.0 ? buf : "-");
+                 "The arguments (C99 hexadecimal format, ';'-separated; a double pair as head and tail) of the "
+                 "sample with the maximum relative error, or of one with an invalid result if there is any");
+    w.set_string("value", (r.rel > 0.0 || r.invalid > 0) ? buf : "-");
   }
 }
 
@@ -624,12 +377,31 @@ _CCCL_HOST_API void ref_latency(nvbench::state& state)
 }
 } // namespace fpb
 
-NVBENCH_DECLARE_TYPE_STRINGS(fpb::type_fp32mp2, "fp32mp2", "cuda::fp32mp2 (float pair)");
-NVBENCH_DECLARE_TYPE_STRINGS(fpb::type_fp64mp2, "fp64mp2", "cuda::fp64mp2 (double pair)");
+// ---- the names on the axes ------------------------------------------------------------------
+NVBENCH_DECLARE_TYPE_STRINGS(fpmp_test::type_fp32mp2, "fp32mp2", "cuda::fp32mp2 (float pair)");
+NVBENCH_DECLARE_TYPE_STRINGS(fpmp_test::type_fp64mp2, "fp64mp2", "cuda::fp64mp2 (double pair)");
 NVBENCH_DECLARE_TYPE_STRINGS(fpb::type_fp64, "fp64", "double, the reference precision of fp32mp2");
-NVBENCH_DECLARE_TYPE_STRINGS(fpb::acc_low, "low", "fpmp2_accuracy::low");
-NVBENCH_DECLARE_TYPE_STRINGS(fpb::acc_mid, "mid", "fpmp2_accuracy::mid (default)");
-NVBENCH_DECLARE_TYPE_STRINGS(fpb::acc_high, "high", "fpmp2_accuracy::high");
+NVBENCH_DECLARE_TYPE_STRINGS(fpmp_test::acc_low, "low", "fpmp2_accuracy::low");
+NVBENCH_DECLARE_TYPE_STRINGS(fpmp_test::acc_mid, "mid", "fpmp2_accuracy::mid (default)");
+NVBENCH_DECLARE_TYPE_STRINGS(fpmp_test::acc_high, "high", "fpmp2_accuracy::high");
+
+// every operation of the catalogue is an fpmp_test::op<Tag> that carries its name, so one
+// partial specialisation names them all
+namespace nvbench
+{
+template <class Tag>
+struct type_strings<fpmp_test::op<Tag>>
+{
+  _CCCL_HOST_API static std::string input_string()
+  {
+    return fpmp_test::op<Tag>::name;
+  }
+  _CCCL_HOST_API static std::string description()
+  {
+    return std::string("cuda::") + fpmp_test::op<Tag>::name;
+  }
+};
+} // namespace nvbench
 
 // the registration macros build identifiers from the function name, so the benchmark
 // functions live at global scope under their own names
@@ -654,101 +426,18 @@ _CCCL_HOST_API void fpmp_ref_latency(nvbench::state& state, nvbench::type_list<O
   fpb::ref_latency<Op, Type>(state);
 }
 
-// ---- declaring the operations of a family --------------------------------------------------
-// FPB_OPn(name, pair expression in a[, b[, c]], double expression in a[, b[, c]],
-//         accuracy range of each argument, performance input)
-// The expressions, the ranges and the performance input go in parentheses when they contain
-// commas: (fpb::lin(-1.0, 1.0)), (fpb::perf(-0.9995f, 3.8e-6f)) or FPB_PERF_DEFAULT.
-// the ranges are functions: a static constexpr data member of class type has no definition
-// the device code could refer to
-#define FPB_OP_COMMON(NAME, ARITY, PERF, IN0, IN1, IN2)                       \
-  static constexpr int arity            = ARITY;                              \
-  static constexpr fpb::perf_input perf = PERF;                               \
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpb::input_range in0() \
-  {                                                                           \
-    return IN0;                                                               \
-  }                                                                           \
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpb::input_range in1() \
-  {                                                                           \
-    return IN1;                                                               \
-  }                                                                           \
-  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr fpb::input_range in2() \
-  {                                                                           \
-    return IN2;                                                               \
-  }
-
-#define FPB_OP1(NAME, PAIR_EXPR, REF_EXPR, IN0, PERF)          \
-  namespace fpb                                                \
-  {                                                            \
-  struct op_##NAME                                             \
-  {                                                            \
-    FPB_OP_COMMON(NAME, 1, PERF, IN0, IN0, IN0)                \
-    template <class T>                                         \
-    [[nodiscard]] _CCCL_DEVICE_API static T apply(const T& a)  \
-    {                                                          \
-      return PAIR_EXPR;                                        \
-    }                                                          \
-    [[nodiscard]] _CCCL_DEVICE_API static double ref(double a) \
-    {                                                          \
-      return REF_EXPR;                                         \
-    }                                                          \
-  };                                                           \
-  }                                                            \
-  NVBENCH_DECLARE_TYPE_STRINGS(fpb::op_##NAME, #NAME, "cuda::" #NAME)
-
-#define FPB_OP2(NAME, PAIR_EXPR, REF_EXPR, IN0, IN1, PERF)                \
-  namespace fpb                                                           \
-  {                                                                       \
-  struct op_##NAME                                                        \
-  {                                                                       \
-    FPB_OP_COMMON(NAME, 2, PERF, IN0, IN1, IN1)                           \
-    template <class T>                                                    \
-    [[nodiscard]] _CCCL_DEVICE_API static T apply(const T& a, const T& b) \
-    {                                                                     \
-      return PAIR_EXPR;                                                   \
-    }                                                                     \
-    [[nodiscard]] _CCCL_DEVICE_API static double ref(double a, double b)  \
-    {                                                                     \
-      return REF_EXPR;                                                    \
-    }                                                                     \
-  };                                                                      \
-  }                                                                       \
-  NVBENCH_DECLARE_TYPE_STRINGS(fpb::op_##NAME, #NAME, "cuda::" #NAME)
-
-#define FPB_OP3(NAME, PAIR_EXPR, REF_EXPR, IN0, IN1, IN2, PERF)                       \
-  namespace fpb                                                                       \
-  {                                                                                   \
-  struct op_##NAME                                                                    \
-  {                                                                                   \
-    FPB_OP_COMMON(NAME, 3, PERF, IN0, IN1, IN2)                                       \
-    template <class T>                                                                \
-    [[nodiscard]] _CCCL_DEVICE_API static T apply(const T& a, const T& b, const T& c) \
-    {                                                                                 \
-      return PAIR_EXPR;                                                               \
-    }                                                                                 \
-    [[nodiscard]] _CCCL_DEVICE_API static double ref(double a, double b, double c)    \
-    {                                                                                 \
-      return REF_EXPR;                                                                \
-    }                                                                                 \
-  };                                                                                  \
-  }                                                                                   \
-  NVBENCH_DECLARE_TYPE_STRINGS(fpb::op_##NAME, #NAME, "cuda::" #NAME)
-
-// the suite's default performance input: a = 1 + tid * 1e-4 (up to 53.4 over the 2^19 threads)
-#define FPB_PERF_DEFAULT (fpb::perf(1.0f, 1e-4f))
-
-// the two benchmarks over the operations OPS (an nvbench::type_list) and every type and level,
-// and the two of the reference precision over the operations alone
-#define FPB_REGISTER(OPS)                                                                   \
-  NVBENCH_BENCH_TYPES(fpmp_throughput, NVBENCH_TYPE_AXES(OPS, fpb::fp_types, fpb::fp_accs)) \
-    .set_name("throughput")                                                                 \
-    .set_type_axes_names({"Func{ct}", "Type{ct}", "Accuracy{ct}"});                         \
-  NVBENCH_BENCH_TYPES(fpmp_latency, NVBENCH_TYPE_AXES(OPS, fpb::fp_types, fpb::fp_accs))    \
-    .set_name("latency")                                                                    \
-    .set_type_axes_names({"Func{ct}", "Type{ct}", "Accuracy{ct}"});                         \
-  NVBENCH_BENCH_TYPES(fpmp_ref_throughput, NVBENCH_TYPE_AXES(OPS, fpb::ref_types))          \
-    .set_name("ref_throughput")                                                             \
-    .set_type_axes_names({"Func{ct}", "Type{ct}"});                                         \
-  NVBENCH_BENCH_TYPES(fpmp_ref_latency, NVBENCH_TYPE_AXES(OPS, fpb::ref_types))             \
-    .set_name("ref_latency")                                                                \
+// the two benchmarks over the operations OPS (a family list of fpmp/ops.h) and every type and
+// level, and the two of the reference precision over the operations alone
+#define FPB_REGISTER(OPS)                                                                                      \
+  NVBENCH_BENCH_TYPES(fpmp_throughput, NVBENCH_TYPE_AXES(fpb::as_nvbench_t<OPS>, fpb::fp_types, fpb::fp_accs)) \
+    .set_name("throughput")                                                                                    \
+    .set_type_axes_names({"Func{ct}", "Type{ct}", "Accuracy{ct}"});                                            \
+  NVBENCH_BENCH_TYPES(fpmp_latency, NVBENCH_TYPE_AXES(fpb::as_nvbench_t<OPS>, fpb::fp_types, fpb::fp_accs))    \
+    .set_name("latency")                                                                                       \
+    .set_type_axes_names({"Func{ct}", "Type{ct}", "Accuracy{ct}"});                                            \
+  NVBENCH_BENCH_TYPES(fpmp_ref_throughput, NVBENCH_TYPE_AXES(fpb::as_nvbench_t<OPS>, fpb::ref_types))          \
+    .set_name("ref_throughput")                                                                                \
+    .set_type_axes_names({"Func{ct}", "Type{ct}"});                                                            \
+  NVBENCH_BENCH_TYPES(fpmp_ref_latency, NVBENCH_TYPE_AXES(fpb::as_nvbench_t<OPS>, fpb::ref_types))             \
+    .set_name("ref_latency")                                                                                   \
     .set_type_axes_names({"Func{ct}", "Type{ct}"})
