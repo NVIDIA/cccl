@@ -22,6 +22,7 @@
 #endif // no system header
 
 #include <cuda/__coop/__group/concepts.h>
+#include <cuda/__coop/__group/synchronizer/lane_synchronizer.h>
 #include <cuda/__ptx/instructions/get_sreg.h>
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/hierarchy>
@@ -44,8 +45,11 @@ template <bool _Dummy = false>
 }
 
 _CCCL_TEMPLATE(class _Group, class _Tp)
-_CCCL_REQUIRES(group<_Group> _CCCL_AND ::cuda::std::is_same_v<typename _Group::unit_level, thread_level>
-                 _CCCL_AND ::cuda::std::is_same_v<typename _Group::boundary_level, warp_level>)
+_CCCL_REQUIRES(group<_Group> _CCCL_AND ::cuda::std::is_same_v<typename _Group::unit_level, thread_level> _CCCL_AND(
+  ::cuda::std::is_same_v<warp_level, typename _Group::boundary_level>
+  || (::cuda::std::is_same_v<block_level, typename _Group::boundary_level>
+      && ::cuda::std::is_same_v<typename _Group::__synchronizer_instance_type,
+                                ::cuda::__coop::lane_synchronizer::__synchronizer_instance>) ))
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::optional<_Tp>
 __shuffle_down_impl(const _Group& __group, const _Tp& __value, unsigned __offset)
 {
