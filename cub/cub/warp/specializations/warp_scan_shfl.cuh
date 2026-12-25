@@ -37,6 +37,7 @@
 #include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/clamp.h>
 #include <cuda/std/__algorithm/max.h>
+#include <cuda/std/__cmath/is_ftz_enabled.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/integral_constant.h>
 #include <cuda/std/__type_traits/is_integral.h>
@@ -195,16 +196,26 @@ struct WarpScanShfl
     const int shfl_c = first_lane | SHFL_C; // Shuffle control (mask and first-lane)
 
     // Use predicate set from SHFL to guard against invalid peers
-    asm volatile(
-      "{"
-      "  .reg .f32 r0;"
-      "  .reg .pred p;"
-      "  shfl.sync.up.b32 r0|p, %1, %2, %3, %5;"
-      "  @p add.f32 r0, r0, %4;"
-      "  mov.f32 %0, r0;"
-      "}"
-      : "=f"(output)
-      : "f"(input), "r"(offset), "r"(shfl_c), "f"(input), "r"(member_mask));
+#define _CUB_SHFL_UP_ADD_F32(ADD_TYPE)         \
+  asm volatile(                                \
+    "{"                                        \
+    "  .reg .f32 r0;"                          \
+    "  .reg .pred p;"                          \
+    "  shfl.sync.up.b32 r0|p, %1, %2, %3, %5;" \
+    "  @p add." ADD_TYPE " r0, r0, %4;"        \
+    "  mov.f32 %0, r0;"                        \
+    "}"                                        \
+    : "=f"(output)                             \
+    : "f"(input), "r"(offset), "r"(shfl_c), "f"(input), "r"(member_mask))
+
+    if (::cuda::std::__is_ftz_enabled())
+    {
+      _CUB_SHFL_UP_ADD_F32("ftz.f32");
+      return output;
+    }
+
+    _CUB_SHFL_UP_ADD_F32("f32");
+#undef _CUB_SHFL_UP_ADD_F32
 
     return output;
   }
