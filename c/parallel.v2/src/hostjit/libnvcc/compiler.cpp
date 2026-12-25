@@ -54,6 +54,7 @@ LLD_HAS_DRIVER(elf)
 
 #include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -343,16 +344,31 @@ static std::filesystem::path tempDirectoryPath()
   return ".";
 }
 
-static bool createDirectories(const std::filesystem::path& path, std::string& diagnostics)
+static std::string createTempDirectory(const char* prefix, std::string& diagnostics)
 {
-  std::error_code ec;
-  std::filesystem::create_directories(path, ec);
-  if (ec)
+  // Compiler addresses can repeat across workers. Start the counter at a different offset
+  // on restart so a reused PID doesn't have to skip every previously retained artifact.
+  // Only successful directory creation establishes ownership, even if the clocks coincide.
+  using Clock = std::chrono::steady_clock;
+  static std::atomic<Clock::rep> next_id{Clock::now().time_since_epoch().count()};
+  const auto base = tempDirectoryPath();
+  const auto stem = std::string(prefix) + std::to_string(llvm::sys::Process::getProcessId()) + "_";
+  for (int attempt = 0; attempt < 128; ++attempt)
   {
-    diagnostics += "Failed to create directory " + path.string() + ": " + ec.message() + "\n";
-    return false;
+    const auto path = base / (stem + std::to_string(next_id.fetch_add(1, std::memory_order_relaxed)));
+    std::error_code ec;
+    if (std::filesystem::create_directories(path, ec))
+    {
+      return path.string();
+    }
+    if (ec && ec != std::errc::file_exists && !pathExists(path))
+    {
+      diagnostics += "Failed to create directory " + path.string() + ": " + ec.message() + "\n";
+      return {};
+    }
   }
-  return true;
+  diagnostics += "Failed to create a unique temporary directory under " + base.string() + "\n";
+  return {};
 }
 
 static void removeAll(const std::filesystem::path& path)
@@ -1395,9 +1411,8 @@ public:
 
     initialize_llvm();
 
-    std::string temp_dir =
-      (tempDirectoryPath() / ("hostjit_bc_" + std::to_string(reinterpret_cast<uintptr_t>(this)))).string();
-    if (!createDirectories(temp_dir, result.diagnostics))
+    const std::string temp_dir = createTempDirectory("hostjit_bc_", result.diagnostics);
+    if (temp_dir.empty())
     {
       return result;
     }
@@ -1739,9 +1754,8 @@ public:
 
     initialize_llvm();
 
-    std::string temp_dir =
-      (tempDirectoryPath() / ("hostjit_" + std::to_string(reinterpret_cast<uintptr_t>(this)))).string();
-    if (!createDirectories(temp_dir, result.diagnostics))
+    const std::string temp_dir = createTempDirectory("hostjit_", result.diagnostics);
+    if (temp_dir.empty())
     {
       return result;
     }
