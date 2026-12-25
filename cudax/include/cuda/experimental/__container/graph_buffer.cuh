@@ -35,11 +35,14 @@
 #  include <cuda/std/initializer_list>
 #  include <cuda/std/span>
 
+#  include <cuda/experimental/__driver/driver_api.cuh>
 #  include <cuda/experimental/__graph/copy_bytes.cuh>
 #  include <cuda/experimental/__graph/fill_bytes.cuh>
 #  include <cuda/experimental/__graph/graph_memory_resource.cuh>
 #  include <cuda/experimental/__graph/graph_node_ref.cuh>
 #  include <cuda/experimental/__graph/path_builder.cuh>
+
+#  include <cuda.h>
 
 #  include <cuda/std/__cccl/prologue.h>
 
@@ -128,9 +131,49 @@ public:
       }
       else
       {
-        // TODO: support non-zero multi-byte values via a kernel node
-        ::cuda::experimental::fill_bytes(
-          __pb, ::cuda::std::span<_Tp>(__get_data(), __count_), static_cast<::cuda::std::uint8_t>(0));
+        const auto& __bytes = reinterpret_cast<const unsigned char (&)[sizeof(_Tp)]>(__value);
+        bool __uniform      = true;
+        for (::cuda::std::size_t __b = 1; __b < sizeof(_Tp); ++__b)
+        {
+          __uniform = __uniform && __bytes[__b] == __bytes[0];
+        }
+        if (__uniform)
+        {
+          ::cuda::experimental::fill_bytes(__pb, ::cuda::std::span<_Tp>(__get_data(), __count_), __bytes[0]);
+        }
+        else
+        {
+          // One 2D memset node (pitch sizeof(_Tp), width 1, height __count_) per 4-, 2- or 1-byte piece of the value;
+          // the piece size divides alignof(_Tp), so every piece is aligned
+          constexpr ::cuda::std::size_t __piece      = alignof(_Tp) >= 4 ? 4 : alignof(_Tp);
+          constexpr ::cuda::std::size_t __num_pieces = sizeof(_Tp) / __piece;
+          const auto __deps                          = __pb.get_dependencies();
+          ::CUgraphNode __nodes[__num_pieces];
+          for (::cuda::std::size_t __i = 0; __i < __num_pieces; ++__i)
+          {
+            unsigned int __piece_value = 0;
+            for (::cuda::std::size_t __b = 0; __b < __piece; ++__b)
+            {
+              __piece_value |= static_cast<unsigned int>(__bytes[__i * __piece + __b]) << (8 * __b);
+            }
+            ::CUgraphNodeParams __params{};
+            __params.type               = ::CU_GRAPH_NODE_TYPE_MEMSET;
+            __params.memset.dst         = reinterpret_cast<::CUdeviceptr>(__get_data()) + __i * __piece;
+            __params.memset.pitch       = sizeof(_Tp);
+            __params.memset.value       = __piece_value;
+            __params.memset.elementSize = __piece;
+            __params.memset.width       = 1;
+            __params.memset.height      = __count_;
+            __params.memset.ctx         = __pb.get_device().__primary_context();
+            __nodes[__i]                = ::cuda::experimental::__driver::__graphAddNode(
+              __pb.get_native_graph_handle(), __deps.data(), __deps.size(), &__params);
+          }
+          __pb.__clear_and_set_dependency_node(__nodes[0]);
+          for (::cuda::std::size_t __i = 1; __i < __num_pieces; ++__i)
+          {
+            __pb.depends_on(graph_node_ref{__nodes[__i], __pb.get_native_graph_handle()});
+          }
+        }
       }
     }
   }
