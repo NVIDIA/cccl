@@ -76,8 +76,8 @@ order of the :doc:`API reference <api>`:
        :func:`~cuda.coop.cutlass.store`
    * - `reduce.py
        <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/reduce.py>`__
-     - Reductions over a block, over groups of eight lanes and over the
-       first 23 threads
+     - Reductions over a block, groups of eight lanes, the first 23
+       threads and independent pairs of warps
      - :func:`~cuda.coop.cutlass.sum`,
        :func:`~cuda.coop.cutlass.reduce`
    * - `reduce_batched.py
@@ -164,7 +164,8 @@ reduce.py
 
 This program computes three reductions on a block of 64 threads: the sum of
 every item, the largest ``payload[0]`` in each group of eight lanes, and the
-sum of ``payload[0]`` over the first 23 threads.
+sum of ``payload[0]`` over the first 23 threads. A second kernel sums
+thread ranks over two pairs of warps in a block of 128 threads.
 :ref:`Reduction <coop-cutlass-reduce>` in the API reference explains each
 call.
 

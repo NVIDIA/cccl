@@ -192,8 +192,9 @@ Terms
    thread group
       The threads that participate in a call. The first argument of a
       :term:`primitive` names the group. A sum can take ``this_thread()``,
-      ``this_block()``, ``this_warp()`` or ``this_warp().group_by(n)``. See
-      :ref:`Thread groups <coop-thread-groups>`.
+      ``this_block()``, ``this_warp()``, ``this_warp().group_by(n)`` or a
+      pair of warps. See :ref:`Thread groups <coop-thread-groups>` and
+      :func:`~cuda.coop.cutlass.sum`.
 
    lane
       One thread of a warp. A warp has 32 lanes, and ``this_warp().rank()``

@@ -6,8 +6,9 @@
 
 Each thread passes one scalar or a payload, and every item of every payload
 goes into the result. The thread with rank 0 in the group receives it: the
-first thread of a block, lane 0 of a warp, and the first lane of each group
-of lanes. With ``this_thread()``, each calling thread sums its own items.
+first thread of a block or pair of warps, lane 0 of a warp, or the first
+lane of each group of lanes. With ``this_thread()``, each calling thread sums
+its own items.
 
 .. figure:: visualizations/reduce.svg
    :alt: Eight threads hold the values 1 to 16, two each. Each thread adds
@@ -61,6 +62,9 @@ Both functions take these controls:
    * - Control
      - Groups
      - What it does
+   * - ``barrier_ids``
+     - Pairs of warps
+     - Assigns each pair a named barrier for the reduction.
    * - ``initial_value``
      - Individual threads
      - Includes the calling thread's seed once in its sum.
@@ -93,7 +97,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from enum import Enum
 from numbers import Integral
-from typing import TypeVar
+from typing import Literal, TypeVar
 
 from cuda.coop.cutlass._planning import ArgumentBinding
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
@@ -171,7 +175,10 @@ def _normalize_algorithm(algorithm):
 
 
 def reduce(
-    group: SingleThreadGroup | BlockGroup | WarpGroup,
+    group: SingleThreadGroup
+    | BlockGroup
+    | WarpGroup
+    | ThreadGroup[Literal["warps_within_block"]],
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
@@ -183,6 +190,7 @@ def reduce(
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
+    barrier_ids: tuple[int, ...] | None = None,
 ) -> _ItemT:
     """Combine a group's values into one result with an operator.
 
@@ -197,7 +205,12 @@ def reduce(
         may call it inside a branch and in a partial warp. It uses
         registers and requires no synchronization.
 
-        For a collective, pass ``this_block()``, ``this_warp()``, or
+        For two warps, pass ``this_block().group_by(2)`` and supply
+        ``barrier_ids``. Each thread contributes one ``Int32`` or ``Float32``
+        scalar. Choose addition or ``"max"``. Leave ``initial_value``,
+        ``valid_items``, ``algorithm`` and ``temp_storage`` at ``None``.
+
+        For other collectives, pass ``this_block()``, ``this_warp()``, or
         ``this_warp().group_by(n)`` with ``n`` of 1, 2, 4, 8, 16 or 32,
         or from 17 to 31. Every thread of the group makes the call on
         every trip of a loop that contains it. A warp group needs a block
@@ -263,16 +276,27 @@ def reduce(
         ``auto_sync=True``. Warps and groups of lanes take ``None``.
         Power-of-two warp groups use register shuffles. Groups of 17 to 31
         lanes reserve one shared scratch slice per physical warp.
+    barrier_ids : tuple of int, optional
+        Required for pairs of warps only. Reserve one distinct named
+        barrier per complete pair, in pair rank order. Use Python integers
+        from 1 through 15. Barrier 0 stays available to the block. Keep
+        each ID exclusive to that pair throughout the kernel, including
+        calls outside this package.
+
+        All 64 threads of a participating pair must reach the same call
+        on each iteration. Other pairs can skip it. Guard a partial
+        partition with ``if pair.is_member():``. Each pair has its own
+        scratch slot. The pair waits once for the second warp to write
+        its partial result and again for the first warp to read it.
+        The next iteration can reuse the slot immediately.
 
     Returns
     -------
     CuTe scalar
         With ``this_thread()``, every caller holds its own sum. For a
-        block or warp, only the thread with
-        rank 0 in the group holds it: the first thread of a block, lane 0
-        of a warp, the first lane of each group of lanes. The value in
-        every other thread is undefined. The result has the element type
-        of ``value``, and the input keeps its values.
+        collective, only the thread with rank 0 in the group holds the
+        result. The value in every other thread is undefined. The result
+        has the element type of ``value``, and the input keeps its values.
 
     Notes
     -----
@@ -325,7 +349,16 @@ def reduce(
 
     if not isinstance(group, ThreadGroup):
         raise TypeError(f"{_SCOPE}.reduce group must be a ThreadGroup")
-    if group.kind not in {"thread", "block", "warp", "threads_within_warp"}:
+    if group.kind == "warps_within_block":
+        if barrier_ids is None:
+            raise ValueError("warp pair reduce requires explicit barrier_ids")
+        if valid_items is not None or algorithm is not None:
+            raise ValueError(
+                "warp pair reduce does not accept valid_items or algorithm"
+            )
+    elif barrier_ids is not None:
+        raise ValueError("barrier_ids requires block.group_by(2)")
+    elif group.kind not in {"thread", "block", "warp", "threads_within_warp"}:
         raise NotImplementedError(
             f"{_SCOPE}.reduce requires a thread, block, physical warp, "
             "or logical warp group"
@@ -361,6 +394,8 @@ def reduce(
     value = _as_payload(
         value, primitive="reduce", name="value", allow_scalar=True
     )
+    if group.kind == "warps_within_block" and isinstance(value, ThreadData):
+        raise TypeError("warp pair reduce requires one scalar per thread")
     if group.kind == "thread":
         from ._lowering._reduce import provider_thread_sum
 
@@ -383,11 +418,15 @@ def reduce(
         valid_items=valid_items,
         valid_items_binding=valid_binding,
         algorithm=algorithm,
+        barrier_ids=barrier_ids,
     )
 
 
 def sum(
-    group: SingleThreadGroup | BlockGroup | WarpGroup,
+    group: SingleThreadGroup
+    | BlockGroup
+    | WarpGroup
+    | ThreadGroup[Literal["warps_within_block"]],
     value: ThreadData[_ItemT] | _ItemT | _RegisterPayload,
     /,
     *,
@@ -395,6 +434,7 @@ def sum(
     valid_items: ValidItems | None = None,
     algorithm: ReduceAlgorithm | None = None,
     temp_storage: TempStorage | None = None,
+    barrier_ids: tuple[int, ...] | None = None,
 ) -> _ItemT:
     """Add a group's values into one result.
 
@@ -405,7 +445,7 @@ def sum(
     -------
     CuTe scalar
         The sum, in the element type of ``value``. Each caller holds its
-        own thread sum. Rank 0 holds a block or warp sum.
+        own thread sum. Rank 0 holds a collective sum.
 
     See Also
     --------
@@ -416,6 +456,19 @@ def sum(
 
     Examples
     --------
+    In a block of 128 threads, the first pair of warps sums ranks 0 to
+    63 and the second sums ranks 64 to 127. The results are 2016 and 6112.
+
+    `Full example on GitHub
+    <https://github.com/NVIDIA/cccl/blob/main/python/cuda_coop_cutlass/examples/reduce.py>`__
+
+    .. literalinclude::
+        ../../../python/cuda_coop_cutlass/examples/reduce.py
+        :language: python
+        :start-after: docs: start cutlass-warp-pair-sums
+        :end-before: docs: end cutlass-warp-pair-sums
+        :dedent: 4
+
     Sum each thread's items with its own seed, then sum those results
     across the block.
 
@@ -448,6 +501,7 @@ def sum(
         temp_storage=temp_storage,
         valid_items=valid_items,
         algorithm=algorithm,
+        barrier_ids=barrier_ids,
     )
 
 
