@@ -4,6 +4,10 @@
 
 from ._device_operator import DeviceOperator as DeviceOperator
 from ._device_operator import compile_operator as compile_operator
+from ._environment import availability_reason as availability_reason
+from ._environment import cache_fingerprint as cache_fingerprint
+from ._environment import is_available as is_available
+from ._environment import resolve_target_arch as resolve_target_arch
 from ._group_exchange import exchange as exchange
 from ._group_histogram import (
     histogram as histogram,
