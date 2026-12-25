@@ -106,9 +106,13 @@ set(
   places/recursion.cu
   places/execution_policy_kernel_launch_test.cu
   reclaiming/graph.cu
+  reclaiming/active_reader.cu
+  reclaiming/reclaim_failure.cu
   reclaiming/graph_2.cu
   reclaiming/graph_real_oom.cu
+  reclaiming/retry_limit.cu
   reclaiming/stream.cu
+  reclaiming/victims.cu
   reductions/many_inc.cu
   reductions/redux_test.cu
   reductions/redux_test2.cu
