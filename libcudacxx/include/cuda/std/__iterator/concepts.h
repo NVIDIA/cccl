@@ -60,20 +60,21 @@
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 // [indirectcallable.traits] A projection is applied to the underlying value, including for nested projections.
-template <class _It, class _Value, class = void>
+template <class _It, class _ValueRef, class = void>
 struct __indirect_value
 {
-  using type = _Value&;
+  using type = _ValueRef;
 };
 
-template <class _It, class _Value>
-struct __indirect_value<_It, _Value, enable_if_t<is_same_v<_It, typename _It::__projected_type>>>
+template <class _It, class _ValueRef>
+struct __indirect_value<_It, _ValueRef, enable_if_t<is_same_v<_It, typename _It::__projected_type>>>
 {
   using type = typename _It::__indirect_value_type;
 };
 
+// Form the reference here so a void value type fails substitution in C++17.
 template <class _It>
-using __indirect_value_t = typename __indirect_value<_It, iter_value_t<_It>>::type;
+using __indirect_value_t = typename __indirect_value<_It, iter_value_t<_It>&>::type;
 
 #if _CCCL_HAS_CONCEPTS()
 
