@@ -748,6 +748,8 @@ C2H_TEST("Reduce build result has serialization metadata populated", "[reduce][s
   CHECK(build.single_tile_second_kernel_lowered_name[0] != '\0');
   REQUIRE(build.reduction_kernel_lowered_name != nullptr);
   CHECK(build.reduction_kernel_lowered_name[0] != '\0');
+  REQUIRE(build.init_kernel_lowered_name != nullptr);
+  CHECK(build.init_kernel_lowered_name[0] != '\0');
 
   REQUIRE(CUDA_SUCCESS == cccl_device_reduce_cleanup(&build));
 }
@@ -810,6 +812,7 @@ C2H_TEST("Reduce compile/load round-trip", "[reduce][serialization]")
   REQUIRE(build.single_tile_kernel_lowered_name != nullptr);
   REQUIRE(build.single_tile_second_kernel_lowered_name != nullptr);
   REQUIRE(build.reduction_kernel_lowered_name != nullptr);
+  REQUIRE(build.init_kernel_lowered_name != nullptr);
   CHECK(build.library == nullptr);
   CHECK(build.single_tile_kernel == nullptr);
 
@@ -819,6 +822,7 @@ C2H_TEST("Reduce compile/load round-trip", "[reduce][serialization]")
   CHECK(build.single_tile_kernel != nullptr);
   CHECK(build.single_tile_second_kernel != nullptr);
   CHECK(build.reduction_kernel != nullptr);
+  CHECK(build.init_kernel != nullptr);
 
   constexpr std::size_t n    = 16;
   const std::vector<T> input = generate<T>(n);

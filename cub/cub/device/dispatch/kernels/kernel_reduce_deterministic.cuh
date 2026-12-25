@@ -149,9 +149,10 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(int(
   constexpr int items_per_thread    = policy.items_per_thread;
   constexpr int threads_per_block   = policy.threads_per_block;
 
-  // A 64-bit deferred problem size is consumed in a single launch that loops over 32-bit chunks in the kernel.
-  using num_items_t = deterministic_num_items_t<KernelNumItemsT>;
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
 
+  // A 64-bit deferred problem size is consumed in a single launch that loops over 32-bit chunks in the kernel.
+  using num_items_t           = deterministic_num_items_t<KernelNumItemsT>;
   const num_items_t num_items = _CUB::detail::parameter_from_device<num_items_t>(kernel_num_items);
 
   // The worst-case grid of a deferred problem size is trimmed to the blocks that receive at least one tile. Both the
@@ -311,6 +312,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(int(
     return rtn;
   });
 
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+
   // Output result
   if (threadIdx.x == 0)
   {
@@ -385,6 +388,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // because extracting it into a device function changes the SASS of this kernel. Changes here must also be applied to
   // the copy below.
 
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
   // Check if empty problem
   if (num_items == 0)
   {
@@ -419,6 +424,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
 
   AccumT block_aggregate = block_reduce_t(temp_storage).Reduce(thread_aggregate, reduction_op, num_items);
 
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+
   // Output result
   if (threadIdx.x == 0)
   {
@@ -447,13 +454,15 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
                                                             const InitValueT init,
                                                             TransformOpT transform_op)
 {
+  constexpr ReducePassPolicy policy = _CUB::detail::current_policy<PolicySelector>().single_tile;
+  constexpr int threads_per_block   = policy.threads_per_block;
+
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
   using actual_num_items_t                  = deterministic_num_items_t<KernelNumItemsT>;
   const actual_num_items_t actual_num_items = _CUB::detail::parameter_from_device<actual_num_items_t>(kernel_num_items);
   const int num_items =
     _CUB::detail::reduce::deferred_reduce_grid_size<PolicySelector>(actual_num_items, first_pass_grid_size);
-
-  constexpr ReducePassPolicy policy = _CUB::detail::current_policy<PolicySelector>().single_tile;
-  constexpr int threads_per_block   = policy.threads_per_block;
 
   using block_reduce_t = BlockReduce<AccumT, threads_per_block, policy.reduce_algorithm>;
 
@@ -497,6 +506,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   }
 
   AccumT block_aggregate = block_reduce_t(temp_storage).Reduce(thread_aggregate, reduction_op, num_items);
+
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result
   if (threadIdx.x == 0)
