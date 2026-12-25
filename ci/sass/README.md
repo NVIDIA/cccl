@@ -192,6 +192,23 @@ itself is not: a run writes three complete copies of it, and over 82 targets
 and six architectures that reaches several GB. To read the SASS itself, run
 `sass_diff.sh` and open the local artifact directory, which keeps every file.
 
+## Approval of a SASS change
+
+Branch protection requires the commit status `SASS approval` on the head commit
+of a pull request. CI sets it to `success` when no comparison runs or when no
+target changed. When a target changed, CI sets it to `pending`, and the status
+links to the PR comment.
+
+To approve the change, someone with write access who is not the PR author posts
+the command from the PR comment: `/sass diff ok <SHA>`, with the full SHA of the
+PR head. `.github/workflows/sass-diff-approve.yml` then sets the status to
+`success`.
+
+The approval is for one commit, so a new commit needs a new approval. "Re-run
+all jobs" repeats the comparison and sets the status again, which replaces an
+approval recorded before that. The status belongs to the commit: two open pull
+requests with the same head commit share one status and one approval.
+
 ## Triage of the differences
 
 In CI, a model reads `report.json` and the diffs and groups them by what

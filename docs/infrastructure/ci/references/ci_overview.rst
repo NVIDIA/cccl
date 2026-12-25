@@ -127,6 +127,9 @@ The pull request workflow produces a single job that gates PR mergability, named
 This sentinel job depends on and checks for success of every required top-level job in the
 workflow.
 
+Branch protection also requires the commit status ``SASS approval``, which this workflow
+sets. See ``ci/sass/README.md``.
+
 This test also checks for skip tags, override matrix modifications, open benchmark requests, etc.
 and will block merging until the tree is restored to a mergeable state.
 
