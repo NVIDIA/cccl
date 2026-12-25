@@ -138,6 +138,19 @@ C2H_CCCLRT_TEST("cuda::buffer constructors", "[container][buffer]", test_types)
       CHECK(cuda::allocation_alignment(buf) == alignment);
       CHECK(buf.size() == 5);
     }
+
+    { // from size with value and allocation_alignment env
+      const ::cuda::std::size_t alignment = ::cuda::mr::default_cuda_malloc_alignment / 2;
+      const auto env                      = ::cuda::std::execution::prop{::cuda::allocation_alignment, alignment};
+      const auto buf                      = cuda::make_buffer(stream, resource, 5, T{42}, env);
+      const auto made = cuda::make_buffer<T, cuda::mr::device_accessible>(stream, resource, 5, T{42}, env);
+      CHECK(check_offseted_pointer_with_alignment(buf.data(), alignment));
+      CHECK(buf.alignment() == alignment);
+      CHECK(equal_size_value(buf, 5, T(42)));
+      CHECK(check_offseted_pointer_with_alignment(made.data(), alignment));
+      CHECK(made.alignment() == alignment);
+      CHECK(equal_size_value(made, 5, T(42)));
+    }
   }
 
   SECTION("Construction from iterators")
