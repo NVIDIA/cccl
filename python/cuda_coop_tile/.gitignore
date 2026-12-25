@@ -1,0 +1,9 @@
+# Local package build outputs and Python tool environments.
+dist/
+wheelhouse/
+*.egg-info/
+*.dist-info/
+.venv-*/
+.tox/
+.nox/
+__pypackages__/
