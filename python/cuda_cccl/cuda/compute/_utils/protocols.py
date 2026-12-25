@@ -126,45 +126,43 @@ def get_size(arr: DeviceArrayLike) -> int:
     return math.prod(shape)
 
 
-def is_contiguous(arr: DeviceArrayLike) -> bool:
-    cai = arr.__cuda_array_interface__
-
-    strides = cai["strides"]
-
+def _is_contiguous(
+    arr: DeviceArrayLike, cai: dict, *, allow_fortran_order: bool
+) -> bool:
+    # The protocol makes "strides" optional: absent and None both mean C order.
+    strides = cai.get("strides")
     if strides is None:
         return True
 
     shape = cai["shape"]
-
-    if any(dim == 0 for dim in shape):
+    if 0 in shape:
         # array has no elements
         return True
 
-    if all(dim == 1 for dim in shape):
-        # there is a single element:
-        return True
-
+    # The stride of a size-one axis never contributes to an address.
+    axes = [(dim, stride) for dim, stride in zip(shape, strides) if dim != 1]
     itemsize = get_dtype(arr).itemsize
 
-    if strides[-1] == itemsize:
-        # assume C-contiguity
+    def is_packed(axes) -> bool:
         expected_stride = itemsize
-        for dim, stride in zip(reversed(shape), reversed(strides)):
+        for dim, stride in axes:
             if stride != expected_stride:
                 return False
             expected_stride *= dim
         return True
-    elif strides[0] == itemsize:
-        # assume F-contiguity
-        expected_stride = itemsize
-        for dim, stride in zip(shape, strides):
-            if stride != expected_stride:
-                return False
-            expected_stride *= dim
-        return True
-    else:
-        # not contiguous
-        return False
+
+    return is_packed(reversed(axes)) or (allow_fortran_order and is_packed(axes))
+
+
+def is_contiguous(arr: DeviceArrayLike, cai: dict | None = None) -> bool:
+    """Whether ``arr`` is contiguous in C (row-major) or Fortran order.
+
+    Pass ``cai`` if the array interface was already read; some array types
+    rebuild it on every access.
+    """
+    if cai is None:
+        cai = arr.__cuda_array_interface__
+    return _is_contiguous(arr, cai, allow_fortran_order=True)
 
 
 def is_c_contiguous(arr: DeviceArrayLike) -> bool:
@@ -174,30 +172,7 @@ def is_c_contiguous(arr: DeviceArrayLike) -> bool:
     order for arrays of at most one dimension.  Callers that address the data
     with C-order strides need this stricter check.
     """
-    cai = arr.__cuda_array_interface__
-
-    strides = cai["strides"]
-
-    if strides is None:
-        return True
-
-    shape = cai["shape"]
-
-    if any(dim == 0 for dim in shape):
-        # array has no elements
-        return True
-
-    if all(dim == 1 for dim in shape):
-        # there is a single element
-        return True
-
-    itemsize = get_dtype(arr).itemsize
-    expected_stride = itemsize
-    for dim, stride in zip(reversed(shape), reversed(strides)):
-        if stride != expected_stride:
-            return False
-        expected_stride *= dim
-    return True
+    return _is_contiguous(arr, arr.__cuda_array_interface__, allow_fortran_order=False)
 
 
 def compute_c_contiguous_strides_in_bytes(

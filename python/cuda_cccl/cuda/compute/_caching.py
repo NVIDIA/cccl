@@ -64,8 +64,11 @@ def _key_for(value: Any) -> Hashable:
 
     # DeviceArrayLike is not a runtime-checkable protocol, so
     # we cannot isinstance() with it.
-    if is_device_array(value):
-        return (_type_fqn(value), get_dtype(value))
+    cai = getattr(value, "__cuda_array_interface__", None)
+    if cai is not None:
+        # Builds reject non-contiguous arrays, so those must never hit an entry
+        # built from a contiguous one.
+        return (_type_fqn(value), get_dtype(value), is_contiguous(value, cai))
 
     # Check for instance match (handles inheritance)
     for registered_type, keyer in _KEY_FUNCTIONS.items():
