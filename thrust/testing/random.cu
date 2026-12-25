@@ -746,6 +746,96 @@ TEST_CASE("TestUniformIntDistributionSaveRestore", "[random]")
   test_distribution_save_restore<uint_dist>();
 }
 
+// A generator that returns 0, 1, 2, ..., so that one sweep visits each of its outputs exactly once
+struct counting_engine
+{
+  using result_type = std::uint32_t;
+
+  _CCCL_HOST_DEVICE static constexpr result_type min()
+  {
+    return 0;
+  }
+
+  _CCCL_HOST_DEVICE static constexpr result_type max()
+  {
+    return 10006; // 10007 outputs
+  }
+
+  _CCCL_HOST_DEVICE result_type operator()()
+  {
+    return m_next++;
+  }
+
+  result_type m_next = 0;
+};
+
+template <typename IntType>
+struct ValidateUniformIntDistributionSweep
+{
+  IntType m_a;
+  IntType m_b;
+
+  _CCCL_HOST_DEVICE bool operator()() const
+  {
+    constexpr int max_num_values = 16;
+    const int num_values         = static_cast<int>(m_b - m_a) + 1;
+    if (num_values > max_num_values)
+    {
+      return false;
+    }
+
+    int counts[max_num_values] = {};
+    counting_engine e;
+    thrust::random::uniform_int_distribution<IntType> dist(m_a, m_b);
+
+    for (std::uint32_t i = 0; i <= (counting_engine::max) (); ++i)
+    {
+      const IntType x = dist(e);
+      if (x < m_a || x > m_b)
+      {
+        return false;
+      }
+      ++counts[static_cast<int>(x - m_a)];
+    }
+
+    // a sweep over all outputs must return every value in [a, b] equally often, up to rounding at the bin edges
+    int fewest = counts[0];
+    int most   = counts[0];
+    for (int i = 1; i < num_values; ++i)
+    {
+      fewest = counts[i] < fewest ? counts[i] : fewest;
+      most   = counts[i] > most ? counts[i] : most;
+    }
+    return fewest > 0 && most - fewest <= 1;
+  }
+};
+
+template <typename IntType>
+void validate_uniform_int_distribution_sweep(IntType a, IntType b)
+{
+  // test host
+  thrust::host_vector<bool> h(1);
+  thrust::generate(h.begin(), h.end(), ValidateUniformIntDistributionSweep<IntType>{a, b});
+
+  REQUIRE(h[0]);
+
+  // test device
+  thrust::device_vector<bool> d(1);
+  thrust::generate(d.begin(), d.end(), ValidateUniformIntDistributionSweep<IntType>{a, b});
+
+  REQUIRE(d[0]);
+}
+
+TEST_CASE("TestUniformIntDistributionNegativeRange", "[random]")
+{
+  validate_uniform_int_distribution_sweep<int>(-5, 5);
+  validate_uniform_int_distribution_sweep<int>(-3, -1);
+  validate_uniform_int_distribution_sweep<int>(-7, -7);
+  validate_uniform_int_distribution_sweep<long long>(-2, 2);
+  validate_uniform_int_distribution_sweep<int>(0, 4);
+  validate_uniform_int_distribution_sweep<unsigned int>(3, 9);
+}
+
 TEST_CASE("TestUniformRealDistributionMin", "[random]")
 {
   using float_dist  = thrust::random::uniform_real_distribution<float>;

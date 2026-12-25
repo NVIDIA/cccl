@@ -17,6 +17,7 @@
 #include <thrust/random/uniform_int_distribution.h>
 #include <thrust/random/uniform_real_distribution.h>
 
+#include <cuda/std/__cmath/rounding_functions.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 
 THRUST_NAMESPACE_BEGIN
@@ -63,7 +64,9 @@ uniform_int_distribution<IntType>::operator()(UniformRandomNumberGenerator& urng
   // XXX adding 1.0 to a potentially large floating point number seems like a bad idea
   uniform_real_distribution<float_type> real_dist(real_min, real_max + float_type(1)); // NOLINT(misc-const-correctness)
 
-  return static_cast<result_type>(real_dist(urng));
+  // round down before converting: the conversion truncates toward zero, which for negative values would map
+  // [a, a + 1) to a + 1 and (-1, 0) to 0, so a would never be returned and 0 could be returned even when b < 0
+  return static_cast<result_type>(::cuda::std::floor(real_dist(urng)));
 } // end uniform_int_distribution::operator()()
 
 template <typename IntType>
