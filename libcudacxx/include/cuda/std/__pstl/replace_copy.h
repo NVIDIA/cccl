@@ -76,8 +76,9 @@ _CCCL_HOST_API _OutputIterator replace_copy(
       ::cuda::std::move(__first),
       ::cuda::std::move(__last),
       ::cuda::std::move(__result),
-      __replace_return_value{__new_value},
-      ::cuda::equal_to_value{__old_value});
+      __replace_copy_select<typename __replace_copy_value<_OutputIterator, iter_value_t<_InputIterator>, _Tp>::type,
+                            ::cuda::equal_to_value<_Tp>,
+                            _Tp>{::cuda::equal_to_value{__old_value}, __new_value});
   }
   else
   {
