@@ -8,8 +8,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Tuple
 
-from ..._caching import cache_with_registered_key_functions
-from ..._utils.protocols import get_dtype
+from ..._caching import _key_for, cache_with_registered_key_functions
 from ...typing import DeviceArrayLike
 
 
@@ -56,7 +55,7 @@ def _get_arrays(
     return d_in_keys_array, d_out_keys_array, d_in_values_array, d_out_values_array
 
 
-# DoubleBuffer: extract dtype from current buffer
+# DoubleBuffer: both buffers are bound, so key them like any other device array
 cache_with_registered_key_functions.register(
-    DoubleBuffer, lambda buf: get_dtype(buf.current())
+    DoubleBuffer, lambda buf: _key_for((buf.current(), buf.alternate()))
 )

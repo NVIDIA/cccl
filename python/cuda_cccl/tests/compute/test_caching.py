@@ -6,6 +6,7 @@
 
 import gc
 import weakref
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -252,3 +253,182 @@ def test_operators_with_helper_captured_arrays_do_not_share_a_kernel():
     cuda.compute.unary_transform(d_in=d_in, d_out=d_out, op=op2, num_items=4)
     Device().sync()
     np.testing.assert_array_equal(d_out.copy_to_host(), np.arange(4) + 200)
+
+
+# A cache hit skips the build, so the layout checks made there must hold for
+# cached algorithms too.
+
+
+class _ArrayView:
+    """View of ``base``; omit ``strides`` to leave it out of the interface."""
+
+    def __init__(self, base, shape, **strides):
+        interface = {**base.__cuda_array_interface__, "shape": shape}
+        del interface["strides"]
+        self._base = base
+        self.dtype = base.dtype
+        self.__cuda_array_interface__ = {**interface, **strides}
+
+
+def _reduce(d_in):
+    d_out = DeviceArray.empty(1, np.int32)
+    cuda.compute.reduce_into(
+        d_in=d_in,
+        d_out=d_out,
+        num_items=8,
+        op=OpKind.PLUS,
+        h_init=np.zeros(1, dtype=np.int32),
+    )
+    return d_out
+
+
+def _exclusive_scan(d_in):
+    cuda.compute.exclusive_scan(
+        d_in=d_in,
+        d_out=DeviceArray.empty(8, np.int32),
+        op=OpKind.PLUS,
+        init_value=np.zeros(1, dtype=np.int32),
+        num_items=8,
+    )
+
+
+def _unary_transform(d_in):
+    cuda.compute.unary_transform(
+        d_in=d_in,
+        d_out=DeviceArray.empty(8, np.int32),
+        op=OpKind.NEGATE,
+        num_items=8,
+    )
+
+
+def _merge_sort(d_in):
+    cuda.compute.merge_sort(
+        d_in_keys=d_in,
+        d_out_keys=DeviceArray.empty(8, np.int32),
+        num_items=8,
+        op=OpKind.LESS,
+    )
+
+
+def _radix_sort(d_in):
+    cuda.compute.radix_sort(
+        d_in_keys=d_in,
+        d_out_keys=DeviceArray.empty(8, np.int32),
+        num_items=8,
+        order=cuda.compute.SortOrder.ASCENDING,
+    )
+
+
+def _radix_sort_current_buffer(d_in):
+    cuda.compute.radix_sort(
+        d_in_keys=cuda.compute.DoubleBuffer(d_in, DeviceArray.empty(8, np.int32)),
+        d_out_keys=None,
+        num_items=8,
+        order=cuda.compute.SortOrder.ASCENDING,
+    )
+
+
+def _radix_sort_alternate_buffer(d_in):
+    d_keys = DeviceArray.from_numpy(np.arange(8, dtype=np.int32))
+    cuda.compute.radix_sort(
+        d_in_keys=cuda.compute.DoubleBuffer(d_keys, d_in),
+        d_out_keys=None,
+        num_items=8,
+        order=cuda.compute.SortOrder.ASCENDING,
+    )
+
+
+def _segmented_reduce(d_in):
+    cuda.compute.segmented_reduce(
+        d_in=d_in,
+        d_out=DeviceArray.empty(1, np.int32),
+        start_offsets_in=DeviceArray.from_numpy(np.array([0], dtype=np.int32)),
+        end_offsets_in=DeviceArray.from_numpy(np.array([8], dtype=np.int32)),
+        op=OpKind.PLUS,
+        h_init=np.zeros(1, dtype=np.int32),
+        num_segments=1,
+    )
+
+
+def _lower_bound(d_in):
+    cuda.compute.lower_bound(
+        d_data=d_in,
+        num_items=8,
+        d_values=DeviceArray.from_numpy(np.arange(8, dtype=np.int32)),
+        num_values=8,
+        d_out=DeviceArray.empty(8, np.uintp),
+    )
+
+
+def _histogram_even(d_in):
+    cuda.compute.histogram_even(
+        d_samples=d_in,
+        d_histogram=DeviceArray.empty(4, np.int32),
+        num_output_levels=5,
+        lower_level=np.int32(0),
+        upper_level=np.int32(16),
+        num_samples=8,
+    )
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        _reduce,
+        _exclusive_scan,
+        _unary_transform,
+        _merge_sort,
+        _radix_sort,
+        _radix_sort_current_buffer,
+        _radix_sort_alternate_buffer,
+        _segmented_reduce,
+        _lower_bound,
+        _histogram_even,
+    ],
+)
+def test_cached_algorithm_rejects_non_contiguous_array(run):
+    base = DeviceArray.from_numpy(np.arange(16, dtype=np.int32))
+    run(_ArrayView(base, (8,), strides=None))
+    with pytest.raises(ValueError, match="Non-contiguous arrays are not supported."):
+        run(_ArrayView(base, (8,), strides=(8,)))
+
+
+@pytest.mark.parametrize("warm", [False, True], ids=["cold", "warm"])
+@pytest.mark.parametrize(
+    "shape, strides",
+    [((8,), {}), ((1, 8), {"strides": (64, 4)})],
+    ids=["no-strides", "size-one-axis"],
+)
+def test_contiguous_array_layouts_are_accepted(shape, strides, warm):
+    base = DeviceArray.from_numpy(np.arange(16, dtype=np.int32))
+    cuda.compute.clear_all_caches()
+    if warm:
+        _reduce(_ArrayView(base, (8,), strides=None))
+    d_out = _reduce(_ArrayView(base, shape, **strides))
+    assert d_out.copy_to_host()[0] == 28
+
+
+@pytest.mark.parametrize(
+    "shape, strides, c_contiguous, f_contiguous",
+    [
+        ((), (), True, True),
+        ((0, 3), (64, 64), True, True),
+        ((1, 1), (64, 64), True, True),
+        ((8, 1), (4, 64), True, True),
+        ((2, 1, 4), (16, 64, 4), True, False),
+        ((2, 1, 4), (4, 64, 8), False, True),
+        ((2, 4), (32, 4), False, False),
+        ((2, 4), (4, 16), False, False),
+        ((8,), (0,), False, False),
+        ((8,), (-4,), False, False),
+    ],
+)
+def test_contiguity_of_strided_layouts(shape, strides, c_contiguous, f_contiguous):
+    from cuda.compute._utils.protocols import is_c_contiguous, is_contiguous
+
+    array = SimpleNamespace(
+        dtype=np.dtype(np.int32),
+        __cuda_array_interface__={"shape": shape, "strides": strides},
+    )
+    assert is_c_contiguous(array) == c_contiguous
+    assert is_contiguous(array) == (c_contiguous or f_contiguous)
