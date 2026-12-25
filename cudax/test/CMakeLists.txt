@@ -53,6 +53,10 @@ cudax_add_catch2_test(test_target random
     random/mwc_io.cu
 )
 
+cudax_add_catch2_test(test_target ranges
+    ranges/refs.cu
+)
+
 cudax_add_catch2_test(test_target launch
     launch/launch_smoke.cu
 )
