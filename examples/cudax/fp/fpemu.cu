@@ -19,7 +19,8 @@
         fp64emu_high   correctly rounded, full IEEE-754 range (INF, NaN, subnormals)
         fp64emu_mid    up to 1-2 least significant mantissa bits of error, and the
                        normal range only, without subnormals or special values
-        fp64emu_low    up to half the mantissa bits may be lost, same normal range
+        fp64emu_low    about float precision (the top 24 of 53 significand bits),
+                       same normal range
         fp64emu        the default selector, currently the same as fp64emu_high
 
     The value comes in two representations, and this example runs one kernel per
