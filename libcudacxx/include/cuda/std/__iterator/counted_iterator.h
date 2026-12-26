@@ -383,7 +383,7 @@ public:
   [[nodiscard]] _CCCL_API friend constexpr bool
   operator<(const counted_iterator& __lhs, const counted_iterator<_I2>& __rhs) noexcept
   {
-    return __lhs.__count_ < __rhs.__count_;
+    return __rhs.__count_ < __lhs.__count_;
   }
 
   _CCCL_TEMPLATE(class _I2)
@@ -391,7 +391,7 @@ public:
   [[nodiscard]] _CCCL_API friend constexpr bool
   operator<=(const counted_iterator& __lhs, const counted_iterator<_I2>& __rhs) noexcept
   {
-    return __lhs.__count_ <= __rhs.__count_;
+    return __rhs.__count_ <= __lhs.__count_;
   }
 
   _CCCL_TEMPLATE(class _I2)
@@ -399,7 +399,7 @@ public:
   [[nodiscard]] _CCCL_API friend constexpr bool
   operator>(const counted_iterator& __lhs, const counted_iterator<_I2>& __rhs) noexcept
   {
-    return __lhs.__count_ > __rhs.__count_;
+    return __rhs.__count_ > __lhs.__count_;
   }
 
   _CCCL_TEMPLATE(class _I2)
@@ -407,7 +407,7 @@ public:
   [[nodiscard]] _CCCL_API friend constexpr bool
   operator>=(const counted_iterator& __lhs, const counted_iterator<_I2>& __rhs) noexcept
   {
-    return __lhs.__count_ >= __rhs.__count_;
+    return __rhs.__count_ >= __lhs.__count_;
   }
 
   template <class _I2>
