@@ -380,8 +380,11 @@ public:
     }
 
     // Do we need to measure the duration of the kernel(s) ?
-    record_time        = t.prepare_timing();
-    record_time_device = -1;
+    if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
+    {
+      record_time        = t.prepare_timing();
+      record_time_device = -1;
+    }
 
     t.start();
 
@@ -437,7 +440,7 @@ public:
         auto& statistics = reserved::task_statistics::instance();
         if (statistics.is_calibrating())
         {
-          statistics.log_task_time(t, milliseconds);
+          statistics.log_task_time(t, record_time.footprint, milliseconds);
         }
       }
     }
@@ -592,7 +595,7 @@ private:
   ::std::vector<cuda_kernel_desc> kernel_descs;
 
   // Are we making some measurements ?
-  bool record_time;
+  reserved::task_statistics::measurement record_time{};
   int record_time_device;
   cudaEvent_t start_event = nullptr, end_event = nullptr;
 };

@@ -940,6 +940,27 @@ recorded device. The selector chooses where a task executes. The caller
 controls when to submit it. CUDASTF infers dependencies in submission
 order, so callers must preserve the order of conflicting accesses.
 
+Measuring task costs for placement
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``cudax/examples/stf/earliest_finish.cu`` submits two batches of independent
+tasks in the same order. The selector in ``earliest_finish.cuh`` assumes
+identical GPUs and ignores transfer costs. It assigns each task to the
+first GPU predicted to become available. The first batch gives all tasks
+equal weight. The second uses the measured kernel time for each slice size.
+
+The application records timed events on each task's stream around the
+kernel launch. Reading the events after ``ctx.finalize()`` avoids waiting
+after each launch and excludes data transfers before the task body.
+
+For offline profiling, set ``CUDASTF_CALIBRATION_FILE`` to an output path.
+CUDASTF writes a CSV file at program exit with columns ``task``, ``size``,
+``num_calls``, ``mean`` and ``stddev``. The size is the sum of the declared
+dependency footprints. Times are in milliseconds. Calibration covers both
+typed and untyped stream tasks submitted with ``operator->*``. It synchronizes
+the end event of each measured task and can affect overlap. Graph construction
+does not measure replay times.
+
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
 

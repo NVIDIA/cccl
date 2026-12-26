@@ -704,7 +704,7 @@ public:
       t.set_symbol(symbol);
     }
 
-    const bool record_time = t.prepare_timing();
+    const auto record_time = t.prepare_timing();
 
     nvtx_range nr(t.get_symbol().c_str());
     t.start();
@@ -739,7 +739,7 @@ public:
       {
         if (record_time)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
