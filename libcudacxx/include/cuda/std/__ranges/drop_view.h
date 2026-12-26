@@ -39,6 +39,7 @@
 #include <cuda/std/__ranges/non_propagating_cache.h>
 #include <cuda/std/__ranges/range_adaptor.h>
 #include <cuda/std/__ranges/repeat_view.h>
+#include <cuda/std/__ranges/reserve_hint.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/view_interface.h>
@@ -49,6 +50,7 @@
 #include <cuda/std/__type_traits/is_nothrow_copy_constructible.h>
 #include <cuda/std/__type_traits/is_nothrow_default_constructible.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
+#include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__utility/auto_cast.h>
 #include <cuda/std/__utility/forward.h>
@@ -177,6 +179,29 @@ public:
   _CCCL_API constexpr auto size() const
   {
     return __size(*this);
+  }
+
+private:
+  template <class _Base>
+  [[nodiscard]] _CCCL_API static constexpr auto __reserve_hint(_Base& __base, range_difference_t<_View> __count)
+  {
+    const auto __hint = static_cast<range_difference_t<_Base>>(::cuda::std::ranges::reserve_hint(__base));
+    return ::cuda::std::__to_unsigned_like(__hint < __count ? 0 : __hint - __count);
+  }
+
+public:
+  _CCCL_TEMPLATE(class _View2 = _View)
+  _CCCL_REQUIRES(approximately_sized_range<_View2>)
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint()
+  {
+    return __reserve_hint(__base_, __count_);
+  }
+
+  _CCCL_TEMPLATE(class _View2 = _View)
+  _CCCL_REQUIRES(approximately_sized_range<const _View2>)
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint() const
+  {
+    return __reserve_hint(__base_, __count_);
   }
 };
 

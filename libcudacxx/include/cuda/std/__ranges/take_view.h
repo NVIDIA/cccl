@@ -41,12 +41,14 @@
 #include <cuda/std/__ranges/iota_view.h>
 #include <cuda/std/__ranges/range_adaptor.h>
 #include <cuda/std/__ranges/repeat_view.h>
+#include <cuda/std/__ranges/reserve_hint.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/view_interface.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
+#include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/maybe_const.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
 #include <cuda/std/__type_traits/void_t.h>
@@ -275,6 +277,32 @@ public:
   {
     auto __n = ::cuda::std::ranges::size(__base_);
     return (::cuda::std::ranges::min) (__n, static_cast<decltype(__n)>(__count_));
+  }
+
+private:
+  template <class _Base>
+  [[nodiscard]] _CCCL_API static constexpr auto __reserve_hint(_Base& __base, range_difference_t<_View> __count)
+  {
+    if constexpr (approximately_sized_range<_Base>)
+    {
+      const auto __hint = static_cast<range_difference_t<_View>>(::cuda::std::ranges::reserve_hint(__base));
+      return ::cuda::std::__to_unsigned_like((::cuda::std::ranges::min) (__hint, __count));
+    }
+    else
+    {
+      return ::cuda::std::__to_unsigned_like(__count);
+    }
+  }
+
+public:
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint()
+  {
+    return __reserve_hint(__base_, __count_);
+  }
+
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint() const
+  {
+    return __reserve_hint(__base_, __count_);
   }
 };
 
