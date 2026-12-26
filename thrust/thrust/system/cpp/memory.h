@@ -33,7 +33,7 @@ namespace system::cpp
  *  \note The <tt>cpp::pointer<void></tt> returned by this function must be
  *        deallocated with \p cpp::free.
  *  \see cpp::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 _CCCL_HOST_API inline pointer<void> malloc(std::size_t n);
 
@@ -45,7 +45,7 @@ _CCCL_HOST_API inline pointer<void> malloc(std::size_t n);
  *  \note The <tt>cpp::pointer<T></tt> returned by this function must be
  *        deallocated with \p cpp::free.
  *  \see cpp::free
- *  \see std::malloc
+ *  \see https://en.cppreference.com/w/cpp/memory/c/malloc
  */
 template <typename T>
 _CCCL_HOST_API pointer<T> malloc(std::size_t n);
@@ -54,7 +54,7 @@ _CCCL_HOST_API pointer<T> malloc(std::size_t n);
  *  \param ptr A <tt>cpp::pointer<void></tt> pointing to the beginning of an area
  *         of memory previously allocated with <tt>cpp::malloc</tt>.
  *  \see cpp::malloc
- *  \see std::free
+ *  \see https://en.cppreference.com/w/cpp/memory/c/free
  */
 _CCCL_HOST_API inline void free(pointer<void> ptr);
 

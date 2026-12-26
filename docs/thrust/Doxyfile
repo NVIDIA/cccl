@@ -18,7 +18,9 @@ INPUT                  = ../../thrust/thrust \
                          ../../thrust/thrust/system/omp \
                          ../../thrust/thrust/system/tbb \
                          ../../thrust/thrust/type_traits \
-                         ../../thrust/thrust/detail/pointer.h
+                         ../../thrust/thrust/detail/execution_policy.h \
+                         ../../thrust/thrust/detail/pointer.h \
+                         ../../thrust/thrust/detail/reference.h
 
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */detail/* */test/* */examples/* */testing/*
@@ -154,7 +156,7 @@ PREDEFINED             = __device__= \
                         "_CCCL_HOSTED()=1"
 
 # Images and examples
-IMAGE_PATH             = ../img
+IMAGE_PATH             = ../images
 EXAMPLE_PATH           = ../../thrust/examples
 EXAMPLE_RECURSIVE      = NO
 EXAMPLE_PATTERNS       = *.cu
