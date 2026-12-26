@@ -26,7 +26,7 @@ explains each line.
 Installation
 ------------
 
-On Linux or Windows with a CUDA 13-capable NVIDIA driver, use the
+On Linux with a CUDA 13-capable NVIDIA driver, use the
 ``[cu13]`` extra to install compatible CUDA 13 headers, NVRTC and
 nvJitLink:
 
@@ -49,8 +49,6 @@ Requirements
 ~~~~~~~~~~~~
 
 * Python 3.10 or later.
-* On Windows, linking kernels requires nvJitLink 13.5 or later in the
-  CUDA 13 series. The ``[cu13]`` extra installs a compatible linker.
 * CUDA Toolkit 13 and a compatible driver. On Linux with CuTe DSL
   4.9.0, use NVRTC 13.1 through 13.4.
 * A GPU architecture supported by your CuTe compiler. The earliest target
@@ -70,9 +68,6 @@ for CuTe DSL 4.9.0 uses a CUDA 13.4 linker. CUDA 13.5 LTO-IR needs a newer
 linker. See
 `nvJitLink compatibility <https://docs.nvidia.com/cuda/nvjitlink/#compatibility>`__
 and :ref:`Compiler requirements <coop-cutlass-compiler-requirements>`.
-
-On Windows, the examples ran with CuTe DSL 4.9.0.dev1 on both x64
-(Python 3.14, SM120a) and Arm64 (Python 3.13, SM121a).
 
 Documentation
 -------------
