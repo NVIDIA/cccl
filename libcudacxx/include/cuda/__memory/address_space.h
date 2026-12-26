@@ -99,6 +99,19 @@ template <typename = void>
 #    undef _LIBCUDACXX_POP_MACRO_noinline
 #  endif // defined(_LIBCUDACXX_POP_MACRO_noinline)
 
+// NVCC/NVRTC 13.0-13.3 can miscompile control flow when _CCCL_ASSUME(__p) is emitted after
+// an address-space query whose result is not statically known (see NVIDIA/cccl#10901).
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void __assume_address_space([[maybe_unused]] bool __p) noexcept
+{
+#  if !((_CCCL_CUDA_COMPILER(NVCC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVCC, <, 13, 4)) \
+        || (_CCCL_CUDA_COMPILER(NVRTC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVRTC, <, 13, 4)))
+  if (__p)
+  {
+    _CCCL_ASSUME(__p);
+  }
+#  endif // !(NVCC/NVRTC 13.0-13.3)
+}
+
 //! @brief Checks if the given pointer is from the specified address state space.
 //! @param __ptr The address to check.
 //! @param __space The address state space to check against.
@@ -124,10 +137,7 @@ template <typename = void>
 #  else // ^^^ _CCCL_CUDA_COMPILER(NVCC, <, 12, 3) || _CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^ /
         // vvv !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) vvv
       const bool __p = static_cast<bool>(::__isGlobal(__ptr));
-      if (__p)
-      {
-        _CCCL_ASSUME(__p);
-      }
+      ::cuda::device::__assume_address_space(__p);
       return __p;
 #  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^
     }
@@ -146,10 +156,7 @@ template <typename = void>
 #  else // ^^^ _CCCL_CUDA_COMPILER(NVCC, <, 12, 3) || _CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^ /
         // vvv !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) vvv
       const bool __p = static_cast<bool>(::__isConstant(__ptr));
-      if (__p)
-      {
-        _CCCL_ASSUME(__p);
-      }
+      ::cuda::device::__assume_address_space(__p);
       return __p;
 #  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^
     }
@@ -172,10 +179,7 @@ template <typename = void>
 #    else // ^^^ _CCCL_IS_LOCAL_WORKAROUND_13_1_ENABLED ^^^ / vvv other NVCC/NVRTC versions vvv
       const bool __p = static_cast<bool>(::__isLocal(__ptr));
 #    endif // ^^^ other NVCC/NVRTC versions ^^^
-      if (__p)
-      {
-        _CCCL_ASSUME(__p);
-      }
+      ::cuda::device::__assume_address_space(__p);
       return __p;
 #  endif // ^^^ NVCC/NVRTC >= 13.1 ^^^
     }
@@ -184,10 +188,7 @@ template <typename = void>
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_70,
         (bool __p = static_cast<bool>(::__isGridConstant(__ptr)); //
-         if (__p) //
-         { //
-           _CCCL_ASSUME(__p); //
-         } //
+         ::cuda::device::__assume_address_space(__p); //
          return __p;),
         (return false;))
 #  else // ^^^ has functional __isGridConstant() ^^^ / vvv no functional __isGridConstant() vvv
@@ -220,10 +221,7 @@ template <typename = void>
       NV_IF_ELSE_TARGET(
         NV_PROVIDES_SM_90,
         (bool __p = static_cast<bool>(::__isClusterShared(__ptr)); //
-         if (__p) //
-         { //
-           _CCCL_ASSUME(__p); //
-         } //
+         ::cuda::device::__assume_address_space(__p); //
          return __p;),
         ([[fallthrough]]; /* to `case shared:` */))
 #  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^
@@ -247,10 +245,7 @@ template <typename = void>
 #    else // ^^^ _CCCL_IS_SHARED_WORKAROUND_12_9_TO_13_1_ENABLED ^^^ / vvv other NVCC/NVRTC versions vvv
       const bool __p = static_cast<bool>(::__isShared(__ptr));
 #    endif // ^^^ other NVCC/NVRTC versions ^^^
-      if (__p)
-      {
-        _CCCL_ASSUME(__p);
-      }
+      ::cuda::device::__assume_address_space(__p);
       return __p;
 #  endif // ^^^ !_CCCL_CUDA_COMPILER(NVCC, <, 12, 3) && !_CCCL_CUDA_COMPILER(NVRTC, <, 12, 3) ^^^
     }
