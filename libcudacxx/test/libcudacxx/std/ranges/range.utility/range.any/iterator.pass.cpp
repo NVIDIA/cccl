@@ -14,6 +14,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/iterator>
+#include <cuda/std/memory>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
@@ -26,10 +27,57 @@ using opts       = ranges::any_view_options;
 
 using view = ranges::any_view<int, opts::contiguous | opts::sized | opts::copyable | opts::borrowed>;
 
+#if defined(_CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY)
+struct proxy
+{
+  int& a;
+  int& b;
+
+  TEST_HOST_DEVICE_FUNC constexpr operator int&() const&
+  {
+    return a;
+  }
+  TEST_HOST_DEVICE_FUNC constexpr operator const volatile int&() &
+  {
+    return b;
+  }
+  TEST_HOST_DEVICE_FUNC constexpr operator int&&() const&&
+  {
+    return cuda::std::move(a);
+  }
+  TEST_HOST_DEVICE_FUNC constexpr operator const volatile int&&() &&
+  {
+    return cuda::std::move(b);
+  }
+};
+
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 void test_proxy()
+{
+  int x                                                   = 1;
+  int y                                                   = 2;
+  proxy values[]                                          = {{x, y}};
+  ranges::any_view<int, opts::forward | opts::copyable> v = values;
+  auto first                                              = v.begin();
+  assert(&*first == &values[0].a);
+  auto&& moved = ranges::iter_move(first);
+  assert(&moved == &values[0].a);
+
+  using qualified = ranges::any_view<const volatile int, opts::forward>;
+  qualified cv    = v;
+  auto pos        = cv.begin();
+  assert(&*pos == &values[0].b);
+  auto&& cv_moved = ranges::iter_move(pos);
+  assert(&cv_moved == &values[0].b);
+  assert(pos == qualified{values}.begin());
+}
+#endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
+
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
 {
   view empty;
   assert(empty.begin() == empty.end());
+  assert(empty.data() == nullptr);
+  assert(cuda::std::to_address(ranges::iterator_t<view>{}) == nullptr);
   assert(empty.size() == 0 && empty.reserve_hint() == 0);
   assert(empty.begin() == ranges::iterator_t<view>{});
   assert(empty.begin() - empty.begin() == 0);
@@ -70,6 +118,7 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
   assert(copied.begin() == v.begin());
   auto moved = cuda::std::move(copied);
   assert(copied.begin() == copied.end() && copied.size() == 0);
+  assert(ranges::data(copied) == nullptr);
   swap(empty, moved);
   assert(moved.begin() == moved.end() && empty.size() == 4);
   copied = empty;
@@ -90,6 +139,16 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
   ranges::any_view<int, opts::random_access, int> generated = cuda::std::views::iota(2, 6);
   assert(generated.begin()[2] == 4);
   assert(ranges::iter_move(generated.begin()) == 2);
+  using const_values     = ranges::any_view<int, opts::random_access, const int>;
+  const_values converted = cuda::std::move(generated);
+  const_values direct    = cuda::std::views::iota(2, 6);
+  assert(converted.begin() == direct.begin());
+  assert(converted.begin() + 4 == direct.end());
+  assert(direct.begin() + 2 - converted.begin() == 2);
+  assert(*converted.begin() == 2 && ranges::iter_move(converted.begin()) == 2);
+#if defined(_CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY)
+  test_proxy();
+#endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
   return true;
 }
 

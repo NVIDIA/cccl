@@ -53,6 +53,67 @@ struct adl_hint : unsized
   }
 };
 
+struct small_view : ranges::view_base
+{
+  int* live;
+
+  TEST_HOST_DEVICE_FUNC explicit small_view(int& count) noexcept
+      : live(&count)
+  {
+    ++*live;
+  }
+  TEST_HOST_DEVICE_FUNC small_view(small_view&& other) noexcept
+      : small_view(*other.live)
+  {}
+  TEST_HOST_DEVICE_FUNC small_view& operator=(small_view&& other) noexcept
+  {
+    --*live;
+    live = other.live;
+    ++*live;
+    return *this;
+  }
+  TEST_HOST_DEVICE_FUNC ~small_view()
+  {
+    --*live;
+  }
+
+  TEST_HOST_DEVICE_FUNC int* begin() const
+  {
+    return live;
+  }
+  TEST_HOST_DEVICE_FUNC int* end() const
+  {
+    return live + 1;
+  }
+};
+
+static_assert(sizeof(small_view) == sizeof(void*));
+static_assert(cuda::std::is_nothrow_move_constructible_v<small_view>);
+
+TEST_HOST_DEVICE_FUNC void test_inline_lifetime()
+{
+  int first  = 0;
+  int second = 0;
+  {
+    ranges::any_view<int> source = small_view{first};
+    assert(first == 1);
+    auto moved = cuda::std::move(source);
+    assert(first == 1 && &*moved.begin() == &first);
+
+    ranges::any_view<int> target = small_view{second};
+    assert(second == 1);
+    target = cuda::std::move(moved);
+    assert(first == 1 && second == 0);
+    assert(&*target.begin() == &first);
+
+    ranges::any_view<int> other = small_view{second};
+    swap(other, target);
+    assert(first == 1 && second == 1);
+    assert(&*target.begin() == &second && &*other.begin() == &first);
+  }
+  assert(first == 0 && second == 0);
+}
+
 struct large_view : ranges::view_base
 {
   int values[16] = {};
@@ -130,6 +191,7 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
 
 int main(int, char**)
 {
+  test_inline_lifetime();
   test();
 #if TEST_STD_VER >= 2020
   static_assert(test());
