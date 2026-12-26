@@ -3,10 +3,13 @@
 ``<cuda/std/numeric>``
 ======================
 
-Omissions
----------
+Range algorithms
+----------------
 
--  Currently we do not expose any parallel algorithms.
+``cuda::std::ranges::iota`` fills a range with successive values starting at the supplied value.
+It accepts either a range or an output iterator and sentinel. The returned ``cuda::std::ranges::iota_result``
+contains the end iterator in ``out`` and the next value in ``value``. For a non-borrowed range,
+``out`` has type ``cuda::std::ranges::dangling``.
 
 Extensions
 ----------

@@ -20,9 +20,12 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/move.h>
 #include <cuda/std/__algorithm/move_backward.h>
+#include <cuda/std/__iterator/iter_swap.h>
 #include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__utility/swap.h>
 
 #include <cuda/std/__cccl/prologue.h>
@@ -66,6 +69,58 @@ _CCCL_API constexpr _ForwardIterator __shift_right(
   return ::cuda::std::move_backward(__first, __m, __last);
 }
 
+// Given the new first iterator, shift the elements and return the original end iterator.
+_CCCL_EXEC_CHECK_DISABLE
+template <class _AlgPolicy, class _ForwardIterator, class _Sent>
+_CCCL_API constexpr _ForwardIterator
+__shift_right_forward(_ForwardIterator __first, _ForwardIterator __ret, _Sent __last)
+{
+  // We have an __n-element scratch space from __first to __ret.
+  // Slide an __n-element window [__trail, __lead) from left to right.
+  // We're essentially doing swap_ranges(__first, __ret, __trail, __lead)
+  // over and over; but once __lead reaches __last we needn't bother
+  // to save the values of elements [__trail, __last).
+
+  auto __trail = __first;
+  auto __lead  = __ret;
+  while (__trail != __ret)
+  {
+    if (__lead == __last)
+    {
+      ::cuda::std::__move<_AlgPolicy>(__first, __trail, __ret);
+      return __lead;
+    }
+    ++__trail;
+    ++__lead;
+  }
+
+  _ForwardIterator __mid = __first;
+  while (true)
+  {
+    if (__lead == __last)
+    {
+      __trail = ::cuda::std::__move<_AlgPolicy>(__mid, __ret, __trail).out;
+      ::cuda::std::__move<_AlgPolicy>(__first, __mid, __trail);
+      return __lead;
+    }
+    if constexpr (is_same_v<_AlgPolicy, _ClassicAlgPolicy>)
+    {
+      swap(*__mid, *__trail); // NOLINT(cccl-avoid-adl)
+    }
+    else
+    {
+      ::cuda::std::ranges::iter_swap(__mid, __trail);
+    }
+    ++__mid;
+    ++__trail;
+    ++__lead;
+    if (__mid == __ret)
+    {
+      __mid = __first;
+    }
+  }
+}
+
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ForwardIterator>
 _CCCL_API constexpr _ForwardIterator __shift_right(
@@ -83,44 +138,8 @@ _CCCL_API constexpr _ForwardIterator __shift_right(
     }
     ++__ret;
   }
-
-  // We have an __n-element scratch space from __first to __ret.
-  // Slide an __n-element window [__trail, __lead) from left to right.
-  // We're essentially doing swap_ranges(__first, __ret, __trail, __lead)
-  // over and over; but once __lead reaches __last we needn't bother
-  // to save the values of elements [__trail, __last).
-
-  auto __trail = __first;
-  auto __lead  = __ret;
-  while (__trail != __ret)
-  {
-    if (__lead == __last)
-    {
-      ::cuda::std::move(__first, __trail, __ret);
-      return __ret;
-    }
-    ++__trail;
-    ++__lead;
-  }
-
-  _ForwardIterator __mid = __first;
-  while (true)
-  {
-    if (__lead == __last)
-    {
-      __trail = ::cuda::std::move(__mid, __ret, __trail);
-      ::cuda::std::move(__first, __mid, __trail);
-      return __ret;
-    }
-    swap(*__mid, *__trail); // NOLINT(cccl-avoid-adl)
-    ++__mid;
-    ++__trail;
-    ++__lead;
-    if (__mid == __ret)
-    {
-      __mid = __first;
-    }
-  }
+  ::cuda::std::__shift_right_forward<_ClassicAlgPolicy>(__first, __ret, __last);
+  return __ret;
 }
 
 template <class _ForwardIterator>
