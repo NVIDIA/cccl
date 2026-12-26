@@ -31,6 +31,7 @@
 #include <cuda/std/__ranges/enable_borrowed_range.h>
 #include <cuda/std/__ranges/non_propagating_cache.h>
 #include <cuda/std/__ranges/range_adaptor.h>
+#include <cuda/std/__ranges/reserve_hint.h>
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/view_interface.h>
@@ -151,6 +152,20 @@ public:
   _CCCL_API constexpr auto size() const
   {
     return ::cuda::std::ranges::size(__base_);
+  }
+
+  _CCCL_TEMPLATE(class _View2 = _View)
+  _CCCL_REQUIRES(approximately_sized_range<_View2>)
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint()
+  {
+    return ::cuda::std::ranges::reserve_hint(__base_);
+  }
+
+  _CCCL_TEMPLATE(class _View2 = _View)
+  _CCCL_REQUIRES(approximately_sized_range<const _View2>)
+  [[nodiscard]] _CCCL_API constexpr auto reserve_hint() const
+  {
+    return ::cuda::std::ranges::reserve_hint(__base_);
   }
 };
 
