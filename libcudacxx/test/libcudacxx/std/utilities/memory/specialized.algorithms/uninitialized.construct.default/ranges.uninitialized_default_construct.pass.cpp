@@ -66,9 +66,32 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
   return true;
 }
 
+// Default initialization of an unsigned int leaves the storage untouched.
+// Inspect the backing bytes without evaluating the scalar.
+TEST_FUNC void test_scalar_storage()
+{
+  alignas(unsigned int) unsigned char storage[sizeof(unsigned int)];
+  for (auto& byte : storage)
+  {
+    byte = 0x5a;
+  }
+  auto* const first = reinterpret_cast<unsigned int*>(storage);
+  cuda::std::ranges::uninitialized_default_construct_n(first, 1);
+  for (auto byte : storage)
+  {
+    assert(byte == 0x5a);
+  }
+  cuda::std::ranges::uninitialized_default_construct(first, first + 1);
+  for (auto byte : storage)
+  {
+    assert(byte == 0x5a);
+  }
+}
+
 int main(int, char**)
 {
   test();
+  test_scalar_storage();
 #if __cpp_constexpr >= 202406L && __cpp_lib_constexpr_new >= 202406L
   static_assert(test());
 #endif // constexpr placement new
