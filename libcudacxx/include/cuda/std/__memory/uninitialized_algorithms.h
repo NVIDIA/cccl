@@ -72,7 +72,7 @@ struct __simple_rollback
   _ForwardIterator& __current_;
 
   _CCCL_EXEC_CHECK_DISABLE
-  _CCCL_API inline __simple_rollback(_ForwardIterator& __first, _ForwardIterator& __current)
+  _CCCL_API constexpr __simple_rollback(_ForwardIterator& __first, _ForwardIterator& __current)
       : __first_(__first)
       , __current_(__current)
   {}
@@ -191,7 +191,8 @@ _CCCL_API inline _ForwardIterator uninitialized_fill_n(_ForwardIterator __first,
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _ForwardIterator, class _Sentinel>
-_CCCL_API inline _ForwardIterator __uninitialized_default_construct(_ForwardIterator __first, _Sentinel __last)
+_CCCL_API inline _CCCL_CONSTEXPR_CXX20 _ForwardIterator
+__uninitialized_default_construct(_ForwardIterator __first, _Sentinel __last)
 {
   auto __idx   = __first;
   auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
@@ -205,7 +206,8 @@ _CCCL_API inline _ForwardIterator __uninitialized_default_construct(_ForwardIter
 }
 
 template <class _ForwardIterator>
-_CCCL_API inline void uninitialized_default_construct(_ForwardIterator __first, _ForwardIterator __last)
+_CCCL_API inline _CCCL_CONSTEXPR_CXX20 void
+uninitialized_default_construct(_ForwardIterator __first, _ForwardIterator __last)
 {
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
   (void) ::cuda::std::__uninitialized_default_construct<_ValueType>(
@@ -216,7 +218,8 @@ _CCCL_API inline void uninitialized_default_construct(_ForwardIterator __first, 
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _ValueType, class _ForwardIterator, class _Size>
-_CCCL_API inline _ForwardIterator __uninitialized_default_construct_n(_ForwardIterator __first, _Size __n)
+_CCCL_API inline _CCCL_CONSTEXPR_CXX20 _ForwardIterator
+__uninitialized_default_construct_n(_ForwardIterator __first, _Size __n)
 {
   auto __idx   = __first;
   auto __guard = ::cuda::std::__make_exception_guard(__simple_rollback<_ForwardIterator>{__first, __idx});
@@ -230,7 +233,8 @@ _CCCL_API inline _ForwardIterator __uninitialized_default_construct_n(_ForwardIt
 }
 
 template <class _ForwardIterator, class _Size>
-_CCCL_API inline _ForwardIterator uninitialized_default_construct_n(_ForwardIterator __first, _Size __n)
+_CCCL_API inline _CCCL_CONSTEXPR_CXX20 _ForwardIterator
+uninitialized_default_construct_n(_ForwardIterator __first, _Size __n)
 {
   using _ValueType = typename iterator_traits<_ForwardIterator>::value_type;
   return ::cuda::std::__uninitialized_default_construct_n<_ValueType>(::cuda::std::move(__first), __n);
