@@ -42,9 +42,9 @@ struct selector final : task_place
   mutable std::vector<std::string> calls;
 };
 
-struct bad_selector final : task_place
+struct fixed_selector final : task_place
 {
-  explicit bad_selector(const exec_place& result)
+  explicit fixed_selector(const exec_place& result)
       : choice(result)
   {}
 
@@ -79,7 +79,7 @@ void test_selection(int device)
     bool rejected = false;
     try
     {
-      ctx.task(exec_place(std::make_shared<bad_selector>(choice)), tile.rw())->*[](cudaStream_t, slice<int>) {
+      ctx.task(exec_place(std::make_shared<fixed_selector>(choice)), tile.rw())->*[](cudaStream_t, slice<int>) {
         EXPECT(false);
       };
     }
@@ -89,6 +89,13 @@ void test_selection(int device)
     }
     EXPECT(rejected);
   }
+
+  // Overriding data affinity must neither bypass the selector nor lose the override.
+  task probe{exec_place(std::make_shared<fixed_selector>(exec_place::device(device)))};
+  probe.set_affine_data_place(data_place::host());
+  probe.resolve_place();
+  EXPECT(probe.get_exec_place() == exec_place::device(device));
+  EXPECT(probe.get_affine_data_place() == data_place::host());
 
   auto first = ctx.task(where, tile.rw());
   first.set_symbol("first");
