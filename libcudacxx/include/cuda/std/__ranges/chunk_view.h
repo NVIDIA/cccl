@@ -264,7 +264,7 @@ public:
       {
         return __left == 0 ? 0 : 1;
       }
-      return ::cuda::std::ranges::__chunk_div_ceil(__left - __remaining, __parent_->__n_) + 1;
+      return ::cuda::std::ranges::__chunk_div_ceil<_Diff>(__left - __remaining, __parent_->__n_) + 1;
     }
 
     [[nodiscard]] _CCCL_API friend constexpr bool operator==(const __outer& __it, default_sentinel_t)

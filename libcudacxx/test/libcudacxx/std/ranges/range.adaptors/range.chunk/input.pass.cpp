@@ -76,6 +76,17 @@ TEST_FUNC constexpr bool test()
     ++count;
   }
   assert(count == 2);
+
+  // Subtracting two narrow distances promotes them to int.
+  auto repeated = views::repeat(1, short{5});
+  using Narrow  = cpp20_input_iterator<ranges::iterator_t<decltype(repeated)>>;
+  auto narrow   = ranges::subrange{Narrow{repeated.begin()}, sized_sentinel<Narrow>{Narrow{repeated.end()}}, 5};
+  auto groups   = views::chunk(cuda::std::move(narrow), 2);
+  auto current  = groups.begin();
+  static_assert(cuda::std::same_as<decltype(groups.end() - current), short>);
+  assert(groups.end() - current == 3);
+  ++current;
+  assert(current - groups.end() == -2);
   return true;
 }
 
