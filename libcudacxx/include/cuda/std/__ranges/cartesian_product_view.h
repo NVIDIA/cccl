@@ -32,6 +32,7 @@
 #include <cuda/std/__iterator/iter_move.h>
 #include <cuda/std/__iterator/iter_swap.h>
 #include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/all.h>
@@ -220,8 +221,36 @@ public:
       }
       else
       {
-        const auto __begin             = ::cuda::std::ranges::begin(__base<_Idx>());
-        const auto __size              = static_cast<difference_type>(::cuda::std::ranges::size(__base<_Idx>()));
+        const auto __begin     = ::cuda::std::ranges::begin(__base<_Idx>());
+        using _Unsigned        = make_unsigned_t<difference_type>;
+        const auto __width     = static_cast<_Unsigned>(::cuda::std::ranges::size(__base<_Idx>()));
+        constexpr auto __limit = numeric_limits<difference_type>::max();
+        if (__width > static_cast<_Unsigned>(__limit))
+        {
+          // Measure from inside a wide row so every position has a signed offset.
+          // A representable step can cross at most one such row boundary.
+          const auto __pivot          = __begin + static_cast<_Diff>(__limit);
+          const difference_type __pos = __it - __pivot;
+          constexpr auto __first      = -__limit;
+          const auto __last           = static_cast<difference_type>(__width - static_cast<_Unsigned>(__limit) - 1);
+          if (__n > 0 && __pos > __last - __n)
+          {
+            __it = __begin + static_cast<_Diff>(__pos - (__last - __n) - 1);
+            __advance<_Idx - 1>(1);
+          }
+          else if (__n < 0 && __pos < __first - __n)
+          {
+            const auto __wrapped = __last + (__pos - (__first - __n) + 1);
+            __it                 = __pivot + static_cast<_Diff>(__wrapped);
+            __advance<_Idx - 1>(-1);
+          }
+          else
+          {
+            __it = __pivot + static_cast<_Diff>(__pos + __n);
+          }
+          return;
+        }
+        const auto __size              = static_cast<difference_type>(__width);
         const difference_type __offset = __it - __begin;
         difference_type __carry        = __n / __size;
         difference_type __remainder    = __n % __size;
@@ -382,6 +411,11 @@ public:
     _CCCL_REQUIRES(_Check::__random)
     _CCCL_API constexpr __iterator& operator-=(difference_type __n)
     {
+      if (__n == numeric_limits<difference_type>::min())
+      {
+        *this += numeric_limits<difference_type>::max();
+        return ++*this;
+      }
       return *this += -__n;
     }
 

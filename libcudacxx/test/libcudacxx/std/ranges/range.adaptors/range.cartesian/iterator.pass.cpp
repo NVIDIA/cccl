@@ -51,6 +51,20 @@ TEST_FUNC constexpr bool test_large_distances()
   ++pos;
   assert(nested.end() - pos == limit);
   assert(pos - nested.end() == -limit);
+  assert(nested.begin() + 2 == pos);
+  assert(nested.end() - limit == pos);
+  auto last = nested.begin() + limit;
+  last += 1;
+  assert(nested.end() - 1 == last);
+  assert(last + 1 == nested.end());
+  assert(last + cuda::std::numeric_limits<Diff>::min() == nested.begin());
+  assert(nested.begin() - cuda::std::numeric_limits<Diff>::min() == last);
+
+  auto rows     = views::cartesian_product(views::repeat(0, 2), large);
+  auto boundary = rows.begin() + limit;
+  boundary += 2;
+  assert(boundary == rows.end() - limit - 2);
+  assert(boundary - 2 == rows.begin() + limit);
 
   auto empty = views::cartesian_product(r, r, views::empty<int>);
   assert(cuda::std::default_sentinel - empty.begin() == 0);
