@@ -393,7 +393,7 @@ ThreadLoad(T const* ptr, detail::constant_t<MODIFIER> /*modifier*/, ::cuda::std:
   using DeviceWord              = typename UnitWord<T>::DeviceWord;
   constexpr int DEVICE_MULTIPLE = sizeof(T) / sizeof(DeviceWord);
 
-  DeviceWord words[DEVICE_MULTIPLE];
+  alignas(T) DeviceWord words[DEVICE_MULTIPLE];
   _CUB::detail::unrolled_thread_load_impl<CacheLoadModifier(MODIFIER)>(
     reinterpret_cast<const DeviceWord*>(ptr), words, ::cuda::std::make_integer_sequence<int, DEVICE_MULTIPLE>{});
   return *reinterpret_cast<T*>(words);
@@ -428,7 +428,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE detail::it_value_t<RandomAccessIterator> Thre
     using LoadWord = detail::thread_load_word_t<MODIFIER, T>;
     // NOLINTNEXTLINE(bugprone-sizeof-expression)
     constexpr int LOAD_MULTIPLE = sizeof(T) / sizeof(LoadWord);
-    LoadWord words[LOAD_MULTIPLE];
+    alignas(T) LoadWord words[LOAD_MULTIPLE];
     _CUB::detail::unrolled_thread_load_impl<MODIFIER>(
       reinterpret_cast<const LoadWord*>(::cuda::std::to_address(itr)),
       words,

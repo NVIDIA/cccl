@@ -280,7 +280,7 @@ private:
   {
     // Move array of uninitialized words, then alias and assign to return
     // value
-    TextureWord words[TEXTURE_MULTIPLE];
+    alignas(T) TextureWord words[TEXTURE_MULTIPLE];
 
     const auto tex_idx_base = tex_offset * TEXTURE_MULTIPLE;
 
