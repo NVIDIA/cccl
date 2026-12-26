@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__random/uniform_int_distribution.h>
@@ -87,9 +88,9 @@ _CCCL_HOST_DEVICE_API _SampleIterator __sample(
   _Distance __n,
   _UniformRandomNumberGenerator& __g)
 {
-  using _PopCategory = __iterator_traits_category_or_concept_t<_PopulationIterator>;
+  using _PopCategory = __classic_input_category_t<_PopulationIterator>;
   using _Difference  = typename iterator_traits<_PopulationIterator>::difference_type;
-  static_assert(__has_forward_traversal<_PopulationIterator> || __has_random_access_traversal<_SampleIterator>,
+  static_assert(__has_forward_input_traversal<_PopulationIterator> || __has_random_access_traversal<_SampleIterator>,
                 "SampleIterator must meet the requirements of RandomAccessIterator");
   using _CommonType = common_type_t<_Distance, _Difference>;
   _CCCL_ASSERT(!is_signed_v<_Distance> || __n >= 0, "N must be a positive number.");
