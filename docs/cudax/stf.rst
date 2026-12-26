@@ -936,25 +936,21 @@ access to any mutable state in the selector.
 
 A graph task is resolved when the graph is built. Replays use the
 recorded device. The selector chooses where a task executes. The caller
-controls when to submit it.
+controls when to submit it. CUDASTF infers dependencies in submission
+order, so callers must preserve the order of conflicting accesses.
 
-Ordering and timing a batch
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Measuring task costs for placement
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-An application can keep tasks returned by ``ctx.task(...)`` in a container,
-then submit each one with ``operator->*``. Build the order before submitting
-any work. CUDASTF infers dependencies from **submission order**. For
-example, if a task reads a tile and the next task overwrites it, reversing
-them changes the value read. Choose among ready tasks only, and preserve
-ordering constraints on side effects outside the declared accesses.
+``cudax/examples/stf/earliest_finish.cu`` submits two batches of independent
+tasks in the same order. The selector in ``earliest_finish.cuh`` assumes
+identical GPUs and ignores transfer costs. It assigns each task to the
+first GPU predicted to become available. The first batch gives all tasks
+equal weight. The second uses the measured kernel time for each slice size.
 
-``cudax/examples/stf/task_order.cu`` demonstrates this for ordinary reads
-and writes. It compares logical data handles, so two tiles with the same
-debugging symbol remain independent. It uses ``device_auto.cuh`` from the
-same directory to select a GPU for each ready task. The example records
-a pair of timed events on each task's stream and reads them after blocking
-finalization. A second batch uses the measured durations. This measures
-the work between the events and excludes transfers before the task body.
+The application records timed events on each task's stream around the
+kernel launch. Reading the events after ``ctx.finalize()`` avoids waiting
+after each launch and excludes data transfers before the task body.
 
 For offline profiling, set ``CUDASTF_CALIBRATION_FILE`` to an output path.
 CUDASTF writes a CSV file at program exit with columns ``task``, ``size``,
@@ -963,26 +959,6 @@ dependency footprints. Times are in milliseconds. Calibration covers both
 typed and untyped stream tasks submitted with ``operator->*``. It synchronizes
 the end event of each measured task and can affect overlap. Graph construction
 does not measure replay times.
-
-Migrating automatic placement and deferred work
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-- Replace ``exec_place::device_auto()`` with an application-owned selector.
-  The selected device supplies the implicit data place. The
-  ``data_place::device_auto()`` placeholder has been removed.
-- Replace ``deferred_task``, ``deferred_parallel_for`` and
-  ``deferred_host_launch`` with stored tasks or callables that issue
-  ordinary ``task``, ``parallel_for`` and ``host_launch`` calls. Use application
-  indices to record and replay an order. The reorderer-specific
-  ``get_submission_time_ms()`` has been removed.
-- Placement, order and model files now belong to the application.
-  CUDASTF no longer reads ``CUDASTF_SCHEDULE``, ``CUDASTF_SCHEDULE_FILE``,
-  ``CUDASTF_HEFT_SCHEDULE``, ``CUDASTF_TASK_STATISTICS``,
-  ``CUDASTF_TASK_ORDER`` or ``CUDASTF_ORDER_FILE``.
-- In a selector, read ``dep.get_data().get_symbol()`` and
-  ``dep.get_data().get_data_interface().data_footprint()`` directly.
-  Use ``t.get_unique_id()`` to identify a live task. The scheduler's
-  separate ``get_mapping_id()`` has been removed.
 
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^

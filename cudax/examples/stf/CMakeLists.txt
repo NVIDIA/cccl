@@ -14,7 +14,7 @@ set(
   explicit_data_places.cu
   partitioned_axpy.cu
   placement_scoring.cu
-  task_order.cu
+  earliest_finish.cu
   thrust_zip_iterator.cu
   1f1b.cu
 )
