@@ -87,6 +87,12 @@ template <class _Tp, class... _Properties>
 class buffer;
 _CCCL_END_NAMESPACE_ABI_VER4_BUMP
 
+template <class _Range, class _Tp>
+inline constexpr bool __is_buffer_of_v = false;
+
+template <class _Tp, class... _Properties>
+inline constexpr bool __is_buffer_of_v<buffer<_Tp, _Properties...>, _Tp> = true;
+
 template <class _Tp, class... _Properties>
 [[nodiscard]] _CCCL_HOST_API ::cuda::buffer<_Tp, _Properties...>
 __acquire_buffer(::cuda::__allocation_info<_Tp, _Properties...>&& __info);
@@ -1387,7 +1393,8 @@ _CCCL_TEMPLATE(class _Tp,
 _CCCL_REQUIRES(
   ::cuda::mr::synchronous_resource_with<::cuda::std::decay_t<_Resource>, _FirstProperty, _RestProperties...> _CCCL_AND
     __buffer_compatible_env<_Env> _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+      && !::cuda::__is_buffer_of_v<::cuda::std::decay_t<_Range>, _Tp>))
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _FirstProperty, _RestProperties...>
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
@@ -1410,7 +1417,8 @@ _CCCL_TEMPLATE(class _Tp, class _Resource, class _Range, class _Env = ::cuda::st
 _CCCL_REQUIRES(::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
                  _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>>
                    _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+                     && !::cuda::__is_buffer_of_v<::cuda::std::decay_t<_Range>, _Tp>))
 [[nodiscard]] _CCCL_HOST_API auto
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
