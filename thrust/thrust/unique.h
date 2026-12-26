@@ -1011,7 +1011,7 @@ _CCCL_HOST_API ::cuda::std::pair<OutputIterator1, OutputIterator2> unique_by_key
  *
  *  \see unique_copy
  *  \see unique_by_key_copy
- *  \see reduce_by_key_copy
+ *  \see reduce_by_key
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -1058,7 +1058,7 @@ _CCCL_HOST_DEVICE_API thrust::detail::it_difference_t<ForwardIterator> unique_co
  *
  *  \see unique_copy
  *  \see unique_by_key_copy
- *  \see reduce_by_key_copy
+ *  \see reduce_by_key
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -1099,7 +1099,7 @@ _CCCL_HOST_DEVICE_API thrust::detail::it_difference_t<ForwardIterator> unique_co
  *
  *  \see unique_copy
  *  \see unique_by_key_copy
- *  \see reduce_by_key_copy
+ *  \see reduce_by_key
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
@@ -1139,7 +1139,7 @@ unique_count(ForwardIterator first, ForwardIterator last, BinaryPredicate binary
  *
  *  \see unique_copy
  *  \see unique_by_key_copy
- *  \see reduce_by_key_copy
+ *  \see reduce_by_key
  *
  *  \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0

@@ -221,7 +221,7 @@ using minimum CCCL_DEPRECATED_BECAUSE("Use cuda::minimum instead") = ::cuda::min
  *  assert(x == pj1(x,y));
  *  \endcode
  *
- *  \see identity
+ *  \see https://en.cppreference.com/w/cpp/utility/functional/identity
  *  \see project2nd
  *
  *  \verbatim embed:rst:leading-asterisk
@@ -270,7 +270,7 @@ struct project1st<void, void>
  *  assert(y == pj2(x,y));
  *  \endcode
  *
- *  \see identity
+ *  \see https://en.cppreference.com/w/cpp/utility/functional/identity
  *  \see project1st
  *
  *  \verbatim embed:rst:leading-asterisk

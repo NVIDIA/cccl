@@ -112,11 +112,11 @@ using ::cuda::std::tuple_size;
  *  \endcode
  *
  *  \see pair
- *  \see get
- *  \see make_tuple
+ *  \see https://en.cppreference.com/w/cpp/utility/tuple/get
+ *  \see https://en.cppreference.com/w/cpp/utility/tuple/make_tuple
  *  \see tuple_element
  *  \see tuple_size
- *  \see tie
+ *  \see https://en.cppreference.com/w/cpp/utility/tuple/tie
  *
  *  \deprecated Use cuda::std::tuple instead
  *
