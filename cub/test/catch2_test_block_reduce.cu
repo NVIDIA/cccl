@@ -143,12 +143,6 @@ using algorithm =
   c2h::enum_type_list<cub::BlockReduceAlgorithm,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
-                      cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS>;
-// BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC atomically adds warp aggregates, so it requires arithmetic types
-using arithmetic_algorithm =
-  c2h::enum_type_list<cub::BlockReduceAlgorithm,
-                      cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING,
-                      cub::BlockReduceAlgorithm::BLOCK_REDUCE_RAKING_COMMUTATIVE_ONLY,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS,
                       cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC>;
 
@@ -173,7 +167,7 @@ CUB_TEST("Block reduce works with sum",
          items_per_thread,
          block_dim_xs,
          block_dim_yzs,
-         arithmetic_algorithm)
+         algorithm)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -205,7 +199,7 @@ CUB_TEST("Block reduce works with sum in partial tiles",
          single_item_per_thread,
          block_dim_xs,
          block_dim_yzs,
-         arithmetic_algorithm)
+         algorithm)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -237,7 +231,7 @@ CUB_TEST("Block reduce works with custom op",
          items_per_thread,
          block_dim_xs,
          block_dim_yzs,
-         arithmetic_algorithm)
+         algorithm)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -269,7 +263,7 @@ CUB_TEST("Block reduce works with custom op in partial tiles",
          single_item_per_thread,
          block_dim_xs,
          block_dim_yzs,
-         arithmetic_algorithm)
+         algorithm)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -301,7 +295,7 @@ CUB_TEST("Block reduce treats num_valid larger than the block size as a full til
          single_item_per_thread,
          block_dim_xs,
          block_dim_yzs,
-         arithmetic_algorithm)
+         algorithm)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;

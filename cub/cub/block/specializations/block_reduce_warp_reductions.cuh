@@ -38,6 +38,9 @@
 #include <cuda/std/__atomic/order.h>
 #include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__functional/operations.h>
+#include <cuda/std/__type_traits/is_arithmetic.h>
+#include <cuda/std/__type_traits/is_same.h>
+#include <cuda/std/__type_traits/remove_cv.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -123,6 +126,9 @@ struct BlockReduceWarpReductions
   //! Returns block-wide aggregate in *thread*\ :sub:`0`.
   //! @endrst
   //!
+  //! @tparam FullTile
+  //!   **[inferred]** Whether this is a full tile
+  //!
   //! @tparam ReductionOp
   //!   **[inferred]** Binary reduction operator type
   //!
@@ -131,9 +137,12 @@ struct BlockReduceWarpReductions
   //!
   //! @param[in] warp_aggregate
   //!   **[**\ *lane*\ :sub:`0` **only]** Warp-wide aggregate reduction of input items
-  template <typename ReductionOp>
+  //!
+  //! @param[in] num_valid
+  //!   Number of valid elements (may be less than threads_per_block)
+  template <bool FullTile, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T
-  ApplyWarpAggregatesNonDeterministic(ReductionOp /*reduction_op*/, T warp_aggregate)
+  ApplyWarpAggregatesNonDeterministic(ReductionOp /*reduction_op*/, T warp_aggregate, int num_valid)
   {
     if (linear_tid == 0)
     {
@@ -143,7 +152,7 @@ struct BlockReduceWarpReductions
     __syncthreads();
 
     // Warp 0 already contributed its aggregate above since it is also linear_tid == 0
-    if (lane_id == 0 && warp_id != 0)
+    if (lane_id == 0 && warp_id != 0 && (FullTile || (warp_id * logical_warp_size < num_valid)))
     {
       // TODO: replace this with other atomic operations when specified
       const ::cuda::atomic_ref<T, ::cuda::thread_scope_block> atomic_target(temp_storage.warp_aggregates[0]);
@@ -280,16 +289,17 @@ struct BlockReduceWarpReductions
     }
 
     // Update outputs and block_aggregate with warp-wide aggregates from lane-0s
-    // The atomic accumulation of warp aggregates is only valid for addition
-    if constexpr (IsDeterministic || !::cuda::__is_cuda_std_plus_v<ReductionOp, T>)
+    // Atomic accumulation of warp aggregates is only supported for addition on arithmetic types up to 8 bytes
+    constexpr bool use_atomic_add =
+      !IsDeterministic && ::cuda::__is_cuda_std_plus_v<ReductionOp, T> && ::cuda::std::is_arithmetic_v<T>
+      && !::cuda::std::is_same_v<::cuda::std::remove_cv_t<T>, bool> && (sizeof(T) <= 8);
+    if constexpr (!use_atomic_add)
     {
       return ApplyWarpAggregates<FullTile>(reduction_op, input, num_valid);
     }
     else
     {
-      // Warps without valid items contribute the additive identity
-      const T add_value = (FullTile || warp_offset < num_valid) ? input : T{};
-      return ApplyWarpAggregatesNonDeterministic(reduction_op, add_value);
+      return ApplyWarpAggregatesNonDeterministic<FullTile>(reduction_op, input, num_valid);
     }
   }
 };
