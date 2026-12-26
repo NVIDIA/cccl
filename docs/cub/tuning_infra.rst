@@ -125,7 +125,7 @@ See :ref:`cub-policy-selectors` for a full explanation.
 The tuning infrastructure will use the :code:`TUNE_BASE` macro to distinguish between compiling the base version (i.e. baseline) of a benchmark
 and compiling a variant for a given set of tuning parameters.
 When base is used, no custom policy selector is specified, so CUB's default tunings are used.
-If :code:`TUNE_BASE` is not defined, we define a custom policy selector
+If :code:`TUNE_BASE` is zero or not defined, we define a custom policy selector
 that specifies the values for the current variant (i.e. the current set of tuning parameters),
 which are derived from the parameter macros defined in the :code:`%RANGE%` comments, which define the search space.
 This custom policy selector is passed to :code:`cuda::execution::tune`,
@@ -189,7 +189,7 @@ For this, you can optionally provide information on the memory reads and writes 
 Finally, the actual benchmark region then calls the public CUB API with an appropriate environment.
 Temporary storage allocation is handled automatically by a caching allocator provided through the environment.
 The CUDA stream is provided by the :code:`nvbench::launch` parameter of the benchmark lambda.
-When tuning (:code:`TUNE_BASE` is not defined),
+When tuning (:code:`#if !TUNE_BASE`),
 an instance of the custom policy selector is wrapped by :code:`cuda::execution::tune` and passed to the environment as well.
 
 .. code:: c++
@@ -207,8 +207,21 @@ an instance of the custom policy selector is wrapped by :code:`cuda::execution::
       cub::DeviceReduce::Reduce(d_in, d_out, elements, op_t{}, init, env);
     });
 
-This concludes defining the benchmark function.
-Now we need to tell NVBench about it.
+++++++++++++++++++
+Checking a Variant
+++++++++++++++++++
+
+When optimizing an algorithm, run its :code:`*.variant` executable with the tuning parameters you are testing.
+Each CMake configuration resets :code:`TUNE_BASE` to 1 in the generated :code:`*.variant.h`.
+For manual tuning, change that definition to :code:`#define TUNE_BASE 0` after configuring,
+define the tuning parameters in the same header, and rebuild the variant.
+
+Under :code:`#if !TUNE_BASE`, check each workload before timing it.
+For example, :code:`cub/benchmarks/bench/adjacent_difference/subtract_left.cu` passes the same launcher to
+:code:`verify_tuning` and :code:`state.exec`.
+The helper runs the launcher once and checks each output with an independent predicate on the same stream.
+For algorithms that modify their inputs, restore them before timing.
+On failure, the helper exits with a nonzero status so the tuner discards all measurements from that run.
 
 ++++++++++++++++++
 NVBench Attributes
