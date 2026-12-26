@@ -58,13 +58,14 @@ namespace cuda::experimental::stf
 {
 _CCCL_HOST_API inline void task::resolve_place()
 {
-  // A task_place inherits the invalid affinity of a default exec_place::impl.
-  // Avoid a dynamic_cast for concrete places and for an already resolved launch.
-  if (!get_affine_data_place().is_invalid())
+  // A task can override its data affinity independently of the execution place.
+  // Skip the cast for host and device places, including an already resolved launch.
+  auto& place = get_exec_place();
+  if (place.is_device() || place.is_host())
   {
     return;
   }
-  if (const auto* selector = dynamic_cast<const task_place*>(get_exec_place().get_impl().get()))
+  if (const auto* selector = dynamic_cast<const task_place*>(place.get_impl().get()))
   {
     EXPECT(get_task_phase() == phase::setup);
     reserved::ensure_task_deps_initialized(get_task_deps());
@@ -73,7 +74,11 @@ _CCCL_HOST_API inline void task::resolve_place()
     {
       _CCCL_THROW_STD(invalid_argument, "task_place::resolve must return a concrete device execution place");
     }
-    on(mv(chosen));
+    if (get_affine_data_place().is_invalid())
+    {
+      set_affine_data_place(chosen.affine_data_place());
+    }
+    place = mv(chosen);
   }
 }
 

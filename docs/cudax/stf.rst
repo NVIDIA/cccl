@@ -929,10 +929,11 @@ including access modes, data symbols and footprints. A footprint has the
 units of the data interface, which for a slice counts elements. Keep
 references to this task and its dependencies local to the call.
 
-Return a concrete single-device execution place. CUDASTF uses it for that
-task and its implicit data placement. The original selector can be reused
-for other tasks. If several host threads share a selector, synchronize
-access to any mutable state in the selector.
+Return a concrete single-device execution place. The chosen device supplies
+the default data affinity. Setting an explicit data affinity on the task
+preserves that override and still runs the selector. The original selector
+can be reused for other tasks. If several host threads share a selector,
+synchronize access to any mutable state in the selector.
 
 A graph task is resolved when the graph is built. Replays use the
 recorded device. The selector chooses where a task executes. The caller
