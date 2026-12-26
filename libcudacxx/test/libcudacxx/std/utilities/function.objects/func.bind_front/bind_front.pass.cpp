@@ -22,6 +22,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "callable_types.h"
 #include "test_macros.h"
 
@@ -388,6 +390,13 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
     }
     {
       CopyCallable<bool> value(true);
+
+      // Constructing the wrapper stores both the callable and the bound arguments.
+      static_assert(!noexcept(cuda::std::bind_front(value)));
+      static_assert(!noexcept(cuda::std::bind_front(cuda::std::move(value), 1)));
+      static_assert(!noexcept(cuda::std::bind_front(TakeAnything{}, value)));
+      static_assert(noexcept(cuda::std::bind_front(TakeAnything{}, 1)));
+
       auto ret = cuda::std::bind_front(value, 1);
       assert(ret());
       assert(ret(1, 2, 3));
@@ -465,10 +474,38 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   return true;
 }
 
+#if TEST_HAS_EXCEPTIONS()
+void test_throwing_copy()
+{
+  struct ThrowsOnCopy : TakeAnything
+  {
+    ThrowsOnCopy() = default;
+    TEST_HOST_DEVICE_FUNC ThrowsOnCopy(const ThrowsOnCopy&)
+    {
+      NV_IF_TARGET(NV_IS_HOST, (TEST_THROW(42);))
+    }
+  };
+
+  ThrowsOnCopy f;
+  try
+  {
+    (void) cuda::std::bind_front(f, 1);
+    assert(false);
+  }
+  catch (int value)
+  {
+    assert(value == 42);
+  }
+}
+#endif // TEST_HAS_EXCEPTIONS()
+
 int main(int, char**)
 {
   test();
   static_assert(test());
+#if TEST_HAS_EXCEPTIONS()
+  NV_IF_TARGET(NV_IS_HOST, (test_throwing_copy();))
+#endif // TEST_HAS_EXCEPTIONS()
 
   return 0;
 }
