@@ -87,8 +87,8 @@ itself, and copy the limbs without renormalizing: ``fp32mp2_stat_low(x)``.
 
 A scalar converts into the wrapper as it does into the wrapped type: implicitly where ``fpmp2``
 converts implicitly, by a cast where ``fpmp2`` asks for one, and to the same two limbs. With the
-default ``CCCL_FPMP_EXPLICIT_CASTS=1``, ``fp32mp2_stat s = d;`` is therefore rejected for a
-``double``, as ``fp32mp2 x = d;`` is, while ``fp32mp2_stat(d)`` and ``s = d`` are accepted.
+default ``CCCL_FPMP_EXPLICIT_CASTS=1``, ``fp32mp2_stat s = d;`` and ``s = d;`` are therefore
+rejected for a ``double``, as they are for ``fp32mp2``, while ``fp32mp2_stat(d)`` is accepted.
 A class type that converts to a scalar constructs the wrapper wherever it constructs ``fpmp2``.
 
 Selective instrumentation

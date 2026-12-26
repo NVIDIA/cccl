@@ -15,9 +15,10 @@
  *        places and composite data places
  */
 
-#include <cuda/experimental/__places/partitions/tiled_partition.cuh>
-#include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cassert>
 #include <cmath>

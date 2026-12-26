@@ -11,7 +11,6 @@
 #include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/logical.h>
 #include <thrust/memory.h>
 #include <thrust/sequence.h>
 

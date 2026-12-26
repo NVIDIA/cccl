@@ -54,13 +54,13 @@ class this_grid;
 template <class _Unit, class _ParentGroup, class _MappingResult, class _SynchronizerInstance>
 class generic_group;
 
-template <class _Unit, class _ParentGroup, class _MappingResult>
+template <class _Unit, class _ParentGroup, class _MappingResult, class _SynchronizerInstance>
 class virtual_group;
 
 template <class _Hierarchy>
 class coalesced_group;
 
-template <class _Unit, class _Group, class _MappingResult>
+template <class _Unit, class _Group, class _MappingResult, class _SynchronizerInstance>
 class group_view;
 
 // mappings
@@ -132,6 +132,9 @@ struct by_unit_count_t;
 struct non_exhaustive_t;
 struct parent_group_t;
 struct __private_tag;
+
+// arrival tokens
+struct _CCCL_TYPE_VISIBILITY_DEFAULT disabled_arrival_token;
 
 inline constexpr ::cuda::std::uint32_t __invalid_count_or_rank = 0xffff'ffff;
 

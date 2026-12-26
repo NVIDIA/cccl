@@ -26,6 +26,7 @@
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/mapping/mapping_result.h>
 #  include <cuda/__coop/__group/range_to_sequence.h>
+#  include <cuda/std/__bit/has_single_bit.h>
 #  include <cuda/std/__concepts/concept_macros.h>
 #  include <cuda/std/__cstddef/types.h>
 #  include <cuda/std/__fwd/span.h>
@@ -57,16 +58,35 @@ struct __group_as_location
 template <::cuda::std::size_t... _Counts>
 struct __group_as_search
 {
-  // Each search node uses two of these compile-time offsets to size its left subtree.
-  static constexpr auto __offsets = [] {
-    ::cuda::std::array<::cuda::std::uint32_t, sizeof...(_Counts) + 1> __result{};
+  using _Offsets _CCCL_NODEBUG = ::cuda::std::array<::cuda::std::uint32_t, sizeof...(_Counts) + 1>;
+
+  [[nodiscard]] _CCCL_API static _CCCL_CONSTEVAL _Offsets __make_offsets() noexcept
+  {
+    _Offsets __result{};
     constexpr ::cuda::std::uint32_t __sizes[]{static_cast<::cuda::std::uint32_t>(_Counts)...};
     for (::cuda::std::size_t __i = 0; __i < sizeof...(_Counts); ++__i)
     {
       __result[__i + 1] = __result[__i] + __sizes[__i];
     }
     return __result;
-  }();
+  }
+
+  // Each search node uses two of these compile-time offsets to size its left subtree.
+  static constexpr auto __offsets = __make_offsets();
+
+  [[nodiscard]] _CCCL_API static _CCCL_CONSTEVAL ::cuda::std::uint32_t
+  __uniform_size(::cuda::std::size_t __first, ::cuda::std::size_t __last)
+  {
+    const auto __size = __offsets[__first + 1] - __offsets[__first];
+    for (auto __i = __first + 1; __i < __last; ++__i)
+    {
+      if (__offsets[__i + 1] - __offsets[__i] != __size)
+      {
+        return 0;
+      }
+    }
+    return __size;
+  }
 
   template <::cuda::std::size_t _First, ::cuda::std::size_t _Last>
   [[nodiscard]] _CCCL_DEVICE_API static constexpr __group_as_location __find(::cuda::std::uint32_t __unit) noexcept
@@ -75,6 +95,13 @@ struct __group_as_search
     {
       constexpr auto __size = __offsets[_Last] - __offsets[_First];
       return {0, 0, __size};
+    }
+    else if constexpr (constexpr ::cuda::std::uint32_t __size = __uniform_size(_First, _Last);
+                       ::cuda::std::has_single_bit(__size))
+    {
+      // Equal power-of-two groups need only a shift and a mask, even within a non-uniform partition.
+      const auto __rank = __unit / __size;
+      return {__rank, __rank * __size, __size};
     }
     else
     {

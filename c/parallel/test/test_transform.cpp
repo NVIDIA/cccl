@@ -1,8 +1,10 @@
 #include <cstdint>
 #include <cstdlib>
+#include <format>
 #include <numeric>
 #include <optional> // std::optional
 #include <string>
+#include <vector>
 
 #include <cuda_runtime.h>
 

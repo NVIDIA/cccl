@@ -7,6 +7,7 @@
 // CG-reduction semantics; the scalar and CG ref methods are separate code paths that need their
 // own coverage.
 
+#include <thrust/device_ptr.h>
 #include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 #include <thrust/sequence.h>

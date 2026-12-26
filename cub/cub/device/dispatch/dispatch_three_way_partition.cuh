@@ -242,12 +242,6 @@ struct dispatch_three_way_partition_if
         return error;
       }
 
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
-      {
-        return error;
-      }
-
       // Sync the stream if specified to flush runtime errors
       if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
       {
@@ -306,12 +300,6 @@ struct dispatch_three_way_partition_if
                     static_cast<per_partition_offset_t>(current_num_items),
                     current_num_tiles,
                     streaming_context)))
-      {
-        return error;
-      }
-
-      // Check for failure to launch
-      if (const auto error = CubDebug(::cudaPeekAtLastError()))
       {
         return error;
       }
@@ -579,12 +567,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -643,12 +625,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
                   static_cast<per_partition_offset_t>(current_num_items),
                   current_num_tiles,
                   streaming_context)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

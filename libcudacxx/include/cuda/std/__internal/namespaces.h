@@ -22,31 +22,43 @@
 
 #include <cuda/std/__internal/version.h>
 
-// During the header testing, we want to check if the code is wrapped by the prologue/epilogue
-#ifdef _CCCL_HEADER_TEST
-#  define _CCCL_PROLOGUE_INCLUDE_CHECK() \
-    static_assert(_CCCL_PROLOGUE_INCLUDED(), "missing #include <cuda/std/__cccl/prologue.h>");
-#else // ^^^ defined(_CCCL_HEADER_TEST) ^^^ / vvv !defined(_CCCL_HEADER_TEST) vvv
-#  define _CCCL_PROLOGUE_INCLUDE_CHECK()
-#endif // ^^^ !defined(_CCCL_HEADER_TEST) ^^^
-
 #define _LIBCUDACXX_ABI_NAMESPACE __4
 #if _LIBCUDACXX_CUDA_ABI_VERSION != 4
 #  error "_LIBCUDACXX_ABI_NAMESPACE does not match _LIBCUDACXX_CUDA_ABI_VERSION"
 #endif // _LIBCUDACXX_CUDA_ABI_VERSION != 4
 
-#define _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS)   \
-  _CCCL_PROLOGUE_INCLUDE_CHECK() namespace _NS \
-  {
-#define _CCCL_END_NAMESPACE_NOVERSION(_NS) \
-  }                                        \
-  _CCCL_PROLOGUE_INCLUDE_CHECK()
-#define _CCCL_BEGIN_NAMESPACE(_NS)                                                \
-  _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS) inline namespace _LIBCUDACXX_ABI_NAMESPACE \
-  {
-#define _CCCL_END_NAMESPACE(_NS) \
-  }                              \
-  _CCCL_END_NAMESPACE_NOVERSION(_NS)
+// During the header testing, we want to check if the code is wrapped by the prologue/epilogue. Every header opens a
+// namespace, so without the check the versioned macros open and close both namespaces themselves.
+#ifdef _CCCL_HEADER_TEST
+#  define _CCCL_PROLOGUE_INCLUDE_CHECK() \
+    static_assert(_CCCL_PROLOGUE_INCLUDED(), "missing #include <cuda/std/__cccl/prologue.h>");
+#  define _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS)   \
+    _CCCL_PROLOGUE_INCLUDE_CHECK() namespace _NS \
+    {
+#  define _CCCL_END_NAMESPACE_NOVERSION(_NS) \
+    }                                        \
+    _CCCL_PROLOGUE_INCLUDE_CHECK()
+#  define _CCCL_BEGIN_NAMESPACE(_NS)                                                \
+    _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS) inline namespace _LIBCUDACXX_ABI_NAMESPACE \
+    {
+#  define _CCCL_END_NAMESPACE(_NS) \
+    }                              \
+    _CCCL_END_NAMESPACE_NOVERSION(_NS)
+#else // ^^^ defined(_CCCL_HEADER_TEST) ^^^ / vvv !defined(_CCCL_HEADER_TEST) vvv
+#  define _CCCL_PROLOGUE_INCLUDE_CHECK()
+#  define _CCCL_BEGIN_NAMESPACE_NOVERSION(_NS) \
+    namespace _NS                              \
+    {
+#  define _CCCL_END_NAMESPACE_NOVERSION(_NS) }
+#  define _CCCL_BEGIN_NAMESPACE(_NS)           \
+    namespace _NS                              \
+    {                                          \
+    inline namespace _LIBCUDACXX_ABI_NAMESPACE \
+    {
+#  define _CCCL_END_NAMESPACE(_NS) \
+    }                              \
+    }
+#endif // ^^^ !defined(_CCCL_HEADER_TEST) ^^^
 
 // Open a namespace for APIs that were version bumped in a minor release
 // Version bump namespace should be removed from the APIs at the next major release

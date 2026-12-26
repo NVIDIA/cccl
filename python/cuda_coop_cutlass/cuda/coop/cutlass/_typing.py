@@ -214,6 +214,7 @@ __all__ = [
 ]
 
 
+SingleThreadGroup = ThreadGroup
 MemoryGroup = ThreadGroup
 BlockGroup = ThreadGroup
 WarpGroup = ThreadGroup

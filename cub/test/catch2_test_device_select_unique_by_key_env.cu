@@ -7,37 +7,37 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/block/block_load.cuh>
-#include <cub/block/block_scan.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_scan.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_select.cuh>
-#include <cub/device/dispatch/tuning/common.cuh>
-#include <cub/device/dispatch/tuning/tuning_unique_by_key.cuh>
-#include <cub/thread/thread_load.cuh>
-#include <cub/util_device.cuh>
+#include <cub/device/dispatch/tuning/common.cuh> // IWYU pragma: keep
+#include <cub/device/dispatch/tuning/tuning_unique_by_key.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
+#include <cub/util_device.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/devices>
-#include <cuda/execution.tune.h>
-#include <cuda/iterator>
+#include <cuda/devices> // IWYU pragma: keep
+#include <cuda/execution.tune.h> // IWYU pragma: keep
+#include <cuda/iterator> // IWYU pragma: keep
 #include <cuda/std/execution>
 #include <cuda/std/functional>
-#include <cuda/std/type_traits>
+#include <cuda/std/type_traits> // IWYU pragma: keep
 #include <cuda/stream>
 
-#include <algorithm>
+#include <algorithm> // IWYU pragma: keep
 #include <cstddef>
-#include <cstdint>
-#include <sstream>
+#include <cstdint> // IWYU pragma: keep
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
-#include "catch2_test_device_select_common.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
+#include "catch2_test_device_select_common.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceSelect::UniqueByKey, device_select_unique_by_key);
 

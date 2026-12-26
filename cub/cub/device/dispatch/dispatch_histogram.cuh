@@ -387,12 +387,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  // Check for failure to launch
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {

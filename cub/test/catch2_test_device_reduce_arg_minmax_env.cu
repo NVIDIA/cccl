@@ -13,7 +13,7 @@ struct stream_registry_factory_t;
 #include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
-#include <thrust/memory.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
 #include <cuda/devices>
 #include <cuda/execution>
@@ -23,14 +23,14 @@ struct stream_registry_factory_t;
 #include <cuda/std/functional>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cstddef>
 
-#include "block_size_extracting_helpers.h"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include <c2h/catch2_test_helper.h>
-#include <c2h/device_and_stream.h>
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceReduce::ArgMinMax, device_arg_minmax);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceReduce::ArgMinLastMax, device_arg_minlastmax);

@@ -8,7 +8,7 @@
 #include <cub/device/dispatch/tuning/tuning_reduce.cuh>
 #include <cub/thread/thread_load.cuh>
 
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 

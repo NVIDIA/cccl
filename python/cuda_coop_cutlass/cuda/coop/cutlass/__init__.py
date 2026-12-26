@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-"""CUB's block and warp primitives for kernels written in the CuTe DSL.
+"""CUB primitives for threads, warps and blocks in CuTe DSL kernels.
 
 Import the package and call its functions inside a kernel:
 

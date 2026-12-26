@@ -104,6 +104,11 @@ struct __barrier_synchronizer_instance
     return true;
   }
 
+  [[nodiscard]] _CCCL_DEVICE_API static constexpr bool provides_specialization()
+  {
+    return false;
+  }
+
   template <class _Hierarchy>
   _CCCL_DEVICE_API void do_sync(const _Hierarchy&) const
   {

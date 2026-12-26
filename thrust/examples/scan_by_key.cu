@@ -1,4 +1,3 @@
-#include <thrust/copy.h>
 #include <thrust/device_vector.h>
 #include <thrust/scan.h>
 

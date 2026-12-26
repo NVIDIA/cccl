@@ -25,6 +25,7 @@
 
 #include <cuda/__functional/operator_properties.h>
 #include <cuda/std/__floating_point/cast.h>
+#include <cuda/std/__floating_point/comparable_int.h>
 #include <cuda/std/__optional/nullopt.h>
 #include <cuda/std/__optional/optional.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -71,7 +72,7 @@ inline constexpr bool is_warp_redux_plus_128bit_supported =
 
 template <typename Op, typename T, typename ReduceOp = ::cuda::std::remove_cvref_t<Op>>
 inline constexpr bool is_warp_redux_min_max_floating_point_supported =
-  is_floating_point_comparable_v<T> && is_cuda_minimum_maximum_v<ReduceOp, T>;
+  ::cuda::std::__is_fp_comparable_v<T> && is_cuda_minimum_maximum_v<ReduceOp, T>;
 
 // redux.sync.{min,max}.f32
 
@@ -322,7 +323,7 @@ _CCCL_FORCEINLINE T warp_redux_min_max_f32(const T input, const ::cuda::std::uin
 //----------------------------------------------------------------------------------------------------------------------
 // Redux Dispatch
 
-template <typename T, typename ReductionOp>
+template <bool AllowFpMinMaxEmulation = true, typename T, typename ReductionOp>
 [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE constexpr ::cuda::std::optional<T>
 warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reduction_op)
 {
@@ -361,11 +362,14 @@ warp_redux(const T input, const ::cuda::std::uint32_t mask, ReductionOp reductio
     }
 #endif // __cccl_ptx_isa >= 860
 
-    using op_t _CCCL_NODEBUG = _CUB::detail::generalize_operator_t<ReductionOp>;
-    const auto value         = _CUB::detail::floating_point_min_max_conversion(input, op_t{});
-    if (const auto output = _CUB::detail::warp_redux(value, mask, op_t{}))
+    if constexpr (AllowFpMinMaxEmulation)
     {
-      return _CUB::detail::comparable_int_to_floating_point<T>(*output);
+      using op_t _CCCL_NODEBUG = _CUB::detail::generalize_operator_t<ReductionOp>;
+      const auto value         = _CUB::detail::floating_point_min_max_conversion(input, op_t{});
+      if (const auto output = _CUB::detail::warp_redux(value, mask, op_t{}))
+      {
+        return ::cuda::std::__fp_from_comparable_int<T>(*output);
+      }
     }
   }
   return ::cuda::std::nullopt;

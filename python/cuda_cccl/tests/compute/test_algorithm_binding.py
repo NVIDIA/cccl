@@ -155,6 +155,40 @@ def test_bound_reduce_preserves_computation(
     )
 
 
+@pytest.mark.parametrize(
+    "factory, initializer_arg, expected",
+    [
+        pytest.param(compute.make_reduce_into, "h_init", [13], id="reduce"),
+        pytest.param(compute.make_exclusive_scan, "init_value", [7, 8, 10], id="scan"),
+    ],
+)
+@pytest.mark.parametrize("restored", [False, True], ids=["factory", "deserialized"])
+def test_invalid_stream_does_not_bind_initializer(
+    factory, initializer_arg, expected, restored, cuda_stream
+):
+    h_in = np.asarray([1, 2, 3], dtype=np.int32)
+    initial = {initializer_arg: np.asarray([7], dtype=np.int32)}
+    replacement = {initializer_arg: np.asarray([100], dtype=np.int32)}
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_out = DeviceArray.empty(len(expected), h_in.dtype, stream=cuda_stream)
+    executor = factory(d_in=d_in, d_out=d_out, op=OpKind.PLUS, **initial)
+    if restored:
+        executor = compute.deserialize(compute.serialize(executor))
+
+    arguments = dict(d_in=d_in, d_out=d_out, num_items=h_in.size)
+    with pytest.raises(TypeError, match="__cuda_stream__"):
+        executor(temp_storage=None, stream=object(), **arguments, **replacement)
+
+    arguments["stream"] = cuda_stream
+    if restored:
+        with pytest.raises(ValueError, match=f"Pass {initializer_arg} explicitly"):
+            executor(temp_storage=None, **arguments)
+        arguments.update(initial)
+
+    _execute_with_workspace(executor, arguments, cuda_stream)
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), expected)
+
+
 def _make_is_positive_op(dtype, device):
     value_type = {np.int32: "int", np.float64: "double"}[dtype]
     name = f"is_positive_{np.dtype(dtype).name}"

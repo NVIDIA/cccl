@@ -25,10 +25,9 @@
 
 #  include <cuda/__coop/__group/dispatch.h>
 #  include <cuda/__coop/__group/fwd.h>
-#  include <cuda/__coop/__group/group_view.h>
+#  include <cuda/__coop/__group/group_view.h> // IWYU pragma: keep
 #  include <cuda/__coop/__group/reconstruct_hierarchy.h>
 #  include <cuda/__coop/__group/synchronizer/level_synchronizer.h>
-#  include <cuda/__coop/__group/traits.h>
 #  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__hierarchy/queries/count.h>
 #  include <cuda/__hierarchy/queries/rank.h>

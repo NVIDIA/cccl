@@ -1,28 +1,28 @@
 // SPDX-FileCopyrightText: Copyright (c) 2011-2024, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: BSD-3
 
-#include <cub/detail/double_buffer.cuh>
+#include <cub/detail/double_buffer.cuh> // IWYU pragma: keep
 #include <cub/device/device_segmented_sort.cuh>
 
-#include <thrust/copy.h>
-#include <thrust/equal.h>
-#include <thrust/memory.h>
+#include <thrust/copy.h> // IWYU pragma: keep
+#include <thrust/equal.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/cmath>
-#include <cuda/iterator>
+#include <cuda/cmath> // IWYU pragma: keep
+#include <cuda/iterator> // IWYU pragma: keep
 #include <cuda/std/cstdint>
-#include <cuda/std/limits>
+#include <cuda/std/limits> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
-#include "catch2_radix_sort_helper.cuh"
+#include "catch2_radix_sort_helper.cuh" // IWYU pragma: keep
 #include "catch2_segmented_sort_helper.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
-#include <c2h/catch2_allocation_failure.h>
+#include <c2h/catch2_allocation_failure.h> // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector_generators.h>
+#include <c2h/vector_generators.h> // IWYU pragma: keep
 
 // FIXME: Graph launch disabled, algorithm syncs internally. WAR exists for device-launch, figure out how to enable for
 // graph launch.

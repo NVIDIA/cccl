@@ -9,6 +9,8 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cmath>
 #include <cstddef>

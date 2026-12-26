@@ -147,12 +147,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t invok
     return error;
   }
 
-  // Check for failure to launch
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
@@ -304,12 +298,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t invok
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     if (chunk_index + 1 < num_chunks)
     {
       d_in += num_current_items;
@@ -367,12 +355,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t invok
     }
   }();
   if (const auto error = CubDebug(second_pass_error))
-  {
-    return error;
-  }
-
-  // Check for failure to launch
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
   {
     return error;
   }

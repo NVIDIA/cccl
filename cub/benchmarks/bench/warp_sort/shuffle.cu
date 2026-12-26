@@ -6,8 +6,11 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 
+#include <cstddef>
+
 #include <device_side_benchmark.cuh>
-#include <nvbench_helper.cuh>
+
+#include <nvbench/nvbench.cuh>
 
 namespace
 {

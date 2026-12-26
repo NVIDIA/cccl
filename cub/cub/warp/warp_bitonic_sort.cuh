@@ -425,7 +425,7 @@ private:
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>  // or equivalently <cub/warp/warp_bitonic_sort.cuh>
+//!    #include <cub/warp/warp_bitonic_sort.cuh>
 //!
 //!    struct CustomLess
 //!    {

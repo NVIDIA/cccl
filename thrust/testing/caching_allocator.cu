@@ -1,5 +1,3 @@
-#include <thrust/detail/config.h>
-
 #include <thrust/detail/caching_allocator.h>
 
 #include <cuda/std/__memory/allocator_traits.h>

@@ -184,6 +184,8 @@ projects:
       - 'ci/validate_cuda_coop_cutlass_artifacts\.py$'
       - 'ci/verify_cuda_coop_cutlass_index\.py$'
       - 'ci/test/test_cuda_coop_cutlass_ci\.py$'
+      - 'ci/test/test_benchmark_python_project\.py$'
+      - 'ci/bench/compare_paths\.sh$'
 
   packaging:
     name: "CCCL Packaging"
@@ -312,12 +314,15 @@ ignore_regexes:
   - '^\.vscode/launch\.json$'
   - "benchmarks/scripts/" # Python+bash scripts for running benchmarks, not used in tests.
   - 'cccl-version.json'
-  - 'ci/bench/'
+  # compare_paths.sh is exercised by ci/test/test_benchmark_python_project.py,
+  # which the cuda_coop_cutlass jobs run, so it must not be ignored.
+  - 'ci/bench/(?!compare_paths\.sh$)'
   - 'ci/bench.+yaml'
   - 'ci/flashinfer/'
   - 'ci/matx/'
   - 'ci/pytorch/'
   - 'ci/rapids/'
+  - 'ci/sglang/'
   - '^ci/util/pre-commit/'
   - 'ci/vllm/'
   - 'docs/(?!python/coop_cutlass/(cutlass_integration_example|debugger_walkthrough)\.py$)'

@@ -3,7 +3,7 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
-#include <cub/device/device_transform.cuh>
+#include <cub/device/device_transform.cuh> // IWYU pragma: keep
 #include <cub/device/dispatch/dispatch_transform_tile_config.cuh>
 
 #include "cub_test_macros.h"

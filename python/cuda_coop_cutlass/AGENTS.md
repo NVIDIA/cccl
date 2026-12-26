@@ -30,9 +30,8 @@ for the maintenance workflow.
   `python/cuda_coop_cutlass/tests/runtime/` through `literalinclude`, with
   markers when it shows part of the file. The kernel and launcher in
   `docs/python/coop_cutlass/visualizations/index.rst` hold no primitive
-  call and are written in the page. Preserve the markers. The Sphinx
-  build drops an include whose file or marker is missing and still passes,
-  so after changing a marker, an include or `api.rst`, run
+  call and are written in the page. Preserve the markers. After changing a
+  marker, an include or `api.rst`, run
   `python -m pytest python/cuda_coop_cutlass/tests/test_docs_sources.py`. It
   checks the file and markers of each include, the GitHub link above each
   include in a docstring, and the `currentmodule` reset. It needs no GPU.

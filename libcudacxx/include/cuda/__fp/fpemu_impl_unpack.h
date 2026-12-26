@@ -137,17 +137,15 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_pack(__fpbits64_unpa
   const int32_t __e   = static_cast<int32_t>(__x.exponent) - 1;
   int32_t __exponent  = __e > 0 ? __e : 0;
 
-  // A count of the width of the mantissa or more is undefined, also on the device, where the
-  // optimizer folds such a shift of a constant to an arbitrary value. Bit 63 of the mantissa
-  // is clear, so 63 shifts everything out.
-  int __shift = __e > 0 ? 0 : -__e;
-  __shift     = (__shift > 63) ? 63 : __shift;
+  // A deep underflow gives a count of the width of the mantissa or more. The saturating shifts
+  // then discard every bit.
+  const int __shift = __e > 0 ? 0 : -__e;
 
   if (__shift > 0)
   {
-    const uint64_t __mask                 = (1ULL << __shift) - 1;
+    const uint64_t __mask                 = ~::cuda::__fpemu_shl_sat(~uint64_t{0}, __shift);
     [[maybe_unused]] const bool __inexact = (__x.mantissa & __mask) != 0;
-    __x.mantissa >>= __shift;
+    __x.mantissa                          = ::cuda::__fpemu_shr_sat(__x.mantissa, __shift);
     if constexpr (_Rm == __fpemu_rounding::rn)
     {
       if (__inexact)

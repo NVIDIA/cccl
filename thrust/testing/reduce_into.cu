@@ -6,7 +6,6 @@
 #include <thrust/reduce.h>
 
 #include <cstddef>
-#include <limits>
 
 #include <unittest/unittest.h>
 

@@ -10,6 +10,7 @@
 
 #define _CCCL_ENABLE_GROUPS 1
 
+#include <cuda/__coop/__group/mapping/mapping_result.h>
 #include <cuda/__coop/group>
 #include <cuda/devices>
 #include <cuda/hierarchy>
@@ -208,7 +209,7 @@ __device__ void check_parent_view_queries(const Group& group, const Parent& pare
   }
 
   // A child group and its view are not the parent, even when they share a hierarchy.
-  using Unrelated = coop::group_view<typename Group::unit_level, Group, typename Group::__mapping_result_type>;
+  using Unrelated = decltype(coop::group_view{group});
   check_invalid_parent_queries<Group, Unrelated>();
 }
 
@@ -228,9 +229,10 @@ struct ParentViewQueryKernel
     check_parent_view_queries(single, parent);
     check_parent_view_queries(coop::group_view{single}, parent);
 
-    // Construction from a view retains the underlying parent type.
-    const coop::virtual_group from_view{cuda::warp, parent_view, coop::group_by{cuda::std::cw<2>}};
+    // The parent remains alive after the temporary view is destroyed.
+    const coop::virtual_group from_view{cuda::warp, coop::group_view{parent}, coop::group_by{cuda::std::cw<2>}};
     static_assert(cuda::std::is_same_v<decltype(group), decltype(from_view)>);
+    from_view.sync();
     check_parent_view_queries(from_view, parent);
     check_parent_view_queries(coop::group_view{from_view}, parent);
 
@@ -334,7 +336,9 @@ __device__ void test_nonuniform_group_view(Config config)
 
   // A view with the same unit type must preserve the original mapping result type.
   const coop::group_view same_unit{group};
-  using Original = typename decltype(group)::__mapping_result_type;
+  using Group    = cuda::std::remove_cv_t<decltype(group)>;
+  using Original = typename Group::__mapping_result_type;
+  using Sync     = typename Group::__synchronizer_instance_type;
 
   static_assert(cuda::std::is_same_v<typename decltype(same_unit)::__mapping_result_type, Original>);
 
@@ -403,8 +407,7 @@ __device__ void test_nonuniform_group_view(Config config)
   warps.dispatch(coop::by_group_rank, [&](const auto& specialized) {
     using Specialized = cuda::std::remove_cvref_t<decltype(specialized)>;
     using Result      = typename Specialized::__mapping_result_type;
-    using Group       = cuda::std::remove_cv_t<decltype(group)>;
-    static_assert(cuda::std::is_same_v<Specialized, coop::group_view<cuda::warp_level, Group, Result>>);
+    static_assert(cuda::std::is_same_v<Specialized, coop::group_view<cuda::warp_level, Group, Result, Sync>>);
     static_assert(Result::static_group_rank() != cuda::std::dynamic_extent);
     check(specialized, cuda::warp, 4);
     specialized.dispatch(coop::by_group_rank, [&](const auto& again) {
@@ -432,8 +435,7 @@ __device__ void test_nonuniform_group_view(Config config)
   check(converted_threads, cuda::gpu_thread, 128);
 
   // Exercise the conversion from a view while retaining the original group type.
-  const coop::group_view<cuda::thread_level, cuda::std::remove_cv_t<decltype(group)>, Threads> converted{
-    cuda::gpu_thread, warps};
+  const coop::group_view<cuda::thread_level, Group, Threads, Sync> converted{cuda::gpu_thread, warps};
 
   check(converted, cuda::gpu_thread, 128);
 }
@@ -475,7 +477,9 @@ __device__ void test_viewed_parent(const Parent& parent, const View& view)
     using Result = typename Child::__mapping_result_type;
     using Sync   = typename Child::__synchronizer_instance_type;
 
-    static_assert(cuda::std::is_same_v<Child, coop::virtual_group<cuda::thread_level, Parent, Result>>
+    using Virtual =
+      coop::virtual_group<cuda::thread_level, Parent, Result, typename View::__synchronizer_instance_type>;
+    static_assert(cuda::std::is_same_v<Child, Virtual>
                   || cuda::std::is_same_v<Child, coop::generic_group<cuda::thread_level, Parent, Result, Sync>>);
 
     // Static counts must come from the view, including specialized views.
@@ -549,7 +553,11 @@ struct ViewedParentKernel
 
 // Same-unit views preserve the group's mapping result type without requiring device construction.
 template <class Group>
-using group_view_t = coop::group_view<typename Group::unit_level, Group, typename Group::__mapping_result_type>;
+using group_view_t =
+  coop::group_view<typename Group::unit_level,
+                   Group,
+                   typename Group::__mapping_result_type,
+                   typename Group::__synchronizer_instance_type>;
 
 void test_viewed_parent_types()
 {
@@ -564,7 +572,7 @@ void test_viewed_parent_types()
   static_assert(can_rank_parent<View, cuda::block_level>);
   using Result      = Parent::__mapping_result_type;
   using Sync        = Parent::__synchronizer_instance_type;
-  using Virtual     = coop::virtual_group<cuda::thread_level, Parent, Result>;
+  using Virtual     = coop::virtual_group<cuda::thread_level, Parent, Result, Sync>;
   using Generic     = coop::generic_group<cuda::thread_level, Parent, Result, Sync>;
   using VirtualView = group_view_t<Virtual>;
   using GenericView = group_view_t<Generic>;

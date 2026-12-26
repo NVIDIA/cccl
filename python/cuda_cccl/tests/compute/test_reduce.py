@@ -89,6 +89,83 @@ def test_device_reduce(dtype, num_items, op):
     )  # obtained relative error value from c2h/include/c2h/check_results.cuh
 
 
+def test_reduce_factory_keeps_independent_initializers():
+    d_in = DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32))
+    d_out = DeviceArray.empty(1, np.int32)
+    init_0 = np.array([0], dtype=np.int32)
+    init_10 = np.array([10], dtype=np.int32)
+
+    first = make_reduce_into(d_in=d_in, d_out=d_out, op=OpKind.PLUS, h_init=init_0)
+    second = make_reduce_into(d_in=d_in, d_out=d_out, op=OpKind.PLUS, h_init=init_10)
+    same_init = make_reduce_into(d_in=d_in, d_out=d_out, op=OpKind.PLUS, h_init=init_0)
+    args = dict(d_in=d_in, d_out=d_out, num_items=2)
+    temp_storage = TempStorageBuffer(second(temp_storage=None, **args))
+
+    def run(reducer, **kwargs):
+        reducer(temp_storage=temp_storage, **args, **kwargs)
+        return d_out.copy_to_host()[0]
+
+    assert (run(second), run(first), run(second)) == (13, 3, 13)
+    assert run(first, h_init=init_10) == 13
+    assert run(same_init) == 3
+
+
+def test_reduce_factory_dispatch_does_not_query_device(monkeypatch):
+    from cuda.compute import _cccl_interop
+
+    d_in = DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32))
+    d_out = DeviceArray.empty(1, np.int32)
+    first = make_reduce_into(
+        d_in=d_in, d_out=d_out, op=OpKind.PLUS, h_init=np.array([0], dtype=np.int32)
+    )
+    second = make_reduce_into(
+        d_in=d_in, d_out=d_out, op=OpKind.PLUS, h_init=np.array([10], dtype=np.int32)
+    )
+    args = dict(d_in=d_in, d_out=d_out, num_items=2)
+    temp_storage = TempStorageBuffer(first(temp_storage=None, **args))
+
+    def unexpected_device_query():
+        pytest.fail("a factory executor queried the current device during dispatch")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_cccl_interop, "current_device_id", unexpected_device_query)
+        for reducer, expected in ((first, 3), (second, 13)):
+            reducer(temp_storage=temp_storage, **args)
+            assert d_out.copy_to_host()[0] == expected
+
+
+def test_reduce_rejected_initializer_keeps_previous_binding():
+    def add_with_offset(offset):
+        def op(a, b):
+            return a + b + offset[0]
+
+        return op
+
+    d_in = DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32))
+    d_out = DeviceArray.empty(1, np.int32)
+    first = add_with_offset(DeviceArray.from_numpy(np.array([0], dtype=np.int32)))
+    second = add_with_offset(DeviceArray.from_numpy(np.array([10], dtype=np.int32)))
+    init_7 = np.array([7], dtype=np.int32)
+    init_10 = np.array([10], dtype=np.int32)
+    reducer = make_reduce_into(d_in=d_in, d_out=d_out, op=first, h_init=init_7)
+    args = dict(d_in=d_in, d_out=d_out, num_items=2)
+    temp_storage = TempStorageBuffer(reducer(temp_storage=None, **args))
+
+    def run(**kwargs):
+        reducer(temp_storage=temp_storage, **args, **kwargs)
+        return d_out.copy_to_host()[0]
+
+    assert run() == 10
+    with pytest.raises((AttributeError, TypeError, ValueError)):
+        run(op=second, h_init=object())
+    assert run() == 10
+    with pytest.raises(ValueError):
+        run(op=second, h_init=np.array([10, 11], dtype=np.int32))
+    assert run() == 10
+    assert run(op=second, h_init=init_10) == 33
+    assert run() == 33
+
+
 def test_device_reduce_with_lambda():
     """Test that lambda functions can be used as reducers."""
     dtype = np.int32
@@ -351,7 +428,8 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are device arrays of different dtype:
     reducer_1 = cuda.compute.make_reduce_into(
@@ -366,7 +444,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is not reducer_2.build_results
 
     # outputs are of different dtype:
     reducer_1 = cuda.compute.make_reduce_into(
@@ -381,10 +459,10 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is not reducer_2.build_results
 
     # inputs are of same dtype but different size
-    # (should still use cached reducer):
+    # (should still reuse the compiled reduction):
     reducer_1 = cuda.compute.make_reduce_into(
         d_in=DeviceArray.empty(3, dtype="int64"),
         d_out=DeviceArray.empty(1, dtype="int64"),
@@ -397,7 +475,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are counting iterators of the
     # same value type:
@@ -413,7 +491,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are counting iterators of different value type:
     reducer_1 = cuda.compute.make_reduce_into(
@@ -428,7 +506,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is not reducer_2.build_results
 
     def op1(x):
         return x
@@ -452,7 +530,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are TransformIterators with different
     # op:
@@ -468,7 +546,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is not reducer_2.build_results
 
     # inputs are TransformIterators with same op
     # but different name:
@@ -485,6 +563,8 @@ def test_reducer_caching():
         h_init=np.zeros(1, dtype="int64"),
     )
 
+    assert reducer_1.build_results is not reducer_2.build_results
+
     # inputs are CountingIterators of same kind
     # but different state:
     reducer_1 = cuda.compute.make_reduce_into(
@@ -500,7 +580,7 @@ def test_reducer_caching():
         h_init=np.zeros(1, dtype="int64"),
     )
 
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are TransformIterators of same kind
     # but different state:
@@ -518,7 +598,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are TransformIterators of same kind
     # but different state:
@@ -534,7 +614,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is reducer_2
+    assert reducer_1.build_results is reducer_2.build_results
 
     # inputs are TransformIterators with different kind:
     reducer_1 = cuda.compute.make_reduce_into(
@@ -549,7 +629,7 @@ def test_reducer_caching():
         op=sum_op,
         h_init=np.zeros(1, dtype="int64"),
     )
-    assert reducer_1 is not reducer_2
+    assert reducer_1.build_results is not reducer_2.build_results
 
 
 @pytest.fixture(params=[True, False])
@@ -1142,6 +1222,45 @@ def test_serialize_deserialize_well_known_op_round_trip():
 
 
 @pytest.mark.serialization
+@pytest.mark.parametrize("reconstruct", ["clone", "deserialize"])
+@pytest.mark.parametrize("stateful", [False, True], ids=["stateless", "stateful"])
+def test_reconstructed_reduce_requires_runtime_bindings(reconstruct, stateful):
+    d_in = DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32))
+    d_out = DeviceArray.empty(1, np.int32)
+    h_init = np.array([7], dtype=np.int32)
+    op = OpKind.PLUS
+    if stateful:
+        offset = DeviceArray.from_numpy(np.array([10], dtype=np.int32))
+
+        def add_with_offset(a, b):
+            return a + b + offset[0]
+
+        op = add_with_offset
+
+    reducer = make_reduce_into(d_in=d_in, d_out=d_out, op=op, h_init=h_init)
+    args = dict(d_in=d_in, d_out=d_out, num_items=2)
+    scratch = TempStorageBuffer(reducer(temp_storage=None, **args))
+    restored = (
+        reducer.clone(device_id=None)
+        if reconstruct == "clone"
+        else deserialize(serialize(reducer))
+    )
+
+    with pytest.raises(ValueError, match="h_init"):
+        restored(temp_storage=scratch, **args)
+    if stateful:
+        with pytest.raises(ValueError, match="op"):
+            restored(temp_storage=scratch, **args, h_init=h_init)
+
+    op_binding = {"op": op} if stateful else {}
+    restored(temp_storage=scratch, **args, h_init=h_init, **op_binding)
+    expected = 30 if stateful else 10
+    assert d_out.copy_to_host()[0] == expected
+    restored(temp_storage=scratch, **args)
+    assert d_out.copy_to_host()[0] == expected
+
+
+@pytest.mark.serialization
 def test_serialize_deserialize_no_init_value_round_trip():
     h_in = np.arange(1024, dtype=np.int32)
     d_in = DeviceArray.from_numpy(h_in)
@@ -1152,14 +1271,9 @@ def test_serialize_deserialize_no_init_value_round_trip():
     assert len(blob) > 0
 
     loaded = deserialize(blob)
-    _run_loaded_reducer(
-        loaded,
-        d_in=d_in,
-        d_out=d_out,
-        num_items=h_in.size,
-        op=OpKind.PLUS,
-        h_init=None,
-    )
+    args = dict(d_in=d_in, d_out=d_out, num_items=h_in.size)
+    scratch = TempStorageBuffer(loaded(temp_storage=None, **args))
+    loaded(temp_storage=scratch, **args)
 
     assert int(d_out.copy_to_host()[0]) == int(h_in.sum())
 

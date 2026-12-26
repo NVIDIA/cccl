@@ -24,8 +24,14 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <atomic>
+#include <cstddef>
 #include <thread>
 #include <vector>
 
@@ -60,9 +66,9 @@ int main()
     {
     }
 
-    for (size_t i = 0; i < iters; i++)
+    for (size_t iter = 0; iter < iters; iter++)
     {
-      if (i % 2 == 0)
+      if (iter % 2 == 0)
       {
         // ctx.launch : adds a kernel node to the shared context graph
         ctx.launch(data[tid].rw())->*[] __device__(auto th, auto s) {

@@ -22,7 +22,6 @@
 #include <cstdint>
 
 #include "catch2_test_device_reduce.cuh"
-#include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_scan_reference.cuh"
 #include "cub_test_macros.h"

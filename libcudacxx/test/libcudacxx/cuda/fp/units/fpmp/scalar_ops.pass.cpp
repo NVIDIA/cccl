@@ -418,22 +418,19 @@ TEST_HOST_DEVICE_FUNC void check_fits_limb(const P& x, C c)
   assert(same(cuda::mul<acc::high>(c, x), cuda::mul<acc::high>(f, x))
          || same(cuda::mul<acc::high>(c, x), cuda::mul<acc::high>(y, x)));
   assert(same(cuda::div<acc::low>(x, c), cuda::div<acc::low>(x, f)));
-  // The compound forms exist for the scalars the pair converts from implicitly.
-  if constexpr (cuda::std::is_convertible_v<C, P>)
-  {
-    P a = x;
-    a += c;
-    assert(same(a, x + f));
-    a = x;
-    a -= c;
-    assert(same(a, x - f));
-    a = x;
-    a *= c;
-    assert(same(a, x * f) || same(a, x * y));
-    a = x;
-    a /= c;
-    assert(same(a, x / f));
-  }
+  // The compound forms take the scalars the binary operators take.
+  P a = x;
+  a += c;
+  assert(same(a, x + f));
+  a = x;
+  a -= c;
+  assert(same(a, x - f));
+  a = x;
+  a *= c;
+  assert(same(a, x * f) || same(a, x * y));
+  a = x;
+  a /= c;
+  assert(same(a, x / f));
 }
 
 // A wide scalar whose value needs both limbs is converted to the pair.
@@ -450,15 +447,18 @@ TEST_HOST_DEVICE_FUNC void check_needs_pair(const P& x, C c)
   assert(same(x / c, x / y));
   assert(same(c / x, y / x));
   assert(same(cuda::mul<cuda::fpmp2_accuracy::high>(x, c), cuda::mul<cuda::fpmp2_accuracy::high>(x, y)));
-  if constexpr (cuda::std::is_convertible_v<C, P>)
-  {
-    P a = x;
-    a += c;
-    assert(same(a, x + y));
-    a = x;
-    a *= c;
-    assert(same(a, x * y));
-  }
+  P a = x;
+  a += c;
+  assert(same(a, x + y));
+  a = x;
+  a -= c;
+  assert(same(a, x - y));
+  a = x;
+  a *= c;
+  assert(same(a, x * y));
+  a = x;
+  a /= c;
+  assert(same(a, x / y));
 }
 
 template <typename P>

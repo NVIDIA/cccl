@@ -8,11 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/std/mdspan>
 #include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cstddef>
 #include <stdexcept>

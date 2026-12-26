@@ -17,6 +17,8 @@
 
 #include <cub/detail/sync_stream.cuh>
 
+#include <thrust/system/cuda/detail/default_stream.h>
+
 #include <cuda/std/__exception/terminate.h>
 #include <cuda/std/__host_stdlib/cstdio>
 
@@ -33,15 +35,6 @@ namespace cuda_cub
 // forward declare to avoid cyclic includes
 template <class>
 struct execution_policy;
-
-_CCCL_HOST_DEVICE_API inline cudaStream_t default_stream()
-{
-#ifdef CUDA_API_PER_THREAD_DEFAULT_STREAM
-  return cudaStreamPerThread;
-#else
-  return cudaStreamLegacy;
-#endif
-}
 
 // Fallback implementation of the customization point.
 template <class Derived>

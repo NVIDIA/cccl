@@ -333,6 +333,7 @@ __device__ void test_packed_barrier_ids(const Block& block, Ids ids)
     const auto ranked   = synchronizer.make_instance(cuda::warp, block, view.__mapping_result());
     using Expected      = coop::__interwarp_synchronizer_instance<rank ^ 7u, 32, PackedIds>;
     static_assert(cuda::std::is_same_v<decltype(ranked), const Expected>);
+    static_assert(cuda::std::is_same_v<typename decltype(instance)::arrival_token, typename Expected::arrival_token>);
     REQUIRE_DEVICE(operands[0] == (rank ^ 7u));
     ranked.do_sync(block.hierarchy());
   });

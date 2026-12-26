@@ -63,12 +63,14 @@
 // CUB_DEBUG_SYNC also enables CUB_DEBUG_LOG
 #ifdef CUB_DEBUG_SYNC
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning CUB_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  ifndef CUB_DEBUG_LOG
 #    define CUB_DEBUG_LOG
@@ -78,12 +80,14 @@
 // CUB_DEBUG_ALL = CUB_DEBUG_LOG + CUB_DEBUG_SYNC
 #ifdef CUB_DEBUG_ALL
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning CUB_DEBUG_ALL is deprecated. Please just define CUB_DEBUG_LOG and run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  ifndef CUB_DEBUG_LOG
 #    define CUB_DEBUG_LOG

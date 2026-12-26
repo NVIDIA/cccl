@@ -30,6 +30,17 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_COOP
 
+//! @brief The arrival token type for groups that do not support separate arrive and wait operations.
+struct _CCCL_TYPE_VISIBILITY_DEFAULT disabled_arrival_token
+{
+  // An explicit constructor prevents aggregate initialization in C++17.
+  explicit disabled_arrival_token()                                = delete;
+  disabled_arrival_token(const disabled_arrival_token&)            = delete;
+  disabled_arrival_token(disabled_arrival_token&&)                 = delete;
+  disabled_arrival_token& operator=(const disabled_arrival_token&) = delete;
+  disabled_arrival_token& operator=(disabled_arrival_token&&)      = delete;
+};
+
 template <class _Tp, class _SynchronizerInstanceTag>
 class __int_arrival_token
 {

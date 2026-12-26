@@ -9,7 +9,6 @@
 #include <cuda/std/tuple>
 
 #include <cassert>
-#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>

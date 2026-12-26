@@ -9,7 +9,8 @@
 //===----------------------------------------------------------------------===//
 
 #include <cmath>
-#include <cstdint>
+#include <cstddef>
+#include <cstdio>
 
 #include <cuda_runtime.h>
 

@@ -9,7 +9,6 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/extrema.h>
 
 #include <cuda/std/execution>
 

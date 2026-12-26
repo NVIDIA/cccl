@@ -10,6 +10,7 @@
 
 #define _CCCL_ENABLE_GROUPS 1
 
+#include <cuda/__coop/__group/mapping/mapping_result.h>
 #include <cuda/__coop/group>
 #include <cuda/devices>
 #include <cuda/hierarchy>

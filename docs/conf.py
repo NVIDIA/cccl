@@ -282,13 +282,6 @@ suppress_warnings = [
     # warning.  There is no way to control this from our side without patching
     # breathe's XML traversal.
     "duplicate_declaration.cpp",
-    # When breathe expands doxygenfunction/doxygenvariable directives, it writes
-    # the resolved C++ signature into RST.  Signatures containing default argument
-    # values (e.g. ``= {}``) or complex SFINAE expressions produce RST that the
-    # docutils parser cannot handle (mismatched inline-literal markers, unexpected
-    # braces, etc.).  The source C++ is valid; the issue is that what breathe
-    # emits as RST is not valid RST.
-    "docutils",
 ]
 
 copybutton_prompt_text = ">>> |$ |# "

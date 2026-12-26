@@ -11,10 +11,12 @@
 #include <thrust/host_vector.h>
 
 #include <cuda/std/array>
+#include <cuda/std/mdspan>
 
 #include <cstddef>
 
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 /***********************************************************************************************************************
  * 1D Tests

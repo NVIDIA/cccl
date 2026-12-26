@@ -13,7 +13,16 @@ from cuda.core import Program, ProgramOptions
 
 import cuda.compute
 from cuda.compute import types
+from cuda.compute._bindings import DeviceUnaryTransform
+from cuda.compute._cccl_interop import (
+    call_build,
+    get_value_type,
+    to_cccl_input_iter,
+    to_cccl_output_iter,
+)
 from cuda.compute._cpp_compile import _get_include_paths
+from cuda.compute._utils.protocols import validate_and_get_stream
+from cuda.compute._utils.temp_storage_buffer import TempStorageBuffer
 from cuda.compute.op import RawOp
 
 # Mark all tests in this module as no_numba
@@ -98,6 +107,37 @@ def make_cpp_stateful_op(
         state=state,
         state_alignment=state_alignment,
     )
+
+
+def _make_ops_with_int_state(source, name, *states):
+    ltoir = compile_to_ltoir(source, get_arch())
+    return tuple(
+        RawOp(
+            ltoir=ltoir,
+            name=name,
+            state=struct.pack("=i", state),
+            state_alignment=4,
+        )
+        for state in states
+    )
+
+
+def _restore_executors_with_state(executor, args, **state):
+    for restored in (
+        executor.clone(device_id=None),
+        cuda.compute.deserialize(cuda.compute.serialize(executor)),
+    ):
+        for arg_name in state:
+            other_state = {
+                name: value for name, value in state.items() if name != arg_name
+            }
+            with pytest.raises(ValueError, match=f"Pass {arg_name} explicitly"):
+                restored(**args, **other_state)
+        if "comp" in state:
+            with pytest.raises(ValueError, match="Pass comp explicitly"):
+                restored(**args, comp=None)
+        restored(**args, **state)
+        yield restored
 
 
 def test_cpp_op_basic_add():
@@ -442,6 +482,275 @@ def test_cpp_stateful_op_reduce_with_constant():
     # The exact value depends on tree structure, but should be > sum(inputs)
     sum_inputs = np.sum(h_input)
     assert result > sum_inputs, f"Expected result > {sum_inputs}, got {result}"
+
+
+@pytest.mark.serialization
+@pytest.mark.parametrize("with_values", [False, True], ids=["keys_only", "pairs"])
+def test_merge_sort_factory_keeps_independent_comparators(with_values):
+    source = """
+    extern "C" __device__ void compare(void* state, void* a, void* b, void* result) {
+        const int direction = *static_cast<const int*>(state);
+        const int x = *static_cast<const int*>(a);
+        const int y = *static_cast<const int*>(b);
+        *static_cast<signed char*>(result) = direction > 0 ? x < y : x > y;
+    }
+    """
+    ltoir = compile_to_ltoir(source, get_arch())
+    ascending = RawOp(
+        ltoir=ltoir, name="compare", state=struct.pack("=i", 1), state_alignment=4
+    )
+    descending = RawOp(
+        ltoir=ltoir, name="compare", state=struct.pack("=i", -1), state_alignment=4
+    )
+
+    keys = np.array([4, 2, 3, 1], dtype=np.int32)
+    values = np.array([40, 20, 30, 10], dtype=np.int32)
+    d_out_keys = DeviceArray.empty(keys.shape, keys.dtype)
+    d_out_values = (
+        DeviceArray.empty(values.shape, values.dtype) if with_values else None
+    )
+    arrays = dict(
+        d_in_keys=DeviceArray.from_numpy(keys),
+        d_out_keys=d_out_keys,
+        d_in_values=DeviceArray.from_numpy(values) if with_values else None,
+        d_out_values=d_out_values,
+    )
+    first = cuda.compute.make_merge_sort(**arrays, op=ascending)
+    second = cuda.compute.make_merge_sort(**arrays, op=descending)
+    args = dict(**arrays, num_items=keys.size)
+    temp_storage = TempStorageBuffer(second(temp_storage=None, **args))
+    call_args = dict(args, temp_storage=temp_storage)
+    ascending_order = np.argsort(keys)
+    descending_order = ascending_order[::-1]
+
+    def assert_order(sorter, order):
+        sorter(**call_args)
+        np.testing.assert_array_equal(d_out_keys.copy_to_host(), keys[order])
+        if d_out_values is not None:
+            np.testing.assert_array_equal(d_out_values.copy_to_host(), values[order])
+
+    for sorter, order in (
+        (second, descending_order),
+        (first, ascending_order),
+        (second, descending_order),
+    ):
+        assert_order(sorter, order)
+    for restored in _restore_executors_with_state(second, call_args, op=descending):
+        assert_order(restored, descending_order)
+
+
+@pytest.mark.parametrize(
+    "separate_module", [False, True], ids=["inline", "extra-ltoir"]
+)
+def test_cpp_stateful_op_clone(cuda_stream, separate_module):
+    helper_source = """
+    extern "C" __device__ int apply_offset(int value, int offset) {
+        return value + offset;
+    }
+    """
+    op_source = """
+    extern "C" __device__ int apply_offset(int value, int offset);
+
+    extern "C" __device__ void add_offset(void* state, void* input, void* out) {
+        *static_cast<int*>(out) = apply_offset(
+            *static_cast<const int*>(input), *static_cast<const int*>(state)
+        );
+    }
+    """
+    arch = get_arch()
+    extra_ltoirs = []
+    if separate_module:
+        extra_ltoirs.append(compile_to_ltoir(helper_source, arch))
+    else:
+        op_source = helper_source + op_source
+
+    h_in = np.array([-2, 0, 5], dtype=np.int32)
+    d_in = DeviceArray.from_numpy(h_in, stream=cuda_stream)
+    d_out = DeviceArray.empty(h_in.shape, h_in.dtype, stream=cuda_stream)
+    value_type = get_value_type(d_in)
+    op = RawOp(
+        ltoir=compile_to_ltoir(op_source, arch),
+        name="add_offset",
+        state=struct.pack("=i", 7),
+        state_alignment=4,
+        extra_ltoirs=extra_ltoirs,
+    ).compile((value_type,), value_type)
+
+    cloned = op._clone()
+    op.state = struct.pack("=i", 99)
+    del op, extra_ltoirs
+
+    # Pass the clone directly to the native build and launch so neither call
+    # can compile a fresh Op from the RawOp and bypass the clone.
+    input_iter = to_cccl_input_iter(d_in)
+    output_iter = to_cccl_output_iter(d_out)
+    transform = call_build(
+        DeviceUnaryTransform,
+        input_iter,
+        output_iter,
+        cloned,
+        cc=get_compute_capability(),
+    )
+    stream_handle = validate_and_get_stream(cuda_stream)
+    transform.compute(input_iter, output_iter, h_in.size, cloned, stream_handle)
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), h_in + 7)
+
+    cloned.state = struct.pack("=i", -4)
+    transform.compute(input_iter, output_iter, h_in.size, cloned, stream_handle)
+    np.testing.assert_array_equal(d_out.copy_to_host(stream=cuda_stream), h_in - 4)
+
+
+@pytest.mark.serialization
+@pytest.mark.parametrize("binary", [False, True], ids=["unary", "binary"])
+def test_transform_factory_keeps_independent_operator_state(binary):
+    d_in = DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32))
+    d_out = DeviceArray.empty(2, np.int32)
+    if binary:
+        make_transform = cuda.compute.make_binary_transform
+        arrays = dict(d_in1=d_in, d_in2=d_in, d_out=d_out)
+        second_parameter = ", void* y"
+        second_operand = " + *static_cast<const int*>(y)"
+        base = np.array([2, 4])
+    else:
+        make_transform = cuda.compute.make_unary_transform
+        arrays = dict(d_in=d_in, d_out=d_out)
+        second_parameter = second_operand = ""
+        base = np.array([1, 2])
+    source = f"""
+    extern "C" __device__ void add_offset(
+        void* state, void* x{second_parameter}, void* out
+    ) {{
+        *static_cast<int*>(out) =
+            *static_cast<const int*>(x){second_operand}
+            + *static_cast<const int*>(state);
+    }}
+    """
+    op_0, op_10 = _make_ops_with_int_state(source, "add_offset", 0, 10)
+    first = make_transform(**arrays, op=op_0)
+    second = make_transform(**arrays, op=op_10)
+    args = dict(**arrays, num_items=2)
+
+    for transform, offset in ((second, 10), (first, 0), (second, 10)):
+        transform(**args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), base + offset)
+    for restored in _restore_executors_with_state(second, args, op=op_10):
+        restored(**args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), base + 10)
+
+
+@pytest.mark.serialization
+def test_segmented_reduce_factory_keeps_independent_operator_and_initializer():
+    source = """
+    extern "C" __device__ void add_offset(void* state, void* a, void* b, void* out) {
+        *static_cast<int*>(out) = *static_cast<const int*>(a)
+            + *static_cast<const int*>(b) + *static_cast<const int*>(state);
+    }
+    """
+    op_0, op_10 = _make_ops_with_int_state(source, "add_offset", 0, 10)
+    d_out = DeviceArray.empty(2, np.int32)
+    arrays = dict(
+        d_in=DeviceArray.from_numpy(np.array([1, 2, 3, 4], dtype=np.int32)),
+        d_out=d_out,
+        start_offsets_in=DeviceArray.from_numpy(np.array([0, 2], dtype=np.int32)),
+        end_offsets_in=DeviceArray.from_numpy(np.array([2, 4], dtype=np.int32)),
+    )
+    first = cuda.compute.make_segmented_reduce(
+        **arrays, op=op_0, h_init=np.array([7], dtype=np.int32)
+    )
+    init_10 = np.array([10], dtype=np.int32)
+    second = cuda.compute.make_segmented_reduce(**arrays, op=op_10, h_init=init_10)
+    args = dict(**arrays, num_segments=2)
+    temp_storage = TempStorageBuffer(second(temp_storage=None, **args))
+    call_args = dict(args, temp_storage=temp_storage)
+
+    expected_results = ((second, [33, 37]), (first, [10, 14]), (second, [33, 37]))
+    for reducer, expected in expected_results:
+        reducer(**call_args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+    for restored in _restore_executors_with_state(
+        second, call_args, op=op_10, h_init=init_10
+    ):
+        restored(**call_args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), [33, 37])
+
+
+@pytest.mark.serialization
+@pytest.mark.parametrize(
+    "upper_bound", [False, True], ids=["lower-bound", "upper-bound"]
+)
+def test_binary_search_factory_keeps_independent_comparator_state(upper_bound):
+    source = """
+    extern "C" __device__ void compare(void* state, void* a, void* b, void* out) {
+        const int width = *static_cast<const int*>(state);
+        *static_cast<unsigned char*>(out) =
+            *static_cast<const int*>(a) / width < *static_cast<const int*>(b) / width;
+    }
+    """
+    by_key, by_pair = _make_ops_with_int_state(source, "compare", 1, 2)
+    d_out = DeviceArray.empty(2, np.uintp)
+    arrays = dict(
+        d_data=DeviceArray.from_numpy(np.arange(1, 7, dtype=np.int32)),
+        d_values=DeviceArray.from_numpy(np.array([2, 3], dtype=np.int32)),
+        d_out=d_out,
+    )
+    make_search = (
+        cuda.compute.make_upper_bound if upper_bound else cuda.compute.make_lower_bound
+    )
+    first = make_search(**arrays, comp=by_key)
+    second = make_search(**arrays, comp=by_pair)
+    key_expected = [2, 3] if upper_bound else [1, 2]
+    pair_expected = [3, 3] if upper_bound else [1, 1]
+    args = dict(**arrays, num_items=6, num_values=2)
+
+    for searcher, expected in (
+        (second, pair_expected),
+        (first, key_expected),
+        (second, pair_expected),
+    ):
+        searcher(**args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), expected)
+    for restored in _restore_executors_with_state(second, args, comp=by_pair):
+        restored(**args)
+        np.testing.assert_array_equal(d_out.copy_to_host(), pair_expected)
+
+
+@pytest.mark.serialization
+def test_unique_by_key_factory_keeps_independent_comparator_state():
+    source = """
+    extern "C" __device__ void equivalent(void* state, void* a, void* b, void* out) {
+        const int width = *static_cast<const int*>(state);
+        *static_cast<unsigned char*>(out) =
+            *static_cast<const int*>(a) / width == *static_cast<const int*>(b) / width;
+    }
+    """
+    by_key, by_pair = _make_ops_with_int_state(source, "equivalent", 1, 2)
+    keys = np.arange(5, dtype=np.int32)
+    d_out_keys = DeviceArray.empty(5, np.int32)
+    d_out_items = DeviceArray.empty(5, np.int32)
+    d_count = DeviceArray.empty(1, np.int64)
+    arrays = dict(
+        d_in_keys=DeviceArray.from_numpy(keys),
+        d_in_items=DeviceArray.from_numpy(keys + 10),
+        d_out_keys=d_out_keys,
+        d_out_items=d_out_items,
+        d_out_num_selected=d_count,
+    )
+    first = cuda.compute.make_unique_by_key(**arrays, op=by_key)
+    second = cuda.compute.make_unique_by_key(**arrays, op=by_pair)
+    args = dict(**arrays, num_items=keys.size)
+    temp_storage = TempStorageBuffer(second(temp_storage=None, **args))
+    call_args = dict(args, temp_storage=temp_storage)
+
+    def assert_keys(executor, expected):
+        executor(**call_args)
+        count = d_count.copy_to_host()[0]
+        np.testing.assert_array_equal(d_out_keys.copy_to_host()[:count], expected)
+        np.testing.assert_array_equal(d_out_items.copy_to_host()[:count], expected + 10)
+
+    for executor, expected in ((second, keys[::2]), (first, keys), (second, keys[::2])):
+        assert_keys(executor, expected)
+    for restored in _restore_executors_with_state(second, call_args, op=by_pair):
+        assert_keys(restored, keys[::2])
 
 
 def test_cpp_stateful_op_select_with_counter():

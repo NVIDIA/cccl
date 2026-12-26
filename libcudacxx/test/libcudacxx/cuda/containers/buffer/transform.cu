@@ -12,6 +12,7 @@
 
 #include <thrust/host_vector.h>
 #include <thrust/sequence.h>
+#include <thrust/system/cuda/detail/execution_policy.h>
 
 #include <cuda/algorithm>
 #include <cuda/buffer>
@@ -19,8 +20,10 @@
 #include <cuda/launch>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
+#include <cuda/std/functional>
 #include <cuda/std/span>
 #include <cuda/std/tuple>
+#include <cuda/stream>
 
 #include <algorithm>
 #include <cstddef>
@@ -29,7 +32,6 @@
 
 #include <testing.cuh>
 
-#include "helper.h"
 #include "test_macros.h"
 
 C2H_TEST("DeviceTransform::Transform cuda::device_buffer", "[device][launch_transform]")

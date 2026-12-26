@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
@@ -17,7 +18,6 @@
 #include <stdexcept>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "pool_availability.cuh"
 

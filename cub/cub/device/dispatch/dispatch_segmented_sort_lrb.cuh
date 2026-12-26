@@ -136,10 +136,6 @@ _CCCL_HOST_API cudaError_t dispatch_partition(
       return error;
     }
   }
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
   return CubDebug(_CUB::detail::DebugSyncStream(stream));
 }
 
@@ -201,10 +197,6 @@ _CCCL_HOST_API cudaError_t launch_sort_kernel(
   if (const auto error = CubDebug(
         launcher_factory(static_cast<unsigned>(grid_size), tuning.threads_per_block, dynamic_smem_bytes, stream)
           .doit(kernel, bins, begins, ends, in, out)))
-  {
-    return error;
-  }
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
   {
     return error;
   }
@@ -326,10 +318,6 @@ _CCCL_HOST_API cudaError_t launch_radix_overflow(
                   device_double_buffer<NullType>(nullptr, nullptr),
                   begins,
                   ends)))
-    {
-      return error;
-    }
-    if (const auto error = CubDebug(::cudaPeekAtLastError()))
     {
       return error;
     }

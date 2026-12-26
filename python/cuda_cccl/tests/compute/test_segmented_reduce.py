@@ -19,6 +19,7 @@ from cuda.compute import (
     serialize,
 )
 from cuda.compute._utils.temp_storage_buffer import TempStorageBuffer
+from cuda.compute.algorithms import _segmented_reduce
 
 
 def is_out_of_memory_error(error):
@@ -309,6 +310,43 @@ def test_large_num_segments_nonuniform_segment_sizes_uniform_input():
         )
 
 
+def test_segmented_reduce_rejected_initializer_keeps_previous_state():
+    def add_with_offset(offset):
+        def op(a, b):
+            return a + b + offset[0]
+
+        return op
+
+    d_in = DeviceArray.from_numpy(np.array([1, 2, 3, 4], dtype=np.int32))
+    d_out = DeviceArray.empty(2, np.int32)
+    start_offsets = DeviceArray.from_numpy(np.array([0, 2], dtype=np.int32))
+    end_offsets = DeviceArray.from_numpy(np.array([2, 4], dtype=np.int32))
+    first = add_with_offset(DeviceArray.from_numpy(np.array([0], dtype=np.int32)))
+    second = add_with_offset(DeviceArray.from_numpy(np.array([10], dtype=np.int32)))
+    init_7 = np.array([7], dtype=np.int32)
+    init_10 = np.array([10], dtype=np.int32)
+    arrays = dict(
+        d_in=d_in,
+        d_out=d_out,
+        start_offsets_in=start_offsets,
+        end_offsets_in=end_offsets,
+    )
+    reducer = make_segmented_reduce(**arrays, op=first, h_init=init_7)
+    args = dict(**arrays, num_segments=2)
+    scratch = TempStorageBuffer(reducer(temp_storage=None, **args))
+
+    def run(**kwargs):
+        reducer(temp_storage=scratch, **args, **kwargs)
+        return d_out.copy_to_host()
+
+    np.testing.assert_array_equal(run(), [10, 14])
+    with pytest.raises(ValueError):
+        run(op=second, h_init=np.array([10, 11], dtype=np.int32))
+    np.testing.assert_array_equal(run(), [10, 14])
+    np.testing.assert_array_equal(run(op=second, h_init=init_10), [33, 37])
+    np.testing.assert_array_equal(run(), [33, 37])
+
+
 @pytest.mark.no_verify_sass(
     reason="Known SASS local-memory spill; the check is opt-in via conftest.check_ldl_stl_in_sass."
 )
@@ -576,6 +614,32 @@ def test_segmented_reduce_max_segment_size(max_seg_size):
         expected[i] = np.sum(h_input[h_starts[i] : h_ends[i]])
 
     np.testing.assert_array_equal(d_output.copy_to_host(), expected)
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_segmented_reduce_max_segment_size_warning_points_to_caller(
+    monkeypatch, direct
+):
+    monkeypatch.setattr(_segmented_reduce, "USING_V2", True)
+    args = {
+        "d_in": DeviceArray.from_numpy(np.array([1, 2], dtype=np.int32)),
+        "d_out": DeviceArray.empty(1, np.int32),
+        "start_offsets_in": DeviceArray.from_numpy(np.array([0], dtype=np.int32)),
+        "end_offsets_in": DeviceArray.from_numpy(np.array([2], dtype=np.int32)),
+        "op": OpKind.PLUS,
+        "h_init": np.zeros(1, dtype=np.int32),
+    }
+    if direct:
+        reducer = make_segmented_reduce(**args)
+        args["temp_storage"] = None
+    else:
+        reducer = cuda.compute.segmented_reduce
+
+    with pytest.warns(UserWarning, match="max_segment_size is not used") as recorded:
+        reducer(num_segments=1, max_segment_size=2, **args)
+
+    assert len(recorded) == 1
+    assert recorded[0].filename == __file__
 
 
 def _run(reducer, *, d_in, d_out, num_segments, start, end, op, h_init):

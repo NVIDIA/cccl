@@ -543,6 +543,10 @@ __device__ void test_compile_time_ranges(Config config)
   test_static_group_as<false>(
     config, cuda::std::integer_sequence<unsigned char, 0, 1>{}, cuda::std::index_sequence<0, 1>{});
 
+  // The two subtrees have different uniform sizes. Units past the last singleton stay unmapped.
+  using UniformSubtrees = cuda::std::index_sequence<4, 4, 1, 1, 1>;
+  test_static_group_as<false>(config, UniformSubtrees{}, UniformSubtrees{});
+
   constexpr auto large_count = cuda::std::numeric_limits<unsigned>::max();
   using LargeCount           = cuda::std::integer_sequence<unsigned, large_count>;
   static_assert(cuda::std::is_same_v<decltype(coop::group_as{LargeCount{}}),

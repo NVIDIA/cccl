@@ -14,6 +14,9 @@
 #include <vector>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/detail/catch2_seed.h>
+#include <c2h/vector_generators.h>
 
 inline constexpr int warp_threads    = 32;
 inline constexpr int num_blocks      = 3;

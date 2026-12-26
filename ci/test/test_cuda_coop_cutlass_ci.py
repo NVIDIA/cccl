@@ -103,6 +103,8 @@ def test_runtime_uses_the_cpu_qualified_artifact(
         "python/cuda_coop_cutlass/cuda/coop/cutlass/_compiler/_runtime.py",
         "python/cuda_coop_cutlass/pyproject.toml",
         "ci/test/test_cuda_coop_cutlass_ci.py",
+        "ci/test/test_benchmark_python_project.py",
+        "ci/bench/compare_paths.sh",
         "ci/cuda_coop_cutlass_requirements.txt",
         "ci/test_cuda_coop_cutlass.sh",
         "docs/python/coop_cutlass/cutlass_integration_example.py",
@@ -196,6 +198,9 @@ def test_generic_wheel_workflow_excludes_standalone_package(tmp_path):
             "cuda-pathfinder>=1.6.1; extra == 'test'",
             "dependency on win32",
         ),
+        ("numpy", "numpy; extra == 'bench'", "Missing standalone dependencies.*numpy"),
+        (None, "numpy; extra == 'bench'", None),
+        (None, "numpy; 'bench' == extra", None),
         (None, "numpy; extra == 'cu13'", None),
         (
             "cuda-pathfinder>=1.6.1; sys_platform == 'win32'",

@@ -101,6 +101,9 @@ using pool_ref_alias = cuda::device_memory_pool_ref;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   if (!device_pools_supported())
   {
     std::puts("LIBCUDACXX_PRETTY_PRINTER_SKIP: device memory pools are not supported");

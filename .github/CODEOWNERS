@@ -43,8 +43,8 @@ benchmarks/ @nvidia/cccl-benchmark-codeowners
 
 # docs
 README.md @nvidia/cccl-codeowners
-docs/ @nvidia/cccl-codeowners
-examples/ @nvidia/cccl-codeowners
+/docs/ @nvidia/cccl-codeowners
+/examples/ @nvidia/cccl-codeowners
 
 # Floating-point libraries (fpemu, fptool, fpmp): headers, tests, benchmarks, examples and docs
 # Keep this section last: the last matching pattern wins, so these entries take

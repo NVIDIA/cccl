@@ -11,7 +11,6 @@
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
-#include <cuda/std/span>
 #include <cuda/stream>
 
 #include <cuda/experimental/mgmn/sort>

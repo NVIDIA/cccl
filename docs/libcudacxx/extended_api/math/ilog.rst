@@ -1,7 +1,7 @@
 .. _libcudacxx-extended-api-math-ilog:
 
 ``cuda::ilog2``, ``cuda::ceil_ilog2``, ``cuda::ilog10``, and ``cuda::ceil_ilog10``
-=================================================================================
+==================================================================================
 
 Defined in the ``<cuda/cmath>`` header.
 

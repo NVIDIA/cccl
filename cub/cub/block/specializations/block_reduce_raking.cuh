@@ -70,7 +70,7 @@ struct BlockReduceRaking
   using BlockRakingLayout = BlockRakingLayout<T, BLOCK_THREADS>;
 
   ///  WarpReduce utility type
-  using WarpReduce = typename WarpReduce<T, BlockRakingLayout::RAKING_THREADS>::InternalWarpReduce;
+  using WarpReduce _CCCL_NODEBUG = _CUB::WarpReduce<T, BlockRakingLayout::RAKING_THREADS>;
 
   /// Constants
   /// Number of raking threads
@@ -173,10 +173,18 @@ struct BlockReduceRaking
   template <bool IsFullTile, typename ReductionOp>
   _CCCL_DEVICE_API _CCCL_FORCEINLINE T Reduce(T partial, int num_valid, ReductionOp reduction_op)
   {
-    if (WARP_SYNCHRONOUS)
+    if constexpr (WARP_SYNCHRONOUS)
     {
       // Short-circuit directly to warp synchronous reduction (unguarded if active threads is a power-of-two)
-      partial = WarpReduce(temp_storage.warp_storage).template Reduce<IsFullTile>(partial, num_valid, reduction_op);
+      WarpReduce warp_reduce(temp_storage.warp_storage);
+      if constexpr (IsFullTile)
+      {
+        partial = warp_reduce.Reduce(partial, reduction_op);
+      }
+      else
+      {
+        partial = warp_reduce.Reduce(partial, reduction_op, num_valid);
+      }
     }
     else
     {
@@ -194,16 +202,22 @@ struct BlockReduceRaking
 
         partial = RakingReduction<IsFullTile>(reduction_op, raking_segment, partial, num_valid, constant_v<1>);
 
-        const int valid_raking_threads =
-          IsFullTile ? RAKING_THREADS : (num_valid + SEGMENT_LENGTH - 1) / SEGMENT_LENGTH;
-
         // sync before re-using shmem (warp_storage/raking_grid are aliased)
         static_assert(RAKING_THREADS <= warp_threads, "RAKING_THREADS must be <= warp size.");
         const unsigned int mask = static_cast<unsigned int>((1ull << RAKING_THREADS) - 1);
         ::__syncwarp(mask);
 
-        partial = WarpReduce(temp_storage.warp_storage)
-                    .template Reduce<(IsFullTile && RAKING_UNGUARDED)>(partial, valid_raking_threads, reduction_op);
+        WarpReduce warp_reduce(temp_storage.warp_storage);
+        if constexpr (IsFullTile && RAKING_UNGUARDED)
+        {
+          partial = warp_reduce.Reduce(partial, reduction_op);
+        }
+        else
+        {
+          const int valid_raking_threads =
+            IsFullTile ? RAKING_THREADS : (num_valid + SEGMENT_LENGTH - 1) / SEGMENT_LENGTH;
+          partial = warp_reduce.Reduce(partial, reduction_op, valid_raking_threads);
+        }
       }
     }
 

@@ -8,7 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <cuda_runtime.h>
 
@@ -16,6 +23,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/binary_search.h>
+#include <cccl/c/types.h>
 
 using BuildResultT = cccl_device_binary_search_build_result_t;
 

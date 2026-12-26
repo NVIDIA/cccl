@@ -24,7 +24,13 @@
 
 #include <cuda/std/__cccl/cuda_capabilities.h>
 
-#if _CCCL_CUDA_COMPILATION()
+// For nvcc with a host compiler that has GNU attributes, the CUDA Toolkit defines __host__ and __device__ as the
+// attributes below, through two function-like macros each. Almost every function is annotated, so spell them out.
+#if _CCCL_CUDA_COMPILER(NVCC) && defined(__GNUC__)
+#  define _CCCL_HOST        __attribute__((host))
+#  define _CCCL_DEVICE      __attribute__((device))
+#  define _CCCL_HOST_DEVICE __attribute__((host)) __attribute__((device))
+#elif _CCCL_CUDA_COMPILATION()
 #  define _CCCL_HOST        __host__
 #  define _CCCL_DEVICE      __device__
 #  define _CCCL_HOST_DEVICE __host__ __device__

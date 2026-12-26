@@ -204,6 +204,31 @@ __insert_if_n(_InputIt __first, ::cuda::std::size_t __n, _StencilIt __stencil, _
   }
 }
 
+//! @brief Erases each key in `[__first, __first + __n)`.
+template <int _CgSize, int _BlockSize, class _InputIt, class _Ref>
+_CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void
+__erase_n(_InputIt __first, ::cuda::std::size_t __n, _Ref __ref)
+{
+  const auto __loop_stride = detail::__grid_stride() / _CgSize;
+  auto __idx               = detail::__global_thread_id() / _CgSize;
+
+  while (__idx < __n)
+  {
+    const typename ::cuda::std::iterator_traits<_InputIt>::value_type __key = *(__first + __idx);
+    if constexpr (_CgSize == 1)
+    {
+      __ref.erase(__key);
+    }
+    else
+    {
+      const auto __tile = ::cooperative_groups::tiled_partition<_CgSize, ::cooperative_groups::thread_block>(
+        ::cooperative_groups::this_thread_block());
+      __ref.erase(__tile, __key);
+    }
+    __idx += __loop_stride;
+  }
+}
+
 //! @brief Contains test with predicate.
 template <int _CgSize, int _BlockSize, class _InputIt, class _StencilIt, class _Predicate, class _OutputIt, class _Ref>
 _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __contains_if_n(

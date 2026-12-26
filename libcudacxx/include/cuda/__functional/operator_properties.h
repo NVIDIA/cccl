@@ -565,7 +565,14 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      return ::cuda::std::numeric_limits<_Up>::infinity();
+      if constexpr (::cuda::std::numeric_limits<_Up>::has_infinity)
+      {
+        return ::cuda::std::numeric_limits<_Up>::infinity();
+      }
+      else
+      {
+        return (::cuda::std::numeric_limits<_Up>::max)();
+      }
     }
     else
     {
@@ -580,7 +587,14 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      return ::cuda::std::__fp_neg(::cuda::std::__fp_inf<_Up>());
+      if constexpr (::cuda::std::numeric_limits<_Up>::has_infinity)
+      {
+        return ::cuda::std::__fp_neg(::cuda::std::__fp_inf<_Up>());
+      }
+      else
+      {
+        return ::cuda::std::numeric_limits<_Up>::lowest();
+      }
     }
     else
     {
@@ -668,7 +682,14 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      return ::cuda::std::__fp_neg(::cuda::std::__fp_inf<_Up>());
+      if constexpr (::cuda::std::numeric_limits<_Up>::has_infinity)
+      {
+        return ::cuda::std::__fp_neg(::cuda::std::__fp_inf<_Up>());
+      }
+      else
+      {
+        return ::cuda::std::numeric_limits<_Up>::lowest();
+      }
     }
     else
     {
@@ -683,7 +704,14 @@ template <class _Op, class _Tp>
     }
     else if constexpr (::cuda::is_floating_point_v<_Up>)
     {
-      return ::cuda::std::__fp_inf<_Up>();
+      if constexpr (::cuda::std::numeric_limits<_Up>::has_infinity)
+      {
+        return ::cuda::std::__fp_inf<_Up>();
+      }
+      else
+      {
+        return (::cuda::std::numeric_limits<_Up>::max)();
+      }
     }
     else
     {

@@ -14,7 +14,7 @@
  *  limitations under the License.
  */
 
-#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh> // IWYU pragma: keep
 
 #include <cstdlib>
 

@@ -84,7 +84,7 @@
       <text x="26.0" y="734.0" font-size="11px" font-weight="bold" fill="#2f5c1a">cuda.coop.cutlass</text>
       <text x="26.0" y="752.0" font-size="13.5px" font-weight="bold" fill="#172b3a">6. Finalize scratch &amp; calls</text>
       <text x="26.0" y="771.0" font-size="12.2px" font-weight="normal" fill="#33475b">Allocate scratch via SmemAllocator,</text>
-      <text x="26.0" y="788.5" font-size="12.2px" font-weight="normal" fill="#33475b">mark convergent, record link inputs.</text>
+      <text x="26.0" y="788.5" font-size="12.2px" font-weight="normal" fill="#33475b">mark group calls, record link inputs.</text>
     </g>
     <g data-node="7. Lower kernel to LTO-IR">
       <rect x="12.0" y="854.0" width="336.0" height="96.0" rx="7" fill="#ffffff" stroke="#6d98c4" stroke-width="1.3"/>

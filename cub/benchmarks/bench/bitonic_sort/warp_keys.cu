@@ -1,16 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/util_arch.cuh>
 #include <cub/warp/warp_bitonic_sort.cuh>
 
 #include <cuda/__cccl_config>
 
 #include <cstdint>
 
-#include <nvbench_helper.cuh>
-
 #include "bitonic_common.cuh"
+#include <nvbench/nvbench.cuh>
 
 using modes      = nvbench::enum_type_list<BenchMode::Latency, BenchMode::Throughput>;
 using key_types  = nvbench::type_list<int16_t, float>;

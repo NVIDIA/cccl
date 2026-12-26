@@ -36,7 +36,7 @@ struct benchmark_op_t
 };
 
 template <int BlockSize, int Rounds, typename Action, typename T>
-__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_kernel(const Action action)
+__launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES void warp_reduce_kernel(const Action action)
 {
   using temp_storage_t = typename cub::WarpReduce<T>::TempStorage;
   __shared__ temp_storage_t temp_storage[BlockSize / 32]; // one per warp
@@ -54,7 +54,7 @@ __launch_bounds__(BlockSize) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_ker
 // repeats them. The reductions are unrolled, so no loop overhead delays them, and the repetitions are a loop of their
 // own, because raising Rounds increases the compile time.
 template <int Rounds, int Repetitions, typename Action, typename T>
-__launch_bounds__(32) _CCCL_KERNEL_ATTRIBUTES static void warp_reduce_latency_kernel(const Action action)
+__launch_bounds__(32) _CCCL_KERNEL_ATTRIBUTES void warp_reduce_latency_kernel(const Action action)
 {
   __shared__ typename cub::WarpReduce<T>::TempStorage temp_storage;
 

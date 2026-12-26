@@ -14,9 +14,8 @@
 
 #include <cstdint>
 
-#include <nvbench_helper.cuh>
-
 #include "common.h"
+#include <nvbench/nvbench.cuh>
 
 using T = std::int8_t;
 
