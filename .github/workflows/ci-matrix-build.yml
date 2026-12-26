@@ -148,7 +148,9 @@ jobs:
     permissions:
       actions: read
       contents: read
-    runs-on: linux-amd64-cpu4
+    runs-on: |-
+      ${{ contains(fromJSON('["NVIDIA", "NVIDIA-dev"]'), github.repository_owner) &&
+          'linux-amd64-cpu4' || 'ubuntu-latest' }}
     outputs:
       failure_message: ${{ steps.check-workflow.outputs.failure_message }}
     steps:
