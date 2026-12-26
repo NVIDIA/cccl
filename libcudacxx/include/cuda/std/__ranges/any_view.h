@@ -191,12 +191,13 @@ template <class _Range>
 _CCCL_CONCEPT __has_hint = _CCCL_REQUIRES_EXPR((_Range), _Range& __r)(
   ((void) ::cuda::std::ranges::__any_view::__hint(__r, __priority_tag<2>{})));
 
+// ref_view and owning_view acquire hint forwarding alongside P2846.
 template <class _View>
-inline constexpr bool __wrapped_range = false;
+inline constexpr bool __forwards_hint = false;
 template <class _Range>
-inline constexpr bool __wrapped_range<ref_view<_Range>> = true;
+inline constexpr bool __forwards_hint<ref_view<_Range>> = __has_hint<_Range>;
 template <class _Range>
-inline constexpr bool __wrapped_range<owning_view<_Range>> = true;
+inline constexpr bool __forwards_hint<owning_view<_Range>> = __has_hint<_Range>;
 
 template <class _To, class _From>
 inline constexpr bool __reference_safe =
@@ -536,13 +537,9 @@ struct __types
       {
         return static_cast<_Size>(::cuda::std::ranges::__any_view::__hint(__view_, __priority_tag<2>{}));
       }
-      else if constexpr (__wrapped_range<_View>)
+      else if constexpr (__forwards_hint<_View>)
       {
-        // ref_view and owning_view acquire hint forwarding alongside P2846.
-        if constexpr (__has_hint<decltype(__view_.base())>)
-        {
-          return static_cast<_Size>(::cuda::std::ranges::__any_view::__hint(__view_.base(), __priority_tag<2>{}));
-        }
+        return static_cast<_Size>(::cuda::std::ranges::__any_view::__hint(__view_.base(), __priority_tag<2>{}));
       }
       return 0;
     }
@@ -590,6 +587,28 @@ class any_view
     __any_view::__can_bind<_Ref, range_reference_t<_Range>>
     && __any_view::__can_bind<_RValueRef, range_rvalue_reference_t<_Range>>;
 
+  template <class _Range, bool _Stored = false>
+  [[nodiscard]] _CCCL_API static _CCCL_CONSTEVAL bool __supports_range() noexcept
+  {
+    using _Raw = remove_cvref_t<_Range>;
+    if constexpr (!input_range<_Range>)
+    {
+      return false;
+    }
+    else
+    {
+      return (!__forward || forward_range<_Range>) && (!__bidir || bidirectional_range<_Range>)
+          && (!__random || random_access_range<_Range>) && (!__sized || sized_range<_Range>)
+          && (!__approximate || __any_view::__has_hint<_Range> || (_Stored && __any_view::__forwards_hint<_Range>) )
+          && (!__contiguous
+              || (contiguous_range<_Range>
+                  && !__uses_nonqualification_pointer_conversion<add_pointer_t<range_reference_t<_Range>>,
+                                                                 add_pointer_t<_Ref>>) )
+          && (!__borrowed || (borrowed_range<_Range> && (!enable_view<_Raw> || borrowed_range<_Raw>) ))
+          && (sizeof(range_difference_t<_Range>) <= sizeof(_Diff)) && __bindable<_Range>;
+    }
+  }
+
   template <class _Range>
   [[nodiscard]] _CCCL_API static _CCCL_CONSTEVAL bool __compatible() noexcept
   {
@@ -598,22 +617,21 @@ class any_view
     {
       return false;
     }
-    else if constexpr (!input_range<_Range>)
+    else if constexpr (!__supports_range<_Range>())
     {
       return false;
     }
-    else
+    else if constexpr (!is_same_v<remove_reference_t<_Range>, _Raw> && enable_view<_Raw>)
     {
-      return (!__forward || forward_range<_Range>) && (!__bidir || bidirectional_range<_Range>)
-          && (!__random || random_access_range<_Range>) && (!__sized || sized_range<_Range>)
-          && (!__approximate || __any_view::__has_hint<_Range>)
-          && (!__contiguous
-              || (contiguous_range<_Range>
-                  && !__uses_nonqualification_pointer_conversion<add_pointer_t<range_reference_t<_Range>>,
-                                                                 add_pointer_t<_Ref>>) )
-          && (!__borrowed || (borrowed_range<_Range> && (!enable_view<_Raw> || borrowed_range<_Raw>) ))
-          && (sizeof(range_difference_t<_Range>) <= sizeof(_Diff)) && __bindable<_Range>;
+      // views::all copies a cv-qualified view into a mutable target. Checking
+      // all_t here for every argument could make movability depend on itself.
+      if constexpr (!__supports_range<_Raw, true>())
+      {
+        // A non-view lvalue is stored by reference and retains its qualifiers.
+        return !view<_Raw>;
+      }
     }
+    return true;
   }
 
   template <class _Range>
@@ -896,8 +914,7 @@ public:
     }
     else
     {
-      // The stored view can have different iterator types from a const view argument.
-      static_assert(__bindable<_View>, "the stored view must provide the requested references");
+      static_assert(__supports_range<_View, true>(), "the stored view must provide the requested range guarantees");
       __target_.template __emplace<typename _Types::template __target_model<_View>>(
         ::cuda::std::ranges::views::all(::cuda::std::forward<_Range>(__range)));
     }

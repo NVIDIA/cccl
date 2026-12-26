@@ -84,6 +84,81 @@ static_assert(!cuda::std::is_constructible_v<ranges::any_view<base_type, opts::c
 static_assert(!cuda::std::is_constructible_v<ranges::any_view<const int>, integers>);
 static_assert(cuda::std::is_constructible_v<prvalues, integers>);
 
+// views::all copies a const view. Its mutable iterators can be less capable
+// than those obtained from the constructor argument.
+struct asymmetric : ranges::view_base
+{
+  int* data;
+  TEST_HOST_DEVICE_FUNC constexpr forward_iterator<int*> begin()
+  {
+    return forward_iterator<int*>{data};
+  }
+  TEST_HOST_DEVICE_FUNC constexpr forward_iterator<int*> end()
+  {
+    return forward_iterator<int*>{data + 2};
+  }
+  TEST_HOST_DEVICE_FUNC constexpr int* begin() const
+  {
+    return data;
+  }
+  TEST_HOST_DEVICE_FUNC constexpr int* end() const
+  {
+    return data + 2;
+  }
+};
+
+using approximate = ranges::any_view<int, opts::input | opts::approximately_sized>;
+static_assert(ranges::contiguous_range<const asymmetric>);
+static_assert(ranges::sized_range<const asymmetric>);
+static_assert(!ranges::bidirectional_range<asymmetric>);
+static_assert(!ranges::sized_range<asymmetric>);
+static_assert(cuda::std::is_constructible_v<forward, const asymmetric&>);
+static_assert(!cuda::std::is_constructible_v<bidirectional, const asymmetric&>);
+static_assert(!cuda::std::is_constructible_v<random_access, const asymmetric&>);
+static_assert(!cuda::std::is_constructible_v<contiguous, const asymmetric&>);
+static_assert(!cuda::std::is_constructible_v<approximate, const asymmetric&>);
+static_assert(!cuda::std::is_constructible_v<sized, const asymmetric&>);
+
+template <class Mutable, class Const>
+struct varying_view : ranges::view_base
+{
+  TEST_HOST_DEVICE_FUNC Mutable begin();
+  TEST_HOST_DEVICE_FUNC Mutable end();
+  TEST_HOST_DEVICE_FUNC Const begin() const;
+  TEST_HOST_DEVICE_FUNC Const end() const;
+};
+using different_reference = varying_view<const int*, int*>;
+static_assert(!cuda::std::is_constructible_v<input, const different_reference&>);
+static_assert(cuda::std::is_constructible_v<ranges::any_view<const int>, const different_reference&>);
+using different_pointer = varying_view<derived*, base_type*>;
+static_assert(!cuda::std::is_constructible_v<ranges::any_view<base_type, opts::contiguous>, const different_pointer&>);
+static_assert(cuda::std::is_constructible_v<ranges::any_view<base_type, opts::random_access>, const different_pointer&>);
+using different_width =
+  varying_view<ranges::iterator_t<ranges::iota_view<int>>, ranges::iterator_t<ranges::iota_view<short>>>;
+using short_diff = ranges::range_difference_t<const different_width>;
+static_assert(sizeof(short_diff) < sizeof(ranges::range_difference_t<different_width>));
+static_assert(
+  !cuda::std::is_constructible_v<ranges::any_view<int, opts::input, int, int, short_diff>, const different_width&>);
+
+// Checking viewable_range in the constructor constraints would make
+// movability of common_view depend on itself (P3411R7, section 7.14).
+static_assert(ranges::view<ranges::common_view<forward>>);
+
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test_stored_view()
+{
+  int data[] = {1, 2};
+  const asymmetric source{{}, data};
+  forward f = source;
+  auto it   = f.begin();
+  assert(*it == 1);
+  assert(*++it == 2);
+  assert(++it == f.end());
+  // An explicit ref_view keeps the original const traversal.
+  contiguous c = ranges::ref_view<const asymmetric>{source};
+  assert(*(c.begin() + 1) == 2);
+  return true;
+}
+
 TEST_HOST_DEVICE_FUNC constexpr bool test_flags()
 {
   auto flags = opts::forward;
@@ -99,5 +174,9 @@ int main(int, char**)
 {
   assert(test_flags());
   static_assert(test_flags());
+  test_stored_view();
+#if TEST_STD_VER >= 2020
+  static_assert(test_stored_view());
+#endif // TEST_STD_VER >= 2020
   return 0;
 }
