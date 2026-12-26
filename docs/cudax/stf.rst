@@ -936,43 +936,8 @@ access to any mutable state in the selector.
 
 A graph task is resolved when the graph is built. Replays use the
 recorded device. The selector chooses where a task executes. The caller
-controls when to submit it.
-
-Ordering a batch
-^^^^^^^^^^^^^^^^
-
-An application can keep tasks returned by ``ctx.task(...)`` in a container,
-then submit each one with ``operator->*``. Build the order before submitting
-any work. CUDASTF infers dependencies from **submission order**. For
-example, if a task reads a tile and the next task overwrites it, reversing
-them changes the value read. Choose among ready tasks only, and preserve
-ordering constraints on side effects outside the declared accesses.
-
-``cudax/examples/stf/task_order.cu`` demonstrates this for ordinary reads
-and writes. It compares logical data handles, so two tiles with the same
-debugging symbol remain independent. It uses ``device_auto.cuh`` from the
-same directory to select a GPU for each ready task using cost estimates
-supplied by the application.
-
-Migrating automatic placement and deferred work
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-- Replace ``exec_place::device_auto()`` with an application-owned selector.
-  The selected device supplies the implicit data place. The
-  ``data_place::device_auto()`` placeholder has been removed.
-- Replace ``deferred_task``, ``deferred_parallel_for`` and
-  ``deferred_host_launch`` with stored tasks or callables that issue
-  ordinary ``task``, ``parallel_for`` and ``host_launch`` calls. Use application
-  indices to record and replay an order. The reorderer-specific
-  ``get_submission_time_ms()`` has been removed.
-- Placement, order and model files now belong to the application.
-  CUDASTF no longer reads ``CUDASTF_SCHEDULE``, ``CUDASTF_SCHEDULE_FILE``,
-  ``CUDASTF_HEFT_SCHEDULE``, ``CUDASTF_TASK_STATISTICS``,
-  ``CUDASTF_TASK_ORDER`` or ``CUDASTF_ORDER_FILE``.
-- In a selector, read ``dep.get_data().get_symbol()`` and
-  ``dep.get_data().get_data_interface().data_footprint()`` directly.
-  Use ``t.get_unique_id()`` to identify a live task. The scheduler's
-  separate ``get_mapping_id()`` has been removed.
+controls when to submit it. CUDASTF infers dependencies in submission
+order, so callers must preserve the order of conflicting accesses.
 
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
