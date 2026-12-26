@@ -57,6 +57,39 @@ struct mutable_hint : ranges::view_base
   }
 };
 
+struct wider_const_hint : ranges::view_base
+{
+  using narrow = forward_iterator<ranges::iterator_t<ranges::iota_view<short>>>;
+  using wide   = forward_iterator<ranges::iterator_t<ranges::iota_view<int>>>;
+  TEST_FUNC constexpr narrow begin()
+  {
+    return {};
+  }
+  TEST_FUNC constexpr narrow end()
+  {
+    return {};
+  }
+  TEST_FUNC constexpr wide begin() const
+  {
+    return {};
+  }
+  TEST_FUNC constexpr wide end() const
+  {
+    return {};
+  }
+  TEST_FUNC constexpr int reserve_hint()
+  {
+    return 2;
+  }
+  TEST_FUNC constexpr long long reserve_hint() const
+  {
+    return 2147483648LL;
+  }
+};
+
+static_assert(!ranges::sized_range<const wider_const_hint>);
+static_assert(sizeof(ranges::range_difference_t<wider_const_hint>)
+              < sizeof(ranges::range_difference_t<const wider_const_hint>));
 static_assert(!ranges::sized_range<hinted>);
 static_assert(ranges::approximately_sized_range<ranges::transform_view<hinted, cuda::std::identity>>);
 static_assert(ranges::approximately_sized_range<ranges::drop_view<mutable_hint>>);
@@ -87,6 +120,10 @@ TEST_FUNC constexpr bool test()
   static_assert(cuda::std::is_unsigned_v<decltype(take.reserve_hint())>);
   assert(take.reserve_hint() == 5);
   assert(cuda::std::as_const(take).reserve_hint() == 6);
+
+  ranges::take_view<wider_const_hint> wide{wider_const_hint{}, 4};
+  assert(wide.reserve_hint() == 2);
+  assert(cuda::std::as_const(wide).reserve_hint() == 4);
 
   ranges::drop_view<hinted> drop{base, 6};
   static_assert(cuda::std::is_unsigned_v<decltype(drop.reserve_hint())>);

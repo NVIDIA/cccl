@@ -45,6 +45,7 @@
 #include <cuda/std/__ranges/size.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/view_interface.h>
+#include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/enable_if.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_nothrow_constructible.h>
@@ -285,8 +286,9 @@ private:
   {
     if constexpr (approximately_sized_range<_Base>)
     {
-      const auto __hint = static_cast<range_difference_t<_View>>(::cuda::std::ranges::reserve_hint(__base));
-      return ::cuda::std::__to_unsigned_like((::cuda::std::ranges::min) (__hint, __count));
+      using _Distance   = common_type_t<range_difference_t<_Base>, range_difference_t<_View>>;
+      const auto __hint = static_cast<_Distance>(::cuda::std::ranges::reserve_hint(__base));
+      return ::cuda::std::__to_unsigned_like((::cuda::std::ranges::min) (__hint, static_cast<_Distance>(__count)));
     }
     else
     {
