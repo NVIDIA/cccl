@@ -81,10 +81,9 @@ These variables belong to the CUDA toolchain and retain its standard names.
    Supplies ``<value>/include`` after ``CUDA_HOME`` under the same fallback
    rule.
 
-On Linux and other POSIX systems, ``/usr/local/cuda/include`` is tried last.
-Windows uses ``cuda-pathfinder`` or the configured toolkit roots above; it
-does not try the Unix fallback. If no valid CUDA include directory is found,
-compilation reports a header-resolution error.
+``cuda-coop-cutlass`` currently supports Linux only, where
+``/usr/local/cuda/include`` is tried last. If no valid CUDA include directory
+is found, compilation reports a header-resolution error.
 
 Build-time CMake variables
 ----------------------------
