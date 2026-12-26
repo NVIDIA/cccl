@@ -938,8 +938,8 @@ A graph task is resolved when the graph is built. Replays use the
 recorded device. The selector chooses where a task executes. The caller
 controls when to submit it.
 
-Ordering a batch
-^^^^^^^^^^^^^^^^
+Ordering and timing a batch
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 An application can keep tasks returned by ``ctx.task(...)`` in a container,
 then submit each one with ``operator->*``. Build the order before submitting
@@ -951,8 +951,18 @@ ordering constraints on side effects outside the declared accesses.
 ``cudax/examples/stf/task_order.cu`` demonstrates this for ordinary reads
 and writes. It compares logical data handles, so two tiles with the same
 debugging symbol remain independent. It uses ``device_auto.cuh`` from the
-same directory to select a GPU for each ready task using cost estimates
-supplied by the application.
+same directory to select a GPU for each ready task. The example records
+a pair of timed events on each task's stream and reads them after blocking
+finalization. A second batch uses the measured durations. This measures
+the work between the events and excludes transfers before the task body.
+
+For offline profiling, set ``CUDASTF_CALIBRATION_FILE`` to an output path.
+CUDASTF writes a CSV file at program exit with columns ``task``, ``size``,
+``num_calls``, ``mean`` and ``stddev``. The size is the sum of the declared
+dependency footprints. Times are in milliseconds. Calibration covers both
+typed and untyped stream tasks submitted with ``operator->*``. It synchronizes
+the end event of each measured task and can affect overlap. Graph construction
+does not measure replay times.
 
 Migrating automatic placement and deferred work
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

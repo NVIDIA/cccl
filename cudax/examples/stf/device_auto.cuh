@@ -23,7 +23,7 @@ namespace example
 namespace stf = cuda::experimental::stf;
 
 // A single submitting thread owns this model. Each GPU has one predicted timeline.
-// The application supplies relative costs by operation name.
+// A task's cost is the duration in nanoseconds of the same operation in the previous batch.
 using task_costs = std::map<std::string, double>;
 
 class earliest_finish final : public stf::task_place

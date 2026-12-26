@@ -347,18 +347,19 @@ public:
     // Apply function to the stream (in the first position) and the data tuple
     nvtx_range nr(get_symbol().c_str());
     auto& dot              = ctx.get_dot();
-    const bool record_time = reserved::dot::instance().is_timing();
+    const auto record_time = prepare_timing();
 
     start();
 
-    // If things go well, end the task with time measuremments,
+    // If things go well, end the task with time measurements,
     SCOPE(success)
     {
       end_uncleared();
 
       if (start_event && end_event)
       {
-        reserved::task_statistics::instance().record_task_timing(*this, start_event, end_event, get_stream(), *dot);
+        reserved::task_statistics::instance().record_task_timing(
+          *this, record_time, start_event, end_event, get_stream(), *dot);
       }
 
       clear();
@@ -391,21 +392,22 @@ public:
     }
   }
 
-  // Snapshot dependency metadata before release drops the logical data handles.
-  [[nodiscard]] bool prepare_timing() const
+  // Capture the footprint before release() drops the logical data handles.
+  [[nodiscard]] reserved::task_statistics::measurement prepare_timing() const
   {
-    if (reserved::task_statistics::instance().is_calibrating_to_file())
+    if (!reserved::task_statistics::instance().is_calibrating())
     {
-      const auto& deps = get_task_deps();
-      reserved::ensure_task_deps_initialized(deps);
-      for (const auto& dep : deps)
-      {
-        dep.set_symbol(dep.get_data().get_symbol());
-        dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-      }
-      return true;
+      return {ctx.get_dot()->is_timing(), 0};
     }
-    return reserved::dot::instance().is_timing();
+
+    const auto& deps = get_task_deps();
+    reserved::ensure_task_deps_initialized(deps);
+    size_t footprint = 0;
+    for (const auto& dep : deps)
+    {
+      footprint += dep.get_data().get_data_interface().data_footprint();
+    }
+    return {true, footprint};
   }
 
 private:
@@ -568,7 +570,7 @@ public:
     auto& dot        = ctx.get_dot();
     auto& statistics = reserved::task_statistics::instance();
 
-    const bool record_time = prepare_timing();
+    const auto record_time = prepare_timing();
 
     nvtx_range nr(get_symbol().c_str());
     start();
@@ -580,7 +582,7 @@ public:
 
       if (start_event && end_event)
       {
-        statistics.record_task_timing(*this, start_event, end_event, get_stream(), *dot);
+        statistics.record_task_timing(*this, record_time, start_event, end_event, get_stream(), *dot);
       }
 
       clear();
