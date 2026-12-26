@@ -70,6 +70,12 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_RANGES
 
+template <class _Iter>
+using __concat_const_ref = decltype(*::cuda::std::declval<const _Iter&>());
+
+template <class _Iter>
+using __concat_const_rref = decltype(::cuda::std::ranges::iter_move(::cuda::std::declval<const _Iter&>()));
+
 template <class _Pack, class = void>
 struct __concat_traits
 {
@@ -78,7 +84,9 @@ struct __concat_traits
 
 template <class... _Ranges>
 struct __concat_traits<tuple<_Ranges...>,
-                       void_t<common_reference_t<range_reference_t<_Ranges>...>,
+                       void_t<__concat_const_ref<iterator_t<_Ranges>>...,
+                              __concat_const_rref<iterator_t<_Ranges>>...,
+                              common_reference_t<range_reference_t<_Ranges>...>,
                               common_reference_t<range_rvalue_reference_t<_Ranges>...>,
                               common_type_t<range_value_t<_Ranges>...>>>
 {
@@ -87,9 +95,10 @@ struct __concat_traits<tuple<_Ranges...>,
   using _Value = common_type_t<range_value_t<_Ranges>...>;
 
   static constexpr bool __valid =
-    (input_range<_Ranges> && ...) && common_reference_with<_Ref&&, _Value&> && common_reference_with<_Ref&&, _RRef&&>
-    && common_reference_with<_RRef&&, const _Value&> && (convertible_to<range_reference_t<_Ranges>, _Ref> && ...)
-    && (convertible_to<range_rvalue_reference_t<_Ranges>, _RRef> && ...);
+    (range<_Ranges> && ...) && common_reference_with<_Ref&&, _Value&> && common_reference_with<_Ref&&, _RRef&&>
+    && common_reference_with<_RRef&&, const _Value&>
+    && (convertible_to<__concat_const_ref<iterator_t<_Ranges>>, _Ref> && ...)
+    && (convertible_to<__concat_const_rref<iterator_t<_Ranges>>, _RRef> && ...);
 
   // To step backwards at a boundary we need the previous end as an iterator.
   template <size_t... _Idx>
@@ -155,7 +164,7 @@ template <class... _Views>
 class concat_view : public view_interface<concat_view<_Views...>>
 {
 #if !_CCCL_HAS_CONCEPTS()
-  static_assert((view<_Views> && ...) && __concat_traits<tuple<_Views...>>::__valid,
+  static_assert((view<_Views> && ...) && (input_range<_Views> && ...) && __concat_traits<tuple<_Views...>>::__valid,
                 "concat_view requires compatible input views");
 #endif // !_CCCL_HAS_CONCEPTS()
   tuple<_Views...> __views_;
@@ -686,7 +695,8 @@ struct __fn
   }
 
   _CCCL_TEMPLATE(class... _Ranges)
-  _CCCL_REQUIRES((sizeof...(_Ranges) > 1) _CCCL_AND __concat_traits<tuple<all_t<_Ranges>...>>::__valid)
+  _CCCL_REQUIRES((sizeof...(_Ranges) > 1) _CCCL_AND(input_range<all_t<_Ranges>>&&...)
+                   _CCCL_AND __concat_traits<tuple<all_t<_Ranges>...>>::__valid)
   [[nodiscard]] _CCCL_API constexpr concat_view<all_t<_Ranges>...> _CCCL_STATIC_CALL_OPERATOR(_Ranges&&... __ranges)
   {
     return concat_view<all_t<_Ranges>...>{::cuda::std::forward<_Ranges>(__ranges)...};
