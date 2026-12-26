@@ -66,32 +66,38 @@ TEST_FUNC TEST_CONSTEXPR_CXX20 bool test()
   return true;
 }
 
-// Default initialization of an unsigned int leaves the storage untouched.
-// Inspect the backing bytes without evaluating the scalar.
-TEST_FUNC void test_scalar_storage()
+#if __cpp_constexpr >= 202406L && __cpp_lib_constexpr_new >= 202406L
+// Probe the result only in a constant-expression requirement. Default initialization
+// leaves an int indeterminate, whereas value initialization would produce zero.
+template <class T, bool Counted>
+TEST_FUNC constexpr T after_default_initialization()
 {
-  alignas(unsigned int) unsigned char storage[sizeof(unsigned int)];
-  for (auto& byte : storage)
+  T object{};
+  auto* first = cuda::std::addressof(object);
+  if constexpr (Counted)
   {
-    byte = 0x5a;
+    cuda::std::ranges::uninitialized_default_construct_n(first, 1);
   }
-  auto* const first = reinterpret_cast<unsigned int*>(storage);
-  cuda::std::ranges::uninitialized_default_construct_n(first, 1);
-  for (auto byte : storage)
+  else
   {
-    assert(byte == 0x5a);
+    cuda::std::ranges::uninitialized_default_construct(first, first + 1);
   }
-  cuda::std::ranges::uninitialized_default_construct(first, first + 1);
-  for (auto byte : storage)
-  {
-    assert(byte == 0x5a);
-  }
+  return object;
 }
+
+template <class T, bool Counted>
+concept has_constant_result =
+  requires { typename cuda::std::integral_constant<T, after_default_initialization<T, Counted>()>; };
+
+static_assert(has_constant_result<value, true>);
+static_assert(has_constant_result<value, false>);
+static_assert(!has_constant_result<int, true>);
+static_assert(!has_constant_result<int, false>);
+#endif // constexpr placement new
 
 int main(int, char**)
 {
   test();
-  test_scalar_storage();
 #if __cpp_constexpr >= 202406L && __cpp_lib_constexpr_new >= 202406L
   static_assert(test());
 #endif // constexpr placement new
