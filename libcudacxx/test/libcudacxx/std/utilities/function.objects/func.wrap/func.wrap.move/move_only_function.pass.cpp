@@ -12,6 +12,7 @@
 // Tile code does not support function pointers.
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/initializer_list>
 #include <cuda/std/type_traits>
@@ -19,11 +20,12 @@
 
 #include <nv/target>
 
+#include "count_new.h"
 #include "test_macros.h"
 
 using cuda::std::move_only_function;
 
-struct counter
+struct call_counter
 {
   int value = 0;
   TEST_HOST_DEVICE_FUNC int add(int n) noexcept
@@ -36,7 +38,7 @@ struct counter
   }
 };
 
-struct immovable
+struct alignas(64) immovable
 {
   int* live;
   int result;
@@ -63,6 +65,7 @@ struct immovable
   }
   TEST_HOST_DEVICE_FUNC int operator()() const
   {
+    assert(reinterpret_cast<cuda::std::uintptr_t>(this) % alignof(immovable) == 0);
     return result;
   }
 };
@@ -111,8 +114,8 @@ TEST_HOST_DEVICE_FUNC void test_empty()
   move_only_function<int(int)> null_function = ptr;
   assert(!null_function);
 
-  int counter::* member                          = nullptr;
-  move_only_function<int&(counter&)> null_member = member;
+  int call_counter::* member                          = nullptr;
+  move_only_function<int&(call_counter&)> null_member = member;
   assert(!null_member);
   move_only_function<int() const noexcept> source = nullptr;
   move_only_function<long()> target               = cuda::std::move(source);
@@ -127,10 +130,10 @@ TEST_HOST_DEVICE_FUNC void test_empty()
 
 TEST_HOST_DEVICE_FUNC void test_invocation()
 {
-  counter c;
-  move_only_function<int&(counter&)> get              = &counter::value;
-  get(c)                                              = 4;
-  move_only_function<int(counter&, int) noexcept> add = &counter::add;
+  call_counter c;
+  move_only_function<int&(call_counter&)> get              = &call_counter::value;
+  get(c)                                                   = 4;
+  move_only_function<int(call_counter&, int) noexcept> add = &call_counter::add;
   assert(add(c, 3) == 7);
   move_only_function<void()> discard = cuda::std::ref(c);
   discard();
@@ -168,7 +171,7 @@ TEST_HOST_DEVICE_FUNC void test_lifetime()
 }
 
 #if TEST_HAS_EXCEPTIONS()
-struct throws_on_copy
+struct alignas(64) throws_on_copy
 {
   throws_on_copy() = default;
   throws_on_copy(const throws_on_copy&)
@@ -183,8 +186,9 @@ struct throws_on_copy
 
 void test_exception()
 {
-  move_only_function<int()> f = counter{};
+  move_only_function<int()> f = call_counter{};
   throws_on_copy t;
+  globalMemCounter.reset();
   try
   {
     f = t;
@@ -194,6 +198,7 @@ void test_exception()
   {
     assert(n == 7);
   }
+  assert(globalMemCounter.checkOutstandingNewEq(0));
   assert(f() == 1);
 }
 #endif // TEST_HAS_EXCEPTIONS()

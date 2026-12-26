@@ -24,6 +24,7 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__memory/builtin_new_allocator.h>
 #include <cuda/std/__new_>
 #include <cuda/std/__type_traits/copy_cvref.h>
 #include <cuda/std/__type_traits/decay.h>
@@ -136,7 +137,8 @@ class __impl
     }
     else
     {
-      ::delete __ptr;
+      __ptr->~_Tp();
+      ::cuda::std::__builtin_new_allocator::__deallocate_type<_Tp>(__ptr, 1);
     }
   }
 
@@ -150,7 +152,11 @@ class __impl
     }
     else
     {
-      ::new (static_cast<void*>(__data_)) _Tp*(::new _Tp(::cuda::std::forward<_CtorArgs>(__args)...));
+      // Keep ownership of the aligned storage until the target constructor succeeds.
+      auto __storage = ::cuda::std::__builtin_new_allocator::__allocate_type<_Tp>(1);
+      auto* __target = ::new (__storage.get()) _Tp(::cuda::std::forward<_CtorArgs>(__args)...);
+      ::new (static_cast<void*>(__data_)) _Tp*(__target);
+      (void) __storage.release();
     }
     __call_   = &__invoke<_Tp>;
     __manage_ = &__manage<_Tp>;
