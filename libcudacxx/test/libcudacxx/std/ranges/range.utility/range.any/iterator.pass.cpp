@@ -51,6 +51,55 @@ struct proxy
   }
 };
 
+struct limited_proxy
+{
+  int& a;
+  int& b;
+
+  TEST_HOST_DEVICE_FUNC constexpr operator int&() const&
+  {
+    return a;
+  }
+  TEST_HOST_DEVICE_FUNC constexpr operator const int&() &
+  {
+    return b;
+  }
+  TEST_HOST_DEVICE_FUNC operator const volatile int&() & = delete;
+  TEST_HOST_DEVICE_FUNC constexpr operator int&&() const&&
+  {
+    return cuda::std::move(a);
+  }
+  TEST_HOST_DEVICE_FUNC operator const int&&() && = delete;
+};
+
+TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 void test_qualified_proxy()
+{
+  using source    = ranges::any_view<int, opts::forward | opts::copyable>;
+  using read_only = ranges::any_view<const int, opts::forward | opts::copyable>;
+  using qualified = ranges::any_view<const volatile int, opts::forward>;
+  static_assert(!cuda::std::is_constructible_v<read_only, limited_proxy(&)[1]>);
+  static_assert(!cuda::std::is_constructible_v<qualified, limited_proxy(&)[1]>);
+  int x                  = 1;
+  int y                  = 2;
+  limited_proxy values[] = {{x, y}};
+  source original        = values;
+  // Dereference selects the const overload. iter_move can only add const
+  // to the result of the original unqualified conversion.
+  read_only copied = original;
+  auto pos         = copied.begin();
+  assert(&*pos == &y);
+  auto&& moved = ranges::iter_move(pos);
+  assert(&moved == &x);
+  // Neither operation supports a direct const volatile conversion.
+  // Keep the two independently selected source bindings.
+  qualified converted = cuda::std::move(copied);
+  auto last           = converted.begin();
+  assert(&*last == &y);
+  auto&& cv_moved = ranges::iter_move(last);
+  assert(&cv_moved == &x);
+  assert(&*original.begin() == &x);
+}
+
 TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 void test_proxy()
 {
   int x                                                   = 1;
@@ -148,6 +197,7 @@ TEST_HOST_DEVICE_FUNC TEST_CONSTEXPR_CXX20 bool test()
   assert(*converted.begin() == 2 && ranges::iter_move(converted.begin()) == 2);
 #if defined(_CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY)
   test_proxy();
+  test_qualified_proxy();
 #endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
   return true;
 }

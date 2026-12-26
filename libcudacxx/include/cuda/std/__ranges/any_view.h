@@ -206,6 +206,9 @@ inline constexpr bool __reference_safe =
   !is_reference_v<_To> || (is_reference_v<_From> && is_convertible_v<add_pointer_t<_From>, add_pointer_t<_To>>);
 #endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
 
+template <class _To, class _From>
+inline constexpr bool __can_bind = is_convertible_v<_From, _To> && __reference_safe<_To, _From>;
+
 // A conversion adding cv-qualifiers must keep the original target and iterator
 // types. Check conversions against the public references before erasing them,
 // then restore exactly the permitted qualifiers at the iterator boundary.
@@ -216,9 +219,7 @@ using __erased_ref_t =
                 conditional_t<is_reference_v<_Ref>, const volatile remove_cvref_t<_Ref>&&, remove_cv_t<_Ref>>>;
 
 // A proxy may select different conversion operators for T& and const volatile T&.
-// The same erased target can serve views with different public qualifications,
-// so choose the conversion at dereference time, before adding the erased cv.
-enum class __cv
+enum class __cv : unsigned char
 {
   __none,
   __const_,
@@ -234,45 +235,73 @@ inline constexpr __cv __cv_of =
     ? __cv::__volatile_
     : __cv::__both;
 
-template <class _Erased, class _Tp, class _From>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Erased __cast_as(_From&& __value)
+// Direct reference bindings and by-value results need no conversion state.
+template <class _Erased,
+          class _From,
+          bool = is_reference_v<_Erased> && !is_convertible_v<add_pointer_t<_From>, add_pointer_t<_Erased>>>
+struct __binding
 {
-  using _To = conditional_t<is_lvalue_reference_v<_Erased>, _Tp&, _Tp&&>;
-  if constexpr (is_convertible_v<_From&&, _To> && __reference_safe<_To, _From&&>)
-  {
-    return static_cast<_To>(::cuda::std::forward<_From>(__value));
-  }
-  else
-  {
-    ::cuda::std::unreachable();
-  }
-}
+  _CCCL_HOST_DEVICE_API constexpr void __qualify(__cv) noexcept {}
 
-template <class _Erased, class _From>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Erased __cast_ref(_From&& __value, __cv __qual)
-{
-  using _Tp = remove_cvref_t<_Erased>;
-  if constexpr (is_convertible_v<add_pointer_t<_From>, add_pointer_t<_Erased>> && is_convertible_v<_From&&, _Erased>)
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Erased __cast(_From&& __value) const
   {
-    // Direct reference bindings have no conversion operator to select.
     return static_cast<_Erased>(::cuda::std::forward<_From>(__value));
   }
-  else
+};
+
+template <class _Erased, class _From>
+struct __binding<_Erased, _From, true>
+{
+  using _Tp = remove_cvref_t<_Erased>;
+  template <class _Up>
+  using __ref = conditional_t<is_lvalue_reference_v<_Erased>, _Up&, _Up&&>;
+  template <class _Up>
+  static constexpr bool __supports = __can_bind<__ref<_Up>, _From>;
+
+  __cv __qual_ = __cv::__none;
+
+  // A converted any_view checks the public source references, not the hidden
+  // proxy. If the proxy cannot bind the more qualified reference directly,
+  // keep the source's working conversion and qualify the reference it returns.
+  _CCCL_HOST_DEVICE_API constexpr void __qualify(__cv __requested) noexcept
   {
-    switch (__qual)
+    if ((__requested == __cv::__none && __supports<_Tp>) || (__requested == __cv::__const_ && __supports<const _Tp>)
+        || (__requested == __cv::__volatile_ && __supports<volatile _Tp>)
+        || (__requested == __cv::__both && __supports<const volatile _Tp>) )
+    {
+      __qual_ = __requested;
+    }
+  }
+
+  template <class _Up>
+  [[nodiscard]] _CCCL_HOST_DEVICE_API static constexpr _Erased __cast_as(_From&& __value)
+  {
+    if constexpr (__supports<_Up>)
+    {
+      return static_cast<__ref<_Up>>(::cuda::std::forward<_From>(__value));
+    }
+    else
+    {
+      ::cuda::std::unreachable();
+    }
+  }
+
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr _Erased __cast(_From&& __value) const
+  {
+    switch (__qual_)
     {
       case __cv::__none:
-        return __cast_as<_Erased, _Tp>(::cuda::std::forward<_From>(__value));
+        return __cast_as<_Tp>(::cuda::std::forward<_From>(__value));
       case __cv::__const_:
-        return __cast_as<_Erased, const _Tp>(::cuda::std::forward<_From>(__value));
+        return __cast_as<const _Tp>(::cuda::std::forward<_From>(__value));
       case __cv::__volatile_:
-        return __cast_as<_Erased, volatile _Tp>(::cuda::std::forward<_From>(__value));
+        return __cast_as<volatile _Tp>(::cuda::std::forward<_From>(__value));
       case __cv::__both:
-        return __cast_as<_Erased, const volatile _Tp>(::cuda::std::forward<_From>(__value));
+        return __cast_as<const volatile _Tp>(::cuda::std::forward<_From>(__value));
     }
     ::cuda::std::unreachable();
   }
-}
+};
 
 template <class _Ref, class _RValueRef, class _Diff>
 struct __types
@@ -284,11 +313,18 @@ struct __types
   _CCCL_HOST_DEVICE_API static void __key() noexcept
   {}
 
+  template <class _Iter>
+  struct __bindings
+  {
+    _CCCL_NO_UNIQUE_ADDRESS __binding<_Ref, iter_reference_t<_Iter>> __read_;
+    _CCCL_NO_UNIQUE_ADDRESS __binding<_RValueRef, iter_rvalue_reference_t<_Iter>> __move_;
+  };
+
   struct __cursor : __erased<__cursor>
   {
     _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _Key __type() const noexcept            = 0;
-    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _Ref __read(__cv __qual)                = 0;
-    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _RValueRef __move(__cv __qual)          = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _Ref __read()                           = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _RValueRef __move()                     = 0;
     _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 void __next()                           = 0;
     _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 void __prev()                           = 0;
     _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 bool __equal(const __cursor&) const     = 0;
@@ -305,9 +341,10 @@ struct __types
 
   struct __target : __erased<__target>
   {
-    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 __storage<__cursor> __begin() = 0;
-    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 __storage<__sentinel> __end() = 0;
-    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _Size __reserve_hint()        = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 void __qualify(__cv, __cv) noexcept = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 __storage<__cursor> __begin()       = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 __storage<__sentinel> __end()       = 0;
+    _CCCL_HOST_DEVICE_API virtual _CCCL_CONSTEXPR_CXX20 _Size __reserve_hint()              = 0;
   };
 
   template <class _Iter>
@@ -323,9 +360,11 @@ struct __types
     }
 
     _Iter __it_;
+    _CCCL_NO_UNIQUE_ADDRESS __bindings<_Iter> __bindings_;
 
-    _CCCL_HOST_DEVICE_API constexpr explicit __cursor_model(_Iter __it)
+    _CCCL_HOST_DEVICE_API constexpr __cursor_model(_Iter __it, __bindings<_Iter> __bindings_arg)
         : __it_(::cuda::std::move(__it))
+        , __bindings_(__bindings_arg)
     {}
 
     [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 _Key __type() const noexcept override
@@ -333,11 +372,11 @@ struct __types
       return &__key<_Iter>;
     }
 
-    [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 _Ref __read(__cv __qual) override
+    [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 _Ref __read() override
     {
       if constexpr (is_reference_v<_Ref>)
       {
-        return __cast_ref<_Ref>(*__it_, __qual);
+        return __bindings_.__read_.__cast(*__it_);
       }
       else
       {
@@ -345,11 +384,11 @@ struct __types
       }
     }
 
-    [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 _RValueRef __move(__cv __qual) override
+    [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 _RValueRef __move() override
     {
       if constexpr (is_reference_v<_RValueRef>)
       {
-        return __cast_ref<_RValueRef>(::cuda::std::ranges::iter_move(__it_), __qual);
+        return __bindings_.__move_.__cast(::cuda::std::ranges::iter_move(__it_));
       }
       else
       {
@@ -464,15 +503,22 @@ struct __types
     }
 
     _View __view_;
+    _CCCL_NO_UNIQUE_ADDRESS __bindings<iterator_t<_View>> __bindings_{};
 
     _CCCL_HOST_DEVICE_API constexpr explicit __target_model(_View __view)
         : __view_(::cuda::std::move(__view))
     {}
 
+    _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 void __qualify(__cv __read, __cv __move) noexcept override
+    {
+      __bindings_.__read_.__qualify(__read);
+      __bindings_.__move_.__qualify(__move);
+    }
+
     [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_CXX20 __storage<__cursor> __begin() override
     {
       __storage<__cursor> __result;
-      __result.template __emplace<__cursor_model<iterator_t<_View>>>(::cuda::std::ranges::begin(__view_));
+      __result.template __emplace<__cursor_model<iterator_t<_View>>>(::cuda::std::ranges::begin(__view_), __bindings_);
       return __result;
     }
 
@@ -540,6 +586,11 @@ class any_view
   __any_view::__storage<typename _Types::__target> __target_;
 
   template <class _Range>
+  static constexpr bool __bindable =
+    __any_view::__can_bind<_Ref, range_reference_t<_Range>>
+    && __any_view::__can_bind<_RValueRef, range_rvalue_reference_t<_Range>>;
+
+  template <class _Range>
   [[nodiscard]] _CCCL_API static _CCCL_CONSTEVAL bool __compatible() noexcept
   {
     using _Raw = remove_cvref_t<_Range>;
@@ -561,11 +612,7 @@ class any_view
                   && !__uses_nonqualification_pointer_conversion<add_pointer_t<range_reference_t<_Range>>,
                                                                  add_pointer_t<_Ref>>) )
           && (!__borrowed || (borrowed_range<_Range> && (!enable_view<_Raw> || borrowed_range<_Raw>) ))
-          && is_convertible_v<range_reference_t<_Range>, _Ref>
-          && is_convertible_v<range_rvalue_reference_t<_Range>, _RValueRef>
-          && (sizeof(range_difference_t<_Range>) <= sizeof(_Diff))
-          && __any_view::__reference_safe<_Ref, range_reference_t<_Range>>
-          && __any_view::__reference_safe<_RValueRef, range_rvalue_reference_t<_Range>>;
+          && (sizeof(range_difference_t<_Range>) <= sizeof(_Diff)) && __bindable<_Range>;
     }
   }
 
@@ -607,11 +654,11 @@ class any_view
     {
       if constexpr (is_reference_v<_Ref>)
       {
-        return const_cast<_Ref>(__get()->__read(__any_view::__cv_of<_Ref>));
+        return const_cast<_Ref>(__get()->__read());
       }
       else
       {
-        return __get()->__read(__any_view::__cv_of<_Ref>);
+        return __get()->__read();
       }
     }
 
@@ -785,11 +832,11 @@ class any_view
     {
       if constexpr (is_reference_v<_RValueRef>)
       {
-        return const_cast<_RValueRef>(__it.__get()->__move(__any_view::__cv_of<_RValueRef>));
+        return const_cast<_RValueRef>(__it.__get()->__move());
       }
       else
       {
-        return __it.__get()->__move(__any_view::__cv_of<_RValueRef>);
+        return __it.__get()->__move();
       }
     }
   };
@@ -849,8 +896,14 @@ public:
     }
     else
     {
+      // The stored view can have different iterator types from a const view argument.
+      static_assert(__bindable<_View>, "the stored view must provide the requested references");
       __target_.template __emplace<typename _Types::template __target_model<_View>>(
         ::cuda::std::ranges::views::all(::cuda::std::forward<_Range>(__range)));
+    }
+    if (auto* __target = __target_.__get())
+    {
+      __target->__qualify(__any_view::__cv_of<_Ref>, __any_view::__cv_of<_RValueRef>);
     }
   }
 
