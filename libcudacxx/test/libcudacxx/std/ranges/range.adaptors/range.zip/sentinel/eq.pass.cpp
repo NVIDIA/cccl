@@ -151,6 +151,21 @@ TEST_FUNC constexpr bool test()
     assert(v.begin() + 4 == v.end());
   }
 
+  // The filter_view's begin cache is not constexpr in C++17.
+  if (TEST_STD_VER >= 2020 || !TEST_IS_CONSTANT_EVALUATED())
+  {
+    // Comparing with the sentinel must not require all views to be const-iterable.
+    int values[] = {0, 1, 0};
+    auto v       = cuda::std::views::zip(cuda::std::views::filter(values, cuda::std::identity{}), buffer1);
+    static_assert(cuda::std::ranges::input_range<decltype(v)>);
+    static_assert(!cuda::std::ranges::range<const decltype(v)>);
+
+    auto it = v.begin();
+    assert(it != v.end());
+    ++it;
+    assert(it == v.end());
+  }
+
   {
     // !simple-view: const and non-const have different iterator/sentinel types
     cuda::std::ranges::zip_view v{NonSimpleNonCommon(buffer1), SimpleNonCommon(buffer2), SimpleNonCommon(buffer3)};
