@@ -17,6 +17,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/iterator>
 
+#include "test_comparisons.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 
@@ -94,11 +95,9 @@ TEST_FUNC constexpr bool test()
       cuda::std::counted_iterator iter1(forward_iterator<int*>(buffer), 8);
       cuda::std::counted_iterator iter2(CommonWithForwardIter<int*>(buffer), 8);
 
-      assert(iter1 == iter2);
-      assert(iter2 == iter1);
+      assert(testComparisons(iter1, iter2, /*isEqual*/ true, /*isLess*/ false));
       ++iter1;
-      assert(iter1 != iter2);
-      assert(iter2 != iter1);
+      assert(testComparisons(iter1, iter2, /*isEqual*/ false, /*isLess*/ false));
     }
   }
 
