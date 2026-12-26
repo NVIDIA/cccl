@@ -50,6 +50,10 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
 //! @brief A move-only wrapper for callable objects with a specified call signature.
 //! Construct, invoke and destroy the wrapper in the same execution space.
+//!
+//! @note For a reference-returning signature, compilers without the temporary-reference
+//! builtin accept direct reference bindings and reference_wrapper conversions. To use a
+//! proxy portably, adapt the callable to return a reference to the live object directly.
 template <class... _Signatures>
 class move_only_function;
 

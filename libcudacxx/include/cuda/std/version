@@ -91,8 +91,10 @@
 #define __cccl_lib_is_invocable          201703L
 #define __cccl_lib_make_reverse_iterator 201402L
 // # define __cccl_lib_make_unique                          201304L
-#define __cccl_lib_mdspan             202207L
-#define __cccl_lib_mdspan_copy        202606L
+#define __cccl_lib_mdspan      202207L
+#define __cccl_lib_mdspan_copy 202606L
+// For portable reference results, return a directly bindable reference or a reference_wrapper.
+// Other proxy conversions require compiler support for detecting temporary bindings.
 #define __cccl_lib_move_only_function 202110L
 #define __cccl_lib_null_iterators     201304L
 #define __cccl_lib_optional           202611L
