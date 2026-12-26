@@ -71,6 +71,16 @@ TEST_FUNC constexpr bool test()
   ranges::iterator_t<const Owned> it = owned.begin();
   assert(cuda::std::get<0>(*it) == 4);
   assert(++it == cuda::std::as_const(owned).end());
+
+  // The static size of a nonempty product may exceed size_t.
+  int block[256]{};
+  auto p2 = views::cartesian_product(block, block);
+  auto p4 = views::cartesian_product(p2, p2);
+  auto p8 = views::cartesian_product(p4, p4);
+  static_assert(ranges::__static_size_v<decltype(p8)> == cuda::std::dynamic_extent);
+  static_assert(ranges::__static_size_v<const decltype(p8)> == cuda::std::dynamic_extent);
+  static_assert(ranges::__static_size_v<decltype(views::cartesian_product(p4, p4, views::empty<int>))> == 0);
+  assert(p8.begin() != p8.end());
   return true;
 }
 

@@ -10,7 +10,9 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/iterator>
+#include <cuda/std/limits>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
@@ -21,6 +23,40 @@
 
 namespace ranges = cuda::std::ranges;
 namespace views  = cuda::std::views;
+
+TEST_FUNC constexpr bool test_large_distances()
+{
+  using Diff           = cuda::std::ptrdiff_t;
+  constexpr auto limit = cuda::std::numeric_limits<Diff>::max();
+  constexpr auto width = Diff{1} << ((cuda::std::numeric_limits<Diff>::digits + 1) / 2);
+  auto r               = views::repeat(0, width);
+  auto v               = views::cartesian_product(r, r);
+  auto x               = v.begin() + limit;
+  ++x;
+  auto y = v.begin() + (width - 1);
+  assert(x - y == limit - width + 2);
+  assert(y - x == -(limit - width + 2));
+
+  // The distance fits even though the number of elements exceeds the limit by two.
+  auto large = views::cartesian_product(views::repeat(0, limit / 3 + 1), views::repeat(0, Diff{3}));
+  auto it    = large.begin() + 2;
+  assert(cuda::std::default_sentinel - it == limit);
+  assert(it - cuda::std::default_sentinel == -limit);
+
+  // A nested product can make even a single row wider than the signed limit.
+  auto nested = views::cartesian_product(views::single(0), large);
+  auto pos    = nested.begin();
+  ++pos;
+  assert(pos - nested.end() == cuda::std::numeric_limits<Diff>::min());
+  ++pos;
+  assert(nested.end() - pos == limit);
+  assert(pos - nested.end() == -limit);
+
+  auto empty = views::cartesian_product(r, r, views::empty<int>);
+  assert(cuda::std::default_sentinel - empty.begin() == 0);
+  assert(empty.begin() - cuda::std::default_sentinel == 0);
+  return true;
+}
 
 TEST_FUNC constexpr bool test()
 {
@@ -95,8 +131,10 @@ TEST_FUNC constexpr bool test()
 
 int main(int, char**)
 {
+  test_large_distances();
   test();
 #if defined(_CCCL_BUILTIN_ADDRESSOF)
+  static_assert(test_large_distances());
   static_assert(test());
 #endif
   return 0;

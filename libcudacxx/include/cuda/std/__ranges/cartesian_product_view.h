@@ -257,10 +257,31 @@ public:
       }
       else
       {
-        const auto __width  = static_cast<difference_type>(::cuda::std::ranges::size(__base<_Idx>()));
-        const auto __offset = _Sentinel ? __it - ::cuda::std::ranges::begin(__base<_Idx>())
-                                        : __it - ::cuda::std::get<_Idx>(__other.__current_);
-        return __width * __distance_from<_Sentinel, _Idx - 1>(__other) + __offset;
+        using _Unsigned    = make_unsigned_t<difference_type>;
+        const auto __width = static_cast<_Unsigned>(::cuda::std::ranges::size(__base<_Idx>()));
+        if (__width == 0)
+        {
+          return 0;
+        }
+        const auto __offset   = _Sentinel ? __it - ::cuda::std::ranges::begin(__base<_Idx>())
+                                          : __it - ::cuda::std::get<_Idx>(__other.__current_);
+        const auto __distance = __distance_from<_Sentinel, _Idx - 1>(__other);
+        // Borrow a row before multiplying when the offset cancels part of the
+        // distance. The width itself may exceed the signed difference limit.
+        if (__distance > 0 && __offset < 0)
+        {
+          const auto __rows = static_cast<_Unsigned>(__distance - 1) * __width;
+          const auto __tail = __width - 1 - static_cast<_Unsigned>(-(__offset + 1));
+          return static_cast<difference_type>(__rows + __tail);
+        }
+        if (__distance < 0 && __offset >= 0)
+        {
+          // Compute the magnitude minus one so even the minimum signed value fits.
+          const auto __rows = static_cast<_Unsigned>(-(__distance + 1)) * __width;
+          const auto __tail = __width - 1 - static_cast<_Unsigned>(__offset);
+          return -1 - static_cast<difference_type>(__rows + __tail);
+        }
+        return __distance == 0 ? __offset : __distance * static_cast<difference_type>(__width) + __offset;
       }
     }
 
@@ -569,7 +590,17 @@ template <class... _Views>
   }
   else if constexpr (((__static_size_v<_Views> != dynamic_extent) && ...))
   {
-    return (__static_size_v<_Views> * ...);
+    constexpr size_t __sizes[] = {__static_size_v<_Views>...};
+    size_t __product           = 1;
+    for (const auto __size : __sizes)
+    {
+      if (__size > dynamic_extent / __product)
+      {
+        return dynamic_extent;
+      }
+      __product *= __size;
+    }
+    return __product;
   }
   else
   {
