@@ -21,6 +21,7 @@
 #endif // no system header
 
 #include <cuda/std/__algorithm/comp.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 #include <cuda/std/__iterator/distance.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/next.h>
@@ -197,8 +198,8 @@ _CCCL_EXEC_CHECK_DISABLE
 template <class _BinaryPredicate, class _RandomAccessIterator1, class _RandomAccessIterator2>
 [[nodiscard]] _CCCL_API constexpr bool __is_permutation(
   _RandomAccessIterator1 __first1,
-  _RandomAccessIterator2 __last1,
-  _RandomAccessIterator1 __first2,
+  _RandomAccessIterator1 __last1,
+  _RandomAccessIterator2 __first2,
   _RandomAccessIterator2 __last2,
   _BinaryPredicate __pred,
   random_access_iterator_tag,
@@ -227,8 +228,8 @@ template <class _ForwardIterator1, class _ForwardIterator2, class _BinaryPredica
     __first2,
     __last2,
     __pred,
-    __iterator_category_type<_ForwardIterator1>{},
-    __iterator_category_type<_ForwardIterator2>{});
+    __classic_input_category_t<_ForwardIterator1>{},
+    __classic_input_category_t<_ForwardIterator2>{});
 }
 
 template <class _ForwardIterator1, class _ForwardIterator2>
@@ -241,8 +242,8 @@ template <class _ForwardIterator1, class _ForwardIterator2>
     __first2,
     __last2,
     __equal_to{},
-    __iterator_category_type<_ForwardIterator1>{},
-    __iterator_category_type<_ForwardIterator2>{});
+    __classic_input_category_t<_ForwardIterator1>{},
+    __classic_input_category_t<_ForwardIterator2>{});
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

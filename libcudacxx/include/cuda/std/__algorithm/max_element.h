@@ -22,7 +22,7 @@
 
 #include <cuda/std/__algorithm/comp.h>
 #include <cuda/std/__algorithm/comp_ref_type.h>
-#include <cuda/std/__iterator/iterator_traits.h>
+#include <cuda/std/__algorithm/ranges_iterator_concept.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -32,7 +32,7 @@ _CCCL_EXEC_CHECK_DISABLE
 template <class _Compare, class _ForwardIterator>
 _CCCL_API constexpr _ForwardIterator __max_element(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
 {
-  static_assert(__has_forward_traversal<_ForwardIterator>, "::cuda::std::max_element requires a ForwardIterator");
+  static_assert(__has_forward_input_traversal<_ForwardIterator>, "::cuda::std::max_element requires a ForwardIterator");
   if (__first != __last)
   {
     _ForwardIterator __i = __first;
