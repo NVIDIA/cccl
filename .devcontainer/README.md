@@ -206,6 +206,19 @@ For extensions, the [`dev.containers.defaultExtensions` setting](https://code.vi
 
 For more general customizations, VSCode allows using a dotfile repository. See the [VSCode documentation](https://code.visualstudio.com/docs/devcontainers/containers#_personalizing-with-dotfile-repositories) for more information.
 
+## HPX Backend Support
+
+HPX is not pre-installed in the base `rapidsai/devcontainers` images. To build and test Thrust with the HPX backend inside any devcontainer, run:
+
+```bash
+./.devcontainer/install_hpx.sh
+cmake --preset thrust-hpx -DHPX_DIR=/opt/hpx/lib/cmake/HPX
+cmake --build --preset thrust-hpx
+ctest --preset thrust-hpx
+```
+
+Set `HPX_VERSION` (default `v2.0.0`) or `HPX_INSTALL_PREFIX` (default `/opt/hpx`) to customize the installation.
+
 ## GitHub Codespaces
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/NVIDIA/cccl?quickstart=1&devcontainer_path=.devcontainer%2Fdevcontainer.json)

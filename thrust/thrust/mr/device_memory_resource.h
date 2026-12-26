@@ -19,6 +19,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/memory_resource.h>
 #  include <thrust/system/cuda/memory_resource.h>
+#  include <thrust/system/hpx/memory_resource.h>
 #  include <thrust/system/omp/memory_resource.h>
 #  include <thrust/system/tbb/memory_resource.h>
 #endif

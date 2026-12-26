@@ -32,6 +32,7 @@
 #if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
 #  include <thrust/system/cpp/detail/gather.h>
 #  include <thrust/system/cuda/detail/gather.h>
+#  include <thrust/system/hpx/detail/gather.h>
 #  include <thrust/system/omp/detail/gather.h>
 #  include <thrust/system/tbb/detail/gather.h>
 #endif

@@ -41,13 +41,28 @@ function(thrust_add_test target_name_var test_name test_src thrust_target)
   set(test_target ${config_prefix}.test.${test_name})
   set(${target_name_var} ${test_target} PARENT_SCOPE)
 
-  cccl_add_executable(${test_target} SOURCES "${real_test_src}" ADD_CTEST)
-  target_link_libraries(
-    ${test_target}
-    PRIVATE #
-      ${thrust_target}
-      Catch2::Catch2WithMain
-  )
+  set(config_systems ${config_host} ${config_device})
+  if ("HPX" IN_LIST config_systems)
+    list(APPEND real_test_src "${Thrust_SOURCE_DIR}/testing/hpx_catch2_main.cpp")
+  endif()
+
+  cccl_add_executable(${test_target} SOURCES ${real_test_src} ADD_CTEST)
+  if ("HPX" IN_LIST config_systems)
+    target_link_libraries(
+      ${test_target}
+      PRIVATE #
+        ${thrust_target}
+        HPX::auto_wrap_main
+        Catch2::Catch2
+    )
+  else()
+    target_link_libraries(
+      ${test_target}
+      PRIVATE #
+        ${thrust_target}
+        Catch2::Catch2WithMain
+    )
+  endif()
   target_include_directories(
     ${test_target}
     PRIVATE "${Thrust_SOURCE_DIR}/testing"
@@ -59,11 +74,14 @@ function(thrust_add_test target_name_var test_name test_src thrust_target)
       CCCL_ENABLE_ASSERTIONS
   )
 
-  # Run OMP/TBB tests in serial. Multiple OMP processes will massively
-  # oversubscribe the machine with GCC's OMP, and we want to test these with
-  # the full CPU available to each unit test.
-  set(config_systems ${config_host} ${config_device})
-  if (("OMP" IN_LIST config_systems) OR ("TBB" IN_LIST config_systems))
+  # Run OMP/TBB/HPX tests in serial. Multiple OMP/HPX processes will massively
+  # oversubscribe the machine, and we want to test these with the full CPU
+  # available to each unit test.
+  if (
+    ("OMP" IN_LIST config_systems)
+    OR ("TBB" IN_LIST config_systems)
+    OR ("HPX" IN_LIST config_systems)
+  )
     set_tests_properties(${test_target} PROPERTIES RUN_SERIAL ON)
   endif()
 
@@ -105,6 +123,7 @@ file(
   *.cu
   *.cpp
 )
+list(REMOVE_ITEM test_srcs "hpx_catch2_main.cpp")
 
 # Add common tests to all configs:
 foreach (thrust_target IN LISTS THRUST_TARGETS)
@@ -137,5 +156,6 @@ endforeach()
 add_subdirectory(cmake)
 add_subdirectory(config)
 add_subdirectory(cpp)
+add_subdirectory(hpx)
 add_subdirectory(cuda)
 add_subdirectory(omp)
