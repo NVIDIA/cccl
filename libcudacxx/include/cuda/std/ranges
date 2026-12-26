@@ -24,6 +24,7 @@
 // IWYU pragma: begin_exports
 #include <cuda/std/__ranges/access.h>
 #include <cuda/std/__ranges/all.h>
+#include <cuda/std/__ranges/chunk_view.h>
 #include <cuda/std/__ranges/common_view.h>
 #include <cuda/std/__ranges/concepts.h>
 #include <cuda/std/__ranges/counted.h>
@@ -45,6 +46,7 @@
 #include <cuda/std/__ranges/reverse_view.h>
 #include <cuda/std/__ranges/single_view.h>
 #include <cuda/std/__ranges/size.h>
+#include <cuda/std/__ranges/slide_view.h>
 #include <cuda/std/__ranges/subrange.h>
 #include <cuda/std/__ranges/take_view.h>
 #include <cuda/std/__ranges/take_while_view.h>

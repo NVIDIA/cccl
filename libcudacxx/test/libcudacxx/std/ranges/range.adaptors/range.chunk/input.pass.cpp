@@ -1,0 +1,89 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of libcu++, the C++ Standard Library for your entire system,
+// under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+//
+//===----------------------------------------------------------------------===//
+
+#include <cuda/std/cassert>
+#include <cuda/std/concepts>
+#include <cuda/std/iterator>
+#include <cuda/std/ranges>
+#include <cuda/std/type_traits>
+#include <cuda/std/utility>
+
+#include "test_iterators.h"
+#include "test_macros.h"
+
+namespace ranges = cuda::std::ranges;
+namespace views  = cuda::std::views;
+
+using Iter  = cpp20_input_iterator<int*>;
+using Input = ranges::subrange<Iter, sized_sentinel<Iter>>;
+TEST_FUNC constexpr bool test()
+{
+  int values[] = {1, 2, 3, 4, 5};
+  auto chunks  = views::chunk(Input{Iter{values}, sized_sentinel<Iter>{Iter{values + 5}}, 5}, 2);
+  using View   = decltype(chunks);
+  using Outer  = ranges::iterator_t<View>;
+  using Inner  = ranges::iterator_t<ranges::range_value_t<View>>;
+  static_assert(ranges::input_range<View>);
+  static_assert(!ranges::forward_range<View>);
+  static_assert(!ranges::range<const View>);
+  static_assert(!ranges::borrowed_range<View>);
+  static_assert(!ranges::common_range<View>);
+  static_assert(!cuda::std::copy_constructible<Outer>);
+  static_assert(!cuda::std::copy_constructible<Inner>);
+  auto outer = chunks.begin();
+  assert(chunks.end() - outer == 3);
+  auto part  = *outer;
+  auto inner = part.begin();
+  assert(part.size() == 2);
+  assert(base(inner.base()) == values);
+  assert(ranges::iter_move(inner) == 1);
+  ++inner;
+  assert(part.end() - inner == 1);
+  assert(*inner == 2);
+  // Advancing the outer iterator skips the unread part of this chunk.
+  outer++;
+  assert(outer - chunks.end() == -2);
+  auto middle = (*outer).begin();
+  assert(*middle == 3);
+  ++middle;
+  assert(*middle == 4);
+  middle++;
+  assert(middle == cuda::std::default_sentinel);
+  assert(chunks.end() - outer == 2);
+  ++outer;
+  auto tail = (*outer).begin();
+  assert((*outer).size() == 1);
+  assert(*tail == 5);
+  assert(++tail == cuda::std::default_sentinel);
+  assert(outer != chunks.end());
+  assert(++outer == chunks.end());
+  assert(chunks.end() - outer == 0);
+
+  auto source  = ranges::subrange{Iter{values}, sentinel_wrapper<Iter>{Iter{values + 5}}};
+  auto unsized = cuda::std::move(source) | views::chunk(3);
+  static_assert(!ranges::sized_range<decltype(unsized)>);
+  int count = 0;
+  for (auto block : unsized)
+  {
+    assert(*block.begin() == values[3 * count]);
+    ++count;
+  }
+  assert(count == 2);
+  return true;
+}
+
+int main(int, char**)
+{
+  test();
+#if TEST_STD_VER >= 2020 && defined(_CCCL_BUILTIN_ADDRESSOF)
+  static_assert(test());
+#endif
+  return 0;
+}
