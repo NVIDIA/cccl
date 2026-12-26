@@ -425,10 +425,9 @@ public:
       t.set_symbol(symbol);
     }
 
-    const bool scheduled = t.schedule_task();
-    // Execution place may have changed during scheduling task
-    e_place                = t.get_exec_place();
-    const bool record_time = scheduled || statistics.is_calibrating_to_file();
+    t.resolve_place();
+    const auto& resolved_place = t.get_exec_place();
+    const auto record_time     = statistics.prepare(t, dot.is_timing());
 
     nvtx_range nr(t.get_symbol().c_str());
 
@@ -454,7 +453,7 @@ public:
       }
     };
 
-    const size_t grid_size = e_place.size();
+    const size_t grid_size = resolved_place.size();
 
     // Build the policy before start(): occupancy queries can throw, and we must
     // not leave a started task without teardown guards. args_type only needs the
@@ -462,7 +461,8 @@ public:
     using th_t      = typename thread_hierarchy_spec_t::thread_hierarchy_t;
     using args_type = decltype(__make_kernel_args(th_t(), data2inst<decltype(t), Deps...>(t)));
 
-    auto interpreted_policy = interpreted_execution_policy(spec, e_place, reserved::launch_kernel<Fun, args_type>);
+    auto interpreted_policy =
+      interpreted_execution_policy(spec, resolved_place, reserved::launch_kernel<Fun, args_type>);
 
     // Free launch-scoped managed temps between end_uncleared and clear on both paths.
     auto free_launch_temps = [&] {
@@ -495,7 +495,7 @@ public:
       {
         if (start_event && end_event)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
@@ -550,9 +550,9 @@ public:
       }
     }
 
-    for (size_t p_rank = 0; p_rank < e_place.size(); ++p_rank)
+    for (size_t p_rank = 0; p_rank < grid_size; ++p_rank)
     {
-      auto p = e_place.get_place(p_rank);
+      auto p = resolved_place.get_place(p_rank);
       if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
       {
         reserved::launch_impl(interpreted_policy, p, f, args, t.get_stream(p_rank), p_rank);

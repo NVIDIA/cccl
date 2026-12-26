@@ -62,7 +62,6 @@
 #include <cuda/experimental/__stf/internal/reduction_base.cuh>
 #include <cuda/experimental/__stf/internal/repeat.cuh>
 #include <cuda/experimental/__stf/internal/scalar_interface.cuh>
-#include <cuda/experimental/__stf/internal/scheduler.cuh>
 #include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>

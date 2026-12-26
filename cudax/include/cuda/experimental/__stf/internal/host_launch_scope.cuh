@@ -254,7 +254,7 @@ public:
       }
     };
 
-    const bool record_time = t.schedule_task() || statistics.is_calibrating_to_file();
+    const auto record_time = statistics.prepare(t, dot.is_timing());
 
     t.start();
 
@@ -266,7 +266,7 @@ public:
       {
         if (start_event && end_event)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot);
         }
       }
       t.clear();

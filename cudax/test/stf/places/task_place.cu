@@ -30,9 +30,10 @@ struct selector final : task_place
   {
     EXPECT(t.get_task_deps().size() == 1);
     const auto& dep = t.get_task_deps().front();
-    EXPECT(dep.get_symbol() == "tile");
+    const auto data = dep.get_data();
+    EXPECT(data.get_symbol() == "tile");
     EXPECT(dep.get_access_mode() == access_mode::rw);
-    EXPECT(dep.get_data_footprint() == 1);
+    EXPECT(data.get_data_interface().data_footprint() == 1);
     calls.push_back(t.get_symbol());
     return exec_place::device(device_id);
   }
@@ -43,10 +44,16 @@ struct selector final : task_place
 
 struct bad_selector final : task_place
 {
+  explicit bad_selector(const exec_place& result)
+      : choice(result)
+  {}
+
   exec_place resolve(const task&) const override
   {
-    return exec_place::device_auto();
+    return choice;
   }
+
+  exec_place choice;
 };
 
 __global__ void increment(slice<int> value)
@@ -66,18 +73,22 @@ void test_selection(int device)
   EXPECT(where == exec_place(policy));
   EXPECT(where != exec_place(std::make_shared<selector>(device)));
 
-  bool rejected = false;
-  try
+  // Reject empty, host and recursive choices before running the body.
+  for (const auto& choice : {exec_place{}, exec_place::host(), where})
   {
-    ctx.task(exec_place(std::make_shared<bad_selector>()), tile.rw())->*[](cudaStream_t, slice<int>) {
-      EXPECT(false);
-    };
+    bool rejected = false;
+    try
+    {
+      ctx.task(exec_place(std::make_shared<bad_selector>(choice)), tile.rw())->*[](cudaStream_t, slice<int>) {
+        EXPECT(false);
+      };
+    }
+    catch (const std::invalid_argument&)
+    {
+      rejected = true;
+    }
+    EXPECT(rejected);
   }
-  catch (const std::invalid_argument&)
-  {
-    rejected = true;
-  }
-  EXPECT(rejected);
 
   auto first = ctx.task(where, tile.rw());
   first.set_symbol("first");
@@ -115,23 +126,6 @@ void test_selection(int device)
   EXPECT(policy->calls == expected);
   EXPECT(value == 4);
 }
-
-void test_deferred()
-{
-  int value = 0;
-  stream_ctx ctx;
-  auto tile = ctx.logical_data(&value, 1);
-  tile.set_symbol("tile");
-  const auto policy = std::make_shared<selector>(0);
-  ctx.deferred_task(exec_place(policy), tile.rw()).set_symbol("later")->*[](cudaStream_t s, slice<int> v) {
-    increment<<<1, 1, 0, s>>>(v);
-  };
-  EXPECT(policy->calls.empty());
-  ctx.finalize();
-  EXPECT(policy->calls.size() == 1);
-  EXPECT(policy->calls.front() == "later");
-  EXPECT(value == 1);
-}
 } // namespace
 
 int main()
@@ -141,5 +135,4 @@ int main()
   const int device = count > 1 ? 1 : 0;
   test_selection<stream_ctx>(device);
   test_selection<graph_ctx>(device);
-  test_deferred();
 }

@@ -704,10 +704,11 @@ public:
       t.set_symbol(symbol);
     }
 
-    const bool record_time = t.schedule_task() || statistics.is_calibrating_to_file();
+    const auto record_time = statistics.prepare(t, dot.is_timing());
 
     nvtx_range nr(t.get_symbol().c_str());
     t.start();
+    const auto& resolved_place = t.get_exec_place();
 
     int device              = -1;
     cudaEvent_t start_event = nullptr, end_event = nullptr;
@@ -738,7 +739,7 @@ public:
       {
         if (record_time)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
@@ -764,8 +765,6 @@ public:
       }
     }
 
-    // Scheduling may have replaced the original place.
-    const auto& resolved_place           = t.get_exec_place();
     static constexpr bool need_reduction = (deps_ops_t::does_work || ...);
 
 #  if _CCCL_CUDA_COMPILER(NVCC)
@@ -866,7 +865,6 @@ public:
   {
     // parallel_for never calls this function with a host.
     _CCCL_ASSERT(sub_exec_place != exec_place::host(), "Internal CUDASTF error.");
-    _CCCL_ASSERT(sub_exec_place != exec_place::device_auto(), "Internal CUDASTF error.");
 
     using Fun_no_ref = ::cuda::std::remove_reference_t<Fun>;
 
@@ -1056,12 +1054,6 @@ public:
   {
     // parallel_for never calls this function with a host.
     _CCCL_ASSERT(sub_exec_place != exec_place::host(), "Internal CUDASTF error.");
-
-    if (sub_exec_place == exec_place::device_auto())
-    {
-      // We have all latitude - recurse with the current device.
-      return do_parallel_for(::cuda::std::forward<Fun>(f), exec_place::current_device(), sub_shape, t, place_index);
-    }
 
     using Fun_no_ref = ::cuda::std::remove_reference_t<Fun>;
 

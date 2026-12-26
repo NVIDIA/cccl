@@ -56,6 +56,27 @@
 
 namespace cuda::experimental::stf
 {
+_CCCL_HOST_API inline void task::resolve_place()
+{
+  // A task_place inherits the invalid affinity of a default exec_place::impl.
+  // Avoid a dynamic_cast for concrete places and for an already resolved launch.
+  if (!get_affine_data_place().is_invalid())
+  {
+    return;
+  }
+  if (const auto* selector = dynamic_cast<const task_place*>(get_exec_place().get_impl().get()))
+  {
+    EXPECT(get_task_phase() == phase::setup);
+    reserved::ensure_task_deps_initialized(get_task_deps());
+    auto chosen = selector->resolve(*this);
+    if (!chosen.get_impl() || !chosen.is_device() || chosen.size() != 1 || !chosen.affine_data_place().is_resolved())
+    {
+      _CCCL_THROW_STD(invalid_argument, "task_place::resolve must return a concrete device execution place");
+    }
+    on(mv(chosen));
+  }
+}
+
 /**
  * @brief Acquires necessary resources and dependencies for a task to run.
  *
@@ -73,8 +94,7 @@ namespace cuda::experimental::stf
  *         generated during the acquisition of dependencies. This list represents the
  *         prerequisites for the task to start execution.
  *
- * @note The function `EXPECT`s the task to be in the setup phase and the execution place
- *       not to be `exec_place::device_auto()`.
+ * @note The task must be in the setup phase with its execution place resolved.
  * @note Dependencies are sorted by logical data addresses to prevent deadlocks.
  * @note For tasks with multiple dependencies on the same logical data, only one
  *       instance of the data is used, and its access mode is determined by combining
@@ -85,7 +105,6 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
   EXPECT(get_task_phase() == task::phase::setup);
 
   const auto eplace = get_exec_place();
-  _CCCL_ASSERT(eplace != exec_place::device_auto(), "");
   // If there are any extra dependencies to fulfill
   auto result = get_input_events();
 
