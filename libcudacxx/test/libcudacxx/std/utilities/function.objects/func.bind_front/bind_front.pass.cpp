@@ -388,6 +388,13 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
     }
     {
       CopyCallable<bool> value(true);
+
+      // Constructing the wrapper stores both the callable and the bound arguments.
+      static_assert(!noexcept(cuda::std::bind_front(value)));
+      static_assert(!noexcept(cuda::std::bind_front(cuda::std::move(value), 1)));
+      static_assert(!noexcept(cuda::std::bind_front(TakeAnything{}, value)));
+      static_assert(noexcept(cuda::std::bind_front(TakeAnything{}, 1)));
+
       auto ret = cuda::std::bind_front(value, 1);
       assert(ret());
       assert(ret(1, 2, 3));
