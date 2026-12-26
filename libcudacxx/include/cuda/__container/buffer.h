@@ -1387,7 +1387,8 @@ _CCCL_TEMPLATE(class _Tp,
 _CCCL_REQUIRES(
   ::cuda::mr::synchronous_resource_with<::cuda::std::decay_t<_Resource>, _FirstProperty, _RestProperties...> _CCCL_AND
     __buffer_compatible_env<_Env> _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+      !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+      && !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::buffer>))
 [[nodiscard]] _CCCL_HOST_API buffer<_Tp, _FirstProperty, _RestProperties...>
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
@@ -1410,7 +1411,8 @@ _CCCL_TEMPLATE(class _Tp, class _Resource, class _Range, class _Env = ::cuda::st
 _CCCL_REQUIRES(::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
                  _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>>
                    _CCCL_AND ::cuda::std::ranges::forward_range<_Range> _CCCL_AND(
-                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>))
+                     !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::std::initializer_list>
+                     && !::cuda::__is_specialization_of_v<::cuda::std::decay_t<_Range>, ::cuda::buffer>))
 [[nodiscard]] _CCCL_HOST_API auto
 make_buffer(stream_ref __stream, _Resource&& __mr, _Range&& __range, const _Env& __env = {})
 {
