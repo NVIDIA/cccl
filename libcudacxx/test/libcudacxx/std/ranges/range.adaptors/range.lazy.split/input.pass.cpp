@@ -29,6 +29,33 @@ static_assert(!cuda::std::is_invocable_v<Lazy, Input, int (&)[2]>);
 static_assert(!cuda::std::is_invocable_v<Lazy, Input, ranges::subrange<int*>>);
 static_assert(!cuda::std::is_invocable_v<Lazy, Input, Input>);
 
+// LWG 4673: the inner iterator advances the shared input independently of the outer iterator.
+TEST_FUNC constexpr bool test_first_token()
+{
+  int values[] = {1, 2};
+  auto v       = views::lazy_split(Input{Iter{values}, sentinel_wrapper<Iter>{Iter{values + 2}}}, 0);
+  auto outer   = v.begin();
+  auto inner   = (*outer).begin();
+  ++inner;
+  assert(++inner == cuda::std::default_sentinel);
+  assert(outer != v.end());
+  assert(++outer == v.end());
+
+  auto empty = views::lazy_split(Input{Iter{values}, sentinel_wrapper<Iter>{Iter{values}}}, 0);
+  assert(empty.begin() == empty.end());
+  return true;
+}
+
+TEST_FUNC constexpr bool test_skipped_token()
+{
+  int values[] = {1, 0, 2};
+  auto v       = views::lazy_split(Input{Iter{values}, sentinel_wrapper<Iter>{Iter{values + 3}}}, 0);
+  auto outer   = v.begin();
+  assert(++outer != v.end());
+  assert(++outer == v.end());
+  return true;
+}
+
 TEST_FUNC constexpr bool test()
 {
   int values[] = {1, 2, 0, 0, 3, 0};
@@ -75,8 +102,12 @@ TEST_FUNC constexpr bool test()
 
 int main(int, char**)
 {
+  test_first_token();
+  test_skipped_token();
   test();
 #if TEST_STD_VER >= 2020 && defined(_CCCL_BUILTIN_ADDRESSOF)
+  static_assert(test_first_token());
+  static_assert(test_skipped_token());
   static_assert(test());
 #endif
   return 0;

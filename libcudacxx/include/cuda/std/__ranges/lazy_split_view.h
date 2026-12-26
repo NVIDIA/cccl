@@ -120,6 +120,8 @@ public:
 
     _Parent* __parent_ = nullptr;
     _CCCL_NO_UNIQUE_ADDRESS conditional_t<forward_range<_Base>, iterator_t<_Base>, __empty_cache> __current_{};
+    // On single-pass input this also records a pending token, even if the inner iterator
+    // has already reached the end of the shared input (LWG 4673).
     bool __trailing_empty_ = false;
 
     // Single-pass input is shared between the outer and inner iterators.
@@ -167,8 +169,9 @@ public:
     };
 
     _CCCL_HIDE_FROM_ABI __outer() = default;
-    _CCCL_API constexpr explicit __outer(_Parent& __parent) noexcept
+    _CCCL_API constexpr explicit __outer(_Parent& __parent)
         : __parent_(::cuda::std::addressof(__parent))
+        , __trailing_empty_(__cur() != ::cuda::std::ranges::end(__parent_->__base_))
     {}
     _CCCL_API constexpr __outer(_Parent& __parent, iterator_t<_Base> __current)
         : __parent_(::cuda::std::addressof(__parent))
@@ -203,6 +206,10 @@ public:
       if (__pat == __pat_end)
       {
         ++__it;
+        if constexpr (!forward_range<_Base>)
+        {
+          __trailing_empty_ = __it != __last;
+        }
       }
       else if constexpr (__tiny_range<_Pattern>)
       {
@@ -213,8 +220,11 @@ public:
         if (__it != __last)
         {
           ++__it;
-          // A single-pass inner iterator can reach the end before the outer iterator is incremented.
-          __trailing_empty_ = !forward_range<_View> || __it == __last;
+          __trailing_empty_ = !forward_range<_Base> || __it == __last;
+        }
+        else
+        {
+          __trailing_empty_ = false;
         }
       }
       else
