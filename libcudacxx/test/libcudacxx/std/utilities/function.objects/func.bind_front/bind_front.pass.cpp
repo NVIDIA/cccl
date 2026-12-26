@@ -22,6 +22,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "callable_types.h"
 #include "test_macros.h"
 
@@ -472,10 +474,38 @@ TEST_HOST_DEVICE_FUNC constexpr bool test()
   return true;
 }
 
+#if TEST_HAS_EXCEPTIONS()
+void test_throwing_copy()
+{
+  struct ThrowsOnCopy : TakeAnything
+  {
+    ThrowsOnCopy() = default;
+    TEST_HOST_DEVICE_FUNC ThrowsOnCopy(const ThrowsOnCopy&)
+    {
+      NV_IF_TARGET(NV_IS_HOST, (TEST_THROW(42);))
+    }
+  };
+
+  ThrowsOnCopy f;
+  try
+  {
+    (void) cuda::std::bind_front(f, 1);
+    assert(false);
+  }
+  catch (int value)
+  {
+    assert(value == 42);
+  }
+}
+#endif // TEST_HAS_EXCEPTIONS()
+
 int main(int, char**)
 {
   test();
   static_assert(test());
+#if TEST_HAS_EXCEPTIONS()
+  NV_IF_TARGET(NV_IS_HOST, (test_throwing_copy();))
+#endif // TEST_HAS_EXCEPTIONS()
 
   return 0;
 }
