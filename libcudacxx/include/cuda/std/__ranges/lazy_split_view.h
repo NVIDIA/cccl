@@ -464,6 +464,7 @@ public:
     }
     else
     {
+      __current_.__reset();
       __current_.__emplace(::cuda::std::ranges::begin(__base_));
       return __outer<false>{*this};
     }
