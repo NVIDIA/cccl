@@ -31,6 +31,7 @@
 #endif // no system header
 
 #include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__exception/throw_error.h>
 #include <cuda/std/__host_stdlib/cstdio>
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/cassert>
@@ -785,6 +786,17 @@ public:
   ::std::pair<exec_place, bool> schedule_task(const task& t) const
   {
     assert(pimpl);
+    // Only unresolved device places reach here. A task-local selector takes precedence
+    // over the context scheduler and does not request online calibration.
+    if (const auto* selector = dynamic_cast<const task_place*>(t.get_exec_place().get_impl().get()))
+    {
+      auto place = selector->resolve(t);
+      if (!place.get_impl() || !place.is_device() || place.size() != 1 || !place.affine_data_place().is_resolved())
+      {
+        _CCCL_THROW_STD(invalid_argument, "task_place::resolve must return a concrete device execution place");
+      }
+      return {mv(place), false};
+    }
     assert(pimpl->auto_scheduler);
     return pimpl->auto_scheduler->schedule_task(t);
   }

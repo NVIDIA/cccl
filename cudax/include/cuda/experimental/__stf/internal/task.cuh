@@ -38,6 +38,7 @@
 #include <cuda/std/__host_stdlib/memory>
 #include <cuda/std/cassert>
 
+#include <cuda/experimental/__places/places.cuh>
 #include <cuda/experimental/__stf/internal/async_prereq.cuh>
 #include <cuda/experimental/__stf/internal/constants.cuh>
 #include <cuda/experimental/__stf/internal/exec_affinity.cuh>
@@ -56,6 +57,7 @@
 #include <iterator>
 #include <string>
 #include <tuple>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -71,6 +73,42 @@ using mapping_id_t = reserved::unique_id<reserved::mapping_id_tag>;
 
 class backend_ctx_untyped;
 class logical_data_untyped;
+class task;
+
+//! @brief Base for an execution place that chooses a device from the task being submitted.
+//!
+//! Wrap a shared instance in @c exec_place. Each task resolves its own copy of the place,
+//! so a selector can be reused. Concurrent submissions may call the same selector concurrently.
+class task_place : public ::cuda::experimental::places::exec_place_device_auto_impl
+{
+public:
+  //! @brief Choose a concrete, single-device execution place before data acquisition.
+  //!
+  //! The task's symbol and declared dependencies are available for the duration of this call.
+  //! For graph tasks the selection happens during graph construction, once per captured task.
+  [[nodiscard]] virtual exec_place resolve(const task& t) const = 0;
+
+  [[nodiscard]] _CCCL_HOST_API ::std::string to_string() const override
+  {
+    return "task_place";
+  }
+
+  // Different selectors of the same type can carry different state. The shared placeholder
+  // affinity alone cannot distinguish them.
+  [[nodiscard]] _CCCL_HOST_API int cmp(const exec_place::impl& other) const override
+  {
+    if (typeid(*this) != typeid(other))
+    {
+      return exec_place::impl::cmp(other);
+    }
+    return this == &other ? 0 : (::std::less<const exec_place::impl*>{}(this, &other) ? -1 : 1);
+  }
+
+  [[nodiscard]] _CCCL_HOST_API size_t hash() const override
+  {
+    return ::std::hash<const exec_place::impl*>{}(this);
+  }
+};
 
 void reclaim_memory(
   backend_ctx_untyped& ctx, const data_place& place, size_t requested_s, size_t& reclaimed_s, event_list& prereqs);

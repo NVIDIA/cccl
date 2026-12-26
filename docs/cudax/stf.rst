@@ -893,6 +893,53 @@ the entire workload. Since no explicit synchronization with the
 underlying CUDA stream is needed, ``ctx.host_launch`` is thus compatible
 with the CUDA graph backend (i.e., a context of type ``graph_ctx``).
 
+Choosing a device from the task
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A library can choose a device after the caller has specified the task's
+symbol and dependencies. Derive from ``task_place``, implement ``resolve``,
+and wrap a shared instance in an ``exec_place``. For example, a library
+can assign two categories of work to different devices when available.
+
+.. code:: cpp
+
+   struct select_device final : task_place
+   {
+       explicit select_device(int other) : other_device(other) {}
+
+       exec_place resolve(const task& t) const override
+       {
+           return exec_place::device(t.get_symbol() == "update" ? other_device : 0);
+       }
+
+       int other_device;
+   };
+
+   int count = 0;
+   cuda_safe_call(cudaGetDeviceCount(&count));
+   exec_place where(std::make_shared<select_device>(count > 1 ? 1 : 0));
+
+   ctx.task(where, lX.rw()).set_symbol("update")->*[](cudaStream_t stream, auto sX) {
+       inc_kernel<<<1, 1, 0, stream>>>(sX);
+   };
+
+CUDASTF calls ``resolve`` on the submitting host thread before acquiring
+data. The selector can inspect ``t.get_task_deps()`` in declaration order,
+including access modes, data symbols and footprints. A footprint has the
+units of the data interface, which for a slice counts elements. Keep
+references to this task and its dependencies local to the call.
+
+Return a concrete single-device execution place. CUDASTF uses it for that
+task and its implicit data placement. The original selector can be reused
+for other tasks. If several host threads share a selector, synchronize
+access to any mutable state in the selector.
+
+A deferred stream task is resolved at submission unless a batch scheduler
+has already assigned a concrete device. A graph task is resolved when
+the graph is built, and replay uses the recorded device. Providing a
+selector bypasses the context's automatic scheduler for that task. It does
+not change the order of tasks or require ``CUDASTF_SCHEDULE``.
+
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
 

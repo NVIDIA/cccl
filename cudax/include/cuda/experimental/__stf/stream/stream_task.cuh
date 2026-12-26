@@ -135,6 +135,12 @@ public:
 
   stream_task<>& start()
   {
+    // Direct start() can bypass the submission helpers that normally resolve the place.
+    if (get_affine_data_place().is_device_auto())
+    {
+      schedule_task();
+    }
+
     auto& e_place = get_exec_place();
 
     event_list ready_prereqs = acquire(ctx);

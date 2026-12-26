@@ -237,6 +237,12 @@ public:
     _CCCL_ASSERT(graph_lock_.owns_lock() || !reserved::graph_task_lock::held_by_this_thread(graph_mutex.get()),
                  "a second graph task of this context was started on the same thread before the first one was ended");
 
+    // Direct start() can bypass the submission helpers that normally resolve the place.
+    if (get_affine_data_place().is_device_auto())
+    {
+      schedule_task();
+    }
+
     auto lock = lock_ctx_graph();
 
     event_list ready_prereqs = acquire(ctx);
