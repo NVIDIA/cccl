@@ -19,6 +19,7 @@
 #include "test_macros.h"
 
 using cuda::std::move_only_function;
+static_assert(__cccl_lib_move_only_function == 202110L);
 
 struct qualified
 {
@@ -103,9 +104,21 @@ static_assert(!cuda::std::is_invocable_v<move_only_function<int() const&&>&>);
 static_assert(!cuda::std::is_constructible_v<function, cuda::std::in_place_type_t<qualified>, int>);
 static_assert(!cuda::std::is_convertible_v<cuda::std::in_place_type_t<qualified>, function>);
 
-#ifdef _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
-static_assert(!cuda::std::is_constructible_v<move_only_function<const int&()>, qualified>);
-#endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
+struct base
+{};
+struct derived : base
+{};
+
+using ref_result = move_only_function<const int&()>;
+static_assert(!cuda::std::is_constructible_v<ref_result, qualified>);
+static_assert(!cuda::std::is_constructible_v<ref_result, cuda::std::in_place_type_t<qualified>>);
+static_assert(!cuda::std::is_assignable_v<ref_result&, qualified>);
+static_assert(!cuda::std::is_constructible_v<ref_result, long& (*) ()>);
+static_assert(!cuda::std::is_constructible_v<move_only_function<int&&()>, int (*)()>);
+static_assert(cuda::std::is_constructible_v<ref_result, int& (*) ()>);
+static_assert(cuda::std::is_constructible_v<ref_result, cuda::std::reference_wrapper<int> (*)()>);
+static_assert(cuda::std::is_constructible_v<move_only_function<const base&()>, derived& (*) ()>);
+static_assert(cuda::std::is_constructible_v<move_only_function<int&&()>, int&& (*) ()>);
 
 template <bool Nothrow>
 TEST_HOST_DEVICE_FUNC void test_qualifiers()

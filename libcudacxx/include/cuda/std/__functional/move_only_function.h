@@ -24,14 +24,18 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/invoke.h>
+#include <cuda/std/__functional/unwrap_ref.h>
 #include <cuda/std/__memory/builtin_new_allocator.h>
 #include <cuda/std/__new_>
+#include <cuda/std/__type_traits/add_pointer.h>
 #include <cuda/std/__type_traits/copy_cvref.h>
 #include <cuda/std/__type_traits/decay.h>
 #include <cuda/std/__type_traits/is_constructible.h>
+#include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/__type_traits/is_member_pointer.h>
 #include <cuda/std/__type_traits/is_nothrow_move_constructible.h>
 #include <cuda/std/__type_traits/is_pointer.h>
+#include <cuda/std/__type_traits/is_reference.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/reference_converts_from_temporary.h>
 #include <cuda/std/__type_traits/remove_cvref.h>
@@ -73,6 +77,14 @@ class __impl
   static constexpr bool __local =
     sizeof(_Tp) <= 2 * sizeof(void*) && alignof(_Tp) <= alignof(void*) && is_nothrow_move_constructible_v<_Tp>;
 
+#ifndef _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
+  // Without the builtin, accept direct reference bindings and reference_wrapper.
+  // Other user-defined conversions cannot reliably be distinguished from temporaries.
+  template <class _From>
+  static constexpr bool __direct_binding =
+    is_reference_v<_From> && is_convertible_v<add_pointer_t<_From>, add_pointer_t<_Result>>;
+#endif // !_CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
+
   template <class _Fn>
   [[nodiscard]] _CCCL_HOST_DEVICE_API static _CCCL_CONSTEVAL bool __invocable() noexcept
   {
@@ -82,10 +94,13 @@ class __impl
     }
 #ifdef _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
     else if constexpr (reference_converts_from_temporary_v<_Result, invoke_result_t<_Fn, _Args...>>)
+#else // ^^^ has builtin ^^^ / vvv no builtin vvv
+    else if constexpr (is_reference_v<_Result> && !__direct_binding<invoke_result_t<_Fn, _Args...>>
+                       && !__direct_binding<unwrap_ref_decay_t<invoke_result_t<_Fn, _Args...>>>)
+#endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
     {
       return false;
     }
-#endif // _CCCL_BUILTIN_REFERENCE_CONVERTS_FROM_TEMPORARY
     else
     {
       return !_Noexcept || is_nothrow_invocable_r_v<_Result, _Fn, _Args...>;
