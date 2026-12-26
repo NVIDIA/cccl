@@ -704,10 +704,11 @@ public:
       t.set_symbol(symbol);
     }
 
-    const bool record_time = t.schedule_task() || statistics.is_calibrating_to_file();
+    const bool record_time = t.prepare_timing();
 
     nvtx_range nr(t.get_symbol().c_str());
     t.start();
+    const auto& resolved_place = t.get_exec_place();
 
     int device              = -1;
     cudaEvent_t start_event = nullptr, end_event = nullptr;
@@ -782,15 +783,15 @@ public:
     // TODO redo cascade of tests
     if constexpr (need_reduction)
     {
-      _CCCL_ASSERT(e_place != exec_place::host(), "Reduce access mode currently unimplemented on host.");
-      _CCCL_ASSERT(e_place.size() == 1, "Reduce access mode currently unimplemented on grid of places.");
-      do_parallel_for_redux(f, e_place, shape, t);
+      _CCCL_ASSERT(resolved_place != exec_place::host(), "Reduce access mode currently unimplemented on host.");
+      _CCCL_ASSERT(resolved_place.size() == 1, "Reduce access mode currently unimplemented on grid of places.");
+      do_parallel_for_redux(f, resolved_place, shape, t);
       return;
     }
     else if constexpr (is_extended_host_device_lambda_closure_type)
     {
       // Can run on both - decide dynamically
-      if (e_place.is_host())
+      if (resolved_place.is_host())
       {
         return do_parallel_for_host(::cuda::std::forward<Fun>(f), shape, t);
       }
@@ -799,30 +800,30 @@ public:
     else if constexpr (is_extended_device_lambda_closure_type)
     {
       // Lambda can run only on device - make sure they're not trying it on the host
-      EXPECT(!e_place.is_host(), "Attempt to run a device function on the host.");
+      EXPECT(!resolved_place.is_host(), "Attempt to run a device function on the host.");
       // Fall through for the device implementation
     }
     else
     {
       // Lambda can run only on the host - make sure they're not trying it elsewhere
-      EXPECT(e_place.is_host(), "Attempt to run a host function on a device.");
+      EXPECT(resolved_place.is_host(), "Attempt to run a host function on a device.");
       return do_parallel_for_host(::cuda::std::forward<Fun>(f), shape, t);
     }
 
     // Device land. Must use the supplemental if constexpr below to avoid compilation errors.
     if constexpr (is_extended_host_device_lambda_closure_type || is_extended_device_lambda_closure_type)
     {
-      if (e_place.size() == 1)
+      if (resolved_place.size() == 1)
       {
         // Apply the parallel_for construct over the entire shape on the
         // execution place of the task.
         if constexpr (need_reduction)
         {
-          do_parallel_for_redux(f, e_place, shape, t);
+          do_parallel_for_redux(f, resolved_place, shape, t);
         }
         else
         {
-          do_parallel_for(f, e_place, shape, t);
+          do_parallel_for(f, resolved_place, shape, t);
         }
       }
       else
@@ -833,10 +834,10 @@ public:
         }
         else
         {
-          for (size_t i = 0; i < e_place.size(); i++)
+          for (size_t i = 0; i < resolved_place.size(); i++)
           {
             auto active          = t.activate_place(i);
-            const auto sub_shape = p_.apply(shape, pos4(i), e_place.get_dims());
+            const auto sub_shape = p_.apply(shape, pos4(i), resolved_place.get_dims());
             do_parallel_for(f, active.place(), sub_shape, t, i);
           }
         }
@@ -864,7 +865,6 @@ public:
   {
     // parallel_for never calls this function with a host.
     _CCCL_ASSERT(sub_exec_place != exec_place::host(), "Internal CUDASTF error.");
-    _CCCL_ASSERT(sub_exec_place != exec_place::device_auto(), "Internal CUDASTF error.");
 
     using Fun_no_ref = ::cuda::std::remove_reference_t<Fun>;
 
@@ -1054,12 +1054,6 @@ public:
   {
     // parallel_for never calls this function with a host.
     _CCCL_ASSERT(sub_exec_place != exec_place::host(), "Internal CUDASTF error.");
-
-    if (sub_exec_place == exec_place::device_auto())
-    {
-      // We have all latitude - recurse with the current device.
-      return do_parallel_for(::cuda::std::forward<Fun>(f), exec_place::current_device(), sub_shape, t, place_index);
-    }
 
     using Fun_no_ref = ::cuda::std::remove_reference_t<Fun>;
 

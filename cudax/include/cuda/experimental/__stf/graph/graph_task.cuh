@@ -41,7 +41,6 @@
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
 #include <cuda/experimental/__stf/internal/task.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
-#include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
@@ -237,6 +236,7 @@ public:
     _CCCL_ASSERT(graph_lock_.owns_lock() || !reserved::graph_task_lock::held_by_this_thread(graph_mutex.get()),
                  "a second graph task of this context was started on the same thread before the first one was ended");
 
+    resolve_place();
     auto lock = lock_ctx_graph();
 
     event_list ready_prereqs = acquire(ctx);
@@ -460,44 +460,10 @@ public:
     return *this;
   }
 
-  void populate_deps_scheduling_info() const
+  // Graph construction has no execution interval to measure.
+  [[nodiscard]] bool prepare_timing() const
   {
-    const auto& deps = get_task_deps();
-    reserved::ensure_task_deps_initialized(deps);
-    for (const auto& dep : deps)
-    {
-      dep.set_symbol(dep.get_data().get_symbol());
-      dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-    }
-  }
-
-  /**
-   * @brief Use the scheduler to assign a device to this task
-   *
-   * @return returns true if the task's time needs to be recorded
-   */
-  bool schedule_task()
-  {
-    auto& dot        = *ctx.get_dot();
-    auto& statistics = reserved::task_statistics::instance();
-
-    const bool is_auto = get_exec_place().affine_data_place() == data_place::device_auto();
-    bool calibrate     = false;
-
-    // We need to know the data footprint if scheduling or calibrating tasks
-    if (is_auto || statistics.is_calibrating())
-    {
-      populate_deps_scheduling_info();
-    }
-
-    if (is_auto)
-    {
-      auto [place, needs_calibration] = ctx.schedule_task(*this);
-      set_exec_place(place);
-      calibrate = needs_calibration;
-    }
-
-    return dot.is_timing() || (calibrate && statistics.is_calibrating());
+    return false;
   }
 
   // Only valid if we have defined a capture stream
@@ -516,10 +482,6 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-    // Graph tasks are not timed: the body is captured into a graph, so there is no wall-clock
-    // interval to measure here. schedule_task() still runs for its placement decision.
-    schedule_task();
-
     start();
 
     SCOPE(exit)
@@ -858,10 +820,6 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-    // Graph tasks are not timed: the body is captured into a graph, so there is no wall-clock
-    // interval to measure here. schedule_task() still runs for its placement decision.
-    schedule_task();
-
     start();
 
     SCOPE(exit)

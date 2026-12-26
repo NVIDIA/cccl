@@ -56,6 +56,32 @@
 
 namespace cuda::experimental::stf
 {
+_CCCL_HOST_API inline void task::resolve_place()
+{
+  // A task can override its data affinity independently of the execution place.
+  // Skip the cast for host and device places, including an already resolved launch.
+  auto& place = get_exec_place();
+  if (place.is_device() || place.is_host())
+  {
+    return;
+  }
+  if (const auto* selector = dynamic_cast<const task_place*>(place.get_impl().get()))
+  {
+    EXPECT(get_task_phase() == phase::setup);
+    reserved::ensure_task_deps_initialized(get_task_deps());
+    auto chosen = selector->resolve(*this);
+    if (!chosen.get_impl() || !chosen.is_device() || chosen.size() != 1 || !chosen.affine_data_place().is_resolved())
+    {
+      _CCCL_THROW_STD(invalid_argument, "task_place::resolve must return a concrete device execution place");
+    }
+    if (get_affine_data_place().is_invalid())
+    {
+      set_affine_data_place(chosen.affine_data_place());
+    }
+    place = mv(chosen);
+  }
+}
+
 /**
  * @brief Acquires necessary resources and dependencies for a task to run.
  *
@@ -73,8 +99,7 @@ namespace cuda::experimental::stf
  *         generated during the acquisition of dependencies. This list represents the
  *         prerequisites for the task to start execution.
  *
- * @note The function `EXPECT`s the task to be in the setup phase and the execution place
- *       not to be `exec_place::device_auto()`.
+ * @note The task must be in the setup phase with its execution place resolved.
  * @note Dependencies are sorted by logical data addresses to prevent deadlocks.
  * @note For tasks with multiple dependencies on the same logical data, only one
  *       instance of the data is used, and its access mode is determined by combining
@@ -85,7 +110,6 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
   EXPECT(get_task_phase() == task::phase::setup);
 
   const auto eplace = get_exec_place();
-  _CCCL_ASSERT(eplace != exec_place::device_auto(), "");
   // If there are any extra dependencies to fulfill
   auto result = get_input_events();
 

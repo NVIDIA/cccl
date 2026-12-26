@@ -56,18 +56,54 @@
 #include <iterator>
 #include <string>
 #include <tuple>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
 namespace cuda::experimental::stf
 {
-namespace reserved
-{
-class mapping_id_tag
-{};
+class task;
 
-using mapping_id_t = reserved::unique_id<reserved::mapping_id_tag>;
-} // end namespace reserved
+//! @brief An execution place that chooses a device from a task's declared accesses.
+//!
+//! Wrap a shared selector in an @c exec_place. Each task resolves its own copy before
+//! acquiring data. Concurrent submissions may call the same selector concurrently.
+class task_place : public exec_place::impl
+{
+public:
+  //! @brief Choose one concrete device. Task metadata is valid for the duration of this call.
+  [[nodiscard]] virtual exec_place resolve(const task& t) const = 0;
+
+  [[nodiscard]] _CCCL_HOST_API ::std::string to_string() const final
+  {
+    return "task_place";
+  }
+
+  _CCCL_HOST_API exec_place activate(size_t) const final
+  {
+    _CCCL_THROW_STD(logic_error, "task_place requires a task to select a device");
+  }
+
+  _CCCL_HOST_API void deactivate(const exec_place&, size_t) const final
+  {
+    _CCCL_THROW_STD(logic_error, "an unresolved task place cannot be deactivated");
+  }
+
+  // Selectors of the same type can carry different state despite sharing an invalid affinity.
+  [[nodiscard]] _CCCL_HOST_API int cmp(const exec_place::impl& other) const final
+  {
+    if (typeid(*this) != typeid(other))
+    {
+      return exec_place::impl::cmp(other);
+    }
+    return this == &other ? 0 : (::std::less<const exec_place::impl*>{}(this, &other) ? -1 : 1);
+  }
+
+  [[nodiscard]] _CCCL_HOST_API size_t hash() const final
+  {
+    return ::std::hash<const exec_place::impl*>{}(this);
+  }
+};
 
 class backend_ctx_untyped;
 class logical_data_untyped;
@@ -157,9 +193,6 @@ private:
 
     // Used to uniquely identify the task
     reserved::unique_id_t unique_id;
-
-    // Used to uniquely identify the task for mapping purposes
-    reserved::mapping_id_t mapping_id;
 
     // RAII guard for the task's execution place activation.
     // Created in acquire_deps, destroyed in release_deps.
@@ -307,6 +340,9 @@ public:
     return pimpl->deps;
   }
 
+  //! @brief Resolve a task place before acquiring data or querying device occupancy.
+  _CCCL_HOST_API void resolve_place();
+
   /// Specify where the task should run
   task& on(exec_place p)
   {
@@ -413,12 +449,6 @@ public:
   int get_unique_id() const
   {
     return pimpl->unique_id;
-  }
-
-  // Get the unique task mapping identifier
-  int get_mapping_id() const
-  {
-    return pimpl->mapping_id;
   }
 
   size_t hash() const
@@ -595,12 +625,7 @@ public:
   data_instance(bool used, data_place dplace)
       : used(used)
       , dplace(mv(dplace))
-  {
-#if 0
-        // Since this will default construct a task, we need to decrement the id
-        reserved::mapping_id_t::decrement_id();
-#endif
-  }
+  {}
 
   void set_used(bool flag)
   {

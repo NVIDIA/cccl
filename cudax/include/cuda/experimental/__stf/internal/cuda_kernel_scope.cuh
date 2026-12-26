@@ -380,8 +380,7 @@ public:
     }
 
     // Do we need to measure the duration of the kernel(s) ?
-    auto& statistics   = reserved::task_statistics::instance();
-    record_time        = t.schedule_task() || statistics.is_calibrating_to_file();
+    record_time        = t.prepare_timing();
     record_time_device = -1;
 
     t.start();

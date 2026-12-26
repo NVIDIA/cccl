@@ -893,6 +893,53 @@ the entire workload. Since no explicit synchronization with the
 underlying CUDA stream is needed, ``ctx.host_launch`` is thus compatible
 with the CUDA graph backend (i.e., a context of type ``graph_ctx``).
 
+Choosing a device from the task
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A library can choose a device after the caller has specified the task's
+symbol and dependencies. Derive from ``task_place``, implement ``resolve``,
+and wrap a shared instance in an ``exec_place``. For example, a library
+can assign two categories of work to different devices when available.
+
+.. code:: cpp
+
+   struct select_device final : task_place
+   {
+       explicit select_device(int other) : other_device(other) {}
+
+       exec_place resolve(const task& t) const override
+       {
+           return exec_place::device(t.get_symbol() == "update" ? other_device : 0);
+       }
+
+       int other_device;
+   };
+
+   int count = 0;
+   cuda_safe_call(cudaGetDeviceCount(&count));
+   exec_place where(std::make_shared<select_device>(count > 1 ? 1 : 0));
+
+   ctx.task(where, lX.rw()).set_symbol("update")->*[](cudaStream_t stream, auto sX) {
+       inc_kernel<<<1, 1, 0, stream>>>(sX);
+   };
+
+CUDASTF calls ``resolve`` on the submitting host thread before acquiring
+data. The selector can inspect ``t.get_task_deps()`` in declaration order,
+including access modes, data symbols and footprints. A footprint has the
+units of the data interface, which for a slice counts elements. Keep
+references to this task and its dependencies local to the call.
+
+Return a concrete single-device execution place. The chosen device supplies
+the default data affinity. Setting an explicit data affinity on the task
+preserves that override and still runs the selector. The original selector
+can be reused for other tasks. If several host threads share a selector,
+synchronize access to any mutable state in the selector.
+
+A graph task is resolved when the graph is built. Replays use the
+recorded device. The selector chooses where a task executes. The caller
+controls when to submit it. CUDASTF infers dependencies in submission
+order, so callers must preserve the order of conflicting accesses.
+
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -1914,13 +1961,9 @@ application quiesces all submitter threads first (e.g. by joining them):
 - ``freeze``/``unfreeze`` of a logical data concurrently with task submission
   on that same logical data (see the freeze section above for the
   single-threaded contract).
-- The deferred task API (``deferred_task``, ``deferred_parallel_for``, ...) is
-  single-threaded by design.
-- Opt-in diagnostic and heuristic features are currently single-threaded:
-  DOT sections (``ctx.dot_section``), task calibration/statistics
-  (``CUDASTF_CALIBRATION_FILE``), and the automatic schedulers/reorderers
-  (``CUDASTF_SCHEDULE``, ``CUDASTF_TASK_ORDER``). Plain DOT tracing
-  (``CUDASTF_DOT_FILE``) of concurrently submitted tasks is supported.
+- DOT sections (``ctx.dot_section``) and task calibration
+  (``CUDASTF_CALIBRATION_FILE``) require single-threaded submission. Plain DOT
+  tracing (``CUDASTF_DOT_FILE``) of concurrently submitted tasks is supported.
 
 Affinity (``ctx.push_affinity`` / ``ctx.pop_affinity``) is thread-local: it
 applies to constructs submitted by the calling thread only.

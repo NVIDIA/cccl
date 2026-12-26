@@ -104,6 +104,7 @@ set(
   places/non_current_device.cu
   places/place_partition.cu
   places/recursion.cu
+  places/task_place.cu
   places/execution_policy_kernel_launch_test.cu
   reclaiming/graph.cu
   reclaiming/graph_2.cu

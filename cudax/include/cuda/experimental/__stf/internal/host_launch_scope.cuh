@@ -254,7 +254,7 @@ public:
       }
     };
 
-    const bool record_time = t.schedule_task() || statistics.is_calibrating_to_file();
+    const bool record_time = t.prepare_timing();
 
     t.start();
 
