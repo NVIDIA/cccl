@@ -6,9 +6,7 @@
 Tests for bfloat16 support across cuda.compute algorithms.
 
 NumPy has no native bfloat16; these tests use the ``ml_dtypes`` package, which
-provides a NumPy bfloat16 extension dtype. numba cannot compile Python
-callables for bfloat16, so all operators here are well-known ``OpKind``
-operations (JIT-compiled entirely by the C library backends).
+provides a NumPy bfloat16 extension dtype.
 """
 
 import numpy as np
@@ -40,8 +38,7 @@ def random_bfloat16(size, low=-10.0, high=10.0, seed=None):
 
 def make_bf16_predicate_op(source: str, name: str) -> RawOp:
     """Compile a C++ unary predicate on __nv_bfloat16 to LTO-IR and wrap it in
-    a RawOp. Python callables cannot be used with bfloat16 (numba has no
-    support), so predicates must be supplied as pre-compiled device code."""
+    a RawOp."""
     from cuda.core import Program, ProgramOptions
 
     from cuda.compute._cpp_compile import _get_include_paths
@@ -624,19 +621,62 @@ def test_reduce_serialize_deserialize_round_trip():
     assert float(d_output.copy_to_host()[0]) == 101.0
 
 
-def test_python_callable_op_raises():
-    # numba cannot compile Python callables for bfloat16; the error should be
-    # a clear TypeError, not a cryptic numba failure.
-    num_items = 100
-    d_input = DeviceArray.from_numpy(np.zeros(num_items, dtype=BFLOAT16))
+def test_python_callable_reduce():
+    h_input = np.full(100, 0.5, dtype=BFLOAT16)
     d_output = DeviceArray.empty(1, BFLOAT16)
-    h_init = np.array([0.0], dtype=BFLOAT16)
+    cuda.compute.reduce_into(
+        d_in=DeviceArray.from_numpy(h_input),
+        d_out=d_output,
+        num_items=len(h_input),
+        op=lambda a, b: a + b,
+        h_init=np.array([1.0], dtype=BFLOAT16),
+    )
+    np.testing.assert_array_equal(
+        d_output.copy_to_host(), np.array([51], dtype=BFLOAT16)
+    )
 
-    with pytest.raises(TypeError, match="bfloat16 is not supported"):
-        cuda.compute.reduce_into(
-            d_in=d_input,
-            d_out=d_output,
-            num_items=num_items,
-            op=lambda a, b: a + b,
-            h_init=h_init,
-        )
+
+def test_python_callable_transform():
+    def square(x):
+        return x * x
+
+    h_input = random_bfloat16(1025, seed=10941)
+    d_output = DeviceArray.empty(len(h_input), BFLOAT16)
+    cuda.compute.unary_transform(
+        d_in=DeviceArray.from_numpy(h_input),
+        d_out=d_output,
+        op=square,
+        num_items=len(h_input),
+    )
+    expected = np.square(h_input.astype(np.float32)).astype(BFLOAT16)
+    np.testing.assert_array_equal(d_output.copy_to_host(), expected)
+
+
+def test_python_callable_infer_return_type():
+    from cuda.compute import _jit
+
+    inferred = _jit._infer_return_type(lambda x: x * x, (compute_types.bfloat16,))
+    assert inferred is compute_types.bfloat16
+
+
+def test_python_callable_missing_backend_type(monkeypatch):
+    from cuda.compute import _jit, _mlir
+
+    monkeypatch.setattr(_mlir, "bfloat16", None)
+    with pytest.raises(TypeError, match="numba-cuda-mlir"):
+        _jit._convert_type_descriptor_to_numba(compute_types.bfloat16)
+
+
+def test_python_callable_missing_numpy_dtype(monkeypatch):
+    from copy import copy
+
+    from cuda.compute import _jit, _mlir
+
+    # Simulate importing cuda.compute without ml_dtypes.
+    bf16 = copy(compute_types.bfloat16)
+    bf16._dtype = None
+    monkeypatch.setattr(compute_types, "bfloat16", bf16)
+    with pytest.raises(TypeError, match="ml_dtypes"):
+        _jit._convert_type_descriptor_to_numba(bf16)
+    with pytest.raises(TypeError, match="ml_dtypes"):
+        _jit._numba_type_to_type_descriptor(_mlir.bfloat16)

@@ -60,6 +60,7 @@ from numba_cuda_mlir.mlir_optimization import get_base_pipeline
 
 # --- Data models ----------------------------------------------------------------
 from numba_cuda_mlir.models import PrimitiveModel, register_model
+from numba_cuda_mlir.numba_cuda import types as _cuda_types
 from numba_cuda_mlir.numba_cuda.core import errors
 from numba_cuda_mlir.numba_cuda.core.compiler_lock import global_compiler_lock
 from numba_cuda_mlir.numba_cuda.extending import as_numba_type, typeof_impl
@@ -73,7 +74,10 @@ from numba_cuda_mlir.optimization import run_pre_codegen_patterns
 from numba_cuda_mlir.tools import format_arch
 from numba_cuda_mlir.typing import signature
 
+bfloat16 = getattr(_cuda_types, "bfloat16", None)
+
 __all__ = [
+    "bfloat16",
     "cuda",
     "types",
     "errors",
@@ -211,6 +215,15 @@ def from_numpy_dtype(dtype):
 
 def as_numpy_dtype(numba_type):
     """NumPy dtype for a numba-cuda-mlir scalar type (replaces ``numba.np.numpy_support.as_dtype``)."""
+    # numpy_support.as_dtype does not recognize the MLIR BF16 scalar.
+    if bfloat16 is not None and numba_type == bfloat16:
+        from . import types as cccl_types
+
+        dtype = cccl_types.bfloat16.dtype
+        if dtype is None:
+            # Returning None here would make NumPy infer float64.
+            raise TypeError("Converting bfloat16 to a NumPy dtype requires ml_dtypes.")
+        return dtype
     return numpy_support.as_dtype(numba_type)
 
 
