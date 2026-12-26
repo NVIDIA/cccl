@@ -9,18 +9,14 @@
 //===----------------------------------------------------------------------===//
 
 //! @file
-//! Order a batch in the application, choose a device at submission and measure
-//! kernel times for the next batch. Only ordinary read and write accesses are used.
-
-#include <cuda/stream>
+//! Order a batch of ordinary reads and writes in the application and choose
+//! a device for each task at submission.
 
 #include <cuda/experimental/stf.cuh>
 
 #include <array>
 #include <cstddef>
 #include <random>
-#include <string>
-#include <utility>
 #include <vector>
 
 #include "device_auto.cuh"
@@ -94,16 +90,11 @@ __global__ void increment(const int* in, int* out)
 {
   *out = *in + 1;
 }
+} // namespace
 
-struct sample
+int main()
 {
-  std::string name;
-  cuda::timed_event start;
-  cuda::timed_event stop;
-};
-
-void run_batch(example::task_costs& costs, std::mt19937& rng)
-{
+  std::mt19937 rng(42);
   int a = 10, b = 20, x = 0, y = 0, z = 0;
   stream_ctx ctx;
   auto in_a   = ctx.logical_data(&a, 1);
@@ -118,7 +109,7 @@ void run_batch(example::task_costs& costs, std::mt19937& rng)
 
   // Building a task only records its arguments. The selector sees the symbol
   // and dependencies when the application submits the task with operator->*.
-  const auto where = example::device_auto(costs);
+  const auto where = example::device_auto({{"make x", 2.0}, {"make y", 3.0}});
   std::array tasks{ctx.task(where, in_a.read(), tmp_x.write()).set_symbol("make x"),
                    ctx.task(where, in_b.read(), tmp_y.write()).set_symbol("make y"),
                    ctx.task(where, tmp_x.read(), result.write()).set_symbol("consume x"),
@@ -128,37 +119,14 @@ void run_batch(example::task_costs& costs, std::mt19937& rng)
   EXPECT(conflict(tasks[0], tasks[2]));
   EXPECT(conflict(tasks[2], tasks[3]));
 
-  std::vector<sample> samples;
-  samples.reserve(tasks.size());
   for (const auto i : random_order(tasks, rng))
   {
-    auto& t = tasks[i];
-    t->*[&](cudaStream_t stream, auto in, auto out) {
-      const cuda::stream_ref s(stream);
-      auto start = s.record_timed_event();
+    tasks[i]->*[](cudaStream_t stream, auto in, auto out) {
       increment<<<1, 1, 0, stream>>>(in.data_handle(), out.data_handle());
-      auto stop = s.record_timed_event();
-      samples.push_back({t.get_symbol(), std::move(start), std::move(stop)});
     };
   }
-
-  // Read the events after the batch completes, without a wait after each kernel.
   ctx.finalize();
   EXPECT(x == 22);
   EXPECT(y == 21);
   EXPECT(z == 12);
-  EXPECT(samples.size() == tasks.size());
-  for (const auto& s : samples)
-  {
-    costs[s.name] = static_cast<double>((s.stop - s.start).count());
-  }
-}
-} // namespace
-
-int main()
-{
-  std::mt19937 rng(42);
-  example::task_costs costs;
-  run_batch(costs, rng);
-  run_batch(costs, rng);
 }

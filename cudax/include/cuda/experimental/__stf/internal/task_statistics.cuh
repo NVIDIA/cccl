@@ -32,12 +32,14 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/sstream>
+#include <cuda/std/cassert>
 #include <cuda/std/source_location>
 
 #include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 #include <cuda/experimental/__stf/utility/hash.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 #include <cuda/experimental/__utility/meyers_singleton.cuh>
 
 #include <cmath>
@@ -58,10 +60,16 @@ class task_statistics : public ::cuda::experimental::meyers_singleton<task_stati
 protected:
   task_statistics()
   {
-    if (const char* filename = ::std::getenv("CUDASTF_CALIBRATION_FILE"))
+    const char* filename = ::std::getenv("CUDASTF_CALIBRATION_FILE");
+
+    if (!filename)
     {
-      calibration_file = filename;
+      calibrating = false;
+      return;
     }
+
+    calibrating      = true;
+    calibration_file = ::std::string(filename);
   }
 
   ~task_statistics()
@@ -75,62 +83,36 @@ protected:
 public:
   bool is_calibrating() const
   {
+    return calibrating;
+  }
+
+  bool is_calibrating_to_file() const
+  {
     return !calibration_file.empty();
   }
 
-  struct measurement
+  /**
+   * @brief Enable online calibration
+   */
+  void enable_calibration()
   {
-    bool enabled;
-    size_t footprint;
-
-    explicit operator bool() const noexcept
-    {
-      return enabled;
-    }
-  };
-
-  // release() drops all logical-data handles before the timing epilogue runs.
-  // Keep a single footprint per measured task, without adding state to task_dep.
-  template <typename Task>
-  [[nodiscard]] measurement prepare(const Task& t, bool dot_timing) const
-  {
-    measurement result{dot_timing, 0};
-    if (is_calibrating())
-    {
-      result.enabled = true;
-      for (const auto& dep : t.get_task_deps())
-      {
-        // The task validates uninitialized handles at start().
-        if (!dep.has_data())
-        {
-          continue;
-        }
-        const auto data = dep.get_data();
-        if (data.is_initialized())
-        {
-          result.footprint += data.get_data_interface().data_footprint();
-        }
-      }
-    }
-    return result;
+    calibrating = true;
   }
 
   //! @brief Records calibration data without disrupting task teardown on failure.
   //!
   //! @param[in] t The task whose timing is recorded.
-  //! @param[in] footprint Aggregated before dependency release.
   //! @param[in] time The task duration in milliseconds.
   //! @param[in] loc The caller location reported if recording fails.
   template <typename task_type>
   void log_task_time(const task_type& t,
-                     size_t footprint,
                      double time,
                      const ::cuda::std::source_location loc = ::cuda::std::source_location::current()) noexcept
   {
     // Calibration is diagnostic only; allocation failures must not interfere
     // with task teardown.
     sump::notify.at(loc)->*[&] {
-      auto key = ::std::pair{t.get_symbol(), footprint};
+      auto key = ::std::pair{t.get_symbol(), get_data_footprint(t)};
 
       auto it = statistics.find(key);
       if (it == statistics.end())
@@ -153,7 +135,6 @@ public:
    * cuda_safe_call did.) Only a sink can change the outcome of the call; a guard cannot.
    *
    * @param t The task being timed
-   * @param sample Timing request captured before dependency release
    * @param start_event Event recorded when the task started
    * @param end_event Event to record now, on `stream`
    * @param stream Stream the task ran on
@@ -164,7 +145,6 @@ public:
   template <typename task_type, typename dot_type>
   void record_task_timing(
     const task_type& t,
-    measurement sample,
     cudaEvent_t start_event,
     cudaEvent_t end_event,
     cudaStream_t stream,
@@ -182,7 +162,7 @@ public:
       }
       if (is_calibrating())
       {
-        log_task_time(t, sample.footprint, milliseconds);
+        log_task_time(t, milliseconds);
       }
     };
   }
@@ -195,6 +175,13 @@ public:
         : num_calls(1)
         , mean(initial_time)
         , squares(0.0)
+    {}
+
+    // Constructor when reading from file
+    statistic(int num_calls, double mean, double stddev)
+        : num_calls(num_calls)
+        , mean(mean)
+        , stddev(stddev)
     {}
 
     void update(double new_time)
@@ -229,6 +216,7 @@ public:
     double mean    = 0.0;
     double squares = 0.0;
 
+    // Only used when reading file
     double stddev = 0.0;
   };
 
@@ -236,8 +224,112 @@ public:
   using statistics_map_t =
     ::std::unordered_map<statistics_map_key_t, statistic, cuda::experimental::stf::hash<statistics_map_key_t>>;
 
+  void read_statistics_file(const char* filename)
+  {
+    _CCCL_ASSERT(!is_calibrating(), "Cannot calibrate if we read task statistics from a file.");
+
+    ::std::ifstream file(filename);
+    EXPECT(file, "Failed to read statistics file '", filename, "'.");
+
+    int current_line = 0;
+    for (::std::string line; ::std::getline(file, line); ++current_line)
+    {
+      if (current_line == 0) // This is the csv header
+      {
+        continue;
+      }
+
+      ::std::stringstream ss(line);
+
+      ::std::string task_name;
+      size_t size   = 0;
+      double time   = -1.0;
+      int num_calls = -1;
+      double stddev = -1.0;
+
+      int column = 0;
+      for (::std::string cell; ::std::getline(ss, cell, ','); ++column)
+      {
+        EXPECT(column < 5, "Invalid number of columns in statistics file ", column + 1, " (expected 5).");
+
+        if (column == 0)
+        {
+          task_name = cell;
+        }
+        else if (column == 1)
+        {
+          size = ::std::stoul(cell);
+        }
+        else if (column == 2)
+        {
+          num_calls = ::std::stoi(cell);
+        }
+        else if (column == 3)
+        {
+          time = ::std::stod(cell);
+        }
+        else if (column == 4)
+        {
+          stddev = ::std::stod(cell);
+        }
+      }
+
+      EXPECT(time >= 0, "Invalid time value '", time, "' provided on line '", current_line, "'.");
+      EXPECT(num_calls >= 0, "Invalid num_calls value '", num_calls, "' provided on line '", current_line, "'.");
+      EXPECT(stddev >= 0, "Invalid stddev value '", stddev, "' provided on line '", current_line, "'.");
+
+      ::std::pair<::std::string, size_t> key(task_name, size);
+      statistics.emplace(key, statistic(num_calls, time, stddev));
+    }
+  }
+
+  /**
+   * @brief Get statistics associated with a specific task
+   *
+   * @tparam Type of task
+   * @param The specified task
+   * @return A pair of the task time and the number of calls so far
+   */
+  template <typename task_type>
+  ::std::pair<double, int> get_task_stats(const task_type& t)
+  {
+    const ::std::string& task_name = t.get_symbol();
+    size_t data_footprint          = get_data_footprint(t);
+
+    ::std::pair<::std::string, size_t> key(task_name, data_footprint);
+    auto it = statistics.find(key);
+    if (it != statistics.end())
+    {
+      const statistic& s = it->second;
+      return {s.get_mean(), s.get_num_calls()};
+    }
+
+    // If we do not have the task in the map, this means we have to be calibrating online.
+    // A missing task implies an incomplete stats file was provided
+    EXPECT(is_calibrating(), "Task '", task_name, "' with size ", data_footprint, " not provided in stats file.");
+
+    return {0.0, 0};
+  }
+
 private:
   ::std::string calibration_file;
+  bool calibrating = false;
+
+  template <typename task_type>
+  size_t get_data_footprint(const task_type& t) const
+  {
+    size_t data_footprint = 0;
+    const auto deps       = t.get_task_deps();
+
+    for (auto it = deps.begin(); it < deps.end(); it++)
+    {
+      size_t new_size = it->get_data_footprint();
+      data_footprint += new_size;
+      assert(data_footprint >= new_size); // Check for overflow
+    }
+
+    return data_footprint;
+  }
 
   void write_stats() const
   {

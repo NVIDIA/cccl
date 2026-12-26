@@ -460,6 +460,12 @@ public:
     return *this;
   }
 
+  // Graph construction has no execution interval to measure.
+  [[nodiscard]] bool prepare_timing() const
+  {
+    return false;
+  }
+
   // Only valid if we have defined a capture stream
   cudaStream_t get_stream() const
   {

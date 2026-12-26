@@ -427,7 +427,7 @@ public:
 
     t.resolve_place();
     const auto& resolved_place = t.get_exec_place();
-    const auto record_time     = statistics.prepare(t, dot.is_timing());
+    const bool record_time     = t.prepare_timing();
 
     nvtx_range nr(t.get_symbol().c_str());
 
@@ -495,7 +495,7 @@ public:
       {
         if (start_event && end_event)
         {
-          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot, device);
+          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
