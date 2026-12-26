@@ -344,3 +344,44 @@ C2H_CCCLRT_TEST("make_buffer with legacy resource", "[container][buffer]")
   auto buf = cuda::make_buffer(input.stream(), resource, input);
   CHECK(equal_range(buf));
 }
+
+template <class Iter>
+TEST_FUNC constexpr bool query_contiguous_iterator(Iter) noexcept
+{
+  return cuda::std::contiguous_iterator<Iter>;
+}
+
+C2H_CCCLRT_TEST("make_buffer with mutable and cross-type buffer sources", "[container][buffer]")
+{
+  const cuda::device_ref device{0};
+  const cuda::stream stream{device};
+  const cuda::mr::legacy_pinned_memory_resource resource{device};
+
+  // Same-type mutable device buffer copy after querying contiguous_iterator (issue #13527).
+  {
+    auto source = cuda::make_device_buffer<int>(stream, device, {1, 42, 1337, 0, 12, -1});
+    (void) query_contiguous_iterator(source.begin());
+
+    const auto copy       = cuda::make_buffer<int>(stream, resource, source);
+    const auto copy_props = cuda::make_buffer<int, cuda::mr::host_accessible>(stream, resource, source);
+    CHECK(equal_range(copy));
+    CHECK(equal_range(copy_props));
+  }
+
+  // Cross-type host buffer copy must still use the range make_buffer overloads.
+  {
+    cuda::host_buffer<char> source{stream, resource, {'a', 'b', 'c'}};
+
+    const auto copy       = cuda::make_buffer<unsigned char>(stream, resource, source);
+    const auto copy_props = cuda::make_buffer<unsigned char, cuda::mr::host_accessible>(stream, resource, source);
+    stream.sync();
+    CHECK(copy.size() == 3);
+    CHECK(copy[0] == static_cast<unsigned char>('a'));
+    CHECK(copy[1] == static_cast<unsigned char>('b'));
+    CHECK(copy[2] == static_cast<unsigned char>('c'));
+    CHECK(copy_props.size() == 3);
+    CHECK(copy_props[0] == static_cast<unsigned char>('a'));
+    CHECK(copy_props[1] == static_cast<unsigned char>('b'));
+    CHECK(copy_props[2] == static_cast<unsigned char>('c'));
+  }
+}
