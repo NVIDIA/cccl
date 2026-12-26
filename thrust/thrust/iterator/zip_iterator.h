@@ -172,9 +172,11 @@ struct make_zip_iterator_base<::cuda::std::tuple<Its...>>
 //! \endcode
 //!
 //! \see make_zip_iterator
-//! \see https://en.cppreference.com/w/cpp/utility/tuple/make_tuple
+//! \see \c cuda::std::make_tuple and its standard library counterpart
+//!      <a href="https://en.cppreference.com/w/cpp/utility/tuple/make_tuple">std::make_tuple</a>
 //! \see tuple
-//! \see https://en.cppreference.com/w/cpp/utility/tuple/get
+//! \see \c cuda::std::get and its standard library counterpart
+//!      <a href="https://en.cppreference.com/w/cpp/utility/tuple/get">std::get</a>
 /*! \verbatim embed:rst:leading-asterisk
  *     .. versionadded:: 2.2.0
  *  \endverbatim
