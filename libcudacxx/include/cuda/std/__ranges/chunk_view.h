@@ -555,6 +555,7 @@ public:
     }
     else
     {
+      __state_.__current_.__reset();
       __state_.__current_.__emplace(::cuda::std::ranges::begin(__base_));
       __state_.__remaining_ = __n_;
       return __outer{*this};

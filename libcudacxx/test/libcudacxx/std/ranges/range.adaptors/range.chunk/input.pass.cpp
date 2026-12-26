@@ -90,8 +90,58 @@ TEST_FUNC constexpr bool test()
   return true;
 }
 
+// A copyable, single-pass iterator whose destruction releases a resource.
+struct tracked_input
+{
+  using value_type       = int;
+  using difference_type  = int;
+  using iterator_concept = cuda::std::input_iterator_tag;
+
+  int* live;
+
+  TEST_FUNC explicit tracked_input(int& count)
+      : live(&count)
+  {
+    ++*live;
+  }
+  TEST_FUNC tracked_input(const tracked_input& other)
+      : tracked_input(*other.live)
+  {}
+  TEST_FUNC tracked_input& operator=(const tracked_input&) = default;
+  TEST_FUNC ~tracked_input()
+  {
+    --*live;
+  }
+
+  TEST_FUNC int operator*() const
+  {
+    return 1;
+  }
+  TEST_FUNC tracked_input& operator++()
+  {
+    return *this;
+  }
+  TEST_FUNC void operator++(int) {}
+};
+
+TEST_FUNC void test_repeated_begin()
+{
+  int live = 0;
+  {
+    auto base = ranges::subrange{tracked_input(live), cuda::std::unreachable_sentinel};
+    auto view = views::chunk(base, 2);
+    static_assert(!ranges::forward_range<decltype(view)>);
+    (void) view.begin();
+    const auto after_first = live;
+    (void) view.begin();
+    assert(live == after_first);
+  }
+  assert(live == 0);
+}
+
 int main(int, char**)
 {
+  test_repeated_begin();
   test();
 #if TEST_STD_VER >= 2020 && defined(_CCCL_BUILTIN_ADDRESSOF)
   static_assert(test());
