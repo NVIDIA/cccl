@@ -33,6 +33,12 @@ TEST_DEVICE_FUNC void device_test()
   assert(!cuda::device::__is_smem_valid_address_range(&var, sizeof(var)));
   assert(!cuda::device::__is_smem_valid_address_range(&var, 64'000'000)); // larger than total smem size
   assert(!cuda::device::__is_smem_valid_address_range(&var, cuda::std::numeric_limits<size_t>::max()));
+
+  // Opaque generic pointer to shared memory forces a runtime isspacep.shared check (issue #10901).
+  const int* volatile opaque_smem_ptr = smem;
+  const int* const opaque_smem        = opaque_smem_ptr;
+  assert(cuda::__is_valid_address_range(opaque_smem, sizeof(int) * 4));
+  assert(cuda::device::__is_smem_valid_address_range(opaque_smem, sizeof(smem)));
 }
 
 TEST_HOST_DEVICE_FUNC void host_device_test()
