@@ -11,20 +11,24 @@
 //! @file
 //! Use one batch of independent kernels to estimate placement costs for the next.
 
+#include <cuda/std/chrono>
+
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
-#include <memory>
+#include <map>
 #include <utility>
 #include <vector>
-
-#include "earliest_finish.cuh"
 
 using namespace cuda::experimental::stf;
 
 namespace
 {
+using duration      = cuda::std::chrono::nanoseconds;
+using costs_by_size = std::map<size_t, duration>;
+
 __global__ void fill_indices(int* output, size_t n)
 {
   const size_t i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -41,7 +45,7 @@ struct sample
   cuda::timed_event stop;
 };
 
-void run_batch(int devices, example::costs_by_size& costs)
+void run_batch(int devices, costs_by_size& costs)
 {
   constexpr std::array sizes{1u << 20, 1u << 14, 1u << 18, 1u << 16};
   std::array<std::vector<int>, sizes.size()> outputs;
@@ -49,13 +53,30 @@ void run_batch(int devices, example::costs_by_size& costs)
   samples.reserve(sizes.size());
 
   stream_ctx ctx;
-  const exec_place where(std::make_shared<example::earliest_finish>(devices, costs));
+  // Keep every logical handle alive through finalization. Destroying one
+  // between launches can write back its data and unregister the host buffer.
+  std::vector<logical_data<slice<int>>> tiles;
+  for (size_t i = 0; i < sizes.size(); ++i)
+  {
+    outputs[i].resize(sizes[i]);
+    tiles.push_back(ctx.logical_data(outputs[i].data(), sizes[i]));
+  }
+
+  // A single submitting thread assigns independent kernels to identical GPUs.
+  // We ignore transfers, so the first GPU available also finishes first.
+  std::vector<duration> available(devices);
+  const exec_place_deferred where([&](const task& t) {
+    const auto data  = t.get_task_deps().front().get_data();
+    const auto n     = data.get_data_interface().data_footprint();
+    const auto first = std::min_element(available.begin(), available.end());
+    *first += costs.empty() ? duration{1} : costs.at(n);
+    return exec_place::device(static_cast<int>(first - available.begin()));
+  });
+
   for (size_t i = 0; i < sizes.size(); ++i)
   {
     const auto n = sizes[i];
-    outputs[i].resize(n);
-    auto out = ctx.logical_data(outputs[i].data(), n);
-    ctx.task(where, out.write()).set_symbol("fill_indices")->*[&](cudaStream_t stream, auto dst) {
+    ctx.task(where, tiles[i].write()).set_symbol("fill_indices")->*[&](cudaStream_t stream, auto dst) {
       const cuda::stream_ref s(stream);
       auto start = s.record_timed_event();
       fill_indices<<<(n + 255) / 256, 256, 0, stream>>>(dst.data_handle(), n);
@@ -83,7 +104,7 @@ int main()
   int devices = 0;
   cuda_safe_call(cudaGetDeviceCount(&devices));
   EXPECT(devices > 0);
-  example::costs_by_size costs;
+  costs_by_size costs;
   run_batch(devices, costs);
   run_batch(devices, costs);
 }

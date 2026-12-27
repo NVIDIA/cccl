@@ -280,7 +280,7 @@ public:
 
     if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
     {
-      if (record_time)
+      if (record_time && t.can_record_timing())
       {
         // cudaEventCreate is an overload set (cuda_runtime.h adds a flags overload),
         // so cuda_try<cudaEventCreate> cannot name it; use the non-overloaded

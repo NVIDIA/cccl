@@ -20,6 +20,56 @@
 
 using namespace cuda::experimental::stf;
 
+__global__ void mark(int* result)
+{
+  *result = 42;
+}
+
+// Neither operation has a single stream interval that can be timed now.
+// The CSV check below rejects any additional rows.
+void test_skipped_samples()
+{
+  int* result = nullptr;
+  cuda_safe_call(cudaMalloc(&result, sizeof(int)));
+  {
+    stream_ctx ctx;
+    auto t = ctx.task(exec_place::repeat(exec_place::current_device(), 2));
+    t.set_symbol("grid");
+    t->*[=](stream_task<>& active) {
+      mark<<<1, 1, 0, active.get_stream(1)>>>(result);
+    };
+    ctx.finalize();
+  }
+
+  cudaStream_t stream;
+  cuda_safe_call(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
+  cuda_safe_call(cudaMemsetAsync(result, 0, sizeof(int), stream));
+  cuda_safe_call(cudaStreamSynchronize(stream));
+  cuda_safe_call(cudaStreamBeginCapture(stream, cudaStreamCaptureModeRelaxed));
+  {
+    stream_ctx ctx(stream);
+    auto t = ctx.task();
+    t.set_symbol("captured");
+    t->*[=](cudaStream_t s) {
+      mark<<<1, 1, 0, s>>>(result);
+    };
+    ctx.finalize();
+  }
+  cudaGraph_t graph;
+  cuda_safe_call(cudaStreamEndCapture(stream, &graph));
+  cudaGraphExec_t executable;
+  cuda_safe_call(cudaGraphInstantiate(&executable, graph, 0));
+  cuda_safe_call(cudaGraphLaunch(executable, stream));
+  cuda_safe_call(cudaStreamSynchronize(stream));
+  int host = 0;
+  cuda_safe_call(cudaMemcpy(&host, result, sizeof(int), cudaMemcpyDeviceToHost));
+  EXPECT(host == 42);
+  cuda_safe_call(cudaGraphExecDestroy(executable));
+  cuda_safe_call(cudaGraphDestroy(graph));
+  cuda_safe_call(cudaStreamDestroy(stream));
+  cuda_safe_call(cudaFree(result));
+}
+
 int main()
 {
   static const auto filename = "task-calibration-" + std::to_string(std::random_device{}()) + ".csv";
@@ -70,4 +120,5 @@ int main()
   t.add_deps(a.read(), b.write());
   t->*[](cudaStream_t) {};
   ctx.finalize();
+  test_skipped_samples();
 }

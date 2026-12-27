@@ -371,7 +371,7 @@ public:
       end();
     };
 
-    if (record_time)
+    if (record_time && can_record_timing())
     {
       // Events must be created here to avoid issues with multi-gpu.
       // cudaEventCreate is an overload set, so use the non-overloaded
@@ -390,6 +390,13 @@ public:
     {
       ::cuda::std::forward<Fun>(fun)(*this);
     }
+  }
+
+  // Only a started scalar task has a single stream that brackets all its work.
+  // Waiting for a captured event would invalidate the caller's capture.
+  [[nodiscard]] bool can_record_timing() const
+  {
+    return get_exec_place().size() == 1 && !::cuda::experimental::places::is_stream_capturing(get_stream());
   }
 
   // Capture the footprint before release() drops the logical data handles.
@@ -594,7 +601,7 @@ public:
       end();
     };
 
-    if (record_time)
+    if (record_time && can_record_timing())
     {
       // Events must be created here to avoid issues with multi-gpu.
       // cudaEventCreate is an overload set, so use the non-overloaded

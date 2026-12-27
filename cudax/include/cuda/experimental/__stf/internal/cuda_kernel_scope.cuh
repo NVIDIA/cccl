@@ -390,6 +390,10 @@ public:
 
     if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
     {
+      if (record_time && !t.can_record_timing())
+      {
+        record_time = {};
+      }
       if (record_time)
       {
         record_time_device = cuda_try<cudaGetDevice>(); // We will use this to force it during the next run
