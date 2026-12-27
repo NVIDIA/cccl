@@ -102,7 +102,7 @@ This example demonstrates computing the sum of some random numbers in parallel:
    double x = thrust::reduce(d_vec.begin(), d_vec.end(), 0.0, cuda::std::plus<double>{});
    }
 
-`See it on Godbolt <https://godbolt.org/z/cnsbWWME7>`__
+`See it on Godbolt <https://godbolt.org/z/foT1d1nWY>`__
 
 Getting The Thrust Source Code & Developing Thrust
 -----------------------------------------------------
