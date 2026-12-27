@@ -28,6 +28,7 @@
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/is_integer.h>
 #include <cuda/std/__type_traits/is_signed.h>
+#include <cuda/std/__type_traits/make_nbit_int.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/__type_traits/num_bits.h>
 #include <cuda/std/__utility/cmp.h>
@@ -179,6 +180,15 @@ private:
     _CCCL_ASSERT(__power >= 0, "power must be non-negative");
     _CCCL_ASSERT(__power < 2 * __num_bits, "power must be less than 2 * N");
     _CCCL_ASSERT(__divisor > 0, "divisor must be positive");
+    // Materialize the dividend when a double-width unsigned type is available.
+    if constexpr (__num_bits <= 32 || (__num_bits == 64 && _CCCL_HAS_INT128()))
+    {
+      using _Wide           = ::cuda::std::__make_nbit_uint_t<2 * __num_bits>;
+      const auto __dividend = _Wide{1} << __power;
+      const auto __q        = static_cast<__unsigned_t>(__dividend / __divisor);
+      // Only the low bits are needed since the remainder is smaller than the divisor.
+      return {__q, static_cast<__unsigned_t>(__dividend - static_cast<_Wide>(__q) * __divisor)};
+    }
     __unsigned_t __quotient  = 0;
     __unsigned_t __remainder = 0;
     // Algorithm: restoring binary division

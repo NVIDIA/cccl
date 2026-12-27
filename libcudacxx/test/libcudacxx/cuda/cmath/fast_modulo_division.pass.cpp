@@ -204,6 +204,10 @@ TEST_HOST_DEVICE_FUNC bool test()
   test<int64_t, __uint128_t>();
 #endif // _CCCL_HAS_INT128()
 
+  // Dividing by seven needs the remainder correction near the maximum dividend.
+  assert(uint8_t{251} / cuda::fast_mod_div<uint8_t>{7} == 35);
+  assert(uint32_t{0xfffffffb} / cuda::fast_mod_div<uint32_t>{7} == 0xfffffffbU / 7);
+
   test_cpp_semantic();
   test_divisor_is_never_one();
 
