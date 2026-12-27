@@ -312,6 +312,11 @@ TEST_FUNC void test_nextafter_edge_cases(T val)
   assert(eq(cuda::std::nextafter(-one, T(-2)), -one - eps));
   assert(eq(cuda::std::nextafter(-one, zero), -one + eps / T(2)));
 
+  // Opposite signs always move towards zero, even if the target has a larger magnitude.
+  assert(eq(cuda::std::nextafter(one, T(-2)), one - eps / T(2)));
+  assert(eq(cuda::std::nextafter(-one, T(2)), -one + eps / T(2)));
+  assert(eq(cuda::std::nextafter(-one, one), -one + eps / T(2)));
+
   // Fast device math flushes float subnormals to zero
   bool test_subnormals = true;
   NV_IF_TARGET(NV_IS_DEVICE, (test_subnormals = !TEST_HAS_CUDA_FAST_MATH || !cuda::std::is_same_v<T, float>;))
