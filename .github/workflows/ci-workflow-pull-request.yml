@@ -567,7 +567,14 @@ jobs:
           #     analysis.json
           #   sass-thrust-benchmarks-comment/
           #     ...
-          mapfile -t entries < <(find sass-comment -mindepth 1 -maxdepth 1 -type d | sort)
+          #
+          # When the pattern matches a single artifact, download-artifact v5 and
+          # later extract it into sass-comment itself.
+          if [[ -f sass-comment/report.json ]]; then
+            entries=(sass-comment)
+          else
+            mapfile -t entries < <(find sass-comment -mindepth 1 -maxdepth 1 -type d | sort)
+          fi
 
           if [[ "${#entries[@]}" -eq 0 ]]; then
             # The artifacts are not in the format we expect them to be.
