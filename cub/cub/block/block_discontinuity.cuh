@@ -58,6 +58,7 @@ CUB_NAMESPACE_BEGIN
 //! .. code-block:: c++
 //!
 //!    #include <cub/block/block_discontinuity.cuh>
+//!    #include <cuda/std/functional>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -73,7 +74,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //!        // Collectively compute head flags for discontinuities in the segment
 //!        int head_flags[4];
-//!        BlockDiscontinuity(temp_storage).FlagHeads(head_flags, thread_data, cub::Inequality());
+//!        BlockDiscontinuity(temp_storage).FlagHeads(head_flags, thread_data, cuda::std::not_equal_to<>{});
 //!    }
 //!
 //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -358,6 +359,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -373,7 +375,7 @@ public:
   //!
   //!        // Collectively compute head flags for discontinuities in the segment
   //!        int head_flags[4];
-  //!        BlockDiscontinuity(temp_storage).FlagHeads(head_flags, thread_data, cub::Inequality());
+  //!        BlockDiscontinuity(temp_storage).FlagHeads(head_flags, thread_data, cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -435,6 +437,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -455,7 +458,7 @@ public:
   //!        // Collectively compute head flags for discontinuities in the segment
   //!        int head_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagHeads(head_flags, thread_data,
-  //!                                                   cub::Inequality(), tile_predecessor_item);
+  //!                                                   cuda::std::not_equal_to<>{}, tile_predecessor_item);
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -528,6 +531,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -543,7 +547,7 @@ public:
   //!
   //!        // Collectively compute tail flags for discontinuities in the segment
   //!        int tail_flags[4];
-  //!        BlockDiscontinuity(temp_storage).FlagTails(tail_flags, thread_data, cub::Inequality());
+  //!        BlockDiscontinuity(temp_storage).FlagTails(tail_flags, thread_data, cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -620,6 +624,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -640,7 +645,7 @@ public:
   //!        // Collectively compute tail flags for discontinuities in the segment
   //!        int tail_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagTails(tail_flags, thread_data,
-  //!                                                   cub::Inequality(), tile_successor_item);
+  //!                                                   cuda::std::not_equal_to<>{}, tile_successor_item);
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -729,6 +734,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -746,7 +752,7 @@ public:
   //!        int head_flags[4];
   //!        int tail_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagHeadsAndTails(head_flags, tail_flags, thread_data,
-  //!                                                           cub::Inequality());
+  //!                                                           cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -848,6 +854,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -870,7 +877,7 @@ public:
   //!        int tail_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagHeadsAndTails(head_flags, tail_flags,
   //!                                                           tile_successor_item, thread_data,
-  //!                                                           cub::Inequality());
+  //!                                                           cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -982,6 +989,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1008,7 +1016,7 @@ public:
   //!        int tail_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagHeadsAndTails(head_flags, tile_predecessor_item,
   //!                                                           tail_flags, tile_successor_item,
-  //!                                                           thread_data, cub::Inequality());
+  //!                                                           thread_data, cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
@@ -1115,6 +1123,7 @@ public:
   //! .. code-block:: c++
   //!
   //!    #include <cub/block/block_discontinuity.cuh>
+  //!    #include <cuda/std/functional>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1141,7 +1150,7 @@ public:
   //!        int tail_flags[4];
   //!        BlockDiscontinuity(temp_storage).FlagHeadsAndTails(head_flags, tile_predecessor_item,
   //!                                                           tail_flags, tile_successor_item,
-  //!                                                           thread_data, cub::Inequality());
+  //!                                                           thread_data, cuda::std::not_equal_to<>{});
   //!    }
   //!
   //! Suppose the set of input ``thread_data`` across the block of threads is
