@@ -683,24 +683,24 @@ public:
       t.set_symbol(symbol);
     }
 
-    // If there is a partitioner, we ensure there is a proper affine data place for this execution place
-    if constexpr (!::cuda::std::is_same_v<partitioner_t, null_partition>)
+    // A selector can choose a grid. Check it before start() acquires any data.
+    t.resolve_place();
+    const auto& resolved_place = t.get_exec_place();
+    const auto place_count     = resolved_place.size();
+    if (place_count > 1)
     {
-      // Resolve before choosing the composite data place for a grid.
-      t.resolve_place();
-      const auto& grid = t.get_exec_place();
-      if (grid.size() > 1)
+      if constexpr (::cuda::std::is_same_v<partitioner_t, null_partition>)
       {
-        // Create a composite data place defined by the grid of places + the partitioner
-        if constexpr (has_static_get_executor<partitioner_t>::value)
-        {
-          t.set_affine_data_place(data_place::composite(p_, grid.as_grid()));
-        }
-        else
-        {
-          // Value-defined partitioner (found by ADL in the partitioner's namespace)
-          t.set_affine_data_place(make_composite_data_place(grid.as_grid(), p_));
-        }
+        _CCCL_THROW(::std::logic_error, "grid execution requires a partitioner");
+      }
+      else if constexpr (has_static_get_executor<partitioner_t>::value)
+      {
+        t.set_affine_data_place(data_place::composite(p_, resolved_place.as_grid()));
+      }
+      else
+      {
+        // Value-defined partitioner (found by ADL in the partitioner's namespace)
+        t.set_affine_data_place(make_composite_data_place(resolved_place.as_grid(), p_));
       }
     }
 
@@ -708,7 +708,6 @@ public:
 
     nvtx_range nr(t.get_symbol().c_str());
     t.start();
-    const auto& resolved_place = t.get_exec_place();
 
     int device              = -1;
     cudaEvent_t start_event = nullptr, end_event = nullptr;
@@ -784,7 +783,7 @@ public:
     if constexpr (need_reduction)
     {
       _CCCL_ASSERT(resolved_place != exec_place::host(), "Reduce access mode currently unimplemented on host.");
-      _CCCL_ASSERT(resolved_place.size() == 1, "Reduce access mode currently unimplemented on grid of places.");
+      _CCCL_ASSERT(place_count == 1, "Reduce access mode currently unimplemented on grid of places.");
       do_parallel_for_redux(f, resolved_place, shape, t);
       return;
     }
@@ -813,7 +812,7 @@ public:
     // Device land. Must use the supplemental if constexpr below to avoid compilation errors.
     if constexpr (is_extended_host_device_lambda_closure_type || is_extended_device_lambda_closure_type)
     {
-      if (resolved_place.size() == 1)
+      if (place_count == 1)
       {
         // Apply the parallel_for construct over the entire shape on the
         // execution place of the task.
@@ -826,20 +825,13 @@ public:
           do_parallel_for(f, resolved_place, shape, t);
         }
       }
-      else
+      else if constexpr (!::cuda::std::is_same_v<partitioner_t, null_partition>)
       {
-        if constexpr (::cuda::std::is_same_v<partitioner_t, null_partition>)
+        for (size_t i = 0; i < place_count; i++)
         {
-          _CCCL_THROW(::std::logic_error, "grid execution requires a partitioner");
-        }
-        else
-        {
-          for (size_t i = 0; i < resolved_place.size(); i++)
-          {
-            auto active          = t.activate_place(i);
-            const auto sub_shape = p_.apply(shape, pos4(i), resolved_place.get_dims());
-            do_parallel_for(f, active.place(), sub_shape, t, i);
-          }
+          auto active          = t.activate_place(i);
+          const auto sub_shape = p_.apply(shape, pos4(i), resolved_place.get_dims());
+          do_parallel_for(f, active.place(), sub_shape, t, i);
         }
       }
     }

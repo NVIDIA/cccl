@@ -919,15 +919,17 @@ work or acquiring data. Each task keeps its own result. Copies of
 Graph replay reuses the place selected during graph construction.
 
 Return a concrete place supported by the operation, such as a GPU,
-a green context or a grid. The usual requirements still apply. For
-example, a grid needs a partitioner in ``parallel_for``. A task's explicit
-data affinity takes precedence over the selected place's default.
+a green context or a grid. A selector can choose the entire grid. Its
+members must already be concrete when the grid is built, so placing
+``exec_place_deferred`` inside a grid throws before the selector runs.
+A grid needs a partitioner in ``parallel_for``. A task's explicit data
+affinity takes precedence over the selected place's default.
 
 The selector can inspect dependencies in declaration order. For a slice,
 the footprint counts elements. Keep references to the task and its
 dependencies local to the call. When submitting concurrently, synchronize
-access to shared selector state and assign any data symbols you plan to
-read before starting the submitting threads.
+access to shared selector state. Give any data symbols you plan to read
+nonempty names before starting the submitting threads.
 
 Measuring task costs
 ^^^^^^^^^^^^^^^^^^^^

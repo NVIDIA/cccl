@@ -68,6 +68,7 @@ class task;
 //!
 //! Copies share the callable. Concurrent submissions may invoke it concurrently.
 //! The callable must return a concrete place supported by the operation.
+//! It can select an entire grid. Grid members must already be concrete.
 class exec_place_deferred final : public exec_place
 {
   friend class task;

@@ -1564,6 +1564,7 @@ public:
   {
     _CCCL_ASSERT(!places_.empty(), "Grid must have at least one place");
     _CCCL_ASSERT(dims_.x > 0, "Grid dimensions must be positive");
+    validate_members();
   }
 
   _CCCL_HOST_API exec_place_grid_impl(::std::vector<exec_place> _places, const dim4& _dims)
@@ -1582,6 +1583,7 @@ public:
     {
       _CCCL_THROW_STD(invalid_argument, "make_grid: grid dimensions must contain exactly one entry per place");
     }
+    validate_members();
   }
 
   // ===== Grid interface =====
@@ -1674,6 +1676,19 @@ public:
   }
 
 private:
+  // Each member must have a known, nonzero size when the grid is built.
+  // Checking here also covers nested grids without walking them again on use.
+  _CCCL_HOST_API void validate_members() const
+  {
+    for (const auto& member : places_)
+    {
+      if (!member.get_impl() || member.size() == 0)
+      {
+        _CCCL_THROW_STD(invalid_argument, "make_grid: empty execution place");
+      }
+    }
+  }
+
   dim4 dims_;
   ::std::vector<exec_place> places_;
 };

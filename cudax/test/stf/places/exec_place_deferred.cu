@@ -47,7 +47,30 @@ void test_selection(int device)
   // Copies share the callable, including when passed through an exec_place.
   const exec_place copy = where;
   EXPECT(copy == where);
-  for (const auto& choice : {exec_place{}, copy, exec_place::repeat(copy, 2)})
+  // Reject deferred members at construction, even after a concrete first rank.
+  const auto before = ctx.task_count();
+  for (bool mixed : {false, true})
+  {
+    bool rejected = false;
+    try
+    {
+      if (mixed)
+      {
+        (void) ::cuda::experimental::places::make_grid({exec_place::device(device), copy});
+      }
+      else
+      {
+        (void) exec_place::repeat(copy, 2);
+      }
+    }
+    catch (const std::logic_error&)
+    {
+      rejected = true;
+    }
+    EXPECT(rejected);
+  }
+
+  for (const auto& choice : {exec_place{}, copy})
   {
     const exec_place_deferred invalid([choice](const task&) {
       return choice;
@@ -65,6 +88,9 @@ void test_selection(int device)
     }
     EXPECT(rejected);
   }
+
+  EXPECT(ctx.task_count() == before);
+  EXPECT(calls.empty());
 
   // Overriding data affinity must neither bypass the selector nor lose the override.
   task probe{exec_place_deferred([device](const task&) {
@@ -132,6 +158,22 @@ void test_grid()
     return exec_place::current_device();
   });
 
+  // A rejected write must leave the original data available to the next loop.
+  const auto before = ctx.task_count();
+  bool rejected     = false;
+  try
+  {
+    ctx.parallel_for(where, src.shape(), src.write(), dst.write()).set_symbol("grid")->*
+      [] _CCCL_DEVICE(size_t, auto, auto) {};
+  }
+  catch (const std::logic_error&)
+  {
+    rejected = true;
+  }
+  EXPECT(rejected);
+  EXPECT(ctx.task_count() == before);
+  EXPECT(calls == 1);
+
   ctx.parallel_for(blocked_partition(), where, src.shape(), src.read(data_place::replicated()), dst.write())
       .set_symbol("grid")
       ->*[] _CCCL_DEVICE(size_t i, auto in, auto out) {
@@ -142,9 +184,10 @@ void test_grid()
     ++out(i);
   };
   ctx.finalize();
-  EXPECT(calls == 2);
+  EXPECT(calls == 3);
   for (size_t i = 0; i < 4; ++i)
   {
+    EXPECT(input[i] == static_cast<int>(i) + 1);
     EXPECT(output[i] == input[i] + 2);
   }
 }
