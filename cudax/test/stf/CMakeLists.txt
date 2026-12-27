@@ -133,6 +133,7 @@ set(
   threads/threads-allocators.cu
   # threads/axpy-threads.cu
   utility/exception_policy_c_headers.cu
+  utility/task_calibration.cu
   utility/timing_with_fences.cu
   utility/source_location_map.cu
 )

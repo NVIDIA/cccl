@@ -254,7 +254,7 @@ public:
       }
     };
 
-    const bool record_time = t.prepare_timing();
+    const auto record_time = t.prepare_timing();
 
     t.start();
 
@@ -266,7 +266,7 @@ public:
       {
         if (start_event && end_event)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot);
         }
       }
       t.clear();
@@ -280,7 +280,7 @@ public:
 
     if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
     {
-      if (record_time)
+      if (record_time && t.can_record_timing())
       {
         // cudaEventCreate is an overload set (cuda_runtime.h adds a flags overload),
         // so cuda_try<cudaEventCreate> cannot name it; use the non-overloaded

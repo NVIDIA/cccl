@@ -931,6 +931,23 @@ dependencies local to the call. When submitting concurrently, synchronize
 access to shared selector state. Give any data symbols you plan to read
 nonempty names before starting the submitting threads.
 
+Measuring task costs
+^^^^^^^^^^^^^^^^^^^^
+
+For offline profiling, set ``CUDASTF_CALIBRATION_FILE`` to an output path.
+CUDASTF writes a CSV file at program exit with columns ``task``, ``size``,
+``num_calls``, ``mean`` and ``stddev``. The size is the sum of the declared
+dependency footprints. Times are in milliseconds.
+
+Calibration covers typed and untyped stream tasks submitted with
+``operator->*``. It synchronizes the end event of each measured task and
+can affect overlap. CUDASTF skips grid tasks and streams under capture.
+Graph construction does not measure replay times.
+
+For an example of collecting kernel durations after a batch completes
+and using them in a placement decision, see
+``cudax/examples/stf/earliest_finish.cu``.
+
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^
 

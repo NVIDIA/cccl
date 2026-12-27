@@ -420,7 +420,7 @@ public:
       t.set_affine_data_place(data_place::composite(blocked_partition(), resolved_place.as_grid()));
     }
 
-    const bool record_time = t.prepare_timing();
+    const auto record_time = t.prepare_timing();
 
     nvtx_range nr(t.get_symbol().c_str());
 
@@ -488,7 +488,7 @@ public:
       {
         if (start_event && end_event)
         {
-          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot, device);
+          statistics.record_task_timing(t, record_time, start_event, end_event, t.get_stream(), dot, device);
         }
       }
 
@@ -508,7 +508,7 @@ public:
 
     if constexpr (::cuda::std::is_same_v<Ctx, stream_ctx>)
     {
-      if (record_time)
+      if (record_time && t.can_record_timing())
       {
         device = cuda_try<cudaGetDevice>(); // We will use this to force it during the next run
         // Events must be created here to avoid issues with multi-gpu.
