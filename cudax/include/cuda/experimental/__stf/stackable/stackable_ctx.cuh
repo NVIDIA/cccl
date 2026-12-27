@@ -365,7 +365,7 @@ public:
 private:
   friend class stackable_ctx;
 
-  ::std::shared_mutex& __access_mutex() const
+  _CCCL_HOST_API ::std::shared_mutex& __access_mutex() const
   {
     return data().mutex;
   }
