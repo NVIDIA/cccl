@@ -47,7 +47,30 @@ void test_selection(int device)
   // Copies share the callable, including when passed through an exec_place.
   const exec_place copy = where;
   EXPECT(copy == where);
-  for (const auto& choice : {exec_place{}, copy, exec_place::repeat(copy, 2)})
+  // Reject deferred members at construction, even after a concrete first rank.
+  const auto before = ctx.task_count();
+  for (bool mixed : {false, true})
+  {
+    bool rejected = false;
+    try
+    {
+      if (mixed)
+      {
+        (void) ::cuda::experimental::places::make_grid({exec_place::device(device), copy});
+      }
+      else
+      {
+        (void) exec_place::repeat(copy, 2);
+      }
+    }
+    catch (const std::logic_error&)
+    {
+      rejected = true;
+    }
+    EXPECT(rejected);
+  }
+
+  for (const auto& choice : {exec_place{}, copy})
   {
     const exec_place_deferred invalid([choice](const task&) {
       return choice;
@@ -65,6 +88,9 @@ void test_selection(int device)
     }
     EXPECT(rejected);
   }
+
+  EXPECT(ctx.task_count() == before);
+  EXPECT(calls.empty());
 
   // Overriding data affinity must neither bypass the selector nor lose the override.
   task probe{exec_place_deferred([device](const task&) {
