@@ -158,6 +158,22 @@ void test_grid()
     return exec_place::current_device();
   });
 
+  // A rejected write must leave the original data available to the next loop.
+  const auto before = ctx.task_count();
+  bool rejected     = false;
+  try
+  {
+    ctx.parallel_for(where, src.shape(), src.write(), dst.write()).set_symbol("grid")->*
+      [] _CCCL_DEVICE(size_t, auto, auto) {};
+  }
+  catch (const std::logic_error&)
+  {
+    rejected = true;
+  }
+  EXPECT(rejected);
+  EXPECT(ctx.task_count() == before);
+  EXPECT(calls == 1);
+
   ctx.parallel_for(blocked_partition(), where, src.shape(), src.read(data_place::replicated()), dst.write())
       .set_symbol("grid")
       ->*[] _CCCL_DEVICE(size_t i, auto in, auto out) {
@@ -168,9 +184,10 @@ void test_grid()
     ++out(i);
   };
   ctx.finalize();
-  EXPECT(calls == 2);
+  EXPECT(calls == 3);
   for (size_t i = 0; i < 4; ++i)
   {
+    EXPECT(input[i] == static_cast<int>(i) + 1);
     EXPECT(output[i] == input[i] + 2);
   }
 }
