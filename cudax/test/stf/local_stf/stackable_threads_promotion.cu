@@ -29,6 +29,7 @@ void run_siblings(stackable_ctx& ctx, const ::std::vector<int>& heads, F action)
 {
   ::std::atomic<size_t> ready{0};
   ::std::vector<::std::thread> workers;
+  workers.reserve(worker_count);
   for (size_t i = 0; i < worker_count; ++i)
   {
     workers.emplace_back([&, i] {
@@ -40,7 +41,7 @@ void run_siblings(stackable_ctx& ctx, const ::std::vector<int>& heads, F action)
       }
       for (size_t j = 0; j < items_per_worker; ++j)
       {
-        action(i * items_per_worker + j);
+        action((i * items_per_worker) + j);
       }
     });
   }
@@ -63,7 +64,7 @@ void test_sibling_imports_and_promotions()
   {
     data.push_back(ctx.logical_data(make_slice(&values[i], 1)));
     logs.push_back(ctx.logical_data(make_slice(&previous[i], 1)));
-    auto& x = data.back();
+    const auto& x = data.back();
     ctx.parallel_for(x.shape(), x.read(), logs.back().write())->*[] __device__(size_t j, auto in, auto out) {
       out(j) = in(j);
     };
@@ -88,12 +89,12 @@ void test_sibling_imports_and_promotions()
 
   // First imports of disjoint data all register in the same intermediate node.
   run_siblings(ctx, children, [&](size_t i) {
-    auto& x = data[i];
+    const auto& x = data[i];
     ctx.parallel_for(x.shape(), x.read())->*[] __device__(size_t, auto) {};
   });
   EXPECT(ctx.get_node(parent)->pushed_data.size() == item_count);
-  const auto& waits = ctx.get_node(parent)->ctx_prereqs;
-  auto has_wait     = [&](int id) {
+  const auto& waits   = ctx.get_node(parent)->ctx_prereqs;
+  const auto has_wait = [&](int id) {
     return ::std::any_of(waits.begin(), waits.end(), [&](const auto& e) {
       return static_cast<int>(e->unique_prereq_id) == id;
     });
@@ -115,7 +116,7 @@ void test_sibling_imports_and_promotions()
       a(j) += 3;
     };
   }
-  for (int child : children)
+  for (const int child : children)
   {
     ctx.set_head_offset(child);
     ctx.pop();
@@ -137,6 +138,7 @@ void test_interleaved_sibling_scopes()
   shared.set_read_only();
   ::std::vector<int> values(worker_count, 7);
   ::std::vector<stackable_logical_data<slice<int>>> data;
+  data.reserve(values.size());
   for (auto& value : values)
   {
     data.push_back(ctx.logical_data(make_slice(&value, 1)));
@@ -148,8 +150,8 @@ void test_interleaved_sibling_scopes()
   const int parent = ctx.get_head_offset();
   const ::std::vector<int> heads(worker_count, parent);
   run_siblings(ctx, heads, [&](size_t i) {
-    auto child = ctx.graph_scope();
-    auto& x    = data[i / items_per_worker];
+    const auto child = ctx.graph_scope();
+    auto& x          = data[i / items_per_worker];
     ctx.parallel_for(x.shape(), x.read(), shared.read())->*[] __device__(size_t, auto, auto) {};
     ctx.parallel_for(x.shape(), x.rw(), shared.read())->*[] __device__(size_t j, auto out, auto in) {
       out(j) += in(j);
@@ -159,9 +161,9 @@ void test_interleaved_sibling_scopes()
   ctx.pop();
   ctx.finalize();
   EXPECT(step == 3);
-  for (int value : values)
+  for (const int value : values)
   {
-    EXPECT(value == 7 + 3 * static_cast<int>(items_per_worker));
+    EXPECT(value == 7 + (3 * static_cast<int>(items_per_worker)));
   }
 }
 

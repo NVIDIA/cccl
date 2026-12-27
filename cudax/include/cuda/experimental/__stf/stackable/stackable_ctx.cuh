@@ -357,11 +357,30 @@ public:
     access_mode m,
     const data_place& dplace_hint = ::cuda::experimental::stf::data_place::invalid()) const
   {
-    auto& self = *const_cast<stackable_logical_data*>(this); // NOLINT(cppcoreguidelines-pro-type-const-cast)
-    auto lock  = self.mut_data().acquire_exclusive_lock();
+    const auto tree_lock = sctx_ref.acquire_shared_lock();
+    const auto lock      = ::std::unique_lock<::std::shared_mutex>(data().mutex);
+    return __access_locked(ctx_offset, sctx_ref, m, dplace_hint, false);
+  }
 
+private:
+  friend class stackable_ctx;
+
+  ::std::shared_mutex& __access_mutex() const
+  {
+    return data().mutex;
+  }
+
+  // The batch owns the datum lock across both phases.
+  _CCCL_HOST_API bool __access_locked(
+    int ctx_offset, const stackable_ctx& sctx_ref, access_mode m, const data_place& dplace_hint, bool check_only) const
+  {
+    auto& self = *const_cast<stackable_logical_data*>(this); // NOLINT(cppcoreguidelines-pro-type-const-cast)
     _CCCL_ASSERT(m != access_mode::none && m != access_mode::relaxed, "Unsupported access mode in nested context");
 
+    if (!dplace_hint.is_invalid() && dplace_hint.is_replicated() && m != access_mode::read)
+    {
+      _CCCL_THROW(::std::invalid_argument, "replicated data places only support read access");
+    }
     data().__check_read_only(m);
 
     if (data().was_imported(ctx_offset))
@@ -373,7 +392,14 @@ public:
         {
           _CCCL_THROW(::std::logic_error, "cannot write while a nested context holds the data");
         }
-        self.mut_data().get_data_node(ctx_offset).__promotable_ = false;
+        if (data().get_frozen_mode(ctx_offset) != access_mode::read)
+        {
+          _CCCL_THROW(::std::logic_error, "cannot read while a nested context holds a writable import");
+        }
+        if (!check_only)
+        {
+          self.mut_data().get_data_node(ctx_offset).__promotable_ = false;
+        }
       }
       if (get_data_root_offset() == ctx_offset)
       {
@@ -381,10 +407,13 @@ public:
       }
       if (::cuda::experimental::stf::access_mode_is_mutating(m))
       {
-        self.__ensure_writable(ctx_offset);
+        self.__ensure_writable(ctx_offset, check_only);
       }
 
-      self.mark_access_at(ctx_offset, m);
+      if (!check_only)
+      {
+        self.mark_access_at(ctx_offset, m);
+      }
       return true;
     }
 
@@ -402,6 +431,14 @@ public:
       (__fixed || __lazy)
         ? access_mode::read
         : ((m == access_mode::write || m == access_mode::reduce) ? access_mode::write : access_mode::rw);
+
+    if (check_only)
+    {
+      // Only the first edge leaves an existing binding. All subsequent
+      // lenders are new, with no previous grant or other borrower.
+      self.__prepare_borrow(current, push_mode, true);
+      return true;
+    }
 
     // Read-only imports of a dependency at a concrete replicated place use
     // that place, so the push imports every member instance (member walk in
@@ -421,7 +458,6 @@ public:
     return true;
   }
 
-private:
   template <typename, typename, bool>
   friend class stackable_task_dep;
 
@@ -564,7 +600,10 @@ private:
     {
       while (!was_imported(offset))
       {
-        _CCCL_ASSERT(offset >= 0, "");
+        if (offset < 0)
+        {
+          _CCCL_THROW(::std::invalid_argument, "logical data is outside its home scope");
+        }
         path.push(offset);
         offset = sctx.get_parent_offset(offset);
       }
@@ -725,7 +764,7 @@ private:
 
   // Check the entire chain before changing it. On the way back down append
   // the missing writer waits at the entry of each affected child graph.
-  _CCCL_HOST_API void __ensure_writable(int __child)
+  _CCCL_HOST_API void __ensure_writable(int __child, bool check_only = false)
   {
     auto& __st = mut_data();
     if (__child == __st.data_root_offset)
@@ -744,10 +783,40 @@ private:
       _CCCL_THROW(::std::logic_error, "cannot promote an explicit or shared read import");
     }
 
-    __ensure_writable(__parent);
+    __ensure_writable(__parent, check_only);
+    if (check_only)
+    {
+      return;
+    }
     __st.sctx.get_node(__child)->__merge_prereqs(__frozen.__promote_read());
     __st.mark_access(__child, access_mode::rw);
     __lender.__promotable_ = false;
+  }
+
+  _CCCL_HOST_API void __prepare_borrow(int parent_offset, access_mode m, bool check_only)
+  {
+    auto& from_data_node = mut_data().get_data_node(parent_offset);
+    if (::cuda::experimental::stf::access_mode_is_mutating(m))
+    {
+      if (from_data_node.frozen_ld.has_value())
+      {
+        _CCCL_THROW(::std::logic_error, "cannot write a shared or read-only import");
+      }
+      __ensure_writable(parent_offset, check_only);
+    }
+    else if (from_data_node.frozen_ld.has_value())
+    {
+      const access_mode existing_frozen_mode = from_data_node.frozen_ld.value().get_access_mode();
+
+      if (existing_frozen_mode != access_mode::read || m != access_mode::read || from_data_node.get_cnt == 0)
+      {
+        _CCCL_THROW(::std::logic_error,
+                    ::std::string("incompatible access mode: existing frozen mode ")
+                      .append(access_mode_string(existing_frozen_mode))
+                      .append(" conflicts with requested mode ")
+                      .append(access_mode_string(m)));
+      }
+    }
   }
 
   _CCCL_HOST_API void push_at(int ctx_offset,
@@ -814,14 +883,7 @@ private:
 
     auto& from_data_node = st.data_nodes[static_cast<size_t>(parent_offset)].value();
 
-    if (::cuda::experimental::stf::access_mode_is_mutating(m))
-    {
-      if (from_data_node.frozen_ld.has_value())
-      {
-        _CCCL_THROW(::std::logic_error, "cannot write a shared or read-only import");
-      }
-      __ensure_writable(parent_offset);
-    }
+    __prepare_borrow(parent_offset, m, false);
 
     if (where.is_invalid())
     {
@@ -849,16 +911,6 @@ private:
     }
     else
     {
-      const access_mode existing_frozen_mode = from_data_node.frozen_ld.value().get_access_mode();
-
-      if (existing_frozen_mode != access_mode::read || m != access_mode::read || from_data_node.get_cnt == 0)
-      {
-        _CCCL_THROW(::std::logic_error,
-                    ::std::string("incompatible access mode: existing frozen mode ")
-                      .append(access_mode_string(existing_frozen_mode))
-                      .append(" conflicts with requested mode ")
-                      .append(access_mode_string(m)));
-      }
       from_data_node.__promotable_ = false;
     }
 

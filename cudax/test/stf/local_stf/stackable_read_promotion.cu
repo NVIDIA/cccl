@@ -151,6 +151,85 @@ void fixed_ancestor()
   ctx.finalize();
 }
 
+// A rejected reader must not turn another sibling's implicit read into a shared grant.
+void rejected_sibling(bool declared_read_only)
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int value      = 3;
+  auto x         = ctx.logical_data(make_slice(&value, 1));
+  auto y         = ctx.token();
+  if (declared_read_only)
+  {
+    y.set_read_only();
+  }
+
+  ctx.push();
+  const int first = ctx.get_head_offset();
+  ctx.parallel_for(x.shape(), x.read())->*[] __device__(size_t, auto) {};
+
+  ctx.set_head_offset(root);
+  ctx.push();
+  if (!declared_read_only)
+  {
+    y.push(access_mode::read);
+  }
+  const int second      = ctx.get_head_offset();
+  const auto registered = ctx.get_node(second)->pushed_data.size();
+  expect_rejected([&] {
+    ctx.parallel_for(x.shape(), x.read(), y.write())->*[] __device__(size_t, auto) {};
+  });
+  expect_rejected([&] {
+    ctx.parallel_for(x.shape(), y.write(), x.read())->*[] __device__(size_t, auto) {};
+  });
+  expect_rejected([&] {
+    ctx.task(x.read()).add_deps(y.write()).start();
+  });
+  EXPECT(ctx.get_node(second)->pushed_data.size() == registered);
+  ctx.pop();
+
+  ctx.set_head_offset(first);
+  ctx.parallel_for(x.shape(), x.rw())->*[] __device__(size_t i, auto a) {
+    a(i) += 7;
+  };
+  check_mode(x, root, access_mode::rw);
+  ctx.pop();
+  ctx.finalize();
+  EXPECT(value == 10);
+}
+
+void rejected_promotion()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  auto x         = ctx.token();
+  auto alias     = x;
+  auto y         = ctx.token();
+  auto z         = ctx.token();
+  y.set_read_only();
+
+  // A promotion would add this reader's event to the outer graph.
+  int value    = 1;
+  const auto v = ctx.logical_data(make_slice(&value, 1));
+  ctx.parallel_for(v.shape(), v.read(), x.read())->*[] __device__(size_t, auto) {};
+  EXPECT(x.get_ld(root).get_state().current_readers.get_done_prereqs().size() != 0);
+  ctx.push();
+  const int outer = ctx.get_head_offset();
+  ctx.push();
+  x.validate_access(ctx.get_head_offset(), ctx, access_mode::read);
+  const auto waits = ctx.get_node(outer)->ctx_prereqs.size();
+  expect_rejected([&] {
+    ctx.task(x.read(), z.read()).add_deps(alias.rw(), y.write()).start();
+  });
+  check_mode(x, root, access_mode::read);
+  check_mode(x, outer, access_mode::read);
+  EXPECT(ctx.get_node(outer)->ctx_prereqs.size() == waits);
+  EXPECT(!z.get_ld(root).is_frozen().first);
+  ctx.pop();
+  ctx.pop();
+  ctx.finalize();
+}
+
 void shared_read()
 {
   stackable_ctx ctx;
@@ -329,4 +408,7 @@ int main()
   descendant_write();
   fixed_ancestor();
   shared_read();
+  rejected_sibling(false);
+  rejected_sibling(true);
+  rejected_promotion();
 }
