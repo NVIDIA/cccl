@@ -1,11 +1,20 @@
-#include <thrust/count.h>
+#include <thrust/count.h> // IWYU pragma: keep
+#include <thrust/device_vector.h>
+#include <thrust/equal.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
-#include <thrust/iterator/discard_iterator.h>
+#include <thrust/iterator/counting_iterator.h> // IWYU pragma: keep
+#include <thrust/iterator/discard_iterator.h> // IWYU pragma: keep
+#include <thrust/iterator/transform_iterator.h> // IWYU pragma: keep
 #include <thrust/partition.h>
+#include <thrust/system/cuda/execution_policy.h>
 
 #include <cuda/functional>
+#include <cuda/std/iterator>
+#include <cuda/std/utility>
 
-#include "thrust/detail/raw_pointer_cast.h"
+#include <cstddef> // IWYU pragma: keep
+
+#include "thrust/detail/raw_pointer_cast.h" // IWYU pragma: keep
 #include <unittest/unittest.h>
 
 template <typename T>
@@ -670,7 +679,7 @@ void test_partition_cuda_streams(ExecutionPolicy policy)
   data[4] = 2;
 
   cudaStream_t s;
-  cudaStreamCreate(&s);
+  REQUIRE(cudaSuccess == cudaStreamCreate(&s));
 
   auto streampolicy = policy.on(s);
 
@@ -686,7 +695,7 @@ void test_partition_cuda_streams(ExecutionPolicy policy)
   REQUIRE(iter - data.begin() == 2);
   REQUIRE(data == ref);
 
-  cudaStreamDestroy(s);
+  REQUIRE(cudaSuccess == cudaStreamDestroy(s));
 }
 
 TEST_CASE("TestPartitionCudaStreamsSync", "[partition]")

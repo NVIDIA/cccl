@@ -22,6 +22,7 @@
 #include <cuda/std/__memory_>
 #include <cuda/std/cassert>
 
+#include "deleter_types.h"
 #include "test_macros.h"
 #include "unique_ptr_test_helper.h"
 

@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -19,18 +19,25 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_store.cuh>
+#include <cub/util_namespace.cuh>
 
-#include <thrust/iterator/iterator_facade.h>
+#include <thrust/iterator/detail/device_system_tag.h>
+#include <thrust/iterator/detail/iterator_facade_category.h> // IWYU pragma: keep
+#include <thrust/iterator/iterator_traversal_tags.h>
 
-#include <cuda/std/__host_stdlib/ostream>
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__type_traits/remove_cv.h>
 
 CUB_NAMESPACE_BEGIN
 
+namespace detail
+{
 /**
  * @brief A random-access output wrapper for storing array values using a PTX cache-modifier.
+ *
+ * Deprecated [Since 3.7]
  *
  * @par Overview
  * - CacheModifiedOutputIterator is a random-access output iterator that wraps a native
@@ -48,7 +55,7 @@ CUB_NAMESPACE_BEGIN
  * (i.e., write-through to system memory).
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/iterator/cache_modified_output_iterator.cuh>
+ * #include <cub/iterator/cache_modified_output_iterator.cuh>
  *
  * // Declare, allocate, and initialize a device array
  * double *d_out;              // e.g., [, , , , , , ]
@@ -83,21 +90,20 @@ CUB_NAMESPACE_BEGIN
 template <CacheStoreModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
 class CacheModifiedOutputIterator
 {
-private:
   // Proxy object
   struct Reference
   {
     ValueType* ptr;
 
     /// Constructor
-    _CCCL_HOST_DEVICE _CCCL_FORCEINLINE Reference(ValueType* ptr)
+    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE Reference(ValueType* ptr)
         : ptr(ptr)
     {}
 
     /// Assignment
-    _CCCL_DEVICE _CCCL_FORCEINLINE ValueType operator=(ValueType val)
+    _CCCL_DEVICE_API _CCCL_FORCEINLINE ValueType operator=(ValueType val)
     {
-      ThreadStore<MODIFIER>(ptr, val);
+      _CUB::ThreadStore<MODIFIER>(ptr, val);
       return val;
     }
   };
@@ -134,12 +140,12 @@ public:
    *   Native pointer to wrap
    */
   template <typename QualifiedValueType>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE CacheModifiedOutputIterator(QualifiedValueType* ptr)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE CacheModifiedOutputIterator(QualifiedValueType* ptr)
       : ptr(const_cast<::cuda::std::remove_cv_t<QualifiedValueType>*>(ptr))
   {}
 
   /// Postfix increment
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type operator++(int)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator++(int)
   {
     self_type retval = *this;
     ptr++;
@@ -147,21 +153,21 @@ public:
   }
 
   /// Prefix increment
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type operator++()
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator++()
   {
     ptr++;
     return *this;
   }
 
   /// Indirection
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE reference operator*() const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator*() const
   {
     return Reference(ptr);
   }
 
   /// Addition
   template <typename Distance>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type operator+(Distance n) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator+(Distance n) const
   {
     self_type retval(ptr + n);
     return retval;
@@ -169,7 +175,7 @@ public:
 
   /// Addition assignment
   template <typename Distance>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type& operator+=(Distance n)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type& operator+=(Distance n)
   {
     ptr += n;
     return *this;
@@ -177,7 +183,7 @@ public:
 
   /// Subtraction
   template <typename Distance>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type operator-(Distance n) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type operator-(Distance n) const
   {
     self_type retval(ptr - n);
     return retval;
@@ -185,44 +191,54 @@ public:
 
   /// Subtraction assignment
   template <typename Distance>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE self_type& operator-=(Distance n)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE self_type& operator-=(Distance n)
   {
     ptr -= n;
     return *this;
   }
 
   /// Distance
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE difference_type operator-(self_type other) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE difference_type operator-(self_type other) const
   {
     return ptr - other.ptr;
   }
 
   /// Array subscript
   template <typename Distance>
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE reference operator[](Distance n) const
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE reference operator[](Distance n) const
   {
     return Reference(ptr + n);
   }
 
   /// Equal to
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE bool operator==(const self_type& rhs)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator==(const self_type& rhs)
   {
     return (ptr == rhs.ptr);
   }
 
   /// Not equal to
-  _CCCL_HOST_DEVICE _CCCL_FORCEINLINE bool operator!=(const self_type& rhs)
+  _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE bool operator!=(const self_type& rhs)
   {
     return (ptr != rhs.ptr);
   }
 
 #if _CCCL_HOSTED()
   /// ostream operator
-  friend ::std::ostream& operator<<(::std::ostream& os, const self_type& itr)
+  template <class CharT, class Traits>
+  _CCCL_HOST_API friend ::std::basic_ostream<CharT, Traits>&
+  operator<<(::std::basic_ostream<CharT, Traits>& os, const self_type& itr)
   {
     return os;
   }
 #endif // _CCCL_HOSTED()
 };
+} // namespace detail
+
+//! Deprecated [Since 3.7]
+template <CacheStoreModifier MODIFIER, typename ValueType, typename OffsetT = ptrdiff_t>
+using CacheModifiedOutputIterator
+  CCCL_DEPRECATED_BECAUSE("Cache modifiers rarely have an impact. Use a pointer instead, or write an iterator that "
+                          "stores with the desired PTX instruction, e.g., using cuda::ptx::st from <cuda/ptxs/st.h>") =
+    detail::CacheModifiedOutputIterator<MODIFIER, ValueType, OffsetT>;
 
 CUB_NAMESPACE_END

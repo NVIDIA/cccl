@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -13,7 +13,6 @@
 #  pragma system_header
 #endif // no system header
 
-#include <thrust/detail/type_traits.h>
 #include <thrust/detail/use_default.h>
 #include <thrust/iterator/iterator_facade.h>
 #include <thrust/iterator/iterator_traits.h>
@@ -40,7 +39,7 @@ namespace detail
 // If T is use_default, return the result of invoking DefaultNullaryFn, otherwise return T.
 template <class T, class DefaultNullaryFn>
 using replace_if_use_default = typename ::cuda::std::
-  _If<::cuda::std::is_same_v<T, use_default>, DefaultNullaryFn, ::cuda::std::type_identity<T>>::type;
+  conditional_t<::cuda::std::is_same_v<T, use_default>, DefaultNullaryFn, ::cuda::std::type_identity<T>>::type;
 
 // A metafunction which computes an iterator_adaptor's base class, a specialization of iterator_facade.
 template <typename Derived,
@@ -58,9 +57,9 @@ private:
   using traversal = replace_if_use_default<Traversal, iterator_traversal<Base>>;
   using reference =
     replace_if_use_default<Reference,
-                           ::cuda::std::_If<::cuda::std::is_same_v<Value, use_default>,
-                                            lazy_trait<it_reference_t, Base>,
-                                            ::cuda::std::add_lvalue_reference<Value>>>;
+                           ::cuda::std::conditional_t<::cuda::std::is_same_v<Value, use_default>,
+                                                      lazy_trait<it_reference_t, Base>,
+                                                      ::cuda::std::add_lvalue_reference<Value>>>;
   using difference = replace_if_use_default<Difference, lazy_trait<it_difference_t, Base>>;
 
 public:

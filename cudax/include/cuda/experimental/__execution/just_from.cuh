@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,13 +21,15 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__cccl/unreachable.h>
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__utility/pod_tuple.h>
 
 #include <cuda/experimental/__detail/type_traits.cuh>
 #include <cuda/experimental/__execution/cpos.cuh>
+#include <cuda/experimental/__execution/diagnostics.cuh>
 #include <cuda/experimental/__execution/env.cuh>
+#include <cuda/experimental/__execution/fwd.cuh>
+#include <cuda/experimental/__execution/just.cuh>
 #include <cuda/experimental/__execution/transform_completion_signatures.cuh>
 #include <cuda/experimental/__execution/utility.cuh>
 #include <cuda/experimental/__execution/visit.cuh>
@@ -62,9 +64,9 @@ struct _CCCL_TYPE_VISIBILITY_DEFAULT __just_from_t
   {
     template <class... _Ts>
     _CCCL_HOST_DEVICE_API auto operator()(_Ts&&... __ts) const noexcept
-      -> ::cuda::std::_If<__detail::__signature_disposition<_SetTag(_Ts...)> != __disposition::__invalid,
-                          completion_signatures<_SetTag(_Ts...)>,
-                          __error_t<_Ts...>>;
+      -> ::cuda::std::conditional_t<__detail::__signature_disposition<_SetTag(_Ts...)> != __disposition::__invalid,
+                                    completion_signatures<_SetTag(_Ts...)>,
+                                    __error_t<_Ts...>>;
   };
 
   template <class _Rcvr>

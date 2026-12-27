@@ -21,7 +21,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,13 +29,34 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/__host_stdlib/memory>
+#include <cuda/std/cassert>
+
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
+#include <cuda/experimental/__stf/internal/backend_ctx.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/internal/frozen_logical_data.cuh>
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
 #include <cuda/experimental/__stf/stream/internal/event_types.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/handle.cuh>
+#include <cuda/experimental/__stf/utility/nvtx.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
-#include <deque>
+#include <cstdlib>
+#include <functional>
+#include <tuple>
+#include <unordered_set>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
@@ -62,9 +83,7 @@ public:
   stream_task(backend_ctx_untyped ctx_, exec_place e_place = exec_place::current_device())
       : task(mv(e_place))
       , ctx(mv(ctx_))
-  {
-    ctx.increment_task_count();
-  }
+  {}
 
   // Tasks are move-only: a task wrapper owns per-instance in-flight state
   // (capture stream, frontier, done nodes, held mutex during stream capture)
@@ -208,8 +227,7 @@ public:
     auto& dot = ctx.get_dot();
     // DOT tracing and set_ready_prereqs must not leave the task half-started;
     // abort instead of letting an exception escape.
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       if (dot->is_tracing())
       {
         dot->template add_vertex<task, logical_data_untyped>(*this);
@@ -257,8 +275,7 @@ public:
   //! the context. Report and abort.
   stream_task<>& end_uncleared() noexcept
   {
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       assert(get_task_phase() == task::phase::running);
 
       event_list end_list;
@@ -314,15 +331,13 @@ public:
     {
       if (start_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(start_event);
         };
       }
       if (end_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(end_event);
         };
       }
@@ -342,16 +357,7 @@ public:
 
       if (start_event && end_event)
       {
-        cuda_safe_call(cudaEventRecord(end_event, get_stream()));
-        cuda_safe_call(cudaEventSynchronize(end_event));
-
-        float milliseconds = 0;
-        cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-        if (dot->is_tracing())
-        {
-          dot->template add_vertex_timing<task>(*this, milliseconds);
-        }
+        reserved::task_statistics::instance().record_task_timing(*this, start_event, end_event, get_stream(), *dot);
       }
 
       clear();
@@ -386,20 +392,12 @@ public:
 
   void populate_deps_scheduling_info() const
   {
-    // Error checking copied from acquire() in acquire_release()
-
-    int index        = 0;
     const auto& deps = get_task_deps();
+    reserved::ensure_task_deps_initialized(deps);
     for (const auto& dep : deps)
     {
-      if (!dep.get_data().is_initialized())
-      {
-        fprintf(stderr, "Error: dependency number %d is an uninitialized logical data.\n", index);
-        abort();
-      }
       dep.set_symbol(dep.get_data().get_symbol());
       dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-      index++;
     }
   }
 
@@ -457,8 +455,7 @@ private:
       {
         // Asynchronously destroy the event to avoid a memory leak. A failing destroy leaks it and
         // is reported; the guard is noexcept, so it cannot become a second exception.
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(sync_event);
         };
       };
@@ -577,15 +574,13 @@ public:
     {
       if (start_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(start_event);
         };
       }
       if (end_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(end_event);
         };
       }
@@ -607,21 +602,7 @@ public:
 
       if (start_event && end_event)
       {
-        cuda_safe_call(cudaEventRecord(end_event, get_stream()));
-        cuda_safe_call(cudaEventSynchronize(end_event));
-
-        float milliseconds = 0;
-        cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-        if (dot->is_tracing())
-        {
-          dot->template add_vertex_timing<task>(*this, milliseconds);
-        }
-
-        if (statistics.is_calibrating())
-        {
-          statistics.log_task_time(*this, milliseconds);
-        }
+        statistics.record_task_timing(*this, start_event, end_event, get_stream(), *dot);
       }
 
       clear();

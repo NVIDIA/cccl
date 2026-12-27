@@ -21,7 +21,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,31 +29,39 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh>
 #include <cuda/experimental/__stf/internal/ctx_resource.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/instance_id.cuh>
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
 #include <cuda/experimental/__stf/internal/task_dep.cuh>
 #include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/thread_hierarchy.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
 
 #include <memory>
+#include <string>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
 class graph_ctx;
 class stream_ctx;
 
-namespace reserved
-{
 /**
  * @brief Opaque handle passed to untyped host_launch callbacks.
  *
  * Provides indexed access to dependency data and optional user data.
- * Used by the C/Python bindings and the C++ untyped dispatch path
- * (lambdas taking `host_launch_deps&`).
+ * For dependencies added with `add_deps()`, use a callback taking
+ * `cuda::experimental::stf::host_launch_deps&` and retrieve each instance
+ * by its index in the order the dependencies were added.
  */
 class host_launch_deps
 {
@@ -104,7 +112,7 @@ public:
 
 private:
   template <typename, bool, typename...>
-  friend class host_launch_scope;
+  friend class reserved::host_launch_scope;
 
   ::std::vector<logical_data_untyped> lds_;
   ::std::vector<instance_id_t> ids_;
@@ -112,6 +120,8 @@ private:
   void (*dtor_)(void*) = nullptr; // optional destructor for user_data_buf_ contents
 };
 
+namespace reserved
+{
 /**
  * @brief Result of `host_launch` (below)
  *
@@ -232,15 +242,13 @@ public:
     {
       if (start_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(start_event);
         };
       }
       if (end_event)
       {
-        ON_THROW(notify)
-        {
+        sump::notify->*[&] {
           cuda_try<cudaEventDestroy>(end_event);
         };
       }
@@ -258,23 +266,7 @@ public:
       {
         if (start_event && end_event)
         {
-          // Inside the noexcept SCOPE body; keep cuda_safe_call so a CUDA
-          // error aborts rather than throwing through the guard.
-          cuda_safe_call(cudaEventRecord(end_event, t.get_stream()));
-          cuda_safe_call(cudaEventSynchronize(end_event));
-
-          float milliseconds = 0;
-          cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-          if (dot.is_tracing())
-          {
-            dot.template add_vertex_timing<typename Ctx::task_type>(t, milliseconds, -1);
-          }
-
-          if (statistics.is_calibrating())
-          {
-            statistics.log_task_time(t, milliseconds);
-          }
+          statistics.record_task_timing(t, start_event, end_event, t.get_stream(), dot);
         }
       }
       t.clear();
@@ -322,8 +314,7 @@ public:
       auto callback = [](void* raw) {
         // The CUDA runtime calls this back, so an exception thrown by the user code must not
         // leave it.
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           auto* w = static_cast<decltype(resolved.get())>(raw);
           SCOPE(exit)
           {
@@ -379,8 +370,7 @@ public:
       auto wrapper = ::std::make_unique<::std::pair<Fun, decltype(payload)>>(::cuda::std::forward<Fun>(f), mv(payload));
 
       auto callback = [](void* untyped_wrapper) {
-        ON_THROW(abort)
-        {
+        sump::abort->*[&] {
           auto w = static_cast<decltype(wrapper.get())>(untyped_wrapper);
           SCOPE(exit)
           {

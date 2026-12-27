@@ -16,13 +16,13 @@
 // constexpr size_t index() const noexcept;
 
 #include <cuda/std/cassert>
-#if defined(_LIBCUDACXX_HAS_STRING)
+#ifdef _LIBCUDACXX_HAS_STRING
 #  include <cuda/std/string>
 #endif // _LIBCUDACXX_HAS_STRING
-#include <cuda/std/type_traits>
 #include <cuda/std/variant>
 
-#include "archetypes.h"
+#include <nv/target>
+
 #include "test_macros.h"
 #include "variant_test_helpers.h"
 
@@ -54,7 +54,7 @@ int main(int, char**)
     constexpr V v(cuda::std::in_place_index<1>);
     static_assert(v.index() == 1);
   }
-#if defined(_LIBCUDACXX_HAS_STRING)
+#ifdef _LIBCUDACXX_HAS_STRING
   {
     using V = cuda::std::variant<int, cuda::std::string>;
     V v("abc");

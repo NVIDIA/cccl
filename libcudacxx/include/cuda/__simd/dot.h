@@ -15,7 +15,7 @@
 
 #include <cuda/std/__type_traits/common_type.h>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -103,7 +103,8 @@ dot(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __lhs,
 
     if constexpr (__has_dp4a || __has_dp2a)
     {
-      NV_IF_TARGET(NV_IS_DEVICE, (return __simd_dot_impl(__lhs, __rhs, __init, __dot_operation<_Tp, _Up>{});)) // ADL
+      NV_IF_TARGET(NV_IS_DEVICE,
+                   (return __simd_binary_reduce_impl(__lhs, __rhs, __init, __dot_operation<_Tp, _Up>{});)) // ADL
     }
   }
 #endif // _CCCL_HAS_SIMD_IDOT()

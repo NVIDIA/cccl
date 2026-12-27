@@ -11,6 +11,7 @@
 #define TEST_CONTAINER_SEQUENCES_INPLACE_VECTOR_TYPES_H
 
 #include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include "test_iterators.h"

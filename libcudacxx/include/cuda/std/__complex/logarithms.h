@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -23,9 +23,9 @@
 
 #include <cuda/std/__cmath/fma.h>
 #include <cuda/std/__complex/complex.h>
-#include <cuda/std/__complex/nvbf16.h>
-#include <cuda/std/__complex/nvfp16.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__floating_point/fp.h>
+#include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__type_traits/make_unsigned.h>
 #include <cuda/std/cstdint>
@@ -85,8 +85,9 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
   return __log1p_poly;
 }
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> log(const complex<_Tp>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x) noexcept
 {
   // Uint of the same size as our fp type.
   // Shouldn't need make_unsigned, but just in case:
@@ -234,7 +235,7 @@ template <class _Tp>
   }
 
   // __hypot_sq_scaled is now in [-0.25, 0.5], we can use a log1p polynomial estimate.
-  const _Tp __log1p_poly = __internal_unsafe_log1p_poly(__hypot_sq_scaled);
+  const _Tp __log1p_poly = ::cuda::std::__internal_unsafe_log1p_poly(__hypot_sq_scaled);
 
   // Scale our answer back up.
   _Tp __abs_rescaled = ::cuda::std::fma(__numbers<_Tp>::__ln2(), __exp_d, __log1p_poly);
@@ -254,49 +255,34 @@ template <class _Tp>
   return complex<_Tp>(__abs_rescaled, ::cuda::std::atan2(__x.imag(), __x.real()));
 }
 
-#if _LIBCUDACXX_HAS_NVFP16()
-template <>
-// The general template for log when generated for __half is both worse for
+// The general template for log when generated for __half or __nv_bfloat16 is both worse for
 // accuracy and slower than the fp32 version.
-_CCCL_HOST_DEVICE_API inline complex<__half> log(const complex<__half>& __x)
+#if _LIBCUDACXX_HAS_NVFP16()
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::log(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::log(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
 
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-// The general template for log when generated for __nv_bfloat16 is both worse for
-// accuracy and slower than the fp32 version.
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> log(const complex<__nv_bfloat16>& __x)
-{
-  return complex<__nv_bfloat16>{::cuda::std::log(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
-
 // log10
 
-template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API inline complex<_Tp> log10(const complex<_Tp>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES((!__is_nvfp16_v<_Tp>) )
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x) noexcept
 {
   return ::cuda::std::log(__x) * __numbers<_Tp>::__log10e();
 }
 
 #if _LIBCUDACXX_HAS_NVFP16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__half> log10(const complex<__half>& __x)
+_CCCL_TEMPLATE(class _Tp)
+_CCCL_REQUIRES(__is_nvfp16_v<_Tp>)
+[[nodiscard]] _CCCL_HOST_DEVICE_API complex<_Tp> log10(const complex<_Tp>& __x) noexcept
 {
-  return complex<__half>{::cuda::std::log10(complex<float>{__x})};
+  return complex<_Tp>{::cuda::std::log10(complex<float>{__x})};
 }
 #endif // _LIBCUDACXX_HAS_NVFP16()
-
-#if _LIBCUDACXX_HAS_NVBF16()
-template <>
-_CCCL_HOST_DEVICE_API inline complex<__nv_bfloat16> log10(const complex<__nv_bfloat16>& __x)
-{
-  return complex<__nv_bfloat16>{::cuda::std::log10(complex<float>{__x})};
-}
-#endif // _LIBCUDACXX_HAS_NVBF16()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

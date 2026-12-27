@@ -13,8 +13,6 @@
 
 #include <cuda/std/variant>
 
-#include "test_macros.h"
-
 using cuda::std::variant;
 
 int main(int, char**)

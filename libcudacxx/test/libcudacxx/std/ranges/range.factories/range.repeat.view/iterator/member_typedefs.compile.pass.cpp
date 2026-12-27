@@ -20,6 +20,7 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/ranges>
 #include <cuda/std/type_traits>

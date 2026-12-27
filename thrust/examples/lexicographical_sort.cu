@@ -1,11 +1,11 @@
 #include <thrust/device_vector.h>
 #include <thrust/gather.h>
-#include <thrust/generate.h>
 #include <thrust/host_vector.h>
 #include <thrust/random.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
+#include <cstddef>
 #include <iostream>
 
 // This example shows how to perform a lexicographical sort on multiple keys.

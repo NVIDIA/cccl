@@ -12,7 +12,10 @@
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/launch>
-#include <cuda/std/algorithm>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/numeric>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
@@ -22,8 +25,6 @@
 #include <testing.cuh>
 
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
-#include <c2h/generators.h>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 /***********************************************************************************************************************

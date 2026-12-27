@@ -11,6 +11,7 @@
 // constexpr permutation_iterator()
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
 #include "test_iterators.h"

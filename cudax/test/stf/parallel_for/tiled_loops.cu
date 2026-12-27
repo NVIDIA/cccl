@@ -13,8 +13,14 @@
  * @brief Apply partitioning operations on shapes to manipulate data subsets
  */
 
-#include <cuda/experimental/__places/partitions/tiled_partition.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
+#include <cuda/experimental/__stf/internal/slice.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_extended_exports.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
 
 using namespace cuda::experimental::stf;
 
@@ -36,7 +42,7 @@ int main()
   const size_t tile_size = 8;
 
   // Be sure to pick a number that is not a divisor to stress the tiling operator
-  const size_t N = nparts * 3 * tile_size + 7;
+  const size_t N = (nparts * 3 * tile_size) + 7;
 
   double Y[N];
 

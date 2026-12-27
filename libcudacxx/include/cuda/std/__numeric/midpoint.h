@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -47,11 +47,9 @@ midpoint(_Tp __a, _Tp __b) noexcept
     const _Up __diff = _Up(__a) - _Up(__b);
     return static_cast<_Tp>(__a - static_cast<_Tp>(__diff / 2));
   }
-  else
-  {
-    const _Up __diff = _Up(__b) - _Up(__a);
-    return static_cast<_Tp>(__a + static_cast<_Tp>(__diff / 2));
-  }
+
+  const _Up __diff = _Up(__b) - _Up(__a);
+  return static_cast<_Tp>(__a + static_cast<_Tp>(__diff / 2));
 }
 
 _CCCL_EXEC_CHECK_DISABLE
@@ -71,17 +69,17 @@ template <typename _Fp>
 template <class _Fp>
 [[nodiscard]] _CCCL_API constexpr enable_if_t<is_floating_point_v<_Fp>, _Fp> midpoint(_Fp __a, _Fp __b) noexcept
 {
-  constexpr _Fp __lo = numeric_limits<_Fp>::min() * 2;
-  constexpr _Fp __hi = numeric_limits<_Fp>::max() / 2;
+  constexpr _Fp __lo = (numeric_limits<_Fp>::min)() * 2;
+  constexpr _Fp __hi = (numeric_limits<_Fp>::max)() / 2;
   return ::cuda::std::__fp_abs(__a) <= __hi && ::cuda::std::__fp_abs(__b) <= __hi
          ? // typical case: overflow is impossible
            (__a + __b) / 2
          : // always correctly rounded
-           ::cuda::std::__fp_abs(__a) < __lo ? __a + __b / 2 : // not safe to halve a
+           ::cuda::std::__fp_abs(__a) < __lo ? __a + (__b / 2) : // not safe to halve a
              ::cuda::std::__fp_abs(__b) < __lo
-             ? __a / 2 + __b
+             ? (__a / 2) + __b
              : // not safe to halve b
-             __a / 2 + __b / 2; // otherwise correctly rounded
+             (__a / 2) + (__b / 2); // otherwise correctly rounded
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

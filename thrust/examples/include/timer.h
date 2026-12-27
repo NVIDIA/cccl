@@ -41,19 +41,19 @@ struct timer
     static_cast<void>(cudaEventDestroy(end));
   }
 
-  void restart()
+  void restart() // NOLINT(readability-make-member-function-const)
   {
     cuda_safe_call(cudaEventRecord(start, nullptr));
   }
 
-  double elapsed()
+  double elapsed() // NOLINT(readability-make-member-function-const)
   {
     cuda_safe_call(cudaEventRecord(end, nullptr));
     cuda_safe_call(cudaEventSynchronize(end));
 
     float ms_elapsed;
     cuda_safe_call(cudaEventElapsedTime(&ms_elapsed, start, end));
-    return ms_elapsed / 1e3;
+    return static_cast<double>(ms_elapsed) / 1e3;
   }
 
   double epsilon()

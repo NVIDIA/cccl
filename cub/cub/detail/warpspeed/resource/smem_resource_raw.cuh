@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -17,6 +17,7 @@
 #include <cub/detail/warpspeed/constant_assert.cuh>
 #include <cub/detail/warpspeed/squad/squad_desc.cuh>
 #include <cub/detail/warpspeed/sync_handler.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__ptx/instructions/fence.h>
 #include <cuda/__ptx/instructions/mbarrier_arrive.h>
@@ -70,7 +71,7 @@ struct SmemResourceRaw
   _CCCL_HOST_DEVICE_API constexpr void
   addPhase(SyncHandler& syncHandler, ::cuda::std::uint64_t* ptrBarrier, const SquadDesc (&squads)[NumSquads])
   {
-    const int numOwningThreads = squadCountThreads(squads);
+    const int numOwningThreads = _CUB::detail::warpspeed::squadCountThreads(squads);
 
     const int curPhase = mNumPhases;
     mNumPhases++;
@@ -129,9 +130,9 @@ struct SmemResourceRaw
     }
   }
 
-  _CCCL_DEVICE_API void* data()
+  _CCCL_DEVICE_API void* data() const
   {
-    return (void*) (mPtrBase + mStageCurrent * mStride);
+    return (void*) (mPtrBase + (mStageCurrent * mStride));
   }
 
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t* ptrCurBarrierRelease(int phase)

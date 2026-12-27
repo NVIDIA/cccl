@@ -8,13 +8,19 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/concepts>
+#include <cuda/std/execution>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <system_error>
 
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"
 #include "common/error_scheduler.cuh"
 #include "common/stopped_scheduler.cuh"
 #include "common/utility.cuh"
+#include <c2h/catch2_test_helper.h>
 
 namespace ex = cuda::experimental::execution;
 
@@ -72,7 +78,7 @@ C2H_TEST("then returning void can be waited on", "[adaptors][then]")
 C2H_TEST("then can be used to transform the value", "[adaptors][then]")
 {
   auto snd = ex::just(13) | ex::then([](int x) -> int {
-               return 2 * x + 1;
+               return (2 * x) + 1;
              });
   wait_for_value(std::move(snd), 27);
 }
@@ -216,10 +222,11 @@ C2H_TEST("then keeps sends_stopped from input sender", "[adaptors][then]")
 
 C2H_TEST("then can return by reference", "[adaptors][then]")
 {
-  string str("hello"), *pstr = &str;
-  auto snd = ex::just() | ex::then([pstr]() noexcept -> decltype(auto) {
+  string str("hello");
+  string* pstr = &str;
+  auto snd     = ex::just() | ex::then([pstr]() noexcept -> decltype(auto) {
                return *pstr;
-             });
+                 });
   check_value_types<types<string&>>(snd);
   check_error_types<>(snd);
   check_sends_stopped<false>(snd);

@@ -8,6 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/atomic>
 #include <cuda/std/cstdint>
 
 #include "atomic_codegen_helpers.h"

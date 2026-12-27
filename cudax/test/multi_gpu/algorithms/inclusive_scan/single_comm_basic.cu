@@ -9,20 +9,18 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/buffer>
-#include <cuda/functional>
 #include <cuda/memory_resource>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
-#include <cuda/std/functional>
-#include <cuda/std/limits>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/scan>
 
-#include <numeric>
+#include <string>
 #include <vector>
 
 #include <algorithm_common.h>
@@ -136,6 +134,7 @@ MULTI_GPU_TEST("inclusive_scan single-comm documentation example", c2h::type_lis
     if (const auto& err_str = failed[i]; !err_str.empty())
     {
       INFO("rank: " << i);
+      // NOLINTNEXTLINE(readability-container-size-empty)
       REQUIRE(err_str == ""); // Should print the full error string
     }
   }

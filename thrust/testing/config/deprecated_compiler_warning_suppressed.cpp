@@ -19,7 +19,7 @@
 #include <cuda/__cccl_config>
 
 #undef _CCCL_COMPILER_GCC
-#define _CCCL_COMPILER_GCC() (6, 0)
+#define _CCCL_COMPILER_GCC(_QUERY, ...) _QUERY(_CCCL_MAKE_VERSION, 6, 0, __VA_ARGS__)
 
 #include <thrust/detail/config.h>
 

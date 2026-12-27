@@ -11,7 +11,10 @@
 #include <cuda/std/source_location>
 
 #include <cuda/experimental/__stf/utility/source_location.cuh>
-#include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
+#include <cstdio>
+#include <unordered_map> // IWYU pragma: keep
 
 using namespace cuda::experimental::stf;
 

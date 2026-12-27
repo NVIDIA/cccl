@@ -20,7 +20,6 @@
 #include <cuda/std/utility>
 
 #include "archetypes.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {

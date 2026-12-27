@@ -1,12 +1,9 @@
 name: "CCCL Workflow Sentinel"
-description: "Check the results of the dispatched jobs and comment on the PR."
+description: "Check the results of the dispatched jobs and prepare their summary."
 
 inputs:
   github_token:
-    description: "The GitHub token to use for commenting on the PR. No comment will be made if not provided."
-    required: false
-  pr_number:
-    description: "The PR number to comment on, if applicable. No comment will be made if not provided."
+    description: "The GitHub token to use for fetching workflow job information."
     required: false
   slack_token:
     description: "The Slack token to use for notifications. No notifications will be sent if not provided."
@@ -158,30 +155,6 @@ runs:
         ) | tee -a "${GITHUB_STEP_SUMMARY}"
         echo "::endgroup::"
 
-        # Keep this brief -- github notification emails don't collapse <details>.
-        # Just link to the summary where the above step summary will be available.
-        echo "::group::PR Comment"
-        (
-          echo "## ${icon} CI Workflow Results"
-          echo ""
-          echo "### $(cat execution/heading.txt)"
-          echo ""
-          echo "See results [here]($(cat workflow/summary_url.txt))."
-        ) | tee pr_comment.md
-        echo "::endgroup::"
-
-    - name: Comment on PR
-      if: ${{ !cancelled() && inputs.pr_number != '' && inputs.github_token != ''}}
-      continue-on-error: true
-      uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db  # v2.9.2
-      with:
-        github_token: ${{ inputs.github_token }}
-        header: ci-results
-        number: ${{ inputs.pr_number }}
-        path: pr_comment.md
-        hide_and_recreate: true
-        hide_classify: "OUTDATED"
-
     - name: Check for workflow success
       id: check-workflow
       shell: bash --noprofile --norc -euo pipefail {0}
@@ -191,13 +164,6 @@ runs:
         jobs_passed=${{ steps.check-jobs.outputs.success }}
         if ! $jobs_passed; then
           echo "::notice::Some jobs failed. Failing workflow."
-          workflow_passed=false
-        fi
-
-        if [ -f workflow/override.json ]; then
-          echo "::notice::Workflow matrix was overridden. Failing workflow."
-          echo "Override matrix:"
-          cat workflow/override.json | jq -c '.'
           workflow_passed=false
         fi
 

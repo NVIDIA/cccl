@@ -14,8 +14,11 @@
  *         times) to check that parallel_for works on a grid of places.
  */
 
-#include <cuda/experimental/__places/partitions/tiled_partition.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cassert>
+#include <cmath>
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 
@@ -34,7 +37,8 @@ int main()
   context ctx;
 
   const int N = 1024 * 1024 * 32;
-  double *X, *Y;
+  double* X;
+  double* Y;
 
   X = new double[N];
   Y = new double[N];
@@ -67,7 +71,7 @@ int main()
   for (size_t ind = 0; ind < N; ind++)
   {
     // Y should be Y0 + NITER alpha X0
-    assert(fabs(Y[ind] - (Y0(ind) + NITER * alpha * X0(ind))) < 0.0001);
+    assert(fabs(Y[ind] - (Y0(ind) + (NITER * alpha * X0(ind)))) < 0.0001);
 
     // X should be X0
     assert(fabs(X[ind] - X0(ind)) < 0.0001);

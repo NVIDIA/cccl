@@ -41,6 +41,8 @@ CUDA Feature Control Macros
 +---------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------+
 | CCCL_DISABLE_CTK_COMPATIBILITY_CHECK              | Disables the check whether NVCC's version matches the CUDA Toolkit version.                                                                            |
 +---------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CCCL_DISABLE_CUB_UMBRELLA_HEADER_WARNING          | Disables the warning emitted when including the ``<cub/cub.cuh>`` umbrella header.                                                                     |
++---------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------+
 | CCCL_DISABLE_DEVICE_RUNTIME                       | Disables use of CUDA device runtime APIs (``<cuda_device_runtime.h>``), thus makes some APIs that are ``__host__ __device__`` to be ``__host__`` only. |
 +---------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------+
 | CCCL_DISABLE_LAUNCH_BOUNDS                        | Disables use of ``__launch_bounds__`` attribute.                                                                                                       |

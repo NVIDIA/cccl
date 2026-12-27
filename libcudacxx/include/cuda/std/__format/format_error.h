@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -25,7 +25,11 @@
 #include <nv/target>
 
 #if __cpp_lib_format >= 201907L
-#  include <format>
+#  if _CCCL_HOST_STD_LIB(LIBCXX) && __has_include(<__format/format_error.h>)
+#    include <__format/format_error.h> // for ::std::format_error
+#  else // ^^^ _CCCL_HOST_STD_LIB(LIBCXX) ^^^ / vvv other host standard library vvv
+#    include <format>
+#  endif // ^^^ other host standard library ^^^
 #else // ^^^ __cpp_lib_format >= 201907L ^^^ / vvv __cpp_lib_format < 201907L vvv
 #  include <cuda/std/__host_stdlib/stdexcept>
 #endif // ^^^ __cpp_lib_format < 201907L ^^^

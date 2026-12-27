@@ -10,18 +10,19 @@ _CCCL_SUPPRESS_DEPRECATED_PUSH
 _CCCL_SUPPRESS_DEPRECATED_NVRTC_DIAG
 
 #include <cub/iterator/arg_index_input_iterator.cuh>
-#include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/iterator/cache_modified_output_iterator.cuh>
 #include <cub/iterator/tex_obj_input_iterator.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/thread/thread_store.cuh>
+#include <cub/util_debug.cuh>
 #include <cub/util_type.cuh>
 
 #include <cuda/iterator>
-#include <cuda/std/__cccl/dialect.h>
+#include <cuda/std/type_traits>
 
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // %PARAM% TEST_VEC_SIZE types 1:2:3:4
 
@@ -172,4 +173,26 @@ CUB_TEST("Test texture transform iterator", "[iterator]", CUB_SMALL, types)
   const cuda::transform_iterator<transform_op_t<T>, TextureIterator> xform_itr(d_tex_itr, op);
   test_iterator(xform_itr, h_reference);
   CubDebugExit(d_tex_itr.UnbindTexture());
+}
+
+CUB_TEST("Test deprecated arg index iterator", "[iterator]", CUB_SMALL)
+{
+  const int data[] = {8, 6, 7, 5, 3, 0, 9};
+
+  // class template argument deduction must keep working in C++17
+  const cub::ArgIndexInputIterator itr(data);
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr), const cub::ArgIndexInputIterator<const int*>>);
+  const cub::ArgIndexInputIterator itr_offset(data, short{2});
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr_offset), const cub::ArgIndexInputIterator<const int*, short>>);
+
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr + 1), cub::ArgIndexInputIterator<const int*>>);
+  STATIC_REQUIRE(cuda::std::is_same_v<decltype(itr - itr), cuda::std::ptrdiff_t>);
+
+  CHECK((*itr).key == 0);
+  CHECK((*itr).value == 8);
+  CHECK(itr[6].key == 6);
+  CHECK(itr[6].value == 9);
+  CHECK((itr + 4) - itr == 4);
+  CHECK((*itr_offset).key == 2);
+  CHECK((*itr_offset).value == 7);
 }

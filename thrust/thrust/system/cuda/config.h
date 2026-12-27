@@ -5,7 +5,7 @@
 
 #include <thrust/detail/config.h> // IWYU pragma: export
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,12 +24,14 @@ THRUST_DEVICE_SYSTEM_OMP, or THRUST_DEVICE_SYSTEM_TBB. Define THRUST_IGNORE_CUDA
 
 #ifdef THRUST_DEBUG_SYNC
 
-#  if _CCCL_COMPILER(MSVC)
-#    pragma message( \
-      "warning: THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
-#  else
-#    warning THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
-#  endif
+#  ifndef CCCL_IGNORE_DEPRECATED_API
+#    if _CCCL_COMPILER(MSVC)
+#      pragma message( \
+        "warning: THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1")
+#    else
+#      warning THRUST_DEBUG_SYNC is deprecated. Please just run your executable with CUDA_LAUNCH_BLOCKING=1
+#    endif
+#  endif // !CCCL_IGNORE_DEPRECATED_API
 
 #  define THRUST_DEBUG_SYNC_FLAG true
 #  define CUB_DEBUG_SYNC
@@ -42,6 +44,7 @@ THRUST_DEVICE_SYSTEM_OMP, or THRUST_DEVICE_SYSTEM_TBB. Define THRUST_IGNORE_CUDA
 #include <cub/detail/detect_cuda_runtime.cuh> // IWYU pragma: export
 #include <cub/util_debug.cuh> // IWYU pragma: export
 #include <cub/util_namespace.cuh> // IWYU pragma: export
+#include <cub/version.cuh>
 
 /**
  * \def THRUST_RUNTIME_FUNCTION
@@ -73,14 +76,7 @@ THRUST_DEVICE_SYSTEM_OMP, or THRUST_DEVICE_SYSTEM_TBB. Define THRUST_IGNORE_CUDA
 //! Deprecated [Since 3.2]
 #define THRUST_FUNCTION _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
 
-#if 0
-#  define THRUST_ARGS(...)       __VA_ARGS__
-#  define THRUST_STRIP_PARENS(X) X
-#  define THRUST_AGENT_ENTRY(ARGS) \
-    _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE static void entry(THRUST_STRIP_PARENS(THRUST_ARGS ARGS))
-#else
-#  define THRUST_AGENT_ENTRY(...) THRUST_AGENT_ENTRY_INLINE_ATTR _CCCL_DEVICE static void entry(__VA_ARGS__)
-#endif
+#define THRUST_AGENT_ENTRY(...) THRUST_AGENT_ENTRY_INLINE_ATTR _CCCL_DEVICE_API static void entry(__VA_ARGS__)
 
 #ifndef THRUST_IGNORE_CUB_VERSION_CHECK
 

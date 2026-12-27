@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -50,7 +50,7 @@
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if !defined(_CCCL_BUILTIN_CTZG)
+#ifndef _CCCL_BUILTIN_CTZG
 
 template <typename _Tp>
 [[nodiscard]] _CCCL_API constexpr int __cccl_countr_zero_impl_constexpr(_Tp __v) noexcept
@@ -89,12 +89,12 @@ template <typename _Tp>
   }
 }
 
-#  if !_CCCL_COMPILER(NVRTC)
+#  if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename _Tp>
 [[nodiscard]] _CCCL_HOST_API int __cccl_countr_zero_impl_host(_Tp __v) noexcept
 {
   // nvcc does not support __builtin_ctz, so we use it only for host code
-#    if defined(_CCCL_BUILTIN_CTZ)
+#    ifdef _CCCL_BUILTIN_CTZ
   if constexpr (sizeof(_Tp) == sizeof(uint32_t))
   {
     return _CCCL_BUILTIN_CTZ(__v);
@@ -119,7 +119,7 @@ template <typename _Tp>
   return ::cuda::std::__cccl_countr_zero_impl_constexpr(__v);
 #    endif // _CCCL_COMPILER(MSVC)
 }
-#  endif // !_CCCL_COMPILER(NVRTC)
+#  endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  if _CCCL_CUDA_COMPILATION()
 template <typename _Tp>
@@ -140,14 +140,15 @@ template <typename _Tp>
 [[nodiscard]] _CCCL_API constexpr int __cccl_countr_zero_impl(_Tp __v) noexcept
 {
   static_assert(is_same_v<_Tp, uint32_t> || is_same_v<_Tp, uint64_t>);
-#  if !_CCCL_TILE_COMPILATION() // nvbug6084444: error: "call to non-tile function not supported!"
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_ELSE_TARGET(NV_IS_HOST,
-                      (return ::cuda::std::__cccl_countr_zero_impl_host(__v);),
-                      (return ::cuda::std::__cccl_countr_zero_impl_device(__v);));
+    _CCCL_CUDA_TARGET_IF(SIMT) // nvbug6084444: error: "call to non-tile function not supported!"
+    {
+      NV_IF_ELSE_TARGET(NV_IS_HOST,
+                        (return ::cuda::std::__cccl_countr_zero_impl_host(__v);),
+                        (return ::cuda::std::__cccl_countr_zero_impl_device(__v);));
+    }
   }
-#  endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::std::__cccl_countr_zero_impl_constexpr(__v);
 }
 
@@ -159,12 +160,12 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_unsigned_integer_v<_Tp>)
 {
   int __count{};
 
-#if defined(_CCCL_BUILTIN_CTZG)
+#ifdef _CCCL_BUILTIN_CTZG
   __count = _CCCL_BUILTIN_CTZG(__v, numeric_limits<_Tp>::digits);
 #else // ^^^ __CCCL_BUILTIN_CTZG ^^^ / vvv !__CCCL_BUILTIN_CTZG vvv
   if constexpr (sizeof(_Tp) <= sizeof(uint64_t))
   {
-    using _Sp = _If<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
+    using _Sp = conditional_t<sizeof(_Tp) <= sizeof(uint32_t), uint32_t, uint64_t>;
     __count   = (__v != 0) ? ::cuda::std::__cccl_countr_zero_impl(static_cast<_Sp>(__v)) : numeric_limits<_Tp>::digits;
   }
   else

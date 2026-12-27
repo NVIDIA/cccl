@@ -7,19 +7,31 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/agent/agent_histogram.cuh> // IWYU pragma: keep
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_histogram.cuh>
+#include <cub/device/dispatch/tuning/tuning_histogram.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
+#include <cuda/devices>
 #include <cuda/std/array>
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <sstream>
+#include <cstddef>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceHistogram::HistogramEven, histogram_even);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceHistogram::HistogramRange, histogram_range);
@@ -38,8 +50,7 @@ DECLARE_TMPL_LAUNCH_WRAPPER_ENV(
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 
 #include "cub_test_macros.h"
 
@@ -227,9 +238,9 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with default environmen
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  // 2 pixels: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128)
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  // 2 items: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128)
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels            = {5, 5, 5};
   const cuda::std::array<unsigned char, NUM_ACTIVE_CHANNELS> lower_level = {0, 0, 0};
@@ -246,7 +257,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with default environmen
 
   REQUIRE(cudaSuccess
           == cub::DeviceHistogram::MultiHistogramEven<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-            thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_pixels));
+            thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_items));
 
   const c2h::device_vector<int> expected_r{1, 0, 0, 1};
   const c2h::device_vector<int> expected_g{0, 0, 1, 0};
@@ -261,9 +272,9 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange works with default environme
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  // 2 pixels: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128)
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  // 2 items: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128)
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   auto d_levels_r = c2h::device_vector<unsigned char>{0, 2, 4};
   auto d_levels_g = c2h::device_vector<unsigned char>{0, 3, 5};
@@ -287,7 +298,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange works with default environme
 
   REQUIRE(cudaSuccess
           == cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-            thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_pixels));
+            thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items));
 
   const c2h::device_vector<int> expected_r{1, 1};
   const c2h::device_vector<int> expected_g{1, 1};
@@ -355,15 +366,15 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D works with default environ
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  // 2 rows, 2 pixels per row, stride includes 1 extra pixel of padding
+  // 2 rows, 2 items per row, stride includes 1 extra item of padding
   // Row 0: (R=0, G=2, B=1, A=255), (R=3, G=4, B=2, A=128), (PAD, PAD, PAD, PAD)
   // Row 1: (R=1, G=1, B=3, A=200), (R=2, G=3, B=0, A=100), (PAD, PAD, PAD, PAD)
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
-  const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char); // 3 pixels wide, 2 used
+  const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char); // 3 items wide, 2 used
 
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels            = {5, 5, 5};
   const cuda::std::array<unsigned char, NUM_ACTIVE_CHANNELS> lower_level = {0, 0, 0};
@@ -386,7 +397,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D works with default environ
       num_levels,
       lower_level,
       upper_level,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -410,7 +421,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D works with default enviro
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
   const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -441,7 +452,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D works with default enviro
       d_histogram,
       num_levels,
       d_levels,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -621,8 +632,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven uses environment", "[histogram][de
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels            = {5, 5, 5};
   const cuda::std::array<unsigned char, NUM_ACTIVE_CHANNELS> lower_level = {0, 0, 0};
@@ -648,12 +659,12 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven uses environment", "[histogram][de
       num_levels,
       lower_level,
       upper_level,
-      num_pixels));
+      num_items));
 
   auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_pixels, env);
+    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_items, env);
 
   const c2h::device_vector<int> expected_r{1, 0, 0, 1};
   const c2h::device_vector<int> expected_g{0, 0, 1, 0};
@@ -668,8 +679,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven uses custom stream", "[histog
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels            = {5, 5, 5};
   const cuda::std::array<unsigned char, NUM_ACTIVE_CHANNELS> lower_level = {0, 0, 0};
@@ -698,13 +709,13 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven uses custom stream", "[histog
       num_levels,
       lower_level,
       upper_level,
-      num_pixels));
+      num_items));
 
   auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
   auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_pixels, env);
+    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, lower_level, upper_level, num_items, env);
 
   REQUIRE(cudaSuccess == cudaStreamSynchronize(custom_stream));
 
@@ -727,7 +738,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
   auto d_samples = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  int num_pixels = 2;
+  int num_items  = 2;
 
   auto d_levels_r = c2h::device_vector<unsigned char>{0, 2, 4};
   auto d_levels_g = c2h::device_vector<unsigned char>{0, 3, 5};
@@ -761,7 +772,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
     d_histogram,
     num_levels,
     d_levels,
-    num_pixels);
+    num_items);
   REQUIRE(error == cudaSuccess);
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -772,7 +783,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
   auto test_multi_histogram_range = [&](const auto& env) {
     size_t num_bytes = 0;
     error            = cub::DeviceHistogram::MultiHistogramRange<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-      nullptr, num_bytes, thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_pixels, env);
+      nullptr, num_bytes, thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
     REQUIRE(cudaSuccess == cudaDeviceSynchronize());
@@ -785,7 +796,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange works with user provided memory a
       d_histogram,
       num_levels,
       d_levels,
-      num_pixels,
+      num_items,
       env);
     REQUIRE(error == cudaSuccess);
     REQUIRE(cudaSuccess == cudaPeekAtLastError());
@@ -806,8 +817,8 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange uses environment", "[histogram][d
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   auto d_levels_r = c2h::device_vector<unsigned char>{0, 2, 4};
   auto d_levels_g = c2h::device_vector<unsigned char>{0, 3, 5};
@@ -839,12 +850,12 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange uses environment", "[histogram][d
       d_histogram,
       num_levels,
       d_levels,
-      num_pixels));
+      num_items));
 
   auto env = stdexec::env{expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_pixels, env);
+    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
 
   const c2h::device_vector<int> expected_r{1, 1};
   const c2h::device_vector<int> expected_g{1, 1};
@@ -859,8 +870,8 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange uses custom stream", "[histo
   [[maybe_unused]] constexpr int NUM_CHANNELS        = 4;
   [[maybe_unused]] constexpr int NUM_ACTIVE_CHANNELS = 3;
 
-  auto d_samples       = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
-  const int num_pixels = 2;
+  auto d_samples      = c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128};
+  const int num_items = 2;
 
   auto d_levels_r = c2h::device_vector<unsigned char>{0, 2, 4};
   auto d_levels_g = c2h::device_vector<unsigned char>{0, 3, 5};
@@ -895,13 +906,13 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange uses custom stream", "[histo
       d_histogram,
       num_levels,
       d_levels,
-      num_pixels));
+      num_items));
 
   auto stream_prop = stdexec::prop{cuda::get_stream_t{}, cuda::stream_ref{custom_stream}};
   auto env         = stdexec::env{stream_prop, expected_allocation_size(expected_bytes_allocated)};
 
   multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_pixels, env);
+    thrust::raw_pointer_cast(d_samples.data()), d_histogram, num_levels, d_levels, num_items, env);
 
   REQUIRE(cudaSuccess == cudaStreamSynchronize(custom_stream));
 
@@ -1105,7 +1116,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven 2D uses environment", "[histogram]
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
   const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -1133,7 +1144,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven 2D uses environment", "[histogram]
       num_levels,
       lower_level,
       upper_level,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -1145,7 +1156,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven 2D uses environment", "[histogram]
     num_levels,
     lower_level,
     upper_level,
-    num_row_pixels,
+    num_row_items,
     num_rows,
     row_stride_bytes,
     env);
@@ -1166,7 +1177,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D uses custom stream", "[his
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
   const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -1197,7 +1208,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D uses custom stream", "[his
       num_levels,
       lower_level,
       upper_level,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -1210,7 +1221,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven 2D uses custom stream", "[his
     num_levels,
     lower_level,
     upper_level,
-    num_row_pixels,
+    num_row_items,
     num_rows,
     row_stride_bytes,
     env);
@@ -1238,7 +1249,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  int num_row_pixels      = 2;
+  int num_row_items       = 2;
   int num_rows            = 2;
   size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -1268,7 +1279,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
     num_levels,
     lower_level,
     upper_level,
-    num_row_pixels,
+    num_row_items,
     num_rows,
     row_stride_bytes);
   REQUIRE(error == cudaSuccess);
@@ -1288,7 +1299,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
       num_levels,
       lower_level,
       upper_level,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes,
       env);
@@ -1305,7 +1316,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramEven works with user provided memo
       num_levels,
       lower_level,
       upper_level,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes,
       env);
@@ -1331,7 +1342,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
   const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -1365,7 +1376,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
       d_histogram,
       num_levels,
       d_levels,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -1376,7 +1387,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange 2D uses environment", "[histogram
     d_histogram,
     num_levels,
     d_levels,
-    num_row_pixels,
+    num_row_items,
     num_rows,
     row_stride_bytes,
     env);
@@ -1397,7 +1408,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
   auto d_samples =
     c2h::device_vector<unsigned char>{0, 2, 1, 255, 3, 4, 2, 128, 0, 0, 0, 0, 1, 1, 3, 200, 2, 3, 0, 100, 0, 0, 0, 0};
 
-  const int num_row_pixels      = 2;
+  const int num_row_items       = 2;
   const int num_rows            = 2;
   const size_t row_stride_bytes = 3 * NUM_CHANNELS * sizeof(unsigned char);
 
@@ -1434,7 +1445,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
       d_histogram,
       num_levels,
       d_levels,
-      num_row_pixels,
+      num_row_items,
       num_rows,
       row_stride_bytes));
 
@@ -1446,7 +1457,7 @@ CUB_TEST_CASE("DeviceHistogram::MultiHistogramRange 2D uses custom stream", "[hi
     d_histogram,
     num_levels,
     d_levels,
-    num_row_pixels,
+    num_row_items,
     num_rows,
     row_stride_bytes,
     env);
@@ -1474,6 +1485,17 @@ struct histogram_tuning
   }
 };
 
+template <int BlockThreads>
+struct histogram_tuning_transformer
+{
+  _CCCL_HOST_DEVICE_API constexpr auto operator()(cuda::compute_capability, cub::HistogramPolicy policy) const
+    -> cub::HistogramPolicy
+  {
+    policy.threads_per_block = BlockThreads;
+    return policy;
+  }
+};
+
 using block_sizes =
   c2h::type_list<cuda::std::integral_constant<unsigned int, 64>, cuda::std::integral_constant<unsigned int, 128>>;
 
@@ -1489,6 +1511,38 @@ CUB_TEST("DeviceHistogram::HistogramEven can be tuned", "[histogram][device]", C
   auto d_histogram      = c2h::device_vector<int>(num_levels - 1, 0);
 
   auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
+
+  histogram_even(
+    d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
+  REQUIRE(d_block_size[0] == target_block_size);
+}
+
+CUB_TEST("DeviceHistogram::HistogramEven tuning can be modified", "[histogram][device]", CUB_SMALL)
+{
+  constexpr unsigned int target_block_size = 64; // must be different from any value we use in production
+  c2h::device_vector<unsigned int> d_block_size(1);
+  const block_size_extracting_constant_iterator d_samples(0, thrust::raw_pointer_cast(d_block_size.data()));
+  const int num_samples = 256;
+  const int num_levels  = 257;
+  const int lower_level = 0;
+  const int upper_level = 256;
+  auto d_histogram      = c2h::device_vector<int>(num_levels - 1, thrust::no_init);
+
+  {
+    histogram_even(
+      d_samples,
+      thrust::raw_pointer_cast(d_histogram.data()),
+      num_levels,
+      lower_level,
+      upper_level,
+      num_samples,
+      stdexec::env{});
+    const unsigned int default_block_size = d_block_size[0];
+    REQUIRE(default_block_size != target_block_size);
+    d_block_size[0] = 0;
+  }
+
+  auto env = cuda::execution::tune(histogram_tuning_transformer<target_block_size>{});
 
   histogram_even(
     d_samples, thrust::raw_pointer_cast(d_histogram.data()), num_levels, lower_level, upper_level, num_samples, env);
@@ -1525,7 +1579,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven can be tuned", "[histogram][device
 
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_constant_iterator d_samples(0, thrust::raw_pointer_cast(d_block_size.data()));
-  const int num_pixels = 64;
+  const int num_items = 64;
 
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> num_levels  = {5, 5, 5};
   const cuda::std::array<int, NUM_ACTIVE_CHANNELS> lower_level = {0, 0, 0};
@@ -1543,7 +1597,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramEven can be tuned", "[histogram][device
   auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
   multi_histogram_even<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    d_samples, d_histogram, num_levels, lower_level, upper_level, num_pixels, env);
+    d_samples, d_histogram, num_levels, lower_level, upper_level, num_items, env);
   REQUIRE(d_block_size[0] == target_block_size);
 }
 
@@ -1555,7 +1609,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange can be tuned", "[histogram][devic
 
   c2h::device_vector<unsigned int> d_block_size(1);
   const block_size_extracting_constant_iterator d_samples(0, thrust::raw_pointer_cast(d_block_size.data()));
-  const int num_pixels = 64;
+  const int num_items = 64;
 
   auto d_levels_r = c2h::device_vector<int>{0, 2, 4};
   auto d_levels_g = c2h::device_vector<int>{0, 2, 4};
@@ -1579,8 +1633,7 @@ CUB_TEST("DeviceHistogram::MultiHistogramRange can be tuned", "[histogram][devic
 
   auto env = cuda::execution::tune(histogram_tuning<target_block_size>{});
 
-  multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(
-    d_samples, d_histogram, num_levels, d_levels, num_pixels, env);
+  multi_histogram_range<NUM_CHANNELS, NUM_ACTIVE_CHANNELS>(d_samples, d_histogram, num_levels, d_levels, num_items, env);
   REQUIRE(d_block_size[0] == target_block_size);
 }
 
@@ -2032,6 +2085,12 @@ CUB_TEST("Test HistogramPolicy properties", "[histogram][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

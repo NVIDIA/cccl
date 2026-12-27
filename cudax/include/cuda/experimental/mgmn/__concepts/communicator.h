@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -58,17 +58,13 @@ _CCCL_CONCEPT __has_recv = _CCCL_REQUIRES_EXPR(
   ::cuda::stream_ref __stream)(
   _Same_as(void) __comm.recv(::cuda::std::declval<__group_guard_t<_Comm>&>(), __buf, __count, __peer, __stream));
 
-// C++17 concept emulation cannot handle the implicit first template parameter of concepts.
-template <class _Tp>
-_CCCL_CONCEPT __convertible_to_int32 = ::cuda::std::convertible_to<_Tp, ::cuda::std::int32_t>;
-
 template <class _Comm>
 _CCCL_CONCEPT __communicator_impl = _CCCL_REQUIRES_EXPR((_Comm), _Comm& __comm)(
   typename(typename _Comm::native_handle_type),
   _Same_as(typename _Comm::native_handle_type) __comm.native_handle(),
   noexcept(__comm.native_handle()),
-  _Satisfies(__convertible_to_int32) __comm.rank(),
-  _Satisfies(__convertible_to_int32) __comm.size(),
+  _Satisfies(::cuda::std::convertible_to, ::cuda::std::int32_t) __comm.rank(),
+  _Satisfies(::cuda::std::convertible_to, ::cuda::std::int32_t) __comm.size(),
   typename(typename _Comm::group_guard_type),
   _Same_as(typename _Comm::group_guard_type) __comm.group_guard(),
   requires(__has_send<_Comm>),

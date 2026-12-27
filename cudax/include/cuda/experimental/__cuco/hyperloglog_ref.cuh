@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -21,12 +21,16 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/__memory_resource/legacy_pinned_memory_resource.h>
 #include <cuda/__stream/stream_ref.h>
+#include <cuda/std/__atomic/scopes.h>
 #include <cuda/std/__concepts/concept_macros.h>
+#include <cuda/std/__cstddef/byte.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__type_traits/is_convertible.h>
 #include <cuda/std/span>
 
+#include <cuda/experimental/__cuco/detail/hyperloglog/default_policy.cuh>
 #include <cuda/experimental/__cuco/detail/hyperloglog/hyperloglog_impl.cuh>
 #include <cuda/experimental/__cuco/hll_policies.cuh>
 
@@ -50,7 +54,7 @@ template <class _Tp,
           class _Policy               = ::cuda::experimental::cuco::default_hll_policy<_Tp>>
 class hyperloglog_ref
 {
-  using __impl_type = ::cuda::experimental::cuco::__hyperloglog_impl<_Tp, _Scope, _Policy>;
+  using __impl_type _CCCL_NODEBUG = ::cuda::experimental::cuco::__hyperloglog_impl<_Tp, _Scope, _Policy>;
 
   __impl_type __impl; ///< Implementation object
 

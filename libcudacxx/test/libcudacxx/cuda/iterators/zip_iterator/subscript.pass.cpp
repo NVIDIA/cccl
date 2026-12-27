@@ -12,10 +12,10 @@
 
 #include <cuda/iterator>
 #include <cuda/std/cassert>
+#include <cuda/std/utility>
 
 #include "test_iterators.h"
 #include "test_macros.h"
-#include "types.h"
 
 template <class Iter>
 _CCCL_CONCEPT canSubscript = _CCCL_REQUIRES_EXPR((Iter), Iter it)(it[0]);

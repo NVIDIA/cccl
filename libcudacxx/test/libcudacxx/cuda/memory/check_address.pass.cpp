@@ -13,8 +13,11 @@
 
 #include <cuda/memory>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/limits>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

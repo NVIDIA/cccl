@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -49,6 +49,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 {
   return ::cuda::std::llabs(__val);
 }
+
+#if _CCCL_HAS_INT128()
+[[nodiscard]] _CCCL_API constexpr __int128_t abs(__int128_t __val) noexcept
+{
+  return (__val < 0) ? -__val : __val;
+}
+#endif // _CCCL_HAS_INT128()
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

@@ -2,7 +2,17 @@
 
 #include <thrust/mr/disjoint_pool.h>
 #include <thrust/mr/disjoint_sync_pool.h>
+#include <thrust/mr/memory_resource.h>
 #include <thrust/mr/new.h>
+#include <thrust/mr/pool_options.h>
+#include <thrust/system/detail/bad_alloc.h>
+
+#include <cuda/std/memory>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+#include <vector>
 
 #include <unittest/unittest.h>
 
@@ -57,13 +67,13 @@ public:
     REQUIRE(id_to_allocate == 0u);
     REQUIRE(id_to_deallocate == 0u);
     REQUIRE(used_bytes == 0u);
-    REQUIRE(allocation_ids.size() == 0u);
+    REQUIRE(allocation_ids.empty());
   }
 
   void assert_empty_and_reset()
   {
     REQUIRE(used_bytes == 0u);
-    REQUIRE(allocation_ids.size() == 0u);
+    REQUIRE(allocation_ids.empty());
     free_bytes       = 1ull << 63;
     id_to_allocate   = 0;
     id_to_deallocate = 0;
@@ -303,6 +313,45 @@ TEST_CASE("TestSynchronizedDisjointGlobalPool", "[mr_disjoint_pool]")
 }
 
 template <template <typename, typename> class PoolTemplate>
+void test_disjoint_pool_first_chunk_size(std::size_t min_blocks_per_chunk, std::size_t min_bytes_per_chunk)
+{
+  thrust::mr::new_delete_resource upstream;
+  thrust::mr::new_delete_resource bookkeeper;
+
+  using Pool = PoolTemplate<thrust::mr::new_delete_resource, thrust::mr::new_delete_resource>;
+
+  thrust::mr::pool_options opts = Pool::get_default_options();
+  opts.min_blocks_per_chunk     = min_blocks_per_chunk;
+  opts.min_bytes_per_chunk      = min_bytes_per_chunk;
+  REQUIRE(opts.validate());
+
+  Pool pool(&upstream, &bookkeeper, opts);
+
+  // the first allocation from each bucket allocates the first chunk of that bucket
+  for (std::size_t bytes = opts.smallest_block_size; bytes <= opts.largest_block_size; bytes *= 2)
+  {
+    void* const p = pool.do_allocate(bytes);
+    REQUIRE(p != nullptr);
+    std::memset(p, 0xff, bytes);
+    pool.do_deallocate(p, bytes);
+  }
+}
+
+TEST_CASE("TestDisjointUnsynchronizedPoolFirstChunkSize", "[mr_disjoint_pool]")
+{
+  // buckets bigger than min_bytes_per_chunk need no block for it, the chunk must still hold one block
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_unsynchronized_pool_resource>(0, 1024);
+  // min_bytes_per_chunk that is not a multiple of the block size
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_unsynchronized_pool_resource>(1, 1000);
+}
+
+TEST_CASE("TestDisjointSynchronizedPoolFirstChunkSize", "[mr_disjoint_pool]")
+{
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_synchronized_pool_resource>(0, 1024);
+  test_disjoint_pool_first_chunk_size<thrust::mr::disjoint_synchronized_pool_resource>(1, 1000);
+}
+
+template <template <typename, typename> class PoolTemplate>
 void test_disjoint_pool_squeeze()
 {
   dummy_resource upstream;
@@ -314,9 +363,9 @@ void test_disjoint_pool_squeeze()
   opts.cache_oversized          = true;
 
   const std::size_t not_enough_bytes      = 3u; // free bytes that should trigger OOM
-  const std::size_t small_block           = opts.min_bytes_per_chunk / 8u - 3u;
+  const std::size_t small_block           = (opts.min_bytes_per_chunk / 8u) - 3u;
   const std::size_t medium_block          = opts.min_bytes_per_chunk + 3u;
-  const std::size_t large_block           = opts.min_bytes_per_chunk * 8u - 3u;
+  const std::size_t large_block           = (opts.min_bytes_per_chunk * 8u) - 3u;
   const std::size_t extra_large_block     = opts.largest_block_size - 3u;
   const std::size_t oversized_block       = opts.largest_block_size + 1u;
   const std::size_t many_chunks_of_blocks = 2048;

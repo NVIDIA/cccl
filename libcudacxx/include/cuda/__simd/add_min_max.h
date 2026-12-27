@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -46,14 +46,15 @@ _CCCL_BEGIN_NAMESPACE_CUDA_SIMD
 #if _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
 // CUDA [13.2, 13.3] ptxas generates incorrect SM103 code for dependent VIADDMNMX instructions.
-// The workaround consists in adding an identity LOP3 to break the dependency. CTK 13.4 fixes the issue.
-[[nodiscard]] _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+// The workaround consists in adding an identity PRMT to break the dependency. CTK 13.4 fixes the issue.
+// Identity LOP3 can crash ptxas when its result controls a branch.
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
 __workaround_sm103_viaddmnmx(::cuda::std::uint32_t __value) noexcept
 {
 #  if _CCCL_CTK_AT_LEAST(13, 2) && _CCCL_CTK_BELOW(13, 4)
   NV_IF_TARGET(NV_IS_EXACTLY_SM_103, ({
                  ::cuda::std::uint32_t __result;
-                 asm volatile("lop3.b32 %0, %1, 0, 0, 0xF0;" : "=r"(__result) : "r"(__value));
+                 asm volatile("prmt.b32 %0, %1, 0, 0x3210;" : "=r"(__result) : "r"(__value));
                  return __result;
                }))
 #  endif // _CCCL_CTK_AT_LEAST(13, 2) && _CCCL_CTK_BELOW(13, 4)
@@ -198,7 +199,7 @@ add_max(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
   }
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
-  return ::cuda::std::simd::max(__a + __b, __c);
+  return (::cuda::std::simd::max) (__a + __b, __c);
 }
 
 //! @brief Performs an element-wise addition followed by a minimum.
@@ -223,7 +224,7 @@ add_min(const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __a,
   }
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
-  return ::cuda::std::simd::min(__a + __b, __c);
+  return (::cuda::std::simd::min) (__a + __b, __c);
 }
 
 //! @brief Performs an element-wise addition followed by a maximum and ReLU.
@@ -250,7 +251,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::max(__a + __b, __c), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::max) (__a + __b, __c), __vec_t{_Tp{0}});
 }
 
 //! @brief Performs an element-wise addition followed by a minimum and ReLU.
@@ -277,7 +278,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_signed_integer_v<_Tp>)
 #endif // _CCCL_HAS_SIMD_ADD_MIN_MAX()
 
   using __vec_t = ::cuda::std::simd::basic_vec<_Tp, _Abi>;
-  return ::cuda::std::simd::max(::cuda::std::simd::min(__a + __b, __c), __vec_t{_Tp{0}});
+  return (::cuda::std::simd::max) ((::cuda::std::simd::min) (__a + __b, __c), __vec_t{_Tp{0}});
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

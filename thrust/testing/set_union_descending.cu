@@ -1,6 +1,11 @@
-#include <thrust/functional.h>
+#include <thrust/device_vector.h>
+#include <thrust/host_vector.h>
 #include <thrust/set_operations.h>
 #include <thrust/sort.h>
+
+#include <cuda/std/functional>
+
+#include <cstddef>
 
 #include <unittest/unittest.h>
 
@@ -10,7 +15,8 @@ void test_set_union_descending_simple()
   using T        = typename Vector::value_type;
   using Iterator = typename Vector::iterator;
 
-  Vector a{4, 2, 0}, b{4, 3, 3, 0};
+  Vector a{4, 2, 0};
+  Vector b{4, 3, 3, 0};
 
   Vector ref{4, 3, 3, 2, 0};
   Vector result(5);

@@ -140,6 +140,7 @@ def make_select(
         .. literalinclude:: ../../python/cuda_cccl/tests/compute/examples/select/select_object.py
             :language: python
             :start-after: # example-begin
+            :end-before: # example-end
 
     Args:
         d_in: Device array or iterator containing the input sequence of data items.
@@ -198,12 +199,14 @@ def select(
         .. literalinclude:: ../../python/cuda_cccl/tests/compute/examples/select/select_basic.py
             :language: python
             :start-after: # example-begin
+            :end-before: # example-end
 
         You can also use iterators for more complex selection patterns:
 
         .. literalinclude:: ../../python/cuda_cccl/tests/compute/examples/select/select_with_iterator.py
             :language: python
             :start-after: # example-begin
+            :end-before: # example-end
 
     Args:
         d_in: Device array or iterator containing the input sequence of data items.

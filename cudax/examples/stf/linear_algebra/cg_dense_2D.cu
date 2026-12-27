@@ -15,6 +15,19 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <algorithm>
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include <cublas_v2.h>
+
 using namespace cuda::experimental::stf;
 
 static cublasHandle_t cublas_handle;

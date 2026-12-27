@@ -17,6 +17,7 @@
 // Effects: Direct-non-list-initializes extents_ with e.
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/mdspan>
 

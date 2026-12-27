@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -31,7 +31,6 @@
 #include <cuda/std/__tuple_dir/tuple_indices.h>
 #include <cuda/std/__tuple_dir/tuple_leaf.h>
 #include <cuda/std/__tuple_dir/tuple_size.h>
-#include <cuda/std/__tuple_dir/tuple_types.h>
 #include <cuda/std/__type_traits/common_reference.h>
 #include <cuda/std/__type_traits/common_type.h>
 #include <cuda/std/__type_traits/enable_if.h>
@@ -56,8 +55,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 template <class... _Tp>
 class _CCCL_TYPE_VISIBILITY_DEFAULT tuple
 {
-private:
-  using _BaseT = __tuple_impl<__make_tuple_indices_t<sizeof...(_Tp)>, _Tp...>;
+  using _BaseT _CCCL_NODEBUG = __tuple_impl<__make_tuple_indices_t<sizeof...(_Tp)>, _Tp...>;
 
   _BaseT __base_;
 
@@ -65,49 +63,32 @@ private:
   // MSVC crashes when the disambiguation functions are called directly inside an enable_if while synthesizing
   // the implicit deduction guides, so go through a variable template wrapped into a bool_constant
   template <class... _UTypes>
-  using _DisambiguateVariadic =
+  using _DisambiguateVariadic _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __disambiguate_variadic_v<_UTypes...>>;
 
   template <class _UTuple>
-  using _DisambiguateTupleLike =
+  using _DisambiguateTupleLike _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __disambiguate_tuple_like_v<_UTuple>>;
 #else // ^^^ _CCCL_COMPILER(MSVC) ^^^ / vvv !_CCCL_COMPILER(MSVC) vvv
   template <class... _UTypes>
-  using _DisambiguateVariadic =
+  using _DisambiguateVariadic _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __disambiguate_variadic_constructible<_UTypes...>()>;
 
   template <class _UTuple>
-  using _DisambiguateTupleLike =
+  using _DisambiguateTupleLike _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __disambiguate_tuple_like<_UTuple>()>;
 #endif // !_CCCL_COMPILER(MSVC)
 
 public:
-  template <size_t _Ip>
-  _CCCL_API constexpr tuple_element_t<_Ip, tuple>& __get_impl() & noexcept
+  // Share the storage accessors across all indices and both value categories.
+  [[nodiscard]] _CCCL_API constexpr _BaseT& __base() noexcept
   {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<__tuple_leaf<_Ip, type>&>(__base_).__get();
+    return __base_;
   }
 
-  template <size_t _Ip>
-  _CCCL_API constexpr const tuple_element_t<_Ip, tuple>& __get_impl() const& noexcept
+  [[nodiscard]] _CCCL_API constexpr const _BaseT& __base() const noexcept
   {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<const __tuple_leaf<_Ip, type>&>(__base_).__get();
-  }
-
-  template <size_t _Ip>
-  _CCCL_API constexpr tuple_element_t<_Ip, tuple>&& __get_impl() && noexcept
-  {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<type&&>(static_cast<__tuple_leaf<_Ip, type>&&>(__base_).__get());
-  }
-
-  template <size_t _Ip>
-  _CCCL_API constexpr const tuple_element_t<_Ip, tuple>&& __get_impl() const&& noexcept
-  {
-    using type _CCCL_NODEBUG = tuple_element_t<_Ip, tuple>;
-    return static_cast<const type&&>(static_cast<const __tuple_leaf<_Ip, type>&&>(__base_).__get());
+    return __base_;
   }
 
   // Going through type alias forces instantiation of the default constructors of all _Tp for old GCC
@@ -209,7 +190,7 @@ public:
       : __base_(__tuple_variadic_constructor_tag{}, ::cuda::std::forward<_UTypes>(__u)...)
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class... _UTypes,
             enable_if_t<_DisambiguateVariadic<_UTypes...>::value, int> = 0,
             __select_constructor _Constraints =
@@ -240,7 +221,7 @@ public:
       : __base_(allocator_arg_t(), __a, __tuple_variadic_constructor_tag{}, ::cuda::std::forward<_UTypes>(__u)...)
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class _Alloc,
             class... _UTypes,
             enable_if_t<_DisambiguateVariadic<_UTypes...>::value, int> = 0,
@@ -297,7 +278,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, __t)
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class... _UTypes,
             enable_if_t<_DisambiguateTupleLike<tuple<_UTypes...>&>::value, int> = 0,
             __select_constructor _Constraints =
@@ -326,7 +307,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, __t)
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class... _UTypes,
             enable_if_t<_DisambiguateTupleLike<const tuple<_UTypes...>&>::value, int> = 0,
             __select_constructor _Constraints =
@@ -354,7 +335,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, ::cuda::std::move(__t))
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class... _UTypes,
             enable_if_t<_DisambiguateTupleLike<tuple<_UTypes...>&&>::value, int> = 0,
             __select_constructor _Constraints =
@@ -383,7 +364,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, ::cuda::std::move(__t))
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class... _UTypes,
             enable_if_t<_DisambiguateTupleLike<const tuple<_UTypes...>&&>::value, int> = 0,
             __select_constructor _Constraints =
@@ -393,11 +374,11 @@ public:
 #endif // _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
 
   template <class _Tuple>
-  using _TupleLikeConstructible =
+  using _TupleLikeConstructible _CCCL_NODEBUG =
     _ConstructorConstraint<__tuple_constraints<_Tp...>::template __select_tuple_like_constructible_v<_Tuple>>;
 
   template <class _Tuple>
-  using _NothrowTupleLikeConstructible =
+  using _NothrowTupleLikeConstructible _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __nothrow_tuple_like_constructible_v<_Tuple>>;
 
   // NOLINTBEGIN(bugprone-forwarding-reference-overload)
@@ -417,7 +398,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, ::cuda::std::forward<_Tuple>(__t))
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class _Tuple,
             enable_if_t<_DisambiguateTupleLike<_Tuple>::value, int> = 0,
             class _Constraints                                      = _TupleLikeConstructible<_Tuple>,
@@ -427,7 +408,7 @@ public:
   // NOLINTEND(bugprone-forwarding-reference-overload)
 
   template <class _Alloc, class _Tuple>
-  using _NothrowTupleLikeAllocatorConstructible =
+  using _NothrowTupleLikeAllocatorConstructible _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __nothrow_uses_allocator_constructible_v<_Alloc, _Tuple>>;
 
   template <class _Alloc,
@@ -450,7 +431,7 @@ public:
       : __base_(__tuple_like_constructor_tag{}, allocator_arg_t(), __a, ::cuda::std::forward<_Tuple>(__t))
   {}
 
-#if defined(_CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY)
+#ifdef _CCCL_BUILTIN_REFERENCE_CONSTRUCTS_FROM_TEMPORARY
   template <class _Alloc,
             class _Tuple,
             enable_if_t<_DisambiguateTupleLike<_Tuple>::value, int> = 0,
@@ -485,7 +466,7 @@ public:
   }
 
   template <bool _IsConst, class... _UTypes>
-  using _ConvertingAssignable =
+  using _ConvertingAssignable _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __select_converting_assignable<_IsConst, _UTypes...>()>;
 
   // [tuple.assign]-15
@@ -534,11 +515,11 @@ public:
   }
 
   template <bool _IsConst, class _UTuple>
-  using _TupleLikeAssignable =
+  using _TupleLikeAssignable _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __select_tuple_like_assignable<_IsConst, _UTuple>()>;
 
   template <bool _IsConst, class _UTuple>
-  using _NothrowTupleLikeAssignable =
+  using _NothrowTupleLikeAssignable _CCCL_NODEBUG =
     bool_constant<__tuple_constraints<_Tp...>::template __nothrow_tuple_like_assignable<_IsConst, _UTuple>()>;
 
   // [tuple.assign]-39
@@ -761,8 +742,8 @@ public:
 
 namespace __tuple_common_ref
 {
-// Equivalent to __type_pair in type_list.h, but reimplemented here because we don't want to
-// pull in 1k lines of templates just for this.
+// Equivalent to __type_pair in type_list_operations.h, but reimplemented here because we don't want to
+// pull in that header just for this.
 template <class _Tp, class _Up>
 struct __type_pair
 {
@@ -852,7 +833,7 @@ template <size_t _Ip, class... _Tp>
 struct _CCCL_TYPE_VISIBILITY_DEFAULT tuple_element<_Ip, tuple<_Tp...>>
 {
   static_assert(_Ip < sizeof...(_Tp), "Index out of bounds in cuda::std::tuple_element<> (cuda::std::tuple)");
-  using type _CCCL_NODEBUG = tuple_element_t<_Ip, __tuple_types<_Tp...>>;
+  using type _CCCL_NODEBUG = __type_index_c<_Ip, _Tp...>;
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
@@ -869,7 +850,7 @@ template <::cuda::std::size_t _Ip, class... _Tp>
 struct tuple_element<_Ip, ::cuda::std::tuple<_Tp...>>
 {
   static_assert(_Ip < sizeof...(_Tp), "Index out of bounds in std::tuple_element<> (cuda::std::tuple)");
-  using type _CCCL_NODEBUG = ::cuda::std::tuple_element_t<_Ip, ::cuda::std::__tuple_types<_Tp...>>;
+  using type _CCCL_NODEBUG = ::cuda::std::__type_index_c<_Ip, _Tp...>;
 };
 
 _CCCL_END_NAMESPACE_STD

@@ -12,8 +12,10 @@
 
 #include <cuda/std/__exception/exception_macros.h>
 #include <cuda/std/__utility/typeid.h>
+#include <cuda/std/concepts>
 #include <cuda/std/string_view> // IWYU pragma: keep
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
 
 #include <cuda/experimental/execution.cuh>
 
@@ -138,7 +140,7 @@ struct checked_error_receiver
     }
     _CCCL_CATCH (const ::std::exception& e)
     {
-#if defined(_CCCL_NO_TYPEID)
+#ifdef _CCCL_NO_TYPEID
       INFO("expected an error completion; got a different error. what: " << e.what());
 #else
       INFO("expected an error completion; got a different error. what: " << e.what() << ", type: " << typeid(e).name());

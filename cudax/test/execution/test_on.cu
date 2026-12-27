@@ -8,7 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/devices>
+#include <cuda/std/concepts>
+
 #include <cuda/experimental/execution.cuh>
+#include <cuda/experimental/stream.cuh>
+
+#include <nv/target>
+
+#include <thread>
+#include <utility>
 
 #include "testing.cuh"
 

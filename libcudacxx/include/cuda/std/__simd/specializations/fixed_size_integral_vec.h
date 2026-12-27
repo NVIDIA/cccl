@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -104,7 +104,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
   _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE(__bitwise_or, |)
   _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE(__bitwise_xor, ^)
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#if _CCCL_CUDA_COMPILATION()
   // Unary arithmetic operations
 
   // x++ = x + 1
@@ -120,7 +120,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__s = __plus(__s, __one); return;))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(__s = __plus(__s, __one); return;)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -140,7 +140,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (__s = __plus(__s, __minus_one); return;))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(__s = __plus(__s, __minus_one); return;)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -161,7 +161,7 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f, (return __plus(__bitwise_not(__s), __one);))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return __plus(__bitwise_not(__s), __one);)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -187,9 +187,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vadd_8bit_x4(__lhs_u, __rhs_u));))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vadd_8bit_x4(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -213,9 +212,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vsub_8bit_x4(__lhs_u, __rhs_u));))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vsub_8bit_x4(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -243,9 +241,8 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vmin_8bit_x4<_Tp>(__lhs_u, __rhs_u));))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vmin_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
@@ -271,15 +268,14 @@ struct __simd_operations<_Tp, __fixed_size<_Np>, __simd_operations_small_integra
 #  if _CCCL_HAS_SIMD_8BIT()
       else if constexpr (sizeof(_Tp) == 1)
       {
-        NV_IF_TARGET(NV_HAS_FEATURE_SM_120f,
-                     (return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
-                               ::cuda::std::simd::__vmax_8bit_x4<_Tp>(__lhs_u, __rhs_u));))
+        _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ::cuda::std::simd::__copy_from_unsigned_storage<__simd_storage_t>(
+                                                       ::cuda::std::simd::__vmax_8bit_x4<_Tp>(__lhs_u, __rhs_u));)
       }
 #  endif // _CCCL_HAS_SIMD_8BIT()
     }
     return __base::__max_simd(__lhs, __rhs);
   }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_TILE_COMPILATION()
+#endif // _CCCL_CUDA_COMPILATION()
 };
 
 #undef _CCCL_SIMD_FIXED_SIZE_INTEGRAL_BINARY_BITWISE

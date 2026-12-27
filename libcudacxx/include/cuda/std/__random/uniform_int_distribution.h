@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -22,6 +22,7 @@
 
 #include <cuda/std/__bit/countl.h>
 #include <cuda/std/__bit/integral.h>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/is_valid.h>
 #include <cuda/std/__type_traits/conditional.h>
@@ -30,6 +31,18 @@
 #include <cuda/std/cstdint>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -41,8 +54,8 @@ public:
   using result_type = _UIntType;
 
 private:
-  using _Engine_result_type = typename _Engine::result_type;
-  using _Working_result_type =
+  using _Engine_result_type _CCCL_NODEBUG = typename _Engine::result_type;
+  using _Working_result_type _CCCL_NODEBUG =
     conditional_t<sizeof(_Engine_result_type) <= sizeof(result_type), result_type, _Engine_result_type>;
 
   _Engine& __e_;
@@ -65,7 +78,7 @@ public:
   _CCCL_HOST_DEVICE_API constexpr __independent_bits_engine(_Engine& __e, size_t __w) noexcept
       : __e_(__e)
       , __w_(__w)
-      , __n_(__w_ / __m + (__w_ % __m != 0))
+      , __n_((__w_ / __m) + static_cast<size_t>(__w_ % __m != 0))
   {
     // TODO(jfaibussowit):
     //
@@ -97,7 +110,7 @@ public:
         __y0_ = 0;
       }
     }
-    __n0_ = __n_ - __w_ % __n_;
+    __n0_ = __n_ - (__w_ % __n_);
     if (__w0_ < _WDt - 1)
     {
       __y1_ = (_Rp >> (__w0_ + 1)) << (__w0_ + 1);
@@ -172,7 +185,6 @@ public:
 
   class param_type
   {
-  private:
     result_type __a_ = result_type{0};
     result_type __b_ = numeric_limits<result_type>::max();
 
@@ -213,7 +225,7 @@ private:
 
 public:
   // constructors and reset functions
-  constexpr uniform_int_distribution() noexcept = default;
+  _CCCL_HIDE_FROM_ABI constexpr uniform_int_distribution() noexcept = default;
   _CCCL_HOST_DEVICE_API explicit constexpr uniform_int_distribution(
     result_type __a, result_type __b = numeric_limits<result_type>::max()) noexcept
       : __p_(param_type(__a, __b))
@@ -249,7 +261,7 @@ public:
     }
 
     size_t __w = __dt - ::cuda::std::countl_zero(__rp) - 1;
-    if ((__rp & ((numeric_limits<_UIntType>::max)() >> (__dt - __w))) != 0)
+    if ((__rp & (numeric_limits<_UIntType>::max() >> (__dt - __w))) != 0)
     {
       ++__w;
     }
@@ -306,7 +318,7 @@ public:
 
 #if _CCCL_HOSTED()
   template <class _CharT, class _Traits>
-  friend ::std::basic_ostream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_ostream<_CharT, _Traits>&
   operator<<(::std::basic_ostream<_CharT, _Traits>& __os, const uniform_int_distribution& __x)
   {
     using _Ostream = ::std::basic_ostream<_CharT, _Traits>;
@@ -321,7 +333,7 @@ public:
   }
 
   template <class _CharT, class _Traits>
-  friend ::std::basic_istream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_istream<_CharT, _Traits>&
   operator>>(::std::basic_istream<_CharT, _Traits>& __is, uniform_int_distribution& __x)
   {
     using _Istream = ::std::basic_istream<_CharT, _Traits>;
@@ -341,6 +353,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

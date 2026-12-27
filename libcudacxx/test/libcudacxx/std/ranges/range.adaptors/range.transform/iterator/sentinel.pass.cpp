@@ -10,6 +10,7 @@
 
 // class transform_view::<sentinel>;
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "../types.h"
@@ -59,7 +60,7 @@ TEST_FUNC constexpr bool test()
 int main(int, char**)
 {
   test();
-#if defined(_CCCL_BUILTIN_ADDRESSOF)
+#ifdef _CCCL_BUILTIN_ADDRESSOF
   static_assert(test());
 #endif // _CCCL_BUILTIN_ADDRESSOF
 

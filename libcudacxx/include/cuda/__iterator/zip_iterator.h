@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -52,7 +52,7 @@ struct __zv_iter_category_base_tag
 };
 
 template <class... _Iterators>
-using __zv_iter_category_base =
+using __zv_iter_category_base _CCCL_NODEBUG =
   ::cuda::std::conditional_t<__zip_iter_constraints<_Iterators...>::__all_forward,
                              __zv_iter_category_base_tag,
                              __zv_iter_category_base_none>;
@@ -121,9 +121,9 @@ class zip_iterator : public __zv_iter_category_base<_Iterators...>
   __zip_apply(const _Fn& __fun,
               const ::cuda::std::tuple<_Iterators...>& __tuple1,
               const ::cuda::std::tuple<_Iterators...>& __tuple2) //
-    noexcept(noexcept(__fun(__tuple1, __tuple2, ::cuda::std::make_index_sequence<sizeof...(_Iterators)>())))
+    noexcept(noexcept(__fun(__tuple1, __tuple2, ::cuda::std::index_sequence_for<_Iterators...>())))
   {
-    return __fun(__tuple1, __tuple2, ::cuda::std::make_index_sequence<sizeof...(_Iterators)>());
+    return __fun(__tuple1, __tuple2, ::cuda::std::index_sequence_for<_Iterators...>());
   }
 
 public:
@@ -150,7 +150,7 @@ public:
       : __current_(::cuda::std::move(__iters)...)
   {}
 
-  using iterator_concept = decltype(__get_zip_iterator_concept<_Iterators...>());
+  using iterator_concept = decltype(::cuda::__get_zip_iterator_concept<_Iterators...>());
   using value_type       = ::cuda::std::tuple<__zip_maybe_proxy_value_type_t<_Iterators>...>;
   using reference        = ::cuda::std::tuple<__zip_maybe_proxy_reference_t<_Iterators>...>;
   using difference_type  = ::cuda::std::common_type_t<::cuda::std::iter_difference_t<_Iterators>...>;

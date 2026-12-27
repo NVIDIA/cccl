@@ -85,6 +85,12 @@ mutable overload whose modifications are, by their nature, not instrumented.
 Conversions that change the accuracy level are explicit in every direction, mirroring ``fpmp2``
 itself, and copy the limbs without renormalizing: ``fp32mp2_stat_low(x)``.
 
+A scalar converts into the wrapper as it does into the wrapped type: implicitly where ``fpmp2``
+converts implicitly, by a cast where ``fpmp2`` asks for one, and to the same two limbs. With the
+default ``CCCL_FPMP_EXPLICIT_CASTS=1``, ``fp32mp2_stat s = d;`` and ``s = d;`` are therefore
+rejected for a ``double``, as they are for ``fp32mp2``, while ``fp32mp2_stat(d)`` is accepted.
+A class type that converts to a scalar constructs the wrapper wherever it constructs ``fpmp2``.
+
 Selective instrumentation
 -------------------------
 
@@ -494,3 +500,13 @@ That is what "compare the same workload across types" produces: the operation co
 are measuring the same thing, and the event counters show what changed — here, that the same
 algorithm crosses into lossy territory forty iterations early when the pair is built from
 ``float``.
+
+Optimization guide
+------------------
+
+Several of the recommendations for the ``fpmp`` types — whether ``low`` is safe and where to
+renormalize, where ``high`` pays, whether the pair is earning its cost — are decided from this
+record. The :ref:`FP optimization guide <libcudacxx-extended-api-fp-optimization-guide-fptool>`
+gives the order to read it in for that purpose, and its
+:ref:`Using fpmp efficiently <libcudacxx-extended-api-fp-optimization-guide-fpmp>` section the
+recommendations themselves.

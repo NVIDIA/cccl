@@ -3,16 +3,22 @@
 
 #pragma once
 
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/util_device.cuh>
 
 #include <thrust/system/cuda/detail/core/triple_chevron_launch.h>
 
-#include <cuda/std/__algorithm/find.h>
+#include <cuda/devices>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/optional>
 #include <cuda/std/span>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include <c2h/catch2_test_helper.h>
 
@@ -22,7 +28,7 @@
 //! catch2_test_launch_helper.h to verify that CUB device-scope algorithms use the stream and (optionally)
 //! only the kernels provided through their environment.
 
-struct get_allowed_kernels_t
+struct get_allowed_kernels_t : cuda::std::execution::__basic_query<get_allowed_kernels_t>
 {};
 
 [[nodiscard]] inline _CCCL_API cuda::std::execution::prop<get_allowed_kernels_t, cuda::std::span<void*>>

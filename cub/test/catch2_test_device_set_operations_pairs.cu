@@ -5,19 +5,23 @@
 
 #include <cub/device/device_set_operations.cuh>
 
+#include <thrust/device_vector.h>
+#include <thrust/memory.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
-#include <cuda/std/type_traits>
+#include <cuda/std/functional>
 
 #include <algorithm>
 #include <cstddef>
-
-#include <test_util.h>
+#include <cstdint>
+#include <iterator>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
+#include <c2h/vector_generators.h>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -47,7 +51,7 @@ inline constexpr bool is_custom_type_v<c2h::custom_type_t<Ps...>> = true;
 template <typename ValueT, typename KeyT>
 ValueT make_tagged_value(KeyT key, std::size_t source)
 {
-  const std::size_t tag = static_cast<std::size_t>(key) * 2 + source;
+  const std::size_t tag = (static_cast<std::size_t>(key) * 2) + source;
   if constexpr (is_custom_type_v<ValueT>)
   {
     ValueT value{};
@@ -139,7 +143,7 @@ void test_pairs(LaunchT launch, StdOp std_op, bool values_from_first_input_only,
     const std::size_t tag       = value_tag(values_out_h[i]);
     CAPTURE(i, keys_out_h[i], tag, key_value);
     // The value must belong to the emitted key: either the first-input tag (key*2) or the second-input tag (key*2+1).
-    REQUIRE((tag == key_value * 2 || tag == key_value * 2 + 1));
+    REQUIRE((tag == key_value * 2 || tag == (key_value * 2) + 1));
     if (values_from_first_input_only)
     {
       REQUIRE(tag == key_value * 2);
@@ -282,7 +286,7 @@ using pair_types =
                  type_pair<std::int64_t, std::int32_t>, // wide key
                  type_pair<std::int16_t, std::int64_t>, // wide value
                  type_pair<std::int32_t, // custom value type -> vsmem
-                           c2h::custom_type_t<c2h::equal_comparable_t, c2h::huge_data<16>::type>>>;
+                           c2h::custom_type_t<c2h::equal_comparable_t, c2h::huge_data<32>::type>>>;
 
 // Run every key/value combination across a range of input-size regimes: both empty, one side empty, single element,
 // very asymmetric, small, medium (a few tiles), and large (many tiles). The sizes are a runtime GENERATE sweep, so they

@@ -8,8 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <tuple>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 
@@ -25,7 +31,7 @@ int main()
    */
 
   std::vector<double> A(M * N);
-  auto lA = ctx.logical_data(make_slice(&A[0], std::tuple<size_t, size_t>{M, N}, M));
+  auto lA = ctx.logical_data(make_slice(A.data(), std::tuple<size_t, size_t>{M, N}, M));
 
   ctx.parallel_for(lA.shape(), lA.write())->*[=] _CCCL_DEVICE(size_t i, size_t j, auto sA) {
     sA(i, j) = 42.0;
@@ -55,7 +61,7 @@ int main()
   };
 
   std::vector<double> B(M * N);
-  auto lB = ctx.logical_data(make_slice(&B[0], std::tuple<size_t, size_t>{M, N}, M));
+  auto lB = ctx.logical_data(make_slice(B.data(), std::tuple<size_t, size_t>{M, N}, M));
 
   ctx.parallel_for(lB.shape(), lB.write())->*[=] _CCCL_DEVICE(size_t i, size_t j, auto sB) {
     sB(i, j) = 42.0;
@@ -84,8 +90,22 @@ int main()
     checkedB = true;
   };
 
+  /*
+   * Test a shape with more than 2^32 indices: the last index must be visited
+   */
+  const size_t N_large = (size_t(1) << 32) + 1;
+  int last_visited     = 0;
+  auto lC              = ctx.logical_data(make_slice(&last_visited, 1));
+  ctx.parallel_for(box(N_large), lC.rw())->*[=] _CCCL_DEVICE(size_t i, auto sC) {
+    if (i == N_large - 1)
+    {
+      sC(0) = 1;
+    }
+  };
+
   ctx.finalize();
 
   assert(checkedA);
   assert(checkedB);
+  _CCCL_ASSERT(last_visited == 1, "Invalid result");
 }

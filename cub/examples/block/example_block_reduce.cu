@@ -15,10 +15,11 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_reduce.cuh>
-#include <cub/block/block_store.cuh>
+#include <cub/util_debug.cuh>
 
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
+#include <ctime>
 
 #include "../../test/test_util.h"
 
@@ -118,9 +119,9 @@ void Test()
   int* d_in          = nullptr;
   int* d_out         = nullptr;
   clock_t* d_elapsed = nullptr;
-  cudaMalloc(reinterpret_cast<void**>(&d_in), sizeof(int) * TILE_SIZE);
-  cudaMalloc(reinterpret_cast<void**>(&d_out), sizeof(int) * 1);
-  cudaMalloc(reinterpret_cast<void**>(&d_elapsed), sizeof(clock_t));
+  CubDebugExit(cudaMalloc(reinterpret_cast<void**>(&d_in), sizeof(int) * TILE_SIZE));
+  CubDebugExit(cudaMalloc(reinterpret_cast<void**>(&d_out), sizeof(int) * 1));
+  CubDebugExit(cudaMalloc(reinterpret_cast<void**>(&d_elapsed), sizeof(clock_t)));
 
   // Display input problem data
   if (g_verbose)
@@ -139,7 +140,7 @@ void Test()
     MaxSmOccupancy(max_sm_occupancy, BlockReduceKernel<BlockThreads, ItemsPerThread, ALGORITHM>, BlockThreads));
 
   // Copy problem to device
-  cudaMemcpy(d_in, h_in, sizeof(int) * TILE_SIZE, cudaMemcpyHostToDevice);
+  CubDebugExit(cudaMemcpy(d_in, h_in, sizeof(int) * TILE_SIZE, cudaMemcpyHostToDevice));
 
   printf("BlockReduce algorithm %s on %d items (%d timing iterations, %d blocks, %d threads, %d items per thread, %d "
          "SM occupancy):\n",
@@ -168,7 +169,7 @@ void Test()
   for (int i = 0; i < g_timing_iterations; ++i)
   {
     // Copy problem to device
-    cudaMemcpy(d_in, h_in, sizeof(int) * TILE_SIZE, cudaMemcpyHostToDevice);
+    CubDebugExit(cudaMemcpy(d_in, h_in, sizeof(int) * TILE_SIZE, cudaMemcpyHostToDevice));
 
     timer.Start();
 
@@ -189,10 +190,10 @@ void Test()
   CubDebugExit(cudaDeviceSynchronize());
 
   // Display timing results
-  const float avg_millis          = elapsed_millis / static_cast<float>(g_timing_iterations);
-  const float avg_items_per_sec   = float(TILE_SIZE * g_grid_size) / avg_millis / 1000.0f;
-  const float avg_clocks          = float(elapsed_clocks) / static_cast<float>(g_timing_iterations);
-  const float avg_clocks_per_item = avg_clocks / TILE_SIZE;
+  const double avg_millis          = static_cast<double>(elapsed_millis) / g_timing_iterations;
+  const double avg_items_per_sec   = double(TILE_SIZE * g_grid_size) / avg_millis / 1000.0;
+  const double avg_clocks          = double(elapsed_clocks) / g_timing_iterations;
+  const double avg_clocks_per_item = avg_clocks / TILE_SIZE;
 
   printf("\tAverage BlockReduce::Sum clocks: %.3f\n", avg_clocks);
   printf("\tAverage BlockReduce::Sum clocks per item: %.3f\n", avg_clocks_per_item);
@@ -200,25 +201,19 @@ void Test()
   printf("\tAverage million items / sec: %.4f\n", avg_items_per_sec);
 
   // Cleanup
-  if (h_in)
-  {
-    delete[] h_in;
-  }
-  if (h_gpu)
-  {
-    delete[] h_gpu;
-  }
+  delete[] h_in;
+  delete[] h_gpu;
   if (d_in)
   {
-    cudaFree(d_in);
+    CubDebugExit(cudaFree(d_in));
   }
   if (d_out)
   {
-    cudaFree(d_out);
+    CubDebugExit(cudaFree(d_out));
   }
   if (d_elapsed)
   {
-    cudaFree(d_elapsed);
+    CubDebugExit(cudaFree(d_elapsed));
   }
 }
 

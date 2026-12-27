@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -49,6 +49,11 @@ template <>
 inline constexpr bool __is_extended_floating_point_v<__nv_fp8_e5m2> = true;
 #endif // _CCCL_HAS_NVFP8_E5M2()
 
+#if _CCCL_HAS_NVFP8_UE5M3()
+template <>
+inline constexpr bool __is_extended_floating_point_v<__nv_fp8_ue5m3> = true;
+#endif // _CCCL_HAS_NVFP8_UE5M3()
+
 #if _CCCL_HAS_NVFP8_E8M0()
 template <>
 inline constexpr bool __is_extended_floating_point_v<__nv_fp8_e8m0> = true;
@@ -76,6 +81,15 @@ inline constexpr bool __is_extended_floating_point_v<__float128> = true;
 
 template <class _Tp>
 inline constexpr bool __is_cv_extended_floating_point_v = __is_extended_floating_point_v<::cuda::std::remove_cv_t<_Tp>>;
+
+// When clang compiles device code for an ARM64 host, a lookup of `__hlt` that finds no declaration declares the MSVC
+// intrinsic `unsigned int __hlt(unsigned int, ...)` in the global namespace, which also disables ADL for that call.
+// This declaration ends the lookup before that. It is never viable, so the call resolves to the overloads that ADL
+// finds in `<cuda_fp16.h>` and `<cuda_bf16.h>`. Other namespaces that call `__hlt` unqualified import it with a
+// using-declaration.
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+void __hlt() = delete;
+#endif // ARM64 Clang
 
 _CCCL_END_NAMESPACE_CUDA_STD
 

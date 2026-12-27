@@ -29,6 +29,7 @@
 //   inline constexpr in_place_index_t<I> in_place_index{};
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/utility>
 
 #include "test_macros.h"

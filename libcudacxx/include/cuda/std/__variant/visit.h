@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -129,7 +129,8 @@ _CCCL_API constexpr decltype(auto) visit(_Visitor&& __visitor, _Vs&&... __vs)
 {
   using __variant_detail::__visitation::__variant;
   ::cuda::std::__throw_if_valueless(::cuda::std::forward<_Vs>(__vs)...);
-  return __variant::__visit_value(::cuda::std::forward<_Visitor>(__visitor), ::cuda::std::forward<_Vs>(__vs)...);
+  return ::cuda::std::__variant_detail::__visitation::__variant::__visit_value(
+    ::cuda::std::forward<_Visitor>(__visitor), ::cuda::std::forward<_Vs>(__vs)...);
 }
 
 template <class _Rp,
@@ -140,7 +141,8 @@ _CCCL_API constexpr _Rp visit(_Visitor&& __visitor, _Vs&&... __vs)
 {
   using __variant_detail::__visitation::__variant;
   ::cuda::std::__throw_if_valueless(::cuda::std::forward<_Vs>(__vs)...);
-  return __variant::__visit_value<_Rp>(::cuda::std::forward<_Visitor>(__visitor), ::cuda::std::forward<_Vs>(__vs)...);
+  return ::cuda::std::__variant_detail::__visitation::__variant::__visit_value<_Rp>(
+    ::cuda::std::forward<_Visitor>(__visitor), ::cuda::std::forward<_Vs>(__vs)...);
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

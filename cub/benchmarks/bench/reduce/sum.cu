@@ -6,6 +6,9 @@
 
 // Tuning parameters found for signed integer types apply equally for unsigned integer types
 
+#include <cuda/__cccl_config>
+#include <cuda/std/__functional/operations.h>
+
 #include <nvbench_helper.cuh>
 
 // %RANGE% TUNE_ITEMS_PER_THREAD ipt 7:24:1
@@ -29,4 +32,4 @@ using value_types =
               >;
 #endif
 using op_t = ::cuda::std::plus<>;
-#include "base.cuh"
+#include "base.cuh" // IWYU pragma: keep

@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cub/detail/choose_offset.cuh>
 #include <cub/device/device_scan.cuh>
+#include <cub/device/device_transform.cuh>
 
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/__runtime/api_wrapper.h>
 #include <cuda/iterator>
 #include <cuda/std/tuple>
 
-#include <look_back_helper.cuh>
+#include <cstddef>
+
 #include <nvbench_helper.cuh>
 
 // %RANGE% TUNE_ITEMS ipt 7:24:1
@@ -79,7 +81,7 @@ bool validation(const thrust::device_vector<TupleT>& input,
                 ScanOpT op,
                 cudaStream_t stream)
 {
-  cudaStreamSynchronize(stream);
+  _CCCL_TRY_RUNTIME_API(cudaStreamSynchronize, "Sync failed", stream);
 
   using tuple_t = TupleT;
   thrust::host_vector<tuple_t> h_input(input);

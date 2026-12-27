@@ -21,7 +21,7 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -29,19 +29,172 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cassert>
+
 #include <cuda/experimental/__stf/graph/internal/event_types.cuh>
+#include <cuda/experimental/__stf/internal/async_prereq.cuh>
 #include <cuda/experimental/__stf/internal/backend_ctx.cuh> // graph_task<> has-a backend_ctx_untyped
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 #include <cuda/experimental/__stf/internal/frozen_logical_data.cuh>
 #include <cuda/experimental/__stf/internal/logical_data.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
+#include <cuda/experimental/__stf/internal/task.cuh>
+#include <cuda/experimental/__stf/internal/task_dep.cuh>
+#include <cuda/experimental/__stf/internal/task_statistics.cuh>
 #include <cuda/experimental/__stf/internal/void_interface.cuh>
+#include <cuda/experimental/__stf/utility/core.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
+#include <cuda/experimental/__stf/utility/dimensions.cuh>
 #include <cuda/experimental/__stf/utility/exception_policy.cuh>
+#include <cuda/experimental/__stf/utility/handle.cuh>
+#include <cuda/experimental/__stf/utility/unittest.cuh>
 
+#include <algorithm>
+#include <functional>
 #include <mutex>
+#include <tuple>
+#include <vector>
 
 namespace cuda::experimental::stf
 {
 template <typename... Deps>
 class graph_task;
+
+namespace reserved
+{
+/**
+ * @brief End a stream capture that a failing task body may have left open.
+ *
+ * Called from a fail guard, with the body's exception in flight. If `stream` is still capturing
+ * (an invalidated capture counts: it must be ended to restore the stream), the capture is ended.
+ * With `owns_graph`, the graph the capture produced belongs to nobody yet and is destroyed;
+ * `leftover` is the graph of a capture that had already ended into a local before the throw,
+ * destroyed for the same reason. Without `owns_graph`, EndCapture returns the context's own
+ * graph, which is left alone.
+ *
+ * Runs under `sump::abort`: a failing status query must not be mistaken for "not capturing",
+ * and with an exception already in flight a second failure has nowhere to go.
+ */
+inline void abandon_capture(cudaStream_t stream, bool owns_graph, cudaGraph_t leftover = nullptr) noexcept
+{
+  sump::abort->*[&] {
+    if (cuda_try<cudaStreamIsCapturing>(stream) != cudaStreamCaptureStatusNone)
+    {
+      cudaGraph_t discarded = cuda_try<cudaStreamEndCapture>(stream);
+      if (owns_graph && discarded)
+      {
+        cuda_try<cudaGraphDestroy>(discarded);
+      }
+    }
+    else if (owns_graph && leftover)
+    {
+      cuda_try<cudaGraphDestroy>(leftover);
+    }
+  };
+}
+
+//! \brief The lock a started graph task holds on the graph mutex of its context.
+//!
+//! This is a `unique_lock` which, when assertions are enabled, also records in a thread-local
+//! list the mutexes its thread holds this way, so that graph_task<>::start() can detect a thread
+//! that is about to lock a mutex it already holds. The record follows the lock on every path
+//! that releases the mutex (end of the task, destruction or move-assignment of a started task);
+//! without assertions the class is a plain `unique_lock`: same layout, no extra code.
+class graph_task_lock
+{
+public:
+  graph_task_lock() = default;
+
+  // The mutex stays held by the same thread: the record does not change
+  graph_task_lock(graph_task_lock&&) = default;
+
+  graph_task_lock& operator=(graph_task_lock&& other) noexcept
+  {
+    forget();
+    lock_ = mv(other.lock_);
+    return *this;
+  }
+
+  ~graph_task_lock()
+  {
+    forget();
+  }
+
+  //! Keep a mutex that the calling thread has just locked
+  graph_task_lock& operator=(::std::unique_lock<::std::mutex>&& lock) noexcept
+  {
+    forget();
+    lock_ = ::std::move(lock);
+    record();
+    return *this;
+  }
+
+  //! Give the mutex back to the caller, still locked
+  [[nodiscard]] ::std::unique_lock<::std::mutex> release() noexcept
+  {
+    forget();
+    return mv(lock_);
+  }
+
+  [[nodiscard]] bool owns_lock() const noexcept
+  {
+    return lock_.owns_lock();
+  }
+
+  //! True if the calling thread holds `m` through a started graph task (always false without
+  //! assertions, where nothing is recorded).
+  [[nodiscard]] static bool held_by_this_thread([[maybe_unused]] const ::std::mutex& m) noexcept
+  {
+#ifdef CCCL_ENABLE_HOST_ASSERTIONS
+    const auto& held = held_mutexes();
+    return ::std::find(held.begin(), held.end(), &m) != held.end();
+#else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
+    return false;
+#endif // !CCCL_ENABLE_HOST_ASSERTIONS
+  }
+
+private:
+#ifdef CCCL_ENABLE_HOST_ASSERTIONS
+  // The owner of a mutex is looked up by a thread that does not hold it, so it cannot be a
+  // plain field next to the mutex. A thread-local list makes the lookup race-free by
+  // construction: a thread only ever reads what it wrote itself.
+  static ::std::vector<const ::std::mutex*>& held_mutexes() noexcept
+  {
+    static thread_local ::std::vector<const ::std::mutex*> held;
+    return held;
+  }
+
+  void record()
+  {
+    if (lock_.owns_lock())
+    {
+      held_mutexes().push_back(lock_.mutex());
+    }
+  }
+
+  void forget() noexcept
+  {
+    if (lock_.owns_lock())
+    {
+      auto& held    = held_mutexes();
+      const auto it = ::std::find(held.begin(), held.end(), lock_.mutex());
+      _CCCL_ASSERT(it != held.end(),
+                   "a graph task was ended or destroyed on another thread than the one that started it");
+      if (it != held.end())
+      {
+        held.erase(it);
+      }
+    }
+  }
+#else // ^^^ CCCL_ENABLE_HOST_ASSERTIONS ^^^ / vvv !CCCL_ENABLE_HOST_ASSERTIONS vvv
+  void record() noexcept {}
+  void forget() noexcept {}
+#endif // !CCCL_ENABLE_HOST_ASSERTIONS
+
+  ::std::unique_lock<::std::mutex> lock_;
+};
+} // namespace reserved
 
 /** @brief This describes an untyped task within a CUDA graph.
  *
@@ -68,9 +221,7 @@ public:
       , graph_mutex(graph_mutex)
       , stage(stage)
       , ctx(mv(ctx))
-  {
-    this->ctx.increment_task_count();
-  }
+  {}
 
   graph_task(graph_task&&)            = default;
   graph_task& operator=(graph_task&&) = default;
@@ -81,6 +232,11 @@ public:
 
   graph_task& start()
   {
+    // Checked before locking: relocking a std::mutex on the thread that holds it is undefined
+    // behavior, and in practice it hangs. (Starting the same task twice is reported by acquire().)
+    _CCCL_ASSERT(graph_lock_.owns_lock() || !reserved::graph_task_lock::held_by_this_thread(graph_mutex.get()),
+                 "a second graph task of this context was started on the same thread before the first one was ended");
+
     auto lock = lock_ctx_graph();
 
     event_list ready_prereqs = acquire(ctx);
@@ -108,11 +264,9 @@ public:
       const cudaStream_t stream = get_exec_place().getStream(ctx.async_resources().get_place_resources(), true).stream;
 #if _CCCL_CTK_AT_LEAST(12, 3)
       // New path: capture directly into ctx_graph via cudaStreamBeginCaptureToGraph.
-      // ctx_graph is mutated for the full capture interval, so graph_mutex must
-      // stay held across the start()/end_uncleared() boundary; transfer ownership
-      // into the task-owned capture_lock_ member here.
+      // ctx_graph is mutated for the full capture interval, which is one more reason
+      // why graph_mutex stays held until end_uncleared() (see graph_lock_).
       begin_capture_into_ctx_graph(stream, ctx_graph, ready_dependencies);
-      capture_lock_ = mv(lock);
 #else // _CCCL_CTK_AT_LEAST(12, 3)
       // Legacy path (CTK 12.0-12.2): capture into a fresh per-task graph and
       // embed it as a child-graph node in ctx_graph from end_uncleared(). The
@@ -130,8 +284,7 @@ public:
 
     // DOT tracing and set_ready_prereqs must not throw after capture has begun,
     // or the stream would be left capturing. Abort instead.
-    ON_THROW(abort)
-    {
+    sump::abort->*[&] {
       if (dot.is_tracing())
       {
         dot.template add_vertex<task, logical_data_untyped>(*this);
@@ -139,6 +292,13 @@ public:
 
       set_ready_prereqs(mv(ready_prereqs));
     };
+
+    // acquire() has locked the logical data of this task, and they stay locked until the task
+    // is released. Keep graph_mutex as well until end_uncleared(): if it were released here
+    // and taken again while the task builds its nodes, this thread would wait for graph_mutex
+    // while holding its data, and another thread inside start() would wait for the same data
+    // while holding graph_mutex.
+    graph_lock_ = mv(lock);
 
     return *this;
   }
@@ -154,17 +314,12 @@ public:
   //! construction is unusable. Report and abort.
   graph_task<>& end_uncleared() noexcept
   {
-    ON_THROW(abort)
-    {
-#if _CCCL_CTK_AT_LEAST(12, 3)
-      // On the capture path, graph_mutex was acquired in start() and lives in
-      // capture_lock_. Move it into a local unique_lock so RAII releases it at
-      // the end of this function. On the non-capture path, acquire a fresh lock
-      // here just like the legacy code did.
-      ::std::unique_lock<::std::mutex> lock = is_capture_enabled() ? mv(capture_lock_) : lock_ctx_graph();
-#else // _CCCL_CTK_AT_LEAST(12, 3)
-      ::std::scoped_lock<::std::mutex> lock(graph_mutex);
-#endif // _CCCL_CTK_AT_LEAST(12, 3)
+    sump::abort->*[&] {
+      // graph_mutex was acquired in start() and lives in graph_lock_. Move it into a local
+      // unique_lock so RAII releases it at the end of this function. A task that was not
+      // started holds nothing, and takes the mutex here.
+      ::std::unique_lock<::std::mutex> lock =
+        graph_lock_.owns_lock() ? graph_lock_.release() : ::std::unique_lock<::std::mutex>(graph_mutex.get());
 
       if (is_capture_enabled())
       {
@@ -307,20 +462,12 @@ public:
 
   void populate_deps_scheduling_info() const
   {
-    // Error checking copied from acquire() in acquire_release()
-
-    int index        = 0;
     const auto& deps = get_task_deps();
+    reserved::ensure_task_deps_initialized(deps);
     for (const auto& dep : deps)
     {
-      if (!dep.get_data().is_initialized())
-      {
-        fprintf(stderr, "Error: dependency number %d is an uninitialized logical data.\n", index);
-        abort();
-      }
       dep.set_symbol(dep.get_data().get_symbol());
       dep.set_data_footprint(dep.get_data().get_data_interface().data_footprint());
-      index++;
     }
   }
 
@@ -369,44 +516,15 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-    auto& dot        = *ctx.get_dot();
-    auto& statistics = reserved::task_statistics::instance();
-
-    // cudaEvent_t start_event, end_event;
-
-    const bool record_time = schedule_task() || statistics.is_calibrating_to_file();
+    // Graph tasks are not timed: the body is captured into a graph, so there is no wall-clock
+    // interval to measure here. schedule_task() still runs for its placement decision.
+    schedule_task();
 
     start();
-
-    if (record_time)
-    {
-      // Events must be created here to avoid issues with multi-gpu
-      // cuda_safe_call(cudaEventCreate(&start_event));
-      // cuda_safe_call(cudaEventCreate(&end_event));
-      // cuda_safe_call(cudaEventRecord(start_event));
-    }
 
     SCOPE(exit)
     {
       end_uncleared();
-      if (record_time)
-      {
-        // cuda_safe_call(cudaEventRecord(end_event));
-        // cuda_safe_call(cudaEventSynchronize(end_event));
-
-        float milliseconds = 0;
-        // cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-        if (dot.is_tracing())
-        {
-          dot.template add_vertex_timing<task>(*this, milliseconds);
-        }
-
-        if (statistics.is_calibrating())
-        {
-          statistics.log_task_time(*this, milliseconds);
-        }
-      }
       clear();
     };
 
@@ -425,25 +543,11 @@ public:
       // the full capture interval, so graph_mutex must be held throughout.
       auto lock = lock_ctx_graph();
       begin_capture_into_ctx_graph(capture_stream, ctx_graph, ready_dependencies);
-      // If the user lambda throws, end the capture so the stream is not left
-      // capturing. EndCapture returns ctx_graph here — do not destroy it.
+      // If the user lambda throws, end the capture so the stream is not left capturing.
+      // EndCapture returns ctx_graph here, which stays owned by the context.
       SCOPE(fail)
       {
-        // This guard can fire after the success path has already ended the
-        // capture (throwing work follows EndCapture within this scope), so
-        // only end a capture that is still active.
-        cudaStreamCaptureStatus status = cudaStreamCaptureStatusNone;
-        // cuda_safe_call: a failing status query here (e.g. a prior sticky
-        // error surfacing through this API) must not be mistaken for "not
-        // capturing" -- report and abort instead of skipping the EndCapture.
-        cuda_safe_call(cudaStreamIsCapturing(capture_stream, &status));
-        // != None on purpose: an Invalidated capture must still be ended to
-        // restore the stream.
-        if (status != cudaStreamCaptureStatusNone)
-        {
-          cudaGraph_t discarded = nullptr;
-          cuda_safe_call(cudaStreamEndCapture(capture_stream, &discarded));
-        }
+        reserved::abandon_capture(capture_stream, /* owns_graph */ false);
       };
 
       // Launch the user provided function
@@ -459,30 +563,9 @@ public:
       cuda_try<cudaStreamBeginCapture>(capture_stream, cudaStreamCaptureModeRelaxed);
       SCOPE(fail)
       {
-        // May fire after the success path already ended the capture; only
-        // end a capture that is still active. Past that point the captured
-        // graph sits in childGraph until set_child_graph takes ownership
-        // (childGraph is nulled right after); destroy it rather than leak.
-        cudaStreamCaptureStatus status = cudaStreamCaptureStatusNone;
-        // cuda_safe_call: a failing status query here (e.g. a prior sticky
-        // error surfacing through this API) must not be mistaken for "not
-        // capturing" -- report and abort instead of skipping the EndCapture.
-        cuda_safe_call(cudaStreamIsCapturing(capture_stream, &status));
-        // != None on purpose: an Invalidated capture must still be ended to
-        // restore the stream.
-        if (status != cudaStreamCaptureStatusNone)
-        {
-          cudaGraph_t discarded = nullptr;
-          cuda_safe_call(cudaStreamEndCapture(capture_stream, &discarded));
-          if (discarded)
-          {
-            cuda_safe_call(cudaGraphDestroy(discarded));
-          }
-        }
-        else if (childGraph != nullptr)
-        {
-          cuda_safe_call(cudaGraphDestroy(childGraph));
-        }
+        // Past EndCapture the captured graph sits in childGraph until set_child_graph takes
+        // ownership (childGraph is nulled right after); destroy it rather than leak.
+        reserved::abandon_capture(capture_stream, /* owns_graph */ true, childGraph);
       };
 
       // Launch the user provided function
@@ -562,9 +645,17 @@ public:
     return ctx_graph;
   }
 
+  //! \brief Lock the graph of the context for the code that adds nodes to it.
+  //!
+  //! Between start() and end_uncleared() the task already holds the mutex (see graph_lock_),
+  //! and the returned lock owns nothing.
   [[nodiscard]] ::std::unique_lock<::std::mutex> lock_ctx_graph()
   {
-    return ::std::unique_lock<::std::mutex>(graph_mutex);
+    if (graph_lock_.owns_lock())
+    {
+      return {};
+    }
+    return ::std::unique_lock<::std::mutex>(graph_mutex.get());
   }
 
   /**
@@ -692,16 +783,24 @@ private:
   // If we are building our graph by hand
   ::std::vector<cudaGraphNode_t> done_nodes;
 
-#if _CCCL_CTK_AT_LEAST(12, 3)
-  // On the CTK 12.3+ capture path, ctx_graph is mutated for the full capture
-  // interval (BeginCaptureToGraph .. user work .. GetCaptureInfo .. EndCapture
-  // .. AddEmptyNode), which spans the start()/end_uncleared() method boundary.
+  // graph_mutex is held from start() to end_uncleared(), for two reasons.
+  // - Lock order: acquire() locks the logical data of the task inside start(), under
+  //   graph_mutex, and they stay locked until the task is released. Taking graph_mutex again
+  //   in between would wait for it while holding data, which deadlocks against a thread that
+  //   is inside start() for a task on the same data.
+  // - On the CTK 12.3+ capture path, ctx_graph is mutated for the full capture interval
+  //   (BeginCaptureToGraph .. user work .. GetCaptureInfo .. EndCapture .. AddEmptyNode).
   // We hand ownership of graph_mutex from start() into this member, then move
   // it back into a local scope-bound lock in end_uncleared() so RAII releases
   // the mutex even if user code throws between start() and end_uncleared().
   // unique_lock is move-only — that is why graph_task<> is move-only too.
-  ::std::unique_lock<::std::mutex> capture_lock_;
-#endif // _CCCL_CTK_AT_LEAST(12, 3)
+  // A std::mutex must be unlocked by the thread that locked it, so a task is ended on the thread
+  // that started it. The mutex is also held while the caller's code runs between start() and
+  // end_uncleared(): a caller that holds a lock of its own there (the GIL, in the Python
+  // bindings) must not let another thread wait for graph_mutex while holding that lock.
+  // For the same reason a thread cannot start a second task of this context before it has ended
+  // the first: start() asserts it, with the help of the record kept by graph_task_lock.
+  reserved::graph_task_lock graph_lock_;
 
   backend_ctx_untyped ctx;
 };
@@ -759,44 +858,15 @@ public:
   template <typename Fun>
   void operator->*(Fun&& f)
   {
-    auto& dot        = *ctx.get_dot();
-    auto& statistics = reserved::task_statistics::instance();
-
-    // cudaEvent_t start_event, end_event;
-
-    const bool record_time = schedule_task() || statistics.is_calibrating_to_file();
+    // Graph tasks are not timed: the body is captured into a graph, so there is no wall-clock
+    // interval to measure here. schedule_task() still runs for its placement decision.
+    schedule_task();
 
     start();
-
-    if (record_time)
-    {
-      // Events must be created here to avoid issues with multi-gpu
-      // cuda_safe_call(cudaEventCreate(&start_event));
-      // cuda_safe_call(cudaEventCreate(&end_event));
-      // cuda_safe_call(cudaEventRecord(start_event));
-    }
 
     SCOPE(exit)
     {
       end_uncleared();
-      if (record_time)
-      {
-        // cuda_safe_call(cudaEventRecord(end_event));
-        // cuda_safe_call(cudaEventSynchronize(end_event));
-
-        float milliseconds = 0;
-        // cuda_safe_call(cudaEventElapsedTime(&milliseconds, start_event, end_event));
-
-        if (dot.is_tracing())
-        {
-          dot.template add_vertex_timing<task>(*this, milliseconds);
-        }
-
-        if (statistics.is_calibrating())
-        {
-          statistics.log_task_time(*this, milliseconds);
-        }
-      }
       clear();
     };
 
@@ -827,25 +897,11 @@ public:
 #if _CCCL_CTK_AT_LEAST(12, 3)
       // New path: capture directly into ctx_graph.
       begin_capture_into_ctx_graph(capture_stream, ctx_graph, ready_dependencies);
-      // If the user lambda throws, end the capture so the stream is not left
-      // capturing. EndCapture returns ctx_graph here — do not destroy it.
+      // If the user lambda throws, end the capture so the stream is not left capturing.
+      // EndCapture returns ctx_graph here, which stays owned by the context.
       SCOPE(fail)
       {
-        // This guard can fire after the success path has already ended the
-        // capture (throwing work follows EndCapture within this scope), so
-        // only end a capture that is still active.
-        cudaStreamCaptureStatus status = cudaStreamCaptureStatusNone;
-        // cuda_safe_call: a failing status query here (e.g. a prior sticky
-        // error surfacing through this API) must not be mistaken for "not
-        // capturing" -- report and abort instead of skipping the EndCapture.
-        cuda_safe_call(cudaStreamIsCapturing(capture_stream, &status));
-        // != None on purpose: an Invalidated capture must still be ended to
-        // restore the stream.
-        if (status != cudaStreamCaptureStatusNone)
-        {
-          cudaGraph_t discarded = nullptr;
-          cuda_safe_call(cudaStreamEndCapture(capture_stream, &discarded));
-        }
+        reserved::abandon_capture(capture_stream, /* owns_graph */ false);
       };
 
       // Launch the user provided function
@@ -870,30 +926,9 @@ public:
       cuda_try<cudaStreamBeginCapture>(capture_stream, cudaStreamCaptureModeRelaxed);
       SCOPE(fail)
       {
-        // May fire after the success path already ended the capture; only
-        // end a capture that is still active. Past that point the captured
-        // graph sits in childGraph until set_child_graph takes ownership
-        // (childGraph is nulled right after); destroy it rather than leak.
-        cudaStreamCaptureStatus status = cudaStreamCaptureStatusNone;
-        // cuda_safe_call: a failing status query here (e.g. a prior sticky
-        // error surfacing through this API) must not be mistaken for "not
-        // capturing" -- report and abort instead of skipping the EndCapture.
-        cuda_safe_call(cudaStreamIsCapturing(capture_stream, &status));
-        // != None on purpose: an Invalidated capture must still be ended to
-        // restore the stream.
-        if (status != cudaStreamCaptureStatusNone)
-        {
-          cudaGraph_t discarded = nullptr;
-          cuda_safe_call(cudaStreamEndCapture(capture_stream, &discarded));
-          if (discarded)
-          {
-            cuda_safe_call(cudaGraphDestroy(discarded));
-          }
-        }
-        else if (childGraph != nullptr)
-        {
-          cuda_safe_call(cudaGraphDestroy(childGraph));
-        }
+        // Past EndCapture the captured graph sits in childGraph until set_child_graph takes
+        // ownership (childGraph is nulled right after); destroy it rather than leak.
+        reserved::abandon_capture(capture_stream, /* owns_graph */ true, childGraph);
       };
 
       // Launch the user provided function

@@ -13,6 +13,7 @@
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/iterator>
 #include <cuda/std/utility>
 
@@ -1205,13 +1206,13 @@ struct iter_value_or_void<
   It,
   cuda::std::enable_if_t<cuda::std::input_or_output_iterator<It> && !cuda::std::input_iterator<It>>>
 {
-  using type = void;
+  using type _CCCL_NODEBUG = void;
 };
 
 template <class It>
 struct iter_value_or_void<It, cuda::std::enable_if_t<cuda::std::input_iterator<It>>>
 {
-  using type = cuda::std::iter_value_t<It>;
+  using type _CCCL_NODEBUG = cuda::std::iter_value_t<It>;
 };
 
 template <class It>
@@ -2112,7 +2113,7 @@ struct ProxySentinel
   }
 };
 
-#if !defined(_LIBCUDACXX_HAS_NO_INCOMPLETE_RANGES)
+#ifndef _LIBCUDACXX_HAS_NO_INCOMPLETE_RANGES
 template <cuda::std::ranges::input_range Base>
   requires cuda::std::ranges::view<Base>
 struct ProxyRange
@@ -2269,7 +2270,7 @@ public:
 };
 static_assert(cuda::std::random_access_iterator<advance_only_iterator>);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 template <class It>
 class host_only_iterator
 {
@@ -2396,7 +2397,7 @@ public:
   void operator,(T const&) = delete;
 };
 static_assert(cuda::std::random_access_iterator<host_only_iterator<int*>>);
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 
 #if TEST_CUDA_COMPILATION()
 template <class It>

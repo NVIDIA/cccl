@@ -3,6 +3,8 @@
 SIMD
 ====
 
+Include ``<cuda/simd>`` for the ``cuda::simd`` operations listed below. This header also includes :ref:`<cuda/std/simd> <libcudacxx-standard-api-numerics-simd>`.
+
 .. toctree::
    :hidden:
    :maxdepth: 1
@@ -10,6 +12,7 @@ SIMD
    simd/dot
    simd/saturating_add
    simd/abs_diff
+   simd/sum_abs_diff
    simd/min_max_relu
    simd/add_min_max
 
@@ -17,7 +20,7 @@ SIMD
    :widths: 25 45 30 30
    :header-rows: 1
 
-   * - **Header**
+   * - **Function**
      - **Content**
      - **CCCL Availability**
      - **CUDA Toolkit Availability**
@@ -36,6 +39,11 @@ SIMD
      - Performs element-wise absolute difference of two integer ``basic_vec`` objects
      - CCCL 3.6.0
      - CUDA 13.6
+
+   * - :ref:`cuda::simd::sum_abs_diff <libcudacxx-extended-api-simd-sum-abs-diff>`
+     - Sums the absolute differences between corresponding elements of two integer ``basic_vec`` objects
+     - CCCL 3.7.0
+     - CUDA 13.7
 
    * - :ref:`cuda::simd::min_relu and cuda::simd::max_relu <libcudacxx-extended-api-simd-min-max-relu>`
      - Perform rectified element-wise minimum or maximum of two or three signed integer ``basic_vec`` objects

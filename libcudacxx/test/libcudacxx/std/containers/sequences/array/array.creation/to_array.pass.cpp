@@ -86,7 +86,7 @@ TEST_FUNC constexpr bool tests()
     }
   }
 
-#if TEST_COMPILER(NVRTC) && TEST_COMPILER(MSVC)
+#if TEST_CUDA_COMPILER(NVRTC) && TEST_COMPILER(MSVC)
   // Test C99 compound literal.
   {
     auto arr = cuda::std::to_array((int[]) {3, 4});
@@ -94,7 +94,7 @@ TEST_FUNC constexpr bool tests()
     assert(arr[0] == 3);
     assert(arr[1] == 4);
   }
-#endif // !TEST_COMPILER(NVRTC) && !TEST_COMPILER(MSVC)
+#endif // !TEST_CUDA_COMPILER(NVRTC) && !TEST_COMPILER(MSVC)
 
   //  Test explicit type.
   {

@@ -1,0 +1,2 @@
+FULL_BUILD=cccl_c_parallel_v2 python_v2 tidy
+LITE_BUILD=

@@ -8,14 +8,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__stream/stream_ref.h>
-#include <cuda/std/__cstddef/types.h>
+#include <cuda/std/cstddef>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/concepts>
 
 #include <testing.cuh>
 
 #include "collective_concepts_common.cuh"
+#include "concepts_common.cuh"
 
 namespace
 {

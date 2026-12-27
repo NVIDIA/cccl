@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -68,7 +68,7 @@ _CCCL_CONCEPT __advanceable = _CCCL_REQUIRES_EXPR((_Iter), _Iter __iter, const _
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__j + __n)>),
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__n + __j)>),
   requires(::cuda::std::is_constructible_v<_Iter, decltype(__j - __n)>),
-  requires(::cuda::std::convertible_to<decltype(__j - __j), _IotaDiffT<_Iter>>));
+  _Satisfies(::cuda::std::convertible_to, _IotaDiffT<_Iter>) __j - __j);
 
 template <class, class = void>
 struct __counting_iterator_category
@@ -121,7 +121,6 @@ template <class _Start,
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 class counting_iterator : public __counting_iterator_category<_Start>
 {
-private:
   _Start __value_ = _Start();
 
 public:
@@ -176,10 +175,10 @@ public:
       : __value_(::cuda::std::move(__value))
   {}
 
-  constexpr counting_iterator(const counting_iterator&)            = default;
-  constexpr counting_iterator(counting_iterator&&)                 = default;
-  constexpr counting_iterator& operator=(const counting_iterator&) = default;
-  constexpr counting_iterator& operator=(counting_iterator&&)      = default;
+  _CCCL_HIDE_FROM_ABI constexpr counting_iterator(const counting_iterator&)            = default;
+  _CCCL_HIDE_FROM_ABI constexpr counting_iterator(counting_iterator&&)                 = default;
+  _CCCL_HIDE_FROM_ABI constexpr counting_iterator& operator=(const counting_iterator&) = default;
+  _CCCL_HIDE_FROM_ABI constexpr counting_iterator& operator=(counting_iterator&&)      = default;
 
   //! @brief Creates a @c counting_iterator from another @c counting_iterator of a different
   //! difference type.

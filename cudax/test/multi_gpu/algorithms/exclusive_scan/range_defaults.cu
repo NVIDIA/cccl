@@ -13,17 +13,16 @@
 #include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/std/iterator>
 #include <cuda/std/ranges>
+#include <cuda/stream>
 
 #include <cuda/experimental/mgmn/scan>
 
 #include <numeric>
 #include <vector>
 
-#include <algorithm_common.h>
 #include <nccl_test_common.h>
 #include <testing.cuh>
 
@@ -65,11 +64,11 @@ MULTI_GPU_TEST("exclusive_scan, range overloads default values", )
 
     std::iota(reference.begin(), reference.end(), T{1});
 
-    std::vector<T> expected_values(reference.size());
+    std::vector<T> scanned(reference.size());
 
-    std::exclusive_scan(reference.begin(), reference.end(), expected_values.begin(), init, op);
+    std::exclusive_scan(reference.begin(), reference.end(), scanned.begin(), init, op);
 
-    return expected_values;
+    return scanned;
   }();
 
   const auto check_outputs = [&] {

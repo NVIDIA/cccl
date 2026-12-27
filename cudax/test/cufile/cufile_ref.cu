@@ -17,6 +17,7 @@
 #include <testing.cuh>
 
 #include "common.h"
+#include <sys/types.h>
 
 C2H_CCCLRT_TEST("cuFile cufile_ref", "[cufile][cufile]")
 {

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -60,7 +60,11 @@ __shfl_sync_dst_lane(__dot_shfl_mode __shfl_mode, uint32_t __lane_idx_offset, ui
   }
   else if (__shfl_mode == __dot_shfl_mode::__up)
   {
-    __j = __lane_idx_offset >= __lane ? 0 : __lane - __lane_idx_offset;
+    if (__lane_idx_offset > __lane)
+    {
+      return 1u << __lane;
+    }
+    __j = __lane - __lane_idx_offset;
   }
   else if (__shfl_mode == __dot_shfl_mode::__down)
   {
@@ -90,8 +94,12 @@ _CCCL_DEVICE_API void __shfl_sync_checks(
   {
     _CCCL_ASSERT(__lane_idx_offset < 32, "the lane index or offset must be less than the warp size");
   }
-  _CCCL_ASSERT((__clamp_segmask | 0b1111100011111) == 0b1111100011111,
-               "clamp value + segmentation mask must use the bit positions [0:4] and [8:12]");
+  // A down-shuffle can receive a negative last-lane index for an empty warp
+  if (__shfl_mode != __dot_shfl_mode::__down || (__clamp_segmask & (1u << 31)) == 0)
+  {
+    _CCCL_ASSERT((__clamp_segmask | 0b1111100011111) == 0b1111100011111,
+                 "clamp value + segmentation mask must use the bit positions [0:4] and [8:12]");
+  }
   _CCCL_ASSERT(::cuda::ptx::__shfl_sync_dst_lane(__shfl_mode, __lane_idx_offset, __clamp_segmask) & __lane_mask,
                "the destination lane must be a member of the lane mask");
 }
@@ -123,9 +131,7 @@ shfl_sync_idx(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, 
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__idx, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.idx.b32 %0, %1, %2, %3, %4;                  \n\t\t"
-               "}"
+  asm volatile("shfl.sync.idx.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
@@ -158,9 +164,7 @@ shfl_sync_up(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask, u
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__up, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.up.b32 %0, %1, %2, %3, %4;                   \n\t\t"
-               "}"
+  asm volatile("shfl.sync.up.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
@@ -193,9 +197,7 @@ shfl_sync_down(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask,
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__down, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile("{                                                      \n\t\t"
-               "shfl.sync.down.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-               "}"
+  asm volatile("shfl.sync.down.b32 %0, %1, %2, %3, %4;"
                : "=r"(__ret)
                : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
@@ -228,12 +230,9 @@ shfl_sync_bfly(_Tp __data, uint32_t __lane_idx_offset, uint32_t __clamp_segmask,
   ::cuda::ptx::__shfl_sync_checks(__dot_shfl_mode::__bfly, __data, __lane_idx_offset, __clamp_segmask, __lane_mask);
   auto __data1 = ::cuda::std::bit_cast<uint32_t>(__data);
   uint32_t __ret;
-  asm volatile( //
-    "{                                                      \n\t\t"
-    "shfl.sync.bfly.b32 %0, %1, %2, %3, %4;                 \n\t\t"
-    "}"
-    : "=r"(__ret)
-    : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
+  asm volatile("shfl.sync.bfly.b32 %0, %1, %2, %3, %4;"
+               : "=r"(__ret)
+               : "r"(__data1), "r"(__lane_idx_offset), "r"(__clamp_segmask), "r"(__lane_mask));
   return ::cuda::std::bit_cast<_Tp>(__ret);
 }
 

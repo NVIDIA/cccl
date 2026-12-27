@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,9 +27,8 @@
 #include <cuda/std/__cmath/logarithms.h>
 #include <cuda/std/__cmath/roots.h>
 #include <cuda/std/__cmath/rounding_functions.h>
-#include <cuda/std/__host_stdlib/istream>
+#include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__host_stdlib/math.h>
-#include <cuda/std/__host_stdlib/ostream>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__random/generate_canonical.h>
 #include <cuda/std/__random/is_valid.h>
@@ -39,6 +38,18 @@
 #include <cuda/std/__type_traits/is_integral.h>
 
 #include <cuda/std/__cccl/prologue.h>
+
+// <windows.h> defines `min` and `max` as function-like macros.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _LIBCUDACXX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+#if _CCCL_OS(WINDOWS) && defined(max)
+#  pragma push_macro("max")
+#  undef max
+#  define _LIBCUDACXX_POP_MACRO_max
+#endif // _CCCL_OS(WINDOWS) && defined(max)
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
@@ -71,7 +82,7 @@ public:
         // According to the standard `inf` is a valid input, but it causes the
         // distribution to hang, so we replace it with the maximum representable
         // mean.
-        : __mean_{isinf(__mean) ? numeric_limits<double>::max() : __mean}
+        : __mean_{::cuda::std::isinf(__mean) ? numeric_limits<double>::max() : __mean}
     {
       if (__mean_ < 10)
       {
@@ -86,9 +97,9 @@ public:
         double __b1       = .4166667E-1 / __mean_;
         const double __b2 = .3 * __b1 * __b1;
         __c3_             = .1428571 * __b1 * __b2;
-        __c2_             = __b2 - 15. * __c3_;
-        __c1_             = __b1 - 6. * __b2 + 45. * __c3_;
-        __c0_             = 1. - __b1 + 3. * __b2 - 15. * __c3_;
+        __c2_             = __b2 - (15. * __c3_);
+        __c1_             = __b1 - (6. * __b2) + (45. * __c3_);
+        __c0_             = 1. - __b1 + (3. * __b2) - (15. * __c3_);
         __c_              = .1069 / __mean_;
       }
     }
@@ -138,7 +149,7 @@ private:
     {
       return _Limits::max();
     }
-    else if (__r <= _Limits::lowest())
+    if (__r <= _Limits::lowest())
     {
       return _Limits::min();
     }
@@ -221,7 +232,7 @@ public:
         {
           const double __fac[] = {1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880};
           __px                 = -__pr.__mean_;
-          __py                 = ::cuda::std::pow(__pr.__mean_, (double) __tx) / __fac[static_cast<int>(__tx)];
+          __py                 = ::cuda::std::pow(__pr.__mean_, __tx) / __fac[static_cast<int>(__tx)];
         }
         else
         {
@@ -230,18 +241,20 @@ public:
           const double __v = __difmuk / __tx;
           if (::cuda::std::abs(__v) > 0.25)
           {
-            __px = __tx * ::cuda::std::log(1 + __v) - __difmuk - __del;
+            __px = (__tx * ::cuda::std::log(1 + __v)) - __difmuk - __del;
           }
           else
           {
-            __px = __tx * __v * __v
-                   * (((((((.1250060 * __v + -.1384794) * __v + .1421878) * __v + -.1661269) * __v + .2000118) * __v
-                        + -.2500068)
-                         * __v
-                       + .3333333)
-                        * __v
-                      + -.5)
-                 - __del;
+            __px =
+              (__tx * __v * __v
+               * ((((((((((((((.1250060 * __v) + -.1384794) * __v) + .1421878) * __v) + -.1661269) * __v) + .2000118)
+                       * __v)
+                      + -.2500068)
+                     * __v)
+                    + .3333333)
+                   * __v)
+                  + -.5))
+              - __del;
           }
           __py = .3989423 / ::cuda::std::sqrt(__tx);
         }
@@ -252,14 +265,14 @@ public:
         if (__using_exp_dist)
         {
           if (__pr.__c_ * ::cuda::std::abs(__u)
-              <= __py * ::cuda::std::exp(__px + __e) - __fy * ::cuda::std::exp(__fx + __e))
+              <= (__py * ::cuda::std::exp(__px + __e)) - (__fy * ::cuda::std::exp(__fx + __e)))
           {
             break;
           }
         }
         else
         {
-          if (__fy - __u * __fy <= __py * ::cuda::std::exp(__px - __fx))
+          if (__fy - (__u * __fy) <= __py * ::cuda::std::exp(__px - __fx))
           {
             break;
           }
@@ -309,20 +322,20 @@ public:
 
 #if _CCCL_HOSTED()
   template <class _CharT, class _Traits>
-  friend ::std::basic_ostream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_ostream<_CharT, _Traits>&
   operator<<(::std::basic_ostream<_CharT, _Traits>& __os, const poisson_distribution& __x)
   {
     using ostream_type                        = ::std::basic_ostream<_CharT, _Traits>;
     using ios_base                            = typename ostream_type::ios_base;
     const typename ios_base::fmtflags __flags = __os.flags();
-    __os.flags(::std::ios_base::dec | ::std::ios_base::left | ::std::ios_base::fixed);
+    __os.flags(ios_base::dec | ios_base::left | ios_base::fixed);
     __os << __x.mean();
     __os.flags(__flags);
     return __os;
   }
 
   template <class _CharT, class _Traits>
-  friend ::std::basic_istream<_CharT, _Traits>&
+  _CCCL_HOST_API friend ::std::basic_istream<_CharT, _Traits>&
   operator>>(::std::basic_istream<_CharT, _Traits>& __is, poisson_distribution& __x)
   {
     using istream_type                        = ::std::basic_istream<_CharT, _Traits>;
@@ -343,6 +356,15 @@ public:
 };
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#ifdef _LIBCUDACXX_POP_MACRO_max
+#  pragma pop_macro("max")
+#  undef _LIBCUDACXX_POP_MACRO_max
+#endif // defined(_LIBCUDACXX_POP_MACRO_max)
+#ifdef _LIBCUDACXX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _LIBCUDACXX_POP_MACRO_min
+#endif // defined(_LIBCUDACXX_POP_MACRO_min)
 
 #include <cuda/std/__cccl/epilogue.h>
 

@@ -12,7 +12,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -39,7 +39,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA_STD
 #if _CCCL_CUDA_COMPILATION()
 _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES((sizeof(_To) == sizeof(int8_t)))
-[[nodiscard]] _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
 {
   [[maybe_unused]] int __ret;
 
@@ -137,7 +137,7 @@ _CCCL_REQUIRES((sizeof(_To) == sizeof(int8_t)))
 
 _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES((sizeof(_To) == sizeof(int16_t)))
-[[nodiscard]] _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
 {
   [[maybe_unused]] _To __ret;
 
@@ -228,7 +228,7 @@ _CCCL_REQUIRES((sizeof(_To) == sizeof(int16_t)))
 
 _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES((sizeof(_To) == sizeof(int32_t)))
-[[nodiscard]] _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
 {
   [[maybe_unused]] _To __ret;
 
@@ -304,7 +304,7 @@ _CCCL_REQUIRES((sizeof(_To) == sizeof(int32_t)))
 
 _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES((sizeof(_To) == sizeof(int64_t)))
-[[nodiscard]] _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API _To __saturating_cast_impl_device(_From __x, int) noexcept
 {
   [[maybe_unused]] _To __ret;
 
@@ -380,12 +380,13 @@ _CCCL_TEMPLATE(class _To, class _From)
 _CCCL_REQUIRES(__cccl_is_integer_v<_To> _CCCL_AND __cccl_is_integer_v<_From>)
 [[nodiscard]] _CCCL_API constexpr _To saturating_cast(_From __x) noexcept
 {
-#if !_CCCL_TILE_COMPILATION()
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__saturating_cast_impl_device<_To>(__x, 0); }))
+    _CCCL_CUDA_TARGET_IF(SIMT)
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__saturating_cast_impl_device<_To>(__x, 0); }))
+    }
   }
-#endif // !_CCCL_TILE_COMPILATION()
   return ::cuda::saturating_overflow_cast<_To>(__x).value;
 }
 

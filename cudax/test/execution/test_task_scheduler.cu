@@ -8,13 +8,18 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/utility>
+
 #include <cuda/experimental/execution.cuh>
+
+#include <thread>
 
 #include "common/checked_receiver.cuh" // IWYU pragma: keep
 #include "common/dummy_scheduler.cuh" // IWYU pragma: keep
 #include "common/error_scheduler.cuh" // IWYU pragma: keep
 #include "common/stopped_scheduler.cuh" // IWYU pragma: keep
 #include "common/utility.cuh" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 
 namespace ex = cuda::experimental::execution;
 
@@ -43,7 +48,7 @@ C2H_TEST("task_scheduler starts work on the correct execution context", "[schedu
 }
 
 #if !_CCCL_HOST_COMPILATION()
-static __device__ bool g_called = false;
+static __device__ bool g_called = false; // NOLINT(readability-static-definition-in-anonymous-namespace)
 #else
 static bool g_called = false;
 #endif

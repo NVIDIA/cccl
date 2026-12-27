@@ -17,10 +17,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
-#include <iostream>
+#include <cstddef>
+#include <cstdio>
 #include <string>
-
-#include "cuda/experimental/__stf/stackable/stackable_ctx.cuh"
 
 using namespace cuda::experimental::stf;
 
@@ -55,7 +54,8 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
       A(i, j) = (i == j) ? 1.0 : -1.0;
     };
 
-  cudaEvent_t start, stop;
+  cudaEvent_t start;
+  cudaEvent_t stop;
 
   cuda_safe_call(cudaEventCreate(&start));
   cuda_safe_call(cudaEventCreate(&stop));
@@ -73,7 +73,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
         ->*[] __device__(size_t i, size_t j, auto A, auto Anew, auto& residual) {
               Anew(i, j)         = 0.25 * (A(i - 1, j) + A(i + 1, j) + A(i, j - 1) + A(i, j + 1));
               const double error = fabs(A(i, j) - Anew(i, j));
-              residual           = error;
+              residual           = ::std::max(residual, error);
             };
 
     ctx.parallel_for(inner<1>(lA.shape()), lA.rw(), lAnew.read())->*[] __device__(size_t i, size_t j, auto A, auto Anew) {
@@ -99,7 +99,9 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
   EXPECT(final_residual <= tol); // Algorithm should have converged within tolerance
 
   float elapsedTime;
-  cudaEventElapsedTime(&elapsedTime, start, stop);
-  printf("Elapsed time: %f ms\n", elapsedTime);
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stop));
+  cuda_safe_call(cudaEventElapsedTime(&elapsedTime, start, stop));
+  printf("Elapsed time: %f ms\n", static_cast<double>(elapsedTime));
 #endif
 }

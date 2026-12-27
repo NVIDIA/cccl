@@ -15,9 +15,13 @@
 #define DEBUG_TESTERS
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/semaphore>
 
+#include <nv/target>
+
 #include "helpers.h"
+#include "test_macros.h"
 
 template <int N>
 struct release

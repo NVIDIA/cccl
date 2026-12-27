@@ -17,18 +17,18 @@
 //                    UnaryOp transform);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
+#include <cstdint>
+
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -50,18 +50,18 @@ void test_transform_reduce(const Policy policy, Iter input1)
   // N * (N + 1) / 2 for the first N integrals
   // N for plus_one
   // 42 for init
-  constexpr int expected = size * (size + 1) / 2 + size + 42;
+  constexpr int expected = (size * (size + 1) / 2) + size + 42;
 
   { // With matching operators
     auto res = cuda::std::transform_reduce(
-      policy, input1, ::cuda::std::next(input1, size), int{42}, cuda::std::plus<>{}, plus_one<int>{});
+      policy, input1, ::cuda::std::next(input1, size), 42, cuda::std::plus<>{}, plus_one<int>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }
 
   { // With converting operators
     auto res = cuda::std::transform_reduce(
-      policy, input1, ::cuda::std::next(input1, size), int{42}, cuda::std::plus<int64_t>{}, plus_one<int64_t>{});
+      policy, input1, ::cuda::std::next(input1, size), 42, cuda::std::plus<int64_t>{}, plus_one<int64_t>{});
     static_assert(cuda::std::is_same_v<decltype(res), int>);
     CHECK(res == expected);
   }

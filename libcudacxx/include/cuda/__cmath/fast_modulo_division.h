@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -56,7 +56,7 @@ class fast_mod_div
 {
   static_assert(::cuda::std::__cccl_is_integer_v<_Tp>, "cuda::fast_mod_div: T is required to be an integer type");
 
-  using __unsigned_t = ::cuda::std::make_unsigned_t<_Tp>;
+  using __unsigned_t _CCCL_NODEBUG = ::cuda::std::make_unsigned_t<_Tp>;
 
 public:
   fast_mod_div() = delete;
@@ -113,15 +113,14 @@ public:
     using ::cuda::std::is_signed_v;
     using ::cuda::std::is_unsigned_v;
     static_assert(::cuda::std::__cccl_is_integer_v<_Lhs>, "cuda::fast_mod_div: T is required to be an integer type");
-    static_assert(
-      ::cuda::std::cmp_less_equal(::cuda::std::numeric_limits<_Lhs>::max(), ::cuda::std::numeric_limits<_Tp>::max()),
-      "cuda::fast_mod_div: dividend type must be less than or equal to divisor type");
+    static_assert(::cuda::std::cmp_less_equal(
+                    (::cuda::std::numeric_limits<_Lhs>::max)(), (::cuda::std::numeric_limits<_Tp>::max)()),
+                  "cuda::fast_mod_div: dividend type must be less than or equal to divisor type");
     if constexpr (is_signed_v<_Lhs>)
     {
       _CCCL_ASSERT(__dividend >= 0, "dividend must be non-negative");
     }
     using __common_t       = ::cuda::std::common_type_t<_Tp, _Lhs>;
-    using __ucommon_t      = ::cuda::std::make_unsigned_t<__common_t>;
     using __unsigned_lhs_t = ::cuda::std::make_unsigned_t<_Lhs>;
     const auto __div       = __divisor1.__divisor; // cannot use structure binding because of clang-14
     const auto __mul       = __divisor1.__multiplier;
@@ -131,10 +130,10 @@ public:
     {
       if (__mul == 0) // divisor is a power of two
       {
-        return static_cast<__common_t>(static_cast<__ucommon_t>(__udividend) >> __shift_);
+        return static_cast<__common_t>(static_cast<__unsigned_t>(__udividend) >> __shift_);
       }
       // if dividend is a signed type, overflow is not possible
-      if (is_signed_v<_Lhs> || __udividend != ::cuda::std::numeric_limits<__unsigned_lhs_t>::max()) // avoid overflow
+      if (is_signed_v<_Lhs> || __udividend != (::cuda::std::numeric_limits<__unsigned_lhs_t>::max)()) // avoid overflow
       {
         __udividend += static_cast<__unsigned_lhs_t>(__divisor1.__add);
       }
@@ -143,7 +142,7 @@ public:
     {
       return static_cast<__common_t>(__dividend);
     }
-    const auto __higher_bits = ::cuda::mul_hi(static_cast<__ucommon_t>(__udividend), static_cast<__ucommon_t>(__mul));
+    const auto __higher_bits = ::cuda::mul_hi(static_cast<__unsigned_t>(__udividend), __mul);
     const auto __quotient    = static_cast<__common_t>(__higher_bits >> __shift_);
     _CCCL_ASSERT(__quotient == static_cast<__common_t>(__dividend / __div), "wrong __quotient");
     return __quotient;
@@ -157,7 +156,7 @@ public:
   [[nodiscard]] _CCCL_API friend ::cuda::std::common_type_t<_Tp, _Lhs>
   operator%(_Lhs __dividend, fast_mod_div __divisor1) noexcept
   {
-    return __dividend - (__dividend / __divisor1) * __divisor1.__divisor;
+    return __dividend - ((__dividend / __divisor1) * __divisor1.__divisor);
   }
 
   //! @brief Converts to the underlying divisor value
@@ -226,8 +225,8 @@ template <typename _Tp, typename _Lhs, bool _DivisorIsNeverOne>
 div(_Tp __dividend, fast_mod_div<_Lhs, _DivisorIsNeverOne> __divisor) noexcept
 {
   const auto __quotient  = __dividend / __divisor;
-  const auto __remainder = __dividend - __quotient * __divisor;
-  return {__quotient, __remainder};
+  const auto __remainder = __dividend - (__quotient * __divisor);
+  return {static_cast<_Tp>(__quotient), static_cast<_Lhs>(__remainder)};
 }
 
 _CCCL_END_NAMESPACE_CUDA

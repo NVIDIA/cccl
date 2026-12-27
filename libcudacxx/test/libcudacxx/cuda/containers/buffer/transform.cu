@@ -12,21 +12,27 @@
 
 #include <thrust/host_vector.h>
 #include <thrust/sequence.h>
+#include <thrust/system/cuda/detail/execution_policy.h>
 
 #include <cuda/algorithm>
 #include <cuda/buffer>
 #include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/std/tuple>
-#include <cuda/std/type_traits>
-#include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <vector>
 
-#include "helper.h"
+#include <testing.cuh>
+
 #include "test_macros.h"
-#include "types.h"
 
 C2H_TEST("DeviceTransform::Transform cuda::device_buffer", "[device][launch_transform]")
 {
@@ -43,8 +49,9 @@ C2H_TEST("DeviceTransform::Transform cuda::device_buffer", "[device][launch_tran
 
   cuda::device_buffer<type> result{stream, resource, num_items, cuda::no_init};
 
-  cub::DeviceTransform::Transform(
-    ::cuda::std::make_tuple(a.begin(), b.begin()), result.begin(), num_items, ::cuda::std::plus<type>{});
+  REQUIRE(cudaSuccess
+          == cub::DeviceTransform::Transform(
+            ::cuda::std::make_tuple(a.begin(), b.begin()), result.begin(), num_items, ::cuda::std::plus<type>{}));
 
   // copy back to host
   thrust::host_vector<type> a_h(num_items);

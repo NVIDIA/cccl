@@ -17,11 +17,21 @@
  */
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
 
 #include <cusolverDn.h>
 
 #include <cublas_v2.h>
+#include <sys/types.h>
 
 #define TILED
 
@@ -1651,6 +1661,8 @@ void run(int N, int NB)
 #endif
 
   float milliseconds;
+  // finalize() does not wait for work recorded in a stream returned by fence().
+  cuda_safe_call(cudaEventSynchronize(stopEvent));
   cuda_safe_call(cudaEventElapsedTime(&milliseconds, startEvent, stopEvent));
 
   double gflops = flops_dpotri((double) N) / (1000000000.0);

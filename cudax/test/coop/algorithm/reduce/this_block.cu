@@ -8,11 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <thrust/memory.h>
+
 #include <cuda/devices>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/launch>
-#include <cuda/std/algorithm>
+#include <cuda/std/cstdint>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
+#include <cuda/std/numeric>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
@@ -22,8 +27,6 @@
 #include <testing.cuh>
 
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
-#include <c2h/generators.h>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 inline constexpr int reuse_block_size = 128;
@@ -90,7 +93,7 @@ struct RepeatedReduceKernel
       if constexpr (Broadcasted)
       {
         const auto result = cudax::coop::reduce(cudax::broadcasted, block, thread_data, cuda::std::plus<>{});
-        d_out[repeat * stride + thread_rank] = result;
+        d_out[(repeat * stride) + thread_rank] = result;
       }
       else
       {
@@ -192,7 +195,7 @@ void run_repeated_reduce_kernel(cuda::stream_ref stream)
     {
       for (int rank = 0; rank < reuse_block_size; ++rank)
       {
-        REQUIRE(h_out[repeat * stride + rank] == expected);
+        REQUIRE(h_out[(repeat * stride) + rank] == expected);
       }
     }
     else

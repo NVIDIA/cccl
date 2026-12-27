@@ -30,7 +30,9 @@
 #include <thrust/mr/memory_resource.h>
 #include <thrust/transform.h>
 
+#include <cuda/experimental/__places/data_place_interface.cuh>
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh>
+#include <cuda/experimental/__places/places.cuh>
 
 #include <cstdio>
 
@@ -62,7 +64,7 @@ public:
 
   __host__ __device__ bool do_is_equal(const memory_resource& other) const noexcept override
   {
-#if defined(__CUDA_ARCH__)
+#ifdef __CUDA_ARCH__
     (void) other;
     return false;
 #else

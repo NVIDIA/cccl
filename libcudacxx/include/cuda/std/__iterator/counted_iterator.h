@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -27,11 +27,13 @@
 #include <cuda/std/__concepts/constructible.h>
 #include <cuda/std/__concepts/convertible_to.h>
 #include <cuda/std/__concepts/same_as.h>
+#include <cuda/std/__fwd/pointer_traits.h>
 #include <cuda/std/__iterator/concepts.h>
 #include <cuda/std/__iterator/default_sentinel.h>
 #include <cuda/std/__iterator/incrementable_traits.h>
 #include <cuda/std/__iterator/iter_move.h>
 #include <cuda/std/__iterator/iter_swap.h>
+#include <cuda/std/__iterator/iterator_tag.h>
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__iterator/readable_traits.h>
 #include <cuda/std/__memory/pointer_traits.h>
@@ -461,6 +463,18 @@ struct pointer_traits<counted_iterator<_Iter>, enable_if_t<contiguous_iterator<_
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 _CCCL_END_NAMESPACE_CUDA_STD
+
+#if !_CCCL_HAS_CONCEPTS() && _CCCL_HAS_HOST_STD_LIB()
+_CCCL_BEGIN_NAMESPACE_STD
+
+// std::pointer_traits cannot be constrained, so noncontiguous iterators inherit the primary template
+template <class _Iter>
+struct pointer_traits<::cuda::std::counted_iterator<_Iter>>
+    : ::cuda::std::pointer_traits<::cuda::std::counted_iterator<_Iter>>
+{};
+
+_CCCL_END_NAMESPACE_STD
+#endif // !_CCCL_HAS_CONCEPTS() && _CCCL_HAS_HOST_STD_LIB()
 
 #include <cuda/std/__cccl/epilogue.h>
 

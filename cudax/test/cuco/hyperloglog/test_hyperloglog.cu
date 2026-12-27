@@ -11,12 +11,14 @@
 #include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
+#include <cuda/__driver/driver_api.h>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cmath>
 #include <cuda/std/cstddef>
 #include <cuda/std/span>
@@ -25,6 +27,12 @@
 
 #include <cuda/experimental/__cuco/hyperloglog.cuh>
 #include <cuda/experimental/__cuco/hyperloglog_ref.cuh>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>

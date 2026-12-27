@@ -293,7 +293,7 @@ def get_runner_label_config():
     """Return the runner label templates from matrix.yaml, with defaults."""
     runner_labels = matrix_yaml.get("runner_labels", {})
     return {
-        "cpu": runner_labels.get("cpu", "{os}-{cpu}-cpu16"),
+        "cpu": runner_labels.get("cpu", "{os}-{cpu}-{runner_size}"),
         "gpu": runner_labels.get(
             "gpu", "{os}-{cpu}-gpu-{gpu_runner}-{gpu_count}{gpu_testing}"
         ),
@@ -330,6 +330,14 @@ def get_project(project):
     return result
 
 
+def validate_runner_size(runner_size, owner):
+    if runner_size not in matrix_yaml["runner_sizes"]:
+        raise Exception(
+            f"Unknown runner_size '{runner_size}' for {owner}. "
+            f"Valid options are: {', '.join(matrix_yaml['runner_sizes'])}"
+        )
+
+
 @memoize_result
 def get_job_type_info(job):
     if job not in matrix_yaml["jobs"].keys():
@@ -344,6 +352,9 @@ def get_job_type_info(job):
         result["name"] = job.capitalize()
     if "gpu" not in result:
         result["gpu"] = False
+    if "runner_size" not in result:
+        result["runner_size"] = "cpu16"
+    validate_runner_size(result["runner_size"], f"job '{job}'")
     if "force_producer_ctk" in result:
         result["force_producer_ctk"] = canonicalize_ctk_version(
             result["force_producer_ctk"]
@@ -372,6 +383,10 @@ def get_codegen_target(codegen_target):
 
     result = matrix_yaml["codegen_targets"][codegen_target]
     result["id"] = codegen_target
+    if "runner_size" in result:
+        validate_runner_size(
+            result["runner_size"], f"codegen target '{codegen_target}'"
+        )
     return result
 
 
@@ -527,7 +542,13 @@ def generate_dispatch_job_runner(matrix_job, job_type):
 
     job_info = get_job_type_info(job_type)
     if not job_info["gpu"]:
-        return runner_config["cpu"].format(os=runner_os, cpu=cpu)
+        runner_size = job_info["runner_size"]
+        if "codegen_target" in matrix_job:
+            codegen_target = get_codegen_target(matrix_job["codegen_target"])
+            runner_size = codegen_target.get("runner_size", runner_size)
+        return runner_config["cpu"].format(
+            os=runner_os, cpu=cpu, runner_size=runner_size
+        )
 
     gpu = get_gpu(matrix_job["gpu"])
     gpu_testing = "-testing" if gpu["testing"] else ""
@@ -825,6 +846,32 @@ def merge_dispatch_groups(accum_dispatch_groups, new_dispatch_groups):
             # iterate standalone and two_stage:
             for key, value in group_json.items():
                 accum_dispatch_groups[group_name][key] += value
+
+
+def remove_gpu_jobs(workflow_dispatch_groups):
+    cpu_dispatch_groups = {}
+    for group_name, group_json in workflow_dispatch_groups.items():
+        standalone = [job for job in group_json["standalone"] if job["gpu_count"] == 0]
+        two_stage = []
+        for pair in group_json["two_stage"]:
+            if any(job["gpu_count"] > 0 for job in pair["producers"]):
+                continue
+            consumers = [job for job in pair["consumers"] if job["gpu_count"] == 0]
+            if consumers:
+                two_stage.append(
+                    {"producers": pair["producers"], "consumers": consumers}
+                )
+            else:
+                # Keep CPU builds even when all their test consumers require GPUs.
+                standalone.extend(pair["producers"])
+
+        if standalone or two_stage:
+            cpu_dispatch_groups[group_name] = {
+                "standalone": standalone,
+                "two_stage": two_stage,
+            }
+
+    return cpu_dispatch_groups
 
 
 def compare_dispatch_jobs(job1, job2):
@@ -1457,6 +1504,9 @@ def print_gha_workflow(args):
         workflow_dispatch_groups = parse_workflow_dispatch_groups(args, workflow_name)
         merge_dispatch_groups(final_workflow, workflow_dispatch_groups)
 
+    if args.exclude_gpu_jobs:
+        final_workflow = remove_gpu_jobs(final_workflow)
+
     final_workflow = finalize_workflow_dispatch_groups(final_workflow)
 
     write_outputs(final_workflow)
@@ -1569,6 +1619,11 @@ def main():
         "--allow-override",
         action="store_true",
         help='If a non-empty "override" workflow exists, it will be used instead of those in --workflows.',
+    )
+    parser.add_argument(
+        "--exclude-gpu-jobs",
+        action="store_true",
+        help="Exclude GPU jobs while retaining their CPU build dependencies.",
     )
     args = parser.parse_args()
 

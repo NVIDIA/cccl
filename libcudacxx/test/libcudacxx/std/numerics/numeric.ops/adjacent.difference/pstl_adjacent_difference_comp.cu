@@ -16,20 +16,17 @@
 //                               BinaryOp op)
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
-
-#include "test_macros.h"
 
 inline constexpr int size = 1000;
 
@@ -53,11 +50,7 @@ void test_adjacent_difference(
   cuda::std::fill(policy, output.begin(), output.end(), -1);
   { // non contiguous input
     auto res = cuda::std::adjacent_difference(
-      policy,
-      cuda::counting_iterator{int{1}},
-      cuda::counting_iterator{int{size + 1}},
-      output.begin(),
-      cuda::std::minus<>{});
+      policy, cuda::counting_iterator{1}, cuda::counting_iterator{int{size + 1}}, output.begin(), cuda::std::minus<>{});
     CHECK(res == output.end());
     CHECK(cuda::std::equal(policy, output.begin(), output.end(), expected));
   }

@@ -13,7 +13,7 @@
 
 #include <cuda/std/detail/__config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -62,7 +62,7 @@ template <class _Tp>
     using _Up = conditional_t<sizeof(_Tp) < sizeof(uint32_t), uint32_t, _Tp>;
 
     constexpr auto __width = unsigned{__num_bits_v<_Tp>};
-    const auto __bounded_n = ::min(static_cast<unsigned>(__n), __width);
+    const auto __bounded_n = (::min) (static_cast<unsigned>(__n), __width);
 
     _Up __ret = __v & ::cuda::bitmask<_Up>(0, __bounded_n);
 
@@ -96,7 +96,10 @@ _CCCL_REQUIRES(__cccl_is_unsigned_integer_v<_Tp>)
 
   _CCCL_IF_NOT_CONSTEVAL_DEFAULT
   {
-    NV_IF_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__bit_repeat_impl_device(__v, __n); }))
+    _CCCL_CUDA_TARGET_IF(SIMT) // error: calling a __device__ function from a __tile__ function
+    {
+      NV_IF_TARGET(NV_IS_DEVICE, ({ return ::cuda::std::__bit_repeat_impl_device(__v, __n); }))
+    }
   }
   return ::cuda::std::__bit_repeat_impl_generic(__v, __n);
 }

@@ -20,26 +20,11 @@
 
 #include <exception> // IWYU pragma: keep
 #include <sstream>
+#include <string>
 
 #include "test_macros.h"
 #include "utility.cuh"
-#include <c2h/catch2_test_helper.h>
-
-#define CUDART(call) REQUIRE((call) == cudaSuccess)
-
-#define CCCLRT_REQUIRE(condition) REQUIRE(condition)
-
-#define CCCLRT_CHECK(condition) CHECK(condition)
-
-#define CCCLRT_FAIL(message) FAIL(message)
-
-#define CCCLRT_CHECK_FALSE(condition) CHECK_FALSE(condition)
-
-// Explicit device side require macros for clang-cuda
-#define CCCLRT_REQUIRE_DEVICE(condition)     REQUIRE_DEVICE(condition)
-#define CCCLRT_CHECK_DEVICE(condition)       CHECK(condition)
-#define CCCLRT_FAIL_DEVICE(message)          FAIL(message)
-#define CCCLRT_CHECK_FALSE_DEVICE(condition) CHECK_FALSE(condition)
+#include <c2h/catch2_test_helper.h> // IWYU pragma: export
 
 TEST_FUNC constexpr bool operator==(const dim3& lhs, const dim3& rhs) noexcept
 {
@@ -82,10 +67,7 @@ inline int count_driver_stack()
     ::cuda::__driver::__ctxPush(ctx);
     return result;
   }
-  else
-  {
-    return 0;
-  }
+  return 0;
 }
 
 inline void empty_driver_stack()
@@ -111,7 +93,7 @@ struct ccclrt_test_fixture
   }
   ~ccclrt_test_fixture()
   {
-    CCCLRT_CHECK(count_driver_stack() == 0);
+    CHECK(count_driver_stack() == 0);
   }
 };
 } // namespace test

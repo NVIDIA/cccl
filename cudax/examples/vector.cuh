@@ -13,7 +13,9 @@
 
 #include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#include <exception>
+
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,12 +26,11 @@
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
-#include <cuda/__stream/stream_ref.h>
-#include <cuda/std/__type_traits/maybe_const.h>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
 
-#include <cuda/experimental/__detail/utility.cuh>
-#include <cuda/experimental/__launch/param_kind.cuh>
+#include <cuda/experimental/launch.cuh>
 
 #include <cstdio>
 
@@ -92,7 +93,7 @@ private:
   template <__detail::__param_kind _Kind>
   class __action //: private __detail::__immovable
   {
-    using __cv_vector = ::cuda::std::__maybe_const<_Kind == __detail::__param_kind::_in, vector>;
+    using __cv_vector _CCCL_NODEBUG = ::cuda::std::__maybe_const<_Kind == __detail::__param_kind::_in, vector>;
 
   public:
     explicit __action(::cuda::stream_ref __str, __cv_vector& __v)

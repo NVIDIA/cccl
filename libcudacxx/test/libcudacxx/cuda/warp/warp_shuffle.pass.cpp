@@ -16,10 +16,9 @@
 #include <cuda/std/type_traits>
 #include <cuda/warp>
 
-#if _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
-#  include <cuda_fp4.h>
-#endif // _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
+#include <nv/target>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <int Value>
@@ -203,7 +202,7 @@ TEST_DEVICE_FUNC void test_overloadings()
   }
 }
 
-__global__ void test_kernel()
+TEST_DEVICE_FUNC void test()
 {
   test_semantic<1>();
   test_semantic<2>();
@@ -215,6 +214,9 @@ __global__ void test_kernel()
   test_shuffle_type<uint8_t>();
   test_shuffle_type<uint16_t>();
   test_shuffle_type<uint64_t>();
+#if _CCCL_HAS_NVFP8_UE5M3()
+  test_shuffle_type<__nv_fp8_ue5m3>();
+#endif // _CCCL_HAS_NVFP8_UE5M3()
 #if _CCCL_HAS_NVFP6_E3M2()
   test_shuffle_type<__nv_fp6_e3m2>();
 #endif // _CCCL_HAS_NVFP6_E3M2()
@@ -245,6 +247,8 @@ __global__ void test_kernel()
 
 int main(int, char**)
 {
-  NV_IF_TARGET(NV_IS_HOST, (test_kernel<<<1, 32>>>();))
+  // important: `cuda__thread__count =` (typo on purpose) needs to be followed by an integer literal, otherwise nvrtcc
+  // cannot regex-match it
+  NV_IF_TARGET(NV_IS_HOST, (cuda_thread_count = 32;), (test();))
   return 0;
 }

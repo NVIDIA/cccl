@@ -13,6 +13,8 @@
 #include <cuda/__device/logical_device.h>
 #include <cuda/__device/logical_device_ref.h>
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/entry_point.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/devices>
 #include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
@@ -22,9 +24,12 @@
 #include <set>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
+#include <cuda.h>
 #include <testing.cuh>
+#include <utility.cuh>
 
 namespace
 {
@@ -279,7 +284,7 @@ C2H_CCCLRT_TEST("Stream pool on a device", "[stream][stream_pool]")
         unsigned int flags{};
         {
           const cuda::__ensure_current_context guard(device);
-          CUDART(cudaStreamGetFlags(pool[i].get(), &flags));
+          REQUIRE_CUDART(cudaStreamGetFlags(pool[i].get(), &flags));
         }
         REQUIRE((flags & cudaStreamNonBlocking) != 0);
       }
@@ -294,7 +299,7 @@ C2H_CCCLRT_TEST("Stream pool on a device", "[stream][stream_pool]")
     int greatest_priority{};
     {
       const cuda::__ensure_current_context guard(device);
-      CUDART(cudaDeviceGetStreamPriorityRange(&least_priority, &greatest_priority));
+      REQUIRE_CUDART(cudaDeviceGetStreamPriorityRange(&least_priority, &greatest_priority));
     }
 
     if (least_priority != greatest_priority)
@@ -636,7 +641,7 @@ C2H_CCCLRT_TEST("Stream pool on a green context", "[stream][stream_pool][logical
       unsigned int flags{};
       {
         const cuda::__ensure_current_context guard(device);
-        CUDART(cudaStreamGetFlags(str.get(), &flags));
+        REQUIRE_CUDART(cudaStreamGetFlags(str.get(), &flags));
       }
       REQUIRE((flags & cudaStreamNonBlocking) != 0);
 

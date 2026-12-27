@@ -14,7 +14,8 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
-#include "type_classification/moveconstructible.h"
+#include "type_classification/copyable.h"
+#include "type_classification/movable.h"
 #include "type_classification/semiregular.h"
 
 using cuda::std::regular;

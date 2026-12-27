@@ -15,19 +15,20 @@
 // cuda_runtime_api needs to come first
 
 #include <cuda/__runtime/api_wrapper.h>
-#include <cuda/__stream/stream_ref.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/atomic>
-#include <cuda/std/utility>
+#include <cuda/hierarchy>
 
 #include <cuda/experimental/launch.cuh>
 
+#include <cstddef>
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include "testing.cuh"
 
 namespace test
 {
-constexpr auto one_thread_dims = cuda::make_config(cuda::block_dims<1>(), cuda::grid_dims<1>());
+inline constexpr auto one_thread_dims = cuda::make_config(cuda::block_dims<1>(), cuda::grid_dims<1>());
 
 struct _malloc_pinned
 {
@@ -103,7 +104,7 @@ struct assign_n
 template <int N>
 struct verify_n
 {
-  __device__ void operator()(int* pi) const noexcept
+  __device__ void operator()(const int* pi) const noexcept
   {
     REQUIRE_DEVICE(*pi == N);
   }

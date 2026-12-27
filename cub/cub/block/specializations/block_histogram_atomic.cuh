@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
-#if defined(_CCCL_IMPLICIT_SYSTEM_HEADER_GCC)
+#ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_CLANG)
 #  pragma clang system_header
@@ -24,6 +24,8 @@
 #  include <cuda/__memory/address_space.h>
 #  include <cuda/std/__type_traits/is_floating_point.h>
 #endif // !_CCCL_CUDA_COMPILER(CLANG)
+#include <cub/util_namespace.cuh>
+
 #include <cuda/std/__type_traits/conditional.h>
 #include <cuda/std/__type_traits/is_integral.h>
 
@@ -42,7 +44,7 @@ struct BlockHistogramAtomic
   {};
 
   /// Constructor
-  _CCCL_DEVICE _CCCL_FORCEINLINE BlockHistogramAtomic(TempStorage& temp_storage) {}
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE BlockHistogramAtomic(TempStorage& temp_storage) {}
 
   /**
    * @brief Composite data onto an existing histogram
@@ -54,7 +56,7 @@ struct BlockHistogramAtomic
    *   Reference to shared/device-accessible memory histogram
    */
   template <typename T, typename CounterT, int ItemsPerThread>
-  _CCCL_DEVICE _CCCL_FORCEINLINE void Composite(const T (&items)[ItemsPerThread], CounterT histogram[Bins])
+  _CCCL_DEVICE_API _CCCL_FORCEINLINE void Composite(const T (&items)[ItemsPerThread], CounterT histogram[Bins])
   {
     // Use unsigned, unsigned long long for all integer counters
     constexpr bool is_integer_counter =
@@ -83,7 +85,7 @@ struct BlockHistogramAtomic
     _CCCL_PRAGMA_UNROLL_FULL()
     for (int i = 0; i < ItemsPerThread; ++i)
     {
-      atomicAdd(atomic_histogram + items[i], 1);
+      ::atomicAdd(atomic_histogram + items[i], 1);
     }
   }
 };

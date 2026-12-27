@@ -12,14 +12,22 @@
 #define __ALGORITHM_COMMON__
 
 #include <cuda/algorithm>
-#include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/array>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
+#include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/memory_resource.cuh>
+#include <cuda/experimental/stream.cuh>
 
-#include <testing.cuh>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+#include <testing.cuh> // IWYU pragma: export
 #include <utility.cuh>
 
 inline constexpr uint8_t fill_byte    = 1;
@@ -67,7 +75,7 @@ inline auto create_fake_strided_mdspan()
 #else // ^^^ _CCCL_CUDA_COMPILER(NVCC, <, 12, 6) ^^^ / vvv _CCCL_CUDA_COMPILER(NVCC, >=, 12, 6) vvv
   const cuda::std::layout_stride::mapping map{dynamic_extents, strides};
 #endif // ^^^ _CCCL_CUDA_COMPILER(NVCC, >=, 12, 6) ^^^
-  return cuda::std::mdspan<int, cuda::std::dextents<size_t, 3>, cuda::std::layout_stride>(nullptr, map);
+  return cuda::std::mdspan<int, cuda::std::dims<3>, cuda::std::layout_stride>(nullptr, map);
 };
 
 namespace cuda::experimental

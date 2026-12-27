@@ -1,9 +1,19 @@
 #include <thrust/detail/config.h>
 
+#include <thrust/detail/contiguous_storage.h>
+#include <thrust/device_allocator.h>
 #include <thrust/device_vector.h>
 #include <thrust/host_vector.h>
 
+#include <cuda/std/__memory/allocator_traits.h>
+#include <cuda/std/iterator>
+#include <cuda/std/memory>
 #include <cuda/std/type_traits>
+
+#include <cstddef>
+#include <memory>
+#include <ostream>
+#include <vector>
 
 #include <unittest/unittest.h>
 
@@ -97,7 +107,7 @@ public:
   using is_always_equal                        = ::cuda::std::false_type;
   using propagate_on_container_copy_assignment = ::cuda::std::true_type;
   using propagate_on_container_move_assignment = ::cuda::std::true_type;
-  using propagate_on_container_swap            = cuda::std::integral_constant<bool, PropagateOnSwap>;
+  using propagate_on_container_swap            = cuda::std::bool_constant<PropagateOnSwap>;
 
 private:
   int state;

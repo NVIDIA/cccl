@@ -10,20 +10,22 @@
 
 #include <cuda/buffer>
 #include <cuda/memory_resource>
-#include <cuda/std/array>
+#include <cuda/std/array> // IWYU pragma: keep
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
+#include <cuda/std/iterator>
 #include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "helper.h"
-#include "types.h"
+#include <testing.cuh>
+
+#include "types.h" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
 
 #if _CCCL_CTK_AT_LEAST(12, 9)
 using property_test_types =
-  c2h::type_list<cuda::buffer<int, cuda::mr::host_accessible>,
-                 cuda::buffer<int, cuda::mr::device_accessible>,
+  c2h::type_list<cuda::host_buffer<int>,
+                 cuda::device_buffer<int>,
                  cuda::buffer<int, cuda::mr::host_accessible, cuda::mr::device_accessible>>;
 #else // ^^^ _CCCL_CTK_AT_LEAST(12, 9) ^^^ / vvv _CCCL_CTK_BELOW(12, 9) vvv
 using property_test_types = c2h::type_list<cuda::buffer<int, cuda::mr::device_accessible>>;

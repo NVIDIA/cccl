@@ -7,12 +7,14 @@
 
 #include <cuda/__memory_resource/legacy_pinned_memory_resource.h>
 #include <cuda/buffer>
+#include <cuda/std/__type_traits/type_list_operations.h>
 #include <cuda/std/bit>
 #include <cuda/std/cmath>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
+#include <algorithm>
 #include <cstdint>
 #include <iomanip>
 #include <optional>
@@ -24,6 +26,7 @@
 
 #include <cuda_runtime_api.h>
 
+// IWYU pragma: begin_exports
 #include <c2h/catch2_main.h>
 #include <c2h/catch2_test_macros.h>
 #include <c2h/checked_allocator.cuh>
@@ -36,11 +39,16 @@
 #include <c2h/vector.h>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators_all.hpp>
+#include <catch2/catch_tostring.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_adapters.hpp>
+#include <catch2/generators/catch_generators_random.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_templated.hpp>
 #include <catch2/matchers/catch_matchers_vector.hpp>
+// IWYU pragma: end_exports
 
 #ifndef VAR_IDX
 #  define VAR_IDX 0
@@ -151,7 +159,7 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 {
   const auto bits = SafeBitCast<uint16_t>(val);
   // commented bit is always true, leaving for documentation:
-  return (((bits >= 0x7C01) && (bits <= 0x7FFF)) || ((bits >= 0xFC01) /*&& (bits <= 0xFFFFFFFF)*/));
+  return (((bits >= 0x7C01) && (bits <= 0x7FFF)) || (bits >= 0xFC01) /*&& (bits <= 0xFFFFFFFF)*/);
 }
 
 #endif // TEST_HALF_T()
@@ -167,7 +175,7 @@ _CCCL_SUPPRESS_DEPRECATED_POP
 {
   const auto bits = SafeBitCast<uint16_t>(val);
   // commented bit is always true, leaving for documentation:
-  return (((bits >= 0x7F81) && (bits <= 0x7FFF)) || ((bits >= 0xFF81) /*&& (bits <= 0xFFFFFFFF)*/));
+  return (((bits >= 0x7F81) && (bits <= 0x7FFF)) || (bits >= 0xFF81) /*&& (bits <= 0xFFFFFFFF)*/);
 }
 
 #endif // TEST_BF_T()
@@ -227,6 +235,10 @@ std::vector<T> to_vec(cuda::buffer<T, Props...> const& buf)
 
 namespace c2h::detail
 {
+// Catch2's ITransientExpression has a protected non-virtual destructor, which GCC's -Wnon-virtual-dtor flags on every
+// derived class even though it cannot be deleted through a base pointer.
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wnon-virtual-dtor")
 // Copy of Catch2::MatchExpr, but streamReconstructedExpression does not print arg
 template <typename ArgT, typename MatcherT>
 class QuietMatchExpr : public Catch::ITransientExpression
@@ -250,6 +262,8 @@ public:
     os << m_matcher.toString();
   }
 };
+
+_CCCL_DIAG_POP
 
 template <typename ArgT, typename MatcherT>
 QuietMatchExpr(ArgT&&, MatcherT) -> QuietMatchExpr<ArgT, MatcherT>;
@@ -400,13 +414,13 @@ auto compare_host_ranges(const LhsRange& actual, const RhsRange& expected) -> ve
     return result;
   }
 
-  std::vector<element_compare_result_t<T>> mismatches;
-  mismatches.reserve(actual.size()); // TODO(bgruber): this seems excessive
+  result.first_mismatches.reserve(first_mismatches_count);
+  size_t next_last_mismatch = 0;
   for (size_t i = 0; i < actual.size(); ++i)
   {
-    if (actual[i] != expected[i])
+    if (!(actual[i] == expected[i]))
     {
-      if (mismatches.empty()) // at the first mismatch
+      if (result.total_mismatches == 0)
       {
         // store up to 3 good values before the first mismatch
         const size_t count = ::cuda::std::min(good_values_before_mismatch, i);
@@ -415,21 +429,40 @@ auto compare_host_ranges(const LhsRange& actual, const RhsRange& expected) -> ve
           result.good_values.emplace_back(indexed_value_t<T>{j, actual[j]});
         }
       }
-      mismatches.emplace_back(element_compare_result_t<T>{i, actual[i], expected[i]});
+
+      const auto mismatch = element_compare_result_t<T>{i, actual[i], expected[i]};
+      ++result.total_mismatches;
+
+      if (result.first_mismatches.size() < first_mismatches_count)
+      {
+        result.first_mismatches.push_back(mismatch);
+      }
+      else
+      {
+        if (!result.last_mismatches)
+        {
+          result.last_mismatches.emplace();
+          result.last_mismatches->reserve(last_mismatches_count);
+        }
+
+        if (result.last_mismatches->size() < last_mismatches_count)
+        {
+          result.last_mismatches->push_back(mismatch);
+        }
+        else
+        {
+          (*result.last_mismatches)[next_last_mismatch] = mismatch;
+          next_last_mismatch                            = (next_last_mismatch + 1) % last_mismatches_count;
+        }
+      }
     }
   }
-  result.total_mismatches = mismatches.size();
 
-  // Handle first mismatches
-  const size_t first_count = cuda::std::min<size_t>(mismatches.size(), first_mismatches_count);
-  result.first_mismatches.assign(mismatches.begin(), mismatches.begin() + first_count);
-
-  // Handle last mismatches
-  if (mismatches.size() > first_mismatches_count)
+  if (result.last_mismatches && next_last_mismatch != 0)
   {
-    const auto start =
-      mismatches.end() - cuda::std::min<size_t>(mismatches.size() - first_mismatches_count, last_mismatches_count);
-    result.last_mismatches.emplace(start, mismatches.end());
+    std::rotate(result.last_mismatches->begin(),
+                result.last_mismatches->begin() + next_last_mismatch,
+                result.last_mismatches->end());
   }
 
   return result;
@@ -523,7 +556,7 @@ struct vector_matcher : Catch::Matchers::MatcherGenericBase
   bool match(OtherVec const& actual_vec) const // TODO(Bgruber): remove const?
   {
     comparison_result = compare_vectors(actual_vec, expected_vec);
-    return comparison_result.total_mismatches == 0;
+    return comparison_result.actual_size == comparison_result.expected_size && comparison_result.total_mismatches == 0;
   }
 
   // See the note on CustomEqualsRangeMatcher::describe above.
@@ -559,11 +592,11 @@ auto Equals(const cuda::buffer<T, Props...>& expected) -> c2h::detail::vector_ma
 #include <cuda/std/utility>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
-template <typename T1,
-          typename T2,
-          // provide this operator only when the pair's content is also streamable
-          ::cuda::std::void_t<decltype(::cuda::std::declval<::std::ostream>()
-                                       << ::cuda::std::declval<T1>() << ::cuda::std::declval<T2>())>* = nullptr>
+template <
+  typename T1,
+  typename T2,
+  enable_if_t<(::Catch::Detail::IsStreamInsertable_v<const T1&> && ::Catch::Detail::IsStreamInsertable_v<const T2&>),
+              int> = 0>
 ::std::ostream& operator<<(::std::ostream& os, const pair<T1, T2>& pair)
 {
   return os << "[" << pair.first << ", " << pair.second << "]";
@@ -597,7 +630,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 template <typename T, typename... Props>
 ::std::ostream& operator<<(::std::ostream& os, const cuda::buffer<T, Props...>& buffer)
 {
-  const auto host_buf = cuda::make_buffer(buffer.stream(), cuda::mr::legacy_pinned_memory_resource{}, buffer);
+  const auto host_buf = ::cuda::make_buffer(buffer.stream(), cuda::mr::legacy_pinned_memory_resource{}, buffer);
 
   buffer.stream().sync();
   os << ::Catch::Detail::stringify(::std::vector<T>{host_buf.begin(), host_buf.end()});
@@ -614,8 +647,8 @@ struct Catch::StringMaker<cudaError>
   }
 };
 
-#include <c2h/custom_type.h>
-#include <c2h/generators.h>
+#include <c2h/custom_type.h> // IWYU pragma: export
+#include <c2h/generators.h> // IWYU pragma: export
 
 #define C2H_TEST_NAME_IMPL(NAME, PARAM) C2H_TEST_STR(NAME) "(" C2H_TEST_STR(PARAM) ")"
 

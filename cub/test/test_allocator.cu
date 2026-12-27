@@ -14,11 +14,13 @@
 #define CUB_STDERR
 
 #include <cub/util_allocator.cuh>
+#include <cub/util_debug.cuh>
 #include <cub/util_device.cuh>
 
 #include <cuda/std/cstdint>
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "cub_non_catch2_test_memory.h"
 #include "test_util.h"
@@ -162,7 +164,7 @@ int main(int argc, char** argv)
   // Allocate 999 bytes on the current gpu in other_stream
   char* d_999B_stream_other_a;
   char* d_999B_stream_other_b;
-  allocator.DeviceAllocate(reinterpret_cast<void**>(&d_999B_stream_other_a), 999, other_stream);
+  CubDebugExit(allocator.DeviceAllocate(reinterpret_cast<void**>(&d_999B_stream_other_a), 999, other_stream));
 
   // Check that that we have 1 live blocks on the initial GPU (that we allocated a new one because d_999B_stream0_b is
   // only available for stream 0 until it becomes idle)
@@ -451,9 +453,9 @@ int main(int argc, char** argv)
 
   printf("\t CUB CachingDeviceAllocator allocation CPU speedup: %.2f (avg cudaMalloc %.4f ms vs. avg DeviceAllocate "
          "%.4f ms)\n",
-         cuda_malloc_elapsed_millis / cub_calloc_elapsed_millis,
-         cuda_malloc_elapsed_millis / static_cast<float>(timing_iterations),
-         cub_calloc_elapsed_millis / static_cast<float>(timing_iterations));
+         static_cast<double>(cuda_malloc_elapsed_millis / cub_calloc_elapsed_millis),
+         static_cast<double>(cuda_malloc_elapsed_millis) / timing_iterations,
+         static_cast<double>(cub_calloc_elapsed_millis) / timing_iterations);
 
   // GPU performance comparisons.  Allocate and free a 1MB block 2000 times
   GpuTimer gpu_timer;
@@ -495,9 +497,9 @@ int main(int argc, char** argv)
 
   printf("\t CUB CachingDeviceAllocator allocation GPU speedup: %.2f (avg cudaMalloc %.4f ms vs. avg DeviceAllocate "
          "%.4f ms)\n",
-         cuda_malloc_elapsed_millis / cub_calloc_elapsed_millis,
-         cuda_malloc_elapsed_millis / static_cast<float>(timing_iterations),
-         cub_calloc_elapsed_millis / static_cast<float>(timing_iterations));
+         static_cast<double>(cuda_malloc_elapsed_millis / cub_calloc_elapsed_millis),
+         static_cast<double>(cuda_malloc_elapsed_millis) / timing_iterations,
+         static_cast<double>(cub_calloc_elapsed_millis) / timing_iterations);
 
   printf("Success\n");
 
