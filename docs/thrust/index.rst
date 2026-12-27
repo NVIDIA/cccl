@@ -87,8 +87,8 @@ This example demonstrates computing the sum of some random numbers in parallel:
    #include <thrust/device_vector.h>
    #include <thrust/generate.h>
    #include <thrust/reduce.h>
-   #include <thrust/functional.h>
    #include <thrust/random.h>
+   #include <cuda/std/functional>
 
    int main() {
    // Generate random data serially.
@@ -99,7 +99,7 @@ This example demonstrates computing the sum of some random numbers in parallel:
 
    // Transfer to device and compute the sum.
    thrust::device_vector<double> d_vec = h_vec;
-   double x = thrust::reduce(d_vec.begin(), d_vec.end(), 0, thrust::plus<int>());
+   double x = thrust::reduce(d_vec.begin(), d_vec.end(), 0.0, cuda::std::plus<double>{});
    }
 
 `See it on Godbolt <https://godbolt.org/z/cnsbWWME7>`__
