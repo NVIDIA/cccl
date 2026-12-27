@@ -104,7 +104,7 @@ class CountingIterator(IteratorBase):
 
     def __add__(self, offset: int) -> "CountingIterator":
         """Return a new CountingIterator advanced by offset elements."""
-        if offset < 0:
+        if isinstance(self._start_value, np.unsignedinteger) and offset < 0:
             # Subtract instead of adding a negative Python int, which NumPy 2
             # rejects for unsigned starts (e.g. np.uint32(10) + (-2)).
             # ReverseIterator advances its underlying iterator this way.

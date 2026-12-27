@@ -53,6 +53,13 @@ def test_counting_iterator_equality():
     assert it1.kind != it4.kind
 
 
+@pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64])
+def test_counting_iterator_min_signed_offset(dtype):
+    offset = np.iinfo(dtype).min
+    it = CountingIterator(dtype(0)) + offset
+    assert np.frombuffer(bytes(it.state), dtype=dtype)[0] == offset
+
+
 def test_counting_iterator_clone_uses_independent_state(cuda_stream):
     original_start = 10
     cloned_start = -3
