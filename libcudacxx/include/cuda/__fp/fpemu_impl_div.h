@@ -55,6 +55,76 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // refinement needs for correctly-rounded results.
 // ========================================================================
 
+#if _CCCL_CUDA_COMPILATION()
+
+//! @brief Device-side cubic MUFU reciprocal 2^120 / B for B = mant_b << 8 in [2^60, 2^61).
+//!        Uses FP32 rcp.approx.ftz.f32 + one cubic step r0 * (1 + e + e^2) via balanced
+//!        signed radix-2^32 limbs (zero loops, zero I2F/F2I). Accurate to a few units of 2^-60.
+_CCCL_DEVICE_API _CCCL_FORCEINLINE int64_t __internal_fp64emu_div_rcp_q60_dev(uint64_t __mant_b) noexcept
+{
+  const int64_t __b     = static_cast<int64_t>(__mant_b << 8);
+  const uint32_t __b_hi = static_cast<uint32_t>(__mant_b >> 24);
+  const uint32_t __fb   = ((__b_hi + 16u) >> 5) + 0x3F000000u;
+  float __r0f{};
+  asm("rcp.approx.ftz.f32 %0, %1;" : "=f"(__r0f) : "f"(::cuda::std::bit_cast<float>(__fb)));
+  const float __r0p1     = ::__fadd_rn(__r0f, 1.0f);
+  const int32_t __r0_q30 = static_cast<int32_t>((::cuda::std::bit_cast<uint32_t>(__r0p1) - 0x3F800000u) << 7);
+
+  // Balanced signed radix-2^32 split of B: B = b1 * 2^32 + b0, b0 in [-2^31, 2^31).
+  const auto __b0 = static_cast<int32_t>(__b);
+  const int32_t __b1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__b) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__b) >> 31);
+  const int64_t __pm    = static_cast<int64_t>(__b0) * static_cast<int64_t>(__r0_q30);
+  const int64_t __ph    = static_cast<int64_t>(__b1) * static_cast<int64_t>(__r0_q30);
+  const int64_t __e_q60 = (int64_t{1} << 60) - ((__ph << 2) + (__pm >> 30));
+
+  const auto __e_top    = static_cast<int32_t>(__e_q60 >> 14);
+  const int64_t __d_q60 = __e_q60 + static_cast<int64_t>(::cuda::mul_hi(__e_top, __e_top));
+
+  const auto __d0    = static_cast<int32_t>(__d_q60);
+  const int32_t __d1 = static_cast<int32_t>(static_cast<uint64_t>(__d_q60) >> 32)
+                     + static_cast<int32_t>(static_cast<uint32_t>(__d_q60) >> 31);
+  const int64_t __lo = static_cast<int64_t>(__r0_q30) * static_cast<int64_t>(__d0);
+  return (__lo >> 30) + (static_cast<int64_t>(__r0_q30) * static_cast<int64_t>((1 << 30) + (__d1 * 4)));
+} // __internal_fp64emu_div_rcp_q60_dev
+
+//! @brief Signed 61x61 -> top 59-bit multiply (a * b) >> 64 via balanced signed radix-2^32 limbs.
+_CCCL_DEVICE_API _CCCL_FORCEINLINE int64_t __internal_fp64emu_smul61_top64_dev(int64_t __a, int64_t __b) noexcept
+{
+  const auto __a0 = static_cast<int32_t>(__a);
+  const int32_t __a1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__a) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__a) >> 31);
+  const auto __b0 = static_cast<int32_t>(__b);
+  const int32_t __b1 =
+    static_cast<int32_t>(static_cast<uint64_t>(__b) >> 32) + static_cast<int32_t>(static_cast<uint32_t>(__b) >> 31);
+  const int64_t __mid = (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b0))
+                      + (static_cast<int64_t>(__a0) * static_cast<int64_t>(__b1));
+  return static_cast<int64_t>(static_cast<int32_t>(__mid >> 32))
+       + (static_cast<int64_t>(__a1) * static_cast<int64_t>(__b1));
+} // __internal_fp64emu_smul61_top64_dev
+
+template <__fpemu_rounding _Rm>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE __fpbits64 __internal_fp64emu_div_round_pack_cold(
+  bool __sign_z, int32_t __exp_z, uint64_t __q, int64_t __rem, uint64_t __mant_b) noexcept
+{
+  if (__rem < 0)
+  {
+    --__q;
+    __rem += static_cast<int64_t>(__mant_b);
+  }
+  else if (static_cast<uint64_t>(__rem) >= __mant_b)
+  {
+    ++__q;
+    __rem -= static_cast<int64_t>(__mant_b);
+  }
+  const uint64_t __two_rem = static_cast<uint64_t>(__rem) << 1;
+  const uint64_t __mant64_z =
+    (__q << 10) | ((__two_rem >= __mant_b) ? 0x200ULL : 0ULL) | ((__rem != 0 && __two_rem != __mant_b) ? 1ULL : 0ULL);
+  return ::cuda::__internal_fp64emu_round_pack<_Rm>(__sign_z, __exp_z, __mant64_z);
+} // __internal_fp64emu_div_round_pack_cold
+
+#endif // _CCCL_CUDA_COMPILATION()
+
 //! @brief Approximation of floor(2^63 / b32) for b32 in [2^31, 2^32).
 //!        Seeded by the fp32 reciprocal builtin, refined by one Newton step.
 _CCCL_TRIVIAL_HOST_DEVICE_API uint32_t __internal_fp64emu_div_recip32(uint32_t __b32) noexcept
@@ -200,12 +270,26 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
 
   bool __sign_z = __sign_a ^ __sign_b;
 
-  // -------- special operands (NaN / Inf / zero) --------
-  if (__exp_a == 0x7FF)
+  // -------- special operands (NaN / Inf / zero) & subnormals --------
+  if (_CCCL_BUILTIN_EXPECT(
+        (static_cast<uint32_t>(__exp_a - 1) >= 0x7FEu) || (static_cast<uint32_t>(__exp_b - 1) >= 0x7FEu), 0))
   {
-    if (__mant_a)
+    // -------- special operands (NaN / Inf / zero) --------
+    if (__exp_a == 0x7FF)
     {
-      return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
+      if (__mant_a)
+      {
+        return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
+      }
+      if (__exp_b == 0x7FF)
+      {
+        if (__mant_b)
+        {
+          return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
+        }
+        return (__fpbits64) _CCCL_FPEMU_DEFNAN_64; // inf / inf -> NaN
+      }
+      return (__fpbits64) (((uint64_t) __sign_z << 63) | _CCCL_FPEMU_INF_64); // inf / finite
     }
     if (__exp_b == 0x7FF)
     {
@@ -213,54 +297,36 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
       {
         return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
       }
-      else
-      {
-        return (__fpbits64) _CCCL_FPEMU_DEFNAN_64; // inf / inf -> NaN
-      }
-    }
-    return (__fpbits64) (((uint64_t) __sign_z << 63) | _CCCL_FPEMU_INF_64); // inf / finite
-  }
-  if (__exp_b == 0x7FF)
-  {
-    if (__mant_b)
-    {
-      return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
-    }
-    else
-    {
       return (__fpbits64) ((uint64_t) __sign_z << 63); // finite / inf -> 0
     }
-  }
 
-  // -------- subnormals & division by zero --------
-  if (!__exp_b)
-  {
-    if (!__mant_b)
+    // -------- subnormals & division by zero --------
+    if (!__exp_b)
     {
-      if (!__exp_a && !__mant_a)
+      if (!__mant_b)
       {
-        return (__fpbits64) _CCCL_FPEMU_DEFNAN_64; // 0 / 0 -> NaN
-      }
-      else
-      {
+        if (!__exp_a && !__mant_a)
+        {
+          return (__fpbits64) _CCCL_FPEMU_DEFNAN_64; // 0 / 0 -> NaN
+        }
         return (__fpbits64) (((uint64_t) __sign_z << 63) | _CCCL_FPEMU_INF_64); // x / 0 -> inf
       }
+      int __mant_b_shft = ::cuda::std::countl_zero(__mant_b) - 11;
+      // normalize subnormal b
+      __exp_b  = 1 - __mant_b_shft;
+      __mant_b = __mant_b << __mant_b_shft;
     }
-    int __mant_b_shft = ::cuda::std::countl_zero((uint64_t) __mant_b) - 11;
-    // normalize subnormal b
-    __exp_b  = 1 - __mant_b_shft;
-    __mant_b = __mant_b << __mant_b_shft;
-  }
-  if (!__exp_a)
-  {
-    if (!__mant_a)
+    if (!__exp_a)
     {
-      return (__fpbits64) ((uint64_t) __sign_z << 63); // 0 / x -> 0
+      if (!__mant_a)
+      {
+        return (__fpbits64) ((uint64_t) __sign_z << 63); // 0 / x -> 0
+      }
+      int __mant_a_shft = ::cuda::std::countl_zero(__mant_a) - 11;
+      // normalize subnormal a
+      __exp_a  = 1 - __mant_a_shft;
+      __mant_a = __mant_a << __mant_a_shft;
     }
-    int __mant_a_shft = ::cuda::std::countl_zero((uint64_t) __mant_a) - 11;
-    // normalize subnormal a
-    __exp_a  = 1 - __mant_a_shft;
-    __mant_a = __mant_a << __mant_a_shft;
   }
 
   // -------- fixed-point reciprocal division --------
@@ -269,50 +335,115 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
   __mant_a |= _CCCL_FPEMU_HIDDEN_64;
   __mant_b |= _CCCL_FPEMU_HIDDEN_64;
 
-  if (__mant_a < __mant_b)
-  {
-    --__exp_z;
-    __mant_a <<= 11;
-  }
-  else
-  {
-    __mant_a <<= 10;
-  }
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    ({
+      const uint32_t __k = (__mant_a < __mant_b) ? 1u : 0u;
+      __exp_z -= static_cast<int32_t>(__k);
+      const int64_t __y     = ::cuda::__internal_fp64emu_div_rcp_q60_dev(__mant_b);
+      const int64_t __top   = ::cuda::__internal_fp64emu_smul61_top64_dev(static_cast<int64_t>(__mant_a << 8), __y);
+      const int64_t __q_est = __top << (4u + __k);
 
-  __mant_b <<= 11;
-
-  uint32_t __recip32   = ::cuda::__internal_fp64emu_div_recip32((uint32_t) (__mant_b >> 32)) - 2;
-  uint32_t __mant32_z  = (uint32_t) (((uint64_t) (uint32_t) (__mant_a >> 32) * (uint64_t) __recip32) >> 32);
-  uint32_t __mant32_z2 = __mant32_z << 1;
-  uint64_t __rem64     = ((__mant_a - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
-                       - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
-  uint32_t __q32       = (uint32_t) (((uint64_t) (uint32_t) (__rem64 >> 32) * (uint64_t) __recip32) >> 32) + 4;
-  uint64_t __mant64_z  = ((uint64_t) __mant32_z << 32) + ((uint64_t) __q32 << 4);
-
-  // Refine if the quotient is close to a rounding boundary (exact remainder).
-  if ((__mant64_z & 0x1FF) < (4u << 4))
-  {
-    __q32 &= ~7u;
-    __mant64_z &= ~(uint64_t) 0x7F;
-    __mant32_z2 = __q32 << 1;
-
-    __rem64 = ((__rem64 - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
-            - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
-
-    if (__rem64 & _CCCL_FPEMU_SIGN_64)
-    {
-      __mant64_z -= 1 << 7;
-    }
-    else
-    {
-      if (__rem64)
+      if constexpr (_Acc != fpemu_accuracy::high && _Rm == __fpemu_rounding::rn)
       {
-        __mant64_z |= 1;
+        // Cubic estimate is within ~0.1 ULP, so direct rounding gives <= 1 ULP with zero remainder mul.
+        const uint64_t __q = static_cast<uint64_t>(__q_est + 0x80LL) >> 8;
+        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        {
+          return (__fpbits64) (((uint64_t) __sign_z << 63) + ((uint64_t) (uint32_t) __exp_z << 52) + __q);
+        }
+        return ::cuda::__internal_fp64emu_round_pack<_Rm>(__sign_z, __exp_z, __q << 10);
       }
-    }
-  }
+      else if constexpr (_Rm == __fpemu_rounding::rn)
+      {
+        // Midpoint residual mod 2^64: since |q_est/256 - Q_exact| < 0.5 and a normal 53-bit
+        // quotient never hits an exact midpoint, sign(2*A*2^(52+k) - (2*q+1)*B) picks q vs q+1
+        // directly with zero floor-adjustment branches.
+        const uint64_t __q = static_cast<uint64_t>(__q_est) >> 8;
+        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        {
+          const uint64_t __mid54  = (__q << 1) | 1ULL;
+          const int64_t __rem_mid = static_cast<int64_t>((__mant_a << (53u + __k)) - (__mid54 * __mant_b));
+          const uint64_t __q_rnd  = __q + ((__rem_mid > 0) ? 1ULL : 0ULL);
+          return (__fpbits64) (((uint64_t) __sign_z << 63) + ((uint64_t) (uint32_t) __exp_z << 52) + __q_rnd);
+        }
+        const int64_t __rem = static_cast<int64_t>((__mant_a << (52u + __k)) - (__q * __mant_b));
+        return ::cuda::__internal_fp64emu_div_round_pack_cold<_Rm>(__sign_z, __exp_z, __q, __rem, __mant_b);
+      }
+      else
+      {
+        // Directed rounding (_rz / _ru / _rd): exact floor + remainder mod 2^64.
+        uint64_t __q  = static_cast<uint64_t>(__q_est) >> 8;
+        int64_t __rem = static_cast<int64_t>((__mant_a << (52u + __k)) - (__q * __mant_b));
+        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        {
+          if (__rem < 0)
+          {
+            --__q;
+            __rem += static_cast<int64_t>(__mant_b);
+          }
+          else if (static_cast<uint64_t>(__rem) >= __mant_b)
+          {
+            ++__q;
+            __rem -= static_cast<int64_t>(__mant_b);
+          }
+          uint64_t __q_rnd = __q;
+          if constexpr (_Rm == __fpemu_rounding::ru)
+          {
+            __q_rnd += (!__sign_z && (__rem != 0)) ? 1ULL : 0ULL;
+          }
+          else if constexpr (_Rm == __fpemu_rounding::rd)
+          {
+            __q_rnd += (__sign_z && (__rem != 0)) ? 1ULL : 0ULL;
+          }
+          return (__fpbits64) (((uint64_t) __sign_z << 63) + ((uint64_t) (uint32_t) __exp_z << 52) + __q_rnd);
+        }
+        return ::cuda::__internal_fp64emu_div_round_pack_cold<_Rm>(__sign_z, __exp_z, __q, __rem, __mant_b);
+      }
+    }),
+    ({
+      if (__mant_a < __mant_b)
+      {
+        --__exp_z;
+        __mant_a <<= 11;
+      }
+      else
+      {
+        __mant_a <<= 10;
+      }
 
-  return ::cuda::__internal_fp64emu_round_pack<_Rm>(__sign_z, __exp_z, __mant64_z);
+      __mant_b <<= 11;
+
+      uint32_t __recip32   = ::cuda::__internal_fp64emu_div_recip32((uint32_t) (__mant_b >> 32)) - 2;
+      uint32_t __mant32_z  = (uint32_t) (((uint64_t) (uint32_t) (__mant_a >> 32) * (uint64_t) __recip32) >> 32);
+      uint32_t __mant32_z2 = __mant32_z << 1;
+      uint64_t __rem64     = ((__mant_a - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
+                           - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
+      uint32_t __q32       = (uint32_t) (((uint64_t) (uint32_t) (__rem64 >> 32) * (uint64_t) __recip32) >> 32) + 4;
+      uint64_t __mant64_z  = ((uint64_t) __mant32_z << 32) + ((uint64_t) __q32 << 4);
+
+      // Refine if the quotient is close to a rounding boundary (exact remainder).
+      if ((__mant64_z & 0x1FF) < (4u << 4))
+      {
+        __q32 &= ~7u;
+        __mant64_z &= ~(uint64_t) 0x7F;
+        __mant32_z2 = __q32 << 1;
+
+        __rem64 = ((__rem64 - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
+                - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
+
+        if (__rem64 & _CCCL_FPEMU_SIGN_64)
+        {
+          __mant64_z -= 1 << 7;
+        }
+        else if (__rem64)
+        {
+          __mant64_z |= 1;
+        }
+      }
+
+      return ::cuda::__internal_fp64emu_round_pack<_Rm>(__sign_z, __exp_z, __mant64_z);
+    }))
 #endif // _CCCL_FPEMU_PACKED_VIA_UNPACKED
 } // __internal_fp64emu_ddiv
 
@@ -340,49 +471,50 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
   // sticky LSB) so the full pack does the single correctly-rounded
   // finalization (subnormal / overflow / rounding). Division has no def/fast
   // arithmetic variant -- the quotient is correctly rounded for every method.
-  constexpr int32_t __nan_exp = 0x0007ff00;
-  constexpr int32_t __inf_exp = 0x00007ff0;
+  constexpr int32_t __nan_band = 0x0007f28c;
+  constexpr int32_t __inf_band = 0x00002000;
 
   const int32_t __exp_x     = (int32_t) __x.exponent;
   const int32_t __exp_y     = (int32_t) __y.exponent;
   const bool __sign_z       = ((__x.sign != 0) ^ (__y.sign != 0));
   const uint64_t __sign_bit = (uint64_t) __sign_z << 63;
 
-  const bool __nan_x  = (__exp_x == __nan_exp);
-  const bool __nan_y  = (__exp_y == __nan_exp);
-  const bool __inf_x  = (__exp_x == __inf_exp);
-  const bool __inf_y  = (__exp_y == __inf_exp);
-  const bool __zero_x = (__x.mantissa == 0);
-  const bool __zero_y = (__y.mantissa == 0);
-
   // Special operands: build the canonical packed result and unpack it (rare,
-  // off the hot path -- no arithmetic round trip).
-  if (__nan_x || __nan_y)
+  // off the hot path -- no arithmetic round trip; range checks handle drifted Inf/NaN sentinels).
+  if (_CCCL_BUILTIN_EXPECT(
+        (__exp_x >= __inf_band) || (__exp_y >= __inf_band) || (__x.mantissa == 0) || (__y.mantissa == 0), 0))
   {
-    return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64);
-  }
-  if (__inf_x)
-  {
+    const bool __nan_x  = (__exp_x >= __nan_band);
+    const bool __nan_y  = (__exp_y >= __nan_band);
+    const bool __inf_x  = !__nan_x && (__exp_x >= __inf_band);
+    const bool __inf_y  = !__nan_y && (__exp_y >= __inf_band);
+    const bool __zero_x = (__x.mantissa == 0);
+    const bool __zero_y = (__y.mantissa == 0);
+
+    if (__nan_x || __nan_y)
+    {
+      return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64);
+    }
+    if (__inf_x)
+    {
+      if (__inf_y)
+      {
+        return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64); // inf/inf
+      }
+      return ::cuda::__internal_fp64emu_unpack((__fpbits64) (__sign_bit | _CCCL_FPEMU_INF_64)); // inf/finite
+    }
     if (__inf_y)
     {
-      return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64); // inf/inf
+      return ::cuda::__internal_fp64emu_unpack((__fpbits64) __sign_bit); // finite/inf -> 0
     }
-    return ::cuda::__internal_fp64emu_unpack((__fpbits64) (__sign_bit | _CCCL_FPEMU_INF_64)); // inf/finite
-  }
-  if (__inf_y)
-  {
-    return ::cuda::__internal_fp64emu_unpack((__fpbits64) __sign_bit); // finite/inf -> 0
-  }
-  if (__zero_y)
-  {
-    if (__zero_x)
+    if (__zero_y)
     {
-      return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64); // 0/0
+      if (__zero_x)
+      {
+        return ::cuda::__internal_fp64emu_unpack((__fpbits64) _CCCL_FPEMU_DEFNAN_64); // 0/0
+      }
+      return ::cuda::__internal_fp64emu_unpack((__fpbits64) (__sign_bit | _CCCL_FPEMU_INF_64)); // x/0
     }
-    return ::cuda::__internal_fp64emu_unpack((__fpbits64) (__sign_bit | _CCCL_FPEMU_INF_64)); // x/0
-  }
-  if (__zero_x)
-  {
     return ::cuda::__internal_fp64emu_unpack((__fpbits64) __sign_bit); // 0/finite -> 0
   }
 
@@ -391,56 +523,96 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
   uint64_t __mant_b = __y.mantissa >> _CCCL_FPEMU_EXTRA_BITS;
   int32_t __exp_z   = __exp_x - __exp_y + 0x3FE;
 
-  if (__mant_a < __mant_b)
-  {
-    --__exp_z;
-    __mant_a <<= 11;
-  }
-  else
-  {
-    __mant_a <<= 10;
-  }
-  __mant_b <<= 11;
+  NV_IF_ELSE_TARGET(
+    NV_IS_DEVICE,
+    ({
+      const uint32_t __k = (__mant_a < __mant_b) ? 1u : 0u;
+      __exp_z -= static_cast<int32_t>(__k);
+      const int64_t __y_rcp = ::cuda::__internal_fp64emu_div_rcp_q60_dev(__mant_b);
+      const int64_t __top   = ::cuda::__internal_fp64emu_smul61_top64_dev(static_cast<int64_t>(__mant_a << 8), __y_rcp);
+      const int64_t __q_est = __top << (4u + __k);
 
-  uint32_t __recip32   = ::cuda::__internal_fp64emu_div_recip32((uint32_t) (__mant_b >> 32)) - 2;
-  uint32_t __mant32_z  = (uint32_t) (((uint64_t) (uint32_t) (__mant_a >> 32) * (uint64_t) __recip32) >> 32);
-  uint32_t __mant32_z2 = __mant32_z << 1;
-  uint64_t __rem64     = ((__mant_a - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
-                       - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
-  uint32_t __q32       = (uint32_t) (((uint64_t) (uint32_t) (__rem64 >> 32) * (uint64_t) __recip32) >> 32) + 4;
-  uint64_t __mant64_z  = ((uint64_t) __mant32_z << 32) + ((uint64_t) __q32 << 4);
-
-  // Refine if the quotient is close to a rounding boundary (exact remainder).
-  if ((__mant64_z & 0x1FF) < (4u << 4))
-  {
-    __q32 &= ~7u;
-    __mant64_z &= ~(uint64_t) 0x7F;
-    __mant32_z2 = __q32 << 1;
-    __rem64     = ((__rem64 - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
-                - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
-    if (__rem64 & _CCCL_FPEMU_SIGN_64)
-    {
-      __mant64_z -= 1 << 7;
-    }
-    else
-    {
-      if (__rem64)
+      __fpbits64_unpacked __r{};
+      __r.sign     = __sign_z ? (1u << 31) : 0u;
+      __r.exponent = static_cast<uint32_t>(__exp_z + 1);
+      if constexpr (_Acc != fpemu_accuracy::high)
       {
-        __mant64_z |= 1;
+        int64_t __clamped = (__q_est < (int64_t{1} << 60)) ? (int64_t{1} << 60) : __q_est;
+        if (__clamped >= (int64_t{1} << 61))
+        {
+          __clamped = (int64_t{1} << 61) - 1;
+        }
+        __r.mantissa = static_cast<uint64_t>(__clamped) << 1;
       }
-    }
-  }
+      else
+      {
+        uint64_t __q  = static_cast<uint64_t>(__q_est) >> 8;
+        int64_t __rem = static_cast<int64_t>((__mant_a << (52u + __k)) - (__q * __mant_b));
+        if (__rem < 0)
+        {
+          --__q;
+          __rem += static_cast<int64_t>(__mant_b);
+        }
+        else if (static_cast<uint64_t>(__rem) >= __mant_b)
+        {
+          ++__q;
+          __rem -= static_cast<int64_t>(__mant_b);
+        }
+        const uint64_t __two_rem = static_cast<uint64_t>(__rem) << 1;
+        __r.mantissa             = (__q << 9) | ((__two_rem >= __mant_b) ? 0x100ULL : 0ULL)
+                                 | ((__rem != 0 && __two_rem != __mant_b) ? 1ULL : 0ULL);
+      }
+      return __r;
+    }),
+    ({
+      if (__mant_a < __mant_b)
+      {
+        --__exp_z;
+        __mant_a <<= 11;
+      }
+      else
+      {
+        __mant_a <<= 10;
+      }
+      __mant_b <<= 11;
 
-  // round_pack expects the leading significand bit at 62 and exp == biased-1.
-  // The universal unpacked scale puts the implicit bit at 61 with _CCCL_FPEMU_EXTRA_BITS
-  // round bits and exponent == IEEE-biased (== exp_z + 1); shift the leading
-  // bit down one place (preserving the dropped bit as sticky) and let the
-  // full pack round + emit subnormal / saturate to inf.
-  __fpbits64_unpacked __r;
-  __r.sign     = __sign_z ? (1u << 31) : 0u;
-  __r.exponent = (uint32_t) (__exp_z + 1);
-  __r.mantissa = (__mant64_z >> 1) | (__mant64_z & 1);
-  return __r;
+      uint32_t __recip32   = ::cuda::__internal_fp64emu_div_recip32((uint32_t) (__mant_b >> 32)) - 2;
+      uint32_t __mant32_z  = (uint32_t) (((uint64_t) (uint32_t) (__mant_a >> 32) * (uint64_t) __recip32) >> 32);
+      uint32_t __mant32_z2 = __mant32_z << 1;
+      uint64_t __rem64     = ((__mant_a - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
+                           - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
+      uint32_t __q32       = (uint32_t) (((uint64_t) (uint32_t) (__rem64 >> 32) * (uint64_t) __recip32) >> 32) + 4;
+      uint64_t __mant64_z  = ((uint64_t) __mant32_z << 32) + ((uint64_t) __q32 << 4);
+
+      // Refine if the quotient is close to a rounding boundary (exact remainder).
+      if ((__mant64_z & 0x1FF) < (4u << 4))
+      {
+        __q32 &= ~7u;
+        __mant64_z &= ~(uint64_t) 0x7F;
+        __mant32_z2 = __q32 << 1;
+        __rem64     = ((__rem64 - (uint64_t) __mant32_z2 * (uint32_t) (__mant_b >> 32)) << 28)
+                    - (uint64_t) __mant32_z2 * ((uint32_t) __mant_b >> 4);
+        if (__rem64 & _CCCL_FPEMU_SIGN_64)
+        {
+          __mant64_z -= 1 << 7;
+        }
+        else if (__rem64)
+        {
+          __mant64_z |= 1;
+        }
+      }
+
+      // round_pack expects the leading significand bit at 62 and exp == biased-1.
+      // The universal unpacked scale puts the implicit bit at 61 with _CCCL_FPEMU_EXTRA_BITS
+      // round bits and exponent == IEEE-biased (== exp_z + 1); shift the leading
+      // bit down one place (preserving the dropped bit as sticky) and let the
+      // full pack round + emit subnormal / saturate to inf.
+      __fpbits64_unpacked __r{};
+      __r.sign     = __sign_z ? (1u << 31) : 0u;
+      __r.exponent = (uint32_t) (__exp_z + 1);
+      __r.mantissa = (__mant64_z >> 1) | (__mant64_z & 1);
+      return __r;
+    }))
 } // __internal_fp64emu_ddiv_unpacked
 
 // ============================================================================
