@@ -893,52 +893,41 @@ the entire workload. Since no explicit synchronization with the
 underlying CUDA stream is needed, ``ctx.host_launch`` is thus compatible
 with the CUDA graph backend (i.e., a context of type ``graph_ctx``).
 
-Choosing a device from the task
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Choosing an execution place from the task
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-A library can choose a device after the caller has specified the task's
-symbol and dependencies. Derive from ``task_place``, implement ``resolve``,
-and wrap a shared instance in an ``exec_place``. For example, a library
-can assign two categories of work to different devices when available.
+Use ``exec_place_deferred`` to choose a place once the task's symbol and
+dependencies are known. It takes a callable that accepts a ``const task&``
+and returns an ``exec_place``. For example, the following selector distributes
+large loops over a grid and runs smaller loops on one GPU.
 
 .. code:: cpp
 
-   struct select_device final : task_place
-   {
-       explicit select_device(int other) : other_device(other) {}
+   auto gpu = exec_place::current_device();
+   auto grid = exec_place::all_devices();
+   exec_place_deferred where([gpu, grid](const task& t) {
+       const auto data = t.get_task_deps().front().get_data();
+       return data.get_data_interface().data_footprint() > 65536 ? grid : gpu;
+   });
 
-       exec_place resolve(const task& t) const override
-       {
-           return exec_place::device(t.get_symbol() == "update" ? other_device : 0);
-       }
+   ctx.parallel_for(blocked_partition(), where, lX.shape(), lX.rw())
+     ->*[] __device__(size_t i, auto x) { x(i) += 1; };
 
-       int other_device;
-   };
+CUDASTF invokes the callable on the submitting thread before partitioning
+work or acquiring data. Each task keeps its own result. Copies of
+``where`` share the callable, so later tasks can make different choices.
+Graph replay reuses the place selected during graph construction.
 
-   int count = 0;
-   cuda_safe_call(cudaGetDeviceCount(&count));
-   exec_place where(std::make_shared<select_device>(count > 1 ? 1 : 0));
+Return a concrete place supported by the operation, such as a GPU,
+a green context or a grid. The usual requirements still apply. For
+example, a grid needs a partitioner in ``parallel_for``. A task's explicit
+data affinity takes precedence over the selected place's default.
 
-   ctx.task(where, lX.rw()).set_symbol("update")->*[](cudaStream_t stream, auto sX) {
-       inc_kernel<<<1, 1, 0, stream>>>(sX);
-   };
-
-CUDASTF calls ``resolve`` on the submitting host thread before acquiring
-data. The selector can inspect ``t.get_task_deps()`` in declaration order,
-including access modes, data symbols and footprints. A footprint has the
-units of the data interface, which for a slice counts elements. Keep
-references to this task and its dependencies local to the call.
-
-Return a concrete single-device execution place. The chosen device supplies
-the default data affinity. Setting an explicit data affinity on the task
-preserves that override and still runs the selector. The original selector
-can be reused for other tasks. If several host threads share a selector,
-synchronize access to any mutable state in the selector.
-
-A graph task is resolved when the graph is built. Replays use the
-recorded device. The selector chooses where a task executes. The caller
-controls when to submit it. CUDASTF infers dependencies in submission
-order, so callers must preserve the order of conflicting accesses.
+The selector can inspect dependencies in declaration order. For a slice,
+the footprint counts elements. Keep references to the task and its
+dependencies local to the call. When submitting concurrently, synchronize
+access to shared selector state and assign any data symbols you plan to
+read before starting the submitting threads.
 
 Data places in tasks
 ^^^^^^^^^^^^^^^^^^^^

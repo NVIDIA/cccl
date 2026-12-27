@@ -64,45 +64,79 @@ namespace cuda::experimental::stf
 {
 class task;
 
-//! @brief An execution place that chooses a device from a task's declared accesses.
+//! @brief An execution place selected once per task from its symbol and declared accesses.
 //!
-//! Wrap a shared selector in an @c exec_place. Each task resolves its own copy before
-//! acquiring data. Concurrent submissions may call the same selector concurrently.
-class task_place : public exec_place::impl
+//! Copies share the callable. Concurrent submissions may invoke it concurrently.
+//! The callable must return a concrete place supported by the operation.
+class exec_place_deferred final : public exec_place
 {
-public:
-  //! @brief Choose one concrete device. Task metadata is valid for the duration of this call.
-  [[nodiscard]] virtual exec_place resolve(const task& t) const = 0;
+  friend class task;
 
-  [[nodiscard]] _CCCL_HOST_API ::std::string to_string() const final
+  struct deferred_impl : exec_place::impl
   {
-    return "task_place";
-  }
+    [[nodiscard]] virtual exec_place resolve(const task& t) const = 0;
 
-  _CCCL_HOST_API exec_place activate(size_t) const final
-  {
-    _CCCL_THROW_STD(logic_error, "task_place requires a task to select a device");
-  }
-
-  _CCCL_HOST_API void deactivate(const exec_place&, size_t) const final
-  {
-    _CCCL_THROW_STD(logic_error, "an unresolved task place cannot be deactivated");
-  }
-
-  // Selectors of the same type can carry different state despite sharing an invalid affinity.
-  [[nodiscard]] _CCCL_HOST_API int cmp(const exec_place::impl& other) const final
-  {
-    if (typeid(*this) != typeid(other))
+    [[nodiscard]] _CCCL_HOST_API ::std::string to_string() const final
     {
-      return exec_place::impl::cmp(other);
+      return "exec_place_deferred";
     }
-    return this == &other ? 0 : (::std::less<const exec_place::impl*>{}(this, &other) ? -1 : 1);
-  }
 
-  [[nodiscard]] _CCCL_HOST_API size_t hash() const final
+    _CCCL_HOST_API dim4 get_dims() const final
+    {
+      _CCCL_THROW_STD(logic_error, "a deferred execution place has no dimensions until resolved");
+    }
+
+    _CCCL_HOST_API size_t size() const final
+    {
+      _CCCL_THROW_STD(logic_error, "a deferred execution place has no size until resolved");
+    }
+
+    _CCCL_HOST_API exec_place activate(size_t) const final
+    {
+      _CCCL_THROW_STD(logic_error, "a deferred execution place requires a task");
+    }
+
+    _CCCL_HOST_API void deactivate(const exec_place&, size_t) const final
+    {
+      _CCCL_THROW_STD(logic_error, "an unresolved task place cannot be deactivated");
+    }
+
+    // Selectors of the same type can carry different state despite sharing an invalid affinity.
+    [[nodiscard]] _CCCL_HOST_API int cmp(const exec_place::impl& other) const final
+    {
+      if (typeid(*this) != typeid(other))
+      {
+        return exec_place::impl::cmp(other);
+      }
+      return this == &other ? 0 : (::std::less<const exec_place::impl*>{}(this, &other) ? -1 : 1);
+    }
+
+    [[nodiscard]] _CCCL_HOST_API size_t hash() const final
+    {
+      return ::std::hash<const exec_place::impl*>{}(this);
+    }
+  };
+
+  template <typename F>
+  struct model final : deferred_impl
   {
-    return ::std::hash<const exec_place::impl*>{}(this);
-  }
+    explicit model(F&& f)
+        : select(::std::move(f))
+    {}
+
+    exec_place resolve(const task& t) const override
+    {
+      return select(t);
+    }
+
+    F select;
+  };
+
+public:
+  template <typename F>
+  explicit exec_place_deferred(F select)
+      : exec_place(::std::make_shared<model<F>>(::std::move(select)))
+  {}
 };
 
 class backend_ctx_untyped;

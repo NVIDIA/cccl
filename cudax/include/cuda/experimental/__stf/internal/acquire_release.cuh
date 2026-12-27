@@ -65,14 +65,25 @@ _CCCL_HOST_API inline void task::resolve_place()
   {
     return;
   }
-  if (const auto* selector = dynamic_cast<const task_place*>(place.get_impl().get()))
+  if (const auto* selector = dynamic_cast<const exec_place_deferred::deferred_impl*>(place.get_impl().get()))
   {
     EXPECT(get_task_phase() == phase::setup);
     reserved::ensure_task_deps_initialized(get_task_deps());
     auto chosen = selector->resolve(*this);
-    if (!chosen.get_impl() || !chosen.is_device() || chosen.size() != 1 || !chosen.affine_data_place().is_resolved())
+    // Never chase a chain of selectors, including a selector nested inside a grid.
+    auto check = [](const exec_place& p) {
+      if (!p.get_impl() || dynamic_cast<const exec_place_deferred::deferred_impl*>(p.get_impl().get()))
+      {
+        _CCCL_THROW_STD(invalid_argument, "a deferred execution place must return a concrete place");
+      }
+    };
+    check(chosen);
+    if (chosen.size() > 1)
     {
-      _CCCL_THROW_STD(invalid_argument, "task_place::resolve must return a concrete device execution place");
+      for (size_t i = 0; i < chosen.size(); ++i)
+      {
+        check(chosen.get_place(i));
+      }
     }
     if (get_affine_data_place().is_invalid())
     {

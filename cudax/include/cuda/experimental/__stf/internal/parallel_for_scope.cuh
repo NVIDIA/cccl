@@ -517,7 +517,7 @@ class parallel_for_scope
   //! the task's dep vector, not this copy), so the member place is resolved
   //! against the launch's own execution place in that case.
   template <typename Inst, typename Dep>
-  void rebase_replicated_one(Inst& inst, const Dep& dep, size_t place_index)
+  void rebase_replicated_one(Inst& inst, const Dep& dep, size_t place_index, const exec_place& grid)
   {
     const data_place& dp = dep.get_dplace();
     if (dp.is_invalid() || !dp.is_replicated())
@@ -526,7 +526,7 @@ class parallel_for_scope
     }
     const data_place member =
       ::cuda::experimental::places::replicated_is_deferred(dp)
-        ? e_place.get_place(place_index).affine_data_place()
+        ? grid.get_place(place_index).affine_data_place()
         : dp.member(dp.instance_of(place_index));
     auto data = dep.get_data();
     inst      = data.template instance<Inst>(data.find_instance_id(member));
@@ -536,32 +536,32 @@ class parallel_for_scope
   //! void_interface dependencies out of the instances tuple, so the two
   //! tuples are NOT aligned index-for-index -- a token dep advances J only.
   template <size_t J, size_t K>
-  void rebase_replicated_impl(deps_tup_t& instances, size_t place_index)
+  void rebase_replicated_impl(deps_tup_t& instances, size_t place_index, const exec_place& grid)
   {
     if constexpr (J < sizeof...(deps_ops_t))
     {
       using dep_t = ::std::tuple_element_t<J, ::std::tuple<deps_ops_t...>>;
       if constexpr (::cuda::std::is_same_v<typename dep_t::dep_type, void_interface>)
       {
-        rebase_replicated_impl<J + 1, K>(instances, place_index);
+        rebase_replicated_impl<J + 1, K>(instances, place_index, grid);
       }
       else
       {
-        rebase_replicated_one(::std::get<K>(instances), ::std::get<J>(deps), place_index);
-        rebase_replicated_impl<J + 1, K + 1>(instances, place_index);
+        rebase_replicated_one(::std::get<K>(instances), ::std::get<J>(deps), place_index, grid);
+        rebase_replicated_impl<J + 1, K + 1>(instances, place_index, grid);
       }
     }
   }
 
   //! Each shard of a grid dispatch reads its own member instance of any dep
   //! placed at a replicated data place (place 0 uses the instance as fetched)
-  void rebase_replicated_instances(deps_tup_t& instances, size_t place_index)
+  void rebase_replicated_instances(deps_tup_t& instances, size_t place_index, const exec_place& grid)
   {
     if (place_index == 0)
     {
       return;
     }
-    rebase_replicated_impl<0, 0>(instances, place_index);
+    rebase_replicated_impl<0, 0>(instances, place_index, grid);
   }
 
   static deps_tup_t get_arg_instances(::std::tuple<deps_ops_t...>& deps, typename context::task_type& t)
@@ -677,31 +677,31 @@ public:
     auto& statistics = reserved::task_statistics::instance();
     auto t           = ctx.task(e_place);
 
-    assert(e_place.affine_data_place() == t.get_affine_data_place());
-
-    // If there is a partitioner, we ensure there is a proper affine data place for this execution place
-    if constexpr (!::cuda::std::is_same_v<partitioner_t, null_partition>)
-    {
-      // Grids need a composite data place
-      if (e_place.size() > 1)
-      {
-        // Create a composite data place defined by the grid of places + the partitioner
-        if constexpr (has_static_get_executor<partitioner_t>::value)
-        {
-          t.set_affine_data_place(data_place::composite(p_, e_place.as_grid()));
-        }
-        else
-        {
-          // Value-defined partitioner (found by ADL in the partitioner's namespace)
-          t.set_affine_data_place(make_composite_data_place(e_place.as_grid(), p_));
-        }
-      }
-    }
-
     t.add_deps(deps);
     if (!symbol.empty())
     {
       t.set_symbol(symbol);
+    }
+
+    // If there is a partitioner, we ensure there is a proper affine data place for this execution place
+    if constexpr (!::cuda::std::is_same_v<partitioner_t, null_partition>)
+    {
+      // Resolve before choosing the composite data place for a grid.
+      t.resolve_place();
+      const auto& grid = t.get_exec_place();
+      if (grid.size() > 1)
+      {
+        // Create a composite data place defined by the grid of places + the partitioner
+        if constexpr (has_static_get_executor<partitioner_t>::value)
+        {
+          t.set_affine_data_place(data_place::composite(p_, grid.as_grid()));
+        }
+        else
+        {
+          // Value-defined partitioner (found by ADL in the partitioner's namespace)
+          t.set_affine_data_place(make_composite_data_place(grid.as_grid(), p_));
+        }
+      }
     }
 
     const bool record_time = t.prepare_timing();
@@ -1084,7 +1084,7 @@ public:
 
     // Create a tuple with all instances (eg. tuple<slice<double>, slice<int>>)
     auto arg_instances = get_arg_instances(deps, t);
-    rebase_replicated_instances(arg_instances, place_index);
+    rebase_replicated_instances(arg_instances, place_index, t.get_exec_place());
 
     if constexpr (::cuda::std::is_same_v<context, stream_ctx>)
     {
