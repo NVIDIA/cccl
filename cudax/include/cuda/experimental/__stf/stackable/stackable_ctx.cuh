@@ -478,9 +478,8 @@ private:
 
       if (data_nodes[static_cast<size_t>(ctx_offset)].has_value())
       {
-        const access_mode frozen_mode = get_frozen_mode(parent_offset);
-        if ((frozen_mode == access_mode::rw)
-            && (data_nodes[static_cast<size_t>(ctx_offset)].value().effective_mode == access_mode::read))
+        const auto& node = get_data_node(ctx_offset);
+        if (get_frozen_mode(parent_offset) == access_mode::rw && node.saw_read && !node.saw_mutation)
         {
           static ::std::atomic<int> warning_count{0};
           if (warning_count.fetch_add(1, ::std::memory_order_relaxed) < 100)
@@ -535,9 +534,12 @@ private:
       ::cuda::std::optional<frozen_logical_data<T>> frozen_ld;
       event_list unfreeze_prereqs;
       // A second holder permanently closes promotion for this freeze, even if it pops first.
-      bool __promotable_         = false;
-      int get_cnt                = 0;
-      access_mode effective_mode = access_mode::none;
+      bool __promotable_ = false;
+      int get_cnt        = 0;
+      // The pop warning summarizes separate tasks. Combining access modes
+      // with operator| is only valid for aliases within a single task.
+      bool saw_read     = false;
+      bool saw_mutation = false;
     };
 
     _CCCL_HOST_API auto& get_data_node(int offset)
@@ -626,9 +628,9 @@ private:
 
     _CCCL_HOST_API void mark_access(int offset, access_mode m)
     {
-      _CCCL_ASSERT(offset >= 0, "Failed to find data node for mark_access");
-      _CCCL_ASSERT(data_nodes[static_cast<size_t>(offset)].has_value(), "Failed to find data node for mark_access");
-      data_nodes[static_cast<size_t>(offset)].value().effective_mode |= m;
+      auto& node        = get_data_node(offset);
+      node.saw_read     = node.saw_read || m == access_mode::read;
+      node.saw_mutation = node.saw_mutation || ::cuda::experimental::stf::access_mode_is_mutating(m);
     }
 
     _CCCL_HOST_API bool is_frozen(int offset) const
@@ -755,7 +757,7 @@ private:
 
   _CCCL_HOST_API void mark_access_at(int offset, access_mode m)
   {
-    // Effective modes only diagnose unused write grants at pop.
+    // Access history only diagnoses unused write grants at pop.
     if (!data().__read_only())
     {
       mut_data().mark_access(offset, m);

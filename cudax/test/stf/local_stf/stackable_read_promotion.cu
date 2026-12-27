@@ -230,6 +230,66 @@ void rejected_promotion()
   ctx.finalize();
 }
 
+// A reduction after a read promotes y. The other sibling must see a real
+// shared read of x regardless of the order of the two dependencies.
+void reduction_after_read(bool reduction_first)
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int values[]   = {3, 5, 9};
+  int result     = 2;
+  auto x         = ctx.logical_data(make_slice(values, 3));
+  auto y         = ctx.logical_data(scalar_view<int>(&result));
+
+  ctx.push();
+  const int first = ctx.get_head_offset();
+  ctx.parallel_for(x.shape(), x.read())->*[] __device__(size_t, auto) {};
+
+  ctx.set_head_offset(root);
+  ctx.push();
+  ctx.parallel_for(box(1), y.read())->*[] __device__(size_t, auto) {};
+  check_mode(y, root, access_mode::read);
+  if (reduction_first)
+  {
+    ctx.parallel_for(x.shape(), y.reduce(reducer::sum<int>{}), x.read())->*[] __device__(size_t i, int& sum, auto in) {
+      sum += in(i);
+    };
+  }
+  else
+  {
+    ctx.parallel_for(x.shape(), x.read(), y.reduce(reducer::sum<int>{}))->*[] __device__(size_t i, auto in, int& sum) {
+      sum += in(i);
+    };
+  }
+  check_mode(y, root, access_mode::rw);
+  ctx.pop();
+
+  ctx.set_head_offset(first);
+  expect_rejected([&] {
+    x.push(access_mode::rw);
+  });
+  ctx.pop();
+  ctx.finalize();
+  EXPECT(result == 17);
+}
+
+void accumulating_reduction_after_read()
+{
+  stackable_ctx ctx;
+  const int root = ctx.get_head_offset();
+  int result     = 2;
+  auto y         = ctx.logical_data(scalar_view<int>(&result));
+  ctx.push();
+  ctx.parallel_for(box(1), y.read())->*[] __device__(size_t, auto) {};
+  ctx.parallel_for(box(3), y.reduce(reducer::sum<int>{}, no_init{}))->*[] __device__(size_t, int& sum) {
+    sum += 5;
+  };
+  check_mode(y, root, access_mode::rw);
+  ctx.pop();
+  ctx.finalize();
+  EXPECT(result == 17);
+}
+
 void shared_read()
 {
   stackable_ctx ctx;
@@ -411,4 +471,7 @@ int main()
   rejected_sibling(false);
   rejected_sibling(true);
   rejected_promotion();
+  reduction_after_read(false);
+  reduction_after_read(true);
+  accumulating_reduction_after_read();
 }
