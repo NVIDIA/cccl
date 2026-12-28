@@ -307,12 +307,14 @@ _CCCL_KERNEL_ATTRIBUTES void chain_kernel(int reps, unsigned char* sink, uint32_
 }
 
 // Single-thread latency chain averaged over multiple operand sets so branch- and
-// exponent-dependent ops (div, fma, sqrt) do not reflect one seed.
+// exponent-dependent ops (div, fma, sqrt) do not reflect one seed. Mixing tid into
+// the initial seed keeps the chain on the per-thread datapath rather than uniform regs.
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void latency_kernel(int seeds, int reps_per_seed, unsigned char* sink, uint32_t never)
 {
-  uint64_t rng = 0x243f6a8885a308d3ULL;
-  uint32_t acc = 0u;
+  const uint64_t tid = (static_cast<uint64_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
+  uint64_t rng       = 0x243f6a8885a308d3ULL ^ (tid * 0x9e3779b97f4a7c15ULL);
+  uint32_t acc       = 0u;
   for (int s = 0; s < seeds; ++s)
   {
     T a = from_double<T>(rnd_double(rng, Op::in0()));
@@ -343,7 +345,7 @@ _CCCL_KERNEL_ATTRIBUTES void latency_kernel(int seeds, int reps_per_seed, unsign
 
   if (never)
   {
-    sink[0] = static_cast<unsigned char>(acc);
+    sink[tid] = static_cast<unsigned char>(acc);
   }
 }
 
@@ -622,8 +624,8 @@ _CCCL_HOST_API void time_latency(nvbench::state& state)
     state.skip("No CUDA device");
     return;
   }
-  constexpr int seeds         = 16;
-  constexpr int reps_per_seed = 512;
+  constexpr int seeds         = 64;
+  constexpr int reps_per_seed = 256;
   constexpr int evals         = seeds * reps_per_seed;
   const cuda::device_ref dev  = cuda::devices[state.get_device()->get_id()];
   const cuda::stream init_stream{dev};

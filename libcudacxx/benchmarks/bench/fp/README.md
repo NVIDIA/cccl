@@ -58,9 +58,10 @@ u²: the accuracy column is for tracking regressions, not for the last digit of 
 
 `fpemu/` follows the same `throughput`, `latency`, `ref_throughput`, and `ref_latency` structure
 over `Type{ct}` (`fp64emu`, `fp64emu_unpacked`) and `Accuracy{ct}` (`low`, `mid`, `high`),
-comparing against IEEE-754 `double` with `MaxULP` instead of `u2`. `latency` averages 16 operand
-sets sequentially (16 × 512 dependent evaluations) so branch- and exponent-dependent ops do not
-reflect one seed. `Check` enforces 0 ULP for `high`, <= 2 ULP for `mid`, and >= 18 `Bits` for
+comparing against IEEE-754 `double` with `MaxULP` instead of `u2`. `latency` averages 64 operand
+sets sequentially (64 × 256 dependent evaluations, seeded from the thread index) so branch- and
+exponent-dependent ops do not reflect one seed and compile to per-thread instructions. `Check`
+enforces 0 ULP for `high`, <= 2 ULP for `mid`, and >= 18 `Bits` for
 `low`; for `low`, `Check` takes the smaller relative error against full `double` and against the
 same op on 24-bit-truncated inputs, so a cancelling `sub`/`low` can show raw `Bits` below 18
 against full `double` while still passing the 24-bit contract. `fpemu/stress.cu` adds regime
