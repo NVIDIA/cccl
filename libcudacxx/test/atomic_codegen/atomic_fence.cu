@@ -24,12 +24,12 @@ __global__ void fence_seq_cst_cluster()
 
 ; SMXX-LABEL: .target sm_{{[0-9]+[af]?}}
 ; SMXX: .visible .entry {{_.*fence_seq_cst_device.*}}({{.*}}
-; SMXX: fence.sc.gpu;
+; SMXX: fence.sc.gpu;{{( ?//.*)?}}
 ; SMXX: ret;
 
 ; SMXX-LABEL: .visible .entry {{_.*fence_seq_cst_cluster.*}}({{.*}}
 ; SMXX-NOT: {{.*}}fence.{{.*}}
-; SMXX: fence.sc.[[CLUSTER_SCOPE]];
+; SMXX: fence.sc.[[CLUSTER_SCOPE]];{{( ?//.*)?}}
 ; SMXX-NOT: {{.*}}fence.{{.*}}
 ; SMXX: ret;
 
