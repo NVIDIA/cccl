@@ -850,11 +850,13 @@ __internal_fp64emu_fma_unpacked(__fpbits64_unpacked __a, __fpbits64_unpacked __b
 
       if constexpr (__acc_used == fpemu_accuracy::high)
       {
-        // When c dominates with n >= 64, c has zero bits below bit 0 and nonzero a*b has
-        // |a*b| < 2^-4 below bit 0, so the sum is strictly inexact and guard == 0 / 0x1FFFFF is exact.
+        // __guard[11..0] holds the 12 fractional bits immediately below bit 0 of __m for all
+        // 1 <= amt <= 20. Outside +-1 of 0 (0xFFF, 0x000, 0x001), the discarded tail below bit 0
+        // is strictly in (0, 1): sticky bit 0 is guaranteed 1 and ~__m is exact floor(|true|) for
+        // negative sums. When c dominates with n >= 64, c has zero bits below bit 0 and nonzero
+        // a*b has |a*b| < 2^-4 below bit 0, so the sum is strictly inexact.
         const bool __known_inexact = __res.__swap && (__res.__n >= 64u);
-        const bool __ambiguous     = __known_inexact ? ((((__res.__guard + 1u) ^ 0x00100000u) & 0x001FFFFEu) == 0u)
-                                                     : (((__res.__guard + 1u) & 0x000FFFFEu) == 0u);
+        const bool __ambiguous     = !__known_inexact && (((__res.__guard + 1u) & 0x00000FFEu) == 0u);
         if (_CCCL_BUILTIN_EXPECT(__ambiguous, 0))
         {
           return ::cuda::__internal_fp64emu_fma_unpacked_cold_dev(__a, __b, __c);

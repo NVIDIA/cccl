@@ -283,6 +283,15 @@ TEST_HOST_DEVICE_FUNC void test()
     assert(d_bits((double) fma(u_plus, u_one, u_mone)) == d_bits(0x1p-61));
     assert(d_bits((double) fma(u_plus, u_mone, u_one)) == d_bits(-0x1p-61));
 
+    // Exact even unpacked mantissas (1 +- 2^-60, -(1 + 2^-60)) must not acquire a spurious bit 0.
+    const cuda::fp64emu_unpacked u_eps2 = (cuda::fp64emu_unpacked) 0x1p-60;
+    const cuda::fp64emu_unpacked u_even = fma(u_one, u_one, u_eps2);
+    assert(d_bits((double) fma(u_even, u_one, u_mone)) == d_bits(0x1p-60));
+    const cuda::fp64emu_unpacked u_even_neg = fma(u_mone, u_one, -u_eps2);
+    assert(d_bits((double) fma(u_even_neg, u_one, u_one)) == d_bits(-0x1p-60));
+    const cuda::fp64emu_unpacked u_even_sub = fma(u_one, u_one, -u_eps2);
+    assert(d_bits((double) fma(u_even_sub, u_one, u_mone)) == d_bits(-0x1p-60));
+
     // 1 + 2^-61 chained into partial cancellation (hot path) -> 2^-15 + 2^-61.
     const cuda::fp64emu_unpacked u_part = (cuda::fp64emu_unpacked) (-(1.0 - 0x1p-15));
     assert(d_bits((double) fma(u_plus, u_one, u_part)) == d_bits(0x1p-15 + 0x1p-61));
