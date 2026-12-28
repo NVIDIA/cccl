@@ -72,13 +72,36 @@ def pick_cubins(names, sm):
     return cubins
 
 
+def find_cuda_tool(name):
+    found = shutil.which(name)
+    if found:
+        return found
+    for env in ("CUDA_PATH", "CUDA_HOME"):
+        root = os.environ.get(env)
+        if root:
+            cand = os.path.join(root, "bin", name)
+            if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                return cand
+    nvcc = shutil.which("nvcc")
+    if nvcc:
+        cand = os.path.join(os.path.dirname(nvcc), name)
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    cand = os.path.join("/usr/local/cuda/bin", name)
+    if os.path.isfile(cand) and os.access(cand, os.X_OK):
+        return cand
+    return None
+
+
 def sass_counts(exe, sm=None):
     counts = {}
-    if not shutil.which("cuobjdump") or not shutil.which("nvdisasm"):
+    cuobjdump = find_cuda_tool("cuobjdump")
+    nvdisasm = find_cuda_tool("nvdisasm")
+    if not cuobjdump or not nvdisasm:
         return counts
     with tempfile.TemporaryDirectory() as tmp:
         r = subprocess.run(
-            ["cuobjdump", "--extract-elf", "all", os.path.abspath(exe)],
+            [cuobjdump, "--extract-elf", "all", os.path.abspath(exe)],
             check=False,
             cwd=tmp,
             capture_output=True,
@@ -88,7 +111,7 @@ def sass_counts(exe, sm=None):
             return counts
         for cubin in pick_cubins(os.listdir(tmp), sm):
             p = subprocess.run(
-                ["nvdisasm", "-c", os.path.join(tmp, cubin)],
+                [nvdisasm, "-c", os.path.join(tmp, cubin)],
                 check=False,
                 capture_output=True,
                 text=True,

@@ -6,7 +6,9 @@
 
 import argparse
 import csv
+import datetime
 import os
+import re
 import sys
 
 DETAIL_COLS = [
@@ -65,6 +67,13 @@ def load(path):
     return out
 
 
+def device_slug(rows):
+    names = {r.get("Device", "") for r in rows.values()} - {""}
+    if len(names) != 1:
+        sys.exit(f"[FAIL] the results carry {len(names)} device names: {sorted(names)}")
+    return re.sub(r"[^A-Za-z0-9]+", "_", names.pop()).strip("_")
+
+
 def md_cell(row, col):
     b, n = row.get(col + " base", ""), row.get(col, "")
     change = row.get({"ev/clk/SM": "tp %", "clk/ev": "lat %"}.get(col, ""), "")
@@ -88,10 +97,53 @@ def main():
     a = ap.parse_args()
 
     res = load(a.results)
-    base = load(a.baseline) if (a.baseline and os.path.exists(a.baseline)) else {}
+    if not res:
+        sys.exit(f"[FAIL] no rows in {a.results}")
+    if a.store and not a.baseline_dir:
+        sys.exit("[FAIL] --store requires --baseline-dir")
+
+    if a.baseline_dir:
+        base_path = os.path.join(a.baseline_dir, device_slug(res) + ".csv")
+    elif a.baseline:
+        base_path = a.baseline
+    else:
+        base_path = None
+
+    if a.store:
+        os.makedirs(a.baseline_dir, exist_ok=True)
+        with open(a.results) as src, open(base_path, "w") as dst:
+            dst.write(src.read())
+        with open(base_path[:-4] + ".meta", "w") as m:
+            m.write(
+                f"date: {datetime.datetime.now():%Y-%m-%d %H:%M}\nhost: {os.uname().nodename}\ncells: {len(res)}\n"
+            )
+            if a.note:
+                m.write(f"note: {a.note}\n")
+        print(f"[OK]   baseline stored: {base_path} ({len(res)} cells)")
+        return 0
 
     rows = []
     fails = warns = notes = 0
+    base = {}
+    missing_baseline = None
+    if base_path:
+        if os.path.exists(base_path):
+            base = load(base_path)
+            meta = base_path[:-4] + ".meta"
+            if os.path.exists(meta):
+                with open(meta) as m:
+                    print(
+                        "baseline: "
+                        + "; ".join(line.strip() for line in m if line.strip())
+                    )
+        else:
+            missing_baseline = base_path
+            warns += 1
+            print(
+                f"[WARN] no baseline at {base_path}: only the accuracy check applies "
+                f"(store one with --store once the numbers are the ones to keep)"
+            )
+
     for key, n in sorted(res.items()):
         b = base.get(key, {})
         cell_fails = []
@@ -114,6 +166,16 @@ def main():
                     cell_warns.append(f"tp {ratio * 100:+.1f}%")
                 elif ratio > a.perf_warn:
                     cell_notes.append(f"tp {ratio * 100:+.1f}%")
+
+            bl, nl = num(b.get("clk/ev")), num(n.get("clk/ev"))
+            if bl and nl:
+                ratio = (nl - bl) / bl
+                if ratio > a.perf_fail:
+                    cell_fails.append(f"lat {ratio * 100:+.1f}%")
+                elif ratio > a.perf_warn:
+                    cell_warns.append(f"lat {ratio * 100:+.1f}%")
+                elif ratio < -a.perf_warn:
+                    cell_notes.append(f"lat {ratio * 100:+.1f}%")
 
             br, nr = num(b.get("Regs")), num(n.get("Regs"))
             if br is not None and nr is not None and nr - br > a.regs:
@@ -176,9 +238,13 @@ def main():
             )
 
     level = "FAIL" if fails else "WARN" if warns else "OK"
-    print(
-        f"[{level}] compare: {len(rows)} cells ({fails} fail, {warns} warn, {notes} note)"
-    )
+    if missing_baseline:
+        what = f"no baseline at {missing_baseline}, {len(rows)} cells (Check only)"
+    elif base_path:
+        what = f"{len(rows)} cells against {os.path.basename(base_path)}"
+    else:
+        what = f"{len(rows)} cells"
+    print(f"[{level}] compare: {what} ({fails} fail, {warns} warn, {notes} note)")
     return 1 if fails else 0
 
 
