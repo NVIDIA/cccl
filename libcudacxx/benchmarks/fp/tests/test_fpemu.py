@@ -82,7 +82,21 @@ def test_store_and_compare_baseline_dir(tmp_path, monkeypatch, capsys):
     assert code == 0 and "baseline stored" in out
     stored = bl_dir / "NVIDIA_RTX_5090.csv"
     assert stored.exists()
+    assert len(fpemu_compare.load(str(stored))) == 2
     assert "note: main abc" in (bl_dir / "NVIDIA_RTX_5090.meta").read_text()
+
+    # Storing a baseline from its own path must not truncate the file.
+    code, out = run_compare(
+        monkeypatch,
+        capsys,
+        "--results",
+        str(stored),
+        "--baseline-dir",
+        str(bl_dir),
+        "--store",
+    )
+    assert code == 0
+    assert len(fpemu_compare.load(str(stored))) == 2
 
     # Comparing identical run against --baseline-dir passes cleanly.
     code, out = run_compare(

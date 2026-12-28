@@ -111,8 +111,10 @@ def main():
 
     if a.store:
         os.makedirs(a.baseline_dir, exist_ok=True)
-        with open(a.results) as src, open(base_path, "w") as dst:
-            dst.write(src.read())
+        with open(a.results) as src:
+            data = src.read()
+        with open(base_path, "w") as dst:
+            dst.write(data)
         with open(base_path[:-4] + ".meta", "w") as m:
             m.write(
                 f"date: {datetime.datetime.now():%Y-%m-%d %H:%M}\nhost: {os.uname().nodename}\ncells: {len(res)}\n"
