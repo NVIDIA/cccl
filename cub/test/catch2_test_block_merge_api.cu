@@ -118,8 +118,8 @@ CUB_TEST("BlockMerge API example", "[block][merge][api]", CUB_SMALL)
   {
     merge_sorted_runs<<<tiles, 128>>>(thrust::raw_pointer_cast(input.data()), thrust::raw_pointer_cast(output.data()));
   }
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   REQUIRE(expected == output);
   REQUIRE(sorted_runs == input);
 }
@@ -162,8 +162,8 @@ CUB_TEST("BlockMerge accepts empty global input without allocation",
   const bool shared_output = GENERATE(false, true);
   c2h::device_vector<int> output(32, -1);
   merge_empty_global<algorithm><<<1, 32>>>(thrust::raw_pointer_cast(output.data()), shared_output);
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   const c2h::host_vector<int> expected(32, shared_output ? 1 : 0);
   REQUIRE(expected == output);
 }
@@ -332,8 +332,8 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
     global_input,
     const_input,
     shared_output);
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   REQUIRE(expected == actual);
 }
 
@@ -390,8 +390,8 @@ CUB_TEST("BlockMerge supports minimal mutable shared allocations",
   const bool shared_output = GENERATE(false, true);
   c2h::device_vector<int> output(69, -1);
   merge_minimal_shared_input<algorithm><<<1, 32>>>(thrust::raw_pointer_cast(output.data()), total, runs, shared_output);
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   c2h::host_vector<int> expected(69, 0);
   for (int run = 0; run < 5; ++run)
   {

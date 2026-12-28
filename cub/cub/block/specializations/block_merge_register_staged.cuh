@@ -47,14 +47,14 @@ class block_merge_register_staged
       return 0;
     }
 
-    using warp_reduce_t _CCCL_NODEBUG         = _CUB::WarpReduce<int>;
+    using warp_reduce_t _CCCL_NODEBUG  = _CUB::WarpReduce<int>;
     using warp_storage_t _CCCL_NODEBUG = warp_reduce_t::TempStorage;
-    constexpr int storage_warps        = ::cuda::max(layout_t::warps, 1);
+    constexpr int storage_warps        = (::cuda::max) (layout_t::warps, 1);
     __shared__ warp_storage_t warp_storage[storage_warps];
     const int warp_id = linear_tid / warp_threads;
 
     const int lane   = _CUB::detail::logical_lane_id();
-    const int offset = offsets[::cuda::min(lane, runs)];
+    const int offset = offsets[(::cuda::min) (lane, runs)];
     unsigned mask    = 0;
     // The final round always produces blocked register output instead.
     for (int round = 0; round < log_runs - 1; ++round)
@@ -127,7 +127,7 @@ class block_merge_register_staged
     while (position < window.end)
     {
       const auto pair = layout_t::find_pair(position, offsets, runs, span);
-      const int stop  = ::cuda::min(window.end, pair.end);
+      const int stop  = (::cuda::min) (window.end, pair.end);
       cursor_t<CompareOp> cursor{keys, pair, position - pair.begin, compare_op};
 
       _CCCL_PRAGMA_UNROLL_FULL()

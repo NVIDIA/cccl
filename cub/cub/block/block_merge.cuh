@@ -102,7 +102,7 @@ struct block_merge_layout
   static constexpr int tile_size   = BlockThreads * ItemsPerThread;
   static constexpr int warps       = BlockThreads / warp_threads;
   static constexpr bool full_warps = BlockThreads % warp_threads == 0 && ::cuda::is_power_of_two(warps);
-  static constexpr int log_warps   = ::cuda::ilog2(warps > 0 ? warps : 1);
+  static constexpr int log_warps   = ::cuda::ilog2((::cuda::max) (warps, 1));
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_window
   thread_window(const int tid, const int total)
@@ -111,9 +111,9 @@ struct block_merge_layout
                  "Thread and live count must be within the tile");
 
     const int begin = tid * ItemsPerThread;
-    const int end   = (::cuda::min)(begin + ItemsPerThread, total);
+    const int end   = (::cuda::min) (begin + ItemsPerThread, total);
 
-    return {begin, ::cuda::max(begin, end)};
+    return {begin, (::cuda::max) (begin, end)};
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool use_pairs(const int runs)
@@ -147,9 +147,9 @@ struct block_merge_layout
   {
     const int begin = 2 * pair * span;
 
-    return {offsets[::cuda::min(begin, runs)],
-            offsets[::cuda::min(begin + span, runs)],
-            offsets[::cuda::min(begin + (2 * span), runs)]};
+    return {offsets[(::cuda::min) (begin, runs)],
+            offsets[(::cuda::min) (begin + span, runs)],
+            offsets[(::cuda::min) (begin + (2 * span), runs)]};
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_pair
@@ -190,8 +190,8 @@ struct block_merge_layout
 
     if (count <= items * threads)
     {
-      const int begin = ::cuda::min(items * lane, count);
-      return {begin, ::cuda::min(begin + items, count)};
+      const int begin = (::cuda::min) (items * lane, count);
+      return {begin, (::cuda::min) (begin + items, count)};
     }
 
     const int quotient   = count >> log_threads;
@@ -200,7 +200,7 @@ struct block_merge_layout
     const int remainder  = count - (stride * threads);
     const int pairs      = remainder / 2;
     const int odd        = static_cast<int>(static_cast<unsigned>(remainder) % 2u);
-    const int begin      = (stride * lane) + (2 * ::cuda::min(lane, pairs)) + (lane > pairs ? odd : 0);
+    const int begin      = (stride * lane) + (2 * (::cuda::min) (lane, pairs)) + (lane > pairs ? odd : 0);
 
     return {begin, begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0))};
   }
@@ -336,9 +336,9 @@ struct block_merge_policy
 //!
 //! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes input
 //! and offsets and synchronizes any writes performed by the block before calling the collective. Offsets contain
-//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted accordingly the 
-//! comparator, the valid key count fits in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys, and ``1 <=
-//! num_runs <= MaxRuns``.
+//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted
+//! accordingly the comparator, the valid key count fits in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys,
+//! and ``1 <= num_runs <= MaxRuns``.
 //!
 //! Both output APIs use the selected merge strategy. ``Merge`` returns consecutive keys in each thread's array and
 //! value-initializes unused entries. ``MergeToShared`` always returns a pointer in shared memory, even for global
@@ -371,10 +371,10 @@ struct block_merge_policy
 //! @tparam KeyT Key type.
 //! @tparam BlockDimX X dimension of the block.
 //! @tparam ItemsPerThread Maximum number of output keys per thread.
-//! @tparam MaxRuns Maximum number of sorted runs (1 through 32).
-//! @tparam Algorithm Shared-memory strategy.
-//! @tparam BlockDimY Y dimension of the block.
-//! @tparam BlockDimZ Z dimension of the block.
+//! @tparam MaxRuns Maximum number of sorted runs (1 through 32). Defaults to 32.
+//! @tparam Algorithm Shared-memory strategy. Defaults to `BlockMergeAlgorithm::PING_PONG`.
+//! @tparam BlockDimY Y dimension of the block. Defaults to 1.
+//! @tparam BlockDimZ Z dimension of the block. Defaults to 1.
 template <typename KeyT,
           int BlockDimX,
           int ItemsPerThread,
@@ -390,7 +390,7 @@ class BlockMerge
   static_assert(block_threads <= 1024);
   static_assert(ItemsPerThread > 0);
   static_assert(MaxRuns >= 1 && MaxRuns <= 32);
-  static_assert(ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / ::cuda::max(1, block_threads),
+  static_assert(ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / (::cuda::max) (1, block_threads),
                 "Tile size must fit in the int run offsets");
 
   using merge_policy_t _CCCL_NODEBUG    = _CUB::detail::block_merge_policy<KeyT, block_threads, ItemsPerThread>;

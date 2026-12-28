@@ -325,8 +325,8 @@ static void check_runs(
       const_input);
   }
 
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   REQUIRE(expected == d_output);
   REQUIRE(boundaries == d_boundaries);
   const c2h::host_vector<int> expected_spaces(max_runs, 1);
@@ -535,8 +535,8 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
   constexpr int capacity = 256 * items;
   c2h::device_vector<cub::detail::block_merge_window> actual((capacity + 1) * 511);
   pair_windows<items><<<capacity + 1, 256>>>(thrust::raw_pointer_cast(actual.data()));
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   const c2h::host_vector<cub::detail::block_merge_window> windows = actual;
   for (int count = 0; count <= capacity; ++count)
   {
@@ -551,8 +551,8 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
         int end;
         if (count <= items * threads)
         {
-          begin = std::min(items * lane, count);
-          end   = std::min(begin + items, count);
+          begin = (std::min) (items * lane, count);
+          end   = (std::min) (begin + items, count);
         }
         else
         {
@@ -560,7 +560,7 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
           const int remainder = count - (stride * threads);
           const int pairs     = remainder / 2;
           const int odd       = remainder % 2;
-          begin               = (stride * lane) + (2 * std::min(lane, pairs)) + (lane > pairs ? odd : 0);
+          begin               = (stride * lane) + (2 * (std::min) (lane, pairs)) + (lane > pairs ? odd : 0);
           end                 = begin + stride + (lane < pairs ? 2 : (lane == pairs ? odd : 0));
         }
         REQUIRE(window.begin == begin);
@@ -587,7 +587,7 @@ CUB_TEST("BlockMerge layout accepts representable large capacities", "[block][me
   c2h::device_vector<cub::detail::block_merge_window> actual(256);
   large_pair_window<256, items><<<1, 256>>>(thrust::raw_pointer_cast(actual.data()));
   REQUIRE_CUDART(cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   c2h::host_vector<cub::detail::block_merge_window> windows = actual;
   for (int lane = 0; lane < 256; ++lane)
   {
@@ -595,8 +595,8 @@ CUB_TEST("BlockMerge layout accepts representable large capacities", "[block][me
     REQUIRE(windows[lane].end == (lane + 1) * items);
   }
   large_pair_window<1, max_int - 2><<<1, 1>>>(thrust::raw_pointer_cast(actual.data()));
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   windows = actual;
   REQUIRE(windows[0].begin == 0);
   REQUIRE(windows[0].end == max_int - 2);
@@ -671,8 +671,8 @@ CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block
     runs,
     shared_output,
     thrust::raw_pointer_cast(output.data()));
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   REQUIRE(expected == output);
 }
 
@@ -714,8 +714,8 @@ CUB_TEST("BlockMerge validates order within each run", "[block][merge][precondit
     4,
     empty ? 0 : static_cast<int>(keys.size()),
     descending);
-  REQUIRE(cudaSuccess == cudaPeekAtLastError());
-  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+  REQUIRE_CUDART(cudaPeekAtLastError());
+  REQUIRE_CUDART(cudaDeviceSynchronize());
   const c2h::host_vector<int> actual = results;
   const bool all_sorted              = std::all_of(actual.begin(), actual.end(), [](int value) {
     return value != 0;

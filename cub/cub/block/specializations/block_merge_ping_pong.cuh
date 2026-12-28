@@ -115,7 +115,7 @@ private:
     while (position < window.end)
     {
       const auto pair = layout_t::find_pair(position, offsets, runs, span);
-      const int count = ::cuda::min(window.end, pair.end) - position;
+      const int count = (::cuda::min) (window.end, pair.end) - position;
       cursor_t<CompareOp> cursor{input, pair, position - pair.begin, compare_op};
 
       _CCCL_PRAGMA_UNROLL_FULL()
