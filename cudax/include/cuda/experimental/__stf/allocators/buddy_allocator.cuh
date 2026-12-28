@@ -132,7 +132,7 @@ public:
       level++;
     }
 
-    free_lists_[level].emplace_back(index, prereqs);
+    free_lists_[level].emplace_back(index, ::cuda::experimental::stf::mv(block_prereqs));
   }
 
   _CCCL_HOST_API void deinit(event_list& prereqs)
