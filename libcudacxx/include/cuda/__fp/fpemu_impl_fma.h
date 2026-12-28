@@ -305,24 +305,19 @@ _CCCL_DEVICE_API _CCCL_NOINLINE __fpbits64 __internal_fp64emu_fma_norm_cancel_pa
     __exp_out = __e_max - 61 - static_cast<int32_t>(__lz);
   }
 
-  if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_out - 1) < 2045u, 1))
+  if (static_cast<uint32_t>(__exp_out - 1) < 2045u)
   {
-    uint64_t __q        = __mant >> 9;
+    const uint64_t __q0 = __mant >> 9;
     const uint32_t __rb = static_cast<uint32_t>(__mant & 0x1FFULL);
-    if constexpr (_Rm == __fpemu_rounding::rn)
-    {
-      __q += ((__rb + static_cast<uint32_t>(__q & 1ULL)) > 0x100u) ? 1ULL : 0ULL;
-    }
-    else if constexpr (_Rm == __fpemu_rounding::ru)
-    {
-      __q += (!__neg && (__rb != 0u)) ? 1ULL : 0ULL;
-    }
-    else if constexpr (_Rm == __fpemu_rounding::rd)
-    {
-      __q += (__neg && (__rb != 0u)) ? 1ULL : 0ULL;
-    }
+    const uint64_t __inc =
+      (_Rm == __fpemu_rounding::rn)
+        ? (((__rb + static_cast<uint32_t>(__q0 & 1ULL)) > 0x100u) ? 1ULL : 0ULL)
+        : ((_Rm == __fpemu_rounding::ru)
+             ? ((!__neg && (__rb != 0u)) ? 1ULL : 0ULL)
+             : ((_Rm == __fpemu_rounding::rd) ? ((__neg && (__rb != 0u)) ? 1ULL : 0ULL) : 0ULL));
     const uint64_t __sign_bit = __neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
-    return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp_out - 1)) << 52) + __q);
+    return (
+      __fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp_out - 1)) << 52) + __q0 + __inc);
   }
   __fpbits64_unpacked __r{};
   __r.sign     = __neg ? (1u << 31) : 0u;
@@ -588,17 +583,23 @@ __internal_fp64emu_fma_packed_cold_dev(__fpbits64 __x, __fpbits64 __y, __fpbits6
   const int64_t __bm = static_cast<int64_t>(__bm_u);
   const int64_t __cm = (__sign_c != 0u) ? -static_cast<int64_t>(__cm_u) : static_cast<int64_t>(__cm_u);
 
-  __fpbits64_unpacked __r =
-    ::cuda::__internal_fp64emu_fma_exact128_finite_dev(__am, __ea, __bm, __eb, __cm, __ec, __sign_ab, __sign_c);
   if constexpr (_Rm == __fpemu_rounding::rd)
   {
+    __fpbits64_unpacked __r =
+      ::cuda::__internal_fp64emu_fma_exact128_finite_dev(__am, __ea, __bm, __eb, __cm, __ec, __sign_ab, __sign_c);
     // Exact cancellation (a*b + c == 0 with opposite effective signs) must yield -0 under rd.
     if ((__r.mantissa == 0ULL) && (__sign_ab != __sign_c))
     {
       __r.sign = 1u << 31;
     }
+    return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
   }
-  return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
+  else
+  {
+    const __fpbits64_unpacked __r =
+      ::cuda::__internal_fp64emu_fma_exact128_finite_dev(__am, __ea, __bm, __eb, __cm, __ec, __sign_ab, __sign_c);
+    return ::cuda::__internal_fp64emu_pack<_Rm>(__r);
+  }
 } // __internal_fp64emu_fma_packed_cold_dev
 
 #  ifdef _LIBCUDACXX_POP_MACRO_noinline
@@ -627,7 +628,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
       const bool __c_zero = ((__uz << 1) == 0ULL);
       const bool __normal = (static_cast<uint32_t>(__ea - 1) < 2046u) && (static_cast<uint32_t>(__eb - 1) < 2046u)
                          && (__c_zero || (static_cast<uint32_t>(__ec - 1) < 2046u));
-      if (_CCCL_BUILTIN_EXPECT(__normal, 1))
+      if (__normal)
       {
         const uint64_t __am_u = ((__ux & _CCCL_FPEMU_MANT_64) | _CCCL_FPEMU_HIDDEN_64) << 8;
         const uint64_t __bm_u = ((__uy & _CCCL_FPEMU_MANT_64) | _CCCL_FPEMU_HIDDEN_64) << 8;
@@ -640,11 +641,11 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
 
         const __fp64emu_fma96_res __res = ::cuda::__internal_fp64emu_fma96_dev(__am, __ea, __bm, __eb, __cm, __ec);
 
-        if (_CCCL_BUILTIN_EXPECT(__res.__amt < 21u, 1))
+        if (__res.__amt < 21u)
         {
           const uint32_t __s  = __res.__amt - 2u;
           const int32_t __exp = __res.__e_max - static_cast<int32_t>(__s) + 1;
-          if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp - 1) < 2045u, 1))
+          if (static_cast<uint32_t>(__exp - 1) < 2045u)
           {
             const auto __hi        = static_cast<uint32_t>(static_cast<uint64_t>(__res.__sum) >> 32);
             const auto __lo        = static_cast<uint32_t>(__res.__sum);
@@ -662,28 +663,23 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
               const bool __known_inexact = __res.__swap && (__res.__n >= 64u);
               __boundary                 = !__known_inexact && (((__guard + 1u) & 0x000FFFFEu) == 0u);
             }
-            if (_CCCL_BUILTIN_EXPECT(!__boundary, 1))
+            if (!__boundary)
             {
               // Fast path: guard window rules out any rounding boundary (and in rn, exact
               // integers also round identically via ~m + round_bit).
               const uint64_t __mag = __res.__neg ? ~__m : __m;
-              uint64_t __q         = __mag >> 9;
-              if constexpr (_Rm == __fpemu_rounding::rn)
-              {
-                __q += (__mag >> 8) & 1ULL;
-              }
-              else if constexpr (_Rm == __fpemu_rounding::ru)
-              {
-                __q += (!__res.__neg) ? 1ULL : 0ULL;
-              }
-              else if constexpr (_Rm == __fpemu_rounding::rd)
-              {
-                __q += __res.__neg ? 1ULL : 0ULL;
-              }
+              const uint64_t __q0  = __mag >> 9;
+              const uint64_t __inc =
+                (_Rm == __fpemu_rounding::rn)
+                  ? ((__mag >> 8) & 1ULL)
+                  : ((_Rm == __fpemu_rounding::ru)
+                       ? ((!__res.__neg) ? 1ULL : 0ULL)
+                       : ((_Rm == __fpemu_rounding::rd) ? (__res.__neg ? 1ULL : 0ULL) : 0ULL));
               const uint64_t __sign_bit = __res.__neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
-              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q);
+              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q0
+                                   + __inc);
             }
-            if (_CCCL_BUILTIN_EXPECT(__res.__n < 32u, 1))
+            if (__res.__n < 32u)
             {
               // Inline exact resolution for n < 32 (small integers, c == 0, scaled additions,
               // exact midpoint ties): no bits of c fall below frac2, so tail is exact.
@@ -691,22 +687,17 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
                 (__res.__plow != 0u) || (__res.__swap && (::__funnelshift_r(0u, __res.__pmid, __res.__n) != 0u));
               const bool __below_m_nz = ((__res.__frac2 << __s) != 0u) || __tail_nz;
               const uint64_t __mag    = __res.__neg ? (__below_m_nz ? ~__m : (0ULL - __m)) : __m;
-              uint64_t __q            = __mag >> 9;
+              const uint64_t __q0     = __mag >> 9;
               const uint32_t __rb     = static_cast<uint32_t>(__mag & 0x1FFULL) | static_cast<uint32_t>(__below_m_nz);
-              if constexpr (_Rm == __fpemu_rounding::rn)
-              {
-                __q += ((__rb + static_cast<uint32_t>(__q & 1ULL)) > 0x100u) ? 1ULL : 0ULL;
-              }
-              else if constexpr (_Rm == __fpemu_rounding::ru)
-              {
-                __q += (!__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL;
-              }
-              else if constexpr (_Rm == __fpemu_rounding::rd)
-              {
-                __q += (__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL;
-              }
+              const uint64_t __inc =
+                (_Rm == __fpemu_rounding::rn)
+                  ? (((__rb + static_cast<uint32_t>(__q0 & 1ULL)) > 0x100u) ? 1ULL : 0ULL)
+                  : ((_Rm == __fpemu_rounding::ru)
+                       ? ((!__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL)
+                       : ((_Rm == __fpemu_rounding::rd) ? ((__res.__neg && (__rb != 0u)) ? 1ULL : 0ULL) : 0ULL));
               const uint64_t __sign_bit = __res.__neg ? _CCCL_FPEMU_SIGN_64 : 0ULL;
-              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q);
+              return (__fpbits64) (__sign_bit + (static_cast<uint64_t>(static_cast<uint32_t>(__exp - 1)) << 52) + __q0
+                                   + __inc);
             }
           }
         }
