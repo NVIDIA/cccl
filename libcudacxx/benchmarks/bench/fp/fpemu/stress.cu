@@ -203,6 +203,8 @@ _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32
   constexpr int kTable = 32;
   using raw_t          = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
   static_assert(sizeof(raw_t) == sizeof(T));
+  static_assert(cuda::std::is_trivially_default_constructible_v<raw_t>);
+  static_assert(cuda::std::is_trivially_copyable_v<raw_t>);
   // Separate hot (0..31) and cold (32..63) tables in shared memory: 64 * 3 * sizeof(raw_t) <= 3 KiB.
   // Use trivial raw storage because fpemu/fpemu_unpacked have non-trivial default constructors.
   __shared__ raw_t tab_a[2 * kTable];
