@@ -17,7 +17,26 @@
 //   - Multi-op workloads (horner_poly15, nbody_tile, quadratic_disc,
 //     orient2d_twoprod) stress register pressure, mixed pipes, and accuracy.
 
+#include <cuda/algorithm>
+#include <cuda/atomic>
+#include <cuda/buffer>
 #include <cuda/cmath>
+#include <cuda/devices>
+#include <cuda/fpemu>
+#include <cuda/hierarchy>
+#include <cuda/launch>
+#include <cuda/memory_pool>
+#include <cuda/std/bit>
+#include <cuda/std/cstdint>
+#include <cuda/std/span>
+#include <cuda/std/type_traits>
+#include <cuda/stream>
+#include <cuda/type_traits>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <vector>
 
 #include "fpemu_bench.cuh"
 #include <nvbench/nvbench.cuh>
@@ -115,10 +134,10 @@ template <class Regime>
       // Construct c so (a*b + c) lands right at a half-ULP boundary of c (53-bit shift + half ULP).
       const double p   = __dmul_rn(a, b);
       const uint64_t u = splitmix64(rng);
-      const double c   = ldexp(1.0 + static_cast<double>(u & 0xFFFFFULL) * 0x1p-20, ilogb(p) + 53);
+      const double c   = ldexp(1.0 + (static_cast<double>(u & 0xFFFFFULL) * 0x1p-20), ilogb(p) + 53);
       // Scale a*b to land near 0.5 ULP of c.
       const double half_ulp = ldexp(0.5, ilogb(c) - 52);
-      const double a_t      = 1.0 + static_cast<double>((u >> 20) & 0xFFFFULL) * 0x1p-40;
+      const double a_t      = 1.0 + (static_cast<double>((u >> 20) & 0xFFFFULL) * 0x1p-40);
       const double b_t      = half_ulp;
       return {a_t, b_t, c};
     }
@@ -159,11 +178,11 @@ template <class Regime>
     const uint64_t u = splitmix64(rng);
     const uint64_t B = (1ULL << 52) | (u & ((1ULL << 52) - 1ULL)) | 1ULL;
     uint64_t inv     = B; // B*B == 1 (mod 8); 5 Newton steps reach 64 bits
-    inv *= 2ULL - B * inv;
-    inv *= 2ULL - B * inv;
-    inv *= 2ULL - B * inv;
-    inv *= 2ULL - B * inv;
-    inv *= 2ULL - B * inv;
+    inv *= 2ULL - (B * inv);
+    inv *= 2ULL - (B * inv);
+    inv *= 2ULL - (B * inv);
+    inv *= 2ULL - (B * inv);
+    inv *= 2ULL - (B * inv);
     const uint64_t r     = (((u >> 52) & 0x7FULL) << 1) | 1ULL;
     constexpr uint64_t m = (1ULL << 54) - 1ULL;
     const uint64_t t     = (r * inv) & m;
@@ -249,10 +268,10 @@ template <class Op, class Regime, class T>
 _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32_t never)
 {
   constexpr int table_size = 32;
-  using raw_t              = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
+  using raw_t              = raw_storage_t<T>;
   static_assert(sizeof(raw_t) == sizeof(T));
   static_assert(cuda::std::is_trivially_default_constructible_v<raw_t>);
-  static_assert(cuda::std::is_trivially_copyable_v<raw_t>);
+  static_assert(::cuda::is_trivially_copyable_v<raw_t>);
   // Separate hot (0..31) and cold (32..63) tables in shared memory: 64 * 3 * sizeof(raw_t) <= 3 KiB.
   // Use trivial raw storage because fpemu/fpemu_unpacked have non-trivial default constructors.
   __shared__ raw_t tab_a[2 * table_size];
@@ -272,7 +291,7 @@ _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32
 
   const uint32_t lane = threadIdx.x & 31u;
   const int base      = is_cold_lane<Regime>(lane) ? table_size : 0;
-  uint32_t acc        = static_cast<uint32_t>(blockIdx.x * blockDim.x + threadIdx.x);
+  uint32_t acc        = static_cast<uint32_t>((blockIdx.x * blockDim.x) + threadIdx.x);
   T last              = cuda::std::bit_cast<T>(tab_a[base + (acc & (table_size - 1))]);
 
 #pragma unroll 4
@@ -288,14 +307,14 @@ _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32
 
   if (never)
   {
-    sink[blockIdx.x * blockDim.x + threadIdx.x] = static_cast<unsigned char>(acc);
+    sink[(blockIdx.x * blockDim.x) + threadIdx.x] = static_cast<unsigned char>(acc);
   }
 }
 
 template <class Op, class Regime, class T>
 _CCCL_KERNEL_ATTRIBUTES void regime_accuracy_kernel(unsigned long long* stats, int n)
 {
-  const int i = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i >= n)
   {
     return;
@@ -311,11 +330,13 @@ _CCCL_KERNEL_ATTRIBUTES void regime_accuracy_kernel(unsigned long long* stats, i
     const bool ok = (isnan(ref) && isnan(res)) || (isinf(ref) && isinf(res) && (res == ref));
     if (!ok)
     {
-      atomicAdd(&stats[1], 1ULL);
+      cuda::atomic_ref<unsigned long long, cuda::thread_scope_device>{stats[1]}.fetch_add(
+        1ULL, cuda::std::memory_order_relaxed);
     }
     return;
   }
-  atomicMax(&stats[0], static_cast<unsigned long long>(ulp_distance(res, ref)));
+  cuda::atomic_ref<unsigned long long, cuda::thread_scope_device>{stats[0]}.fetch_max(
+    static_cast<unsigned long long>(ulp_distance(res, ref)), cuda::std::memory_order_relaxed);
 }
 
 template <class Op, class Regime, class T>
@@ -327,7 +348,7 @@ _CCCL_HOST_API void run_regime_bench(nvbench::state& state)
     return;
   }
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
-  cuda::stream stream{dev};
+  const cuda::stream stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
 
   // Accuracy check over 2^18 samples in this exact regime (skipped for fp64 reference).
@@ -345,11 +366,11 @@ _CCCL_HOST_API void run_regime_bench(nvbench::state& state)
     const uint64_t ulp  = static_cast<uint64_t>(h_stats[0]);
     const uint64_t bad  = static_cast<uint64_t>(h_stats[1]);
     const char* verdict = "PASS";
-    if constexpr (accuracy_of<T> == cuda::fpemu_accuracy::high)
+    if constexpr (is_high_accuracy<T>)
     {
       verdict = (bad == 0 && ulp == 0) ? "PASS" : "FAIL";
     }
-    else if constexpr (accuracy_of<T> == cuda::fpemu_accuracy::mid)
+    else if constexpr (is_mid_accuracy<T>)
     {
       // Packed mid/low are documented normal-range-only; allow subnormal-edge mismatch there.
       const bool subnormal_regime =
@@ -442,7 +463,7 @@ template <class T>
 template <class T>
 _CCCL_KERNEL_ATTRIBUTES void horner_poly15_kernel(const double* x_in, double* out, int n, int iters)
 {
-  const int tid = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid >= n)
   {
     return;
@@ -472,10 +493,16 @@ _CCCL_KERNEL_ATTRIBUTES void horner_poly15_kernel(const double* x_in, double* ou
     from_double<T>(-0x1.0e2d3c4b5a697p-50),
   };
 
-  T a0 = x0, a1 = x1, a2 = x2, a3 = x3;
+  T a0 = x0;
+  T a1 = x1;
+  T a2 = x2;
+  T a3 = x3;
   for (int it = 0; it < iters; ++it)
   {
-    T p0 = c[15], p1 = c[15], p2 = c[15], p3 = c[15];
+    T p0 = c[15];
+    T p1 = c[15];
+    T p2 = c[15];
+    T p3 = c[15];
 #pragma unroll
     for (int k = 14; k >= 0; --k)
     {
@@ -502,13 +529,13 @@ _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out,
   __shared__ double sh_z[tile_size];
   __shared__ double sh_m[tile_size];
 
-  const int tid    = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid    = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   const bool valid = tid < n;
   const int idx    = valid ? tid : 0;
 
-  const T xi   = from_double<T>(pos_m[4 * idx + 0]);
-  const T yi   = from_double<T>(pos_m[4 * idx + 1]);
-  const T zi   = from_double<T>(pos_m[4 * idx + 2]);
+  const T xi   = from_double<T>(pos_m[(4 * idx) + 0]);
+  const T yi   = from_double<T>(pos_m[(4 * idx) + 1]);
+  const T zi   = from_double<T>(pos_m[(4 * idx) + 2]);
   const T eps2 = from_double<T>(1e-4);
   const T one  = from_double<T>(1.0);
   T ax         = from_double<T>(0.0);
@@ -520,10 +547,10 @@ _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out,
     if (threadIdx.x < tile_size)
     {
       const int j       = (base + static_cast<int>(threadIdx.x)) % n;
-      sh_x[threadIdx.x] = pos_m[4 * j + 0];
-      sh_y[threadIdx.x] = pos_m[4 * j + 1];
-      sh_z[threadIdx.x] = pos_m[4 * j + 2];
-      sh_m[threadIdx.x] = pos_m[4 * j + 3];
+      sh_x[threadIdx.x] = pos_m[(4 * j) + 0];
+      sh_y[threadIdx.x] = pos_m[(4 * j) + 1];
+      sh_z[threadIdx.x] = pos_m[(4 * j) + 2];
+      sh_m[threadIdx.x] = pos_m[(4 * j) + 3];
     }
     __syncthreads();
 
@@ -554,14 +581,14 @@ _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out,
 template <class T>
 _CCCL_KERNEL_ATTRIBUTES void quadratic_disc_kernel(const double* coeffs, double* out, int n, int iters)
 {
-  const int tid = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid >= n)
   {
     return;
   }
-  const T a     = from_double<T>(coeffs[3 * tid + 0]);
-  const T b     = from_double<T>(coeffs[3 * tid + 1]);
-  const T c     = from_double<T>(coeffs[3 * tid + 2]);
+  const T a     = from_double<T>(coeffs[(3 * tid) + 0]);
+  const T b     = from_double<T>(coeffs[(3 * tid) + 1]);
+  const T c     = from_double<T>(coeffs[(3 * tid) + 2]);
   const T two   = from_double<T>(2.0);
   const T mfour = from_double<T>(-4.0);
   const T tiny  = from_double<T>(1e-12);
@@ -587,15 +614,15 @@ _CCCL_KERNEL_ATTRIBUTES void quadratic_disc_kernel(const double* coeffs, double*
 template <class T>
 _CCCL_KERNEL_ATTRIBUTES void orient2d_twoprod_kernel(const double* pts, double* out, int n, int iters)
 {
-  const int tid = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int tid = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (tid >= n)
   {
     return;
   }
-  const T ax = from_double<T>(pts[4 * tid + 0]);
-  const T ay = from_double<T>(pts[4 * tid + 1]);
-  const T bx = from_double<T>(pts[4 * tid + 2]);
-  const T by = from_double<T>(pts[4 * tid + 3]);
+  const T ax = from_double<T>(pts[(4 * tid) + 0]);
+  const T ay = from_double<T>(pts[(4 * tid) + 1]);
+  const T bx = from_double<T>(pts[(4 * tid) + 2]);
+  const T by = from_double<T>(pts[(4 * tid) + 3]);
 
   T acc        = from_double<T>(0.0);
   T cx         = ax;
@@ -625,7 +652,7 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
   }
   using T                    = emu_t<Type, Acc>;
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
-  cuda::stream stream{dev};
+  const cuda::stream stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
 
   constexpr int n = 1 << 16; // 65,536 threads
@@ -688,10 +715,10 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     h_in.resize(4 * n);
     for (int i = 0; i < n; ++i)
     {
-      h_in[4 * i + 0] = rnd_double(rng, logr(-2, 4, true));
-      h_in[4 * i + 1] = rnd_double(rng, logr(-2, 4, true));
-      h_in[4 * i + 2] = rnd_double(rng, logr(-2, 4, true));
-      h_in[4 * i + 3] = rnd_double(rng, logr(-4, 0, false));
+      h_in[(4 * i) + 0] = rnd_double(rng, logr(-2, 4, true));
+      h_in[(4 * i) + 1] = rnd_double(rng, logr(-2, 4, true));
+      h_in[(4 * i) + 2] = rnd_double(rng, logr(-2, 4, true));
+      h_in[(4 * i) + 3] = rnd_double(rng, logr(-4, 0, false));
     }
     work_items = static_cast<size_t>(n) * 256; // body-body interactions
     add_regs_summary(state, nbody_tile_kernel<T>);
@@ -704,10 +731,10 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
       const double a = rnd_double(rng, logr(-2, 2, false));
       const double b = rnd_double(rng, logr(2, 6, false));
       // Keep 4ac close to b^2 (discriminant cancellation!) while staying strictly positive.
-      const double c  = (b * b) / (4.0 * a) * (1.0 - rnd_double(rng, logr(-24, -8, false)));
-      h_in[3 * i + 0] = a;
-      h_in[3 * i + 1] = b;
-      h_in[3 * i + 2] = c;
+      const double c    = (b * b) / (4.0 * a) * (1.0 - rnd_double(rng, logr(-24, -8, false)));
+      h_in[(3 * i) + 0] = a;
+      h_in[(3 * i) + 1] = b;
+      h_in[(3 * i) + 2] = c;
     }
     work_items = static_cast<size_t>(n) * 64; // quadratic solves
     add_regs_summary(state, quadratic_disc_kernel<T>);
@@ -718,15 +745,15 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     for (int i = 0; i < n; ++i)
     {
       // Near-collinear vectors: bx = t*ax + eps, by = t*ay + eps2 so ax*by ~= ay*bx!
-      const double ax = rnd_double(rng, logr(-2, 4, true));
-      const double ay = rnd_double(rng, logr(-2, 4, true));
-      const double t  = rnd_double(rng, logr(-1, 2, true));
-      const double bx = ax * t + rnd_double(rng, logr(-40, -25, true));
-      const double by = ay * t + rnd_double(rng, logr(-40, -25, true));
-      h_in[4 * i + 0] = ax;
-      h_in[4 * i + 1] = ay;
-      h_in[4 * i + 2] = bx;
-      h_in[4 * i + 3] = by;
+      const double ax   = rnd_double(rng, logr(-2, 4, true));
+      const double ay   = rnd_double(rng, logr(-2, 4, true));
+      const double t    = rnd_double(rng, logr(-1, 2, true));
+      const double bx   = (ax * t) + rnd_double(rng, logr(-40, -25, true));
+      const double by   = (ay * t) + rnd_double(rng, logr(-40, -25, true));
+      h_in[(4 * i) + 0] = ax;
+      h_in[(4 * i) + 1] = ay;
+      h_in[(4 * i) + 2] = bx;
+      h_in[(4 * i) + 3] = by;
     }
     work_items = static_cast<size_t>(n) * 128; // predicates
     add_regs_summary(state, orient2d_twoprod_kernel<T>);
@@ -742,7 +769,8 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     auto d_ref = cuda::make_buffer<double>(stream, pool, n, cuda::no_init);
     run_once(d_in, d_out, stream);
     run_ref(d_in, d_ref, stream);
-    std::vector<double> h_out(n), h_ref(n);
+    std::vector<double> h_out(n);
+    std::vector<double> h_ref(n);
     cuda::copy_bytes(stream, cuda::std::span<const double>{d_out.data(), n}, cuda::std::span<double>{h_out.data(), n});
     cuda::copy_bytes(stream, cuda::std::span<const double>{d_ref.data(), n}, cuda::std::span<double>{h_ref.data(), n});
     stream.sync();
@@ -763,15 +791,9 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
         ++sign_bad;
       }
       const uint64_t u = ulp_distance(h_out[i], h_ref[i]);
-      if (u > max_ulp)
-      {
-        max_ulp = u;
-      }
+      max_ulp          = std::max(u, max_ulp);
       const double rel = (h_ref[i] != 0.0) ? std::fabs((h_out[i] - h_ref[i]) / h_ref[i]) : std::fabs(h_out[i]);
-      if (rel > max_rel)
-      {
-        max_rel = rel;
-      }
+      max_rel          = std::max(rel, max_rel);
     }
 
     // Relative-error bounds for multi-op chains with cancellation: unpacked high carries 62-bit
@@ -785,11 +807,11 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     {
       verdict = "FAIL";
     }
-    else if constexpr (is_packed_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
+    else if constexpr (is_packed_emu<T> && is_high_accuracy<T>)
     {
       verdict = (sign_bad == 0 && max_ulp == 0) ? "PASS" : "FAIL";
     }
-    else if constexpr (is_unpacked_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
+    else if constexpr (is_unpacked_emu<T> && is_high_accuracy<T>)
     {
       verdict = (sign_bad == 0 && max_rel <= workload_rel_high) ? "PASS" : "FAIL";
     }

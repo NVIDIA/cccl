@@ -73,17 +73,17 @@ struct emu_type_of;
 template <class Acc>
 struct emu_type_of<type_fp64emu, Acc>
 {
-  using type = cuda::fpemu<double, Acc::value>;
+  using type _CCCL_NODEBUG = cuda::fpemu<double, Acc::value>;
 };
 template <class Acc>
 struct emu_type_of<type_fp64emu_unpacked, Acc>
 {
-  using type = cuda::fpemu_unpacked<double, Acc::value>;
+  using type _CCCL_NODEBUG = cuda::fpemu_unpacked<double, Acc::value>;
 };
 template <class Acc>
 struct emu_type_of<type_fp64, Acc>
 {
-  using type = double;
+  using type _CCCL_NODEBUG = double;
 };
 
 template <class Type, class Acc>
@@ -100,6 +100,9 @@ template <cuda::fpemu_accuracy A>
 inline constexpr bool is_unpacked_emu<cuda::fpemu_unpacked<double, A>> = true;
 
 template <class T>
+using raw_storage_t = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
+
+template <class T>
 inline constexpr bool is_emu = is_packed_emu<T> || is_unpacked_emu<T>;
 
 template <class T>
@@ -108,6 +111,12 @@ template <cuda::fpemu_accuracy A>
 inline constexpr cuda::fpemu_accuracy accuracy_of<cuda::fpemu<double, A>> = A;
 template <cuda::fpemu_accuracy A>
 inline constexpr cuda::fpemu_accuracy accuracy_of<cuda::fpemu_unpacked<double, A>> = A;
+
+template <class T>
+inline constexpr bool is_high_accuracy = (accuracy_of<T> == cuda::fpemu_accuracy::high);
+
+template <class T>
+inline constexpr bool is_mid_accuracy = (accuracy_of<T> == cuda::fpemu_accuracy::mid);
 
 using fp_types  = nvbench::type_list<type_fp64emu, type_fp64emu_unpacked>;
 using fp_accs   = nvbench::type_list<acc_low, acc_mid, acc_high>;
@@ -156,7 +165,7 @@ struct input_range
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double rnd_double(uint64_t& state, const input_range& r) noexcept
 {
   const uint64_t u    = splitmix64(state);
-  const uint64_t span = static_cast<uint64_t>(r.emax - r.emin + 1);
+  const uint64_t span = static_cast<uint64_t>(static_cast<int64_t>(r.emax) - static_cast<int64_t>(r.emin) + 1);
   const int e         = r.emin + static_cast<int>((u >> 52) % span);
   const uint64_t sign = r.with_sign ? (u & (1ULL << 63)) : 0ULL;
   const uint64_t exp  = static_cast<uint64_t>(e + 1023) << 52;
@@ -269,7 +278,7 @@ template <class Op, class T>
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void chain_kernel(int reps, unsigned char* sink, uint32_t never)
 {
-  const uint64_t tid = static_cast<uint64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  const uint64_t tid = (static_cast<uint64_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
   uint64_t rng       = 0x243f6a8885a308d3ULL ^ (tid * 0x9e3779b97f4a7c15ULL);
   T a                = from_double<T>(rnd_double(rng, Op::in0()));
   T b                = from_double<T>(rnd_double(rng, Op::in1()));
@@ -307,7 +316,7 @@ template <class Op, class T>
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
 {
-  out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[3 * threadIdx.x + 1], in[3 * threadIdx.x + 2]);
+  out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[(3 * threadIdx.x) + 1], in[(3 * threadIdx.x) + 2]);
 }
 
 // acc[0] = max relative error vs double (double bits), acc[1] = max ULP distance,
@@ -322,7 +331,7 @@ _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, double* worst)
 {
-  const int i = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
+  const int i = static_cast<int>((blockIdx.x * blockDim.x) + threadIdx.x);
   if (i >= n)
   {
     return;
@@ -345,18 +354,20 @@ _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, dou
     return;
   }
 
-  const uint64_t ulp = ulp_distance(res, ref);
-  const double rel   = (ref != 0.0) ? fabs((res - ref) / ref) : fabs(res - ref);
-  double rel_check   = rel;
-  if constexpr (accuracy_of<T> == cuda::fpemu_accuracy::low)
-  {
-    const double ref_lo = eval_ref<Op>(trunc24(da), trunc24(db), trunc24(dc));
-    if (isfinite(ref_lo))
+  const uint64_t ulp     = ulp_distance(res, ref);
+  const double rel       = (ref != 0.0) ? fabs((res - ref) / ref) : fabs(res - ref);
+  const double rel_check = [&]() {
+    if constexpr (accuracy_of<T> == cuda::fpemu_accuracy::low)
     {
-      const double rel_lo = (ref_lo != 0.0) ? fabs((res - ref_lo) / ref_lo) : ((res == 0.0) ? 0.0 : rel);
-      rel_check           = fmin(rel, rel_lo);
+      const double ref_lo = eval_ref<Op>(trunc24(da), trunc24(db), trunc24(dc));
+      if (isfinite(ref_lo))
+      {
+        const double rel_lo = (ref_lo != 0.0) ? fabs((res - ref_lo) / ref_lo) : ((res == 0.0) ? 0.0 : rel);
+        return fmin(rel, rel_lo);
+      }
     }
-  }
+    return rel;
+  }();
   const auto rel_u64   = static_cast<unsigned long long>(cuda::std::bit_cast<uint64_t>(rel));
   const auto check_u64 = static_cast<unsigned long long>(cuda::std::bit_cast<uint64_t>(rel_check));
 
@@ -441,7 +452,7 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     return;
   }
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
-  cuda::stream stream{dev};
+  const cuda::stream stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
 
   constexpr int n = 1 << 20;
@@ -549,7 +560,7 @@ _CCCL_HOST_API void time_throughput(nvbench::state& state)
   [[maybe_unused]] auto* const bare_fn = &bare_kernel<Op, T>;
 
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
-  cuda::stream init_stream{dev};
+  const cuda::stream init_stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
   auto sink = cuda::make_buffer<unsigned char>(init_stream, pool, static_cast<size_t>(blocks) * threads, cuda::no_init);
   init_stream.sync();
@@ -572,7 +583,7 @@ _CCCL_HOST_API void time_latency(nvbench::state& state)
   }
   constexpr int reps         = 4096;
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
-  cuda::stream init_stream{dev};
+  const cuda::stream init_stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
   auto sink = cuda::make_buffer<unsigned char>(init_stream, pool, 1, cuda::no_init);
   init_stream.sync();
