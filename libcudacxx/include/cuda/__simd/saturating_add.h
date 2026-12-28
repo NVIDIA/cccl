@@ -92,7 +92,7 @@ _CCCL_REQUIRES(::cuda::std::__cccl_is_integer_v<_Tp>)
 [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::simd::basic_vec<_Tp, _Abi> saturating_add(
   const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __lhs, const ::cuda::std::simd::basic_vec<_Tp, _Abi>& __rhs) noexcept
 {
-  return __simd_saturating_add_impl(__lhs, __rhs, __saturating_add_operation<_Tp, _Abi>{}); // ADL
+  return __simd_saturating_binary_impl(__lhs, __rhs, __saturating_add_operation<_Tp, _Abi>{}); // ADL
 }
 
 _CCCL_END_NAMESPACE_CUDA_SIMD

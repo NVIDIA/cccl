@@ -89,6 +89,48 @@ __vadd_sat_s8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t _
   return ::__vaddss4(__lhs, __rhs);
 }
 
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vsub_sat_u16x2(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
+{
+  return ::__vsub2(__lhs, ::__vminu2(__lhs, __rhs));
+}
+
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vsub_sat_s16x2(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
+{
+#  if _CCCL_HAS_SIMD_SAT()
+  // Complement reverses the lane limits, so ~saturating_add(~a, b) = saturating_sub(a, b)
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET(return ~::cuda::simd::__vadd_sat_s16x2(~__lhs, __rhs);)
+#  endif // _CCCL_HAS_SIMD_SAT()
+  return ::__vsubss2(__lhs, __rhs);
+}
+
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vsub_sat_u8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
+{
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
+    ::cuda::std::uint32_t __result{};
+    asm("sub.sat.u8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
+    return __result;
+  })
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
+  return ::__vsubus4(__lhs, __rhs);
+}
+
+[[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t
+__vsub_sat_s8x4(const ::cuda::std::uint32_t __lhs, const ::cuda::std::uint32_t __rhs) noexcept
+{
+#  if _CCCL_HAS_SIMD_SAT_PTX()
+  _CCCL_DISPATCH_NATIVE_SIMD_SAT_TARGET({
+    ::cuda::std::uint32_t __result{};
+    asm("sub.sat.s8x4 %0, %1, %2;" : "=r"(__result) : "r"(__lhs), "r"(__rhs));
+    return __result;
+  })
+#  endif // _CCCL_HAS_SIMD_SAT_PTX()
+  return ::__vsubss4(__lhs, __rhs);
+}
+
 #  if _CCCL_HAS_SIMD_IDOT()
 
 [[nodiscard]] _CCCL_CONST _CCCL_DEVICE_API inline ::cuda::std::uint32_t __dp4a_u8x4_u8x4(
