@@ -19,17 +19,19 @@
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_device.cuh>
 
-#include <thrust/device_vector.h>
-#include <thrust/memory.h>
-
+#include <cuda/buffer>
 #include <cuda/std/functional>
-#include <cuda/std/type_traits>
 
 #include <cstddef>
 
+#include <driver_types.h>
+
 #include "catch2_test_device_scan.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/device_and_stream.h>
 
 using namespace cub;
 
@@ -54,6 +56,8 @@ struct my_policy_hub
 
 CUB_TEST("DispatchScanByKey::Dispatch: custom policy hub", "[scan_by_key][device]", CUB_SMALL)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using key_t     = int;
   using value_t   = int;
   using offset_t  = unsigned int;
@@ -61,45 +65,53 @@ CUB_TEST("DispatchScanByKey::Dispatch: custom policy hub", "[scan_by_key][device
   using eq_op_t   = cuda::std::equal_to<>;
   using accum_t   = cuda::std::__accumulator_t<scan_op_t, value_t, value_t>;
 
-  c2h::device_vector<key_t> d_keys{1, 1, 23, 2, 2, 1, 35, 2, 4, 67, 8, 2, 6, 8, 434, 6, 8, 8};
-  c2h::device_vector<value_t> d_values{3, 4, 1, 2, 3, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-  c2h::device_vector<value_t> d_out(d_values.size());
+  const auto d_keys =
+    c2h::make_device_buffer<key_t>(stream, {1, 1, 23, 2, 2, 1, 35, 2, 4, 67, 8, 2, 6, 8, 434, 6, 8, 8});
+  const auto d_values =
+    c2h::make_device_buffer<value_t>(stream, {3, 4, 1, 2, 3, 5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
 
-  c2h::host_vector<value_t> expected(d_values.size());
-  compute_inclusive_scan_by_key_reference(d_values, d_keys, expected.begin(), scan_op_t{}, eq_op_t{});
+  auto d_out = c2h::make_device_buffer<value_t>(stream, d_values.size(), cuda::no_init);
+
+  auto expected    = c2h::make_host_buffer<value_t>(stream, d_values.size(), cuda::no_init);
+  auto host_keys   = c2h::make_host_buffer<key_t>(stream, d_keys);
+  auto host_values = c2h::make_host_buffer<value_t>(stream, d_values);
+  stream.sync();
+  compute_inclusive_scan_by_key_reference(
+    host_values.cbegin(), host_keys.cbegin(), expected.begin(), scan_op_t{}, eq_op_t{}, d_values.size());
 
   using policy_hub_t = my_policy_hub<key_t*, accum_t>;
   using dispatch_t =
-    DispatchScanByKey<key_t*, value_t*, value_t*, eq_op_t, scan_op_t, NullType, offset_t, accum_t, policy_hub_t>;
+    DispatchScanByKey<const key_t*, const value_t*, value_t*, eq_op_t, scan_op_t, NullType, offset_t, accum_t, policy_hub_t>;
 
   size_t temp_size = 0;
+  auto num_items   = static_cast<offset_t>(d_values.size());
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
       nullptr,
       temp_size,
-      thrust::raw_pointer_cast(d_keys.data()),
-      thrust::raw_pointer_cast(d_values.data()),
-      thrust::raw_pointer_cast(d_out.data()),
+      d_keys.data(),
+      d_values.data(),
+      d_out.data(),
       eq_op_t{},
       scan_op_t{},
       NullType{},
-      static_cast<offset_t>(d_values.size()),
-      /* stream */ nullptr));
-  c2h::device_vector<unsigned char> temp_storage(temp_size, thrust::no_init);
+      num_items,
+      stream.get()));
+  auto temp_storage = c2h::make_device_buffer<unsigned char>(stream, temp_size, cuda::no_init);
   REQUIRE(
     cudaSuccess
     == dispatch_t::Dispatch(
-      thrust::raw_pointer_cast(temp_storage.data()),
+      temp_storage.data(),
       temp_size,
-      thrust::raw_pointer_cast(d_keys.data()),
-      thrust::raw_pointer_cast(d_values.data()),
-      thrust::raw_pointer_cast(d_out.data()),
+      d_keys.data(),
+      d_values.data(),
+      d_out.data(),
       eq_op_t{},
       scan_op_t{},
       NullType{},
-      static_cast<offset_t>(d_values.size()),
-      /* stream */ nullptr));
+      num_items,
+      stream.get()));
 
-  REQUIRE(d_out == expected);
+  REQUIRE_THAT_QUIET(d_out, c2h::Equals(stream, expected));
 }

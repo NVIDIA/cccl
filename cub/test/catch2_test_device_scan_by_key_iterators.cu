@@ -5,6 +5,7 @@
 
 #include <cub/device/device_scan.cuh>
 
+#include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/functional>
@@ -15,10 +16,13 @@
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_device_scan.cuh"
 #include "catch2_test_launch_helper.h"
+#include "catch2_test_scan_by_key.cuh"
 #include "cub_test_macros.h"
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
+#include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
-#include <c2h/vector_generators.h>
+#include <c2h/device_and_stream.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveSumByKey, device_exclusive_sum_by_key);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::ExclusiveScanByKey, device_exclusive_scan_by_key);
@@ -27,6 +31,12 @@ DECLARE_LAUNCH_WRAPPER(cub::DeviceScan::InclusiveScanByKey, device_inclusive_sca
 
 // %PARAM% TEST_LAUNCH lid 0:1
 // %PARAM% TEST_TYPES types 0:1:2:3
+
+#if TEST_TYPES == 2
+#  include <cuda/__cccl_config>
+
+#  include <vector_types.h>
+#endif // TEST_TYPES == 2
 
 // List of types to test
 using custom_t =
@@ -73,6 +83,8 @@ enum class gen_data_t : int
 
 CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB_SMALL, full_type_list)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using params   = params_t<TestType>;
   using key_t    = typename params::type_pair_t::key_t;
   using value_t  = typename params::item_t;
@@ -97,15 +109,10 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     GENERATE_COPY(table<offset_t, offset_t>({{1, 1}, {1, num_items}, {num_items, num_items}}));
   INFO("Test seg_size_range: [" << std::get<0>(seg_size_range) << ", " << std::get<1>(seg_size_range) << "]");
 
-  // Generate input segments
-  const c2h::device_vector<offset_t> segment_offsets = c2h::gen_uniform_offsets<offset_t>(
-    C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
-
-  // Get array of keys from segment offsets
-  c2h::device_vector<key_t> segment_keys(num_items);
-  c2h::init_key_segments(segment_offsets, segment_keys);
-  auto d_keys_it = segment_keys.begin();
-  const c2h::host_vector<key_t> h_segment_keys(segment_keys);
+  // Generate segment keys and retain their host copy for the reference computation.
+  auto keys = make_scan_by_key_keys<key_t>(
+    stream, C2H_SEED(1), num_items, std::get<0>(seg_size_range), std::get<1>(seg_size_range));
+  auto d_keys_it = keys.d_items.data();
 
   // Prepare input data
   value_t default_constant{};
@@ -117,16 +124,16 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     using op_t = cuda::std::plus<>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
     compute_inclusive_scan_by_key_reference(
-      values_in_it, h_segment_keys.cbegin(), expected_result.begin(), op_t{}, eq_op_t{}, num_items);
+      values_in_it, keys.h_items.data(), expected_result.data(), op_t{}, eq_op_t{}, num_items);
 
     // Run test
-    c2h::device_vector<output_t> out_values(num_items);
-    device_inclusive_sum_by_key(d_keys_it, values_in_it, out_values.begin(), num_items, eq_op_t{});
+    auto out_values = c2h::make_device_buffer<output_t>(stream, num_items, cuda::no_init);
+    device_inclusive_sum_by_key(d_keys_it, values_in_it, out_values.data(), num_items, eq_op_t{}, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_values);
+    REQUIRE_THAT_QUIET(out_values, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive sum")
@@ -134,16 +141,16 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     using op_t = cuda::std::plus<>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
     compute_exclusive_scan_by_key_reference(
-      values_in_it, h_segment_keys.cbegin(), expected_result.begin(), op_t{}, eq_op_t{}, output_t{}, num_items);
+      values_in_it, keys.h_items.data(), expected_result.data(), op_t{}, eq_op_t{}, output_t{}, num_items);
 
     // Run test
-    c2h::device_vector<output_t> out_values(num_items);
-    device_exclusive_sum_by_key(d_keys_it, values_in_it, out_values.begin(), num_items, eq_op_t{});
+    auto out_values = c2h::make_device_buffer<output_t>(stream, num_items, cuda::no_init);
+    device_exclusive_sum_by_key(d_keys_it, values_in_it, out_values.data(), num_items, eq_op_t{}, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_values);
+    REQUIRE_THAT_QUIET(out_values, c2h::Equals(stream, expected_result));
   }
 
   SECTION("inclusive scan")
@@ -151,16 +158,16 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     using op_t = cuda::minimum<>;
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
     compute_inclusive_scan_by_key_reference(
-      values_in_it, h_segment_keys.cbegin(), expected_result.begin(), op_t{}, eq_op_t{}, num_items);
+      values_in_it, keys.h_items.data(), expected_result.data(), op_t{}, eq_op_t{}, num_items);
 
     // Run test
-    c2h::device_vector<output_t> out_values(num_items);
-    device_inclusive_scan_by_key(d_keys_it, values_in_it, out_values.begin(), op_t{}, num_items, eq_op_t{});
+    auto out_values = c2h::make_device_buffer<output_t>(stream, num_items, cuda::no_init);
+    device_inclusive_scan_by_key(d_keys_it, values_in_it, out_values.data(), op_t{}, num_items, eq_op_t{}, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_values);
+    REQUIRE_THAT_QUIET(out_values, c2h::Equals(stream, expected_result));
   }
 
   SECTION("exclusive scan")
@@ -171,17 +178,17 @@ CUB_TEST("Device scan works with fancy iterators", "[by_key][scan][device]", CUB
     auto scan_op = op_t{};
 
     // Prepare verification data
-    c2h::host_vector<output_t> expected_result(num_items);
+    auto expected_result = c2h::make_host_buffer<output_t>(stream, num_items, cuda::no_init);
     compute_exclusive_scan_by_key_reference(
-      values_in_it, h_segment_keys.cbegin(), expected_result.begin(), scan_op, eq_op_t{}, output_t{}, num_items);
+      values_in_it, keys.h_items.data(), expected_result.data(), scan_op, eq_op_t{}, output_t{}, num_items);
 
     // Run test
-    c2h::device_vector<output_t> out_values(num_items);
+    auto out_values    = c2h::make_device_buffer<output_t>(stream, num_items, cuda::no_init);
     using init_value_t = value_t;
     device_exclusive_scan_by_key(
-      d_keys_it, values_in_it, out_values.begin(), scan_op, init_value_t{}, num_items, eq_op_t{});
+      d_keys_it, values_in_it, out_values.data(), scan_op, init_value_t{}, num_items, eq_op_t{}, stream);
 
     // Verify result
-    REQUIRE(expected_result == out_values);
+    REQUIRE_THAT_QUIET(out_values, c2h::Equals(stream, expected_result));
   }
 }
