@@ -21,9 +21,11 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__complex/vector_support.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__floating_point/cast.h>
+#include <cuda/std/__floating_point/decompose.h>
 #include <cuda/std/__floating_point/nvfp16.h>
 #include <cuda/std/__fwd/complex.h>
 #include <cuda/std/__host_stdlib/iosfwd>
@@ -254,7 +256,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hadd(__parts_.__re_, __re);
+      __parts_.__re_ = __hadd(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -266,7 +268,7 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
-      __parts_.__re_ = __hsub(__parts_.__re_, __re);
+      __parts_.__re_ = __hsub(__parts_.__re_, __re); // NOLINT(cccl-avoid-adl)
     }
     else
     {
@@ -278,8 +280,10 @@ public:
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hmul(__parts_.__re_, __re);
       __parts_.__im_ = __hmul(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -288,12 +292,14 @@ public:
     }
     return *this;
   }
-  _CCCL_HOST_DEVICE_API constexpr complex& operator/=(const value_type& __re) noexcept
+  _CCCL_API constexpr complex& operator/=(const value_type& __re) noexcept
   {
     if constexpr (__is_nvfp16_v<_Tp>)
     {
+      // NOLINTBEGIN(cccl-avoid-adl)
       __parts_.__re_ = __hdiv(__parts_.__re_, __re);
       __parts_.__im_ = __hdiv(__parts_.__im_, __re);
+      // NOLINTEND(cccl-avoid-adl)
     }
     else
     {
@@ -310,7 +316,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hadd(__lhs.__re_, __rhs.__re_), __hadd(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -339,7 +346,8 @@ public:
     {
       const __complex_parts<_Tp> __lhs = __parts_;
       const __complex_parts<_Tp> __rhs = __c.__parts_;
-      __parts_                         = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
+      // NOLINTNEXTLINE(cccl-avoid-adl)
+      __parts_ = {__hsub(__lhs.__re_, __rhs.__re_), __hsub(__lhs.__im_, __rhs.__im_)};
     }
     else
     {
@@ -372,8 +380,10 @@ public:
       const __complex_parts<_Tp> __rhs = __other.__parts_;
       // Both parts are compared before the results are combined, because the compiler loads the parts one by one
       // again if the second comparison depends on the first
+      // NOLINTBEGIN(cccl-avoid-adl)
       const bool __re_equal = __heq(__lhs.__re_, __rhs.__re_);
       const bool __im_equal = __heq(__lhs.__im_, __rhs.__im_);
+      // NOLINTEND(cccl-avoid-adl)
       return __re_equal && __im_equal;
     }
     else
@@ -495,7 +505,7 @@ operator*(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   }
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 
-  __abcd_results<_Tp> __partials = __complex_calculate_partials(__a, __b, __c, __d);
+  __abcd_results<_Tp> __partials = ::cuda::std::__complex_calculate_partials(__a, __b, __c, __d);
 
   _Tp __x = __partials.__ac - __partials.__bd;
   _Tp __y = __partials.__ad + __partials.__bc;
@@ -555,7 +565,7 @@ operator*(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
     }
     if (__recalc)
     {
-      __partials = __complex_calculate_partials(__a, __b, __c, __d);
+      __partials = ::cuda::std::__complex_calculate_partials(__a, __b, __c, __d);
 
       __x = numeric_limits<_Tp>::infinity() * (__partials.__ac - __partials.__bd);
       __y = numeric_limits<_Tp>::infinity() * (__partials.__ad + __partials.__bc);
@@ -583,9 +593,30 @@ template <class _Tp>
   return __t;
 }
 
+//! @brief Returns the unbiased exponent field of the larger part, which is much cheaper on the device than @c logb.
+template <class _Tp>
+[[nodiscard]] _CCCL_API constexpr int __complex_exponent(_Tp __re, _Tp __im) noexcept
+{
+#if !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  _CCCL_IF_CONSTEVAL_DEFAULT
+  {
+    if (!::cuda::std::isfinite(__re) || !::cuda::std::isfinite(__im))
+    {
+      return numeric_limits<_Tp>::max_exponent;
+    }
+    const _Tp __logb = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__re), ::cuda::std::fabs(__im)));
+    return ::cuda::std::isfinite(__logb) ? static_cast<int>(__logb) : numeric_limits<_Tp>::min_exponent - 2;
+  }
+  else
+#endif // !_CCCL_HAS_CONSTEXPR_BIT_CAST()
+  {
+    return (::cuda::std::max) (::cuda::std::__fp_get_exp(__re), ::cuda::std::__fp_get_exp(__im));
+  }
+}
+
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
+[[nodiscard]] _CCCL_API _CCCL_CONSTEXPR_COMPLEX complex<_Tp>
 operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
 {
   int __ilogbw = 0;
@@ -593,7 +624,16 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   _Tp __b      = __z.imag();
   _Tp __c      = __w.real();
   _Tp __d      = __w.imag();
-  _Tp __logbw  = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__c), ::cuda::std::fabs(__d)));
+  // A finite divisor with one zero component divides each part of a finite dividend directly: one rounding per
+  // part, and no scaling that could flush a small part next to a large one, as in (3e38f, 0x1p-149f) / (1, 0).
+  if (__c == _Tp(0) || __d == _Tp(0))
+  {
+    if (::cuda::std::isfinite(__a) && ::cuda::std::isfinite(__b) && ::cuda::std::isfinite(__c + __d) && __c != __d)
+    {
+      return (__d == _Tp(0)) ? complex<_Tp>(__a / __c, __b / __c) : complex<_Tp>(__b / __d, -__a / __d);
+    }
+  }
+  _Tp __logbw = ::cuda::std::logb(::cuda::std::fmax(::cuda::std::fabs(__c), ::cuda::std::fabs(__d)));
   if (::cuda::std::isfinite(__logbw))
   {
     __ilogbw = static_cast<int>(__logbw);
@@ -648,12 +688,32 @@ operator/(const complex<_Tp>& __z, const complex<_Tp>& __w) noexcept
   }
 #endif // _CCCL_BUILTIN_IS_CONSTANT_EVALUATED
 
-  __abcd_results<_Tp> __partials = __complex_calculate_partials(__a, __b, __c, __d);
-  __ab_results<_Tp> __denom_vec  = __complex_piecewise_mul(__c, __d, __c, __d);
+  // Scale the dividend too, so that the partial products can neither overflow nor become subnormal. Its larger
+  // component is scaled far up, which keeps the bits of the smaller one. The special case handling below keeps using
+  // the unscaled __a and __b.
+  int __ilogbz        = 0;
+  _Tp __as            = __a;
+  _Tp __bs            = __b;
+  constexpr int __max = numeric_limits<_Tp>::max_exponent - 1;
+  const int __expz    = ::cuda::std::__complex_exponent(__a, __b);
+  if (__expz <= __max)
+  {
+    // |__c| and |__d| are below 2, so the sums are finite if the dividend is below 2^(__max - 2): a larger one is
+    // scaled down to there. A smaller one is only scaled up to 2^(__max - 8), which keeps the quotients below
+    // 2^(__max - 6): above that the device calls a slow division for double. A scale above 2^__max is not needed to
+    // make a subnormal number normal, so the scale is a single normal factor.
+    __ilogbz          = (::cuda::std::max) (__expz - ::cuda::std::clamp(__expz, __max - 9, __max - 3), -__max);
+    const _Tp __scale = ::cuda::std::__constexpr_exp2<_Tp>(-__ilogbz);
+    __as              = __a * __scale;
+    __bs              = __b * __scale;
+  }
+
+  __abcd_results<_Tp> __partials = ::cuda::std::__complex_calculate_partials(__as, __bs, __c, __d);
+  __ab_results<_Tp> __denom_vec  = ::cuda::std::__complex_piecewise_mul(__c, __d, __c, __d);
 
   _Tp __denom = __denom_vec.__a + __denom_vec.__b;
-  _Tp __x     = ::cuda::std::__constexpr_scalbn((__partials.__ac + __partials.__bd) / __denom, -__ilogbw);
-  _Tp __y     = ::cuda::std::__constexpr_scalbn((__partials.__bc - __partials.__ad) / __denom, -__ilogbw);
+  _Tp __x     = ::cuda::std::__constexpr_scalbn((__partials.__ac + __partials.__bd) / __denom, __ilogbz - __ilogbw);
+  _Tp __y     = ::cuda::std::__constexpr_scalbn((__partials.__bc - __partials.__ad) / __denom, __ilogbz - __ilogbw);
 #ifndef LIBCUDACXX_ENABLE_SIMPLIFIED_COMPLEX_DIVISION
   if (::cuda::std::isnan(__x) && ::cuda::std::isnan(__y))
   {
@@ -692,7 +752,7 @@ template <class _Tp>
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _Tp>
-[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y) noexcept
+[[nodiscard]] _CCCL_API constexpr complex<_Tp> operator/(const _Tp& __x, const complex<_Tp>& __y) noexcept
 {
   complex<_Tp> __t(__x);
   __t /= __y;

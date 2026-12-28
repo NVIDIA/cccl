@@ -25,20 +25,18 @@
 //                    BinaryOp2 transform);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
-#include <cuda/std/algorithm>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/std/functional>
 #include <cuda/stream>
 
-#include <testing.cuh>
-#include <utility.cuh>
+#include <cstdint>
 
-#include "test_macros.h"
+#include <testing.cuh>
 
 inline constexpr int size = 1000;
 

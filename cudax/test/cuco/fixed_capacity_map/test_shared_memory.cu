@@ -16,12 +16,13 @@
 #include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 
+#include <cuda/__memory/uninitialized.h>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/hierarchy>
 #include <cuda/iterator>
 #include <cuda/launch>
-#include <cuda/memory>
+#include <cuda/memory> // IWYU pragma: keep
 #include <cuda/memory_pool>
 #include <cuda/std/atomic>
 #include <cuda/std/cstddef>

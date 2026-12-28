@@ -149,9 +149,36 @@ TEST_FUNC constexpr bool test()
   return true;
 }
 
+// Values read through volatile are not folded at compile time, so the runtime code path runs
+template <class T>
+TEST_FUNC void test_runtime()
+{
+  using limits        = cuda::std::numeric_limits<T>;
+  volatile T values[] = {
+    T(0.0),
+    T(-0.0),
+    limits::denorm_min(),
+    limits::min(),
+    T(1.0),
+    limits::max(),
+    limits::infinity(),
+    -limits::infinity(),
+    limits::quiet_NaN(),
+    -limits::quiet_NaN(),
+    limits::signaling_NaN()};
+  constexpr bool expected[] = {false, false, false, false, false, false, false, false, true, true, true};
+  for (int i = 0; i < 11; ++i)
+  {
+    T x = values[i];
+    assert(cuda::std::isnan(x) == expected[i]);
+  }
+}
+
 int main(int, char**)
 {
   test();
+  test_runtime<float>();
+  test_runtime<double>();
   static_assert(test());
   return 0;
 }

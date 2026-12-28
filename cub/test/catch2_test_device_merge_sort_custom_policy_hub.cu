@@ -12,7 +12,6 @@
 #include <cub/block/block_store.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
-#include <cub/device/device_merge_sort.cuh>
 #include <cub/device/dispatch/dispatch_merge_sort.cuh>
 #include <cub/device/dispatch/tuning/tuning_merge_sort.cuh>
 #include <cub/thread/thread_load.cuh>

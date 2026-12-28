@@ -86,6 +86,7 @@
  */
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include <functional>
 #include <new>

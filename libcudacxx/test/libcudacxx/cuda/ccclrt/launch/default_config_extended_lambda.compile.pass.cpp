@@ -11,6 +11,7 @@
 // ADDITIONAL_COMPILE_FLAGS: --extended-lambda
 // UNSUPPORTED: nvrtc
 
+#include <cuda/hierarchy>
 #include <cuda/launch>
 
 template <typename DefaultConfig>

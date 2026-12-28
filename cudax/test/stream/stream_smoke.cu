@@ -8,12 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/atomic>
 #include <cuda/devices>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 #include <cuda/stream>
 
+#include <cuda/experimental/__utility/ensure_current_device.cuh>
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/stream.cuh>
 

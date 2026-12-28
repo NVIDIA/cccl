@@ -21,6 +21,8 @@
 // XFAIL: clang-18 && !nvcc
 // XFAIL: clang-19 && !nvcc
 
+#include <cuda/std/cstdint>
+
 #include "memcpy_async.h"
 
 int main(int argc, char** argv)

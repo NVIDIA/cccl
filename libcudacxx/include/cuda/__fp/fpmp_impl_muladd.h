@@ -1516,6 +1516,53 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_limb(
   *__res_lo = __lo;
 }
 
+// x + m * y for a scalar m whose products with the limbs of y are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two. The pair addition of each level, operation
+// for operation, with the multiplier folded into its 2Sums and, at low and mid, into the sum
+// of the low limbs: the product is never formed and costs nothing. The result is that of the
+// addition at that level for the operands x and (m * y_hi, m * y_lo), bit for bit. With
+// m == 1 that is x + y, with m == -1 it is x - y, and with m == 0 it is x, which mid and
+// high renormalize. The very top of the range is excepted: the 2Sum here overflows an
+// intermediate where m * y_hi is the largest finite number in magnitude, and the one of the
+// addition where x_hi is, so for such operands one result is not finite where the other is.
+template <fpmp2_accuracy _Acc, typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_add_scaled(
+  const _FpType __x_hi,
+  const _FpType __x_lo,
+  const _FpType __y_hi,
+  const _FpType __y_lo,
+  const _FpType __m,
+  _FpType* __res_hi,
+  _FpType* __res_lo) noexcept
+{
+  _FpType __s_lo;
+  const _FpType __s_hi = ::cuda::__fpmp_two_sum_scaled(__x_hi, __y_hi, __m, &__s_lo);
+  if constexpr (_Acc == fpmp2_accuracy::high)
+  {
+    // As in __internal_nv_fpmp2_add_fpan: a second 2Sum for the low limbs, then two
+    // normalizations, each after one addition.
+    _FpType __t_lo;
+    const _FpType __t_hi = ::cuda::__fpmp_two_sum_scaled(__x_lo, __y_lo, __m, &__t_lo);
+    _FpType __v_lo;
+    const _FpType __v_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, ::cuda::__fpmp_add_rn(__s_lo, __t_hi), &__v_lo);
+    *__res_hi            = ::cuda::__fpmp_fast_two_sum(__v_hi, ::cuda::__fpmp_add_rn(__t_lo, __v_lo), __res_lo);
+  }
+  else
+  {
+    // As in __fpmp2_low_add and __fpmp2_add: the low limbs in one rounded sum.
+    const _FpType __lo = ::cuda::__fpmp_add_rn(::cuda::__fpmp_fma_rn(__y_lo, __m, __x_lo), __s_lo);
+    if constexpr (_Acc == fpmp2_accuracy::low)
+    {
+      *__res_hi = __s_hi;
+      *__res_lo = __lo;
+    }
+    else
+    {
+      *__res_hi = ::cuda::__fpmp_fast_two_sum(__s_hi, __lo, __res_lo);
+    }
+  }
+}
+
 // x * c, 6 operations. With x_hi and c scaled into [1, 2), |x_lo * c + residual| < 4u, so
 // the one fma rounds by at most 2u^2: relative error below 2u^2 to first order. low skips
 // the renormalization; mid and high are the same code. (Algorithm 7 of Joldes, Muller &
@@ -1537,6 +1584,25 @@ _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_mul_limb(
   {
     *__res_hi = ::cuda::__fpmp_fast_two_sum(__p_hi, __lo, __res_lo);
   }
+}
+
+// x * m for a scalar m whose products with the limbs of x are exact, as they are for a
+// multiplier of 0, +-1 or any other power of two: the two products and nothing else, 2
+// operations at every level where the product above takes 3 at low and 6 otherwise. Nothing
+// is rounded and nothing is renormalized. For those multipliers the limbs keep the relation
+// they have: a normalized pair stays normalized, and one whose hi is hi + lo rounded, as
+// after any operation at mid or high, gets the bits of the product above at every level. Any
+// other pair is left as it is, where that product renormalizes it at mid and high: one with
+// overlapping limbs, and a normalized one on the half-ulp tie that rounds away from hi. A
+// multiplier that is not a power of two can have exact products too, as 1.5 has with limbs
+// that are short enough, and can then leave the limbs of a normalized pair overlapping by
+// less than a bit.
+template <typename _FpType>
+_CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE void __fpmp2_scale_exact(
+  const _FpType __x_hi, const _FpType __x_lo, const _FpType __m, _FpType* __res_hi, _FpType* __res_lo) noexcept
+{
+  *__res_hi = ::cuda::__fpmp_mul_rn(__x_hi, __m);
+  *__res_lo = ::cuda::__fpmp_mul_rn(__x_lo, __m);
 }
 
 // Pair product at high accuracy, 9 operations: x_lo * y_lo and the cross terms, smallest

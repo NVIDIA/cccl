@@ -14,6 +14,8 @@
 
 #include <cuda/std/bitset>
 #include <cuda/std/cassert>
+
+#include <nv/target>
 // #include <cuda/std/algorithm> // for 'min' and 'max'
 // #include <cuda/std/stdexcept> // for 'invalid_argument'
 

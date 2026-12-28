@@ -21,6 +21,7 @@
 
 #include "../simd_test_utils.h"
 #include "math_test_utils.h"
+#include "test_macros.h"
 
 template <int N>
 TEST_HOST_DEVICE_FUNC void test_mixed_arguments()

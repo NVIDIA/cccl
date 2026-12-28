@@ -103,7 +103,12 @@
 #  define _CCCL_CUDA_COMPILATION() 0
 #endif // ^^^ not compiling .cu file ^^^
 
-#define _CCCL_CUDA_COMPILER(...) _CCCL_VERSION_COMPARE(_CCCL_CUDA_COMPILER_##__VA_ARGS__)
+// Without a CUDA compilation no CUDA compiler is ever detected.
+#if _CCCL_CUDA_COMPILATION()
+#  define _CCCL_CUDA_COMPILER(...) _CCCL_VERSION_COMPARE(_CCCL_CUDA_COMPILER_##__VA_ARGS__)
+#else // ^^^ _CCCL_CUDA_COMPILATION() ^^^ / vvv !_CCCL_CUDA_COMPILATION() vvv
+#  define _CCCL_CUDA_COMPILER(...) 0
+#endif // ^^^ !_CCCL_CUDA_COMPILATION() ^^^
 
 #define _CCCL_CUDA_COMPILER_NVCC(...)  0
 #define _CCCL_CUDA_COMPILER_NVHPC(...) 0
@@ -161,13 +166,17 @@
 #elif _CCCL_CUDA_COMPILER(CLANG)
 #  define _CCCL_CUDACC(_QUERY, ...) \
     _QUERY(_CCCL_CUDA_MAKE_VERSION, CUDA_VERSION / 1000, (CUDA_VERSION % 1000) / 10, __VA_ARGS__)
-#else
-#  define _CCCL_CUDACC(...) 0
-#endif // ^^^ no CUDA compiler ^^^
+#endif // ^^^ _CCCL_CUDA_COMPILER(CLANG) ^^^
 
-#define _CCCL_CUDACC_EQUAL(...)    _CCCL_VERSION_COMPARE(_CCCL_CUDACC, ==, __VA_ARGS__)
-#define _CCCL_CUDACC_BELOW(...)    _CCCL_VERSION_COMPARE(_CCCL_CUDACC, <, __VA_ARGS__)
-#define _CCCL_CUDACC_AT_LEAST(...) _CCCL_VERSION_COMPARE(_CCCL_CUDACC, >=, __VA_ARGS__)
+#ifdef _CCCL_CUDACC
+#  define _CCCL_CUDACC_EQUAL(...)    _CCCL_VERSION_COMPARE(_CCCL_CUDACC, ==, __VA_ARGS__)
+#  define _CCCL_CUDACC_BELOW(...)    _CCCL_VERSION_COMPARE(_CCCL_CUDACC, <, __VA_ARGS__)
+#  define _CCCL_CUDACC_AT_LEAST(...) _CCCL_VERSION_COMPARE(_CCCL_CUDACC, >=, __VA_ARGS__)
+#else // ^^^ has a CUDA compiler ^^^ / vvv no CUDA compiler vvv
+#  define _CCCL_CUDACC_EQUAL(...)    0
+#  define _CCCL_CUDACC_BELOW(...)    0
+#  define _CCCL_CUDACC_AT_LEAST(...) 0
+#endif // ^^^ no CUDA compiler ^^^
 
 #if _CCCL_CUDA_COMPILATION() && _CCCL_CUDACC_BELOW(12) && !defined(CCCL_IGNORE_DEPRECATED_CUDA_BELOW_12)
 #  error "CUDA versions below 12 are not supported." \

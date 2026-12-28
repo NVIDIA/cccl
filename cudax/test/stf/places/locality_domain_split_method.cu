@@ -21,7 +21,7 @@
  * resources, and runs tasks on every place.
  */
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 
 #include <cuda/experimental/stf.cuh>
 

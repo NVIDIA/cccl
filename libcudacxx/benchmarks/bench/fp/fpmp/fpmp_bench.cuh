@@ -42,6 +42,7 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 

@@ -863,10 +863,8 @@ def test_stateful_transform_no_recompile_when_captured_array_length_changes():
     d_out = DeviceArray.empty(h_in.shape, h_in.dtype)
 
     def make_op(lut):
-        # References len(lut), not just lut[x], so the assertions below only
-        # pass if the reused wrapper reads the *new* length at call time
-        # rather than retaining whatever length was baked in when it (or an
-        # earlier build sharing its cache key) was first compiled.
+        # Check that the shared compiled code reads each executor's array
+        # length from its runtime state.
         def op(x):
             return lut[x] + len(lut)
 
@@ -878,25 +876,18 @@ def test_stateful_transform_no_recompile_when_captured_array_length_changes():
     op_adapter_short = op_module.make_op_adapter(make_op(lut_short))
     op_adapter_long = op_module.make_op_adapter(make_op(lut_long))
 
-    build_short = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_short)
-    build_long = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_long)
+    short = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_short)
+    long = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_long)
 
     # Same cache key (dtype + rank only) -> same cached build, no recompile.
-    assert build_short is build_long
+    assert short is not long
+    assert short.build_results is long.build_results
 
-    build_short(
-        d_in=d_in, d_out=d_out, op=op_adapter_short, num_items=h_in.size, stream=None
-    )
-    np.testing.assert_array_equal(
-        d_out.copy_to_host(), lut_short.copy_to_host()[h_in] + len(lut_short)
-    )
-
-    build_long(
-        d_in=d_in, d_out=d_out, op=op_adapter_long, num_items=h_in.size, stream=None
-    )
-    np.testing.assert_array_equal(
-        d_out.copy_to_host(), lut_long.copy_to_host()[h_in] + len(lut_long)
-    )
+    for transform, lut in ((short, lut_short), (long, lut_long), (short, lut_short)):
+        transform(d_in=d_in, d_out=d_out, num_items=h_in.size)
+        np.testing.assert_array_equal(
+            d_out.copy_to_host(), lut.copy_to_host()[h_in] + len(lut)
+        )
 
 
 def test_stateful_transform_recompiles_when_captured_array_dtype_changes():
@@ -919,10 +910,10 @@ def test_stateful_transform_recompiles_when_captured_array_dtype_changes():
     op_adapter_int32 = op_module.make_op_adapter(make_op(lut_int32))
     op_adapter_int64 = op_module.make_op_adapter(make_op(lut_int64))
 
-    build_int32 = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_int32)
-    build_int64 = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_int64)
+    transform_int32 = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_int32)
+    transform_int64 = make_unary_transform(d_in=d_in, d_out=d_out, op=op_adapter_int64)
 
-    assert build_int32 is not build_int64
+    assert transform_int32.build_results is not transform_int64.build_results
 
 
 def test_transform_caching_with_global_np_ufunc():

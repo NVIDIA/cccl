@@ -13,7 +13,6 @@
 
 // digits10
 
-#include <cuda/std/cfloat>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 

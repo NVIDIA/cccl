@@ -340,9 +340,10 @@ bookkeeping a library needs:
   the toolkit that owns the selected headers, and both versions are checked
   before compilation.
 * **Convergent calls.** The script leaves each call as the ``func.call``
-  that ``cute.ffi`` emits. The package's hook replaces each wrapper's
-  ``func.func`` prototype and ``func.call`` with ``llvm.func`` and
-  ``llvm.call`` operations marked ``convergent``. Optimization then keeps
+  that ``cute.ffi`` emits. For a collective, the package's hook replaces the
+  wrapper's ``func.func`` prototype and ``func.call`` with ``llvm.func`` and
+  ``llvm.call`` operations marked ``convergent``. A single-thread sum keeps
+  its ordinary call. For the collective, optimization keeps
   one call for all participating threads when the kernel branches on the
   same condition before and after it.
 

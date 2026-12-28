@@ -283,7 +283,7 @@ fragment performing a collective prefix sum across the threads of a thread block
 
 .. code-block:: c++
 
-    #include <cub/cub.cuh>
+    #include <cub/block/block_scan.cuh>
 
     __global__ void SomeKernelFoo(...)
     {

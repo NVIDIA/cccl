@@ -17,6 +17,8 @@
 #include <cuda/std/__format_>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 struct TestSpecFieldsValues

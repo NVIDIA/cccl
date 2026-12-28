@@ -110,7 +110,7 @@ struct DeviceHistogram
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histogram
@@ -258,7 +258,7 @@ struct DeviceHistogram
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histogram
@@ -420,7 +420,7 @@ struct DeviceHistogram
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histograms
@@ -648,7 +648,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histograms
@@ -889,7 +889,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histogram
@@ -1023,7 +1023,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input samples and
   //!    // output histogram
@@ -1173,7 +1173,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input samples and output histograms
@@ -1376,7 +1376,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_histogram.cuh>
+  //!    #include <cub/device/device_histogram.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for input
   //!    // samples and output histograms

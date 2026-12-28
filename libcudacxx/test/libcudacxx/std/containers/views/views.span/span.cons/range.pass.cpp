@@ -32,6 +32,10 @@
 #  include <vector>
 #endif // !TEST_CUDA_COMPILER(NVRTC)
 
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 struct A
 {};
 

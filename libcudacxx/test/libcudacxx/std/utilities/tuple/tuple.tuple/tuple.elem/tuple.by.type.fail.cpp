@@ -6,10 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__memory_>
-#include <cuda/std/string>
 #include <cuda/std/tuple>
 
+#include "MoveOnly.h"
 #include "test_macros.h"
 
 struct UserType
@@ -17,21 +16,22 @@ struct UserType
 
 void test_bad_index()
 {
-  cuda::std::tuple<long, long, char, cuda::std::string, char, UserType, char> t1;
-  TEST_IGNORE_NODISCARD cuda::std::get<int>(t1); // expected-error@tuple:* {{type not found}}
+  cuda::std::tuple<long, long, char, double, char, UserType, char> t1;
+  TEST_IGNORE_NODISCARD cuda::std::get<int>(t1); // expected-note {{requested here}}
+                                                 // expected-error@*:* {{type not found}}
   TEST_IGNORE_NODISCARD cuda::std::get<long>(t1); // expected-note {{requested here}}
   TEST_IGNORE_NODISCARD cuda::std::get<char>(t1); // expected-note {{requested here}}
-                                                  // expected-error@tuple:* 2 {{type occurs more than once}}
+                                                  // expected-error@*:* 2 {{type occurs more than once}}
   cuda::std::tuple<> t0;
-  TEST_IGNORE_NODISCARD cuda::std::get<char*>(t0); // expected-node {{requested here}}
-                                                   // expected-error@tuple:* 1 {{type not in empty type list}}
+  TEST_IGNORE_NODISCARD cuda::std::get<char*>(t0); // expected-note {{requested here}}
+                                                   // expected-error@*:* {{type not in empty type list}}
+                                                   // expected-error@*:* 0-1 {{no member named}}
 }
 
 void test_bad_return_type()
 {
-  using upint = cuda::std::unique_ptr<int>;
-  cuda::std::tuple<upint> t;
-  upint p = cuda::std::get<upint>(t); // expected-error{{deleted copy constructor}}
+  cuda::std::tuple<MoveOnly> t;
+  MoveOnly p = cuda::std::get<MoveOnly>(t); // expected-error {{deleted constructor}}
 }
 
 int main(int, char**)

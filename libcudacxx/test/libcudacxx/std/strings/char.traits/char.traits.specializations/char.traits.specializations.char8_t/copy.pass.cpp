@@ -9,6 +9,7 @@
 
 #include <cuda/std/__string_>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include "test_macros.h"
 

@@ -274,4 +274,5 @@ markers = [
   # Provided by pytest-run-parallel when installed; registered here too so it
   # does not warn as unknown on the lanes that do not install that plugin.
   "thread_unsafe: test must not be run concurrently with itself",
+  "xdist_group(name): run tests in the same group on one worker with --dist=loadgroup",
 ]

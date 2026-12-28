@@ -11,8 +11,6 @@
 
 #include <cuda/std/expected>
 
-#include "test_macros.h"
-
 using cuda::std::expected;
 
 int main(int, char**)

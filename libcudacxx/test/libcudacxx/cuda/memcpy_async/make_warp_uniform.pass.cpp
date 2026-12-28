@@ -16,6 +16,8 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 inline constexpr int num_warps         = 4;

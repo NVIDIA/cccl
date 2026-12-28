@@ -12,8 +12,9 @@
 #include <cuda/iterator>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include "host_device_types.h"
-#include "test_macros.h"
 
 struct host_plus_value
 {

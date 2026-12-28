@@ -12,7 +12,10 @@
 #include <cuda/std/concepts>
 #include <cuda/std/string_view>
 
+#include <nv/target>
+
 #include "format_functions_common.h"
+#include "literal.h"
 #include "test_macros.h"
 
 // Provided by the selected checker.

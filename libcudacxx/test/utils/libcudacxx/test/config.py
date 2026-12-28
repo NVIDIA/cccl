@@ -701,6 +701,12 @@ class Configuration(object):
             ):
                 self.config.available_features.add("libcpp-no-deduction-guides")
 
+            if (
+                "__cpp_consteval" not in macros
+                or intMacroValue(macros["__cpp_consteval"]) < 201811
+            ):
+                self.config.available_features.add("libcpp-no-consteval")
+
         if self.is_windows:
             self.config.available_features.add("windows")
             if self.cxx_stdlib_under_test == "libc++":

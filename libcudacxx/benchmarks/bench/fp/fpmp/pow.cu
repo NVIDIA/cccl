@@ -11,6 +11,9 @@
 // fpmp powers, cube roots and distances (sqrt and rsqrt are in arith.cu).
 // The operations and their inputs: libcudacxx/test/support/fpmp/ops.h.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_REGISTER(fpmp_test::ops_pow);

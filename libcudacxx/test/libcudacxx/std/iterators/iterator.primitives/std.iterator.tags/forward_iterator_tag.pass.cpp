@@ -14,8 +14,6 @@
 #include <cuda/std/iterator>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   [[maybe_unused]] cuda::std::forward_iterator_tag tag;

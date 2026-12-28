@@ -55,6 +55,15 @@ The implementation exploits CUDA SIMD instructions for the following element typ
      - Bitwise AND, OR, XOR, and complement
      - ``and.b32``
      - Two or more elements packed into 32-bit words
+   * - Integer conversions to 8 or 16 bits
+     - Narrow 16-bit lanes to 8 bits, or lanes of 32 bits or more to 16 bits
+     - ``prmt.b32`` packs the low byte or halfword from each lane
+     - The destination vector contains at least 32 bits of lane data.
+   * - Integer conversions from 8 or 16 bits
+     - Widen signed lanes to a wider integer, or unsigned lanes to 16 or 32 bits
+     - ``prmt.b32`` sign-extends or zero-extends the selected lanes
+     - The source vector contains at least 32 bits of lane data.
+       Widening a signed source beyond 32 bits also fills the high bits from the sign bit.
    * - 16-bit integers
      - Addition, subtraction, negation, increment, decrement, minimum, maximum
      - ``add.u16x2``
@@ -107,6 +116,11 @@ The table lists representative PTX instructions for functions in ``<cuda/simd>``
      - Add four byte pairs or two halfword pairs with saturation
      - ``add.sat.u8x4``
      - ``SM107f`` or ``SM120f``
+   * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
+     - Signed or unsigned 8-bit integers
+     - Use packed intrinsics for vectors with two or more byte elements.
+     -
+     - ``SM90`` or later.
    * - :ref:`saturating_add <libcudacxx-extended-api-simd-saturating-add>`
      - Unsigned 16-bit integers
      - Compute ``a + min(b, 65535 - a)`` in each lane

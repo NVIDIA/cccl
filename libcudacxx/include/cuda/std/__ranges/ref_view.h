@@ -49,7 +49,7 @@ struct __conversion_tester
 
 template <class _Tp, class _Range>
 _CCCL_CONCEPT __convertible_to_lvalue =
-  _CCCL_REQUIRES_EXPR((_Tp, _Range))((__conversion_tester<_Range>::__fun(declval<_Tp>())));
+  _CCCL_REQUIRES_EXPR((_Tp, _Range))((__conversion_tester<_Range>::__fun(::cuda::std::declval<_Tp>())));
 
 #if _CCCL_HAS_CONCEPTS()
 

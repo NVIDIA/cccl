@@ -1,18 +1,18 @@
-#include <thrust/device_vector.h>
+#include <thrust/device_vector.h> // IWYU pragma: keep
 #include <thrust/execution_policy.h>
-#include <thrust/fill.h>
-#include <thrust/functional.h>
-#include <thrust/logical.h>
-#include <thrust/memory.h>
+#include <thrust/fill.h> // IWYU pragma: keep
+#include <thrust/functional.h> // IWYU pragma: keep
+#include <thrust/logical.h> // IWYU pragma: keep
+#include <thrust/memory.h> // IWYU pragma: keep
 #include <thrust/system/cpp/execution_policy.h>
-#include <thrust/system/cpp/memory.h>
+#include <thrust/system/cpp/memory.h> // IWYU pragma: keep
 #include <thrust/system/cuda/detail/cross_system.h>
 #include <thrust/system/cuda/execution_policy.h>
-#include <thrust/system/cuda/memory.h>
+#include <thrust/system/cuda/memory.h> // IWYU pragma: keep
 
-#include <cuda/std/utility>
+#include <cuda/std/utility> // IWYU pragma: keep
 
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 
 #include <unittest/unittest.h>
 

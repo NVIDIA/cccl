@@ -26,6 +26,9 @@
 #if !TEST_COMPILER(MSVC)
 #  include "placement_new.h"
 #endif // !TEST_COMPILER(MSVC)
+
+#include <nv/target>
+
 #include "cuda_space_selector.h"
 
 template <template <typename, typename> class Selector>

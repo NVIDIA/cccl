@@ -11,6 +11,9 @@
 // fpmp arithmetic: the pair operations and the roots.
 // The operations and their inputs: libcudacxx/test/support/fpmp/ops.h.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_REGISTER(fpmp_test::ops_arith);

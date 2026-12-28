@@ -23,7 +23,7 @@ struct stream_registry_factory_t;
 #include <cuda/__cccl_config>
 #include <cuda/__functional/call_or.h>
 #include <cuda/devices>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 #include <cuda/std/type_traits>
@@ -31,8 +31,8 @@ struct stream_registry_factory_t;
 
 #include <cstddef>
 
-#include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
 #include "stream_registry_factory.h"
 #include <c2h/catch2_test_helper.h>
