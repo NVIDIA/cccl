@@ -56,6 +56,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/block/block_shuffle.cuh>
     #include <cub/block/block_store.cuh>
     #include <cub/block/radix_rank_sort_operations.cuh>
+    #include <cub/detail/align_bytes.cuh>
     #include <cub/device/dispatch/kernels/kernel_reduce.cuh>
     #include <cub/device/dispatch/kernels/kernel_for_each.cuh>
     #include <cub/device/dispatch/kernels/kernel_scan.cuh>
@@ -110,6 +111,12 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <thrust/iterator/transform_iterator.h>
     #include <thrust/iterator/transform_output_iterator.h>
     #include <thrust/iterator/zip_iterator.h>
+
+    // Windows NVRTC defines only _WIN64 and uses 32-bit long.
+    static_assert(cub::detail::AlignBytes<long2>::ALIGN_BYTES == alignof(long2));
+    static_assert(cub::detail::AlignBytes<ulong2>::ALIGN_BYTES == alignof(ulong2));
+    static_assert(alignof(cub::detail::AlignBytes<long2>::Type) == alignof(long2));
+    static_assert(alignof(cub::detail::AlignBytes<ulong2>::Type) == alignof(ulong2));
 
     extern "C" __global__ void kernel(int *ptr, int *errors)
     {
