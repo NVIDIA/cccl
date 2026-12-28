@@ -319,7 +319,8 @@ _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
   out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[3 * threadIdx.x + 1], in[3 * threadIdx.x + 2]);
 }
 
-// acc[0] = max relative error (double bits), acc[1] = max ULP distance, acc[2] = non-finite mismatches.
+// acc[0] = max relative error (double bits), acc[1] = max ULP distance, acc[2] = non-finite mismatches,
+// acc[3] = single-writer claim flag for worst[0..4].
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, double* worst)
 {
@@ -360,7 +361,7 @@ _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, dou
     atomicMax(&acc[0], rel_u64);
     atomicMax(&acc[1], static_cast<unsigned long long>(ulp));
   }
-  else if (static_cast<unsigned long long>(ulp) == acc[1] && ulp > 0)
+  else if (static_cast<unsigned long long>(ulp) == acc[1] && ulp > 0 && atomicCAS(&acc[3], 0ULL, 1ULL) == 0ULL)
   {
     worst[0] = da;
     worst[1] = db;
@@ -439,7 +440,7 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
   auto pool = cuda::device_default_memory_pool(dev);
 
   constexpr int n = 1 << 20;
-  auto d_acc      = cuda::make_buffer<unsigned long long>(stream, pool, 3, 0ULL);
+  auto d_acc      = cuda::make_buffer<unsigned long long>(stream, pool, 4, 0ULL);
   auto d_worst    = cuda::make_buffer<double>(stream, pool, 5, 0.0);
   auto cfg        = cuda::distribute<256>(n);
   cuda::launch(stream, cfg, accuracy_kernel<Op, T>, d_acc.data(), n, static_cast<double*>(nullptr));

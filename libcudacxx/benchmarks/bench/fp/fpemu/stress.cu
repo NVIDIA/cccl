@@ -201,34 +201,37 @@ template <class Op, class Regime, class T>
 _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32_t never)
 {
   constexpr int kTable = 32;
-  // Separate hot (0..31) and cold (32..63) tables in shared memory: 64 * 3 * sizeof(T) <= 3 KiB.
-  __shared__ T tab_a[2 * kTable];
-  __shared__ T tab_b[2 * kTable];
-  __shared__ T tab_c[2 * kTable];
+  using raw_t          = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
+  static_assert(sizeof(raw_t) == sizeof(T));
+  // Separate hot (0..31) and cold (32..63) tables in shared memory: 64 * 3 * sizeof(raw_t) <= 3 KiB.
+  // Use trivial raw storage because fpemu/fpemu_unpacked have non-trivial default constructors.
+  __shared__ raw_t tab_a[2 * kTable];
+  __shared__ raw_t tab_b[2 * kTable];
+  __shared__ raw_t tab_c[2 * kTable];
 
   if (threadIdx.x < 2 * kTable)
   {
     const bool cold    = threadIdx.x >= kTable;
     uint64_t rng       = 0x9e3779b97f4a7c15ULL ^ (static_cast<uint64_t>(threadIdx.x) * 0xbf58476d1ce4e5b9ULL);
     const triple_d s   = make_regime_sample<Regime>(rng, cold);
-    tab_a[threadIdx.x] = from_double<T>(s.a);
-    tab_b[threadIdx.x] = from_double<T>(s.b);
-    tab_c[threadIdx.x] = from_double<T>(s.c);
+    tab_a[threadIdx.x] = cuda::std::bit_cast<raw_t>(from_double<T>(s.a));
+    tab_b[threadIdx.x] = cuda::std::bit_cast<raw_t>(from_double<T>(s.b));
+    tab_c[threadIdx.x] = cuda::std::bit_cast<raw_t>(from_double<T>(s.c));
   }
   __syncthreads();
 
   const uint32_t lane = threadIdx.x & 31u;
   const int base      = is_cold_lane<Regime>(lane) ? kTable : 0;
   uint32_t acc        = static_cast<uint32_t>(blockIdx.x * blockDim.x + threadIdx.x);
-  T last              = tab_a[base + (acc & (kTable - 1))];
+  T last              = cuda::std::bit_cast<T>(tab_a[base + (acc & (kTable - 1))]);
 
 #pragma unroll 4
   for (int i = 0; i < reps; ++i)
   {
     const int idx = base + ((i + static_cast<int>(acc)) & (kTable - 1));
-    const T a     = tab_a[idx];
-    const T b     = tab_b[idx];
-    const T c     = tab_c[idx];
+    const T a     = cuda::std::bit_cast<T>(tab_a[idx]);
+    const T b     = cuda::std::bit_cast<T>(tab_b[idx]);
+    const T c     = cuda::std::bit_cast<T>(tab_c[idx]);
     last          = eval<Op, T>(a, b, c);
     acc ^= fold_bits(last);
   }
@@ -692,16 +695,18 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     cuda::copy_bytes(stream, cuda::std::span<const double>{d_ref.data(), n}, cuda::std::span<double>{h_ref.data(), n});
     stream.sync();
 
-    uint64_t max_ulp  = 0;
-    uint64_t sign_bad = 0;
+    uint64_t bad_nonfinite = 0;
+    uint64_t sign_bad      = 0;
+    uint64_t max_ulp       = 0;
+    double max_rel         = 0.0;
     for (int i = 0; i < n; ++i)
     {
       if (!std::isfinite(h_out[i]) || !std::isfinite(h_ref[i]))
       {
-        ++sign_bad;
+        ++bad_nonfinite;
         continue;
       }
-      if ((h_out[i] < 0.0) != (h_ref[i] < 0.0) && h_ref[i] != 0.0)
+      if ((h_ref[i] > 0.0 && h_out[i] <= 0.0) || (h_ref[i] < 0.0 && h_out[i] >= 0.0))
       {
         ++sign_bad;
       }
@@ -710,22 +715,39 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
       {
         max_ulp = u;
       }
+      const double rel = (h_ref[i] != 0.0) ? std::fabs((h_out[i] - h_ref[i]) / h_ref[i]) : std::fabs(h_out[i]);
+      if (rel > max_rel)
+      {
+        max_rel = rel;
+      }
     }
 
+    // Relative-error bounds for multi-op chains with cancellation (horner_poly15, nbody_tile,
+    // quadratic_disc): unpacked high carries 62-bit intermediates (9 extra guard bits) and can
+    // legitimately differ from 53-bit double by ~1e-11 on cancelling chains; mid allows 1-2 ULP
+    // per op. orient2d_twoprod cancels ~40 bits, so sign agreement is the invariant there.
+    constexpr double kWorkloadRelHigh = 1e-9;
+    constexpr double kWorkloadRelMid  = 1e-8;
+    constexpr bool kCheckMagnitude    = !cuda::std::is_same_v<Work, work_orient2d_twoprod>;
+
     const char* verdict = "PASS";
-    if constexpr (is_packed_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
+    if (bad_nonfinite > 0)
+    {
+      verdict = "FAIL";
+    }
+    else if constexpr (is_packed_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
     {
       verdict = (sign_bad == 0 && max_ulp == 0) ? "PASS" : "FAIL";
     }
     else if constexpr (is_unpacked_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
     {
-      // Unpacked high has 62-bit extended intermediates (differs slightly from 53-bit chains),
-      // so check sign agreement on orient2d and tight relative agreement elsewhere.
-      verdict = (sign_bad == 0) ? "PASS" : "FAIL";
+      const bool mag_ok = !kCheckMagnitude || (max_rel <= kWorkloadRelHigh);
+      verdict           = (sign_bad == 0 && mag_ok) ? "PASS" : "FAIL";
     }
     else
     {
-      verdict = (sign_bad == 0) ? "PASS" : "WARN";
+      const bool mag_ok = !kCheckMagnitude || (max_rel <= kWorkloadRelMid);
+      verdict           = (sign_bad == 0 && mag_ok) ? "PASS" : "WARN";
     }
     {
       auto& s = state.add_summary("fp/accuracy/ulp");
