@@ -101,7 +101,7 @@ private:
   // or directly use the supplied input iterator type
   using wrapped_input_iterator_t =
     ::cuda::std::conditional_t<::cuda::std::is_pointer_v<InputIteratorT>,
-                               CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
+                               detail::CacheModifiedInputIterator<agent_policy.load_modifier, input_t, OffsetT>,
                                InputIteratorT>;
 
   // Using cub::NullType means no initial value is provided

@@ -9,8 +9,8 @@
 
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstdint>
 #include <cuda/std/limits>
-#include <cuda/std/string_view>
 
 #include "format_functions_common.h"
 #include "test_macros.h"

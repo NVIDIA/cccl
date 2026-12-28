@@ -8,13 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__driver/driver_api.h>
 #include <cuda/devices>
 
 #include <cuda/experimental/__utility/ensure_current_device.cuh>
-#include <cuda/experimental/launch.cuh>
-#include <cuda/experimental/stream.cuh>
-
-#include <utility.cuh>
 
 #include "testing.cuh"
 

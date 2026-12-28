@@ -16,9 +16,14 @@
 #define DEBUG_TESTERS
 
 #include <cuda/barrier>
+#include <cuda/std/atomic>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+
+#include <nv/target>
 
 #include "helpers.h"
+#include "test_macros.h"
 
 template <typename Barrier>
 struct barrier_and_token

@@ -25,6 +25,8 @@
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 #include "../simd_test_utils.h"
 #include "test_macros.h"
 

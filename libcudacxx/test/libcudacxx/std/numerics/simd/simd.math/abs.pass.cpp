@@ -16,11 +16,13 @@
 // [simd.math], abs, fabs
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>
 
 #include "../simd_test_utils.h"
 #include "math_test_utils.h"
+#include "test_macros.h"
 
 template <typename T>
 struct signed_values

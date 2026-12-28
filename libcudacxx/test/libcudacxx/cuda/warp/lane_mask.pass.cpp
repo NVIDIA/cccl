@@ -16,6 +16,8 @@
 #include <cuda/std/type_traits>
 #include <cuda/warp>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 using cuda::device::lane_mask;

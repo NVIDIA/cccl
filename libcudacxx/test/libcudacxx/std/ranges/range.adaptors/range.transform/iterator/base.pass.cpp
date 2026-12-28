@@ -10,9 +10,11 @@
 
 // transform_view::<iterator>::base
 
+#include <cuda/std/cassert>
 #include <cuda/std/ranges>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 
 TEST_FUNC constexpr bool test()

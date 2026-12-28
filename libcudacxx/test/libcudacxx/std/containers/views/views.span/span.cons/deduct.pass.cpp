@@ -40,6 +40,10 @@
 #  include <array>
 #endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
+#include <cuda/std/cstddef>
+
+#include <nv/target>
+
 #include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC void test_iterator_sentinel()

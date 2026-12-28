@@ -49,6 +49,12 @@ outputs:
   override:
     description: "'true' when the override matrix replaced the requested workflows."
     value: ${{ steps.outputs.outputs.OVERRIDE }}
+  full_build_projects:
+    description: "Space separated projects requiring a full build from change detection."
+    value: ${{ steps.inspect-changes.outputs.FULL_BUILD }}
+  lite_build_projects:
+    description: "Space separated projects requiring a lite build from change detection."
+    value: ${{ steps.inspect-changes.outputs.LITE_BUILD }}
 
 runs:
   using: "composite"

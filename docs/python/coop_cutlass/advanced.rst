@@ -146,15 +146,13 @@ The entry for
 rules for element types, ``sharing`` and barriers.
 
 A reserved tensor can also be the source of ``load`` or the destination of
-``store``, like the shared tensor of the previous section. The exceptions
-are ``Float16`` and ``BFloat16`` tensors, which ``load`` and ``store``
-reject when the kernel is compiled. The algorithms ``"direct"``,
-``"striped"`` and ``"vectorize"`` use no scratch. A transpose algorithm uses
-scratch while it reads or writes the tensor. With ``sharing="shared"``, a
-transpose ``load`` or ``store`` that takes the tensor's own ``TempStorage``
-puts that scratch where the tensor starts, and nothing checks for the
-overlap. Give that call scratch elsewhere: leave ``temp_storage`` out, or
-pass another ``TempStorage``.
+``store``, like the shared tensor of the previous section. The algorithms
+``"direct"``, ``"striped"`` and ``"vectorize"`` use no scratch. A transpose
+algorithm uses scratch while it reads or writes the tensor. With
+``sharing="shared"``, a transpose ``load`` or ``store`` that takes the
+tensor's own ``TempStorage`` puts that scratch where the tensor starts, and
+nothing checks for the overlap. Give that call scratch elsewhere: leave
+``temp_storage`` out, or pass another ``TempStorage``.
 
 .. _coop-cutlass-producer-interop:
 

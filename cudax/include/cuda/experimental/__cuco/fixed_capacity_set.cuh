@@ -35,6 +35,7 @@
 #  include <cuda/std/span>
 
 #  include <cuda/experimental/__cuco/capacity.cuh>
+#  include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #  include <cuda/experimental/__cuco/detail/open_addressing/open_addressing_impl.cuh>
 #  include <cuda/experimental/__cuco/fixed_capacity_set_ref.cuh>
 #  include <cuda/experimental/__cuco/probing_scheme.cuh>
@@ -47,11 +48,12 @@ namespace cuda::experimental::cuco
 //! @brief A GPU-accelerated, unordered container of unique keys with a fixed capacity.
 //!
 //! The set owns device slot storage and supports bulk host operations and singular device
-//! operations through `ref()`. The empty key sentinel is reserved and must not be inserted.
+//! operations through `ref()`. The empty key sentinel and, if erasure is supported, the erased key
+//! sentinel are reserved and must not be inserted, queried, or erased.
 //! Capacity does not grow automatically; an insertion into a full set fails without adding a key.
 //!
-//! @note Concurrent inserts and concurrent lookups are supported separately. Insert and lookup
-//! must not overlap because lookups read slots non-atomically. Clearing requires exclusive access.
+//! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
+//! Operations of different kinds must not overlap. Clearing requires exclusive access.
 //! @note Construction enqueues initialization on the supplied stream. Operations on other
 //! streams must wait for initialization and any conflicting earlier work to complete.
 //! @note A static `_Capacity` is an already valid slot count, obtained with `make_valid_capacity`.
@@ -173,6 +175,69 @@ public:
           __probing_scheme)}
   {}
 
+  //! @brief Constructs a set with compile-time capacity and erasure support, and enqueues
+  //! empty-slot initialization.
+  //!
+  //! @throws cuda_error if allocation or initialization fails
+  //! @throws std::invalid_argument if the empty and erased key sentinels are equal
+  //! @param[in] __stream Stream for allocation and initialization
+  //! @param[in] __mr Memory resource for device slot storage
+  //! @param[in] __empty_key_sentinel Reserved key value marking empty slots
+  //! @param[in] __erased_key_sentinel Reserved key value marking erased slots
+  //! @param[in] __pred Key equality predicate
+  //! @param[in] __probing_scheme Probing scheme
+  _CCCL_TEMPLATE(::cuda::std::size_t _C = _Capacity)
+  _CCCL_REQUIRES((_C == _Capacity) _CCCL_AND(_C != ::cuda::std::dynamic_extent))
+  _CCCL_HOST_API fixed_capacity_set(
+    ::cuda::stream_ref __stream,
+    _MemoryResource __mr,
+    empty_key<_Key> __empty_key_sentinel,
+    erased_key<_Key> __erased_key_sentinel,
+    const _KeyEqual& __pred                = {},
+    const _ProbingScheme& __probing_scheme = {})
+      : __impl_{::cuda::std::make_unique<__impl_type>(
+          __stream,
+          __mr,
+          _Capacity,
+          static_cast<key_type>(__empty_key_sentinel),
+          static_cast<key_type>(__erased_key_sentinel),
+          __pred,
+          __probing_scheme)}
+  {}
+
+  //! @brief Constructs a dynamically sized set with erasure support and enqueues empty-slot
+  //! initialization.
+  //!
+  //! @throws cuda_error if allocation or initialization fails
+  //! @throws std::logic_error if a valid capacity cannot be represented
+  //! @throws std::invalid_argument if the empty and erased key sentinels are equal
+  //! @param[in] __stream Stream for allocation and initialization
+  //! @param[in] __mr Memory resource for device slot storage
+  //! @param[in] __capacity Requested minimum number of slots
+  //! @param[in] __empty_key_sentinel Reserved key value marking empty slots
+  //! @param[in] __erased_key_sentinel Reserved key value marking erased slots
+  //! @param[in] __pred Key equality predicate
+  //! @param[in] __probing_scheme Probing scheme
+  _CCCL_TEMPLATE(::cuda::std::size_t _C = _Capacity)
+  _CCCL_REQUIRES((_C == _Capacity) _CCCL_AND(_C == ::cuda::std::dynamic_extent))
+  _CCCL_HOST_API fixed_capacity_set(
+    ::cuda::stream_ref __stream,
+    _MemoryResource __mr,
+    size_type __capacity,
+    empty_key<_Key> __empty_key_sentinel,
+    erased_key<_Key> __erased_key_sentinel,
+    const _KeyEqual& __pred                = {},
+    const _ProbingScheme& __probing_scheme = {})
+      : __impl_{::cuda::std::make_unique<__impl_type>(
+          __stream,
+          __mr,
+          __capacity,
+          static_cast<key_type>(__empty_key_sentinel),
+          static_cast<key_type>(__erased_key_sentinel),
+          __pred,
+          __probing_scheme)}
+  {}
+
   _CCCL_HIDE_FROM_ABI fixed_capacity_set()                                     = delete;
   _CCCL_HIDE_FROM_ABI fixed_capacity_set(const fixed_capacity_set&)            = delete;
   _CCCL_HIDE_FROM_ABI fixed_capacity_set& operator=(const fixed_capacity_set&) = delete;
@@ -262,7 +327,7 @@ public:
   //! @brief Inserts keys and returns the number of new keys inserted.
   //!
   //! Duplicate keys and keys that cannot fit in the set do not contribute to the count.
-  //! @pre No input key equals the empty sentinel.
+  //! @pre No input key equals the empty or erased sentinel.
   //! @note Synchronizes the supplied stream for nonempty input. For asynchronous execution use `insert_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
   //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
@@ -279,7 +344,7 @@ public:
   //! @brief Asynchronously inserts keys without returning an insertion count.
   //!
   //! Duplicate keys and keys that cannot fit in the set are ignored.
-  //! @pre No input key equals the empty sentinel.
+  //! @pre No input key equals the empty or erased sentinel.
   //! @throws cuda_error if insertion fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
   //! @param[in] __stream Stream used for insertion
@@ -296,7 +361,7 @@ public:
   //! For each input key, writes the stored key and `true` when the key is inserted. If an
   //! equivalent key is already present, writes that stored key, which may differ from the input
   //! key, and `false`. If no slot is available, writes the empty sentinel and `false`.
-  //! @pre No input key equals the empty sentinel.
+  //! @pre No input key equals the empty or erased sentinel.
   //! @note If multiple input keys are equivalent, it is unspecified which one is inserted.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `insert_and_find_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -321,7 +386,7 @@ public:
   //! For each input key, writes the stored key and `true` when the key is inserted. If an
   //! equivalent key is already present, writes that stored key, which may differ from the input
   //! key, and `false`. If no slot is available, writes the empty sentinel and `false`.
-  //! @pre No input key equals the empty sentinel.
+  //! @pre No input key equals the empty or erased sentinel.
   //! @note If multiple input keys are equivalent, it is unspecified which one is inserted.
   //! @throws cuda_error if insertion fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
@@ -343,7 +408,7 @@ public:
   //!
   //! The key `__first[i]` is inserted when `__pred(__stencil[i])` is true. Duplicate keys and keys
   //! that cannot fit in the set do not contribute to the count.
-  //! @pre No selected input key equals the empty sentinel.
+  //! @pre No selected input key equals the empty or erased sentinel.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note Synchronizes the supplied stream for nonempty input. For asynchronous execution use `insert_if_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -368,7 +433,7 @@ public:
   //!
   //! The key `__first[i]` is inserted when `__pred(__stencil[i])` is true. Duplicate keys and keys
   //! that cannot fit in the set are ignored.
-  //! @pre No selected input key equals the empty sentinel.
+  //! @pre No selected input key equals the empty or erased sentinel.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @throws cuda_error if insertion fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible key values
@@ -387,9 +452,45 @@ public:
     __impl_->insert_if_async(__stream, __first, __last, __stencil, __pred, ref());
   }
 
+  //! @brief Erases the stored keys equivalent to the input keys.
+  //!
+  //! Input keys that are not present have no effect. Erased slots are reused by later insertions
+  //! and released by `rehash`.
+  //! @pre No input key equals the empty or erased sentinel.
+  //! @note Synchronizes the supplied stream. For asynchronous execution use `erase_async`.
+  //! @throws std::logic_error if the set was constructed without an erased key sentinel
+  //! @throws cuda_error if the operation or stream synchronization fails
+  //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
+  //! @param[in] __stream Stream used for erasure
+  //! @param[in] __first Beginning of the input range
+  //! @param[in] __last End of the input range
+  template <class _InputIt>
+  _CCCL_HOST_API void erase(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last)
+  {
+    erase_async(__stream, __first, __last);
+    __stream.sync();
+  }
+
+  //! @brief Asynchronously erases the stored keys equivalent to the input keys.
+  //!
+  //! Input keys that are not present have no effect. Erased slots are reused by later insertions
+  //! and released by `rehash`.
+  //! @pre No input key equals the empty or erased sentinel.
+  //! @throws std::logic_error if the set was constructed without an erased key sentinel
+  //! @throws cuda_error if erasure fails to launch
+  //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
+  //! @param[in] __stream Stream used for erasure
+  //! @param[in] __first Beginning of the input range
+  //! @param[in] __last End of the input range
+  template <class _InputIt>
+  _CCCL_HOST_API void erase_async(::cuda::stream_ref __stream, _InputIt __first, _InputIt __last)
+  {
+    __impl_->erase_async(__stream, __first, __last, ref());
+  }
+
   //! @brief Writes whether each query key is present.
   //!
-  //! @pre No query key equals the empty sentinel.
+  //! @pre No query key equals the empty or erased sentinel.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `contains_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
   //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
@@ -408,7 +509,7 @@ public:
 
   //! @brief Asynchronously writes whether each query key is present.
   //!
-  //! @pre No query key equals the empty sentinel.
+  //! @pre No query key equals the empty or erased sentinel.
   //! @throws cuda_error if lookup fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
   //! @tparam _OutputIt Device-accessible random-access iterator assignable from `bool`
@@ -427,7 +528,7 @@ public:
   //!
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
-  //! @pre No selected query key equals the empty sentinel.
+  //! @pre No selected query key equals the empty or erased sentinel.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `contains_if_async`.
   //! @throws cuda_error if the operation or stream synchronization fails
@@ -458,7 +559,7 @@ public:
   //!
   //! For each key `__first[i]`, writes whether the key is present when `__pred(__stencil[i])` is
   //! true; otherwise writes false.
-  //! @pre No selected query key equals the empty sentinel.
+  //! @pre No selected query key equals the empty or erased sentinel.
   //! @note `__pred` may be invoked more than once for the same stencil element.
   //! @throws cuda_error if lookup fails to launch
   //! @tparam _InputIt Device-accessible random-access iterator with compatible query keys
@@ -488,7 +589,7 @@ public:
   //! Query keys that are not present in the set contribute no callback invocation. The callback
   //! receives the stored key, which differs from the query when the key equality predicate treats
   //! distinct values as equivalent.
-  //! @pre No query key equals the empty sentinel.
+  //! @pre No query key equals the empty or erased sentinel.
   //! @note Synchronizes the supplied stream. For asynchronous execution use `for_each_async`.
   //! @note The return value of `__callback_op`, if any, is ignored.
   //! @note The order in which matches are visited is implementation-defined.
@@ -511,7 +612,7 @@ public:
   //! query key.
   //!
   //! Query keys that are not present in the set contribute no callback invocation.
-  //! @pre No query key equals the empty sentinel.
+  //! @pre No query key equals the empty or erased sentinel.
   //! @note The return value of `__callback_op`, if any, is ignored.
   //! @note The order in which matches are visited is implementation-defined.
   //! @throws cuda_error if the operation fails to launch
@@ -565,6 +666,13 @@ public:
     return __impl_->empty_key_sentinel();
   }
 
+  //! @brief Returns the reserved erased key value.
+  //! @return The erased key sentinel, or the empty key sentinel without erasure support
+  [[nodiscard]] _CCCL_HOST_API key_type erased_key_sentinel() const
+  {
+    return __impl_->erased_key_sentinel();
+  }
+
   //! @brief Returns the key equality predicate.
   //! @return The key equality predicate
   [[nodiscard]] _CCCL_HOST_API key_equal key_eq() const
@@ -589,14 +697,18 @@ public:
   //! @brief Returns a device-usable non-owning reference to the set.
   //!
   //! The ref borrows slot storage, which must outlive every operation using it. Copies of
-  //! the sentinel, equality predicate, and probing scheme are retained in the ref.
+  //! the sentinels, equality predicate, and probing scheme are retained in the ref.
   //! @return A reference to this set's storage
   [[nodiscard]] _CCCL_HOST_API ref_type ref() const
   {
-    return ref_type{empty_key<_Key>{empty_key_sentinel()},
-                    key_eq(),
-                    probing_scheme(),
-                    typename ref_type::storage_span_type{data(), capacity()}};
+    const auto __slots = typename ref_type::storage_span_type{data(), capacity()};
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? ref_type{empty_key<_Key>{empty_key_sentinel()}, key_eq(), probing_scheme(), __slots}
+           : ref_type{empty_key<_Key>{empty_key_sentinel()},
+                      erased_key<_Key>{erased_key_sentinel()},
+                      key_eq(),
+                      probing_scheme(),
+                      __slots};
   }
 };
 } // namespace cuda::experimental::cuco

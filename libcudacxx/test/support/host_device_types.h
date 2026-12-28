@@ -10,6 +10,7 @@
 #ifndef TEST_SUPPORT_HOST_DEVICE_TYPES
 #define TEST_SUPPORT_HOST_DEVICE_TYPES
 
+#include <cuda/std/cstddef>
 #include <cuda/std/initializer_list>
 #include <cuda/std/utility>
 

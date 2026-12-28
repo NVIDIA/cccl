@@ -18,6 +18,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/utility>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 struct TestSpecChronoValues

@@ -34,7 +34,7 @@ struct sum_op
   }
 };
 
-// example-begin inclusive-warp-scan-init-value
+// example-begin inclusive-warp-scan-init-value-basic
 __global__ void InclusiveWarpScanKernel(int* output)
 {
   // Specialize WarpScan for type int
@@ -61,7 +61,7 @@ __global__ void InclusiveWarpScanKernel(int* output)
   // warp #3 output: {3, 4, 5, 6, ..., 34}
   output[threadIdx.x] = thread_data;
 }
-// example-end inclusive-warp-scan-init-value
+// example-end inclusive-warp-scan-init-value-basic
 
 CUB_TEST("Warp array-based inclusive scan works with initial value", "[scan][warp]", CUB_SMALL)
 {
@@ -86,7 +86,7 @@ CUB_TEST("Warp array-based inclusive scan works with initial value", "[scan][war
   REQUIRE(expected == d_out);
 }
 
-// example-begin inclusive-warp-scan-init-value-aggregate
+// example-begin inclusive-warp-scan-init-value-aggregate-basic
 __global__ void InclusiveWarpScanKernelAggr(int* output, int* d_warp_aggregate)
 {
   // Specialize WarpScan for type int
@@ -116,7 +116,7 @@ __global__ void InclusiveWarpScanKernelAggr(int* output, int* d_warp_aggregate)
   output[threadIdx.x]       = thread_data;
   d_warp_aggregate[warp_id] = warp_aggregate;
 }
-// example-end inclusive-warp-scan-init-value-aggregate
+// example-end inclusive-warp-scan-init-value-aggregate-basic
 
 CUB_TEST("Warp array-based inclusive scan aggregate works with initial value", "[scan][warp]", CUB_SMALL)
 {

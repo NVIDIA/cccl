@@ -10,8 +10,11 @@
 // If the invocation of any non-const member function of `iterator` exits via an
 // exception, the iterator acquires a singular value.
 
+#include <cuda/std/cstdint>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
+
+#include <nv/target>
 
 #include "../types.h"
 #include "test_macros.h"

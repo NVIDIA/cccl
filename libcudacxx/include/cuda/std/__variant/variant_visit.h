@@ -71,9 +71,9 @@ struct __variant
   [[nodiscard]] _CCCL_API static constexpr decltype(auto) __visit_impl(
     index_sequence<_ProcessedIndices...>, index_sequence<>, const size_t, _Visitor&& __visitor, _Vs&&... __vs)
   {
-    return ::cuda::std::__invoke(
-      ::cuda::std::forward<_Visitor>(__visitor),
-      __access::__base::__get_alt<_ProcessedIndices>(::cuda::std::forward<_Vs>(__vs).__impl_)...);
+    return ::cuda::std::__invoke(::cuda::std::forward<_Visitor>(__visitor),
+                                 ::cuda::std::__variant_detail::__access::__base::__get_alt<_ProcessedIndices>(
+                                   ::cuda::std::forward<_Vs>(__vs).__impl_)...);
   }
 
   template <size_t _CurrentIndex,
@@ -144,7 +144,7 @@ struct __variant
     const size_t __first_index = __get_runtime_index<sizeof...(_Vs), 0>(__vs...);
     return __visit_impl(
       index_sequence<>{},
-      index_sequence<(remove_cvref_t<_Vs>::__size() - 1)...>{},
+      index_sequence<(::cuda::std::remove_cvref_t<_Vs>::__size() - 1)...>{},
       __first_index,
       __make_value_visitor(::cuda::std::forward<_Visitor>(__visitor)),
       ::cuda::std::forward<_Vs>(__vs)...);
@@ -156,7 +156,7 @@ struct __variant
     const size_t __first_index = __get_runtime_index<sizeof...(_Vs), 0>(__vs...);
     return __visit_impl(
       index_sequence<>{},
-      index_sequence<(remove_cvref_t<_Vs>::__size() - 1)...>{},
+      index_sequence<(::cuda::std::remove_cvref_t<_Vs>::__size() - 1)...>{},
       __first_index,
       __make_value_visitor<_Rp>(::cuda::std::forward<_Visitor>(__visitor)),
       ::cuda::std::forward<_Vs>(__vs)...);

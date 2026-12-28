@@ -12,6 +12,7 @@
 // friend constexpr bool operator==(const discard_iterator& x, default_sentinel_t);
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
 #include <cuda/std/utility>
 
 #include "test_macros.h"

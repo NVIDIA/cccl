@@ -33,7 +33,7 @@ namespace detail
 CUB_RUNTIME_FUNCTION inline int device_count_uncached()
 {
   int count = -1;
-  if (CubDebug(cudaGetDeviceCount(&count)))
+  if (CubDebug(::cudaGetDeviceCount(&count)))
   {
     // CUDA makes no guarantees about the state of the output parameter if
     // `cudaGetDeviceCount` fails; in practice, they don't, but out of

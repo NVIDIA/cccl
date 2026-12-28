@@ -13,6 +13,7 @@
 // UNSUPPORTED: force-tile
 // error: asm statement unsupported in tile mode
 
+#include <cuda/atomic>
 #include <cuda/pipeline>
 #include <cuda/std/cassert>
 #include <cuda/std/optional>

@@ -88,8 +88,8 @@ template <::cuda::std::ranges::viewable_range _Range>
 using all_t = decltype(::cuda::std::ranges::views::all(declval<_Range>()));
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Range>
-using all_t =
-  enable_if_t<::cuda::std::ranges::viewable_range<_Range>, decltype(::cuda::std::ranges::views::all(declval<_Range>()))>;
+using all_t = enable_if_t<::cuda::std::ranges::viewable_range<_Range>,
+                          decltype(::cuda::std::ranges::views::all(::cuda::std::declval<_Range>()))>;
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 _CCCL_END_NAMESPACE_CUDA_STD_VIEWS

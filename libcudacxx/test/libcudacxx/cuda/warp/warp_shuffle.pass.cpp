@@ -16,10 +16,9 @@
 #include <cuda/std/type_traits>
 #include <cuda/warp>
 
-#if _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
-#  include <cuda_fp4.h>
-#endif // _CCCL_HAS_NVFP6_E3M2() || _CCCL_HAS_NVFP6_E2M3() || _CCCL_HAS_NVFP4_E2M1()
+#include <nv/target>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 template <int Value>

@@ -59,7 +59,7 @@ _CCCL_API constexpr __set_symmetric_difference_result<_InIter1, _InIter2, _OutIt
       auto __ret1 = ::cuda::std::__copy<_AlgPolicy>(
         ::cuda::std::move(__first1), ::cuda::std::move(__last1), ::cuda::std::move(__result));
       return __set_symmetric_difference_result<_InIter1, _InIter2, _OutIter>(
-        ::cuda::std::move(__ret1.first), ::cuda::std::move(__first2), ::cuda::std::move((__ret1.second)));
+        ::cuda::std::move(__ret1.in), ::cuda::std::move(__first2), ::cuda::std::move((__ret1.out)));
     }
     if (__comp(*__first1, *__first2))
     {
@@ -84,7 +84,7 @@ _CCCL_API constexpr __set_symmetric_difference_result<_InIter1, _InIter2, _OutIt
   auto __ret2 = ::cuda::std::__copy<_AlgPolicy>(
     ::cuda::std::move(__first2), ::cuda::std::move(__last2), ::cuda::std::move(__result));
   return __set_symmetric_difference_result<_InIter1, _InIter2, _OutIter>(
-    ::cuda::std::move(__first1), ::cuda::std::move(__ret2.first), ::cuda::std::move((__ret2.second)));
+    ::cuda::std::move(__first1), ::cuda::std::move(__ret2.in), ::cuda::std::move((__ret2.out)));
 }
 
 _CCCL_EXEC_CHECK_DISABLE

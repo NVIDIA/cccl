@@ -709,9 +709,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
  * defined for the per-family headers to invoke and are undefined again at the end
  * of the include block in fpmp_math.h. */
 #  undef _CCCL_FPMP_MATH_FALLBACK_1A
-#  undef _CCCL_FPMP_MATH_FALLBACK_2A
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETLL
-#  undef _CCCL_FPMP_MATH_FALLBACK_1A_RETL
 
 // Uses explicit fpmp2 construction/conversion to avoid NVCC name resolution issues.
 #  define _CCCL_FPMP_MATH_FALLBACK_1A(name)                                              \
@@ -723,36 +720,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
       __mp2_t __result(__r);                                                             \
       *__res_hi = __result.hi();                                                         \
       *__res_lo = __result.lo();                                                         \
-    }
-
-#  define _CCCL_FPMP_MATH_FALLBACK_2A(name)                                                                            \
-    _CCCL_FPMP_CORE_API void __internal_fpmp2_##name(                                                                  \
-      const float __x_hi,                                                                                              \
-      const float __x_lo,                                                                                              \
-      const float __y_hi,                                                                                              \
-      const float __y_lo,                                                                                              \
-      float* __res_hi,                                                                                                 \
-      float* __res_lo) noexcept                                                                                        \
-    {                                                                                                                  \
-      using __mp2_t = fpmp2<float>;                                                                                    \
-      double __r = ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)), static_cast<double>(__mp2_t(__y_hi, __y_lo))); \
-      __mp2_t __result(__r);                                                                                           \
-      *__res_hi = __result.hi();                                                                                       \
-      *__res_lo = __result.lo();                                                                                       \
-    }
-
-#  define _CCCL_FPMP_MATH_FALLBACK_1A_RETLL(name)                                                              \
-    _CCCL_FPMP_CORE_API long long int __internal_fpmp2_##name(const float __x_hi, const float __x_lo) noexcept \
-    {                                                                                                          \
-      using __mp2_t = fpmp2<float>;                                                                            \
-      return ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)));                                             \
-    }
-
-#  define _CCCL_FPMP_MATH_FALLBACK_1A_RETL(name)                                                          \
-    _CCCL_FPMP_CORE_API long int __internal_fpmp2_##name(const float __x_hi, const float __x_lo) noexcept \
-    {                                                                                                     \
-      using __mp2_t = fpmp2<float>;                                                                       \
-      return ::name(static_cast<double>(__mp2_t(__x_hi, __x_lo)));                                        \
     }
 
 /*
@@ -782,8 +749,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
 #  undef _CCCL_FPMP_MATH_DISPATCH_3A
 #  undef _CCCL_FPMP_MATH_DISPATCH_4A
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETINT
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETLL
-#  undef _CCCL_FPMP_MATH_DISPATCH_1A_RETL
 #  undef _CCCL_FPMP_MATH_DISPATCH_1A_2OUT
 #  undef _CCCL_FPMP_MATH_DISPATCH_INT_FP
 #  undef _CCCL_FPMP_MATH_DISPATCH_2A_QUO
@@ -911,36 +876,6 @@ _CCCL_FPMP_CORE_API void __fpmp_poly_x_sq(
       }                                                                                              \
     }
 
-#  define _CCCL_FPMP_MATH_DISPATCH_1A_RETLL(name)                                                         \
-    template <typename _FpType>                                                                           \
-    _CCCL_FPMP_CORE_API long long int __fpmp2_##name(const _FpType __x_hi, const _FpType __x_lo) noexcept \
-    {                                                                                                     \
-      if constexpr (__fpmp2_is_supported_fp_v<_FpType>)                                                   \
-      {                                                                                                   \
-        return ::cuda::__internal_fpmp2_##name(__x_hi, __x_lo);                                           \
-      }                                                                                                   \
-      else                                                                                                \
-      {                                                                                                   \
-        static_assert(::cuda::std::__always_false_v<_FpType>, _CCCL_FPMP_MATH_ONLY_FP32_FP64(name));      \
-        return 0;                                                                                         \
-      }                                                                                                   \
-    }
-
-#  define _CCCL_FPMP_MATH_DISPATCH_1A_RETL(name)                                                     \
-    template <typename _FpType>                                                                      \
-    _CCCL_FPMP_CORE_API long int __fpmp2_##name(const _FpType __x_hi, const _FpType __x_lo) noexcept \
-    {                                                                                                \
-      if constexpr (__fpmp2_is_supported_fp_v<_FpType>)                                              \
-      {                                                                                              \
-        return ::cuda::__internal_fpmp2_##name(__x_hi, __x_lo);                                      \
-      }                                                                                              \
-      else                                                                                           \
-      {                                                                                              \
-        static_assert(::cuda::std::__always_false_v<_FpType>, _CCCL_FPMP_MATH_ONLY_FP32_FP64(name)); \
-        return 0;                                                                                    \
-      }                                                                                              \
-    }
-
 #  define _CCCL_FPMP_MATH_DISPATCH_1A_2OUT(name)                                                     \
     template <typename _FpType>                                                                      \
     _CCCL_FPMP_CORE_API void __fpmp2_##name(                                                         \
@@ -1052,18 +987,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // the crt header can declare the overloads under (__float128 on x86_64,
 // or _Float128 on AArch64 with GCC >= 13.1). Serves both x86_64 and
 // AArch64 devices: true binary128 via native __nv_fp128_* for every
-// function that has one. Of the rest, cbrt is composed from the native
-// pow/fabs/copysign and so stays in binary128, while erf and erfc widen
-// through double unless _CCCL_FPMP_FP128_QUAD_ERF.
+// function that has one. Of the rest, erf and erfc widen through double
+// unless _CCCL_FPMP_FP128_QUAD_ERF.
 // ----------------------------------------------------------------------
 #    if _CCCL_DEVICE_COMPILATION() && defined(_CCCL_FPMP_CUDA_FP128_INTRINSICS) \
       && (defined(_CCCL_FLOAT128_CPP_SPELLING_ENABLED) || defined(__FLOAT128_C_SPELLING_ENABLED__))
-#      define _CCCL_FPMP_SINHQ(x)         __nv_fp128_sinh(x)
-#      define _CCCL_FPMP_COSHQ(x)         __nv_fp128_cosh(x)
-#      define _CCCL_FPMP_TANHQ(x)         __nv_fp128_tanh(x)
-#      define _CCCL_FPMP_ASINHQ(x)        __nv_fp128_asinh(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        __nv_fp128_acosh(x)
-#      define _CCCL_FPMP_ATANHQ(x)        __nv_fp128_atanh(x)
 #      define _CCCL_FPMP_SQRTQ(x)         __nv_fp128_sqrt(x)
 #      define _CCCL_FPMP_POWQ(x, y)       __nv_fp128_pow((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      __nv_fp128_fmod((x), (y))
@@ -1074,8 +1002,6 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 #      define _CCCL_FPMP_ROUNDQ(x)        __nv_fp128_round(x)
 #      define _CCCL_FPMP_RINTQ(x)         __nv_fp128_rint(x)
 #      define _CCCL_FPMP_NEARBYINTQ(x)    __nv_fp128_rint(x)
-#      define _CCCL_FPMP_CBRTQ(x) \
-        __nv_fp128_copysign(__nv_fp128_pow(__nv_fp128_fabs(x), (__fpmp_fp128) 1 / (__fpmp_fp128) 3), (x))
 // erf/erfc have no __nv_fp128_* intrinsic to call; see _CCCL_FPMP_FP128_QUAD_ERF above.
 #      if _CCCL_FPMP_FP128_QUAD_ERF
 #        define _CCCL_FPMP_ERFQ(x)  __nv_fp128_erf(x)
@@ -1094,14 +1020,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // matching this host-only branch.
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 1) && _CCCL_HOST_COMPILATION()
-#      define _CCCL_FPMP_SINHQ(x)         sinhq(x)
-#      define _CCCL_FPMP_COSHQ(x)         coshq(x)
-#      define _CCCL_FPMP_TANHQ(x)         tanhq(x)
-#      define _CCCL_FPMP_ASINHQ(x)        asinhq(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        acoshq(x)
-#      define _CCCL_FPMP_ATANHQ(x)        atanhq(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtq(x)
-#      define _CCCL_FPMP_CBRTQ(x)         cbrtq(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powq((x), (y))
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodq((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderq((x), (y))
@@ -1124,15 +1043,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ----------------------------------------------------------------------
 #    elif (_CCCL_FPMP_HOST_SUPPORTS_LDOUBLE128 == 1) && _CCCL_HOST_COMPILATION() \
       && (_CCCL_FPMP_HOST_SUPPORTS_LIBQUADMATH == 0)
-#      define _CCCL_FPMP_SINHQ(x)         sinhl(x)
-#      define _CCCL_FPMP_COSHQ(x)         coshl(x)
-#      define _CCCL_FPMP_TANHQ(x)         tanhl(x)
-#      define _CCCL_FPMP_ASINHQ(x)        asinhl(x)
-#      define _CCCL_FPMP_ACOSHQ(x)        acoshl(x)
-#      define _CCCL_FPMP_ATANHQ(x)        atanhl(x)
 #      define _CCCL_FPMP_SQRTQ(x)         sqrtl(x)
 #      define _CCCL_FPMP_POWQ(x, y)       powl((x), (y))
-#      define _CCCL_FPMP_CBRTQ(x)         cbrtl(x)
 #      define _CCCL_FPMP_FMODQ(x, y)      fmodl((x), (y))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) remainderl((x), (y))
 #      define _CCCL_FPMP_ERFQ(x)          erfl(x)
@@ -1160,15 +1072,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // reference is effectively fp64-accurate on this target).
 // ----------------------------------------------------------------------
 #    elif _CCCL_DEVICE_COMPILATION()
-#      define _CCCL_FPMP_SINHQ(x)         ((__fpmp_fp128)::sinh((double) (x)))
-#      define _CCCL_FPMP_COSHQ(x)         ((__fpmp_fp128)::cosh((double) (x)))
-#      define _CCCL_FPMP_TANHQ(x)         ((__fpmp_fp128)::tanh((double) (x)))
-#      define _CCCL_FPMP_ASINHQ(x)        ((__fpmp_fp128)::asinh((double) (x)))
-#      define _CCCL_FPMP_ACOSHQ(x)        ((__fpmp_fp128)::acosh((double) (x)))
-#      define _CCCL_FPMP_ATANHQ(x)        ((__fpmp_fp128)::atanh((double) (x)))
 #      define _CCCL_FPMP_SQRTQ(x)         ((__fpmp_fp128)::sqrt((double) (x)))
 #      define _CCCL_FPMP_POWQ(x, y)       ((__fpmp_fp128)::pow((double) (x), (double) (y)))
-#      define _CCCL_FPMP_CBRTQ(x)         ((__fpmp_fp128)::cbrt((double) (x)))
 #      define _CCCL_FPMP_FMODQ(x, y)      ((__fpmp_fp128)::fmod((double) (x), (double) (y)))
 #      define _CCCL_FPMP_REMAINDERQ(x, y) ((__fpmp_fp128)::remainder((double) (x), (double) (y)))
 #      define _CCCL_FPMP_ERFQ(x)          ((__fpmp_fp128)::erf((double) (x)))
@@ -1184,7 +1089,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // None of the four branches matched, so the bodies below would expand to undefined
 // _CCCL_FPMP_*Q macros. The auto-detection above cannot produce this; forcing
 // CCCL_FPMP_FP128_MATH_FALLBACK=1 on a pass with no binary128 math backend can.
-#    ifndef _CCCL_FPMP_SINHQ
+#    ifndef _CCCL_FPMP_POWQ
 #      error \
         "CCCL_FPMP_FP128_MATH_FALLBACK is on but this compilation pass has no binary128 math backend (no <quadmath.h>, no 128-bit long double, no device fp128 intrinsics). Leave the knob unset to get the binary64 bodies, or provide a backend."
 #    endif

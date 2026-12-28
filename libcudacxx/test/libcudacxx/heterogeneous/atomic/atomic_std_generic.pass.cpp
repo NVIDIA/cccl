@@ -16,7 +16,11 @@
 #include <cuda/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
+#include "../helpers.h"
 #include "common.h"
+#include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC void validate_not_lock_free()
 {

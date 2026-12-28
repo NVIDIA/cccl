@@ -9,8 +9,6 @@
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(sizeof(cuda::std::pair<float, int>) == sizeof(float) + sizeof(int));

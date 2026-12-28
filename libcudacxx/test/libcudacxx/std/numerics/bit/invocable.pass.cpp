@@ -9,6 +9,7 @@
 // Test the ability of each <bit> function to be invoked
 
 #include <cuda/std/bit>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 

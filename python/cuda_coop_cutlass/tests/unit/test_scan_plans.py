@@ -215,12 +215,23 @@ def test_seed_dtype_and_range():
         _scan._typed_value(1 << 200, cutlass.Float32, initial=True)
 
 
-@pytest.mark.parametrize("dtype", tuple(ALL_PROVIDER_TYPES))
+@pytest.mark.parametrize(
+    "dtype", tuple(t for t in ALL_PROVIDER_TYPES if t.numpy_dtype is not None)
+)
 def test_numpy_input_scalar(dtype):
     value = dtype.numpy_dtype(3)
     result = _scan._typed_value(value, dtype)
     assert isinstance(result, dtype)
     assert result.value == 3
+
+
+def test_ml_dtypes_bfloat16_input_scalar():
+    ml_dtypes = pytest.importorskip("ml_dtypes")
+    result = _scan._typed_value(ml_dtypes.bfloat16(3), cutlass.BFloat16)
+    assert isinstance(result, cutlass.BFloat16)
+    assert result.value == 3
+    with pytest.raises(TypeError, match="dtype must match"):
+        _scan._typed_value(ml_dtypes.bfloat16(3), cutlass.Float16, initial=True)
 
 
 def test_numpy_payload_dtype_mismatch():
@@ -262,7 +273,7 @@ def test_failed_ffi_rolls_back(block, monkeypatch):
     monkeypatch.setattr(
         _storage, "register_deferred_temp_storage_event", record_storage
     )
-    monkeypatch.setattr(_scan, "ffi", fail_ffi)
+    monkeypatch.setattr(_scan, "provider_ffi", fail_ffi)
     with pytest.raises(RuntimeError, match="scan FFI failed"):
         _scan.provider_scan(
             group=this_block() if block else this_warp(),

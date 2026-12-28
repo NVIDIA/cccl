@@ -184,7 +184,7 @@ def scan(
         ``ThreadData`` that ``to_register_tensor`` or ``to_tensor_ssa``
         converts back. On a warp or a group of lanes, one scalar per thread:
         pass ``values[0]`` for a payload of one item. A scalar or an item
-        has one of the ten element types listed under
+        has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`.
     mode : {"exclusive", "inclusive"}, optional
         A Python string. The default is ``"exclusive"``.

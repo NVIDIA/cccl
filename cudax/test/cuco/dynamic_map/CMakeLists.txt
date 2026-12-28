@@ -1,13 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-cudax_add_catch2_test(test_target cuco.dynamic_map.insert_and_contains ${cudax_target}
-  test_insert_and_contains.cu
-)
-
-cudax_add_catch2_test(test_target cuco.dynamic_map.capacity ${cudax_target}
-  test_capacity.cu
-)
+cudax_add_cuco_tests(dynamic_map)
 
 # Expected-failure compile tests (_fail.cu convention)
 cudax_add_cuco_fail_test(test_target cuco.dynamic_map.key_size_fail
