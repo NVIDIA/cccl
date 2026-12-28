@@ -8,9 +8,11 @@
 //  Validates that the fpemu FMA reproduces, bit-for-bit, correctly-rounded
 //  IEEE-754 binary64 fma(x, y, z) for all four rounding modes (rn, rz, ru, rd)
 //  across the C builtins (__fp64emu_fma_*), the packed fma (rn) and the
-//  unpacked fma (rn). The reference is the CUDA __fma_* intrinsics on the
-//  device and fenv-directed ::fma on the host, so the same check runs on both
-//  targets. NaN results are matched by class.
+//  unpacked fma (rn), and verifies that mid/low accuracy tiers preserve exact
+//  results bit-for-bit and stay within 1 ULP on normal-range inexact inputs.
+//  The reference is the CUDA __fma_* intrinsics on the device and
+//  fenv-directed ::fma on the host, so the same check runs on both targets.
+//  NaN results are matched by class.
 //
 //===----------------------------------------------------------------------===//
 
@@ -59,6 +61,23 @@ TEST_HOST_DEVICE_FUNC bool is_nan_bits(uint64_t b)
 TEST_HOST_DEVICE_FUNC bool match(uint64_t got, uint64_t ref)
 {
   return (got == ref) || (is_nan_bits(got) && is_nan_bits(ref));
+}
+
+TEST_HOST_DEVICE_FUNC uint64_t ordered_bits(uint64_t b)
+{
+  return (b >> 63) ? ~b : (b | (UINT64_C(1) << 63));
+}
+
+TEST_HOST_DEVICE_FUNC bool within_ulp(uint64_t got, uint64_t ref, uint64_t max_ulp)
+{
+  if (match(got, ref))
+  {
+    return true;
+  }
+  const uint64_t og  = ordered_bits(got);
+  const uint64_t or_ = ordered_bits(ref);
+  const uint64_t d   = (og > or_) ? (og - or_) : (or_ - og);
+  return d <= max_ulp;
 }
 
 // Reference: CUDA __fma_* intrinsics on device, fenv-directed ::fma on host.
@@ -132,6 +151,91 @@ TEST_HOST_DEVICE_FUNC void check_triple(double x, double y, double z)
   assert(match(d_bits((double) fma(ua, ub, uc)), ref_one(x, y, z, M_RN)));
 }
 
+// Verify mid and low accuracy tiers return exact results bit-for-bit across all
+// packed builtins, packed wrappers, and unpacked wrappers.
+TEST_HOST_DEVICE_FUNC void check_exact_mid_low(double x, double y, double z)
+{
+  const cuda::__fpbits64 a = cuda::__fp64emu_from_double(x);
+  const cuda::__fpbits64 b = cuda::__fp64emu_from_double(y);
+  const cuda::__fpbits64 c = cuda::__fp64emu_from_double(z);
+
+  const uint64_t r_rn = ref_one(x, y, z, M_RN);
+  const uint64_t r_rz = ref_one(x, y, z, M_RZ);
+  const uint64_t r_ru = ref_one(x, y, z, M_RU);
+  const uint64_t r_rd = ref_one(x, y, z, M_RD);
+
+  assert(match((uint64_t) cuda::__fp64emu_mid_fma_rn(a, b, c), r_rn));
+  assert(match((uint64_t) cuda::__fp64emu_mid_fma_rz(a, b, c), r_rz));
+  assert(match((uint64_t) cuda::__fp64emu_mid_fma_ru(a, b, c), r_ru));
+  assert(match((uint64_t) cuda::__fp64emu_mid_fma_rd(a, b, c), r_rd));
+
+  assert(match((uint64_t) cuda::__fp64emu_low_fma_rn(a, b, c), r_rn));
+  assert(match((uint64_t) cuda::__fp64emu_low_fma_rz(a, b, c), r_rz));
+  assert(match((uint64_t) cuda::__fp64emu_low_fma_ru(a, b, c), r_ru));
+  assert(match((uint64_t) cuda::__fp64emu_low_fma_rd(a, b, c), r_rd));
+
+  const cuda::fp64emu_mid pm_a = x;
+  const cuda::fp64emu_mid pm_b = y;
+  const cuda::fp64emu_mid pm_c = z;
+  assert(match(d_bits((double) fma(pm_a, pm_b, pm_c)), r_rn));
+  assert(match(d_bits((double) cuda::__fma_rn(pm_a, pm_b, pm_c)), r_rn));
+  assert(match(d_bits((double) cuda::__fma_rz(pm_a, pm_b, pm_c)), r_rz));
+  assert(match(d_bits((double) cuda::__fma_ru(pm_a, pm_b, pm_c)), r_ru));
+  assert(match(d_bits((double) cuda::__fma_rd(pm_a, pm_b, pm_c)), r_rd));
+
+  const cuda::fp64emu_low pl_a = x;
+  const cuda::fp64emu_low pl_b = y;
+  const cuda::fp64emu_low pl_c = z;
+  assert(match(d_bits((double) fma(pl_a, pl_b, pl_c)), r_rn));
+  assert(match(d_bits((double) cuda::__fma_rn(pl_a, pl_b, pl_c)), r_rn));
+  assert(match(d_bits((double) cuda::__fma_rz(pl_a, pl_b, pl_c)), r_rz));
+  assert(match(d_bits((double) cuda::__fma_ru(pl_a, pl_b, pl_c)), r_ru));
+  assert(match(d_bits((double) cuda::__fma_rd(pl_a, pl_b, pl_c)), r_rd));
+
+  const cuda::fp64emu_unpacked_mid um_a = (cuda::fp64emu_unpacked_mid) x;
+  const cuda::fp64emu_unpacked_mid um_b = (cuda::fp64emu_unpacked_mid) y;
+  const cuda::fp64emu_unpacked_mid um_c = (cuda::fp64emu_unpacked_mid) z;
+  assert(match(d_bits((double) fma(um_a, um_b, um_c)), r_rn));
+
+  const cuda::fp64emu_unpacked_low ul_a = (cuda::fp64emu_unpacked_low) x;
+  const cuda::fp64emu_unpacked_low ul_b = (cuda::fp64emu_unpacked_low) y;
+  const cuda::fp64emu_unpacked_low ul_c = (cuda::fp64emu_unpacked_low) z;
+  assert(match(d_bits((double) fma(ul_a, ul_b, ul_c)), r_rn));
+}
+
+// Verify normal-range inexact results on mid/low tiers stay within 1 ULP.
+TEST_HOST_DEVICE_FUNC void check_inexact_mid_low(double x, double y, double z)
+{
+  const cuda::__fpbits64 a = cuda::__fp64emu_from_double(x);
+  const cuda::__fpbits64 b = cuda::__fp64emu_from_double(y);
+  const cuda::__fpbits64 c = cuda::__fp64emu_from_double(z);
+
+  const uint64_t r_rn = ref_one(x, y, z, M_RN);
+  const uint64_t r_rz = ref_one(x, y, z, M_RZ);
+  const uint64_t r_ru = ref_one(x, y, z, M_RU);
+  const uint64_t r_rd = ref_one(x, y, z, M_RD);
+
+  assert(within_ulp((uint64_t) cuda::__fp64emu_mid_fma_rn(a, b, c), r_rn, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_mid_fma_rz(a, b, c), r_rz, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_mid_fma_ru(a, b, c), r_ru, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_mid_fma_rd(a, b, c), r_rd, 1));
+
+  assert(within_ulp((uint64_t) cuda::__fp64emu_low_fma_rn(a, b, c), r_rn, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_low_fma_rz(a, b, c), r_rz, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_low_fma_ru(a, b, c), r_ru, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_low_fma_rd(a, b, c), r_rd, 1));
+
+  const cuda::fp64emu_unpacked_mid um_a = (cuda::fp64emu_unpacked_mid) x;
+  const cuda::fp64emu_unpacked_mid um_b = (cuda::fp64emu_unpacked_mid) y;
+  const cuda::fp64emu_unpacked_mid um_c = (cuda::fp64emu_unpacked_mid) z;
+  assert(within_ulp(d_bits((double) fma(um_a, um_b, um_c)), r_rn, 1));
+
+  const cuda::fp64emu_unpacked_low ul_a = (cuda::fp64emu_unpacked_low) x;
+  const cuda::fp64emu_unpacked_low ul_b = (cuda::fp64emu_unpacked_low) y;
+  const cuda::fp64emu_unpacked_low ul_c = (cuda::fp64emu_unpacked_low) z;
+  assert(within_ulp(d_bits((double) fma(ul_a, ul_b, ul_c)), r_rn, 1));
+}
+
 TEST_HOST_DEVICE_FUNC double draw(cuda::std::minstd_rand& rng, const double* specials, int n)
 {
   cuda::std::uniform_int_distribution<int> which(0, 3);
@@ -192,16 +296,12 @@ TEST_HOST_DEVICE_FUNC void test()
   const double min_norm = from_bits(UINT64_C(0x0010000000000000));
   const double max_norm = from_bits(UINT64_C(0x7FEFFFFFFFFFFFFF));
 
-  // Deep cancellation where the upper 64 bits cancel completely (exercised on device;
-  // host normalization for zero upper words is covered separately).
-  NV_IF_TARGET(
-    NV_IS_DEVICE, ({
-      check_triple(1.0 + 0x1p-52, 1.0 + 0x1p-52, -(1.0 + 0x1p-51));
-      check_triple(1.0 + 0x1p-52, -(1.0 + 0x1p-52), 1.0 + 0x1p-51);
-      check_triple(from_bits(UINT64_C(0x3FF0000000000001)), from_bits(UINT64_C(0x3FF0000000000003)), -(1.0 + 0x1p-50));
-      check_triple(from_bits(UINT64_C(0x3FF8000000000001)), from_bits(UINT64_C(0x3FF5555555555555)), -2.0);
-      check_triple(1.0 + 0x1p-52, 1.0 - 0x1p-52, -1.0); // exact -2^-104
-    }))
+  // Deep cancellation where the upper 64 bits cancel completely.
+  check_triple(1.0 + 0x1p-52, 1.0 + 0x1p-52, -(1.0 + 0x1p-51));
+  check_triple(1.0 + 0x1p-52, -(1.0 + 0x1p-52), 1.0 + 0x1p-51);
+  check_triple(from_bits(UINT64_C(0x3FF0000000000001)), from_bits(UINT64_C(0x3FF0000000000003)), -(1.0 + 0x1p-50));
+  check_triple(from_bits(UINT64_C(0x3FF8000000000001)), from_bits(UINT64_C(0x3FF5555555555555)), -2.0);
+  check_triple(1.0 + 0x1p-52, 1.0 - 0x1p-52, -1.0); // exact -2^-104
 
   // Exact cancellation sign under all rounding modes (especially rd -> -0.0).
   check_triple(1.5, 2.5, -3.75);
@@ -255,20 +355,51 @@ TEST_HOST_DEVICE_FUNC void test()
   check_triple(0x1p+1023, 2.0, -0x1p+1023);
   check_triple(max_norm, 1.5, -max_norm);
 
-  // Deterministic pseudo-random sweep (plus TwoProd cancellations on device).
+  // Deterministic pseudo-random sweep (including TwoProd cancellations).
   cuda::std::minstd_rand rng(0xF3A64u);
   for (int i = 0; i < 512; i++)
   {
     const double x = draw(rng, specials, n);
     const double y = draw(rng, specials, n);
     double z       = draw(rng, specials, n);
-    NV_IF_TARGET(NV_IS_DEVICE, ({
-                   if ((i & 3) == 0)
-                   {
-                     z = -(x * y);
-                   }
-                 }))
+    if ((i & 3) == 0)
+    {
+      z = -(x * y);
+    }
     check_triple(x, y, z);
+  }
+
+  // mid and low accuracy tiers: exact results must be returned bit-for-bit
+  // (small integers, c == 0, scaled additions, exact cancellations) and normal-range
+  // inexact results must stay within 1 ULP.
+  check_exact_mid_low(-3.0, 1.0, 0.0);
+  check_exact_mid_low(1.0, 1.0, 1.0);
+  check_exact_mid_low(-1.0, 1.0, 0.0);
+  check_exact_mid_low(1.5, 2.5, -3.75);
+  check_exact_mid_low(-1.5, 2.5, 3.75);
+  check_exact_mid_low(1.0 + 0x1p-52, 1.0 - 0x1p-52, -1.0);
+  const double exact_vals[] = {-7.0, -3.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0, 7.0};
+  const int n_exact         = (int) (sizeof(exact_vals) / sizeof(exact_vals[0]));
+  for (int i = 0; i < n_exact; i++)
+  {
+    for (int j = 0; j < n_exact; j++)
+    {
+      for (int k = 0; k < n_exact; k++)
+      {
+        check_exact_mid_low(exact_vals[i], exact_vals[j], exact_vals[k]);
+      }
+    }
+  }
+  // Scaled additions (exact powers-of-two factor) and normal-range inexact sweep.
+  cuda::std::uniform_real_distribution<double> normal_dist(-100.0, 100.0);
+  for (int i = 0; i < 128; i++)
+  {
+    const double x = normal_dist(rng);
+    const double y = normal_dist(rng);
+    const double z = normal_dist(rng);
+    check_inexact_mid_low(x, y, z);
+    check_inexact_mid_low(x, 0.5, z);
+    check_inexact_mid_low(x, y, -(x * y));
   }
 
   // Chained unpacked FMA: bit 0 of an unpacked mantissa (2^-61 relative to the implicit bit)
