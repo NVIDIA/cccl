@@ -127,6 +127,14 @@ template <class Regime>
   {
     if (cold_lane)
     {
+      if (splitmix64(rng) & 1ULL)
+      {
+        // Overflow / overflow-recovery edge: a*b in [2^1020, 2^1040] with c near DBL_MAX.
+        const double a = rnd_double(rng, logr(510, 520, true));
+        const double b = rnd_double(rng, logr(510, 520, true));
+        const double c = rnd_double(rng, logr(1015, 1023, true));
+        return {a, b, c};
+      }
       const double a = rnd_double(rng, logr(-520, -505, true));
       const double b = rnd_double(rng, logr(-520, -505, true));
       const double c = rnd_subnormal(rng, true);
@@ -153,6 +161,13 @@ template <class Regime>
   {
     if (cold_lane)
     {
+      if (splitmix64(rng) & 1ULL)
+      {
+        // Overflow edge: a/b in [2^1010, 2^1100] covering near-DBL_MAX and Inf saturation.
+        const double a = rnd_double(rng, logr(510, 560, true));
+        const double b = rnd_double(rng, logr(-540, -500, true));
+        return {a, b, 0.0};
+      }
       const double a = rnd_double(rng, logr(-600, -520, true));
       const double b = rnd_double(rng, logr(500, 540, true));
       return {a, b, 0.0};
