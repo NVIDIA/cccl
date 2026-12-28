@@ -351,8 +351,55 @@ TEST_FUNC constexpr bool query_contiguous_iterator(Iter) noexcept
   return cuda::std::contiguous_iterator<Iter>;
 }
 
+template <class T, class Source, class = void>
+inline constexpr bool can_make_buffer_from_source = false;
+
+template <class T, class Source>
+inline constexpr bool can_make_buffer_from_source<
+  T,
+  Source,
+  cuda::std::void_t<decltype(cuda::make_buffer<T>(cuda::std::declval<cuda::stream_ref>(),
+                                                  cuda::std::declval<cuda::mr::legacy_pinned_memory_resource>(),
+                                                  cuda::std::declval<Source>()))>> = true;
+
+template <class T, class Source, class = void>
+inline constexpr bool can_make_buffer_with_props_from_source = false;
+
+template <class T, class Source>
+inline constexpr bool can_make_buffer_with_props_from_source<
+  T,
+  Source,
+  cuda::std::void_t<decltype(cuda::make_buffer<T, cuda::mr::host_accessible>(
+    cuda::std::declval<cuda::stream_ref>(),
+    cuda::std::declval<cuda::mr::legacy_pinned_memory_resource>(),
+    cuda::std::declval<Source>()))>> = true;
+
+template <class Source, class = void>
+inline constexpr bool can_make_buffer_deduced_from_source = false;
+
+template <class Source>
+inline constexpr bool can_make_buffer_deduced_from_source<
+  Source,
+  cuda::std::void_t<decltype(cuda::make_buffer(cuda::std::declval<cuda::stream_ref>(),
+                                               cuda::std::declval<cuda::mr::legacy_pinned_memory_resource>(),
+                                               cuda::std::declval<Source>()))>> = true;
+
 C2H_CCCLRT_TEST("make_buffer with mutable and cross-type buffer sources", "[container][buffer]")
 {
+  static_assert(can_make_buffer_from_source<int, cuda::device_buffer<int>&>);
+  static_assert(can_make_buffer_from_source<int, cuda::device_buffer<const int>&>);
+  static_assert(can_make_buffer_with_props_from_source<int, cuda::device_buffer<const int>&>);
+  static_assert(can_make_buffer_deduced_from_source<cuda::device_buffer<int>&>);
+  static_assert(can_make_buffer_deduced_from_source<cuda::device_buffer<const int>&>);
+  static_assert(!can_make_buffer_from_source<const int, cuda::device_buffer<int>&>);
+  static_assert(!can_make_buffer_from_source<const int, cuda::device_buffer<const int>&>);
+  static_assert(!can_make_buffer_with_props_from_source<const int, cuda::device_buffer<const int>&>);
+  static_assert(!can_make_buffer_from_source<int, cuda::device_buffer<volatile int>&>);
+  static_assert(!can_make_buffer_with_props_from_source<int, cuda::device_buffer<volatile int>&>);
+  static_assert(!can_make_buffer_from_source<int, cuda::device_buffer<const volatile int>&>);
+  static_assert(!can_make_buffer_deduced_from_source<cuda::device_buffer<volatile int>&>);
+  static_assert(!can_make_buffer_from_source<volatile int, cuda::device_buffer<int>&>);
+
   const cuda::device_ref device{0};
   const cuda::stream stream{device};
   const cuda::mr::legacy_pinned_memory_resource resource{device};
@@ -362,18 +409,62 @@ C2H_CCCLRT_TEST("make_buffer with mutable and cross-type buffer sources", "[cont
     auto source = cuda::make_device_buffer<int>(stream, device, {1, 42, 1337, 0, 12, -1});
     (void) query_contiguous_iterator(source.begin());
 
-    const auto copy       = cuda::make_buffer<int>(stream, resource, source);
-    const auto copy_props = cuda::make_buffer<int, cuda::mr::host_accessible>(stream, resource, source);
+    const auto copy         = cuda::make_buffer<int>(stream, resource, source);
+    const auto copy_props   = cuda::make_buffer<int, cuda::mr::host_accessible>(stream, resource, source);
+    const auto copy_deduced = cuda::make_buffer(stream, resource, source);
     CHECK(equal_range(copy));
     CHECK(equal_range(copy_props));
+    CHECK(equal_range(copy_deduced));
+  }
+
+  // Device buffer with const-qualified elements copied into non-const elements.
+  {
+    auto source = cuda::make_device_buffer<const int>(stream, device, cuda::std::size(host_data), cuda::no_init);
+    {
+      const cuda::__ensure_current_context guard{stream};
+      REQUIRE(::cudaMemcpyAsync(
+                const_cast<int*>(source.data()), host_data, sizeof(host_data), ::cudaMemcpyHostToDevice, stream.get())
+              == ::cudaSuccess);
+    }
+    (void) query_contiguous_iterator(source.begin());
+
+    const cuda::stream other_stream{device};
+    const auto copy         = cuda::make_buffer<int>(other_stream, resource, source);
+    const auto copy_props   = cuda::make_buffer<int, cuda::mr::host_accessible>(other_stream, resource, source);
+    const auto copy_deduced = cuda::make_buffer(other_stream, resource, source);
+
+    const auto& const_source    = source;
+    const auto const_copy       = cuda::make_buffer<int>(other_stream, resource, const_source);
+    const auto const_copy_props =
+      cuda::make_buffer<int, cuda::mr::host_accessible>(other_stream, resource, const_source);
+    const auto const_copy_deduced = cuda::make_buffer(other_stream, resource, const_source);
+
+    // nvcc requires typename for these nested types of deduced buffer variables.
+    // NOLINTBEGIN(readability-redundant-typename)
+    static_assert(cuda::std::is_same_v<typename decltype(copy)::value_type, int>);
+    static_assert(cuda::std::is_same_v<typename decltype(copy_props)::value_type, int>);
+    static_assert(cuda::std::is_same_v<typename decltype(copy_deduced)::value_type, int>);
+    static_assert(cuda::std::is_same_v<typename decltype(const_copy)::value_type, int>);
+    static_assert(cuda::std::is_same_v<typename decltype(const_copy_props)::value_type, int>);
+    static_assert(cuda::std::is_same_v<typename decltype(const_copy_deduced)::value_type, int>);
+    // NOLINTEND(readability-redundant-typename)
+
+    CHECK(equal_range(copy));
+    CHECK(equal_range(copy_props));
+    CHECK(equal_range(copy_deduced));
+    CHECK(equal_range(const_copy));
+    CHECK(equal_range(const_copy_props));
+    CHECK(equal_range(const_copy_deduced));
+    other_stream.sync();
   }
 
   // Cross-type host buffer copy must still use the range make_buffer overloads.
   {
     cuda::host_buffer<char> source{stream, resource, {'a', 'b', 'c'}};
 
-    const auto copy       = cuda::make_buffer<unsigned char>(stream, resource, source);
-    const auto copy_props = cuda::make_buffer<unsigned char, cuda::mr::host_accessible>(stream, resource, source);
+    const auto copy         = cuda::make_buffer<unsigned char>(stream, resource, source);
+    const auto copy_props   = cuda::make_buffer<unsigned char, cuda::mr::host_accessible>(stream, resource, source);
+    const auto copy_deduced = cuda::make_buffer(stream, resource, source);
     stream.sync();
     CHECK(copy.size() == 3);
     CHECK(copy[0] == static_cast<unsigned char>('a'));
@@ -383,5 +474,9 @@ C2H_CCCLRT_TEST("make_buffer with mutable and cross-type buffer sources", "[cont
     CHECK(copy_props[0] == static_cast<unsigned char>('a'));
     CHECK(copy_props[1] == static_cast<unsigned char>('b'));
     CHECK(copy_props[2] == static_cast<unsigned char>('c'));
+    CHECK(copy_deduced.size() == 3);
+    CHECK(copy_deduced[0] == 'a');
+    CHECK(copy_deduced[1] == 'b');
+    CHECK(copy_deduced[2] == 'c');
   }
 }
