@@ -34,6 +34,7 @@ typedef struct cccl_device_reduce_build_result_t
   CUkernel single_tile_kernel;
   CUkernel single_tile_second_kernel;
   CUkernel reduction_kernel;
+  CUkernel init_kernel;
   cccl_determinism_t determinism;
   cccl_init_kind_t init_kind;
   void* runtime_policy;
@@ -41,6 +42,7 @@ typedef struct cccl_device_reduce_build_result_t
   char* single_tile_kernel_lowered_name;
   char* single_tile_second_kernel_lowered_name;
   char* reduction_kernel_lowered_name;
+  char* init_kernel_lowered_name;
 } cccl_device_reduce_build_result_t;
 
 // `init` describes the accumulator type and must be a valid type even with

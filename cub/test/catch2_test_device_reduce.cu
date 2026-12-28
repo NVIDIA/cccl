@@ -26,6 +26,7 @@
 #include "catch2_test_device_reduce.cuh"
 #include "catch2_test_launch_helper.h"
 #include "catch2_test_numeric_helpers.cuh"
+#include "catch2_test_pdl_helper.cuh"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
 #include <c2h/custom_type.h>
@@ -638,3 +639,46 @@ CUB_TEST("Device reduce works without initial value", "[reduce][device]", CUB_SM
   }
 }
 #endif // TEST_TYPES == 0
+
+#if TEST_LAUNCH == 0 && TEST_TYPES == 0
+
+CUB_TEST("DeviceReduce::Sum reads its input only after a PDL producer completes", "[device][reduce][pdl]", CUB_SMALL)
+{
+  cuda::compute_capability cc{};
+  REQUIRE(cub::detail::ptx_compute_cap(cc) == cudaSuccess);
+  if (cc < cuda::compute_capability{9, 0})
+  {
+    SKIP("PDL requires CC 9.0+ PTX/SASS");
+  }
+
+  using type = int;
+  // 1: single-tile kernel only; 1 << 16: DeviceReduceKernel + second pass, while fill_pdl uses only 64 blocks
+  const int num_items = GENERATE(1, 1 << 16);
+  CAPTURE(num_items);
+
+  c2h::device_vector<type> data(num_items, type{0});
+  c2h::device_vector<type> result(1, type{-1});
+  type* d_data   = thrust::raw_pointer_cast(data.data());
+  type* d_result = thrust::raw_pointer_cast(result.data());
+
+  size_t temp_bytes = 0;
+  REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(nullptr, temp_bytes, d_data, d_result, num_items));
+  c2h::device_vector<cuda::std::uint8_t> temp(temp_bytes, thrust::no_init);
+  void* d_temp = thrust::raw_pointer_cast(temp.data());
+
+  // warm-up: lazy loading of the reduce kernels is synchronous and would hide a race
+  REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(d_temp, temp_bytes, d_data, d_result, num_items));
+  REQUIRE(cudaSuccess == cudaDeviceSynchronize());
+
+  // the race depends on timing, so try a few times
+  for (int iteration = 0; iteration < 10; ++iteration)
+  {
+    REQUIRE(cudaSuccess == cudaMemsetAsync(d_data, 0, num_items * sizeof(type))); // value a too-early read would see
+    REQUIRE(cudaSuccess == fill_pdl(d_data, static_cast<size_t>(num_items), type{1})); // triggers immediately, writes
+                                                                                       // ~100 us later
+    REQUIRE(cudaSuccess == cub::DeviceReduce::Sum(d_temp, temp_bytes, d_data, d_result, num_items));
+    REQUIRE(result[0] == num_items); // reading the element synchronizes
+  }
+}
+
+#endif // TEST_LAUNCH == 0 && TEST_TYPES == 0

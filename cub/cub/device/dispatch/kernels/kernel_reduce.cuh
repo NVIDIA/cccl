@@ -175,7 +175,10 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
   TransformOpT transform_op)
 {
   static constexpr ReducePassPolicy policy = _CUB::detail::current_policy<PolicySelector>().multi_tile;
-  const OffsetT num_items                  = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
+
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
+  const OffsetT num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
 
   // Early return from surplus blocks for deferred num_items
   if constexpr (!::cuda::std::is_integral_v<KernelNumItemsT>)
@@ -241,6 +244,8 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
   // Consume input tiles
   AccumT block_aggregate = AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeTiles(even_share);
 
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+
   // Output result, only thread 0 has valid value in block aggregate
   if (threadIdx.x == 0)
   {
@@ -261,6 +266,16 @@ __launch_bounds__(int(_CUB::detail::current_policy<PolicySelector>().multi_tile.
         (atomicAdd(&d_out[0], blockIdx.x == 0 ? reduction_op(init, block_aggregate) : block_aggregate);));
     }
   }
+}
+
+// Zeroes the output of the atomic code path. Replaces a memset, which cannot be launched with PDL.
+template <typename AccumT>
+_CCCL_KERNEL_ATTRIBUTES void DeviceReduceInitKernel(void* d_out)
+{
+  // Nothing is read here, but a kernel launched with PDL must always sync with the kernels before it.
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
+  *static_cast<AccumT*>(d_out) = AccumT{};
 }
 
 /**
@@ -350,6 +365,10 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // extracting it into a device function changes the SASS of this kernel. Changes here must also be applied to the
   // copy below.
 
+  // Must precede every global access: d_in may be the previous kernel's output and d_out may still be in use by it.
+  // DeviceReduceDeferredSingleTileKernel syncs earlier, because it also reads the deferred count from device memory.
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
   // Check if empty problem
   if (num_items == 0)
   {
@@ -364,6 +383,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
   // Consume input tiles
   AccumT block_aggregate =
     AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeRange(OffsetT(0), num_items);
+
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result
   if (threadIdx.x == 0)
@@ -395,10 +416,13 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
                                                const InitValueT init,
                                                TransformOpT transform_op)
 {
-  const OffsetT actual_num_items                      = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
   static constexpr ReducePassPolicy first_pass_policy = _CUB::detail::current_policy<PolicySelector>().multi_tile;
   constexpr int first_pass_tile_size = first_pass_policy.threads_per_block * first_pass_policy.items_per_thread;
   GridEvenShare<OffsetT> even_share;
+
+  _CCCL_PDL_GRID_DEPENDENCY_SYNC();
+
+  const OffsetT actual_num_items = _CUB::detail::parameter_from_device<OffsetT>(kernel_num_items);
   even_share.DispatchInit(actual_num_items, first_pass_grid_size, first_pass_tile_size);
   const int num_items = even_share.grid_size;
 
@@ -440,6 +464,8 @@ _CCCL_KERNEL_ATTRIBUTES __launch_bounds__(
 
   // Consume input tiles
   AccumT block_aggregate = AgentReduceT(temp_storage, d_in, reduction_op, transform_op).ConsumeRange(0, num_items);
+
+  _CCCL_PDL_TRIGGER_NEXT_LAUNCH();
 
   // Output result
   if (threadIdx.x == 0)
