@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/block/block_load.cuh>
 #include <cub/block/block_merge.cuh>
+#include <cub/block/block_store.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_ptx.cuh>
 
@@ -10,6 +12,7 @@
 
 #include <cuda/cmath>
 #include <cuda/memory>
+#include <cuda/std/algorithm>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
@@ -136,27 +139,18 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
     }
     if (tid == 0)
     {
-      shared_results[block] =
+      const bool valid_output =
         !shared_output || cuda::device::is_address_from(merged, cuda::device::address_space::shared);
-      if (const_input && !global_input)
-      {
-        for (int index = 0; index < count; ++index)
-        {
-          if (!(data.keys[index] == input[(block * count) + index]))
-          {
-            shared_results[block] = 0;
-            break;
-          }
-        }
-      }
+      const bool input_preserved =
+        !const_input || global_input || cuda::std::equal(data.keys, data.keys + count, input + block * count);
+      shared_results[block] = valid_output && input_preserved;
     }
 
-    for (int i = 0; i < Geometry::items; ++i)
+    if (shared_output)
     {
-      const int rank = tid * Geometry::items + i;
-      output[(((block * reuse_count) + repeat) * count) + rank] =
-        shared_output ? (rank < data.offsets[runs] ? merged[rank] : T{}) : items[i];
+      cub::LoadDirectBlocked(tid, merged, items, data.offsets[runs], T{});
     }
+    cub::StoreDirectBlocked(tid, output + (block * reuse_count + repeat) * count, items);
     ::__syncthreads();
   }
 }
@@ -238,10 +232,7 @@ template <typename T>
   {
     const int populated_run = runs / 2;
     const auto cuts         = boundaries.begin() + (runs - 1) * offset_stride;
-    for (int run = populated_run + 1; run <= runs; ++run)
-    {
-      cuts[run] = total;
-    }
+    cuda::std::fill(cuts + populated_run + 1, cuts + runs + 1, total);
   }
 
   return boundaries;
@@ -448,16 +439,16 @@ CUB_TEST("BlockMerge merges equivalent keys", "[block][merge]", CUB_SMALL, key_t
   const auto boundaries      = random_boundaries(seed, capacity);
 
   // Keep payload positions distinct while making every comparison key equal.
-  for (auto& key : input)
+  if constexpr (cuda::std::is_same_v<type, stable_key>)
   {
-    if constexpr (cuda::std::is_same_v<type, stable_key>)
+    for (auto& key : input)
     {
       key.key = 1;
     }
-    else
-    {
-      key = type{1};
-    }
+  }
+  else
+  {
+    cuda::std::fill(input.begin(), input.end(), type{1});
   }
 
   check_runs<type, test_geometry_t, algorithm>(input, boundaries, descending, shared_output, private_storage);
@@ -636,10 +627,7 @@ merge_paired_runs(const int* input, const int* offsets, int runs, bool shared_ou
   {
     int items[5];
     merge.merge(keys, offsets, runs, items, cuda::std::less<>{});
-    for (int item = 0; item < 5; ++item)
-    {
-      output[(tid * 5) + item] = items[item];
-    }
+    cub::StoreDirectBlocked(tid, output, items);
   }
 }
 

@@ -23,11 +23,15 @@
 #include <cub/util_namespace.cuh>
 #include <cub/util_ptx.cuh>
 
+#include <cuda/__cmath/ceil_div.h>
+#include <cuda/__cmath/clamp.h>
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__memory/address_space.h>
 #include <cuda/__utility/in_range.h>
+#include <cuda/std/__algorithm/binary_search.h>
+#include <cuda/std/__algorithm/is_sorted.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__numeric/midpoint.h>
@@ -111,9 +115,7 @@ struct block_merge_layout
                  "Thread and live count must be within the tile");
 
     const int begin = tid * ItemsPerThread;
-    const int end   = (::cuda::min) (begin + ItemsPerThread, total);
-
-    return {begin, (::cuda::max) (begin, end)};
+    return {begin, ::cuda::clamp(total, begin, begin + ItemsPerThread)};
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static bool use_pairs(const int runs)
@@ -139,7 +141,7 @@ struct block_merge_layout
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static int pair_thread_log(const int log_runs, const int round)
   {
-    return log_warps - (log_runs - round - 1) + 5;
+    return log_warps - (log_runs - round - 1) + log2_warp_threads;
   }
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_pair
@@ -155,9 +157,8 @@ struct block_merge_layout
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_pair
   find_pair(const int position, const int* offsets, const int runs, const int span)
   {
-    const int live = (runs + span - 1) / span;
-    int lo         = 0;
-    int hi         = static_cast<int>((live + 1) / 2u);
+    int lo = 0;
+    int hi = ::cuda::ceil_div(runs, 2 * span);
 
     while (hi - lo > 1)
     {
@@ -182,7 +183,8 @@ struct block_merge_layout
   pair_window(const int count, const int log_threads, const int lane)
   {
     _CCCL_ASSERT(::cuda::in_range(count, 0, tile_size), "Pair count must fit within the tile");
-    _CCCL_ASSERT(::cuda::in_range(log_threads, 0, log_warps + 5), "Pair thread count must fit within the block");
+    _CCCL_ASSERT(::cuda::in_range(log_threads, 0, log_warps + log2_warp_threads),
+                 "Pair thread count must fit within the block");
     const int threads = 1 << log_threads;
     _CCCL_ASSERT(::cuda::in_range(lane, 0, threads - 1), "Lane must be within the pair thread group");
 
@@ -290,11 +292,7 @@ struct block_merge_policy
     const auto window = layout_t::thread_window(tid, total);
     for (int index = window.begin; index < window.end; ++index)
     {
-      bool run_start = index == 0;
-      for (int run = 1; run < runs; ++run)
-      {
-        run_start = run_start || index == offsets[run];
-      }
+      const bool run_start = ::cuda::std::binary_search(offsets, offsets + runs, index);
       if (!run_start && compare_op(keys[index], keys[index - 1]))
       {
         return false;
@@ -410,13 +408,8 @@ class BlockMerge
     const int total = offsets[num_runs];
     _CCCL_ASSERT(offsets[0] == 0 && ::cuda::in_range(total, 0, merge_policy_t::layout_t::tile_size),
                  "Run offsets must describe a live prefix within the tile");
-#ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
-    for (int run = 0; run < num_runs; ++run)
-    {
-      _CCCL_ASSERT(::cuda::in_range(offsets[run + 1], offsets[run], total),
-                   "Run boundaries must be nondecreasing and within the live prefix");
-    }
-#endif // CCCL_ENABLE_DEVICE_ASSERTIONS
+    _CCCL_ASSERT(::cuda::std::is_sorted(offsets, offsets + num_runs + 1),
+                 "Run boundaries must be nondecreasing and within the live prefix");
     return total;
   }
 

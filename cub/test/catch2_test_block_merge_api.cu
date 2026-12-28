@@ -3,6 +3,7 @@
 
 // [block-merge-global-example]
 #include <cub/block/block_merge.cuh>
+#include <cub/block/block_store.cuh>
 
 // Each tile contains sixteen consecutive sorted runs of 32 keys in global memory.
 _CCCL_KERNEL_ATTRIBUTES void merge_global_runs(const int* input, int* output)
@@ -23,15 +24,13 @@ _CCCL_KERNEL_ATTRIBUTES void merge_global_runs(const int* input, int* output)
   Merge{storage}.Merge(input + base, offsets, 16, items);
   ::__syncthreads(); // Before reusing shared storage.
 
-  for (int i = 0; i < 4; ++i)
-  {
-    output[base + (tid * 4) + i] = items[i];
-  }
+  cub::StoreDirectBlocked(tid, output + base, items);
 }
 // [block-merge-global-example]
 
 // [block-merge-example]
 #include <cub/block/block_merge.cuh>
+#include <cub/block/block_store.cuh>
 
 // Each tile contains sixteen consecutive sorted runs of 32 keys.
 _CCCL_KERNEL_ATTRIBUTES void merge_sorted_runs(const int* input, int* output)
@@ -63,16 +62,14 @@ _CCCL_KERNEL_ATTRIBUTES void merge_sorted_runs(const int* input, int* output)
   ::__syncthreads(); // Before reusing shared storage.
 
   // Thread t owns merged ranks [t * 4, (t + 1) * 4).
-  for (int i = 0; i < 4; ++i)
-  {
-    output[base + (tid * 4) + i] = items[i];
-  }
+  cub::StoreDirectBlocked(tid, output + base, items);
 }
 // [block-merge-example]
 
 #include <thrust/detail/raw_pointer_cast.h>
 
 #include <cuda/memory>
+#include <cuda/std/algorithm>
 #include <cuda/std/type_traits>
 
 #include <algorithm>
@@ -245,11 +242,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   lifetime_key* keys = global_input ? reinterpret_cast<lifetime_key*>(global_storage) : shared_input.Alias().keys;
   for (int index = tid; index < total; index += 32)
   {
-    int run = 0;
-    while (run + 1 < runs && index >= offsets[run + 1])
-    {
-      ++run;
-    }
+    const auto run = cuda::std::upper_bound(offsets, offsets + runs, index) - offsets - 1;
     ::new (static_cast<void*>(keys + index)) lifetime_key{(index - offsets[run]) / 2, index};
   }
   if (tid == 0)
