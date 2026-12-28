@@ -73,6 +73,8 @@ TEST_FUNC constexpr void test()
     high_bit,
     low_half,
     high_half,
+    static_cast<T>(high_half | T{1}),
+    static_cast<T>(high_bit | low_half),
     all_ones,
   };
 
