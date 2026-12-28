@@ -347,9 +347,10 @@ CUB_TEST("Block reduce works with custom types",
   constexpr int tile_size = block_dim_x * block_dim_y * block_dim_z * items_per_thread;
 
   c2h::device_vector<type> d_out(1);
-  const int valid_items = algorithm == cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC
-                        ? GENERATE_COPY(17, 100)
-                        : GENERATE_COPY(take(2, random(1, tile_size)));
+  const int valid_items =
+    algorithm == cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC
+      ? GENERATE_COPY(17, 100)
+      : GENERATE_COPY(take(2, random(1, tile_size)));
   c2h::device_vector<type> d_in(valid_items);
   c2h::gen(C2H_SEED(10), d_in, cuda::std::numeric_limits<type>::min());
 
@@ -384,9 +385,10 @@ CUB_TEST("Block reduce works with vec types",
   constexpr int tile_size = block_dim_x * block_dim_y * block_dim_z * items_per_thread;
 
   c2h::device_vector<type> d_out(1);
-  const int valid_items = algorithm == cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC
-                        ? GENERATE_COPY(17, 100)
-                        : GENERATE_COPY(take(2, random(1, tile_size)));
+  const int valid_items =
+    algorithm == cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC
+      ? GENERATE_COPY(17, 100)
+      : GENERATE_COPY(take(2, random(1, tile_size)));
   c2h::device_vector<type> d_in(valid_items);
   c2h::gen(C2H_SEED(10), d_in);
 
