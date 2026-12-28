@@ -45,48 +45,39 @@ _CCCL_BEGIN_NAMESPACE_CPO(__iter_move)
 _CCCL_API void iter_move();
 
 #if _CCCL_HAS_CONCEPTS()
-template <class _Tp>
+template <class _Ip>
 concept __unqualified_iter_move =
-  __class_or_enum<remove_cvref_t<_Tp>> && requires(_Tp&& __t) { iter_move(::cuda::std::forward<_Tp>(__t)); };
+  // NOLINTNEXTLINE(cccl-avoid-adl)
+  __class_or_enum<remove_cvref_t<_Ip>> && requires(_Ip&& __t) { iter_move(::cuda::std::forward<_Ip>(__t)); };
 
-template <class _Tp>
-concept __move_deref = !__unqualified_iter_move<_Tp> && requires(_Tp&& __t) {
+template <class _Ip>
+concept __move_deref = !__unqualified_iter_move<_Ip> && requires(_Ip&& __t) {
   *__t;
   requires is_lvalue_reference_v<decltype(*__t)>;
 };
 
-template <class _Tp>
-concept __just_deref = !__unqualified_iter_move<_Tp> && !__move_deref<_Tp> && requires(_Tp&& __t) {
+template <class _Ip>
+concept __just_deref = !__unqualified_iter_move<_Ip> && !__move_deref<_Ip> && requires(_Ip&& __t) {
   *__t;
   requires(!is_lvalue_reference_v<decltype(*__t)>);
 };
 
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__unqualified_iter_move_,
-                       requires(_Tp&& __t)(requires(__class_or_enum<remove_cvref_t<_Tp>>),
-                                           ((void) iter_move(::cuda::std::forward<_Tp>(__t)))));
+template <class _Ip>
+_CCCL_CONCEPT __unqualified_iter_move = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(__class_or_enum<remove_cvref_t<_Ip>>),
+  ((void) iter_move(::cuda::std::forward<_Ip>(__t)))); // NOLINT(cccl-avoid-adl)
 
-template <class _Tp>
-_CCCL_CONCEPT __unqualified_iter_move = _CCCL_FRAGMENT(__unqualified_iter_move_, _Tp);
+template <class _Ip>
+_CCCL_CONCEPT __move_deref = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(!__unqualified_iter_move<_Ip>), requires(is_lvalue_reference_v<decltype(*__t)>));
 
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __move_deref_,
-  requires(_Tp&& __t)(requires(!__unqualified_iter_move<_Tp>), requires(is_lvalue_reference_v<decltype(*__t)>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __move_deref = _CCCL_FRAGMENT(__move_deref_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__just_deref_,
-                       requires(_Tp&& __t)(requires(!__unqualified_iter_move<_Tp>),
-                                           requires(!__move_deref<_Tp>),
-                                           requires(!is_lvalue_reference_v<decltype(*__t)>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __just_deref = _CCCL_FRAGMENT(__just_deref_, _Tp);
+template <class _Ip>
+_CCCL_CONCEPT __just_deref = _CCCL_REQUIRES_EXPR((_Ip), _Ip&& __t)(
+  requires(!__unqualified_iter_move<_Ip>),
+  requires(!__move_deref<_Ip>),
+  requires(!is_lvalue_reference_v<decltype(*__t)>));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 // [iterator.cust.move]
@@ -96,10 +87,10 @@ struct __fn
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _Ip)
   _CCCL_REQUIRES(__unqualified_iter_move<_Ip>)
-  [[nodiscard]] _CCCL_API constexpr decltype(auto)
-  _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(noexcept(iter_move(::cuda::std::forward<_Ip>(__i))))
+  [[nodiscard]] _CCCL_API constexpr decltype(auto) _CCCL_STATIC_CALL_OPERATOR(_Ip&& __i) noexcept(
+    noexcept(iter_move(::cuda::std::forward<_Ip>(__i)))) // NOLINT(cccl-avoid-adl)
   {
-    return iter_move(::cuda::std::forward<_Ip>(__i));
+    return iter_move(::cuda::std::forward<_Ip>(__i)); // NOLINT(cccl-avoid-adl)
   }
 
   _CCCL_EXEC_CHECK_DISABLE
@@ -144,12 +135,8 @@ using iter_rvalue_reference_t = decltype(::cuda::std::ranges::iter_move(::cuda::
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__can_iter_rvalue_reference_t_,
-                       requires(_Tp& __t)(requires(__dereferenceable<_Tp>),
-                                          requires(__referenceable<decltype(::cuda::std::ranges::iter_move(__t))>)));
-
-template <class _Tp>
-_CCCL_CONCEPT __can_iter_rvalue_reference_t = _CCCL_FRAGMENT(__can_iter_rvalue_reference_t_, _Tp);
+_CCCL_CONCEPT __can_iter_rvalue_reference_t = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(
+  requires(__dereferenceable<_Tp>), _Satisfies(__referenceable)::cuda::std::ranges::iter_move(__t));
 
 template <class _Tp>
 using __iter_rvalue_reference_t _CCCL_NODEBUG = decltype(::cuda::std::ranges::iter_move(::cuda::std::declval<_Tp&>()));

@@ -55,10 +55,10 @@ Both functions take these controls:
 # Expose CUTLASS Merge Sort entry points for keys and key/value pairs.
 #
 # ``cuda.coop.cutlass.merge_sort_keys`` and ``merge_sort_pairs`` accept
-# readable ThreadData payloads and CuTe register tensors or TensorSSA values.
-# Snapshot readable ThreadData or adapt register inputs before lowering. Both
-# sorts return fresh ThreadData without changing the inputs, so read-only
-# inputs work. Key/value pairs keep independent dtypes and matching extents.
+# ThreadData payloads and CuTe register tensors or TensorSSA values, which
+# ``_as_payload`` converts. Both sorts return fresh ThreadData without
+# changing the inputs. Key/value pairs keep independent dtypes and matching
+# extents.
 
 from __future__ import annotations
 
@@ -72,10 +72,9 @@ from cuda.coop.cutlass._validation import (
 
 from ._temp_storage import TempStorage
 from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
+    _PAYLOAD_FORMS,
     ThreadData,
-    _snapshot_readable_payload,
+    _as_payload,
 )
 from ._thread_group import (
     _require_complete_warp_partition,
@@ -84,8 +83,8 @@ from ._thread_group import (
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
     WarpGroup,
+    _RegisterPayload,
 )
 
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
@@ -102,8 +101,8 @@ def _merge_sort(
     """Validate the public sort form and resolve its complete group.
 
     Require count and sentinel together for partial tiles, and allow explicit
-    scratch only for blocks. Snapshot each readable operand before checking
-    pair extents. Launch facts then determine the exact block shape and
+    scratch only for blocks. Adapt each operand before checking pair
+    extents. Launch facts then determine the exact block shape and
     complete warp partition needed by planning.
     """
 
@@ -128,13 +127,11 @@ def _merge_sort(
                 "Merge Sort temp_storage applies only to block groups"
             )
         _validate_temp_storage(primitive, temp_storage)
-    keys = _snapshot_readable_payload(keys, name="keys", primitive=primitive)
+    keys = _as_payload(keys, primitive=primitive, name="keys")
     values = (
         None
         if values is None
-        else _snapshot_readable_payload(
-            values, name="values", primitive=primitive
-        )
+        else _as_payload(values, primitive=primitive, name="values")
     )
     if values is not None and keys.items_per_thread != values.items_per_thread:
         raise ValueError(
@@ -166,9 +163,7 @@ def _merge_sort(
 
 def merge_sort_keys(
     group: BlockGroup | WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
     /,
     *,
     descending: bool = False,
@@ -192,15 +187,13 @@ def merge_sort_keys(
         lanes can skip the call while the others make it.
     keys : ThreadData, CuTe register tensor or TensorSSA
         This thread's keys, with the same item count in every thread. A key
-        has one of the ten element types listed under
+        has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`.
 
         A register tensor or ``TensorSSA`` is read as a payload, and the
         result is a ``ThreadData`` that ``to_register_tensor`` or
-        ``to_tensor_ssa`` converts back. An object of your own that has
-        ``items_per_thread``, ``dtype``, ``len()`` and integer indexing is
-        read as a payload too. With one key per thread, pass a payload of
-        one item, such as the one ``load`` returns with
+        ``to_tensor_ssa`` converts back. With one key per thread, pass a
+        payload of one item, such as the one ``load`` returns with
         ``items_per_thread=1``. A scalar such as ``keys[0]`` is rejected
         when the kernel is compiled, and so is a tensor in global or shared
         memory.
@@ -233,7 +226,7 @@ def merge_sort_keys(
         value.
 
         A Python integer or float must be within the range of the key
-        type. A Python float needs a ``Float32`` or ``Float64`` key type,
+        type. A Python float needs a floating-point key type,
         and it can also be an infinity. A NumPy or CuTe scalar must have
         the key type, and a CuTe scalar can be computed while the kernel
         runs. NaN is rejected when it is a Python or NumPy value. A CuTe
@@ -269,7 +262,7 @@ def merge_sort_keys(
     -----
     Keys are compared with the element type's own less-than or
     greater-than. Keys that compare equal come out in an unspecified order.
-    With ``Float32`` or ``Float64`` keys, a NaN among the keys that take
+    With floating-point keys, a NaN among the keys that take
     part leaves the whole result unspecified, the other keys included.
 
     CUB's comparison functor and ``StableSort`` have no counterpart here.
@@ -326,12 +319,8 @@ def merge_sort_keys(
 
 def merge_sort_pairs(
     group: BlockGroup | WarpGroup,
-    keys: ReadableThreadDataLike[_KeyT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
-    values: ReadableThreadDataLike[_ValueT]
-    | CutlassTensorSample
-    | CutlassTensorSSASample,
+    keys: ThreadData[_KeyT] | _RegisterPayload,
+    values: ThreadData[_ValueT] | _RegisterPayload,
     /,
     *,
     descending: bool = False,
@@ -349,7 +338,7 @@ def merge_sort_pairs(
     values : ThreadData, CuTe register tensor or TensorSSA
         This thread's values, one for each key: item ``i`` of ``values``
         belongs to item ``i`` of ``keys``, and the two have the same item
-        count. A value has one of the ten element types listed under
+        count. A value has one of the twelve element types listed under
         :ref:`ThreadData <coop-thread-data>`, and its type can differ from
         the key type. ``values`` takes every form that ``keys`` takes, and
         the two can have different forms, such as a ``ThreadData`` and a
@@ -391,6 +380,11 @@ def merge_sort_pairs(
         :end-before: # cutlass-merge-sort-example-end
         :dedent: 4
     """
+    if values is None:
+        raise TypeError(
+            f"{_SCOPE}.merge_sort_pairs values must be {_PAYLOAD_FORMS}; "
+            "got None"
+        )
     return _merge_sort(
         group,
         keys,

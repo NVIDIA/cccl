@@ -7,9 +7,9 @@
 ``cuda.coop.cutlass``: Cooperative Primitives for CuTe Kernels
 ==============================================================
 
-``cuda.coop.cutlass`` brings CUB's block and warp primitives to kernels
-written in the CUTLASS CuTe DSL. The threads of a block or warp call one
-function together to load and store data, reduce, scan, sort, select and more.
+``cuda.coop.cutlass`` brings CUB primitives to kernels written in the
+CUTLASS CuTe DSL. Each thread can sum its own items. The threads of a
+block or warp can load and store data, reduce, scan, sort and select together.
 
 This kernel computes a running sum across a block of 128 threads:
 
@@ -27,8 +27,8 @@ Installation
 ------------
 
 On Linux or Windows with a CUDA 13-capable NVIDIA driver, use the
-``[cu13]`` extra to install CUDA Toolkit 13.4 headers and NVRTC together
-with a compatible version of nvJitLink:
+``[cu13]`` extra to install compatible CUDA 13 headers, NVRTC and
+nvJitLink:
 
 .. code-block:: bash
 
@@ -49,7 +49,7 @@ Requirements
 ~~~~~~~~~~~~
 
 * Python 3.10 or later.
-* On Windows, linking kernels requires nvJitLink 13.4 or later in the
+* On Windows, linking kernels requires nvJitLink 13.5 or later in the
   CUDA 13 series. The ``[cu13]`` extra installs a compatible linker.
 * CUDA Toolkit 13 and a compatible driver. On Linux with CuTe DSL
   4.9.0, use NVRTC 13.1 through 13.4.

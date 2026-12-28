@@ -17,6 +17,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstdlib>
+
 using namespace cuda::experimental::stf;
 using namespace cuda::experimental::stf::sump;
 

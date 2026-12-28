@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -139,32 +140,37 @@ def artifact_lock(path: str, *, scope: str):
                     "provider artifact lock is not owned by this user"
                 )
             if os.name == "nt":
-                if lock_stat.st_size == 0:
-                    os.write(descriptor, b"\0")
-                os.lseek(descriptor, 0, os.SEEK_SET)
-                msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
+                # An empty file can be locked beyond EOF. Writing the first
+                # byte would race another process locking the same range.
+                while True:
+                    try:
+                        msvcrt.locking(descriptor, msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError as exc:
+                        # The CRT gives up after ten seconds of contention.
+                        if exc.errno != errno.EDEADLK:
+                            raise
             else:
                 fcntl.flock(descriptor, fcntl.LOCK_EX)
         except OSError as exc:
-            if descriptor is not None and os.getpid() == descriptor_owner_pid:
-                _close_artifact_lock_descriptor(descriptor)
             raise DSLRuntimeError(
                 f"Failed locking {scope} provider cache artifact.",
                 cause=exc,
             ) from exc
-        assert descriptor is not None
-        try:
-            yield
+        else:
+            try:
+                yield
+            finally:
+                if os.getpid() == descriptor_owner_pid:
+                    try:
+                        if os.name == "nt":
+                            msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
+                        else:
+                            fcntl.flock(descriptor, fcntl.LOCK_UN)
+                    except OSError:
+                        pass
         finally:
-            if os.getpid() == descriptor_owner_pid:
-                try:
-                    if os.name == "nt":
-                        os.lseek(descriptor, 0, os.SEEK_SET)
-                        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
-                    else:
-                        fcntl.flock(descriptor, fcntl.LOCK_UN)
-                except OSError:
-                    pass
+            if descriptor is not None and os.getpid() == descriptor_owner_pid:
                 _close_artifact_lock_descriptor(descriptor)
 
 
@@ -256,6 +262,13 @@ def ensure_cache_dir(scope: str) -> str:
             cause=exc,
         ) from exc
     return cache_dir
+
+
+def artifact_path(stem: str, *, scope: str) -> str:
+    # Older Windows workers write byte zero before taking their lock. Keep
+    # their artifacts and locks separate during an upgrade or rollback.
+    suffix = ".v2.ltoir" if os.name == "nt" else ".ltoir"
+    return os.path.join(ensure_cache_dir(scope), stem + suffix)
 
 
 def write_binary_atomic(

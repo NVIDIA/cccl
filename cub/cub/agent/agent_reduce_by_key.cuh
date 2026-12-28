@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -31,6 +31,8 @@
 #include <cub/iterator/cache_modified_input_iterator.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/thread/thread_operators.cuh>
+#include <cub/util_arch.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 #include <thrust/type_traits/unwrap_contiguous_iterator.h>
@@ -205,28 +207,28 @@ struct AgentReduceByKey
   // for keys Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedKeysInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
-                     KeysInputIteratorT>;
+  using WrappedKeysInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<KeysInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, KeyInputT, OffsetT>,
+    KeysInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedValuesInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                     ValuesInputIteratorT>;
+  using WrappedValuesInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<ValuesInputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    ValuesInputIteratorT>;
 
   // Cache-modified Input iterator wrapper type (for applying cache modifier)
   // for fixup values Wrap the native input pointer or contiguous iterator with
   // CacheModifiedValuesInputIterator or directly use the supplied input
   // iterator type
-  using WrappedFixupInputIteratorT =
-    ::cuda::std::_If<THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
-                     CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
-                     AggregatesOutputIteratorT>;
+  using WrappedFixupInputIteratorT = ::cuda::std::conditional_t<
+    THRUST_NS_QUALIFIER::is_contiguous_iterator_v<AggregatesOutputIteratorT>,
+    detail::CacheModifiedInputIterator<AgentReduceByKeyPolicyT::LOAD_MODIFIER, ValueInputT, OffsetT>,
+    AggregatesOutputIteratorT>;
 
   // Reduce-value-by-segment scan operator
   using ReduceBySegmentOpT = ReduceBySegmentOp<ReductionOpT>;
@@ -524,7 +526,9 @@ struct AgentReduceByKey
     // Load keys
     if (IsLastTile)
     {
-      BlockLoadKeysT(temp_storage.load_keys).Load(d_keys_in + tile_offset, keys, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadKeysT(temp_storage.load_keys)
+        .Load(d_keys_in + tile_offset, keys, num_remaining, *(d_keys_in + tile_offset));
     }
     else
     {
@@ -555,7 +559,9 @@ struct AgentReduceByKey
     // Load values
     if (IsLastTile)
     {
-      BlockLoadValuesT(temp_storage.load_values).Load(d_values_in + tile_offset, values, num_remaining);
+      // Fill out-of-bounds items with the first element of the tile because collectives are not suffix guarded
+      BlockLoadValuesT(temp_storage.load_values)
+        .Load(d_values_in + tile_offset, values, num_remaining, *(d_values_in + tile_offset));
     }
     else
     {

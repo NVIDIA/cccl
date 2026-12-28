@@ -41,7 +41,7 @@ using IntBufferViewBase = BufferViewBase<int>;
 
 struct SimpleView : IntBufferViewBase
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   SimpleView() = default;
 
   template <class T>
@@ -49,9 +49,9 @@ struct SimpleView : IntBufferViewBase
       : IntBufferViewBase(cuda::std::forward<T>(input))
   {}
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-  // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+  // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
   using IntBufferViewBase::IntBufferViewBase;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr int* begin() const
   {
     return buffer_;
@@ -65,7 +65,7 @@ static_assert(cuda::std::ranges::__simple_view<SimpleView>);
 
 struct ConstNotRange : IntBufferViewBase
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   ConstNotRange() = default;
 
   template <class T>
@@ -73,9 +73,9 @@ struct ConstNotRange : IntBufferViewBase
       : IntBufferViewBase(cuda::std::forward<T>(input))
   {}
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-  // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+  // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
   using IntBufferViewBase::IntBufferViewBase;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr int* begin()
   {
     return buffer_;
@@ -90,7 +90,7 @@ static_assert(!cuda::std::ranges::range<const ConstNotRange>);
 
 struct NonSimple : IntBufferViewBase
 {
-#if TEST_COMPILER(NVRTC) // nvbug 3961621
+#if TEST_CUDA_COMPILER(NVRTC) // nvbug 3961621
   NonSimple() = default;
 
   template <class T>
@@ -98,9 +98,9 @@ struct NonSimple : IntBufferViewBase
       : IntBufferViewBase(cuda::std::forward<T>(input))
   {}
 #else // ^^^ C++20 ^^^ / vvv C++17 vvv
-  // ^^^ TEST_COMPILER(NVRTC) ^^^ / vvv !TEST_COMPILER(NVRTC) vvv
+  // ^^^ TEST_CUDA_COMPILER(NVRTC) ^^^ / vvv !TEST_CUDA_COMPILER(NVRTC) vvv
   using IntBufferViewBase::IntBufferViewBase;
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
   TEST_FUNC constexpr const int* begin() const
   {
     return buffer_;

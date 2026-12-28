@@ -14,8 +14,6 @@
 #include <cuda/latch>
 #include <cuda/std/latch>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   static_assert(cuda::std::latch::max() > 0);

@@ -54,7 +54,7 @@ template <class _Tp,
           class _Policy               = ::cuda::experimental::cuco::default_hll_policy<_Tp>>
 class hyperloglog_ref
 {
-  using __impl_type = ::cuda::experimental::cuco::__hyperloglog_impl<_Tp, _Scope, _Policy>;
+  using __impl_type _CCCL_NODEBUG = ::cuda::experimental::cuco::__hyperloglog_impl<_Tp, _Scope, _Policy>;
 
   __impl_type __impl; ///< Implementation object
 

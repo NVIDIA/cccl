@@ -7,20 +7,31 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_store.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_merge_sort.cuh>
+#include <cub/device/dispatch/tuning/tuning_merge_sort.cuh>
+#include <cub/thread/thread_load.cuh>
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
+#include <cuda/devices>
 #include <cuda/execution>
 #include <cuda/std/cstdint>
-#include <cuda/stream>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
+#include <cuda/stream> // IWYU pragma: keep
 
-#include <sstream>
+#include <cstddef>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
 #include "catch2_test_launch_helper.h"
-#include <c2h/device_and_stream.h>
+#include "stream_registry_factory.h" // IWYU pragma: keep
+#include <c2h/catch2_test_helper.h>
+#include <c2h/device_and_stream.h> // IWYU pragma: keep
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceMergeSort::SortPairs, device_merge_sort_pairs);
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceMergeSort::SortKeys, device_merge_sort_keys);
@@ -1193,6 +1204,12 @@ CUB_TEST("Test MergeSortPolicy properties", "[merge_sort][device]", CUB_SMALL)
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

@@ -21,12 +21,14 @@
  * resources, and runs tasks on every place.
  */
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 
 #include <cuda/experimental/stf.cuh>
 
 #include <cstdio>
 #include <cstdlib>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::stf;
 

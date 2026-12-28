@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -45,7 +45,7 @@ template <typename CastType = void, typename Input>
 to_array(const Input& input)
 {
   using InputType = ::cuda::std::iter_value_t<Input>;
-  using CastType1 = ::cuda::std::_If<::cuda::std::is_void_v<CastType>, InputType, CastType>;
+  using CastType1 = ::cuda::std::conditional_t<::cuda::std::is_void_v<CastType>, InputType, CastType>;
   return _CUB::detail::to_array_impl<CastType1>(input, ::cuda::std::make_index_sequence<static_size_v<Input>>{});
 }
 

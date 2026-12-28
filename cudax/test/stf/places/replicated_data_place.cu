@@ -18,6 +18,14 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdio>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+#include <cuda.h>
+
 using namespace cuda::experimental::stf;
 
 #if _CCCL_CTK_AT_LEAST(12, 4)

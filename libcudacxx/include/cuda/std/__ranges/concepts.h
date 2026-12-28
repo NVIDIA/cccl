@@ -156,13 +156,8 @@ _CCCL_CONCEPT input_range =
 // clang-format on
 
 template <class _Range>
-_CCCL_CONCEPT_FRAGMENT(
-  __borrowed_range_,
-  requires()(requires(range<_Range>),
-             requires((is_lvalue_reference_v<_Range> || enable_borrowed_range<remove_cvref_t<_Range>>) )));
-
-template <class _Range>
-_CCCL_CONCEPT borrowed_range = _CCCL_FRAGMENT(__borrowed_range_, _Range);
+_CCCL_CONCEPT borrowed_range = _CCCL_REQUIRES_EXPR((_Range))(
+  requires(range<_Range>), requires((is_lvalue_reference_v<_Range> || enable_borrowed_range<remove_cvref_t<_Range>>) ));
 
 // `iterator_t` defined in <__ranges/access.h>
 
@@ -186,11 +181,8 @@ using range_common_reference_t = enable_if_t<range<_Rp>, iter_common_reference_t
 
 // [range.sized]
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__sized_range_,
-                       requires(_Tp& __t)(requires(range<_Tp>), typename(decltype(::cuda::std::ranges::size(__t)))));
-
-template <class _Tp>
-_CCCL_CONCEPT sized_range = _CCCL_FRAGMENT(__sized_range_, _Tp);
+_CCCL_CONCEPT sized_range =
+  _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(requires(range<_Tp>), typename(decltype(::cuda::std::ranges::size(__t))));
 
 template <class _Rp>
 using range_size_t = enable_if_t<sized_range<_Rp>, decltype(::cuda::std::ranges::size(::cuda::std::declval<_Rp&>()))>;
@@ -203,82 +195,50 @@ using range_size_t = enable_if_t<sized_range<_Rp>, decltype(::cuda::std::ranges:
 // `view_base` defined in <__ranges/enable_view.h>
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__view_, requires()(requires(range<_Tp>), requires(movable<_Tp>), requires(enable_view<_Tp>)));
-
-template <class _Tp>
-_CCCL_CONCEPT view = _CCCL_FRAGMENT(__view_, _Tp);
+_CCCL_CONCEPT view =
+  _CCCL_REQUIRES_EXPR((_Tp))(requires(range<_Tp>), requires(movable<_Tp>), requires(enable_view<_Tp>));
 
 template <class _Range>
-_CCCL_CONCEPT_FRAGMENT(
-  __simple_view_,
-  requires()(requires(view<_Range>),
-             requires(range<const _Range>),
-             requires(same_as<iterator_t<_Range>, iterator_t<const _Range>>),
-             requires(same_as<sentinel_t<_Range>, sentinel_t<const _Range>>)));
-
-template <class _Range>
-_CCCL_CONCEPT __simple_view = _CCCL_FRAGMENT(__simple_view_, _Range);
+_CCCL_CONCEPT __simple_view = _CCCL_REQUIRES_EXPR((_Range))(
+  requires(view<_Range>),
+  requires(range<const _Range>),
+  requires(same_as<iterator_t<_Range>, iterator_t<const _Range>>),
+  requires(same_as<sentinel_t<_Range>, sentinel_t<const _Range>>));
 
 // [range.refinements], other range refinements
 template <class _Rp, class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__output_range_,
-                       requires()(requires(range<_Rp>), requires(output_iterator<iterator_t<_Rp>, _Tp>)));
-
-template <class _Rp, class _Tp>
-_CCCL_CONCEPT output_range = _CCCL_FRAGMENT(__output_range_, _Rp, _Tp);
+_CCCL_CONCEPT output_range =
+  _CCCL_REQUIRES_EXPR((_Rp, _Tp))(requires(range<_Rp>), requires(output_iterator<iterator_t<_Rp>, _Tp>));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__forward_range_,
-                       requires()(requires(input_range<_Tp>), requires(forward_iterator<iterator_t<_Tp>>)));
+_CCCL_CONCEPT forward_range =
+  _CCCL_REQUIRES_EXPR((_Tp))(requires(input_range<_Tp>), requires(forward_iterator<iterator_t<_Tp>>));
 
 template <class _Tp>
-_CCCL_CONCEPT forward_range = _CCCL_FRAGMENT(__forward_range_, _Tp);
+_CCCL_CONCEPT bidirectional_range =
+  _CCCL_REQUIRES_EXPR((_Tp))(requires(forward_range<_Tp>), requires(bidirectional_iterator<iterator_t<_Tp>>));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__bidirectional_range_,
-                       requires()(requires(forward_range<_Tp>), requires(bidirectional_iterator<iterator_t<_Tp>>)));
+_CCCL_CONCEPT random_access_range =
+  _CCCL_REQUIRES_EXPR((_Tp))(requires(bidirectional_range<_Tp>), requires(random_access_iterator<iterator_t<_Tp>>));
 
 template <class _Tp>
-_CCCL_CONCEPT bidirectional_range = _CCCL_FRAGMENT(__bidirectional_range_, _Tp);
+_CCCL_CONCEPT contiguous_range = _CCCL_REQUIRES_EXPR((_Tp), _Tp& __t)(
+  requires(random_access_range<_Tp>),
+  requires(contiguous_iterator<iterator_t<_Tp>>),
+  _Same_as(add_pointer_t<range_reference_t<_Tp>>)::cuda::std::ranges::data(__t));
 
 template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __random_access_range_,
-  requires()(requires(bidirectional_range<_Tp>), requires(random_access_iterator<iterator_t<_Tp>>)));
+_CCCL_CONCEPT common_range =
+  _CCCL_REQUIRES_EXPR((_Tp))(requires(range<_Tp>), requires(same_as<iterator_t<_Tp>, sentinel_t<_Tp>>));
 
 template <class _Tp>
-_CCCL_CONCEPT random_access_range = _CCCL_FRAGMENT(__random_access_range_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __contiguous_range_,
-  requires(_Tp& __t)(
-    requires(random_access_range<_Tp>),
-    requires(contiguous_iterator<iterator_t<_Tp>>),
-    requires(same_as<decltype(::cuda::std::ranges::data(__t)), add_pointer_t<range_reference_t<_Tp>>>)));
-
-template <class _Tp>
-_CCCL_CONCEPT contiguous_range = _CCCL_FRAGMENT(__contiguous_range_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(__common_range_,
-                       requires()(requires(range<_Tp>), requires(same_as<iterator_t<_Tp>, sentinel_t<_Tp>>)));
-
-template <class _Tp>
-_CCCL_CONCEPT common_range = _CCCL_FRAGMENT(__common_range_, _Tp);
-
-template <class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __viewable_range_,
-  requires()(requires(range<_Tp>),
-             requires(((view<remove_cvref_t<_Tp>> && constructible_from<remove_cvref_t<_Tp>, _Tp>)
-                       || (!view<remove_cvref_t<_Tp>>
-                           && (is_lvalue_reference_v<_Tp>
-                               || (movable<remove_reference_t<_Tp>>
-                                   && !__is_cuda_std_initializer_list<remove_cvref_t<_Tp>>) ))))));
-
-template <class _Tp>
-_CCCL_CONCEPT viewable_range = _CCCL_FRAGMENT(__viewable_range_, _Tp);
+_CCCL_CONCEPT viewable_range = _CCCL_REQUIRES_EXPR((_Tp))(
+  requires(range<_Tp>),
+  requires(((view<remove_cvref_t<_Tp>> && constructible_from<remove_cvref_t<_Tp>, _Tp>)
+            || (!view<remove_cvref_t<_Tp>>
+                && (is_lvalue_reference_v<_Tp>
+                    || (movable<remove_reference_t<_Tp>> && !__is_cuda_std_initializer_list<remove_cvref_t<_Tp>>) )))));
 
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
@@ -288,12 +248,8 @@ template <class _Range, class _Tp>
 concept __container_compatible_range = input_range<_Range> && convertible_to<range_reference_t<_Range>, _Tp>;
 #else // ^^^ _CCCL_HAS_CONCEPTS() ^^^ / vvv !_CCCL_HAS_CONCEPTS() vvv
 template <class _Range, class _Tp>
-_CCCL_CONCEPT_FRAGMENT(
-  __container_compatible_range_,
-  requires()(requires(input_range<_Range>), requires(convertible_to<range_reference_t<_Range>, _Tp>)));
-
-template <class _Range, class _Tp>
-_CCCL_CONCEPT __container_compatible_range = _CCCL_FRAGMENT(__container_compatible_range_, _Range, _Tp);
+_CCCL_CONCEPT __container_compatible_range = _CCCL_REQUIRES_EXPR(
+  (_Range, _Tp))(requires(input_range<_Range>), requires(convertible_to<range_reference_t<_Range>, _Tp>));
 #endif // ^^^ !_CCCL_HAS_CONCEPTS() ^^^
 
 _CCCL_END_NAMESPACE_CUDA_STD_RANGES

@@ -17,9 +17,11 @@
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include "pointer_comparison_test_helper.hpp"
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
+
+#include <nv/target>
 
 // ensure that we allow `__device__` functions too
 struct with_device_op

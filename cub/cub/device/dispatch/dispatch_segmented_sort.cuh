@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,12 +18,15 @@
 #include <cub/block/block_load.cuh>
 #include <cub/detail/cc_dispatch.cuh>
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/device_double_buffer.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/detail/temporary_storage.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_three_way_partition.cuh>
@@ -33,8 +36,9 @@
 #include <cub/device/dispatch/tuning/tuning_three_way_partition.cuh>
 #include <cub/thread/thread_load.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
 #include <cub/util_namespace.cuh>
+#include <cub/util_temporary_storage.cuh>
 #include <cub/warp/warp_load.cuh>
 #include <cub/warp/warp_store.cuh>
 
@@ -114,12 +118,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN cudaError_t device_segmented_sort_c
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -163,12 +161,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN cudaError_t device_segmented_sort_c
                   d_final_values,
                   d_begin_offsets,
                   d_end_offsets)))
-    {
-      return error;
-    }
-
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
     {
       return error;
     }
@@ -981,12 +973,6 @@ private:
       return error;
     }
 
-    // Check for failure to launch
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     return CubDebug(_CUB::detail::DebugSyncStream(stream));
   }
@@ -1242,11 +1228,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE cudaError_t sort_
                 d_values_double_buffer,
                 d_begin_offsets,
                 d_end_offsets)))
-  {
-    return error;
-  }
-
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
   {
     return error;
   }

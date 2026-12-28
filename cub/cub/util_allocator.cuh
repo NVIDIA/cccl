@@ -9,13 +9,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/util_allocator.cuh> is not supported when compiling with NVRTC, which supports device code only. You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -404,7 +404,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
 
     if (device == INVALID_DEVICE_ORDINAL)
     {
-      error = CubDebug(cudaGetDevice(&entrypoint_device));
+      error = CubDebug(::cudaGetDevice(&entrypoint_device));
       if (cudaSuccess != error)
       {
         return error;
@@ -453,7 +453,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
         }
         else
         {
-          const cudaError_t event_status = cudaEventQuery(block_itr->ready_event);
+          const cudaError_t event_status = ::cudaEventQuery(block_itr->ready_event);
           if (event_status != cudaErrorNotReady)
           {
             // This should probably be handled probably, but the class is deprecated so oh well.
@@ -501,13 +501,13 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       // Set runtime's current device to specified device (entrypoint may not be set)
       if (device != entrypoint_device)
       {
-        error = CubDebug(cudaGetDevice(&entrypoint_device));
+        error = CubDebug(::cudaGetDevice(&entrypoint_device));
         if (cudaSuccess != error)
         {
           return error;
         }
 
-        error = CubDebug(cudaSetDevice(device));
+        error = CubDebug(::cudaSetDevice(device));
         if (cudaSuccess != error)
         {
           return error;
@@ -515,7 +515,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       }
 
       // Attempt to allocate
-      error = CubDebug(cudaMalloc(&search_key.d_ptr, search_key.bytes));
+      error = CubDebug(::cudaMalloc(&search_key.d_ptr, search_key.bytes));
       if (error == cudaErrorMemoryAllocation)
       {
         // The allocation attempt failed: free all cached blocks on device and retry
@@ -527,7 +527,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
 #endif
 
         error = cudaSuccess; // Reset the error we will return
-        static_cast<void>(cudaGetLastError()); // Reset CUDART's error
+        static_cast<void>(::cudaGetLastError()); // Reset CUDART's error
 
         // Lock
         mutex.lock();
@@ -543,13 +543,13 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
           // on the current device
 
           // Free device memory and destroy stream event.
-          error = CubDebug(cudaFree(block_itr->d_ptr));
+          error = CubDebug(::cudaFree(block_itr->d_ptr));
           if (cudaSuccess != error)
           {
             break;
           }
 
-          error = CubDebug(cudaEventDestroy(block_itr->ready_event));
+          error = CubDebug(::cudaEventDestroy(block_itr->ready_event));
           if (cudaSuccess != error)
           {
             break;
@@ -582,7 +582,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
         }
 
         // Try to allocate again
-        error = CubDebug(cudaMalloc(&search_key.d_ptr, search_key.bytes));
+        error = CubDebug(::cudaMalloc(&search_key.d_ptr, search_key.bytes));
         if (cudaSuccess != error)
         {
           return error;
@@ -590,7 +590,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       }
 
       // Create ready event
-      error = CubDebug(cudaEventCreateWithFlags(&search_key.ready_event, cudaEventDisableTiming));
+      error = CubDebug(::cudaEventCreateWithFlags(&search_key.ready_event, cudaEventDisableTiming));
 
       if (cudaSuccess != error)
       {
@@ -614,7 +614,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       // Attempt to revert back to previous device if necessary
       if ((entrypoint_device != INVALID_DEVICE_ORDINAL) && (entrypoint_device != device))
       {
-        error = CubDebug(cudaSetDevice(entrypoint_device));
+        error = CubDebug(::cudaSetDevice(entrypoint_device));
         if (cudaSuccess != error)
         {
           return error;
@@ -678,7 +678,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
 
     if (device == INVALID_DEVICE_ORDINAL)
     {
-      error = CubDebug(cudaGetDevice(&entrypoint_device));
+      error = CubDebug(::cudaGetDevice(&entrypoint_device));
       if (cudaSuccess != error)
       {
         return error;
@@ -689,13 +689,13 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
     // Set the device before recording the ready event or changing allocator state.
     if (device != entrypoint_device)
     {
-      error = CubDebug(cudaGetDevice(&entrypoint_device));
+      error = CubDebug(::cudaGetDevice(&entrypoint_device));
       if (cudaSuccess != error)
       {
         return error;
       }
 
-      error = CubDebug(cudaSetDevice(device));
+      error = CubDebug(::cudaSetDevice(device));
       if (cudaSuccess != error)
       {
         return error;
@@ -717,14 +717,14 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       // as soon as the allocator mutex is released.
       if ((search_key.bin != INVALID_BIN) && (cached_bytes[device].free + search_key.bytes <= max_cached_bytes))
       {
-        error = CubDebug(cudaEventRecord(search_key.ready_event, search_key.associated_stream));
+        error = CubDebug(::cudaEventRecord(search_key.ready_event, search_key.associated_stream));
         if (cudaSuccess != error)
         {
           // Leave the allocation live if recording fails.
           mutex.unlock();
           if (entrypoint_device != device)
           {
-            static_cast<void>(CubDebug(cudaSetDevice(entrypoint_device)));
+            static_cast<void>(CubDebug(::cudaSetDevice(entrypoint_device)));
           }
           return error;
         }
@@ -762,13 +762,13 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
     if (!recached)
     {
       // Free the allocation from the runtime and cleanup the event.
-      error = CubDebug(cudaFree(d_ptr));
+      error = CubDebug(::cudaFree(d_ptr));
       if (cudaSuccess != error)
       {
         return error;
       }
 
-      error = CubDebug(cudaEventDestroy(search_key.ready_event));
+      error = CubDebug(::cudaEventDestroy(search_key.ready_event));
       if (cudaSuccess != error)
       {
         return error;
@@ -790,7 +790,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
     // Reset device
     if ((entrypoint_device != INVALID_DEVICE_ORDINAL) && (entrypoint_device != device))
     {
-      error = CubDebug(cudaSetDevice(entrypoint_device));
+      error = CubDebug(::cudaSetDevice(entrypoint_device));
       if (cudaSuccess != error)
       {
         return error;
@@ -833,7 +833,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       // Get entry-point device ordinal if necessary
       if (entrypoint_device == INVALID_DEVICE_ORDINAL)
       {
-        error = CubDebug(cudaGetDevice(&entrypoint_device));
+        error = CubDebug(::cudaGetDevice(&entrypoint_device));
         if (cudaSuccess != error)
         {
           break;
@@ -843,7 +843,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       // Set current device ordinal if necessary
       if (begin->device != current_device)
       {
-        error = CubDebug(cudaSetDevice(begin->device));
+        error = CubDebug(::cudaSetDevice(begin->device));
         if (cudaSuccess != error)
         {
           break;
@@ -852,13 +852,13 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
       }
 
       // Free device memory
-      error = CubDebug(cudaFree(begin->d_ptr));
+      error = CubDebug(::cudaFree(begin->d_ptr));
       if (cudaSuccess != error)
       {
         break;
       }
 
-      error = CubDebug(cudaEventDestroy(begin->ready_event));
+      error = CubDebug(::cudaEventDestroy(begin->ready_event));
       if (cudaSuccess != error)
       {
         break;
@@ -886,7 +886,7 @@ struct CCCL_DEPRECATED_BECAUSE("cub::CachingDeviceAllocator is deprecated; use c
     // Attempt to revert back to entry-point device if necessary
     if (entrypoint_device != INVALID_DEVICE_ORDINAL)
     {
-      error = CubDebug(cudaSetDevice(entrypoint_device));
+      error = CubDebug(::cudaSetDevice(entrypoint_device));
       if (cudaSuccess != error)
       {
         return error;

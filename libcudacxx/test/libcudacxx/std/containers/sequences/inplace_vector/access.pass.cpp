@@ -10,7 +10,6 @@
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/initializer_list>
 #include <cuda/std/inplace_vector>
 #include <cuda/std/type_traits>
 
@@ -21,6 +20,8 @@
 #if TEST_HAS_EXCEPTIONS()
 #  include <stdexcept>
 #endif // TEST_HAS_EXCEPTIONS()
+
+#include <nv/target>
 
 template <class T>
 TEST_FUNC constexpr void test()

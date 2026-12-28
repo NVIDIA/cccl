@@ -8,7 +8,17 @@ cdef extern from "cccl/c/types.h":
         CCCL_OP_CPP_SOURCE
 
 
-cdef inline cccl_op_code_type _parse_code_type(str s) noexcept:
+cdef inline cccl_op_code_type _parse_code_type(str s):
     if s == "cpp_source":
         return CCCL_OP_CPP_SOURCE
-    return CCCL_OP_LTOIR
+    if s == "ltoir":
+        return CCCL_OP_LTOIR
+    raise ValueError(f"Unsupported device code type: {s!r}")
+
+
+cdef inline str _repr_code_type(cccl_op_code_type t):
+    if t == cccl_op_code_type.CCCL_OP_LTOIR:
+        return "ltoir"
+    if t == cccl_op_code_type.CCCL_OP_CPP_SOURCE:
+        return "cpp_source"
+    raise ValueError(f"Unsupported device code type: {<int>t}")  # pragma: no cover

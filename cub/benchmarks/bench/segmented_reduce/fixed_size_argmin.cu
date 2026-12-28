@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#include <cub/thread/thread_operators.cuh>
+
 #include <nvbench_helper.cuh>
 
 // %RANGE% TUNE_ITEMS_PER_VEC_LOAD_POW2 ipv 1:2:1
@@ -13,4 +15,4 @@
 
 using value_types = integral_types;
 using op_t        = cub::detail::arg_min;
-#include "fixed_size_base.cuh"
+#include "fixed_size_base.cuh" // IWYU pragma: keep

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,6 +20,7 @@
 #include <cub/agent/agent_topk.cuh>
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/cc_dispatch.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
@@ -30,6 +31,8 @@
 #include <cub/device/dispatch/tuning/tuning_topk.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -320,7 +323,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE cudaError_t dispatch(
     constexpr int bits_per_pass                               = active_policy.bits_per_pass;
     constexpr int tile_size                                   = threads_per_block * items_per_thread;
     const auto num_tiles      = static_cast<unsigned int>(::cuda::ceil_div(num_items, tile_size));
-    const int total_bits      = detail::radix::traits_t<key_in_t>::default_end_bit(decomposer);
+    const int total_bits      = _CUB::detail::radix::traits_t<key_in_t>::default_end_bit(decomposer);
     const int num_passes      = _CUB::detail::topk::calc_num_passes<bits_per_pass>(total_bits);
     constexpr int num_buckets = 1 << bits_per_pass;
 

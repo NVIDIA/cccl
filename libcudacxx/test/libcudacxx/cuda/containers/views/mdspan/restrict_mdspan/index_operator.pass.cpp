@@ -25,8 +25,11 @@
 //   * extents_type::index-cast(i) is a multidimensional index in extents_.
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
+#include <cuda/std/span>
 #include <cuda/std/type_traits>
 
 #include "../ConvertibleToIntegral.h"

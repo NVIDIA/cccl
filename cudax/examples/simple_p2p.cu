@@ -32,16 +32,23 @@
 
 #include <cuda/algorithm>
 #include <cuda/devices>
+#include <cuda/hierarchy>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/chrono>
+#include <cuda/std/span>
+#include <cuda/stream>
 
 #include <cuda/experimental/container.cuh>
 #include <cuda/experimental/launch.cuh>
 #include <cuda/experimental/memory_resource.cuh>
+#include <cuda/experimental/stream.cuh>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
+#include <vector>
 
 namespace cudax = cuda::experimental;
 
@@ -109,8 +116,7 @@ void benchmark_cross_device_ping_pong_copy(
   printf("Peer copy between GPU%d and GPU%d: %.2fGB/s\n",
          dev0_stream.device().get(),
          dev1_stream.device().get(),
-         (static_cast<float>(cpy_count * dev0_buffer.size_bytes()) / static_cast<float>(1024 * 1024 * 1024)
-          / duration.count()));
+         (static_cast<double>(cpy_count * dev0_buffer.size_bytes()) / (1024.0 * 1024 * 1024) / duration.count()));
 }
 
 template <typename BufferType>
@@ -167,7 +173,10 @@ void test_cross_device_access_from_kernel(
     const float expected = float(i % 4096) * 2.0f * 2.0f;
     if (host_span[i] != expected)
     {
-      printf("Verification error @ element %zu: val = %f, ref = %f\n", i, host_span[i], expected);
+      printf("Verification error @ element %zu: val = %f, ref = %f\n",
+             i,
+             static_cast<double>(host_span[i]),
+             static_cast<double>(expected));
 
       if (error_count++ > 10)
       {

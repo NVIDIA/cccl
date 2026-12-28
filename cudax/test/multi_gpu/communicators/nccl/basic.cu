@@ -17,6 +17,8 @@
 #include <nccl.h>
 #include <nccl_test_common.h>
 
+#include <c2h/catch2_test_helper.h>
+
 namespace
 {
 [[nodiscard]] ncclComm_t make_nccl_communicator_handle()

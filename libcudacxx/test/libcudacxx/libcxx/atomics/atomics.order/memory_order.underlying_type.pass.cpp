@@ -19,8 +19,6 @@
 #include <cuda/std/atomic>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 enum cpp17_memory_order
 {
   cpp17_memory_order_relaxed,

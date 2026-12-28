@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -22,10 +22,11 @@
 
 #include <cub/block/block_raking_layout.cuh>
 #include <cub/detail/constant.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/uninitialized_copy.cuh>
 #include <cub/thread/thread_scan.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_scan.cuh>
 
 CUB_NAMESPACE_BEGIN

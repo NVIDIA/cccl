@@ -16,6 +16,11 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 class ciphertext;

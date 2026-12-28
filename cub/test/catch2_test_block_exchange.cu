@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_exchange.cuh>
+#include <cub/util_arch.cuh>
 
 #include <thrust/memory.h>
 
@@ -22,7 +23,16 @@ enum class block_exchange_op
   scatter_to_striped_flagged
 };
 
-template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, typename T>
+template <typename T, int ItemsPerThread>
+__device__ void copy_items(const T (&src)[ItemsPerThread], T (&dst)[ItemsPerThread])
+{
+  for (int item = 0; item < ItemsPerThread; ++item)
+  {
+    dst[item] = src[item];
+  }
+}
+
+template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, bool InPlace, typename T>
 __global__ void block_exchange_kernel(T* data)
 {
   using block_exchange_t = cub::BlockExchange<T, BlockThreads, ItemsPerThread, WarpTimeSlicing>;
@@ -43,19 +53,55 @@ __global__ void block_exchange_kernel(T* data)
 
   if constexpr (Op == block_exchange_op::striped_to_blocked)
   {
-    exchange.StripedToBlocked(items);
+    if constexpr (InPlace)
+    {
+      exchange.StripedToBlocked(items);
+    }
+    else
+    {
+      T output[ItemsPerThread];
+      exchange.StripedToBlocked(items, output);
+      copy_items(output, items);
+    }
   }
   else if constexpr (Op == block_exchange_op::blocked_to_striped)
   {
-    exchange.BlockedToStriped(items);
+    if constexpr (InPlace)
+    {
+      exchange.BlockedToStriped(items);
+    }
+    else
+    {
+      T output[ItemsPerThread];
+      exchange.BlockedToStriped(items, output);
+      copy_items(output, items);
+    }
   }
   else if constexpr (Op == block_exchange_op::warp_striped_to_blocked)
   {
-    exchange.WarpStripedToBlocked(items);
+    if constexpr (InPlace)
+    {
+      exchange.WarpStripedToBlocked(items);
+    }
+    else
+    {
+      T output[ItemsPerThread];
+      exchange.WarpStripedToBlocked(items, output);
+      copy_items(output, items);
+    }
   }
   else if constexpr (Op == block_exchange_op::blocked_to_warp_striped)
   {
-    exchange.BlockedToWarpStriped(items);
+    if constexpr (InPlace)
+    {
+      exchange.BlockedToWarpStriped(items);
+    }
+    else
+    {
+      T output[ItemsPerThread];
+      exchange.BlockedToWarpStriped(items, output);
+      copy_items(output, items);
+    }
   }
   else
   {
@@ -104,10 +150,10 @@ __global__ void block_exchange_kernel(T* data)
   }
 }
 
-template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, typename T>
+template <block_exchange_op Op, int BlockThreads, int ItemsPerThread, bool WarpTimeSlicing, bool InPlace = true, typename T>
 void invoke_block_exchange(c2h::device_vector<T>& data)
 {
-  block_exchange_kernel<Op, BlockThreads, ItemsPerThread, WarpTimeSlicing>
+  block_exchange_kernel<Op, BlockThreads, ItemsPerThread, WarpTimeSlicing, InPlace>
     <<<1, BlockThreads>>>(thrust::raw_pointer_cast(data.data()));
 
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
@@ -245,6 +291,7 @@ using types = c2h::type_list<std::int64_t>;
 using block_threads     = c2h::enum_type_list<int, 32, 128>;
 using items_per_thread  = c2h::enum_type_list<int, 1, 4, 5, 8>;
 using warp_time_slicing = c2h::enum_type_list<bool, false, true>;
+using in_place          = c2h::enum_type_list<bool, true, false>;
 
 // Warp time-slicing is unsupported for guarded and flagged scatter exchanges:
 // https://github.com/NVIDIA/cccl/issues/870
@@ -261,13 +308,14 @@ struct params_t
   static constexpr int tile_size          = block_threads * items_per_thread;
 };
 
-CUB_TEST("Block exchange striped to blocked works in-place",
+CUB_TEST("Block exchange striped to blocked works",
          "[exchange][block]",
          CUB_SMALL,
          types,
          block_threads,
          items_per_thread,
-         warp_time_slicing)
+         warp_time_slicing,
+         in_place)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -282,18 +330,20 @@ CUB_TEST("Block exchange striped to blocked works in-place",
   invoke_block_exchange<block_exchange_op::striped_to_blocked,
                         params::block_threads,
                         params::items_per_thread,
-                        params::warp_time_slicing>(data);
+                        params::warp_time_slicing,
+                        c2h::get<4, TestType>::value>(data);
 
   REQUIRE(expected == data);
 }
 
-CUB_TEST("Block exchange blocked to striped works in-place",
+CUB_TEST("Block exchange blocked to striped works",
          "[exchange][block]",
          CUB_SMALL,
          types,
          block_threads,
          items_per_thread,
-         warp_time_slicing)
+         warp_time_slicing,
+         in_place)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -308,18 +358,20 @@ CUB_TEST("Block exchange blocked to striped works in-place",
   invoke_block_exchange<block_exchange_op::blocked_to_striped,
                         params::block_threads,
                         params::items_per_thread,
-                        params::warp_time_slicing>(data);
+                        params::warp_time_slicing,
+                        c2h::get<4, TestType>::value>(data);
 
   REQUIRE(expected == data);
 }
 
-CUB_TEST("Block exchange warp-striped to blocked works in-place",
+CUB_TEST("Block exchange warp-striped to blocked works",
          "[exchange][block]",
          CUB_SMALL,
          types,
          block_threads,
          items_per_thread,
-         warp_time_slicing)
+         warp_time_slicing,
+         in_place)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -334,18 +386,20 @@ CUB_TEST("Block exchange warp-striped to blocked works in-place",
   invoke_block_exchange<block_exchange_op::warp_striped_to_blocked,
                         params::block_threads,
                         params::items_per_thread,
-                        params::warp_time_slicing>(data);
+                        params::warp_time_slicing,
+                        c2h::get<4, TestType>::value>(data);
 
   REQUIRE(expected == data);
 }
 
-CUB_TEST("Block exchange blocked to warp-striped works in-place",
+CUB_TEST("Block exchange blocked to warp-striped works",
          "[exchange][block]",
          CUB_SMALL,
          types,
          block_threads,
          items_per_thread,
-         warp_time_slicing)
+         warp_time_slicing,
+         in_place)
 {
   using params = params_t<TestType>;
   using type   = typename params::type;
@@ -360,7 +414,8 @@ CUB_TEST("Block exchange blocked to warp-striped works in-place",
   invoke_block_exchange<block_exchange_op::blocked_to_warp_striped,
                         params::block_threads,
                         params::items_per_thread,
-                        params::warp_time_slicing>(data);
+                        params::warp_time_slicing,
+                        c2h::get<4, TestType>::value>(data);
 
   REQUIRE(expected == data);
 }

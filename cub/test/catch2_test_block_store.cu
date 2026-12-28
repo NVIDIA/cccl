@@ -2,13 +2,25 @@
 // SPDX-License-Identifier: BSD-3
 
 #include <cub/block/block_store.cuh>
+#include <cub/detail/it_traits.cuh>
 #include <cub/iterator/cache_modified_output_iterator.cuh>
-#include <cub/util_allocator.cuh>
+#include <cub/thread/thread_store.cuh>
 #include <cub/util_arch.cuh>
 
-#include <cuda/std/span>
+#include <thrust/copy.h> // IWYU pragma: keep
+#include <thrust/device_vector.h>
+#include <thrust/fill.h> // IWYU pragma: keep
+#include <thrust/memory.h>
+
+#include <cuda/std/span> // IWYU pragma: keep
+
+#include <cstdint>
+#include <ostream>
+#include <type_traits>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+#include <c2h/vector_generators.h>
 
 template <int ItemsPerThread, int ThreadsInBlock, cub::BlockStoreAlgorithm /* StoreAlgorithm */>
 struct output_idx
@@ -288,7 +300,7 @@ CUB_TEST("Block store works with caching iterators", "[store][block]", CUB_SMALL
   c2h::gen(C2H_SEED(10), d_input);
 
   c2h::device_vector<type> d_output(d_input.size());
-  const cub::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, type> out(
+  const cub::detail::CacheModifiedOutputIterator<cub::CacheStoreModifier::STORE_DEFAULT, type> out(
     thrust::raw_pointer_cast(d_output.data()));
 
   block_store<items_per_thread, threads_in_block, store_algorithm>(

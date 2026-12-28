@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <cuda/__cccl_config>
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
@@ -9,6 +8,7 @@
 #include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/array>
+#include <cuda/std/atomic>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
@@ -22,6 +22,7 @@
 #include <cuda/experimental/__cuco/capacity.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_set.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
+#include <cuda/experimental/__cuco/types.cuh>
 
 #include <stdexcept>
 
@@ -109,6 +110,14 @@ C2H_TEST("fixed_capacity_set capacity constructors", "[container][capacity]", pr
   REQUIRE(fixed.capacity() == valid);
   fixed.contains(context.stream, first, first + num_keys, results.begin());
   REQUIRE(context.all_equal(results.data(), num_keys, 1));
+
+  static_set erasable{context.stream, context.mr, empty_key{-1}, cudax::cuco::erased_key<int>{-2}};
+  REQUIRE(erasable.capacity() == valid);
+  REQUIRE(erasable.erased_key_sentinel() == -2);
+  REQUIRE(erasable.insert(context.stream, first, first + num_keys) == num_keys);
+  erasable.erase(context.stream, first, first + num_keys);
+  erasable.contains(context.stream, first, first + num_keys, results.begin());
+  REQUIRE(context.all_equal(results.data(), num_keys, 0));
 
   const dynamic_set zero{context.stream, context.mr, cuda::std::size_t{0}, empty_key{-1}};
   REQUIRE(zero.capacity() == cudax::cuco::make_valid_capacity<probing_type, 2>(cuda::std::size_t{0}));

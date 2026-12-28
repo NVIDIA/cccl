@@ -25,6 +25,7 @@
 #include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__type_traits/enable_if.h>
 #include <cuda/std/__type_traits/is_const.h> // IWYU pragma: keep
+#include <cuda/std/__type_traits/is_function.h>
 #include <cuda/std/__type_traits/is_object.h>
 #include <cuda/std/__type_traits/is_pointer.h> // IWYU pragma: keep
 #include <cuda/std/__type_traits/is_primary_template.h>
@@ -42,10 +43,11 @@ template <class _Ty>
 _CCCL_CONCEPT __has_member_difference_type = _CCCL_REQUIRES_EXPR((_Ty))(typename(typename _Ty::difference_type));
 
 // Pointers to void or functions have no valid subtraction, but nvcc 13.6 accepts that arithmetic
-// inside SFINAE. This also covers the C++17 `void*` case. Spelled out with partial specializations
+// inside SFINAE. Functions and references to functions decay to a function pointer, so they must be
+// excluded too. This also covers the C++17 `void*` case. Spelled out with partial specializations
 // because NVRTC in C++17 breaks range concepts if this uses `remove_pointer_t<remove_reference_t<_Tp>>`.
 template <class _Tp>
-inline constexpr bool __is_valid_minus_operand = true;
+inline constexpr bool __is_valid_minus_operand = !is_function_v<_Tp>;
 template <class _Tp>
 inline constexpr bool __is_valid_minus_operand<_Tp&> = __is_valid_minus_operand<_Tp>;
 template <class _Tp>

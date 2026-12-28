@@ -3,23 +3,37 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_reduce.cuh>
+#include <cub/device/device_reduce.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/dispatch_reduce.cuh>
-#include <cub/util_type.cuh>
+#include <cub/device/dispatch/tuning/tuning_reduce.cuh>
+#include <cub/thread/thread_load.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/functional.h>
+#include <thrust/memory.h>
 #include <thrust/random.h>
 #include <thrust/sequence.h>
 #include <thrust/shuffle.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
+#include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/execution.tune.h>
+#include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/limits>
 
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <numeric>
 
-#include "catch2_test_device_reduce.cuh"
 #include "cub_test_macros.h"
-#include <c2h/generators.h>
+#include <c2h/catch2_test_helper.h>
 
 using float_type_list =
   c2h::type_list<float
@@ -289,6 +303,29 @@ CUB_TEST("Nondeterministic Device reduce works with float and double on gpu with
   h_expected[0] = std::accumulate(h_input.begin(), h_input.end(), init_value, cuda::std::plus<type>());
 
   REQUIRE_APPROX_EQ_EPSILON(h_expected, d_output, type{0.01});
+}
+
+CUB_TEST("Nondeterministic Device reduce works with an init type narrower than the output type",
+         "[reduce][nondeterministic]",
+         CUB_SMALL,
+         float_type_list)
+{
+  using type = typename c2h::get<0, TestType>;
+
+  const int num_items = GENERATE_COPY(values({1, 2000, 1 << 20}));
+
+  c2h::device_vector<type> d_input(num_items, type{1});
+
+  // the previous content of the output must not leak into the result
+  c2h::device_vector<type> d_output(1, type{2});
+
+  const auto env = cuda::execution::require(cuda::execution::determinism::not_guaranteed);
+  REQUIRE(cudaSuccess
+          == cub::DeviceReduce::Reduce(
+            d_input.begin(), d_output.begin(), num_items, cuda::std::plus<>{}, std::int8_t{0}, env));
+
+  const c2h::host_vector<type> h_output = d_output;
+  REQUIRE(h_output[0] == static_cast<type>(num_items));
 }
 
 using test_types =

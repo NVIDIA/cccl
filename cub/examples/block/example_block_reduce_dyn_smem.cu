@@ -12,14 +12,12 @@
 // Ensure printing of CUDA runtime errors to console (define before including cub.h)
 #define CUB_STDERR
 
-#include <cub/block/block_load.cuh>
 #include <cub/block/block_reduce.cuh>
-#include <cub/block/block_store.cuh>
 #include <cub/util_debug.cuh>
 
 #include <algorithm>
 #include <cstdio>
-#include <iostream>
+#include <cstdlib>
 
 #include "../../test/test_util.h"
 

@@ -6,6 +6,7 @@
 
 import subprocess
 import sys
+import tempfile
 from dataclasses import replace
 from unittest.mock import patch
 
@@ -73,9 +74,9 @@ def _compile(launch, dtype=cutlass.Int32):
 def windows_device_link(monkeypatch):
     if sys.platform == "win32":
         return
-    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 4):
+    if _nvrtc.resolve_compile_context(()).nvjitlink_version < (13, 5):
         pytest.skip(
-            "The Windows device linker requires nvJitLink 13.4 or later"
+            "The Windows device linker requires nvJitLink 13.5 or later"
         )
     # Restore the native module hash and pass manager after forcing Windows.
     dsl = CuTeDSL()
@@ -154,19 +155,31 @@ def test_windows_final_link_promotes_register_spills():
 
 @pytest.mark.gpu
 @pytest.mark.usefixtures("windows_device_link")
-def test_windows_device_link_mixed_libraries(tmp_path):
+def test_windows_device_link_mixed_libraries(tmp_path, monkeypatch):
     """Run one kernel that calls user bitcode, user LTO and a CCCL scan."""
     callback = coop.compile_operator(_add_one, cutlass.Int32)
     library_dir = tmp_path / "user λ llvm-only=true"
     library_dir.mkdir()
     lto = library_dir / "combine.ltoir"
     lto.write_bytes(callback._ltoir)
+    scratch = tmp_path / "O'Brien, Temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+
     bitcode = tmp_path / "triple.bc"
+    multiply = tmp_path / "multiply.bc"
+    multiply.write_bytes(
+        LlvmIrArtifact.from_textual_form(
+            b"define i32 @multiply(i32 %a, i32 %b) { %p = mul i32 %a, %b "
+            b"ret i32 %p }"
+        ).get_bitcode()
+    )
 
     def write_bitcode(factor):
         source = (
-            f"define i32 @triple(i32 %x) {{ %y = mul i32 %x, {factor} "
-            "ret i32 %y }"
+            "declare i32 @multiply(i32, i32)\n"
+            "define i32 @triple(i32 %x) { "
+            f"%y = call i32 @multiply(i32 %x, i32 {factor}) ret i32 %y }}"
         )
         bitcode.write_bytes(
             LlvmIrArtifact.from_textual_form(source.encode()).get_bitcode()
@@ -194,6 +207,7 @@ def test_windows_device_link_mixed_libraries(tmp_path):
 
     def append_bitcode(dsl, module, name):
         _bundle.append_link_library_attr(module, str(bitcode))
+        _bundle.append_link_library_attr(module, str(multiply))
 
     options = (
         LinkLibraries(str(lto)),
@@ -305,6 +319,75 @@ def test_callback_signature_must_be_binary_and_closed(signature):
     with pytest.raises(Exception, match=message):
         coop.compile_operator(callback, cutlass.Int32, arch="sm_80")
     assert get_current_env_manager() is None
+
+
+@pytest.mark.parametrize("dtype", (cutlass.Float16, cutlass.BFloat16))
+@pytest.mark.parametrize(
+    "signature", ("one-argument", "unannotated", "return-dtype", "return-body")
+)
+def test_16_bit_float_callback_keeps_its_type(dtype, signature):
+    """Check the callback signature and result behind the Uint16 ABI."""
+
+    @cute.jit
+    def unary(a) -> dtype:
+        return a
+
+    @cute.jit
+    def unannotated(a, b):
+        return a + b
+
+    @cute.jit
+    def wrong_return(a, b) -> cutlass.Float32:
+        return cutlass.Float32(a + b)
+
+    @cute.jit
+    def promoted_body(a, b) -> dtype:
+        return cutlass.Float32(a) + cutlass.Float32(b)
+
+    callback = {
+        "one-argument": unary,
+        "unannotated": unannotated,
+        "return-dtype": wrong_return,
+        "return-body": promoted_body,
+    }[signature]
+    message = {
+        "one-argument": "two scalar arguments",
+        "unannotated": "return annotation of",
+        "return-dtype": "return annotation of",
+        "return-body": "return value must match",
+    }[signature]
+    with pytest.raises(TypeError, match=message):
+        coop.compile_operator(callback, dtype, arch="sm_80")
+    assert get_current_env_manager() is None
+
+
+class _CallbackTypes:
+    Half = cutlass.Float16
+    Float16 = cutlass.Float32
+
+
+def test_16_bit_float_callback_resolves_postponed_annotations():
+    @cute.jit
+    def valid(a, b) -> "_CallbackTypes.Half":
+        return a + b
+
+    @cute.jit
+    def invalid(a, b) -> "_CallbackTypes.Float16":
+        return a + b
+
+    callback = coop.compile_operator(valid, cutlass.Float16, arch="sm_80")
+    assert callback.dtype is cutlass.Float16
+    with pytest.raises(TypeError, match="return annotation of Float16"):
+        coop.compile_operator(invalid, cutlass.Float16, arch="sm_80")
+
+
+@pytest.mark.parametrize("dtype", (cutlass.Float16, cutlass.BFloat16))
+def test_16_bit_float_callback_requires_jit(dtype):
+    def plain(a, b) -> dtype:
+        return a + b
+
+    with pytest.raises(TypeError, match=r"@cute\.jit"):
+        coop.compile_operator(plain, dtype, arch="sm_80")
 
 
 def test_callback_architecture_must_match_kernel():

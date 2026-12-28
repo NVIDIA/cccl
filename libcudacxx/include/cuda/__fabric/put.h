@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__barrier/shared_memory_barrier.h>
 #  include <cuda/__fabric/common.h>
@@ -234,6 +234,6 @@ _CCCL_END_NAMESPACE_CUDA_FABRIC
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___FABRIC_PUT_H

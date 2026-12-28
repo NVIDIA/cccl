@@ -35,8 +35,11 @@ set(
   LIBNVCC_LLVM_VERSION
   "${_libnvcc_llvm_version_default}"
   CACHE STRING
-  "LLVM git tag to fetch"
+  "LLVM release tag to fetch"
 )
+
+# The release tarball, not a git clone: CMake's shallow clone fetches every branch and tag.
+string(REPLACE "llvmorg-" "" _libnvcc_llvm_release "${LIBNVCC_LLVM_VERSION}")
 
 # List options must be set before CPMAddPackage
 set(LLVM_ENABLE_PROJECTS "clang;lld" CACHE STRING "" FORCE)
@@ -44,9 +47,8 @@ set(LLVM_TARGETS_TO_BUILD "X86;NVPTX" CACHE STRING "" FORCE)
 
 CPMAddPackage(
   NAME llvm_project
-  GIT_REPOSITORY https://github.com/llvm/llvm-project.git
-  GIT_TAG ${LIBNVCC_LLVM_VERSION}
-  GIT_SHALLOW ON
+  URL
+    https://github.com/llvm/llvm-project/releases/download/${LIBNVCC_LLVM_VERSION}/llvm-project-${_libnvcc_llvm_release}.src.tar.xz
   SOURCE_SUBDIR llvm
   EXCLUDE_FROM_ALL YES
   OPTIONS

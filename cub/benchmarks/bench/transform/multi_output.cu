@@ -8,7 +8,10 @@
 
 #include <cuda/std/tuple>
 
+#include <cstdint>
+
 #include "common.h"
+#include <nvbench/nvbench.cuh>
 
 using T = std::int8_t;
 

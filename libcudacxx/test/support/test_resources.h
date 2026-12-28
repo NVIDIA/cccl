@@ -13,15 +13,13 @@
 
 #include <cuda/__stream/stream_ref.h>
 #include <cuda/memory_resource>
+#include <cuda/std/cstddef>
 #include <cuda/std/type_traits>
 
 #include <cstdint>
 #include <unordered_map>
 
 #include <testing.cuh>
-
-#include <catch2/catch_template_test_macros.hpp>
-#include <catch2/catch_test_macros.hpp>
 
 struct other_property
 {};

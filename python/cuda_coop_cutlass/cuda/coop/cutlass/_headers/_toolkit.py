@@ -783,7 +783,7 @@ def preload_toolkit_compiler_libraries(
     Loading is serialized and can fix the process's toolkit selection even if
     a later library fails. Successful calls return exact library paths and
     versions after checking the headers and the libraries selected by
-    Pathfinder. On Windows the linker must report CUDA 13.4 or later in the
+    Pathfinder. On Windows the linker must report CUDA 13.5 or later in the
     CUDA 13 series and be at least as recent as the headers. This applies
     when preparing or caching a provider, before linking the CuTe trace.
     Incompatible paths, versions, or later toolkit selections raise an error.
@@ -948,9 +948,9 @@ def _check_windows_nvjitlink_version(
     path: str, version: tuple[int, int]
 ) -> None:
     major, minor = version
-    if major != 13 or minor < 4:
+    if major != 13 or minor < 5:
         raise RuntimeError(
-            f"CuTe caller LTO-IR requires nvJitLink 13.4 or later "
+            f"CuTe caller LTO-IR requires nvJitLink 13.5 or later "
             f"in the CUDA 13 series, but {path} reports {major}.{minor}"
         )
 

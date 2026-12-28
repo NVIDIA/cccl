@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -13,6 +13,8 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__type_traits/conditional.h>
 
@@ -44,36 +46,40 @@ struct UnitWord
 
   /// Largest shuffle word such that sizeof(T) % sizeof(W) == 0 and alignof(W) <= alignof(T)
   using ShuffleWord =
-    ::cuda::std::_If<__is_multiple<int>::value,
-                     unsigned int,
-                     ::cuda::std::_If<__is_multiple<short>::value, unsigned short, unsigned char>>;
+    ::cuda::std::conditional_t<__is_multiple<int>::value,
+                               unsigned int,
+                               ::cuda::std::conditional_t<__is_multiple<short>::value, unsigned short, unsigned char>>;
 
   /// Largest volatile word such that sizeof(T) % sizeof(W) == 0 and alignof(W) <= alignof(T)
-  using VolatileWord = ::cuda::std::_If<__is_multiple<long long>::value, unsigned long long, ShuffleWord>;
+  using VolatileWord = ::cuda::std::conditional_t<__is_multiple<long long>::value, unsigned long long, ShuffleWord>;
 
   /// Largest memory-access word such that sizeof(T) % sizeof(W) == 0 and alignof(W) <= alignof(T)
-  using DeviceWord = ::cuda::std::_If<__is_multiple<longlong2>::value, ulonglong2, VolatileWord>;
+  using DeviceWord = ::cuda::std::conditional_t<__is_multiple<longlong2>::value, ulonglong2, VolatileWord>;
 
   /// Biggest texture reference word such that sizeof(T) % sizeof(W) == 0 and alignof(W) <= alignof(T)
   using TextureWord =
-    ::cuda::std::_If<__is_multiple<int4>::value, uint4, ::cuda::std::_If<__is_multiple<int2>::value, uint2, ShuffleWord>>;
+    ::cuda::std::conditional_t<__is_multiple<int4>::value,
+                               uint4,
+                               ::cuda::std::conditional_t<__is_multiple<int2>::value, uint2, ShuffleWord>>;
 #  else // _CCCL_COMPILER(MSVC, <, 19, 39)
   template <typename Unit>
   static constexpr bool __is_multiple = (sizeof(T) % sizeof(Unit) == 0) && (alignof(T) % alignof(Unit) == 0);
 
   /// Largest shuffle word evenly dividing T and not increasing the alignment
-  using ShuffleWord = ::cuda::std::
-    _If<__is_multiple<int>, unsigned int, ::cuda::std::_If<__is_multiple<short>, unsigned short, unsigned char>>;
+  using ShuffleWord =
+    ::cuda::std::conditional_t<__is_multiple<int>,
+                               unsigned int,
+                               ::cuda::std::conditional_t<__is_multiple<short>, unsigned short, unsigned char>>;
 
   /// Largest volatile word evenly dividing T and not increasing the alignment
-  using VolatileWord = ::cuda::std::_If<__is_multiple<long long>, unsigned long long, ShuffleWord>;
+  using VolatileWord = ::cuda::std::conditional_t<__is_multiple<long long>, unsigned long long, ShuffleWord>;
 
   /// Largest memory-access word evenly dividing T and not increasing the alignment
-  using DeviceWord = ::cuda::std::_If<__is_multiple<longlong2>, ulonglong2, VolatileWord>;
+  using DeviceWord = ::cuda::std::conditional_t<__is_multiple<longlong2>, ulonglong2, VolatileWord>;
 
   /// Biggest texture reference word evenly dividing T and not increasing the alignment
-  using TextureWord =
-    ::cuda::std::_If<__is_multiple<int4>, uint4, ::cuda::std::_If<__is_multiple<int2>, uint2, ShuffleWord>>;
+  using TextureWord = ::cuda::std::
+    conditional_t<__is_multiple<int4>, uint4, ::cuda::std::conditional_t<__is_multiple<int2>, uint2, ShuffleWord>>;
 #  endif // _CCCL_COMPILER(MSVC, <, 19, 39)
 };
 

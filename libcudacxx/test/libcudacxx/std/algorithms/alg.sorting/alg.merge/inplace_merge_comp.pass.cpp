@@ -190,9 +190,9 @@ int main(int, char**)
   test<random_access_iterator<S*>>(reinterpret_cast<S*>(arr), randomness);
   test<S*>(reinterpret_cast<S*>(arr), randomness);
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test<host_only_iterator<int*>>(arr, randomness);))
-#endif // !TEST_COMPILER(NVRTC)
+#endif // !TEST_CUDA_COMPILER(NVRTC)
 #if TEST_CUDA_COMPILATION() && !defined(CCCL_FORCE_TILE_TESTS)
   NV_IF_TARGET(NV_IS_DEVICE, (test<device_only_iterator<int*>>(arr, randomness);))
 #endif // TEST_CUDA_COMPILATION() && !CCCL_FORCE_TILE_TESTS

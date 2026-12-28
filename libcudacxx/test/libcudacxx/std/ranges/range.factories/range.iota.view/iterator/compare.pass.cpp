@@ -15,7 +15,8 @@
 #  include <cuda/std/compare>
 #endif
 
-#include "../types.h"
+#include <cuda/std/cassert>
+
 #include "test_iterators.h"
 #include "test_macros.h"
 

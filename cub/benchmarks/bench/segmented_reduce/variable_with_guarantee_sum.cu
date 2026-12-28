@@ -3,8 +3,8 @@
 
 // Note: This is not a tuning benchmark yet, since the max segmented size guarantee is not publicly exposed.
 
-#include <nvbench_helper.cuh>
+#include <cuda/std/__functional/operations.h>
 
 using op_t = ::cuda::std::plus<>;
 
-#include "variable_with_guarantee_base.cuh"
+#include "variable_with_guarantee_base.cuh" // IWYU pragma: keep

@@ -1,6 +1,5 @@
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/iterator/discard_iterator.h>
 #include <thrust/iterator/retag.h>
@@ -11,7 +10,6 @@
 #include <cuda/std/tuple>
 
 #include <cstddef>
-#include <stdexcept>
 
 #include <unittest/unittest.h>
 

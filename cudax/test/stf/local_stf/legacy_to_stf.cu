@@ -8,8 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cmath>
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 

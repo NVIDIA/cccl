@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES.
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,6 +14,7 @@
 
 #include <cub/detail/warpspeed/special_registers.cuh>
 #include <cub/detail/warpspeed/squad/squad_desc.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__ptx/instructions/elect_sync.h>
 #include <cuda/std/__cstddef/types.h>
@@ -75,7 +76,7 @@ struct Squad : SquadDesc
     // barrier 0 is reserved for __syncthreads(). We use barrier ids 1, ...
     const int barrierIdx = this->mSquadIdx + 1;
 
-    __barrier_sync_count(barrierIdx, this->threadCount());
+    ::__barrier_sync_count(barrierIdx, this->threadCount());
   }
 };
 // squadDispatch

@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -23,15 +23,19 @@
 #include <cub/agent/agent_scan_by_key.cuh>
 #include <cub/agent/single_pass_scan_operators.cuh>
 #include <cub/detail/delay_constructor.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/launcher/cuda_runtime.cuh>
 #include <cub/detail/logging.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/ptx_version.cuh>
+#include <cub/detail/sync_stream.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_scan_by_key.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_debug.cuh>
-#include <cub/util_device.cuh>
+#include <cub/util_macro.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_temporary_storage.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
@@ -237,11 +241,12 @@ template <
   typename ScanOpT,
   typename InitValueT,
   typename OffsetT,
-  typename AccumT = ::cuda::std::__accumulator_t<
-    ScanOpT,
-    cub::detail::it_value_t<ValuesInputIteratorT>,
-    ::cuda::std::
-      _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>,
+  typename AccumT =
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>,
   typename PolicyHub = policy_hub<KeysInputIteratorT, AccumT, cub::detail::it_value_t<ValuesInputIteratorT>, ScanOpT>,
   typename PolicySelector = policy_selector_from_hub<PolicyHub>,
   typename KernelSource   = DeviceScanByKeyKernelSource<
@@ -385,7 +390,7 @@ struct dispatch_scan_by_key
   {
     // Get device ordinal
     int device_ordinal;
-    if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+    if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
     {
       return error;
     }
@@ -445,11 +450,6 @@ struct dispatch_scan_by_key
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -458,7 +458,7 @@ struct dispatch_scan_by_key
 
     // Get max x-dimension of grid
     int max_dim_x;
-    if (const auto error = CubDebug(cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
+    if (const auto error = CubDebug(::cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
     {
       return error;
     }
@@ -493,11 +493,6 @@ struct dispatch_scan_by_key
                     scan_op,
                     init_value,
                     num_items)))
-      {
-        return error;
-      }
-
-      if (const auto error = CubDebug(cudaPeekAtLastError()))
       {
         return error;
       }
@@ -659,11 +654,11 @@ template <
   typename AccumT = ::cuda::std::conditional_t<
     !::cuda::std::is_same_v<OverrideAccumT, use_default>,
     OverrideAccumT,
-    ::cuda::std::__accumulator_t<
-      ScanOpT,
-      cub::detail::it_value_t<ValuesInputIteratorT>,
-      ::cuda::std::
-        _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>>,
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>>,
   typename PolicySelector = policy_selector_from_types<cub::detail::it_value_t<KeysInputIteratorT>,
                                                        AccumT,
                                                        cub::detail::it_value_t<ValuesInputIteratorT>,
@@ -716,7 +711,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
   // Get device ordinal
   int device_ordinal;
-  if (const auto error = CubDebug(cudaGetDevice(&device_ordinal)))
+  if (const auto error = CubDebug(::cudaGetDevice(&device_ordinal)))
   {
     return error;
   }
@@ -776,11 +771,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  if (const auto error = CubDebug(cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
@@ -789,7 +779,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
 
   // Get max x-dimension of grid
   int max_dim_x;
-  if (const auto error = CubDebug(cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
+  if (const auto error = CubDebug(::cudaDeviceGetAttribute(&max_dim_x, cudaDevAttrMaxGridDimX, device_ordinal)))
   {
     return error;
   }
@@ -828,11 +818,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
       return error;
     }
 
-    if (const auto error = CubDebug(cudaPeekAtLastError()))
-    {
-      return error;
-    }
-
     // Sync the stream if specified to flush runtime errors
     if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
     {
@@ -853,11 +838,12 @@ template <
   typename ScanOpT,
   typename InitValueT,
   typename OffsetT,
-  typename AccumT = ::cuda::std::__accumulator_t<
-    ScanOpT,
-    cub::detail::it_value_t<ValuesInputIteratorT>,
-    ::cuda::std::
-      _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>,
+  typename AccumT =
+    ::cuda::std::__accumulator_t<ScanOpT,
+                                 cub::detail::it_value_t<ValuesInputIteratorT>,
+                                 ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                            cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                            InitValueT>>,
   typename PolicyHub =
     detail::scan_by_key::policy_hub<KeysInputIteratorT, AccumT, cub::detail::it_value_t<ValuesInputIteratorT>, ScanOpT>,
   typename PolicySelector = detail::scan_by_key::policy_selector_from_hub<PolicyHub>,

@@ -47,6 +47,8 @@
 #include <cuda/__fp/fpemu_common.h>
 #include <cuda/std/__bit/bit_cast.h>
 #include <cuda/std/__bit/countl.h>
+#include <cuda/std/__bit/shl.h>
+#include <cuda/std/__bit/shr.h>
 
 #include <nv/target>
 
@@ -530,12 +532,33 @@ _CCCL_HOST_DEVICE_API constexpr __fpemu_uint128& __fpemu_uint128::operator>>=(in
 }
 #endif // native vs emulated 128-bit
 
+// The high and low 64-bit halves of a 128-bit value. A native value is split by shifts:
+// nvcc and NVRTC 13.4 and 13.5 miscompile a bit_cast of a __uint128_t to two words when only
+// one of them is read, and a pointer cast would violate strict aliasing.
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_hi64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value >> 64);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__hi_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API constexpr uint64_t __fpemu_lo64(__fpemu_uint128 __value) noexcept
+{
+#if _CCCL_HAS_INT128() && !defined(_CCCL_FPEMU_FORCE_EMULATED_INT128)
+  return static_cast<uint64_t>(__value);
+#else // ^^^ native 128-bit ^^^ / vvv emulated 128-bit vvv
+  return __value.__lo_;
+#endif // ^^^ emulated 128-bit ^^^
+}
+
 #undef _CCCL_FPEMU_MAX
 #if _CCCL_DEVICE_COMPILATION() && !defined(__CUDA_LIBDEVICE__)
 // Global-scope qualifier: inside namespace cuda an
 // unqualified `max` now resolves to the fpmp2 max() template, which
 // shadows the CUDA device `::max(int, int)` builtin we want here.
-#  define _CCCL_FPEMU_MAX ::max
+#  define _CCCL_FPEMU_MAX (::max)
 #else
 #  define _CCCL_FPEMU_MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
@@ -757,34 +780,57 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x4 __mul_128(__uint32x2 __a, __uint32x2 __
   return __res;
 }
 
+//! @brief Saturating 64-bit shifts
+//!
+//! A count of 64 or more shifts every bit out: the logical shifts give 0 and the arithmetic
+//! shift gives the sign fill. The count goes to ::cuda::std::shl and ::cuda::std::shr as an
+//! unsigned value, so a negative count saturates the same way, and callers need no range check.
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE uint64_t __fpemu_shl_sat(uint64_t __x, int __shift) noexcept
+{
+  return ::cuda::std::shl(__x, static_cast<uint32_t>(__shift));
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE uint64_t __fpemu_shr_sat(uint64_t __x, int __shift) noexcept
+{
+  return ::cuda::std::shr(__x, static_cast<uint32_t>(__shift));
+}
+
+[[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE int64_t __fpemu_sar_sat(int64_t __x, int __shift) noexcept
+{
+  return ::cuda::std::shr(__x, static_cast<uint32_t>(__shift));
+}
+
 //! @brief Shift a 64-bit value left by a specified amount
 //!
 //! This function performs a logical left shift on a 64-bit value represented
-//! as two 32-bit integers. The shift amount can be positive or negative.
+//! as two 32-bit integers. A count of 64 or more, or a negative count, gives 0.
 //!
 //! @param man The 64-bit value to shift as two 32-bit integers
-//! @param shift The number of bits to shift (positive for left shift)
+//! @param shift The number of bits to shift left
 //! @return The shifted value as two 32-bit integers
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shl_64(__uint32x2 __man, int __shift) noexcept
 {
-  uint64_t __man64 = ::cuda::std::bit_cast<uint64_t>(__man);
-  __man64 <<= __shift;
+  const uint64_t __man64 = ::cuda::__fpemu_shl_sat(::cuda::std::bit_cast<uint64_t>(__man), __shift);
   return ::cuda::std::bit_cast<__uint32x2>(__man64);
 } //__shl_64
 
 //! @brief Shift a 64-bit value right by a specified amount
 //!
 //! This function performs a logical right shift on a 64-bit value represented
-//! as two 32-bit integers. The shift amount can be positive or negative.
+//! as two 32-bit integers. A count that is not positive returns the value
+//! unchanged, and a count of 64 or more gives 0.
 //!
 //! @param man The 64-bit value to shift as two 32-bit integers
-//! @param shift The number of bits to shift (positive for right shift)
+//! @param shift The number of bits to shift right
 //! @return The shifted value as two 32-bit integers
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shr_64(__uint32x2 __man, int __shift) noexcept
 {
   uint64_t __man64 = ::cuda::std::bit_cast<uint64_t>(__man);
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 64) ? 64 : __shift : 0; }))
-  __man64 = __man64 >> __shift;
+  if (__shift <= 0)
+  {
+    return __man;
+  }
+  __man64 = ::cuda::__fpemu_shr_sat(__man64, __shift);
   return ::cuda::std::bit_cast<__uint32x2>(__man64);
 } //__shr_64
 
@@ -858,16 +904,15 @@ template <__fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __shr_64_rnd(__uint32x2 __man, int __shift, bool __sign = false) noexcept
 {
   uint64_t __man64 = ::cuda::std::bit_cast<uint64_t>(__man);
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 64) ? 64 : __shift : 0; }))
 
   if (__shift <= 0)
   {
     return __man;
   }
 
-  const uint64_t __discard_mask         = (__shift >= 64) ? ~0ULL : ((1ULL << __shift) - 1);
+  const uint64_t __discard_mask         = ~::cuda::__fpemu_shl_sat(~uint64_t{0}, __shift);
   [[maybe_unused]] const bool __inexact = (__man64 & __discard_mask) != 0;
-  __man64 >>= __shift;
+  __man64                               = ::cuda::__fpemu_shr_sat(__man64, __shift);
 
   if constexpr (_Rm == __fpemu_rounding::ru)
   {
@@ -891,17 +936,23 @@ template <__fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __fpemu_uint128
 __shr_128_rnd(__fpemu_uint128 __man, int __shift, bool __sign = false) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? ((__shift > 127) ? 127 : __shift) : 0; }))
-
   if (__shift <= 0)
   {
     return __man;
   }
-
-  const __fpemu_uint128 __discard_mask =
-    (__shift >= 128) ? ~(__fpemu_uint128) 0 : ((((__fpemu_uint128) 1) << __shift) - 1);
-  const bool __inexact = (__man & __discard_mask) != 0;
-  __man >>= __shift;
+  // Composed from the saturating 64-bit shifts: a term whose count is out of range, a negative
+  // one included, is 0. Only the mask of the discarded high bits clamps its count, so that a
+  // count above 128 still discards the whole high word.
+  const uint64_t __hi  = ::cuda::__fpemu_hi64(__man);
+  const uint64_t __lo  = ::cuda::__fpemu_lo64(__man);
+  const uint64_t __rlo = ::cuda::__fpemu_shr_sat(__lo, __shift) | ::cuda::__fpemu_shl_sat(__hi, 64 - __shift)
+                       | ::cuda::__fpemu_shr_sat(__hi, __shift - 64);
+  const uint64_t __rhi = ::cuda::__fpemu_shr_sat(__hi, __shift);
+  const uint64_t __mlo = ~::cuda::__fpemu_shl_sat(~uint64_t{0}, __shift);
+  const uint64_t __mhi = ::cuda::__fpemu_shr_sat(~uint64_t{0}, 128 - ((__shift > 128) ? 128 : __shift));
+  const bool __inexact = ((__lo & __mlo) | (__hi & __mhi)) != 0;
+  __man                = static_cast<__fpemu_uint128>(__rhi) << 64;
+  __man |= __rlo;
 
   if constexpr (_Rm == __fpemu_rounding::rn || _Rm == __fpemu_rounding::rz)
   {
@@ -934,49 +985,44 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpemu_uint128 __shr_128_jam(__fpemu_uint128 __ma
   return ::cuda::__shr_128_rnd<__fpemu_rounding::rn>(__man, __shift);
 } //__shr_128_jam
 
-//! @brief Arithmetic Shift a 64-bit value right with rounding
+//! @brief Arithmetic Shift a 64-bit value right
 //!
-//! This function performs a arithmetic right shift on a 64-bit value represented
-//! as two 32-bit integers, with rounding to the nearest value. The shift amount
-//! can be positive or negative.
+//! This function performs an arithmetic right shift on a 64-bit value represented
+//! as two 32-bit integers, truncating the discarded bits. A count of 64 or more,
+//! or a negative count, gives the sign fill.
 //!
 //! @param man The 64-bit value to shift as two 32-bit integers
-//! @param shift The number of bits to shift (positive for right shift)
-//! @return The shifted and rounded value as two 32-bit integers
+//! @param shift The number of bits to shift right
+//! @return The shifted value as two 32-bit integers
 template <fpemu_accuracy _Acc = fpemu_accuracy::high>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __sar_64(__uint32x2 __man, int __shift) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 63) ? 63 : __shift : 0; }))
-
-  int64_t __man64  = ::cuda::std::bit_cast<int64_t>(__man);
-  __man64          = __man64 >> __shift;
-  __uint32x2 __res = ::cuda::std::bit_cast<__uint32x2>(__man64);
+  const int64_t __man64 = ::cuda::__fpemu_sar_sat(::cuda::std::bit_cast<int64_t>(__man), __shift);
+  __uint32x2 __res      = ::cuda::std::bit_cast<__uint32x2>(__man64);
   return __res;
-} //__sar_64_rnd
+} //__sar_64
 
 //! @brief Arithmetic Shift a 64-bit value right with rounding
 //!
-//! This function performs a arithmetic right shift on a 64-bit value represented
+//! This function performs an arithmetic right shift on a 64-bit value represented
 //! as two 32-bit integers, with rounding according to the specified mode.
-//! The shift amount can be positive or negative.
+//! A count of 64 or more, or a negative count, gives the sign fill.
 //!
 //! @tparam _Acc Accuracy level (sticky-bit preservation applies only for high)
 //! @tparam rm  Rounding mode (default: nearest-even)
 //! @param man  The 64-bit value to shift as two 32-bit integers
-//! @param shift The number of bits to shift (positive for right shift)
+//! @param shift The number of bits to shift right
 //! @param sign Result sign (used for directed rounding modes ru/rd)
 //! @return The shifted and rounded value as two 32-bit integers
 template <fpemu_accuracy _Acc = fpemu_accuracy::high, __fpemu_rounding _Rm = __fpemu_rounding::rn>
 _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __sar_64_rnd(__uint32x2 __man, int __shift, bool __sign = false) noexcept
 {
-  NV_IF_TARGET(NV_IS_HOST, ({ __shift = (__shift > 0) ? (__shift > 63) ? 63 : __shift : 0; }))
-
   int64_t __man64     = ::cuda::std::bit_cast<int64_t>(__man);
-  int64_t __man64_res = __man64 >> __shift;
+  int64_t __man64_res = ::cuda::__fpemu_sar_sat(__man64, __shift);
   __uint32x2 __res    = ::cuda::std::bit_cast<__uint32x2>(__man64_res);
   if constexpr (_Acc == fpemu_accuracy::high)
   {
-    uint64_t __mask                = (1LLU << __shift) - 1;
+    uint64_t __mask                = ~::cuda::__fpemu_shl_sat(~uint64_t{0}, __shift);
     [[maybe_unused]] bool __sticky = (__man64 & __mask) != 0;
     if constexpr (_Rm == __fpemu_rounding::rn)
     {
@@ -1366,7 +1412,8 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __uint32x2 __round(__uint32x2 __man, const int __s
 //! @brief Right shift keeping a sticky bit.
 _CCCL_TRIVIAL_HOST_DEVICE_API uint64_t __internal_fp64emu_shr_jam64(uint64_t __a, uint32_t __dist) noexcept
 {
-  return (__dist < 63) ? (__a >> __dist) | ((uint64_t) ((__a << ((0u - __dist) & 63)) != 0)) : (uint64_t) (__a != 0);
+  const uint64_t __discarded = __a & ~::cuda::std::shl(~uint64_t{0}, __dist);
+  return ::cuda::std::shr(__a, __dist) | static_cast<uint64_t>(__discarded != 0);
 } // __internal_fp64emu_shr_jam64
 
 //! @brief Round and pack a result whose 'sig' carries its leading significand

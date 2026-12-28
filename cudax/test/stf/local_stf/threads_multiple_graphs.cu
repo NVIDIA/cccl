@@ -10,8 +10,12 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
 #include <functional>
+#include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

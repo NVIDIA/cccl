@@ -6,17 +6,24 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_topk.cuh>
+#include <cub/device/dispatch/dispatch_common.cuh>
 
 #include <thrust/count.h>
 #include <thrust/shuffle.h>
 
+#include <cuda/std/algorithm>
+#include <cuda/std/cmath>
+#include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/span>
+#include <cuda/std/type_traits>
 
 #include <algorithm>
-#include <cmath>
 
 #include "catch2_test_block_topk_common.cuh"
+#include "catch2_test_device_topk_common.cuh"
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 namespace
 {
@@ -220,7 +227,7 @@ CUB_TEST("block_topk::{Min,Max}Keys preserve -0.0 in output", "[block][topk][flo
 
   c2h::host_vector<float> h_top(d_top);
   const int num_minus_zero = static_cast<int>(thrust::count_if(h_top.begin(), h_top.end(), [](float x) {
-    return x == 0.0f && std::signbit(x);
+    return x == 0.0f && cuda::std::signbit(x);
   }));
   REQUIRE(num_minus_zero >= 1);
 }

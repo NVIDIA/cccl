@@ -7,17 +7,29 @@ struct stream_registry_factory_t;
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/block/block_load.cuh> // IWYU pragma: keep
+#include <cub/block/block_store.cuh> // IWYU pragma: keep
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_adjacent_difference.cuh>
+#include <cub/device/dispatch/tuning/tuning_adjacent_difference.cuh> // IWYU pragma: keep
+#include <cub/thread/thread_load.cuh> // IWYU pragma: keep
 
-#include <thrust/detail/raw_pointer_cast.h>
 #include <thrust/device_vector.h>
+#include <thrust/memory.h> // IWYU pragma: keep
 
-#include <cuda/__execution/tune.h>
+#include <cuda/__cccl_config>
+#include <cuda/devices>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
+#include <cuda/std/execution>
+#include <cuda/std/functional>
+#include <cuda/std/type_traits>
 
-#include <sstream>
+#include <cstddef>
+#include <sstream> // IWYU pragma: keep
 
-#include "block_size_extracting_helpers.h"
+#include "block_size_extracting_helpers.h" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
+#include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceAdjacentDifference::SubtractLeftCopy,
                            device_adjacent_difference_subtract_left_copy);
@@ -309,6 +321,12 @@ CUB_TEST("Test AdjacentDifferencePolicy properties", "[adjacent_difference][devi
   auto to_string = [](const auto& p) {
     std::ostringstream os;
     os << p;
+    // the stream that CUB logs the policy with must format it like a standard stream with std::boolalpha
+    std::ostringstream alpha_os;
+    alpha_os << std::boolalpha << p;
+    cub::detail::log_stream log_os;
+    log_os << p;
+    REQUIRE(alpha_os.str() == log_os.c_str());
     return os.str();
   };
   REQUIRE(to_string(p1)

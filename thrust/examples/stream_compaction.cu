@@ -69,8 +69,8 @@ int main()
   // we can also compact sequences with the remove functions, which do the opposite of copy
   const Iterator values_end = thrust::remove_if(values.begin(), values.end(), is_odd<int>());
 
-  // since the values after values_end are garbage, we'll resize the vector
-  values.resize(values_end - values.begin());
+  // since the values after values_end are garbage, we'll erase them
+  values.erase(values_end, values.end());
 
   print_range("values", values.begin(), values.end());
 

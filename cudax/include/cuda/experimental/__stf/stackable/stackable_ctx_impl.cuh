@@ -935,9 +935,9 @@ public:
         return;
       }
 
-      size_t new_size = ::cuda::std::max(
-        static_cast<size_t>(target_size),
-        nodes.size() * node_hierarchy::default_growth_numerator / node_hierarchy::default_growth_denominator);
+      size_t new_size = (::cuda::std::max) (static_cast<size_t>(target_size),
+                                            nodes.size() * node_hierarchy::default_growth_numerator
+                                              / node_hierarchy::default_growth_denominator);
       nodes.resize(new_size);
     }
 

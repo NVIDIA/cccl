@@ -22,6 +22,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 int main()
@@ -59,7 +63,7 @@ int main()
               const double x_old = x(i);
               const double x_new = 0.5 * (x_old + (s(i) / x_old));
               x(i)               = x_new;
-              max_err            = fabs(x_new - x_old);
+              max_err            = ::std::max(max_err, fabs(x_new - x_old));
             };
 
     while_guard.update_cond(lmax_err.read())->*[tol] __device__(auto max_err) {

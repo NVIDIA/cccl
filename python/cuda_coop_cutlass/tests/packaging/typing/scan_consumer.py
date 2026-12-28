@@ -12,6 +12,8 @@ from typing import Any
 
 import numpy as np
 from cutlass import (
+    BFloat16,
+    Float16,
     Float32,
     Float64,
     Int32,
@@ -145,6 +147,20 @@ def check_cutlass_scan_seeds(integer_seed: int, floating_seed: float) -> None:
             warp, Float32(4), mode="exclusive", initial_value=np.float32(0)
         ),
         Float32,
+    )
+    assert_type(
+        coop.exclusive_scan(warp, Float16(4), initial_value=np.float16(0)),
+        Float16,
+    )
+    assert_type(
+        coop.scan(
+            block, np.float16(4), mode="exclusive", initial_value=Float16(0)
+        ),
+        np.float16,
+    )
+    assert_type(
+        coop.exclusive_scan(block, BFloat16(4), initial_value=BFloat16(0)),
+        BFloat16,
     )
     assert_type(
         coop.exclusive_scan(warp, Float64(4), initial_value=np.float64(0)),

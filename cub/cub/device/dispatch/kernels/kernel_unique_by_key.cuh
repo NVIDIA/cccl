@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,6 +18,8 @@
 #include <cub/detail/delay_constructor.cuh>
 #include <cub/device/dispatch/tuning/tuning_unique_by_key.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/util_vsmem.cuh>
 
 #include <cuda/__device/compute_capability.h>
@@ -134,7 +136,7 @@ public:
   static constexpr bool selected_policy_fits_smem = max_default_size <= max_smem_per_block;
 
   using selected_agent_t = default_agent_t;
-  using agent_t          = ::cuda::std::_If<uses_fallback_policy, fallback_agent_t, default_agent_t>;
+  using agent_t          = ::cuda::std::conditional_t<uses_fallback_policy, fallback_agent_t, default_agent_t>;
 };
 
 template <typename PolicyGetter,

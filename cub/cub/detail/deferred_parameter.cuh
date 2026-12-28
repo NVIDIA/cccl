@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -14,6 +14,8 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__argument/argument.h>
 #include <cuda/std/__type_traits/is_integer.h>
@@ -44,7 +46,7 @@ _CCCL_HOST_DEVICE_API constexpr void assert_num_items_nonnegative([[maybe_unused
   _CCCL_ASSERT(!(::cuda::std::is_unsigned_v<NumItemsT> ? false : (num_items < 0)), "num_items must be nonnegative");
 }
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 template <typename NumItemsT>
 [[nodiscard]] CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto num_items_upper_bound(NumItemsT num_items) noexcept
 {
@@ -131,7 +133,7 @@ make_num_items_kernel_arg(NumItemsT num_items) noexcept
 
   return _CUB::detail::parameter_from_host<num_items_offset_t<NumItemsT>>(num_items);
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 // Forms a value from a kernel parameter, reading element zero when the parameter is a deferred source.
 template <typename TargetT, typename ParameterT>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -12,6 +12,8 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 #include <cuda/std/__algorithm/upper_bound.h>
 #include <cuda/std/__bit/integral.h>
@@ -336,7 +338,7 @@ public:
   _CCCL_DEVICE_API _CCCL_FORCEINLINE search_data_t find(logical_offset_t elem_id) const
   {
     const SizeT segment_id      = elem_id / m_segment_size;
-    const SizeT relative_offset = elem_id - segment_id * m_segment_size;
+    const SizeT relative_offset = elem_id - (segment_id * m_segment_size);
 
     return {segment_id, relative_offset};
   }

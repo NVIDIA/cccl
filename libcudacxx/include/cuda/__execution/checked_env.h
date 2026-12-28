@@ -33,10 +33,11 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 namespace __detail
 {
 template <class _Env, class _Original, class _Query, class... _Args>
-_CCCL_API auto __checked_property_key(::cuda::execution::property_query<_Query, _Args...>) -> ::cuda::std::_If<
-  ::cuda::std::execution::__queryable_with<const ::cuda::std::remove_reference_t<_Env>&, _Query, _Args...>,
-  ::cuda::std::__type_list<_Original>,
-  ::cuda::std::__type_list<>>;
+_CCCL_API auto __checked_property_key(::cuda::execution::property_query<_Query, _Args...>)
+  -> ::cuda::std::conditional_t<
+    ::cuda::std::execution::__queryable_with<const ::cuda::std::remove_reference_t<_Env>&, _Query, _Args...>,
+    ::cuda::std::__type_list<_Original>,
+    ::cuda::std::__type_list<>>;
 
 //! @brief Environment adaptor advertising the supplied customizations selected by explicit query checks.
 //!

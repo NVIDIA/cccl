@@ -15,7 +15,9 @@
 #include <cuda/std/execution>
 #include <cuda/std/ranges>
 #include <cuda/std/span>
+#include <cuda/stream>
 
+#include <cuda/experimental/mgmn/nccl_communicators>
 #include <cuda/experimental/mgmn/segmented_reduce>
 
 #include <numeric>

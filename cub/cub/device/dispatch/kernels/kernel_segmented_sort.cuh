@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -21,6 +21,8 @@
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/device/dispatch/tuning/tuning_segmented_sort.cuh>
 #include <cub/util_arch.cuh>
+#include <cub/util_macro.cuh> // suppresses kernel visibility warnings
+#include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
 #include <cuda/std/__algorithm/min.h>
@@ -43,14 +45,14 @@ struct LargeSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   LargeSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {
@@ -69,14 +71,14 @@ struct SmallSegmentsSelectorT
   EndOffsetIteratorT d_offset_end{};
   global_segment_offset_t base_segment_offset{};
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE
   SmallSegmentsSelectorT(OffsetT value, BeginOffsetIteratorT d_offset_begin, EndOffsetIteratorT d_offset_end)
       : value(value)
       , d_offset_begin(d_offset_begin)
       , d_offset_end(d_offset_end)
   {}
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE bool operator()(local_segment_index_t segment_id) const
   {

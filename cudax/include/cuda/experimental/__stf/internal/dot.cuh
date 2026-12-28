@@ -300,7 +300,7 @@ public:
   ::std::string symbol;
 
 private:
-  int depth = ::cuda::std::numeric_limits<int>::min();
+  int depth = (::cuda::std::numeric_limits<int>::min)();
 
   // An identifier for that section. This is movable, but non
   // copyable, but we manipulate section by the means of shared_ptr.

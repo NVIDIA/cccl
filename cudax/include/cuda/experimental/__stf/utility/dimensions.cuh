@@ -44,6 +44,13 @@
 
 #include <sys/types.h>
 
+// <windows.h> defines `min` as a function-like macro.
+#if _CCCL_OS(WINDOWS) && defined(min)
+#  pragma push_macro("min")
+#  undef min
+#  define _CUDAX_POP_MACRO_min
+#endif // _CCCL_OS(WINDOWS) && defined(min)
+
 namespace cuda::experimental::stf
 {
 /**
@@ -277,7 +284,7 @@ public:
   template <typename Int1, typename Int2>
   _CCCL_HOST_DEVICE_API box(const ::std::array<::std::pair<Int1, Int2>, dimensions>& bounds)
   {
-    for (const size_t ind : each(0, dimensions))
+    for (const size_t ind : ::cuda::experimental::stf::each(0, dimensions))
     {
       s[ind].first  = bounds[ind].first;
       s[ind].second = bounds[ind].second;
@@ -288,7 +295,7 @@ public:
   template <typename Int>
   _CCCL_HOST_DEVICE_API box(const ::std::array<Int, dimensions>& sizes)
   {
-    for (size_t ind : each(0, dimensions))
+    for (size_t ind : ::cuda::experimental::stf::each(0, dimensions))
     {
       s[ind].first  = 0;
       s[ind].second = sizes[ind];
@@ -304,7 +311,7 @@ public:
   _CCCL_HOST_DEVICE_API box(Int... args)
   {
     static_assert(sizeof...(Int) == dimensions, "Number of dimensions must match");
-    each_in_pack(
+    ::cuda::experimental::stf::each_in_pack(
       [&](auto i, const auto& e) {
         if constexpr (::cuda::std::is_arithmetic_v<::cuda::std::remove_reference_t<decltype(e)>>)
         {
@@ -326,7 +333,7 @@ public:
   _CCCL_HOST_DEVICE_API box(::std::initializer_list<E>... args)
   {
     static_assert(sizeof...(E) == dimensions, "Number of dimensions must match");
-    each_in_pack(
+    ::cuda::experimental::stf::each_in_pack(
       [&](auto i, auto&& e) {
         _CCCL_ASSERT((e.size() == 1 || e.size() == 2), "Invalid arguments for box.");
         if (e.size() > 1)
@@ -356,7 +363,7 @@ public:
     for (size_t ind = 0; ind < dimensions; ind++)
     {
       assert(s[ind].first <= s[ind].second);
-      printf("    %ld -> %ld\n", s[ind].first, s[ind].second);
+      ::printf("    %ld -> %ld\n", s[ind].first, s[ind].second);
     }
   }
 
@@ -451,13 +458,13 @@ public:
       else
       {
         // Increment current with carry to next dimension
-        for (const size_t i : each(0, dimensions))
+        for (const size_t i : ::cuda::experimental::stf::each(0, dimensions))
         {
           _CCCL_ASSERT(current[i] < iterated.get_end(i), "Attempt to increment past the end.");
           if (++current[i] < iterated.get_end(i))
           {
             // Found the new posish, now reset all lower dimensions to "zero"
-            for (const size_t j : each(0, i))
+            for (const size_t j : ::cuda::experimental::stf::each(0, i))
             {
               current[j] = iterated.get_begin(j);
             }
@@ -474,7 +481,7 @@ public:
            other.index, (&shape == &other.shape)?"yes":"no"); */
       _CCCL_ASSERT(iterated == rhs.iterated, "Cannot compare iterators in different boxes.");
       // NOLINTNEXTLINE(readability-use-anyofallof)
-      for (auto i : each(0, dimensions))
+      for (auto i : ::cuda::experimental::stf::each(0, dimensions))
       {
         if (current[i] != rhs.current[i])
         {
@@ -513,7 +520,7 @@ public:
   _CCCL_HOST_DEVICE_API bool operator==(const box& rhs) const
   {
     // NOLINTNEXTLINE(readability-use-anyofallof)
-    for (const size_t i : each(0, dimensions))
+    for (const size_t i : ::cuda::experimental::stf::each(0, dimensions))
     {
       if (get_begin(i) != rhs.get_begin(i) || get_end(i) != rhs.get_end(i))
       {
@@ -783,7 +790,7 @@ struct hash<pos4>
 {
   _CCCL_HOST_API ::std::size_t operator()(pos4 const& s) const noexcept
   {
-    return hash_all(s.x, s.y, s.z, s.t);
+    return ::cuda::experimental::stf::hash_all(s.x, s.y, s.z, s.t);
   }
 };
 
@@ -793,7 +800,12 @@ struct hash<dim4>
 {
   _CCCL_HOST_API ::std::size_t operator()(const dim4& s) const noexcept
   {
-    return hash_all(s.x, s.y, s.z, s.t);
+    return ::cuda::experimental::stf::hash_all(s.x, s.y, s.z, s.t);
   }
 };
 } // end namespace cuda::experimental::stf
+
+#ifdef _CUDAX_POP_MACRO_min
+#  pragma pop_macro("min")
+#  undef _CUDAX_POP_MACRO_min
+#endif // defined(_CUDAX_POP_MACRO_min)

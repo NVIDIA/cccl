@@ -14,7 +14,6 @@
 
 #include <ios>
 #include <sstream>
-#include <string>
 
 #include <c2h/catch2_test_helper.h>
 

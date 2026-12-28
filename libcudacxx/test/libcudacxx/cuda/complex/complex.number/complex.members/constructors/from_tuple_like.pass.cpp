@@ -11,8 +11,6 @@
 // ADDITIONAL_COMPILE_OPTIONS_HOST: -fext-numeric-literals
 // ADDITIONAL_COMPILE_DEFINITIONS: CCCL_GCC_HAS_EXTENDED_NUMERIC_LITERALS
 
-// UNSUPPORTED: c++17
-
 // <cuda/complex>
 
 #include <cuda/__complex_>
@@ -24,6 +22,8 @@
 #if _CCCL_HOSTED()
 #  include <tuple>
 #endif // _CCCL_HOSTED()
+
+#include <nv/target>
 
 #include "test_macros.h"
 // vvv MyPair & tuple protocol for MyPair vvv
@@ -117,7 +117,9 @@ TEST_FUNC constexpr void test_constructor_from_tuple_like(const TupleLike& tuple
   static_assert(cuda::std::is_constructible_v<C, const TupleLike&>);
 
   // 2. Test that the constructor is noexcept
+#if !TEST_COMPILER(GCC, <, 9) // old GCC considers a call that is a constant expression as noexcept
   static_assert(noexcept(C{tuple_like}) == is_noexcept);
+#endif // !TEST_COMPILER(GCC, <, 9)
 
   // 3. Test that the constructor is explicit
   static_assert(!cuda::std::is_convertible_v<const TupleLike&, C>);
@@ -133,20 +135,21 @@ TEST_FUNC constexpr void test_constructor_from_tuple_like()
   T real_part(1);
   T imag_part(2);
 
+  // The rvalue references below bind to imag_part, MSVC rejects binding them to a temporary in C++17
   // 1. Test cuda::std::tuple
   test_constructor_from_tuple_like<T, true>(cuda::std::tuple<T, T>{real_part, imag_part});
   test_constructor_from_tuple_like<T, true>(cuda::std::tuple<const T&, const T>{real_part, imag_part});
-  test_constructor_from_tuple_like<T, true>(cuda::std::tuple<T&, T&&>{real_part, T{imag_part}});
+  test_constructor_from_tuple_like<T, true>(cuda::std::tuple<T&, T&&>{real_part, cuda::std::move(imag_part)});
 
   // 2. Test cuda::std::pair
   test_constructor_from_tuple_like<T, true>(cuda::std::pair<T, T>{real_part, imag_part});
   test_constructor_from_tuple_like<T, true>(cuda::std::pair<const T&, const T>{real_part, imag_part});
-  test_constructor_from_tuple_like<T, true>(cuda::std::pair<T&, T&&>{real_part, T{imag_part}});
+  test_constructor_from_tuple_like<T, true>(cuda::std::pair<T&, T&&>{real_part, cuda::std::move(imag_part)});
 
   // 3. Test my_namespace::MyPair
   test_constructor_from_tuple_like<T, false>(my_namespace::MyPair<T, T>{real_part, imag_part});
   test_constructor_from_tuple_like<T, false>(my_namespace::MyPair<const T&, const T>{real_part, imag_part});
-  test_constructor_from_tuple_like<T, false>(my_namespace::MyPair<T&, T&&>{real_part, T{imag_part}});
+  test_constructor_from_tuple_like<T, false>(my_namespace::MyPair<T&, T&&>{real_part, cuda::std::move(imag_part)});
 }
 
 TEST_FUNC constexpr bool test()
@@ -189,15 +192,17 @@ void test_constructor_from_host_tuple_like()
   T real_part(1);
   T imag_part(2);
 
+  // The rvalue references below bind to imag_part, MSVC rejects binding them to a temporary in C++17
+
   // 1. Test std::tuple
   test_constructor_from_tuple_like<T, true>(std::tuple<T, T>{real_part, imag_part});
   test_constructor_from_tuple_like<T, true>(std::tuple<const T&, const T>{real_part, imag_part});
-  test_constructor_from_tuple_like<T, true>(std::tuple<T&, T&&>(real_part, T{imag_part}));
+  test_constructor_from_tuple_like<T, true>(std::tuple<T&, T&&>(real_part, cuda::std::move(imag_part)));
 
   // 2. Test std::pair
   test_constructor_from_tuple_like<T, true>(std::pair<T, T>{real_part, imag_part});
   test_constructor_from_tuple_like<T, true>(std::pair<const T&, const T>{real_part, imag_part});
-  test_constructor_from_tuple_like<T, true>(std::pair<T&, T&&>(real_part, T{imag_part}));
+  test_constructor_from_tuple_like<T, true>(std::pair<T&, T&&>(real_part, cuda::std::move(imag_part)));
 }
 
 void test_host_types()

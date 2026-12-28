@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__stream/stream_ref.h>
 #  include <cuda/std/__atomic/scopes.h>
@@ -57,7 +57,7 @@ template <class _Key,
           class _Policy                  = bloom_filter_policy<_Key>>
 class bloom_filter_ref
 {
-  using __impl_type = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
+  using __impl_type _CCCL_NODEBUG = __bloom_filter_ns::__bloom_filter_impl<_Key, _NumBlocks, _Scope, _Policy>;
 
   __impl_type __impl; ///< Object containing the Blocked Bloom filter implementation
 
@@ -363,6 +363,6 @@ public:
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDAX___CUCO_BLOOM_FILTER_REF_CUH

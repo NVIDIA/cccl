@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -17,6 +17,8 @@
 #elif defined(_CCCL_IMPLICIT_SYSTEM_HEADER_MSVC)
 #  pragma system_header
 #endif // no system header
+
+#include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__algorithm/clamp.h>
@@ -91,7 +93,9 @@ _CCCL_HOST_DEVICE_API constexpr int Nominal8BItemsToItems(int nominal_items_per_
  * \return Half the sum of \p begin and \p end
  */
 template <typename T>
-_CCCL_HOST_DEVICE_API constexpr T MidPoint(T begin, T end)
+//! Deprecated [Since 3.7]
+CCCL_DEPRECATED_BECAUSE("Use cuda::std::midpoint from <cuda/std/numeric>") _CCCL_HOST_DEVICE_API constexpr T
+MidPoint(T begin, T end)
 {
   return begin + ((end - begin) / 2);
 }

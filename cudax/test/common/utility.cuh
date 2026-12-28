@@ -15,12 +15,13 @@
 // cuda_runtime_api needs to come first
 
 #include <cuda/__runtime/api_wrapper.h>
-#include <cuda/__stream/stream_ref.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/atomic>
-#include <cuda/std/utility>
+#include <cuda/hierarchy>
 
 #include <cuda/experimental/launch.cuh>
 
+#include <cstddef>
 #include <new> // IWYU pragma: keep (needed for placement new)
 
 #include "testing.cuh"

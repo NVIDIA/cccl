@@ -30,7 +30,9 @@
 #include <thrust/mr/memory_resource.h>
 #include <thrust/transform.h>
 
+#include <cuda/experimental/__places/data_place_interface.cuh>
 #include <cuda/experimental/__places/partitions/blocked_partition.cuh>
+#include <cuda/experimental/__places/places.cuh>
 
 #include <cstdio>
 

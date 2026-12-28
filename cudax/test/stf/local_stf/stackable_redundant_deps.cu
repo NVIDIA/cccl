@@ -16,6 +16,8 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+
 using namespace cuda::experimental::stf;
 
 // a = b + 1;

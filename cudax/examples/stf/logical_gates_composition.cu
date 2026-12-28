@@ -15,6 +15,10 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cstddef>
+#include <string>
+
 using namespace cuda::experimental::stf;
 
 // z = AND(x,y)

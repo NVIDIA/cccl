@@ -8,13 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/internal/dot.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <chrono>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib> // For rand() and srand()
 #include <numeric> // accumulate
 #include <random>
 #include <string>
+#include <vector>
 
 using namespace cuda::experimental::stf;
 

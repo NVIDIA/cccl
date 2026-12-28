@@ -11,8 +11,11 @@
 //! \file
 //! \brief Test the pick_stream functionality with green contexts
 
-#include <cuda/experimental/__places/exec/green_context.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <memory>
+
+#include <cuda.h>
 
 using namespace cuda::experimental::stf;
 

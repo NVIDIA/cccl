@@ -18,7 +18,6 @@
 #include <cuda/std/utility>
 
 #include "MoveOnly.h"
-#include "test_macros.h"
 
 int main(int, char**)
 {

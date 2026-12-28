@@ -18,9 +18,10 @@
 #include <cuda/std/cstring>
 #include <cuda/std/type_traits>
 
-#include <string>
+#include <nv/target>
 
-#include "test_macros.h"
+#include <stdexcept>
+#include <string>
 
 void test_format_error()
 {

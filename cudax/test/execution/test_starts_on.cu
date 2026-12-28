@@ -10,6 +10,9 @@
 
 #include <cuda/experimental/execution.cuh>
 
+#include <system_error>
+#include <utility>
+
 #include "../common/testing.cuh" // IWYU pragma: keep
 #include "common/checked_receiver.cuh"
 #include "common/dummy_scheduler.cuh"

@@ -5,7 +5,6 @@
 #include <thrust/equal.h>
 #include <thrust/execution_policy.h>
 
-#include <cuda/functional>
 #include <cuda/memory_pool>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
@@ -15,6 +14,7 @@
 
 #include <cuda/experimental/__cuco/bloom_filter.cuh>
 
+#include <cstddef>
 #include <stdexcept>
 #include <vector>
 

@@ -28,6 +28,15 @@ General
    in at least one preceding release.
 #. Do not name entities after identifiers that compilers or system headers define as macros,
    such as ``__in``, ``__out``, ``__inout``, ``__input``, ``__output``, ``__acquire``, ``__release``, or ``__bound``.
+#. ``<windows.h>`` defines ``min`` and ``max`` as function-like macros, and no CCCL header undefines them globally:
+
+   * Parenthesize every call of a function named ``min`` or ``max`` together with its qualifier,
+     e.g. ``(::cuda::std::min)(a, b)`` or ``(::cuda::std::numeric_limits<T>::max)()``.
+     A function-like macro is not expanded if its name is not directly followed by ``(``.
+   * Headers that declare functions named ``min`` or ``max``, like ``<cuda/std/__limits/numeric_limits.h>``,
+     push and undefine both macros after including the prologue and restore them before including the epilogue.
+     Only ``<windows.h>`` defines these macros, so guard the pragmas with
+     ``#if _CCCL_OS(WINDOWS) && defined(min)``. Calls inside such a header need no parentheses.
 #. Remove any unused files, code, or entities like variables, functions, types, template parameters, etc.
 
 Header inclusion
@@ -113,6 +122,8 @@ Functions
    concept-constrained placeholder. If an unconstrained deduced return type is necessary, add a comment explaining why.
 #. Do not use extended lambda expressions (lambdas annotated with ``__host__``/``__device__`` etc.),
    except in examples and API example tests (``*_api.cu``), since they require that users add an extra flag (``--extended-lambda``).
+#. Do not use generic lambdas (lambdas with ``auto`` parameters) in device code, since NVRTC before 13.2 rejects them
+   unless users pass ``-default-device``. Spell out the parameter types or use a function object instead.
 
 Macros
 ~~~~~~
@@ -162,7 +173,7 @@ Using CUDA APIs
 Compiler Compatibility
 ~~~~~~~~~~~~~~~~~~~~~~
 
-#. Guard host-only code with ``#if !_CCCL_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
+#. Guard host-only code with ``#if !_CCCL_CUDA_COMPILER(NVRTC)`` or ``#if _CCCL_HOSTED()``.
 #. In headers, do not rely on class template argument deduction (CTAD) or deduction guides;
    spell out the template arguments. Older compilers have CTAD bugs. Examples and tests may use CTAD.
 

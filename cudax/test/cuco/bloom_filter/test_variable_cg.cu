@@ -7,18 +7,23 @@
 // CG-reduction semantics; the scalar and CG ref methods are separate code paths that need their
 // own coverage.
 
+#include <thrust/device_ptr.h>
 #include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 #include <thrust/sequence.h>
 
 #include <cuda/functional>
+#include <cuda/hierarchy>
 #include <cuda/launch>
 #include <cuda/memory_pool>
+#include <cuda/std/atomic>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
+#include <cuda/std/span>
 #include <cuda/stream>
 
 #include <cuda/experimental/__cuco/bloom_filter.cuh>
+#include <cuda/experimental/__cuco/bloom_filter_policy.cuh>
 
 #include <cooperative_groups.h>
 #include <testing.cuh>

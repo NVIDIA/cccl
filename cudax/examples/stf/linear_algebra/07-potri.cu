@@ -17,11 +17,21 @@
  */
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
 
 #include <cusolverDn.h>
 
 #include <cublas_v2.h>
+#include <sys/types.h>
 
 #define TILED
 

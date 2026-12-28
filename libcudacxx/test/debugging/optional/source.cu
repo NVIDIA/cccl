@@ -88,6 +88,9 @@ using optional_ref_alias = cuda::std::optional<int&>;
 
 int main()
 {
+  // Start the CUDA runtime first: a start inside an LLDB printer's cudaMemcpy call can hang the program.
+  cudaFree(nullptr);
+
   // Normal optional tests
   const cuda::std::optional<int> disengaged_val{};
   inspect_disengaged(disengaged_val);

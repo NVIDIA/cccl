@@ -16,8 +16,17 @@
  * stream_ctx and a graph_ctx backend.
  */
 
-#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <tuple>
+#include <unordered_map> // IWYU pragma: keep
+
+#include <cublas_v2.h>
 
 #define TILED
 

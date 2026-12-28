@@ -55,13 +55,17 @@ mark_as_advanced(nvbench_helper_ENABLE_TESTING)
 
 if (nvbench_helper_ENABLE_TESTING)
   cccl_get_catch2()
-  cccl_get_boost()
+  cccl_get_boost_math()
 
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cuda DEVICE CUDA)
   thrust_create_target(cccl.nvbench_helper.test.Thrust.cpp.cpp DEVICE CPP)
 
   function(add_nvbench_helper_test device_system)
     set(nvbench_helper_test_target nvbench_helper.test.${device_system})
+    set(extra_sources)
+    if (device_system STREQUAL "cuda")
+      list(APPEND extra_sources test/device_side_benchmark.cu)
+    endif()
     cccl_add_executable(
       ${nvbench_helper_test_target}
       ADD_CTEST
@@ -72,6 +76,7 @@ if (nvbench_helper_ENABLE_TESTING)
         test/gen_entropy.cu
         test/gen_uniform_distribution.cu
         test/gen_power_law_distribution.cu
+        ${extra_sources}
     )
     target_link_libraries(
       ${nvbench_helper_test_target}

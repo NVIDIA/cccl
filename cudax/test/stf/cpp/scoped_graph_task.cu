@@ -16,7 +16,9 @@
  */
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/internal/exec_affinity.cuh>
 
+#include <cstddef>
 #include <iostream>
 
 using namespace cuda::experimental::stf;

@@ -12,7 +12,18 @@
 
 #include <cuda/std/__cccl/diagnostic.h>
 
+// The general pragma wrapper must expand a macro used as the entire directive.
+#define TEST_PACK_DIRECTIVE pack(push, 1)
+_CCCL_PRAGMA(TEST_PACK_DIRECTIVE)
+struct packed_int
+{
+  int value;
+};
+_CCCL_PRAGMA(pack(pop))
+static_assert(alignof(packed_int) == 1);
+
 // A diagnostic pragma that expanded these macros would be an unknown pragma.
+// NOLINTNEXTLINE(readability-identifier-naming)
 #define clang "clang must not be expanded in a diagnostic pragma"
 #define GCC   "GCC must not be expanded in a diagnostic pragma"
 

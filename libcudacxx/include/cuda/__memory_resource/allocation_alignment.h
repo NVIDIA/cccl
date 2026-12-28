@@ -46,7 +46,7 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 //! @brief True for types that expose allocation alignment via a member \c alignment().
 template <class _Tp>
 _CCCL_CONCEPT __has_member_alignment = _CCCL_REQUIRES_EXPR((_Tp), const _Tp& __t)(
-  requires(::cuda::std::convertible_to<decltype(__t.alignment()), ::cuda::std::size_t>));
+  _Satisfies(::cuda::std::convertible_to, ::cuda::std::size_t) __t.alignment());
 
 //! @brief Execution property type for querying allocation alignment from an environment or a buffer.
 struct allocation_alignment_t
@@ -93,7 +93,7 @@ __is_valid_allocation_alignment(::cuda::std::size_t __alignment, ::cuda::std::si
 _CCCL_HOST_API inline void
 __validate_allocation_alignment(::cuda::std::size_t __alignment, ::cuda::std::size_t __min_alignment)
 {
-  if (!__is_valid_allocation_alignment(__alignment, __min_alignment))
+  if (!::cuda::__is_valid_allocation_alignment(__alignment, __min_alignment))
   {
     _CCCL_THROW_STD(invalid_argument,
                     "Invalid allocation alignment: must be a power of two and at least the "

@@ -93,9 +93,9 @@ template <class _CapacityExtent, class _StepExtent>
 class __probing_iterator
 {
 public:
-  using __capacity_extent_type = _CapacityExtent;
-  using __step_extent_type     = _StepExtent;
-  using __size_type            = typename _CapacityExtent::index_type;
+  using __capacity_extent_type _CCCL_NODEBUG = _CapacityExtent;
+  using __step_extent_type _CCCL_NODEBUG     = _StepExtent;
+  using __size_type _CCCL_NODEBUG            = typename _CapacityExtent::index_type;
 
   _CCCL_HOST_DEVICE_API constexpr __probing_iterator(
     __size_type __start, _StepExtent __step, _CapacityExtent __capacity) noexcept

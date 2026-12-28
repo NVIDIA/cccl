@@ -67,40 +67,40 @@ public:
 
   /*! The word size of the produced values.
    */
-  static const size_t word_size = W;
+  static constexpr size_t word_size = W;
 
   /*! A constant used in the generation algorithm.
    */
-  static const size_t exponent1 = K;
+  static constexpr size_t exponent1 = K;
 
   /*! A constant used in the generation algorithm.
    */
-  static const size_t exponent2 = Q;
+  static constexpr size_t exponent2 = Q;
 
   /*! The step size used in the generation algorithm.
    */
-  static const size_t step_size = S;
+  static constexpr size_t step_size = S;
 
   /*! \cond
    */
 
 private:
-  static const result_type wordmask = detail::linear_feedback_shift_engine_wordmask<result_type, W>::value;
+  static constexpr result_type wordmask = detail::linear_feedback_shift_engine_wordmask<result_type, W>::value;
   /*! \endcond
    */
 
 public:
   /*! The smallest value this \p linear_feedback_shift_engine may potentially produce.
    */
-  static const result_type min = 0;
+  static constexpr result_type min = 0;
 
   /*! The largest value this \p linear_feedback_shift_engine may potentially produce.
    */
-  static const result_type max = wordmask;
+  static constexpr result_type max = wordmask;
 
   /*! The default seed of this \p linear_feedback_shift_engine.
    */
-  static const result_type default_seed = 341u;
+  static constexpr result_type default_seed = 341u;
 
   // constructors and seeding functions
 

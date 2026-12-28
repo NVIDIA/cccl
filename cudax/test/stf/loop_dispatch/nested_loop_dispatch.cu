@@ -11,7 +11,10 @@
 #include <cuda/std/cmath>
 
 #include <cuda/experimental/__stf/internal/loop_dispatch.cuh>
+#include <cuda/experimental/__stf/internal/stf_places_partition_into_stf.cuh>
 #include <cuda/experimental/stf.cuh>
+
+#include <cstddef>
 
 using namespace cuda::experimental::stf;
 

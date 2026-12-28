@@ -116,12 +116,12 @@ private:
 
 public:
   //! Upper bound on the number of filter blocks
-  static constexpr ::cuda::std::size_t max_filter_blocks = ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max();
+  static constexpr ::cuda::std::size_t max_filter_blocks = (::cuda::std::numeric_limits<::cuda::std::uint32_t>::max)();
   //! Lower bound on `pattern_bits`: at least one bit per word so every word contributes.
   static constexpr int min_pattern_bits = words_per_block;
   //! Upper bound on `pattern_bits`: the total number of bits in a filter block, capped by the
   //! number of available salts.
-  static constexpr int max_pattern_bits = ::cuda::std::min(__word_bits * words_per_block, __max_salts);
+  static constexpr int max_pattern_bits = (::cuda::std::min) (__word_bits * words_per_block, __max_salts);
 
 private:
   static constexpr int __bit_index_width =
@@ -255,7 +255,7 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::array<word_type, _VerticalLayout>
   __pattern_impl(::cuda::std::uint32_t __hash) const noexcept
   {
-    using __pattern_array_t = ::cuda::std::array<word_type, _VerticalLayout>;
+    using __pattern_array_t _CCCL_NODEBUG = ::cuda::std::array<word_type, _VerticalLayout>;
 
     constexpr int __num_iterations = words_per_block / _VerticalLayout;
     static_assert(_LoopIndex < __num_iterations, "the loop index cannot exceed the number of loop iterations");
@@ -270,7 +270,7 @@ private:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr ::cuda::std::array<word_type, _VerticalLayout>
   __pattern_impl(::cuda::std::uint32_t __hash, ::cuda::std::uint32_t __thread_index) const noexcept
   {
-    using __pattern_array_t = ::cuda::std::array<word_type, _VerticalLayout>;
+    using __pattern_array_t _CCCL_NODEBUG = ::cuda::std::array<word_type, _VerticalLayout>;
 
     constexpr int __num_iterations = words_per_block / (_HorizontalLayout * _VerticalLayout);
     static_assert(_LoopIndex < __num_iterations, "the loop index cannot exceed the number of loop iterations");
@@ -329,8 +329,9 @@ private:
   {
     if constexpr (_ArrayIndex < static_cast<int>(_Size))
     {
-      constexpr int __salt_start = _WordIndex * __bits_per_word + ::cuda::std::min(_WordIndex, __extra_words);
-      constexpr int __salt_end   = (_WordIndex + 1) * __bits_per_word + ::cuda::std::min(_WordIndex + 1, __extra_words);
+      constexpr int __salt_start = _WordIndex * __bits_per_word + (::cuda::std::min) (_WordIndex, __extra_words);
+      constexpr int __salt_end =
+        (_WordIndex + 1) * __bits_per_word + (::cuda::std::min) (_WordIndex + 1, __extra_words);
       __set_bits<__salt_start, __salt_end, _ArrayIndex>(__hash, __pattern_array);
       __set_words<_WordIndex + 1, _ArrayIndex + 1>(__hash, __pattern_array);
     }

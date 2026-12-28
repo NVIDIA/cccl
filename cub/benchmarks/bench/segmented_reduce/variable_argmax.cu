@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-#include <nvbench_helper.cuh>
+#include <cub/thread/thread_operators.cuh>
 
 // %RANGE% TUNE_ITEMS_PER_VEC_LOAD_POW2 ipv 1:2:1
 // %RANGE% TUNE_L_NOMINAL_4B_THREADS_PER_BLOCK ltpb 128:1024:32
@@ -15,4 +15,4 @@
 
 using op_t = cub::detail::arg_max;
 
-#include "variable_base.cuh"
+#include "variable_base.cuh" // IWYU pragma: keep

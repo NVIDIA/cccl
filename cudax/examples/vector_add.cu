@@ -33,7 +33,12 @@
  * of the programming guide with some additions like error checking.
  */
 
+#include <cuda/hierarchy>
+
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <random>
 
 // For the CUDA runtime routines (prefixed with "cuda_")
@@ -109,7 +114,7 @@ try
   // Verify that the result vector is correct
   for (int i = 0; i < numElements; ++i)
   {
-    if (fabs(A[i] + B[i] - C[i]) > 1e-5)
+    if (fabs(A[i] + B[i] - C[i]) > 1e-5f)
     {
       fprintf(stderr, "Result verification failed at element %d!\n", i);
       exit(EXIT_FAILURE);

@@ -16,9 +16,12 @@
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_radix_sort.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/util_debug.cuh>
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <iostream>
 
 #include "../../test/test_util.h"
@@ -223,8 +226,8 @@ void Test()
   CubDebugExit(cudaDeviceSynchronize());
 
   // Display timing results
-  const float avg_millis           = elapsed_millis / static_cast<float>(g_timing_iterations);
-  const float avg_items_per_sec    = float(TILE_SIZE * g_grid_size) / avg_millis / 1000.0f;
+  const double avg_millis          = static_cast<double>(elapsed_millis) / g_timing_iterations;
+  const double avg_items_per_sec   = double(TILE_SIZE * g_grid_size) / avg_millis / 1000.0;
   const double avg_clocks          = double(elapsed_clocks) / g_timing_iterations / g_grid_size;
   const double avg_clocks_per_item = avg_clocks / TILE_SIZE;
 

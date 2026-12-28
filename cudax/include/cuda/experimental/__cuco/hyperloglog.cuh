@@ -44,7 +44,7 @@
 
 #include <cuda/std/__cccl/prologue.h>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 namespace cuda::experimental::cuco
 {
@@ -437,7 +437,7 @@ private:
 };
 } // namespace cuda::experimental::cuco
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include <cuda/std/__cccl/epilogue.h>
 

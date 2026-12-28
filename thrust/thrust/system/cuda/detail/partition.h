@@ -21,7 +21,8 @@
 #  include <cub/detail/null_type.cuh>
 #  include <cub/device/dispatch/dispatch_common.cuh>
 #  include <cub/device/dispatch/dispatch_select_if.cuh>
-#  include <cub/util_device.cuh>
+#  include <cub/util_debug.cuh>
+#  include <cub/util_temporary_storage.cuh>
 
 #  include <thrust/detail/raw_reference_cast.h>
 #  include <thrust/detail/temporary_array.h>

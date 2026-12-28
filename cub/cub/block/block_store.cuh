@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -18,12 +18,14 @@
 #endif // no system header
 
 #include <cub/block/block_exchange.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cub_vector.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/unit_word.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
 
 #include <thrust/type_traits/is_contiguous_iterator.h>
 
@@ -648,7 +650,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+//!    #include <cub/block/block_store.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -716,6 +718,12 @@ class BlockStore
                   || (BLOCK_THREADS % detail::warp_threads == 0),
                 "Threads per block must be a multiple of warp_threads for this BlockStoreAlgorithm");
 
+  //! @brief Storage of the transposing algorithms; local to `temp_storage_helper()` it would inherit hidden visibility
+  struct transpose_temp_storage : block_exchange::TempStorage
+  {
+    volatile int valid_items; // Temporary storage for partially-full block guard
+  };
+
   _CCCL_HOST_DEVICE_API static constexpr auto temp_storage_helper()
   {
     if constexpr (Algorithm == BLOCK_STORE_DIRECT || Algorithm == BLOCK_STORE_STRIPED
@@ -726,11 +734,7 @@ class BlockStore
     else if constexpr (Algorithm == BLOCK_STORE_TRANSPOSE || Algorithm == BLOCK_STORE_WARP_TRANSPOSE
                        || Algorithm == BLOCK_STORE_WARP_TRANSPOSE_TIMESLICED)
     {
-      struct _TempStorage : block_exchange::TempStorage
-      {
-        volatile int valid_items; // Temporary storage for partially-full block guard
-      };
-      return _TempStorage{};
+      return transpose_temp_storage{};
     }
   }
 
@@ -806,7 +810,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -892,7 +896,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items, ...)
   //!    {

@@ -20,6 +20,9 @@
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cstddef>
+#include <vector>
+
 using namespace cuda::experimental::stf;
 
 __global__ void add_one(slice<double> x)

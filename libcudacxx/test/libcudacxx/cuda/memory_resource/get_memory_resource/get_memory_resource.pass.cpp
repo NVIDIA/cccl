@@ -16,7 +16,12 @@
 
 #include <cuda/__functional/call_or.h>
 #include <cuda/memory_resource>
+#include <cuda/std/cassert>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
+
+#include <cstddef>
 
 #include "test_macros.h"
 

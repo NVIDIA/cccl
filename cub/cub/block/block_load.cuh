@@ -7,9 +7,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
-
-#include <thrust/type_traits/is_contiguous_iterator.h>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -20,26 +18,34 @@
 #endif // no system header
 
 #include <cub/block/block_exchange.cuh>
+#include <cub/detail/arch_constants.cuh>
 #include <cub/detail/cache_modified_input_iterator_fwd.cuh>
 #include <cub/detail/cub_vector.cuh>
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/detail/unit_word.cuh>
 #include <cub/thread/thread_load.cuh>
-#include <cub/util_ptx.cuh>
+#include <cub/util_namespace.cuh>
+
+#include <thrust/type_traits/is_contiguous_iterator.h>
 
 #include <cuda/__type_traits/is_trivially_copyable.h>
 #include <cuda/std/__algorithm/min.h>
+#include <cuda/std/__concepts/concept_macros.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__host_stdlib/iosfwd>
 #include <cuda/std/__host_stdlib/new> // IWYU pragma: keep
 #include <cuda/std/__memory/is_sufficiently_aligned.h>
 #include <cuda/std/__memory/pointer_traits.h>
+#include <cuda/std/__type_traits/conditional.h>
+#include <cuda/std/__type_traits/is_constructible.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_reference.h>
+#include <cuda/std/__utility/forward.h>
 
 #if __cpp_lib_format >= 201907L
 #  include <cuda/std/__concepts/same_as.h>
@@ -508,6 +514,29 @@ LoadDirectStripedVectorized(int linear_tid, const InputT* block_src_ptr, T (&dst
 
 namespace detail
 {
+// Bind by reference to avoid slicing. Only copy inputs that cannot bind, such as volatile references.
+template <typename T, typename Ref>
+using load_item_t = ::cuda::std::conditional_t<::cuda::std::is_constructible_v<const T&, Ref>, const T&, T>;
+
+template <typename It, typename Offset, typename Out, typename Op>
+_CCCL_CONCEPT can_load_transform_directly = _CCCL_REQUIRES_EXPR(
+  (It, Offset, Out, Op), It& it, Offset&& i, Out& out, Op& op)((out = op(it[::cuda::std::forward<Offset>(i)])));
+
+// Keep a valid proxy overload. Materialize the input only when direct assignment is ill-formed.
+template <typename It, typename Offset, typename Out, typename Op>
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_item(It& it, Offset&& i, Out& out, Op& op)
+{
+  if constexpr (can_load_transform_directly<It, Offset, Out, Op>)
+  {
+    out = op(it[::cuda::std::forward<Offset>(i)]);
+  }
+  else
+  {
+    using item_t = load_item_t<it_value_t<It>, decltype(it[::cuda::std::forward<Offset>(i)])>;
+    out          = op(static_cast<item_t>(it[::cuda::std::forward<Offset>(i)]));
+  }
+}
+
 template <int ThreadsPerBlock, typename T, int ItemsPerThread, typename RandomAccessIterator, typename TransformOpT>
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_direct_striped(
   int linear_tid, RandomAccessIterator block_src_it, T (&dst_items)[ItemsPerThread], TransformOpT transform_op)
@@ -515,8 +544,11 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void load_transform_direct_striped(
   _CCCL_PRAGMA_UNROLL_FULL()
   for (int i = 0; i < ItemsPerThread; i++)
   {
-    dst_items[i] =
-      transform_op(block_src_it[linear_tid + (i * ThreadsPerBlock)]); // NOLINT(bugprone-misplaced-widening-cast)
+    _CUB::detail::load_transform_item(
+      block_src_it,
+      linear_tid + (i * ThreadsPerBlock),
+      dst_items[i],
+      transform_op); // NOLINT(bugprone-misplaced-widening-cast)
   }
 }
 } // namespace detail
@@ -1044,7 +1076,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_load.cuh>
+//!    #include <cub/block/block_load.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -1192,7 +1224,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_load.cuh>
+  //!    #include <cub/block/block_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -1305,7 +1337,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_load.cuh>
+  //!    #include <cub/block/block_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int block_items_end, ...)
   //!    {
@@ -1378,7 +1410,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_load.cuh>
+  //!    #include <cub/block/block_load.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int block_items_end, ...)
   //!    {

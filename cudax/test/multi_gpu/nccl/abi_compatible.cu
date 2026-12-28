@@ -8,8 +8,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/underlying_type.h>
+#include <cuda/std/type_traits>
 
 #include <cuda/experimental/mgmn/__nccl/abi_compatible.h>
 

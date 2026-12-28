@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header
@@ -15,11 +15,10 @@
 
 #include <cub/detail/it_traits.cuh>
 #include <cub/detail/null_type.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/thread/thread_sort.cuh>
-#include <cub/util_math.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/pow2.h>
 #include <cuda/std/__algorithm/min.h>
@@ -45,7 +44,7 @@ MergePath(KeyIt1 keys1, KeyIt2 keys2, OffsetT keys1_count, OffsetT keys2_count, 
 
   while (keys1_begin < keys1_end)
   {
-    const OffsetT mid = _CUB::MidPoint<OffsetT>(keys1_begin, keys1_end);
+    const OffsetT mid = keys1_begin + ((keys1_end - keys1_begin) / 2);
     // pull copies of the keys before calling binary_pred so proxy references are unwrapped
     const detail::it_value_t<KeyIt1> key1 = keys1[mid];
     const detail::it_value_t<KeyIt2> key2 = keys2[diag - 1 - mid];
@@ -168,7 +167,7 @@ _CCCL_DEVICE_API _CCCL_FORCEINLINE void SerialMerge(
  * The code snippet below illustrates the way this class can be used.
  * @par
  * @code
- * #include <cub/cub.cuh> // or equivalently <cub/block/block_merge_sort.cuh>
+ * #include <cub/block/block_merge_sort.cuh>
  *
  * constexpr int BLOCK_THREADS = 256;
  * constexpr int ItemsPerThread = 9;
@@ -1059,7 +1058,7 @@ private:
  * partitioned across 128 threads * where each thread owns 4 consecutive items.
  * @par
  * @code
- * #include <cub/cub.cuh>  // or equivalently <cub/block/block_merge_sort.cuh>
+ * #include <cub/block/block_merge_sort.cuh>
  *
  * struct CustomLess
  * {

@@ -12,9 +12,12 @@
 #include <cuda/mdspan>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 
 #include <nv/target>
+
+#include <stdexcept>
 
 #include "test_macros.h"
 #include <dlpack/dlpack.h>

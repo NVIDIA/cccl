@@ -36,22 +36,24 @@
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 
+#include <nv/target>
+
 // Host-side allocation and launch machinery, which NVRTC's device-only translation unit has
 // no use for and cannot parse; everything that needs it is guarded the same way.
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cuda/buffer>
 #  include <cuda/devices>
 #  include <cuda/launch>
 #  include <cuda/memory_resource>
 #  include <cuda/stream>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 // <cuda/stream> is only usable where the CUDA runtime is: under NVRTC cuda::stream_ref is left
 // undefined while get_stream.h still returns it by value. The stream-based runtime-size tests
 // below are host-side and carry the same guard.
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 #  include <cuda/stream>
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #include "test_macros.h"
 
@@ -548,7 +550,7 @@ __global__ void device_set_size_kernel(int new_size, int* observed)
 }
 #endif // _CCCL_CUDA_COMPILATION()
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 // A device size is per-device state written through a stream: the write is ordered against
 // the kernels that read it, so a kernel launched afterwards on the same stream must compute
 // in the new format without any synchronization in between.
@@ -609,17 +611,17 @@ void test_runtime_sizes(cuda::stream_ref stream)
   assert(cuda::fp_custom_get_device_mantissa_size(stream) == 52);
   assert(cuda::fp_custom_get_device_exponent_size(stream) == 11);
 }
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
   test();
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
   // force_include.h runs this main on the host and then inside a kernel; only the host run
   // can create a stream and launch, so NV_IS_HOST selects the driver, not the code tested.
   NV_IF_TARGET(NV_IS_HOST, (const cuda::stream stream{cuda::device_ref{0}}; test_runtime_sizes(stream);))
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

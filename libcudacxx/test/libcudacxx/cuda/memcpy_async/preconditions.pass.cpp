@@ -14,7 +14,10 @@
 // error: accessing gridDim/blockDim/blockIdx/threadIdx/warpSize is unsupported in tile code
 
 #include <cuda/__memcpy_async/check_preconditions.h>
+#include <cuda/memory>
+#include <cuda/std/cassert>
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 
 #include "test_macros.h"
 

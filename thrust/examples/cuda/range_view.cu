@@ -150,7 +150,7 @@ struct saxpy_functor
 
   __host__ __device__ void operator()(int i)
   {
-    z[i] = a * x[i] + y[i];
+    z[i] = (a * x[i]) + y[i];
   }
 };
 

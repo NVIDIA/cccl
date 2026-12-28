@@ -3,12 +3,12 @@
 
 /**
  * \file
- * Wrappers and extensions around <type_traits> utilities.
+ * Wrappers and extensions around `<type_traits>` utilities.
  */
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
 #  pragma GCC system_header

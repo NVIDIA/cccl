@@ -10,7 +10,6 @@
 
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
-#include <cuda/std/initializer_list>
 #include <cuda/std/random>
 #include <cuda/std/type_traits>
 

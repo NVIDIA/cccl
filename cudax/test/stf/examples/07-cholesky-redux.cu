@@ -17,10 +17,22 @@
  */
 
 #include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
-#include <cuda/experimental/__stf/utility/nvtx.cuh>
 #include <cuda/experimental/stf.cuh>
 
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
 #include <iostream>
+#include <memory>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
+
+#include <cusolverDn.h>
+
+#include <cublas_v2.h>
 
 #define TILED
 

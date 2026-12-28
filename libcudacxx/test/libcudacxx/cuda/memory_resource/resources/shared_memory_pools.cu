@@ -8,11 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/__device/all_devices.h>
+#include <cuda/buffer>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
+
+#include <cstddef>
 
 #include <testing.cuh>
 

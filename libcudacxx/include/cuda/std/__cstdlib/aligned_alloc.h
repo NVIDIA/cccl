@@ -38,7 +38,7 @@ extern "C" _CCCL_DEVICE void* __cuda_syscall_aligned_malloc(size_t __nbytes, siz
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 [[nodiscard]] _CCCL_HOST_API inline void*
 __aligned_alloc_host([[maybe_unused]] size_t __align, [[maybe_unused]] size_t __nbytes) noexcept
 {
@@ -49,7 +49,7 @@ __aligned_alloc_host([[maybe_unused]] size_t __align, [[maybe_unused]] size_t __
   return ::aligned_alloc(__align, __nbytes); // NOLINT(cppcoreguidelines-no-malloc)
 #  endif // ^^^ !_CCCL_COMPILER(MSVC) ^^^
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 [[nodiscard]] _CCCL_HOST_DEVICE_API inline void* aligned_alloc(size_t __align, size_t __nbytes) noexcept
 {

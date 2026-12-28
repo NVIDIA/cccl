@@ -11,12 +11,18 @@
 // error: function-to-pointer decay is unsupported in tile code
 // error: taking address of a function is unsupported in tile code
 
+#include <cuda/__utility/__basic_any/basic_any_fwd.h>
 #include <cuda/__utility/basic_any.h>
 #include <cuda/__utility/immovable.h>
 #include <cuda/std/__utility/as_const.h>
 #include <cuda/std/__utility/typeid.h>
+#include <cuda/std/cassert>
+#include <cuda/std/climits>
 #include <cuda/std/concepts>
 #include <cuda/std/type_traits>
+#include <cuda/std/utility>
+
+#include <nv/target>
 
 #include "test_macros.h" // IWYU pragma: keep
 
@@ -696,7 +702,7 @@ struct HasBoth
   int val;
 };
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 _CCCL_HOST void test_iset_dynamic_cast()
 {
   // Start with both interfaces, narrow to one, verify cross-cast to the other fails
@@ -743,13 +749,13 @@ _CCCL_HOST void test_iset_dynamic_cast()
   }
 #  endif // _CCCL_HAS_EXCEPTIONS()
 }
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {
   NV_IF_TARGET(NV_IS_HOST, (test_basic_any<SmallType>(); test_basic_any<LargeType>();))
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
   NV_IF_TARGET(NV_IS_HOST, (test_iset_dynamic_cast();))
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
   return 0;
 }

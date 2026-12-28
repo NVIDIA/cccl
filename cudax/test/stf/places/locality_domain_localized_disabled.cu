@@ -20,12 +20,17 @@
  * memory placement in benchmarks.
  */
 
-#include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/driver_api.h> // IWYU pragma: keep
 
 #include <cuda/experimental/stf.cuh>
 
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+
+#include <cuda.h>
+#include <stdlib.h> // NOLINT(modernize-deprecated-headers)
 
 using namespace cuda::experimental::stf;
 

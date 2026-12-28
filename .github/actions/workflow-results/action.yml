@@ -16,9 +16,6 @@ inputs:
     required: false
 
 outputs:
-  pr_comment:
-    description: "Prepared CI results comment for this workflow run."
-    value: ${{ steps.final-summary.outputs.pr_comment }}
   failure_message:
     description: "Prepared workflow failure notification text."
     value: ${{ steps.failure-message.outputs.text }}
@@ -158,25 +155,6 @@ runs:
         ) | tee -a "${GITHUB_STEP_SUMMARY}"
         echo "::endgroup::"
 
-        # Keep this brief -- github notification emails don't collapse <details>.
-        # Just link to the summary where the above step summary will be available.
-        echo "::group::PR Comment"
-        (
-          echo "## ${icon} CI Workflow Results"
-          echo ""
-          echo "### $(cat execution/heading.txt)"
-          echo ""
-          echo "See results [here]($(cat workflow/summary_url.txt))."
-        ) | tee pr_comment.md
-        echo "::endgroup::"
-
-        delimiter="EOF_$(openssl rand -hex 16)"
-        {
-          echo "pr_comment<<${delimiter}"
-          cat pr_comment.md
-          echo "${delimiter}"
-        } >> "${GITHUB_OUTPUT}"
-
     - name: Check for workflow success
       id: check-workflow
       shell: bash --noprofile --norc -euo pipefail {0}
@@ -186,13 +164,6 @@ runs:
         jobs_passed=${{ steps.check-jobs.outputs.success }}
         if ! $jobs_passed; then
           echo "::notice::Some jobs failed. Failing workflow."
-          workflow_passed=false
-        fi
-
-        if [ -f workflow/override.json ]; then
-          echo "::notice::Workflow matrix was overridden. Failing workflow."
-          echo "Override matrix:"
-          cat workflow/override.json | jq -c '.'
           workflow_passed=false
         fi
 

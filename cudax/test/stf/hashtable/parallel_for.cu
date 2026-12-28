@@ -8,9 +8,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include <cuda/experimental/__stf/stream/interfaces/hashtable_linearprobing.cuh>
+#include <cuda/experimental/__stf/internal/hashtable_linearprobing.cuh>
+#include <cuda/experimental/__stf/stream/interfaces/hashtable_linearprobing.cuh> // IWYU pragma: keep
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
 #include <cuda/experimental/__stf/utility/dimensions.cuh>
+
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
 
 using namespace cuda::experimental::stf;
 

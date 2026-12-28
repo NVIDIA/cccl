@@ -8,13 +8,13 @@
 
 #pragma once
 
-#include <cub/config.cuh>
+#include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_radix_sort.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -26,11 +26,13 @@
 #endif // no system header
 
 #include <cub/detail/choose_offset.cuh>
+#include <cub/detail/detect_cuda_runtime.cuh>
 #include <cub/detail/double_buffer.cuh>
 #include <cub/detail/env_dispatch.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/policy_selector.cuh>
 #include <cub/device/dispatch/dispatch_radix_sort.cuh>
+#include <cub/util_namespace.cuh>
 #include <cub/util_runs_on.cuh>
 
 #include <cuda/__execution/require.h>
@@ -238,7 +240,7 @@ private:
     const experimental::RunsOn& runs_on = {},
     TuningEnvT tuning_env               = {},
     int begin_bit                       = 0,
-    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
+    int end_bit                         = _CUB::detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}),
     bool is_overwrite_okay              = true)
   {
     using offset_t                         = detail::choose_offset_t<NumItemsT>;
@@ -286,7 +288,7 @@ private:
     const experimental::RunsOn& runs_on = {},
     TuningEnvT tuning_env               = {},
     int begin_bit                       = 0,
-    int end_bit                         = detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
+    int end_bit                         = _CUB::detail::radix::traits_t<KeyT>::default_end_bit(DecomposerT{}))
   {
     // We cast away const-ness, but will *not* write to these arrays. ``DispatchRadixSort::Dispatch`` will allocate
     // temporary storage and create a new double-buffer internally when the ``is_overwrite_ok`` flag is not set.
@@ -350,8 +352,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -636,8 +637,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-bits
-  //!     :end-before: example-end pairs-bits
+  //!     :start-after: example-begin pairs-bits-basic
+  //!     :end-before: example-end pairs-bits-basic
   //!
   //! @endrst
   //!
@@ -893,8 +894,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs
-  //!     :end-before: example-end pairs
+  //!     :start-after: example-begin pairs-basic
+  //!     :end-before: example-end pairs-basic
   //!
   //! @endrst
   //!
@@ -1123,8 +1124,7 @@ public:
   //! @endrst
   //!
   //! @code
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers for
   //! // sorting data
@@ -1814,8 +1814,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -2100,8 +2099,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending-bits
-  //!     :end-before: example-end pairs-descending-bits
+  //!     :start-after: example-begin pairs-descending-bits-basic
+  //!     :end-before: example-end pairs-descending-bits-basic
   //!
   //! @endrst
   //!
@@ -2248,8 +2247,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin pairs-descending
-  //!     :end-before: example-end pairs-descending
+  //!     :start-after: example-begin pairs-descending-basic
+  //!     :end-before: example-end pairs-descending-basic
   //!
   //! @endrst
   //!
@@ -2381,8 +2380,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3186,8 +3184,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -3443,8 +3440,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-bits
-  //!     :end-before: example-end keys-bits
+  //!     :start-after: example-begin keys-bits-basic
+  //!     :end-before: example-end keys-bits-basic
   //!
   //! @endrst
   //!
@@ -3660,8 +3657,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys
-  //!     :end-before: example-end keys
+  //!     :start-after: example-begin keys-basic
+  //!     :end-before: example-end keys-basic
   //!
   //! @endrst
   //!
@@ -3846,8 +3843,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4454,8 +4450,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data
@@ -4710,8 +4705,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending-bits
-  //!     :end-before: example-end keys-descending-bits
+  //!     :start-after: example-begin keys-descending-bits-basic
+  //!     :end-before: example-end keys-descending-bits-basic
   //!
   //! @endrst
   //!
@@ -4843,8 +4838,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_radix_sort_custom.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin keys-descending
-  //!     :end-before: example-end keys-descending
+  //!     :start-after: example-begin keys-descending-basic
+  //!     :end-before: example-end keys-descending-basic
   //!
   //! @endrst
   //!
@@ -4958,8 +4953,7 @@ public:
   //! @endrst
   //!
   //! @code{.cpp}
-  //! #include <cub/cub.cuh>
-  //! // or equivalently <cub/device/device_radix_sort.cuh>
+  //! #include <cub/device/device_radix_sort.cuh>
   //!
   //! // Declare, allocate, and initialize device-accessible pointers
   //! // for sorting data

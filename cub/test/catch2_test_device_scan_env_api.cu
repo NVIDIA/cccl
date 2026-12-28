@@ -3,19 +3,35 @@
 
 #include "insert_nested_NVTX_range_guard.h"
 
+#include <cub/detail/future_value.cuh>
 #include <cub/device/device_scan.cuh>
 
 #include <thrust/device_vector.h>
+#include <thrust/memory.h>
 
-#include <cuda/__execution/determinism.h>
-#include <cuda/__execution/require.h>
-#include <cuda/__execution/tune.h>
+#include <cuda/argument>
 #include <cuda/devices>
+#include <cuda/execution.determinism.h>
+#include <cuda/execution.require.h>
+#include <cuda/std/execution>
+#include <cuda/std/functional>
 #include <cuda/stream>
 
 #include <iostream>
 
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
+
+#if _CCCL_STD_VER >= 2020
+#  include <cub/block/block_load.cuh>
+#  include <cub/block/block_scan.cuh>
+#  include <cub/block/block_store.cuh>
+#  include <cub/device/dispatch/tuning/common.cuh>
+#  include <cub/device/dispatch/tuning/tuning_scan.cuh>
+#  include <cub/thread/thread_load.cuh>
+
+#  include <cuda/execution.tune.h>
+#endif // _CCCL_STD_VER >= 2020
 
 CUB_TEST("cub::DeviceScan::ExclusiveScan accepts run_to_run determinism requirements", "[scan][env]", CUB_SMALL)
 {
@@ -161,7 +177,7 @@ CUB_TEST("cub::DeviceScan::InclusiveSum accepts stream and not_guaranteed determ
 
 CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin exclusive-scan-future-env
+  // example-begin exclusive-scan-future-env-determinism
   auto input  = thrust::device_vector<int>{8, 6, 7, 5, 3, 0, 9};
   auto output = thrust::device_vector<int>(7);
 
@@ -178,7 +194,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts environment", 
   }
 
   const thrust::device_vector<int> expected{5, 13, 19, 26, 31, 34, 34};
-  // example-end exclusive-scan-future-env
+  // example-end exclusive-scan-future-env-determinism
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);
@@ -213,7 +229,7 @@ CUB_TEST("cub::DeviceScan::ExclusiveScan with FutureValue accepts stream environ
 
 CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin inclusive-scan-env
+  // example-begin inclusive-scan-env-basic
   auto op     = cuda::std::plus{};
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
@@ -225,7 +241,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts environment", "[scan][env]", CU
   }
 
   const thrust::device_vector<int> expected{1, 3, 6, 10};
-  // example-end inclusive-scan-env
+  // example-end inclusive-scan-env-basic
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);
@@ -257,7 +273,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScan accepts stream environment", "[scan][en
 
 CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]", CUB_SMALL)
 {
-  // example-begin inclusive-scan-init-env
+  // example-begin inclusive-scan-init-env-basic
   auto op     = cuda::std::plus{};
   auto input  = thrust::device_vector<int>{1, 2, 3, 4};
   auto output = thrust::device_vector<int>(4);
@@ -270,7 +286,7 @@ CUB_TEST("cub::DeviceScan::InclusiveScanInit accepts environment", "[scan][env]"
   }
 
   const thrust::device_vector<int> expected{11, 13, 16, 20};
-  // example-end inclusive-scan-init-env
+  // example-end inclusive-scan-init-env-basic
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(output == expected);

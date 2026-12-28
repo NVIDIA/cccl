@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#include <cuda/std/__execution/policy.h>
+#include <cuda/std/__bit/has_single_bit.h>
 #include <cuda/std/__fwd/execution_policy.h>
 #include <cuda/std/__type_traits/is_base_of.h>
 #include <cuda/std/cstdint>
@@ -29,6 +29,11 @@
 #include <cuda/std/__cccl/prologue.h>
 
 _CCCL_BEGIN_NAMESPACE_CUDA_STD_EXECUTION
+
+[[nodiscard]] _CCCL_API constexpr bool __has_unique_backend(const __execution_backend __backends) noexcept
+{
+  return ::cuda::std::has_single_bit(static_cast<uint32_t>(__backends));
+}
 
 enum class __pstl_algorithm
 {

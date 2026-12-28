@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__memory/address_space.h>
 #  include <cuda/std/__limits/numeric_limits.h>
@@ -49,7 +49,8 @@ __check_transfer(::cuda::std::uint64_t __offset, const _Tp* __shared, ::cuda::st
 {
   _CCCL_ASSERT(__bytes != 0 && __bytes % __fabric_block_size == 0,
                "fabric transfer size must be a nonzero multiple of 16");
-  _CCCL_ASSERT(__bytes <= ::cuda::std::numeric_limits<::cuda::std::uint32_t>::max(), "fabric size exceeds PTX operand");
+  _CCCL_ASSERT(__bytes <= (::cuda::std::numeric_limits<::cuda::std::uint32_t>::max)(),
+               "fabric size exceeds PTX operand");
   _CCCL_ASSERT(__offset % __fabric_block_size == 0, "fabric endpoint offset must be 16B aligned");
   _CCCL_ASSERT(reinterpret_cast<::cuda::std::uintptr_t>(__shared) % __fabric_block_size == 0,
                "fabric shared-memory operand must be 16B aligned");
@@ -60,6 +61,6 @@ _CCCL_END_NAMESPACE_CUDA_FABRIC
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDACC_AT_LEAST(13, 4) && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDA___FABRIC_COMMON_H

@@ -1,5 +1,3 @@
-#include <thrust/detail/config.h>
-
 #include <thrust/device_vector.h>
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
