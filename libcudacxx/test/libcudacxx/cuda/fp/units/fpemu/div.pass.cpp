@@ -347,6 +347,32 @@ TEST_HOST_DEVICE_FUNC void test()
     const cuda::fp64emu_unpacked inf4  = u_inf * (cuda::fp64emu_unpacked) 4.0;
     assert(is_nan_bits(d_bits((double) (inf2 / inf4))));
   }
+
+#if !defined(_CCCL_FPEMU_PACKED_VIA_UNPACKED) || (_CCCL_FPEMU_PACKED_VIA_UNPACKED == 0)
+  // Exact 8086 NaN payload propagation for high packed division: qNaN beats sNaN,
+  // larger magnitude payload wins, and ties prefer the positive sign.
+  {
+    constexpr uint64_t snan_lo = 0x7FF0000000000001ULL;
+    constexpr uint64_t snan_hi = 0xFFF0000000000002ULL;
+    constexpr uint64_t qnan_lo = 0x7FF8000000000001ULL;
+    constexpr uint64_t qnan_hi = 0xFFF8000000000002ULL;
+    constexpr uint64_t qnan_m1 = 0xFFF8000000000001ULL;
+    constexpr uint64_t inf_pos = 0x7FF0000000000000ULL;
+    constexpr uint64_t one     = 0x3FF0000000000000ULL;
+    constexpr uint64_t qbit    = 0x0008000000000000ULL;
+
+    assert(cuda::__fp64emu_ddiv_rn(snan_lo, one) == (snan_lo | qbit));
+    assert(cuda::__fp64emu_ddiv_rn(one, snan_lo) == (snan_lo | qbit));
+    assert(cuda::__fp64emu_ddiv_rn(inf_pos, snan_lo) == (snan_lo | qbit));
+    assert(cuda::__fp64emu_ddiv_rn(snan_lo, inf_pos) == (snan_lo | qbit));
+    assert(cuda::__fp64emu_ddiv_rn(snan_hi, qnan_lo) == qnan_lo);
+    assert(cuda::__fp64emu_ddiv_rn(qnan_lo, snan_hi) == qnan_lo);
+    assert(cuda::__fp64emu_ddiv_rn(snan_lo, snan_hi) == (snan_hi | qbit));
+    assert(cuda::__fp64emu_ddiv_rn(qnan_lo, qnan_hi) == qnan_hi);
+    assert(cuda::__fp64emu_ddiv_rn(qnan_m1, qnan_lo) == qnan_lo);
+    assert(cuda::__fp64emu_ddiv_rn(qnan_lo, qnan_m1) == qnan_lo);
+  }
+#endif
 }
 
 int main(int, char**)

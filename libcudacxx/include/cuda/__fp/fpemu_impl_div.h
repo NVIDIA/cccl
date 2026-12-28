@@ -202,33 +202,14 @@ __internal_fp64emu_div_propagate_nan(uint64_t __ui64_a, uint64_t __ui64_b) noexc
     // NB: this block lives in the `else` (not after an early `return`) so that
     // non-high instantiations discard it entirely; otherwise MSVC flags every
     // line below as unreachable code (C4702, promoted to an error under /WX).
-    bool __is_sig_nan_a =
-      ((__ui64_a & _CCCL_FPEMU_QNAN_64) == _CCCL_FPEMU_EXP_64) && (__ui64_a & _CCCL_FPEMU_SNAN_PAYLOAD_64);
-    bool __is_sig_nan_b =
-      ((__ui64_b & _CCCL_FPEMU_QNAN_64) == _CCCL_FPEMU_EXP_64) && (__ui64_b & _CCCL_FPEMU_SNAN_PAYLOAD_64);
-    uint64_t __nonsig64_a = __ui64_a | _CCCL_FPEMU_QNAN_BIT_64;
-    uint64_t __nonsig64_b = __ui64_b | _CCCL_FPEMU_QNAN_BIT_64;
-
-    if (__is_sig_nan_a && !__is_sig_nan_b)
-    {
-      return ::cuda::__internal_fp64emu_div_is_nan(__ui64_b) ? __nonsig64_b : __nonsig64_a;
-    }
-    if (__is_sig_nan_b && !__is_sig_nan_a)
-    {
-      return ::cuda::__internal_fp64emu_div_is_nan(__ui64_a) ? __nonsig64_a : __nonsig64_b;
-    }
-    // Both signaling or neither signaling: return the larger-magnitude NaN.
-    uint64_t __mag64_a = __ui64_a & _CCCL_FPEMU_ABS_64;
-    uint64_t __mag64_b = __ui64_b & _CCCL_FPEMU_ABS_64;
-    if (__mag64_a < __mag64_b)
-    {
-      return __nonsig64_b;
-    }
-    if (__mag64_b < __mag64_a)
-    {
-      return __nonsig64_a;
-    }
-    return (__nonsig64_a < __nonsig64_b) ? __nonsig64_a : __nonsig64_b;
+    // Magnitude bits strictly order non-NaN < sNaN < qNaN (bit 51 is 1 iff qNaN),
+    // so larger magnitude selects qNaN over sNaN and larger payload; ties prefer +sign.
+    const uint64_t __mag64_a    = __ui64_a & _CCCL_FPEMU_ABS_64;
+    const uint64_t __mag64_b    = __ui64_b & _CCCL_FPEMU_ABS_64;
+    const uint64_t __nonsig64_a = __ui64_a | _CCCL_FPEMU_QNAN_BIT_64;
+    const uint64_t __nonsig64_b = __ui64_b | _CCCL_FPEMU_QNAN_BIT_64;
+    const bool __pick_a         = (__mag64_a != __mag64_b) ? (__mag64_a > __mag64_b) : (__nonsig64_a < __nonsig64_b);
+    return __pick_a ? __nonsig64_a : __nonsig64_b;
   }
 } // __internal_fp64emu_div_propagate_nan
 
@@ -279,28 +260,20 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
   if ((static_cast<uint32_t>(__exp_a - 1) >= 0x7FEu) || (static_cast<uint32_t>(__exp_b - 1) >= 0x7FEu))
   {
     // -------- special operands (NaN / Inf / zero) --------
+    if ((__exp_a == 0x7FF && __mant_a) || (__exp_b == 0x7FF && __mant_b))
+    {
+      return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
+    }
     if (__exp_a == 0x7FF)
     {
-      if (__mant_a)
-      {
-        return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
-      }
       if (__exp_b == 0x7FF)
       {
-        if (__mant_b)
-        {
-          return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
-        }
         return (__fpbits64) _CCCL_FPEMU_DEFNAN_64; // inf / inf -> NaN
       }
       return (__fpbits64) (((uint64_t) __sign_z << 63) | _CCCL_FPEMU_INF_64); // inf / finite
     }
     if (__exp_b == 0x7FF)
     {
-      if (__mant_b)
-      {
-        return (__fpbits64) __internal_fp64emu_div_propagate_nan<_Acc>(__ui64_a, __ui64_b);
-      }
       return (__fpbits64) ((uint64_t) __sign_z << 63); // finite / inf -> 0
     }
 
