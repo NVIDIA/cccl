@@ -218,7 +218,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceAdjacentDifference"
                     DeviceAdjacentDifferenceInitKernel<AgentDifferenceInitT, InputIteratorT, InputT, OffsetT>,
                   d_input,
                   first_tile_previous,
-                  num_tiles,
+                  static_cast<OffsetT>(num_tiles),
                   tile_size));
         if (cudaSuccess != error)
         {
@@ -399,7 +399,7 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
                     DeviceAdjacentDifferenceInitKernel<AgentDifferenceInitT, InputIteratorT, input_t, offset_t>,
                   d_input,
                   first_tile_previous,
-                  num_tiles,
+                  static_cast<offset_t>(num_tiles),
                   tile_size)))
     {
       return error;
