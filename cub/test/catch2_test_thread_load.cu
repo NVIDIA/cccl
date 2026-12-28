@@ -103,17 +103,16 @@ CUB_TEST("ThreadLoad loads types aligned to 32 bytes", "[thread][load]", CUB_SMA
   }
 }
 
-// Records in its copy constructor whether the object it was copied from was misaligned
+// Fails a REQUIRE in its copy constructor if the object it is copied from is misaligned
 struct alignas(64) alignment_checking
 {
   int values[16];
-  bool copied_from_misaligned;
 
   alignment_checking() = default;
 
   __host__ __device__ alignment_checking(const alignment_checking& other)
-      : copied_from_misaligned(reinterpret_cast<cuda::std::uintptr_t>(&other) % alignof(alignment_checking) != 0)
   {
+    REQUIRE(reinterpret_cast<cuda::std::uintptr_t>(&other) % alignof(alignment_checking) == 0);
     for (int i = 0; i < 16; i++)
     {
       values[i] = other.values[i];
@@ -124,9 +123,9 @@ struct alignas(64) alignment_checking
 };
 
 template <cub::CacheLoadModifier Modifier>
-__global__ void thread_load_alignment_kernel(const alignment_checking* input, bool* copied_from_misaligned)
+__global__ void thread_load_alignment_kernel(const alignment_checking* input, int* output)
 {
-  copied_from_misaligned[threadIdx.x] = cub::ThreadLoad<Modifier>(input + threadIdx.x).copied_from_misaligned;
+  output[threadIdx.x] = cub::ThreadLoad<Modifier>(input + threadIdx.x).values[0];
 }
 
 // ThreadLoad copies the loaded T out of an array of smaller words, which must be aligned like T. The copy constructor
@@ -137,13 +136,10 @@ CUB_TEST("ThreadLoad copies over-aligned types from aligned storage", "[thread][
   constexpr int num_items = 128;
 
   const c2h::device_vector<alignment_checking> d_input(num_items);
-  c2h::device_vector<bool> d_copied_from_misaligned(num_items, true);
+  c2h::device_vector<int> d_output(num_items);
 
-  thread_load_alignment_kernel<modifier><<<1, num_items>>>(
-    thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_copied_from_misaligned.data()));
+  thread_load_alignment_kernel<modifier>
+    <<<1, num_items>>>(thrust::raw_pointer_cast(d_input.data()), thrust::raw_pointer_cast(d_output.data()));
   REQUIRE(cudaSuccess == cudaPeekAtLastError());
   REQUIRE(cudaSuccess == cudaDeviceSynchronize());
-
-  const c2h::host_vector<bool> h_copied_from_misaligned(d_copied_from_misaligned);
-  REQUIRE(h_copied_from_misaligned == c2h::host_vector<bool>(num_items, false));
 }
