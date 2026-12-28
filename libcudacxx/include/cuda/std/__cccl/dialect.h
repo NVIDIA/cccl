@@ -38,8 +38,10 @@
 #    define _CCCL_STD_VER 2017
 #  elif _MSVC_LANG <= 202002L
 #    define _CCCL_STD_VER 2020
+#  elif _MSVC_LANG <= 202302L
+#    define _CCCL_STD_VER 2023
 #  else
-#    define _CCCL_STD_VER 2023 // current year, or date of c++2b ratification
+#    define _CCCL_STD_VER 2026
 #  endif
 #else // ^^^ _CCCL_COMPILER(MSVC) ^^^ / vvv !_CCCL_COMPILER(MSVC) vvv
 #  if __cplusplus <= 199711L
