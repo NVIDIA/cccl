@@ -11,6 +11,7 @@ Include ``<cuda/simd>`` for the ``cuda::simd`` operations listed below. This hea
 
    simd/dot
    simd/saturating_add
+   simd/saturating_sub
    simd/abs_diff
    simd/sum_abs_diff
    simd/min_max_relu
@@ -29,6 +30,11 @@ Include ``<cuda/simd>`` for the ``cuda::simd`` operations listed below. This hea
      - Performs element-wise saturating addition of two ``basic_vec`` objects
      - CCCL 3.5.0
      - CUDA 13.5
+
+   * - :ref:`cuda::simd::saturating_sub <libcudacxx-extended-api-simd-saturating-sub>`
+     - Performs element-wise saturating subtraction of two integer vectors
+     - CCCL 3.7.0
+     - CUDA 13.7
 
    * - :ref:`cuda::simd::dot <libcudacxx-extended-api-simd-dot>`
      - Computes the dot product of two ``basic_vec`` objects and an accumulator
