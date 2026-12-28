@@ -270,6 +270,43 @@ TEST_HOST_DEVICE_FUNC void test()
                  }))
     check_triple(x, y, z);
   }
+
+  // Chained unpacked FMA: bit 0 of an unpacked mantissa (2^-61 relative to the implicit bit)
+  // must survive exact cancellation, partial cancellation, near-tie rounding, and bit-62 carry.
+  {
+    const cuda::fp64emu_unpacked u_one  = (cuda::fp64emu_unpacked) 1.0;
+    const cuda::fp64emu_unpacked u_mone = (cuda::fp64emu_unpacked) (-1.0);
+    const cuda::fp64emu_unpacked u_eps  = (cuda::fp64emu_unpacked) 0x1p-61;
+
+    // 1 + 2^-61 chained into exact cancellation -> 2^-61 (must not cancel to 0).
+    const cuda::fp64emu_unpacked u_plus = fma(u_one, u_one, u_eps);
+    assert(d_bits((double) fma(u_plus, u_one, u_mone)) == d_bits(0x1p-61));
+    assert(d_bits((double) fma(u_plus, u_mone, u_one)) == d_bits(-0x1p-61));
+
+    // 1 + 2^-61 chained into partial cancellation (hot path) -> 2^-15 + 2^-61.
+    const cuda::fp64emu_unpacked u_part = (cuda::fp64emu_unpacked) (-(1.0 - 0x1p-15));
+    assert(d_bits((double) fma(u_plus, u_one, u_part)) == d_bits(0x1p-15 + 0x1p-61));
+
+    // Bit 0 breaks a halfway tie upward under round-to-nearest-even.
+    const cuda::fp64emu_unpacked u_half = (cuda::fp64emu_unpacked) 0x1p-53;
+    assert(d_bits((double) fma(u_plus, u_one, u_half)) == d_bits(1.0 + 0x1p-52));
+    const cuda::fp64emu_unpacked u_tie = fma(u_one, u_one, u_half);
+    assert(d_bits((double) fma(u_tie, u_one, u_eps)) == d_bits(1.0 + 0x1p-52));
+
+    // Inexact unpacked FMA sets sticky bit 0; cancelling the leading terms must keep it nonzero.
+    const cuda::fp64emu_unpacked u_a       = (cuda::fp64emu_unpacked) (1.0 + 0x1p-52);
+    const cuda::fp64emu_unpacked u_inexact = fma(u_a, u_a, (cuda::fp64emu_unpacked) 0.0);
+    const cuda::fp64emu_unpacked u_cancel  = fma(u_inexact, u_one, (cuda::fp64emu_unpacked) (-(1.0 + 0x1p-51)));
+    assert(d_bits((double) u_cancel) == d_bits(0x1p-61));
+
+    // Carry out of bit 61 (amt == 1) with full 62-bit operands, positive and negative.
+    const double d_big                  = from_bits(UINT64_C(0x3FEFFFFFFFFFFFFF)); // 1 - 2^-53
+    const double d_big_c                = from_bits(UINT64_C(0x401FFFFFFFFFFFFF)); // 8 - 2^-50
+    const cuda::fp64emu_unpacked u_big  = fma((cuda::fp64emu_unpacked) d_big, u_one, (cuda::fp64emu_unpacked) 0x1p-62);
+    const cuda::fp64emu_unpacked u_bigc = (cuda::fp64emu_unpacked) d_big_c;
+    assert(d_bits((double) fma(u_big, u_big, u_bigc)) == ref_one(d_big, d_big, d_big_c, M_RN));
+    assert(d_bits((double) fma(-u_big, u_big, -u_bigc)) == ref_one(-d_big, d_big, -d_big_c, M_RN));
+  }
 }
 
 int main(int, char**)
