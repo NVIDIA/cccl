@@ -18,9 +18,12 @@
 #include <cuda/std/cassert>
 #include <cuda/std/complex>
 
+#include <nv/target>
+
+#include <ios>
 #include <sstream>
 
-#include "test_macros.h"
+#include "cuda_fp_types.h"
 
 template <class T>
 void test()

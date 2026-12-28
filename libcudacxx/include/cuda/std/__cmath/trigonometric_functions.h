@@ -104,7 +104,7 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_API _Tp cos(_Tp __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hcos(__x);), ({
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hcos(__x);), ({ // NOLINT(cccl-avoid-adl)
                       float __xf      = ::cuda::std::__nvfp16_to_float(__x);
                       __xf            = ::cuda::std::cosf(__xf);
                       auto __ret_repr = ::cuda::std::__fp_get_storage(__float2half_rn(__fp_adl_arg<float, _Tp>{__xf}));
@@ -132,7 +132,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hcos(__x);),
+    (return hcos(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::cosf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()
@@ -209,7 +209,7 @@ _CCCL_TEMPLATE(class _Tp)
 _CCCL_REQUIRES(is_same_v<_Tp, __half>)
 [[nodiscard]] _CCCL_API _Tp sin(_Tp __x) noexcept
 {
-  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hsin(__x);), ({
+  NV_IF_ELSE_TARGET(NV_PROVIDES_SM_53, (return hsin(__x);), ({ // NOLINT(cccl-avoid-adl)
                       float __xf      = ::cuda::std::__nvfp16_to_float(__x);
                       __xf            = ::cuda::std::sinf(__xf);
                       auto __ret_repr = ::cuda::std::__fp_get_storage(__float2half_rn(__fp_adl_arg<float, _Tp>{__xf}));
@@ -242,7 +242,7 @@ _CCCL_REQUIRES(is_same_v<_Tp, __nv_bfloat16>)
 {
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
-    (return hsin(__x);),
+    (return hsin(__x);), // NOLINT(cccl-avoid-adl)
     (return ::cuda::std::__nvfp16_from_float<_Tp>(::cuda::std::sinf(::cuda::std::__nvfp16_to_float(__x)));))
 }
 #endif // _LIBCUDACXX_HAS_NVBF16()

@@ -6,7 +6,7 @@
 
 A host sort checks each valid prefix. Pair cases compare the input and
 output key/value multisets without assuming a stable order for equal keys.
-Other cases check read-only inputs, partial bounds, scratch reuse, groups
+Other cases check rebuilt inputs, partial bounds, scratch reuse, groups
 that skip the sort, invalid counts, and inlining in the final machine code.
 """
 
@@ -16,6 +16,7 @@ import sys
 from itertools import product
 
 import cutlass
+import ml_dtypes
 import numpy as np
 import pytest
 from cuda.pathfinder import find_nvidia_binary_utility
@@ -25,35 +26,21 @@ from cutlass.base_dsl.compiler import DumpDir, KeepCUBIN
 
 import cuda.coop.cutlass as coop
 from tests.runtime_support import (
+    FLOAT_DTYPES,
     NUMPY_DTYPES,
     cutlass_dtype,
     device_array,
+    dtype_limits,
+    is_float_dtype,
     parametrize_sweep,
     values_for,
+)
+from tests.runtime_support import (
+    rebuilt as rebuilt_payload,
 )
 from tests.support.paths import TESTS_ROOT
 
 pytestmark = [pytest.mark.backend_cutlass, pytest.mark.runtime, pytest.mark.gpu]
-
-
-class _Readonly:
-    """Copy payload items into an object with reads but no item assignment.
-
-    The wrapper retains extent, dtype, and alignment. The operation must accept
-    this read-only input and return a separate sorted payload.
-    """
-
-    def __init__(self, source):
-        self.items_per_thread = source.items_per_thread
-        self.dtype = source.dtype
-        self.alignment = source.alignment
-        self._items = tuple(source)
-
-    def __len__(self):
-        return self.items_per_thread
-
-    def __getitem__(self, index):
-        return self._items[index]
 
 
 def _run(
@@ -66,7 +53,7 @@ def _run(
     partial=False,
     count=None,
     descending=False,
-    readonly="none",
+    rebuilt="none",
     inferred=False,
     block=(8, 4, 2),
     reuse=False,
@@ -101,7 +88,7 @@ def _run(
     group_size = threads if width == 64 else width
     tile = group_size * items_per_thread
     count = tile - 2 if count is None else count
-    info = np.finfo(dtype) if np.dtype(dtype).kind == "f" else np.iinfo(dtype)
+    info = dtype_limits(dtype)
     sentinel = np.dtype(dtype).type(info.min if descending else info.max).item()
     if infinite_sentinel:
         sentinel = float("-inf" if descending else "inf")
@@ -157,12 +144,12 @@ def _run(
         for item in cutlass.range_constexpr(items_per_thread):
             keys[item] = sources[thread * items_per_thread + item]
             values[item] = inputs[thread * items_per_thread + item]
-        if cutlass.const_expr(readonly in {"keys", "both"}):
-            key_input = _Readonly(keys)
+        if cutlass.const_expr(rebuilt in {"keys", "both"}):
+            key_input = rebuilt_payload(keys)
         else:
             key_input = keys
-        if cutlass.const_expr(readonly in {"values", "both"}):
-            value_input = _Readonly(values)
+        if cutlass.const_expr(rebuilt in {"values", "both"}):
+            value_input = rebuilt_payload(values)
         else:
             value_input = values
         if cutlass.const_expr(reuse and width == 64):
@@ -249,7 +236,7 @@ def _run(
     if infinite_sentinel:
         source[::tile] = sentinel
     payload = (np.arange(size) % 101).astype(value_dtype)
-    if np.dtype(value_dtype).kind == "f":
+    if is_float_dtype(value_dtype):
         payload += np.dtype(value_dtype).type(0.25)
     observed, associated = np.zeros_like(source), np.zeros_like(payload)
     preserved_keys, preserved_values = (
@@ -325,6 +312,8 @@ def _run(
         (4, True, np.uint64),
         (1, False, np.float32),
         (4, True, np.float64),
+        (4, False, np.float16),
+        (1, True, ml_dtypes.bfloat16),
     },
 )
 def test_numeric_keys(dtype, pairs, items_per_thread):
@@ -355,10 +344,10 @@ def test_group_prefix(width, descending, prefix):
     _run(width=width, partial=True, count=count, descending=descending)
 
 
-@pytest.mark.parametrize("readonly", ("keys", "values", "both"))
+@pytest.mark.parametrize("rebuilt", ("keys", "values", "both"))
 @pytest.mark.parametrize("inferred", (False, True))
-def test_readonly_inputs(readonly, inferred):
-    _run(readonly=readonly, inferred=inferred, width=8, partial=True)
+def test_rebuilt_inputs(rebuilt, inferred):
+    _run(rebuilt=rebuilt, inferred=inferred, width=8, partial=True)
 
 
 @pytest.mark.parametrize(
@@ -374,7 +363,7 @@ def test_partial_key_types(dtype, descending):
     _run(dtype=dtype, partial=True, descending=descending)
 
 
-@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+@pytest.mark.parametrize("dtype", FLOAT_DTYPES)
 @pytest.mark.parametrize("descending", (False, True))
 @pytest.mark.parametrize("width", (8, 64))
 @pytest.mark.parametrize("pairs", (False, True))
@@ -396,8 +385,32 @@ def test_infinite_partial_bound(dtype, descending, width, pairs):
     )
 
 
-def test_readonly_keys_only():
-    _run(pairs=False, readonly="keys", inferred=True)
+def test_rebuilt_keys_only():
+    _run(pairs=False, rebuilt="keys", inferred=True)
+
+
+def test_subclass_keys_sort_stored_items():
+    # ThreadData is not meant to be subclassed. Primitives read the stored
+    # items, not an overridden __getitem__.
+    class ScaledKeys(coop.ThreadData):
+        def __getitem__(self, index):
+            return super().__getitem__(index) * cutlass.Int32(10)
+
+    @cute.kernel
+    def kernel(destination: cute.Pointer):
+        block = coop.this_block()
+        key = cutlass.Int32(32 - cute.arch.thread_idx()[0])
+        keys = ScaledKeys.from_values(key)
+        coop.store(block, destination, coop.merge_sort_keys(block, keys))
+
+    @cute.jit
+    def launch(destination: cute.Pointer):
+        kernel(destination).launch(grid=1, block=32)
+
+    output = np.zeros(32, dtype=np.int32)
+    with device_array(output) as destination:
+        launch(destination)
+    np.testing.assert_array_equal(output, np.arange(1, 33))
 
 
 @pytest.mark.parametrize("block", ((16, 1, 1), (8, 8, 1), (4, 4, 4)))

@@ -31,9 +31,9 @@ Terms
 
          <span id="term-collective"></span>
 
-      One of the package's functions that the threads of a
-      :term:`thread group` call together, such as ``load``, ``reduce`` or
-      ``exclusive_sum``. Every thread of the group makes the call. See
+      A function called inside a kernel with a :term:`thread group`. An
+      individual thread can call ``sum`` on its own items. For a collective,
+      such as a block load or a warp scan, every group member calls it. See
       :ref:`Participation <coop-concepts-participation>` and
       :ref:`the top of the API reference <cuda_coop-module>`.
 
@@ -55,10 +55,11 @@ Terms
    payload
       One thread's items, held in a ``ThreadData``. ``load`` returns a
       payload in each thread, and ``ThreadData(K)`` makes a payload of ``K``
-      items for the kernel to fill. Primitives other than ``load`` and
-      ``store`` also read a CuTe register tensor or a ``TensorSSA`` as a
-      payload. A warp scan takes one scalar per thread in place of a
-      payload. See :ref:`ThreadData <coop-thread-data>`.
+      items for the kernel to fill. Every primitive that reads a payload
+      also reads a CuTe register tensor or a ``TensorSSA`` as one. A warp
+      scan takes one scalar per thread in place of a payload. Primitives
+      read the stored items, so do not subclass ``ThreadData``. See
+      :ref:`ThreadData <coop-thread-data>`.
 
    phi
       An operation in a compiler's intermediate representation (IR) that
@@ -76,11 +77,11 @@ Terms
       reference and the :doc:`explorer <visualizations/reduce-batched>`.
 
    bin
-      One counter of :func:`~cuda.coop.cutlass.histogram`. A sample with
-      value ``b`` adds one to bin ``b``, so every sample must be at least 0
-      and less than ``bins``. The counters come back in :term:`striped`
-      order: on a block of ``G`` threads, item ``i`` of the thread with rank
-      ``t`` holds the count of bin ``t + i * G``. See
+      A counter for one sample value. A sample with value ``b`` adds one to
+      bin ``b``, so every sample must be at least zero and less than ``bins``.
+      :func:`~cuda.coop.cutlass.histogram` returns counters in :term:`striped`
+      order. :func:`~cuda.coop.cutlass.histogram_composite` updates
+      ``counters[b]`` in shared memory. See
       :ref:`Histogram <coop-cutlass-histogram>` in the API reference and the
       :doc:`explorer <visualizations/histogram>`.
 
@@ -189,9 +190,9 @@ Terms
       :ref:`TempStorage <coop-temp-storage>`.
 
    thread group
-      The threads that make a call together. The first argument of every
-      :term:`primitive` names them: ``this_block()``, ``this_warp()`` or
-      ``this_warp().group_by(n)``. See
+      The threads that participate in a call. The first argument of a
+      :term:`primitive` names the group. A sum can take ``this_thread()``,
+      ``this_block()``, ``this_warp()`` or ``this_warp().group_by(n)``. See
       :ref:`Thread groups <coop-thread-groups>`.
 
    lane
@@ -207,8 +208,9 @@ Terms
 
    rank
       A thread's position in its :term:`thread group`, counted from 0.
-      ``group.rank()`` returns it. ``reduce`` and ``sum`` leave their result
-      in the thread with rank 0. ``radix_rank_keys`` and the ``ranks`` of
+      ``group.rank()`` returns it. Rank 0 holds the result of a block or
+      warp reduction. With ``this_thread()``, each caller holds its own sum.
+      ``radix_rank_keys`` and the ``ranks`` of
       ``exchange`` use the word for a position among the items of a
       :term:`tile`. See :ref:`Thread groups <coop-thread-groups>`.
 

@@ -52,8 +52,11 @@
 // trivially copyable types.
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include "../CustomTestLayouts.h"

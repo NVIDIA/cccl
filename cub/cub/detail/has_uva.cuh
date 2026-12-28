@@ -21,7 +21,7 @@
 #include <cub/util_debug.cuh>
 #include <cub/util_namespace.cuh>
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 CUB_NAMESPACE_BEGIN
 
@@ -32,14 +32,14 @@ CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
 {
   has_uva           = false;
   int device        = -1;
-  cudaError_t error = CubDebug(cudaGetDevice(&device));
+  cudaError_t error = CubDebug(::cudaGetDevice(&device));
   if (cudaSuccess != error)
   {
     return error;
   }
 
   int uva = 0;
-  error   = CubDebug(cudaDeviceGetAttribute(&uva, cudaDevAttrUnifiedAddressing, device));
+  error   = CubDebug(::cudaDeviceGetAttribute(&uva, cudaDevAttrUnifiedAddressing, device));
   if (cudaSuccess != error)
   {
     return error;
@@ -51,4 +51,4 @@ CUB_RUNTIME_FUNCTION inline cudaError_t HasUVA(bool& has_uva)
 
 CUB_NAMESPACE_END
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)

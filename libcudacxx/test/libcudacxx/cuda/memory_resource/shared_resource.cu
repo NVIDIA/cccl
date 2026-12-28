@@ -11,7 +11,10 @@
 #include <cuda/__container/uninitialized_async_buffer.h>
 #include <cuda/__memory_resource/shared_resource.h>
 #include <cuda/memory_resource>
+#include <cuda/std/utility>
 #include <cuda/stream>
+
+#include <cstddef>
 
 #include <testing.cuh>
 

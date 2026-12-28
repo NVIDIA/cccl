@@ -155,7 +155,9 @@ def test_invalid_movement_inputs(case, message):
         elif cutlass.const_expr(case == "declared-value"):
             coop.load(group, memory, items_per_thread=1, dtype=32)
         elif cutlass.const_expr(case == "declared-unsupported"):
-            coop.load(group, memory, items_per_thread=1, dtype=cutlass.Float16)
+            coop.load(
+                group, memory, items_per_thread=1, dtype=cutlass.Float8E4M3FN
+            )
         elif cutlass.const_expr(case == "declared-float-memory"):
             view = cute.recast_tensor(
                 cute.make_tensor(memory, cute.make_layout(32)), cutlass.Float32

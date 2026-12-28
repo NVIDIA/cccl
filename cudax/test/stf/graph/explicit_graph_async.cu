@@ -14,6 +14,7 @@
 //!        graph on the given stream and does not block; the caller synchronizes.
 
 #include <cuda/experimental/__stf/graph/graph_ctx.cuh>
+#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 
 using namespace cuda::experimental::stf;
 

@@ -20,6 +20,8 @@
 #include <cuda/atomic>
 #include <cuda/std/cassert>
 
+#include <nv/target>
+
 #include <cooperative_groups.h>
 
 #include "test_macros.h"

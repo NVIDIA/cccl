@@ -115,7 +115,8 @@ _CCCL_API constexpr void __rebind_iterator_adaptor(_Iter& __iter, _Tp* __ptr)
 }
 
 //! @brief True when `_Iter` is an iterator adaptor over contiguous storage, which unwraps to a pointer and can be
-//! rebuilt over a copy of the storage behind it.
+//! rebuilt over a copy of the storage behind it. A `__rebind` must preserve the index domain: element `i` of the
+//! iterator is derived from element `i` of the storage it was rebuilt over (e.g. no strides or permutations).
 template <class _Iter>
 _CCCL_CONCEPT __iter_can_unwrap = _CCCL_REQUIRES_EXPR((_Iter)) //
   (requires(::cuda::std::is_pointer_v<__unwrapped_iterator_t<_Iter>>),

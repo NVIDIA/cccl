@@ -72,11 +72,15 @@ struct has_explicit_dynamic_capacity_rehashes<
     : ::cuda::std::true_type
 {};
 
-using key_types     = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using mapped_types  = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
-using cg_sizes      = c2h::type_list<int_c<1>, int_c<2>>;
-using bucket_sizes  = c2h::type_list<int_c<1>, int_c<2>>;
-using probing_kinds = c2h::type_list<int_c<0>, int_c<1>>; // 0 = linear probing, 1 = double hashing
+// %PARAM% TEST_MAPPED_TYPE mapped 0:1
+// %PARAM% TEST_PROBING probing 0:1
+
+using key_types        = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using all_mapped_types = c2h::type_list<::cuda::std::int32_t, ::cuda::std::int64_t>;
+using mapped_types     = c2h::type_list<c2h::get<TEST_MAPPED_TYPE, all_mapped_types>>;
+using cg_sizes         = c2h::type_list<int_c<1>, int_c<2>>;
+using bucket_sizes     = c2h::type_list<int_c<1>, int_c<2>>;
+using probing_kinds    = c2h::type_list<int_c<TEST_PROBING>>; // 0 = linear probing, 1 = double hashing
 
 constexpr int payload_offset = 7;
 constexpr int erase_modulus  = 4;

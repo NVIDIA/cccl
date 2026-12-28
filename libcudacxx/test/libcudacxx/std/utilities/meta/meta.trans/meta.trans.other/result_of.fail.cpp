@@ -28,7 +28,7 @@ TEST_FUNC void test_lambda(Fn&&)
 
 int main(int, char**)
 {
-#if TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#if TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
   { // extended device lambda
     test_lambda<int>([] TEST_DEVICE_FUNC() {
       return 42;
@@ -37,7 +37,7 @@ int main(int, char**)
       return 42.0;
     });
   }
-#endif // TEST_CUDA_COMPILER(NVCC) || TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVCC) || TEST_CUDA_COMPILER(NVRTC)
 
   return 0;
 }

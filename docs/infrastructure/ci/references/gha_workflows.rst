@@ -55,6 +55,13 @@ invoke any of these directly; they fire on push or schedule.
      - Automatic
      - Executes one producer/consumer chain on Windows.
 
+To run ``cuda.compute`` GPU tests against the PR's Windows ARM64 Python wheels,
+ask a maintainer to apply the ``test-win-arm64-gpu`` label before starting or
+rerunning the PR's copy-pr-bot CI.
+Applying the label alone does not start CI. The opt-in applies to each CI run
+until someone removes the label. Nightly CI runs the GPU tests on the default
+branch.
+
 Manual tools
 ~~~~~~~~~~~~
 

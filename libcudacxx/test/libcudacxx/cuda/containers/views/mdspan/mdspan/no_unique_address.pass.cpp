@@ -12,7 +12,10 @@
 // See nvbug5272086
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

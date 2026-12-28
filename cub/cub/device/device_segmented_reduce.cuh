@@ -11,10 +11,10 @@
 #include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_segmented_reduce.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -612,8 +612,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin segmented-reduce-reduce-env
-  //!     :end-before: example-end segmented-reduce-reduce-env
+  //!     :start-after: example-begin segmented-reduce-reduce-env-stream
+  //!     :end-before: example-end segmented-reduce-reduce-env-stream
   //!
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_reduce_env_api.cu
   //!     :language: c++
@@ -1034,8 +1034,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_segmented_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin segmented-reduce-sum-env
-  //!     :end-before: example-end segmented-reduce-sum-env
+  //!     :start-after: example-begin segmented-reduce-sum-env-both
+  //!     :end-before: example-end segmented-reduce-sum-env-both
   //!
   //! @endrst
   //!
@@ -1777,7 +1777,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
@@ -1909,7 +1909,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, (::cuda::std::numeric_limits<InputValueT>::max)())};
@@ -2574,7 +2574,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::lowest())};
@@ -2706,7 +2706,7 @@ public:
                   "numeric_limits must be specialized for the input value type");
 
     // Wrapped input iterator to produce index-value <OverrideOffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OverrideOffsetT, OutputValueT>;
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
     const init_value_t initial_value{OverrideAccumT(1, ::cuda::std::numeric_limits<InputValueT>::lowest())};

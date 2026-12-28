@@ -19,6 +19,9 @@
 // <cuda/barrier>
 
 #include <cuda/barrier>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
 
 #include "test_macros.h"
 

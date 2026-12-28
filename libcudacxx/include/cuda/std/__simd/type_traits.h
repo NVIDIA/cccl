@@ -38,7 +38,7 @@ inline constexpr size_t __optimal_cuda_alignment = _CCCL_CTK_AT_LEAST(12, 9) ? 3
 // The best alignment for a pointer to a SIMD type is the maximum of the type's alignment and the optimal CUDA
 // alignment.
 template <typename _Tp>
-inline constexpr size_t __simd_pointer_alignment_v = ::cuda::std::max(alignof(_Tp), __optimal_cuda_alignment);
+inline constexpr size_t __simd_pointer_alignment_v = (::cuda::std::max) (alignof(_Tp), __optimal_cuda_alignment);
 
 // [simd.traits], alignment
 template <typename _Up, bool = __is_vectorizable_v<_Up>>

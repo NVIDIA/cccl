@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cub/device/device_for.cuh>
 #  include <cub/device/device_transform.cuh>
@@ -107,10 +107,11 @@ public:
   //! @brief Alignment of a filter block.
   //!
   //! @note The maximum alignment is 32 bytes, which is equivalent to one sector.
-  static constexpr ::cuda::std::size_t __alignment = ::cuda::std::min(
-    ::cuda::std::size_t{32},
-    static_cast<::cuda::std::size_t>(::cuda::std::max(__add_vertical_layout, __contains_vertical_layout))
-      * sizeof(__word_type));
+  static constexpr ::cuda::std::size_t __alignment =
+    (::cuda::std::min) (::cuda::std::size_t{32},
+                        static_cast<::cuda::std::size_t>(
+                          (::cuda::std::max) (__add_vertical_layout, __contains_vertical_layout))
+                          * sizeof(__word_type));
 
   //! @brief Opaque, properly aligned storage type of a single filter block.
   struct __filter_block_type
@@ -661,7 +662,7 @@ private:
     // only guaranteed to be aligned to `min(_NumWords * sizeof(word_type), __alignment)`. Hand the
     // compiler the alignment that is actually delivered, not the block-level maximum.
     constexpr ::cuda::std::size_t __load_alignment =
-      ::cuda::std::min(static_cast<::cuda::std::size_t>(_NumWords) * sizeof(__word_type), __alignment);
+      (::cuda::std::min) (static_cast<::cuda::std::size_t>(_NumWords) * sizeof(__word_type), __alignment);
 
     const auto* __ptr = reinterpret_cast<const __array_type*>(__words_ + __index);
     return *::cuda::std::assume_aligned<__load_alignment>(__ptr);
@@ -863,6 +864,6 @@ private:
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_CUDA_COMPILATION() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDAX___CUCO_DETAIL_BLOOM_FILTER_BLOOM_FILTER_IMPL_CUH

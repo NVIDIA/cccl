@@ -21,6 +21,7 @@
 // basic_mask::const_iterator.
 
 #include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/iterator>
 #include <cuda/std/simd>
 #include <cuda/std/type_traits>

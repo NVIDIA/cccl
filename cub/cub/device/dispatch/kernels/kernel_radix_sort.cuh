@@ -36,7 +36,6 @@
 #include <cub/util_macro.cuh> // suppresses kernel visibility warnings
 #include <cub/util_namespace.cuh>
 
-#include <cuda/__warp/warp_shuffle.h>
 #include <cuda/std/__algorithm/max.h>
 #include <cuda/std/__cstddef/types.h>
 #include <cuda/std/__functional/operations.h>
@@ -424,10 +423,6 @@ __launch_bounds__(_CUB::detail::current_policy<PolicySelector>().single_tile.thr
   // Load values
   if (!KEYS_ONLY)
   {
-    // Register pressure work-around: moving num_items through shfl prevents compiler
-    // from reusing guards/addressing from prior guarded loads
-    num_items = ::cuda::device::warp_shuffle_idx(num_items, 0);
-
     BlockLoadValues(temp_storage.load_values).Load(d_values_in, values, num_items);
 
     __syncthreads();

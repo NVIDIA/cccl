@@ -28,7 +28,7 @@ static_assert(cuda::std::same_as<decltype(cuda::std::constant_wrapper<42>::value
 static_assert(cuda::std::same_as<cuda::std::constant_wrapper<42>::type, cuda::std::constant_wrapper<42>>);
 static_assert(cuda::std::same_as<cuda::std::constant_wrapper<42>::value_type, int>);
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 struct S
 {
@@ -66,7 +66,7 @@ TEST_FUNC constexpr bool value_ref_to_template_parameter_object()
 
 static_assert(value_ref_to_template_parameter_object<S{5}>());
 
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
 constexpr int arr[] = {1, 2, 3, 4, 5};
 

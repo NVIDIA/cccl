@@ -22,17 +22,17 @@
 
 #include <cuda/std/__type_traits/is_nothrow_default_constructible.h> // IWYU pragma: keep
 
-#if _CCCL_COMPILER(NVRTC, <, 12, 6)
+#if _CCCL_CUDA_COMPILER(NVRTC, <, 12, 6)
 #  include <cuda/std/__type_traits/is_constructible.h>
 #  include <cuda/std/__type_traits/is_nothrow_constructible.h>
 #  include <cuda/std/__utility/forward.h>
-#endif // _CCCL_COMPILER(NVRTC, <, 12, 6)
+#endif // _CCCL_CUDA_COMPILER(NVRTC, <, 12, 6)
 
 #include <cuda/std/__cccl/prologue.h>
 
 // NVRTC has a bug that prevented the use of delegated constructors, as it did not accept execution space annotations.
 // This creates a whole lot of boilerplate that we can avoid through a macro (see nvbug3961621)
-#if _CCCL_COMPILER(NVRTC, <, 12, 6)
+#if _CCCL_CUDA_COMPILER(NVRTC, <, 12, 6)
 #  define _CCCL_DELEGATE_CONSTRUCTORS(__class, __baseclass, ...)                                                       \
     using __base _CCCL_NODEBUG = __baseclass<__VA_ARGS__>;                                                             \
     _CCCL_EXEC_CHECK_DISABLE                                                                                           \

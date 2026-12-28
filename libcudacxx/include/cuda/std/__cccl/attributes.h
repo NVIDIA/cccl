@@ -45,6 +45,13 @@
 #  define _CCCL_HAS_DECLSPEC_ATTRIBUTE(__x) 0
 #endif // !__has_declspec_attribute
 
+// nvcc replaces the deduced return type of non-constexpr device functions with void in host stubs.
+#if _CCCL_CUDA_COMPILER(NVCC) && _CCCL_HOST_COMPILATION()
+#  define _CCCL_DEVICE_NODISCARD
+#else // ^^^ nvcc host pass ^^^ / vvv other vvv
+#  define _CCCL_DEVICE_NODISCARD [[nodiscard]]
+#endif // ^^^ other ^^^
+
 // MSVC needs extra help with empty base classes, and the layout of CCCL types depends on it. Some code bases define
 // `empty_bases` as a macro, which must neither change this check nor break _CCCL_DECLSPEC_EMPTY_BASES. So push and
 // pop `empty_bases` around this check and in every header that uses _CCCL_DECLSPEC_EMPTY_BASES, like

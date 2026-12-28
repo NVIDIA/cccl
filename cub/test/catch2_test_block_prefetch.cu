@@ -39,7 +39,7 @@ CUB_TEST("can_prefetch_from accepts contiguous iterators and rejects explicit ca
   STATIC_REQUIRE(cub::detail::can_prefetch_from<thrust::universal_vector<int>::iterator>);
   // CacheModifiedInputIterator routes loads through an explicit cache path that a prefetch hint would defeat.
   STATIC_REQUIRE_FALSE(
-    cub::detail::can_prefetch_from<cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, int>>);
+    cub::detail::can_prefetch_from<cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, int>>);
 }
 
 // Prefetch the tile, then copy it through so the launch has an observable result.
@@ -121,7 +121,7 @@ CUB_TEST("BlockPrefetch is a no-op for CacheModifiedInputIterator", "[prefetch][
   c2h::gen(C2H_SEED(2), d_input);
 
   // can_prefetch_from<CMI> is false, so Prefetch must compile out to nothing; the copy still reads through the CMI.
-  const cub::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, type> in(
+  const cub::detail::CacheModifiedInputIterator<cub::CacheLoadModifier::LOAD_CS, type> in(
     thrust::raw_pointer_cast(d_input.data()));
   test_block_prefetch<type, threads_in_block, level>(d_input, in);
 }

@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if !_CCCL_COMPILER(NVRTC)
+#if !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__mdspan/__copy/types.h>
@@ -203,5 +203,5 @@ _CCCL_HOST_API inline void __memcpy_batch_tiles(
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // !_CCCL_COMPILER(NVRTC)
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
 #endif // __CUDAX_COPY_MEMCPY_BATCH_TILES_H

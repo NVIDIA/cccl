@@ -16,9 +16,9 @@
 //   is at least as great as that of every scalar type
 #include "test_macros.h"
 
-#if !TEST_COMPILER(NVRTC)
+#if !TEST_CUDA_COMPILER(NVRTC)
 #  include <stdio.h>
-#endif // TEST_COMPILER(NVRTC)
+#endif // TEST_CUDA_COMPILER(NVRTC)
 
 int main(int, char**)
 {

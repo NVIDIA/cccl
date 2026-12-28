@@ -23,7 +23,7 @@
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstdio>
-#include <stdexcept>
+#include <stdexcept> // IWYU pragma: keep
 
 #include <cuda.h>
 

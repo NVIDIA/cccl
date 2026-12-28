@@ -47,7 +47,7 @@ TEST_FUNC constexpr bool test()
     static_assert(cw_val == 42);
   }
 
-#if TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#if TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
   {
     // gcc < 13 fails this test with error:
     //   invalid use of non-static data member 'S::value'
@@ -58,7 +58,7 @@ TEST_FUNC constexpr bool test()
     static_assert(cw_val == s);
 #  endif // !_CCCL_COMPILER(GCC, <, 13)
   }
-#endif // TEST_STD_VER >= 2020 && !TEST_COMPILER(NVRTC)
+#endif // TEST_STD_VER >= 2020 && !TEST_CUDA_COMPILER(NVRTC)
 
   {
     // array constant

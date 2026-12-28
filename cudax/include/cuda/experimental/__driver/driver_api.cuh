@@ -21,7 +21,7 @@
 #  pragma system_header
 #endif // no system header
 
-#if _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#if _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #  include <cuda/__driver/driver_api.h>
 #  include <cuda/__driver/entry_point.h>
@@ -327,6 +327,6 @@ _CCCL_HOST_API inline void __streamEndCapture(::CUstream __stream, ::CUgraph* __
 
 #  include <cuda/std/__cccl/epilogue.h>
 
-#endif // _CCCL_HAS_CTK() && !_CCCL_COMPILER(NVRTC)
+#endif // _CCCL_HAS_CTK() && !_CCCL_CUDA_COMPILER(NVRTC)
 
 #endif // _CUDAX__DRIVER_DRIVER_API_CUH

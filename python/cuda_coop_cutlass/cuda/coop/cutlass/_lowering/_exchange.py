@@ -33,13 +33,13 @@ from cuda.coop.cutlass._planning.block import (
 from cuda.coop.cutlass._planning.thread_group import ThreadGroup
 from cutlass._mlir.dialects import llvm
 from cutlass.base_dsl.typing import Int8, Int16, Int32, Int64
-from cutlass.cute.ffi import ffi
 
 from .._compiler import _rendering, _state, _types
 from .._compiler._types import (
     ALL_PROVIDER_TYPES,
     INTEGER_VALUE_TYPES,
     TYPE_SPECIFICATIONS,
+    provider_ffi,
 )
 from .._thread_data import ThreadData, _make_rmem_tensor
 
@@ -731,7 +731,7 @@ def provider_exchange(
     snapshot = _provider_state.snapshot_active_session_state()
     try:
         _provider_state.register_request(request)
-        ffi(
+        provider_ffi(
             name=request.symbol_name,
             params_types=[
                 *([value_type] * value.items_per_thread),

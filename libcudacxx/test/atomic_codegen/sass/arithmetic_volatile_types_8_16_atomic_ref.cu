@@ -22,6 +22,8 @@
 // %FILECHECK% PREFIX_COMBINE subword_rmw_fence_early,release
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ auto atomic_codegen_test(cuda::atomic_ref<volatile TYPE, SCOPE>& atom, TYPE value)

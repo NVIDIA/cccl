@@ -8,8 +8,13 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/array>
+#include <cuda/std/type_traits>
+
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include <cuda_runtime.h>
@@ -17,6 +22,7 @@
 #include "algorithm_execution.h"
 #include "test_util.h"
 #include <cccl/c/histogram.h>
+#include <cccl/c/types.h>
 
 using sample_types =
   c2h::type_list<std::int8_t,

@@ -14,7 +14,6 @@
 // round_error()
 
 #include <cuda/std/cassert>
-#include <cuda/std/cfloat>
 #include <cuda/std/limits>
 
 #include "common.h"

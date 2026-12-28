@@ -6,10 +6,10 @@
 #include <cuda/__cccl_config>
 
 #ifndef CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
-#  if _CCCL_COMPILER(NVRTC)
+#  if _CCCL_CUDA_COMPILER(NVRTC)
 #    error \
       "Including <cub/device/device_merge_sort.cuh> is not supported when compiling with NVRTC. Include block-, warp-, or thread-level primitives instead (e.g. <cub/block/block_reduce.cuh>). You can define CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK to disable this warning."
-#  endif // _CCCL_COMPILER(NVRTC)
+#  endif // _CCCL_CUDA_COMPILER(NVRTC)
 #endif // CCCL_DISABLE_NVRTC_COMPATIBILITY_CHECK
 
 #ifdef _CCCL_IMPLICIT_SYSTEM_HEADER_GCC
@@ -54,7 +54,7 @@ CUB_NAMESPACE_BEGIN
  * The code snippet below illustrates a thrust reverse iterator usage.
  * @par
  * @code
- * #include <cub/cub.cuh>  // or equivalently <cub/device/device_merge_sort.cuh>
+ * #include <cub/device/device_merge_sort.cuh>
  *
  * struct CustomLess
  * {
@@ -211,8 +211,7 @@ public:
    * keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -413,8 +412,7 @@ public:
    * `int` keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers
    * // for sorting data
@@ -698,8 +696,7 @@ public:
    * keys.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers
    * // for sorting data
@@ -907,8 +904,7 @@ public:
    * `int` keys.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1114,8 +1110,7 @@ public:
    * keys with associated vector of `int` values.
    * @par
    * @code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1314,8 +1309,7 @@ public:
    * keys.
    * \par
    * \code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data
@@ -1494,8 +1488,7 @@ public:
    * keys.
    * \par
    * \code
-   * #include <cub/cub.cuh>
-   * // or equivalently <cub/device/device_merge_sort.cuh>
+   * #include <cub/device/device_merge_sort.cuh>
    *
    * // Declare, allocate, and initialize device-accessible pointers for
    * // sorting data

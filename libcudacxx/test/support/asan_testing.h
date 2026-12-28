@@ -9,6 +9,8 @@
 #ifndef ASAN_TESTING_H
 #define ASAN_TESTING_H
 
+#include <cuda/__cccl_config>
+
 #include "test_macros.h"
 
 #if _CCCL_HAS_FEATURE(address_sanitizer)

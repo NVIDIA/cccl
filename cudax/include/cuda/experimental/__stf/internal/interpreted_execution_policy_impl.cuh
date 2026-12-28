@@ -83,7 +83,7 @@ interpreted_execution_policy<spec...>::interpreted_execution_policy(
     {
       grid_size = kernel_limits.min_grid_size;
       // Maximum occupancy without exceeding limits
-      block_size = ::cuda::std::min(kernel_limits.max_block_size, kernel_limits.block_size_limit);
+      block_size = (::cuda::std::min) (kernel_limits.max_block_size, kernel_limits.block_size_limit);
       l0_size    = ndevs * grid_size * block_size;
     }
     else
@@ -131,7 +131,7 @@ interpreted_execution_policy<spec...>::interpreted_execution_policy(
     if (l1_size == 0)
     {
       // Maximum occupancy without exceeding limits
-      l1_size = ::cuda::std::min(kernel_limits.max_block_size, kernel_limits.block_size_limit);
+      l1_size = (::cuda::std::min) (kernel_limits.max_block_size, kernel_limits.block_size_limit);
     }
     else
     {
@@ -183,7 +183,7 @@ interpreted_execution_policy<spec...>::interpreted_execution_policy(
     if (l2_size == 0)
     {
       // Maximum occupancy without exceeding limits
-      l2_size = ::cuda::std::min(kernel_limits.max_block_size, kernel_limits.block_size_limit);
+      l2_size = (::cuda::std::min) (kernel_limits.max_block_size, kernel_limits.block_size_limit);
     }
     else
     {

@@ -688,7 +688,7 @@ CUB_TEST("cub::DeviceReduce::TransformReduce accepts stream", "[reduce][env]", C
 
 CUB_TEST("cub::DeviceReduce::ReduceByKey accepts run_to_run determinism requirements", "[reduce][env]", CUB_SMALL)
 {
-  // example-begin reduce-by-key-env
+  // example-begin reduce-by-key-env-determinism
   auto keys_in         = thrust::device_vector<int>{0, 2, 2, 9, 5, 5, 5, 8};
   auto values_in       = thrust::device_vector<int>{0, 7, 1, 6, 2, 5, 3, 4};
   auto unique_keys_out = thrust::device_vector<int>(5);
@@ -713,7 +713,7 @@ CUB_TEST("cub::DeviceReduce::ReduceByKey accepts run_to_run determinism requirem
 
   const thrust::device_vector<int> expected_keys{0, 2, 9, 5, 8};
   const thrust::device_vector<int> expected_aggregates{0, 1, 6, 2, 4};
-  // example-end reduce-by-key-env
+  // example-end reduce-by-key-env-determinism
 
   REQUIRE(error == cudaSuccess);
   REQUIRE(num_runs_out[0] == 5);

@@ -7,16 +7,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
 //
 //===----------------------------------------------------------------------===//
-#include <cuda/atomic>
+#include <cuda/atomic> // IWYU pragma: keep
 #include <cuda/devices>
-#include <cuda/launch>
+#include <cuda/launch> // IWYU pragma: keep
 #include <cuda/memory>
-#include <cuda/stream>
+#include <cuda/stream> // IWYU pragma: keep
 
 #include <cooperative_groups.h>
-#include <testing.cuh>
+#include <testing.cuh> // IWYU pragma: keep
 
-#include "test_macros.h"
+#include "test_macros.h" // IWYU pragma: keep
 
 #if !_CCCL_CUDA_COMPILER(CLANG)
 
@@ -225,25 +225,25 @@ void launch_smoke_test(cudaStream_t dst)
     auto test = [&](const auto& input_config) {
       // Single element
       {
-        auto config = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t>());
+        auto smem_config = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t>());
 
-        cuda::launch(dst, config, dynamic_smem_single<my_dynamic_smem_t>());
+        cuda::launch(dst, smem_config, dynamic_smem_single<my_dynamic_smem_t>());
         check_kernel_run(dst);
       }
 
       // Dynamic span
       {
-        const int size = 2;
-        auto config    = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t[]>(size));
-        cuda::launch(dst, config, dynamic_smem_span<my_dynamic_smem_t, ::cuda::std::dynamic_extent>(), size);
+        const int size   = 2;
+        auto smem_config = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t[]>(size));
+        cuda::launch(dst, smem_config, dynamic_smem_span<my_dynamic_smem_t, ::cuda::std::dynamic_extent>(), size);
         check_kernel_run(dst);
       }
 
       // Static span
       {
         constexpr int size = 3;
-        auto config        = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t[size]>());
-        cuda::launch(dst, config, dynamic_smem_span<my_dynamic_smem_t, size>(), size);
+        auto smem_config   = input_config.add(cuda::dynamic_shared_memory<my_dynamic_smem_t[size]>());
+        cuda::launch(dst, smem_config, dynamic_smem_span<my_dynamic_smem_t, size>(), size);
         check_kernel_run(dst);
       }
     };

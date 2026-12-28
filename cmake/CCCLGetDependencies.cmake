@@ -24,6 +24,10 @@ endmacro()
 macro(cccl_get_catch2)
   include("${_cccl_cpm_file}")
   CPMAddPackage("gh:catchorg/Catch2@3.12.0")
+  if (Catch2_ADDED AND TARGET cccl.compiler_interface.libcxx)
+    # Catch2 is compiled as part of the build, so it and its users need the same standard library.
+    target_link_libraries(Catch2 PUBLIC cccl.compiler_interface.libcxx)
+  endif()
 endmacro()
 
 macro(cccl_get_cccl)
@@ -85,6 +89,13 @@ mark_as_advanced(CCCL_NVBENCH_SHA)
 macro(cccl_get_nvbench)
   include("${_cccl_cpm_file}")
   CPMAddPackage("gh:NVIDIA/nvbench#${CCCL_NVBENCH_SHA}")
+  if (nvbench_ADDED AND TARGET cccl.compiler_interface.libcxx)
+    # NVBench and the fmt that it builds are compiled as part of the build, see cccl_get_catch2().
+    target_link_libraries(nvbench PUBLIC cccl.compiler_interface.libcxx)
+    if (TARGET fmt)
+      target_link_libraries(fmt PUBLIC cccl.compiler_interface.libcxx)
+    endif()
+  endif()
 endmacro()
 
 # CCCL-specific NVBench utilities

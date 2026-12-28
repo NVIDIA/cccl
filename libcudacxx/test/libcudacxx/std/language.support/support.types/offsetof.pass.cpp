@@ -35,9 +35,9 @@ int main(int, char**)
 
   // Querying offsetof of members that implement operator& requires __builtin_offsetof or __builtin_addressof for nvrtc
   // implementation (available since 13.3).
-#if !TEST_COMPILER(NVRTC, <, 12, 3)
+#if !TEST_CUDA_COMPILER(NVRTC, <, 12, 3)
   static_assert(offsetof(A, with_address_op) != 0);
-#endif // !TEST_COMPILER(NVRTC, <, 12, 3)
+#endif // !TEST_CUDA_COMPILER(NVRTC, <, 12, 3)
 
   return 0;
 }

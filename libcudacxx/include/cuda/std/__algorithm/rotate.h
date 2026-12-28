@@ -20,6 +20,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cuda/std/__algorithm/in_in_result.h>
 #include <cuda/std/__algorithm/iterator_operations.h>
 #include <cuda/std/__algorithm/move.h>
 #include <cuda/std/__algorithm/move_backward.h>
@@ -27,7 +28,6 @@
 #include <cuda/std/__iterator/iterator_traits.h>
 #include <cuda/std/__type_traits/is_trivially_move_assignable.h>
 #include <cuda/std/__utility/move.h>
-#include <cuda/std/__utility/pair.h>
 
 #include <cuda/std/__cccl/prologue.h>
 
@@ -41,7 +41,7 @@ _CCCL_API constexpr _ForwardIterator __rotate_left(_ForwardIterator __first, _Fo
   using _Ops       = _IterOps<_AlgPolicy>;
 
   value_type __tmp       = _Ops::__iter_move(__first);
-  _ForwardIterator __lm1 = ::cuda::std::__move<_AlgPolicy>(_Ops::next(__first), __last, __first).second;
+  _ForwardIterator __lm1 = ::cuda::std::__move<_AlgPolicy>(_Ops::next(__first), __last, __first).out;
   *__lm1                 = ::cuda::std::move(__tmp);
   return __lm1;
 }
@@ -56,7 +56,7 @@ _CCCL_API constexpr _BidirectionalIterator __rotate_right(_BidirectionalIterator
   _BidirectionalIterator __lm1 = _Ops::prev(__last);
   value_type __tmp             = _Ops::__iter_move(__lm1);
   _BidirectionalIterator __fp1 =
-    ::cuda::std::__move_backward<_AlgPolicy>(__first, __lm1, ::cuda::std::move(__last)).second;
+    ::cuda::std::__move_backward<_AlgPolicy>(__first, __lm1, ::cuda::std::move(__last)).out;
   *__first = ::cuda::std::move(__tmp);
   return __fp1;
 }
@@ -224,25 +224,25 @@ _CCCL_API constexpr _RandomAccessIterator __rotate_impl(
 
 _CCCL_EXEC_CHECK_DISABLE
 template <class _AlgPolicy, class _Iterator, class _Sentinel>
-_CCCL_API constexpr pair<_Iterator, _Iterator> __rotate(_Iterator __first, _Iterator __middle, _Sentinel __last)
+_CCCL_API constexpr ::cuda::std::ranges::in_in_result<_Iterator, _Iterator>
+__rotate(_Iterator __first, _Iterator __middle, _Sentinel __last)
 {
-  using _Ret            = pair<_Iterator, _Iterator>;
   _Iterator __last_iter = _IterOps<_AlgPolicy>::next(__middle, __last);
 
   if (__first == __middle)
   {
-    return _Ret(__last_iter, __last_iter);
+    return {__last_iter, __last_iter};
   }
   if (__middle == __last)
   {
-    return _Ret(::cuda::std::move(__first), ::cuda::std::move(__last_iter));
+    return {::cuda::std::move(__first), ::cuda::std::move(__last_iter)};
   }
 
   using _IterCategory = __iterator_traits_category_or_concept_t<_Iterator>;
   auto __result       = ::cuda::std::__rotate_impl<_AlgPolicy>(
     ::cuda::std::move(__first), ::cuda::std::move(__middle), __last_iter, _IterCategory());
 
-  return _Ret(::cuda::std::move(__result), ::cuda::std::move(__last_iter));
+  return {::cuda::std::move(__result), ::cuda::std::move(__last_iter)};
 }
 
 _CCCL_EXEC_CHECK_DISABLE
@@ -251,7 +251,7 @@ _CCCL_API constexpr _ForwardIterator rotate(_ForwardIterator __first, _ForwardIt
 {
   return ::cuda::std::__rotate<_ClassicAlgPolicy>(
            ::cuda::std::move(__first), ::cuda::std::move(__middle), ::cuda::std::move(__last))
-    .first;
+    .in1;
 }
 
 _CCCL_END_NAMESPACE_CUDA_STD

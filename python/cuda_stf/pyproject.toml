@@ -91,9 +91,9 @@ test-cu12 = [
   "cuda-cccl",
   "pytest",
   "pytest-xdist",
-  "cupy-cuda12x",
+  "cupy-cuda12x[ctk]",
 ]
-test-cu13 = ["cuda-stf[cu13]", "cuda-cccl", "pytest", "pytest-xdist", "cupy-cuda13x"]
+test-cu13 = ["cuda-stf[cu13]", "cuda-cccl", "pytest", "pytest-xdist", "cupy-cuda13x[ctk]"]
 test-sysctk12 = [
   "cuda-stf[sysctk12]",
   "cuda-cccl",

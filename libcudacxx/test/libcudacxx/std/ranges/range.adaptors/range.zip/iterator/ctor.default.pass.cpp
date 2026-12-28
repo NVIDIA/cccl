@@ -9,10 +9,13 @@
 
 // iterator() = default;
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
 #include <cuda/std/ranges>
 #include <cuda/std/tuple>
 
 #include "../types.h"
+#include "test_iterators.h"
 #include "test_macros.h"
 
 struct PODIter

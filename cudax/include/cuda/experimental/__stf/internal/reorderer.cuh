@@ -200,7 +200,7 @@ private:
       {
         const auto& succ = task_map.at(s);
         assert(succ.upward_rank != -1);
-        second_term = ::cuda::std::max(second_term, comm_cost + succ.upward_rank);
+        second_term = (::cuda::std::max) (second_term, comm_cost + succ.upward_rank);
       }
 
       ::std::pair<double, int> stats;

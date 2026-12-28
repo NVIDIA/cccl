@@ -2,6 +2,7 @@
 #define POINTER_COMPARISON_TEST_HELPER_HPP
 
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 
 #include <cstdint>
 #include <memory>

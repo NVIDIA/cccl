@@ -103,8 +103,9 @@ else() # NOT LIBCUDACXX_TEST_WITH_NVRTC
   set(LIBCUDACXX_CUDA_TEST_WITH_NVRTC "False")
 endif()
 
-# enable exceptions and assertions in tests
-string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -DCCCL_ENABLE_ASSERTIONS")
+if (LIBCUDACXX_ENABLE_TEST_ASSERTIONS)
+  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -DCCCL_ENABLE_ASSERTIONS")
+endif()
 string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -I ${dlpack_SOURCE_DIR}/include")
 
 # Disable dialect deprecation
@@ -129,6 +130,23 @@ if (CCCL_FORCE_TILE_TESTS)
   set(LIBCUDACXX_FORCE_TILE_TESTS True)
 else()
   set(LIBCUDACXX_FORCE_TILE_TESTS False)
+endif()
+
+# The lit tests do not use the flags of the CMake targets, see cccl.compiler_interface.libcxx
+if (CCCL_USE_LIBCXX)
+  string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -D_ALLOW_UNSUPPORTED_LIBCPP=1")
+  if ("${CMAKE_CUDA_COMPILER_ID}" STREQUAL "NVIDIA")
+    string(
+      APPEND LIBCUDACXX_TEST_COMPILER_FLAGS
+      " -Xcompiler=-stdlib=libc++"
+      " -Xcompiler=-Wno-unused-command-line-argument"
+    )
+    string(APPEND LIBCUDACXX_TEST_LINKER_FLAGS " -Xcompiler=-stdlib=libc++")
+  else()
+    string(APPEND LIBCUDACXX_TEST_COMPILER_FLAGS " -stdlib=libc++")
+    string(APPEND LIBCUDACXX_TEST_LINKER_FLAGS " -stdlib=libc++")
+  endif()
+  string(APPEND LIBCUDACXX_TEST_LINKER_FLAGS " -lc++abi")
 endif()
 
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
