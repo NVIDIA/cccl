@@ -9,7 +9,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -27,7 +27,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -45,7 +45,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -63,7 +63,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -81,7 +81,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -98,7 +98,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -115,7 +115,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -132,7 +132,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -149,7 +149,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -167,7 +167,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -185,7 +185,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -203,7 +203,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -221,7 +221,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -238,7 +238,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -255,7 +255,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -272,7 +272,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -289,7 +289,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -307,7 +307,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -325,7 +325,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -343,7 +343,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -361,7 +361,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -378,7 +378,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -395,7 +395,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -412,7 +412,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_use(
+   __device__ void tcgen05_mma_ws_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -429,7 +429,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -447,7 +447,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -465,7 +465,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -483,7 +483,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -501,7 +501,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -518,7 +518,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -535,7 +535,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -552,7 +552,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -569,7 +569,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -587,7 +587,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -605,7 +605,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -623,7 +623,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -641,7 +641,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -658,7 +658,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -675,7 +675,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -692,7 +692,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -709,7 +709,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -727,7 +727,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -745,7 +745,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -763,7 +763,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -781,7 +781,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -798,7 +798,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -815,7 +815,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -832,7 +832,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -849,7 +849,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -867,7 +867,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -885,7 +885,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -903,7 +903,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -921,7 +921,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -938,7 +938,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -955,7 +955,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -972,7 +972,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -989,7 +989,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1007,7 +1007,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1025,7 +1025,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1043,7 +1043,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1061,7 +1061,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1078,7 +1078,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1095,7 +1095,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1112,7 +1112,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b0::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b0_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b0_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1129,7 +1129,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1147,7 +1147,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1165,7 +1165,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1183,7 +1183,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1201,7 +1201,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1218,7 +1218,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1235,7 +1235,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1252,7 +1252,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1269,7 +1269,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1287,7 +1287,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1305,7 +1305,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1323,7 +1323,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1341,7 +1341,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1358,7 +1358,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1375,7 +1375,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1392,7 +1392,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1409,7 +1409,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1427,7 +1427,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1445,7 +1445,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1463,7 +1463,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1481,7 +1481,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1498,7 +1498,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1515,7 +1515,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1532,7 +1532,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_use(
+   __device__ void tcgen05_mma_ws_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1549,7 +1549,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1567,7 +1567,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1585,7 +1585,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1603,7 +1603,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1621,7 +1621,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1638,7 +1638,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1655,7 +1655,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1672,7 +1672,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1689,7 +1689,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1707,7 +1707,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1725,7 +1725,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1743,7 +1743,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1761,7 +1761,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1778,7 +1778,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1795,7 +1795,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1812,7 +1812,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1829,7 +1829,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1847,7 +1847,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1865,7 +1865,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1883,7 +1883,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1901,7 +1901,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1918,7 +1918,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1935,7 +1935,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1952,7 +1952,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1969,7 +1969,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -1987,7 +1987,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2005,7 +2005,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2023,7 +2023,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2041,7 +2041,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2058,7 +2058,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2075,7 +2075,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2092,7 +2092,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2109,7 +2109,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2127,7 +2127,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2145,7 +2145,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2163,7 +2163,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2181,7 +2181,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2198,7 +2198,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2215,7 +2215,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2232,7 +2232,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b1::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b1_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b1_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2249,7 +2249,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2267,7 +2267,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2285,7 +2285,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2303,7 +2303,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2321,7 +2321,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2338,7 +2338,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2355,7 +2355,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2372,7 +2372,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2389,7 +2389,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2407,7 +2407,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2425,7 +2425,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2443,7 +2443,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2461,7 +2461,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2478,7 +2478,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2495,7 +2495,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2512,7 +2512,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2529,7 +2529,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2547,7 +2547,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2565,7 +2565,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2583,7 +2583,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2601,7 +2601,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2618,7 +2618,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2635,7 +2635,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2652,7 +2652,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_use(
+   __device__ void tcgen05_mma_ws_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2669,7 +2669,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2687,7 +2687,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2705,7 +2705,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2723,7 +2723,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2741,7 +2741,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2758,7 +2758,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2775,7 +2775,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2792,7 +2792,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2809,7 +2809,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2827,7 +2827,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2845,7 +2845,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2863,7 +2863,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2881,7 +2881,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2898,7 +2898,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2915,7 +2915,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2932,7 +2932,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2949,7 +2949,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2967,7 +2967,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -2985,7 +2985,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3003,7 +3003,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3021,7 +3021,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3038,7 +3038,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3055,7 +3055,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3072,7 +3072,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3089,7 +3089,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3107,7 +3107,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3125,7 +3125,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3143,7 +3143,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3161,7 +3161,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3178,7 +3178,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3195,7 +3195,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3212,7 +3212,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3229,7 +3229,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3247,7 +3247,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3265,7 +3265,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3283,7 +3283,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3301,7 +3301,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3318,7 +3318,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3335,7 +3335,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3352,7 +3352,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b2::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b2_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b2_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3369,7 +3369,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3387,7 +3387,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3405,7 +3405,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3423,7 +3423,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3441,7 +3441,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3458,7 +3458,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3475,7 +3475,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3492,7 +3492,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3509,7 +3509,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3527,7 +3527,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3545,7 +3545,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3563,7 +3563,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3581,7 +3581,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3598,7 +3598,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3615,7 +3615,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3632,7 +3632,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::fill
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_fill(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_fill(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3649,7 +3649,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3667,7 +3667,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3685,7 +3685,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3703,7 +3703,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3721,7 +3721,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3738,7 +3738,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3755,7 +3755,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3772,7 +3772,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_use(
+   __device__ void tcgen05_mma_ws_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3789,7 +3789,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3807,7 +3807,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3825,7 +3825,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3843,7 +3843,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3861,7 +3861,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3878,7 +3878,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3895,7 +3895,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3912,7 +3912,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::use
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_use(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_use(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3929,7 +3929,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3947,7 +3947,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3965,7 +3965,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -3983,7 +3983,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4001,7 +4001,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4018,7 +4018,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4035,7 +4035,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4052,7 +4052,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4069,7 +4069,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4087,7 +4087,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4105,7 +4105,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4123,7 +4123,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4141,7 +4141,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4158,7 +4158,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4175,7 +4175,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4192,7 +4192,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::lastuse
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_lastuse(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4209,7 +4209,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4227,7 +4227,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4245,7 +4245,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4263,7 +4263,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4281,7 +4281,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4298,7 +4298,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4315,7 +4315,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4332,7 +4332,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4349,7 +4349,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4367,7 +4367,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4385,7 +4385,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4403,7 +4403,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4421,7 +4421,7 @@ tcgen05.mma.ws.cta_group::1.kind::f16.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4438,7 +4438,7 @@ tcgen05.mma.ws.cta_group::1.kind::tf32.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4455,7 +4455,7 @@ tcgen05.mma.ws.cta_group::1.kind::f8f6f4.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,
@@ -4472,7 +4472,7 @@ tcgen05.mma.ws.cta_group::1.kind::i8.collector::b3::discard
    // .cta_group = { .cta_group::1 }
    // .kind      = { .kind::f16, .kind::tf32, .kind::f8f6f4, .kind::i8 }
    template <cuda::ptx::dot_kind Kind>
-   __device__ static inline void tcgen05_mma_ws_tmem_a_collector_b3_discard(
+   __device__ void tcgen05_mma_ws_tmem_a_collector_b3_discard(
      cuda::ptx::cta_group_1_t,
      cuda::ptx::kind_t<Kind> kind,
      uint32_t d_tmem,

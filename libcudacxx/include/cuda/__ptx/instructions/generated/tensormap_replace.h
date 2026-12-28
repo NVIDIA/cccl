@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_
 #define _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // tensormap.replace.tile.global_address.space.b1024.b64 [tm_addr], new_val; // PTX ISA 83, SM_90a, SM_100a, SM_100f,
@@ -602,6 +602,7 @@ _CCCL_DEVICE_API void tensormap_replace_swizzle_atomicity(
 }
 #endif // __cccl_ptx_isa >= 860
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_TENSORMAP_REPLACE_H_

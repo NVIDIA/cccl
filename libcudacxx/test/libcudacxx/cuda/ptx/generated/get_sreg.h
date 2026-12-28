@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_get_sreg(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 200
@@ -348,4 +351,15 @@ __global__ void test_get_sreg(void** fn_ptr)
                    * fn_ptr++ = reinterpret_cast<void*>(
                      static_cast<cuda::std::uint64_t (*)()>(cuda::ptx::get_sreg_current_graph_exec));));
 #endif // __cccl_ptx_isa >= 800
+
+#if __cccl_ptx_isa >= 950
+  NV_IF_TARGET(NV_PROVIDES_SM_100,
+               (
+                   // mov.u32 sreg_value, %%locality_domain_id;
+                   * fn_ptr++ = reinterpret_cast<void*>(
+                     static_cast<cuda::std::uint32_t (*)()>(cuda::ptx::get_sreg_locality_domain_id));));
+#endif // __cccl_ptx_isa >= 950
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

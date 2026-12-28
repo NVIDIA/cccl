@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 860
@@ -86,7 +89,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -141,7 +143,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100a,
     (
@@ -196,7 +197,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -251,7 +251,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
 #endif // __cccl_ptx_isa >= 860
 
 #if __cccl_ptx_isa >= 860
@@ -309,7 +308,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -364,7 +362,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
 #endif // __cccl_ptx_isa >= 860
 
 #if __cccl_ptx_isa >= 860
@@ -426,7 +423,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -485,7 +481,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100a,
     (
@@ -544,7 +539,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -603,7 +597,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const cuda::std::int32_t (&)[5],
                                cuda::std::uint64_t*,
                                const cuda::std::uint16_t&)>(cuda::ptx::cp_async_bulk_tensor_tile_gather4));));
-
 #endif // __cccl_ptx_isa >= 860
 
 #if __cccl_ptx_isa >= 860
@@ -649,7 +642,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                const void*)>(cuda::ptx::cp_async_bulk_tensor_tile_scatter4));));
-
   NV_IF_TARGET(
     NV_HAS_FEATURE_SM_100f,
     (
@@ -692,7 +684,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
                                const void*,
                                const cuda::std::int32_t (&)[5],
                                const void*)>(cuda::ptx::cp_async_bulk_tensor_tile_scatter4));));
-
 #endif // __cccl_ptx_isa >= 860
 
 #if __cccl_ptx_isa >= 940
@@ -2325,3 +2316,6 @@ __global__ void test_cp_async_bulk_tensor_gather_scatter(void** fn_ptr)
 
 #endif // __cccl_ptx_isa >= 940
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

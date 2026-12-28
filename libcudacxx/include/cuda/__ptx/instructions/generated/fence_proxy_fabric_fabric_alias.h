@@ -1,34 +1,35 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_FENCE_PROXY_FABRIC_FABRIC_ALIAS_H_
 #define _CUDA_PTX_GENERATED_FENCE_PROXY_FABRIC_FABRIC_ALIAS_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // fence.proxy.fabric::fabric.alias.sem.sys; // PTX ISA 93, SM_100
 // .sem       = { .acquire, .release }
 template <cuda::ptx::dot_sem Sem>
-__device__ static inline void fence_proxy_fabric_fabric_alias(
+__device__ void fence_proxy_fabric_fabric_alias(
   cuda::ptx::sem_t<Sem> sem);
 */
 #if __cccl_ptx_isa >= 930
 template <::cuda::ptx::dot_sem _Sem>
 _CCCL_DEVICE_API void fence_proxy_fabric_fabric_alias(::cuda::ptx::sem_t<_Sem> __sem)
 {
-  static_assert(__sem == sem_acquire || __sem == sem_release, "");
-  if constexpr (__sem == sem_acquire)
+  static_assert(__sem == ::cuda::ptx::sem_acquire || __sem == ::cuda::ptx::sem_release, "");
+  if constexpr (__sem == ::cuda::ptx::sem_acquire)
   {
     asm volatile("fence.proxy.fabric::fabric.alias.acquire.sys;" : : : "memory");
   }
-  else if constexpr (__sem == sem_release)
+  else if constexpr (__sem == ::cuda::ptx::sem_release)
   {
     asm volatile("fence.proxy.fabric::fabric.alias.release.sys;" : : : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 930
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_FENCE_PROXY_FABRIC_FABRIC_ALIAS_H_

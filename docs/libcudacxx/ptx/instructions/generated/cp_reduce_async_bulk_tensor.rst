@@ -10,7 +10,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.add.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -27,7 +27,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.min.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -44,7 +44,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.max.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -61,7 +61,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.inc.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -78,7 +78,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.dec.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -95,7 +95,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.and.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -112,7 +112,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.or.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -129,7 +129,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.xor.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -146,7 +146,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.add.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -163,7 +163,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.min.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -180,7 +180,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.max.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -197,7 +197,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.inc.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -214,7 +214,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.dec.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -231,7 +231,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.and.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -248,7 +248,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.or.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -265,7 +265,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.xor.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -282,7 +282,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.add.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -299,7 +299,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.min.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -316,7 +316,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.max.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -333,7 +333,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.inc.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -350,7 +350,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.dec.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -367,7 +367,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.and.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -384,7 +384,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.or.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -401,7 +401,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.xor.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -418,7 +418,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.add.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -435,7 +435,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.min.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -452,7 +452,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.max.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -469,7 +469,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.inc.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -486,7 +486,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.dec.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -503,7 +503,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.and.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -520,7 +520,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.or.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -537,7 +537,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.xor.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -554,7 +554,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.add.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -571,7 +571,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.min.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -588,7 +588,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.max.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -605,7 +605,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.inc.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -622,7 +622,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.dec.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -639,7 +639,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.and.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -656,7 +656,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.or.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -673,7 +673,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.xor.tile.bulk_group
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor(
+   __device__ void cp_reduce_async_bulk_tensor(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -690,7 +690,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -708,7 +708,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -726,7 +726,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -744,7 +744,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -762,7 +762,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -780,7 +780,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -798,7 +798,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -816,7 +816,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -834,7 +834,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -853,7 +853,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -872,7 +872,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -891,7 +891,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -910,7 +910,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -929,7 +929,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -948,7 +948,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -967,7 +967,7 @@ cp.reduce.async.bulk.tensor.1d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -986,7 +986,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1004,7 +1004,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1022,7 +1022,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1040,7 +1040,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1058,7 +1058,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1076,7 +1076,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1094,7 +1094,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1112,7 +1112,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1130,7 +1130,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1151,7 +1151,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1172,7 +1172,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1193,7 +1193,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1214,7 +1214,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1235,7 +1235,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1256,7 +1256,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1277,7 +1277,7 @@ cp.reduce.async.bulk.tensor.2d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1298,7 +1298,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1316,7 +1316,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1334,7 +1334,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1352,7 +1352,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1370,7 +1370,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1388,7 +1388,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1406,7 +1406,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1424,7 +1424,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1442,7 +1442,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1463,7 +1463,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1484,7 +1484,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1505,7 +1505,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1526,7 +1526,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1547,7 +1547,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1568,7 +1568,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1589,7 +1589,7 @@ cp.reduce.async.bulk.tensor.3d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1610,7 +1610,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1628,7 +1628,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1646,7 +1646,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1664,7 +1664,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1682,7 +1682,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1700,7 +1700,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1718,7 +1718,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1736,7 +1736,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1754,7 +1754,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1775,7 +1775,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1796,7 +1796,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1817,7 +1817,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1838,7 +1838,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1859,7 +1859,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1880,7 +1880,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1901,7 +1901,7 @@ cp.reduce.async.bulk.tensor.4d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1922,7 +1922,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1940,7 +1940,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1958,7 +1958,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1976,7 +1976,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -1994,7 +1994,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2012,7 +2012,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2030,7 +2030,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2048,7 +2048,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2066,7 +2066,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.add.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2087,7 +2087,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.min.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2108,7 +2108,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.max.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2129,7 +2129,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.inc.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2150,7 +2150,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.dec.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2171,7 +2171,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.and.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2192,7 +2192,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.or.tile.override::global_addre
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,
@@ -2213,7 +2213,7 @@ cp.reduce.async.bulk.tensor.5d.global.shared::cta.xor.tile.override::global_addr
    // .src       = { .shared::cta }
    // .op        = { .add, .min, .max, .inc, .dec, .and, .or, .xor }
    template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_op Op>
-   __device__ static inline void cp_reduce_async_bulk_tensor_override(
+   __device__ void cp_reduce_async_bulk_tensor_override(
      cuda::ptx::space_global_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::op_t<Op> op,

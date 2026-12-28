@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_MULTICAST_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_MULTICAST_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // cp.async.bulk.tensor.1d.dst.src.tile.mbarrier::complete_tx::bytes.multicast::cluster [dstMem], [tensorMap,
@@ -13,7 +13,7 @@ SM_110a, SM_110f
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -54,7 +54,7 @@ SM_110a, SM_110f
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -96,7 +96,7 @@ SM_110a, SM_110f
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -139,7 +139,7 @@ SM_110a, SM_110f
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -183,7 +183,7 @@ SM_110a, SM_110f
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -229,7 +229,7 @@ SM_110f
 // .src       = { .global }
 // .cta_group = { .cta_group::1, .cta_group::2 }
 template <cuda::ptx::dot_cta_group Cta_Group>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -253,8 +253,8 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
-  if constexpr (__cta_group == cta_group_1)
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":1 [%0], [%1, {%2}], [%3], %4;"
@@ -266,7 +266,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
           "h"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":2 [%0], [%1, {%2}], [%3], %4;"
@@ -289,7 +289,7 @@ SM_110f
 // .src       = { .global }
 // .cta_group = { .cta_group::1, .cta_group::2 }
 template <cuda::ptx::dot_cta_group Cta_Group>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -313,8 +313,8 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
-  if constexpr (__cta_group == cta_group_1)
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":1 [%0], [%1, {%2, %3}], [%4], %5;"
@@ -327,7 +327,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
           "h"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":2 [%0], [%1, {%2, %3}], [%4], %5;"
@@ -351,7 +351,7 @@ SM_110f
 // .src       = { .global }
 // .cta_group = { .cta_group::1, .cta_group::2 }
 template <cuda::ptx::dot_cta_group Cta_Group>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -375,8 +375,8 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
-  if constexpr (__cta_group == cta_group_1)
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":1 [%0], [%1, {%2, %3, %4}], [%5], %6;"
@@ -390,7 +390,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
           "h"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":2 [%0], [%1, {%2, %3, %4}], [%5], %6;"
@@ -415,7 +415,7 @@ SM_110f
 // .src       = { .global }
 // .cta_group = { .cta_group::1, .cta_group::2 }
 template <cuda::ptx::dot_cta_group Cta_Group>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -439,8 +439,8 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
-  if constexpr (__cta_group == cta_group_1)
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":1 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
@@ -455,7 +455,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
           "h"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":2 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
@@ -481,7 +481,7 @@ SM_110f
 // .src       = { .global }
 // .cta_group = { .cta_group::1, .cta_group::2 }
 template <cuda::ptx::dot_cta_group Cta_Group>
-__device__ static inline void cp_async_bulk_tensor(
+__device__ void cp_async_bulk_tensor(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -505,8 +505,8 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
-  if constexpr (__cta_group == cta_group_1)
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":1 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
@@ -522,7 +522,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
           "h"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.multicast::cluster.cta_group:"
         ":2 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
@@ -551,7 +551,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b(
+__device__ void cp_async_bulk_tensor_multicast_32b(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -577,155 +577,167 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2}], [%3], %4;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -743,7 +755,7 @@ cp.async.bulk.tensor.1d.dst.src.tile.mbarrier::complete_tx::bytes.cta_group.mult
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -771,177 +783,189 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3}], "
         "[%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3}], "
         "[%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3}], "
         "[%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3}], "
         "[%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3}], [%4], "
         "%5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -961,7 +985,7 @@ SM_107f
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template <typename B16,
 enable_if_t<sizeof(B16) == 2, bool> = true, cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism
 Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -994,192 +1018,204 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
   static_assert(sizeof(_B16) == 2, "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim [%0], [%1, %2, {%3}, "
         "{%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim "
         "[%0], [%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim "
         "[%0], [%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim [%0], [%1, %2, {%3}, "
         "{%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim "
         "[%0], [%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim "
         "[%0], [%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.1d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim [%0], "
         "[%1, %2, {%3}, {%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
           "r"(__tensorCoords[0]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -1196,7 +1232,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b(
+__device__ void cp_async_bulk_tensor_multicast_32b(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1222,167 +1258,179 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3}], [%4], %5;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -1400,7 +1448,7 @@ cp.async.bulk.tensor.2d.dst.src.tile.mbarrier::complete_tx::bytes.cta_group.mult
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1428,189 +1476,201 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4}], "
         "[%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -1630,7 +1690,7 @@ tensorCoords], [smem_bar], ctaMask; // PTX ISA 94, SM_107a, SM_107f
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template <typename B16,
 enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
 cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1669,24 +1729,25 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
   static_assert(sizeof(_B16) == 2, "");
   static_assert(sizeof(_B32) == 4, "");
   static_assert(sizeof(_B16) == 2, "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1695,17 +1756,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1714,17 +1776,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1733,17 +1796,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1752,17 +1816,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1771,17 +1836,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1790,17 +1856,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1809,17 +1876,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1828,17 +1896,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1847,17 +1916,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1866,17 +1936,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1885,17 +1956,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4}, {%5}, %6, {%7, %8}], [%9], %10;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -1904,7 +1976,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorUpperStrideToOverride)),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -1921,7 +1993,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b(
+__device__ void cp_async_bulk_tensor_multicast_32b(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -1947,179 +2019,191 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4}], [%5], %6;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -2137,7 +2221,7 @@ cp.async.bulk.tensor.3d.dst.src.tile.mbarrier::complete_tx::bytes.cta_group.mult
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -2165,201 +2249,213 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -2379,7 +2475,7 @@ tensorCoords], [smem_bar], ctaMask; // PTX ISA 94, SM_107a, SM_107f
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template <typename B16,
 enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
 cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -2418,24 +2514,25 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
   static_assert(sizeof(_B16) == 2, "");
   static_assert(sizeof(_B32) == 4, "");
   static_assert(sizeof(_B16) == 2, "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2447,17 +2544,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2469,17 +2567,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2491,17 +2590,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2513,17 +2613,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2535,17 +2636,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2557,17 +2659,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2579,17 +2682,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2601,17 +2705,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2623,17 +2728,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2645,17 +2751,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2667,17 +2774,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.3d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5}, {%6, %7}, %8, {%9, %10, %11}], [%12], %13;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -2689,7 +2797,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -2706,7 +2814,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b(
+__device__ void cp_async_bulk_tensor_multicast_32b(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -2732,191 +2840,203 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4, %5}], [%6], %7;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -2934,7 +3054,7 @@ cp.async.bulk.tensor.4d.dst.src.tile.mbarrier::complete_tx::bytes.cta_group.mult
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -2962,213 +3082,225 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -3188,7 +3320,7 @@ tensorCoords], [smem_bar], ctaMask; // PTX ISA 94, SM_107a, SM_107f
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template <typename B16,
 enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
 cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -3227,24 +3359,25 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
   static_assert(sizeof(_B16) == 2, "");
   static_assert(sizeof(_B32) == 4, "");
   static_assert(sizeof(_B16) == 2, "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3259,17 +3392,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3284,17 +3418,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3309,17 +3444,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3334,17 +3470,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3359,17 +3496,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3384,17 +3522,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3409,17 +3548,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3434,17 +3574,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3459,17 +3600,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3484,17 +3626,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3509,17 +3652,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.4d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6}, {%7, %8, %9}, %10, {%11, %12, %13, %14}], [%15], %16;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -3534,7 +3678,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -3551,7 +3695,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b(
+__device__ void cp_async_bulk_tensor_multicast_32b(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -3577,203 +3721,215 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8 [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff [%0], [%1, {%2, %3, %4, %5, %6}], [%7], %8;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "r"(__tensorCoords[0]),
           "r"(__tensorCoords[1]),
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -3791,7 +3947,7 @@ cp.async.bulk.tensor.5d.dst.src.tile.mbarrier::complete_tx::bytes.cta_group.mult
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -3819,21 +3975,22 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm(
       "cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
       "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5, %6, %7}], [%8], %9;"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "l"(__gAddrToOverride),
         "r"(__tensorCoords[0]),
@@ -3841,17 +3998,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
         "r"(__tensorCoords[4]),
-        "r"(__as_ptr_smem(__smem_bar)),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
         "r"(__ctaMask)
       : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5, %6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3859,17 +4017,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5, %6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3877,17 +4036,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3895,17 +4055,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3913,17 +4074,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3931,17 +4093,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm(
       "cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
       "cluster::32b.mbarrier::report::disabled.override::global_address [%0], [%1, %2, {%3, %4, %5, %6, %7}], [%8], %9;"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
         "l"(__tensorMap),
         "l"(__gAddrToOverride),
         "r"(__tensorCoords[0]),
@@ -3949,17 +4112,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
         "r"(__tensorCoords[2]),
         "r"(__tensorCoords[3]),
         "r"(__tensorCoords[4]),
-        "r"(__as_ptr_smem(__smem_bar)),
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
         "r"(__ctaMask)
       : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address [%0], [%1, %2, {%3, "
         "%4, %5, %6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3967,17 +4131,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address [%0], [%1, %2, {%3, %4, "
         "%5, %6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -3985,17 +4150,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -4003,17 +4169,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -4021,17 +4188,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address [%0], [%1, %2, {%3, %4, %5, "
         "%6, %7}], [%8], %9;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "r"(__tensorCoords[0]),
@@ -4039,7 +4207,7 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
@@ -4059,7 +4227,7 @@ tensorCoords], [smem_bar], ctaMask; // PTX ISA 94, SM_107a, SM_107f
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template <typename B16,
 enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true,
 cuda::ptx::dot_cta_group Cta_Group, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk_tensor_multicast_32b_override(
+__device__ void cp_async_bulk_tensor_multicast_32b_override(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   cuda::ptx::cta_group_t<Cta_Group> cta_group,
@@ -4098,24 +4266,25 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
 {
   // __space == space_cluster (due to parameter type constraint)
   // __space == space_global (due to parameter type constraint)
-  static_assert(__cta_group == cta_group_1 || __cta_group == cta_group_2, "");
+  static_assert(__cta_group == ::cuda::ptx::cta_group_1 || __cta_group == ::cuda::ptx::cta_group_2, "");
   static_assert(
-    __report_mechanism == mbarrier_report_disabled || __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_disabled
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
   static_assert(sizeof(_B16) == 2, "");
   static_assert(sizeof(_B32) == 4, "");
   static_assert(sizeof(_B16) == 2, "");
-  if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_disabled)
+  if constexpr (__cta_group == ::cuda::ptx::cta_group_1 && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4133,17 +4302,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4161,17 +4331,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4189,17 +4360,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4217,17 +4389,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4245,17 +4418,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_1 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_1
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::1.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4273,17 +4447,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_disabled)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_disabled)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::disabled.override::global_address.override::global_dim_stride [%0], [%1, %2, "
         "{%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4301,17 +4476,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80000000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4329,17 +4505,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8000.override::global_address.override::global_dim_"
         "stride [%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4357,17 +4534,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::80.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4385,17 +4563,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_16bytes::8.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4413,17 +4592,18 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__cta_group == cta_group_2 && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__cta_group == ::cuda::ptx::cta_group_2
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.tensor.5d.shared::cluster.global.tile.mbarrier::complete_tx::bytes.cta_group::2.multicast::"
         "cluster::32b.mbarrier::report::validity::per_element::ff.override::global_address.override::global_dim_stride "
         "[%0], [%1, %2, {%3, %4, %5, %6, %7}, {%8, %9, %10, %11}, %12, {%13, %14, %15, %16, %17}], [%18], %19;"
         :
-        : "r"(__as_ptr_smem(__dstMem)),
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
           "l"(__tensorMap),
           "l"(__gAddrToOverride),
           "h"(/*as_b16*/ *reinterpret_cast<const ::cuda::std::int16_t*>(&__tensorSizeToOverride[0])),
@@ -4441,13 +4621,14 @@ _CCCL_DEVICE_API void cp_async_bulk_tensor_multicast_32b_override(
           "r"(__tensorCoords[2]),
           "r"(__tensorCoords[3]),
           "r"(__tensorCoords[4]),
-          "r"(__as_ptr_smem(__smem_bar)),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar)),
           "r"(__ctaMask)
         : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_TENSOR_MULTICAST_H_

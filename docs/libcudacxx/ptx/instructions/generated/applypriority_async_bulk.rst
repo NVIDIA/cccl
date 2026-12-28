@@ -7,6 +7,6 @@ applypriority.async.bulk.global.bulk_group.L2::evict_normal
 
    // applypriority.async.bulk.global.bulk_group.L2::evict_normal [srcMem], size; // PTX ISA 94, SM_107a, SM_107f
    template <typename = void>
-   __device__ static inline void applypriority_async_bulk_L2_evict_normal(
+   __device__ void applypriority_async_bulk_L2_evict_normal(
      void* srcMem,
      uint32_t size);

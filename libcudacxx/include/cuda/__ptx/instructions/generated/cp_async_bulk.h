@@ -1,17 +1,17 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_
 #define _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // cp.async.bulk.dst.src.mbarrier::complete_tx::bytes [dstMem], [srcMem], size, [smem_bar]; // PTX ISA 80, SM_90
 // .dst       = { .shared::cluster }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk(
+__device__ void cp_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -46,7 +46,7 @@ _CCCL_DEVICE_API void cp_async_bulk(
 // .dst       = { .shared::cta }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk(
+__device__ void cp_async_bulk(
   cuda::ptx::space_shared_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -81,7 +81,7 @@ _CCCL_DEVICE_API void cp_async_bulk(
 // .dst       = { .shared::cluster }
 // .src       = { .shared::cta }
 template <typename = void>
-__device__ static inline void cp_async_bulk(
+__device__ void cp_async_bulk(
   cuda::ptx::space_cluster_t,
   cuda::ptx::space_shared_t,
   void* dstMem,
@@ -117,7 +117,7 @@ ignoreBytesRight, [smem_bar]; // PTX ISA 92, SM_90
 // .dst       = { .shared::cta }
 // .src       = { .global }
 template <typename = void>
-__device__ static inline void cp_async_bulk_ignore_oob(
+__device__ void cp_async_bulk_ignore_oob(
   cuda::ptx::space_shared_t,
   cuda::ptx::space_global_t,
   void* dstMem,
@@ -143,12 +143,12 @@ _CCCL_DEVICE_API void cp_async_bulk_ignore_oob(
   // __space == space_global (due to parameter type constraint)
   asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.ignore_oob [%0], [%1], %2, %3, %4, [%5];"
       :
-      : "r"(__as_ptr_smem(__dstMem)),
-        "l"(__as_ptr_gmem(__srcMem)),
+      : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+        "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
         "r"(__size),
         "r"(__ignoreBytesLeft),
         "r"(__ignoreBytesRight),
-        "r"(__as_ptr_smem(__smem_bar))
+        "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
       : "memory");
 }
 #endif // __cccl_ptx_isa >= 920
@@ -158,7 +158,7 @@ _CCCL_DEVICE_API void cp_async_bulk_ignore_oob(
 // .dst       = { .global }
 // .src       = { .shared::cta }
 template <typename = void>
-__device__ static inline void cp_async_bulk(
+__device__ void cp_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   void* dstMem,
@@ -188,7 +188,7 @@ _CCCL_DEVICE_API void cp_async_bulk(
 // .dst       = { .global }
 // .src       = { .shared::cta }
 template <typename = void>
-__device__ static inline void cp_async_bulk_cp_mask(
+__device__ void cp_async_bulk_cp_mask(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   void* dstMem,
@@ -225,7 +225,7 @@ _CCCL_DEVICE_API void cp_async_bulk_cp_mask(
 .mbarrier::report::validity::per_16bytes::8000, .mbarrier::report::validity::per_16bytes::80,
 .mbarrier::report::validity::per_16bytes::8, .mbarrier::report::validity::per_element::ff } template
 <cuda::ptx::dot_space Space, cuda::ptx::dot_report_mechanism Report_Mechanism>
-__device__ static inline void cp_async_bulk(
+__device__ void cp_async_bulk(
   cuda::ptx::space_t<Space> space,
   cuda::ptx::space_global_t,
   cuda::ptx::report_mechanism_t<Report_Mechanism> report_mechanism,
@@ -245,98 +245,139 @@ _CCCL_DEVICE_API void cp_async_bulk(
   const ::cuda::std::uint32_t& __size,
   ::cuda::std::uint64_t* __smem_bar)
 {
-  static_assert(__space == space_shared || __space == space_cluster, "");
+  static_assert(__space == ::cuda::ptx::space_shared || __space == ::cuda::ptx::space_cluster, "");
   // __space == space_global (due to parameter type constraint)
   static_assert(
-    __report_mechanism == mbarrier_report_valid_per_16bytes_80000000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8000
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_80
-      || __report_mechanism == mbarrier_report_valid_per_16bytes_8
-      || __report_mechanism == mbarrier_report_valid_per_element_ff,
+    __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8
+      || __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff,
     "");
-  if constexpr (__space == space_shared && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  if constexpr (__space == ::cuda::ptx::space_shared
+                && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::"
         "80000000 [%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_shared && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__space == ::cuda::ptx::space_shared
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::8000 "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_shared && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__space == ::cuda::ptx::space_shared
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::80 "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_shared && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__space == ::cuda::ptx::space_shared
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::8 "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_shared && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__space == ::cuda::ptx::space_shared
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_element::ff "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_cluster && __report_mechanism == mbarrier_report_valid_per_16bytes_80000000)
+  else if constexpr (__space == ::cuda::ptx::space_cluster
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80000000)
   {
     asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::"
         "80000000 [%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_cluster && __report_mechanism == mbarrier_report_valid_per_16bytes_8000)
+  else if constexpr (__space == ::cuda::ptx::space_cluster
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8000)
   {
     asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::"
         "8000 [%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_cluster && __report_mechanism == mbarrier_report_valid_per_16bytes_80)
+  else if constexpr (__space == ::cuda::ptx::space_cluster
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_80)
   {
     asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::80 "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_cluster && __report_mechanism == mbarrier_report_valid_per_16bytes_8)
+  else if constexpr (__space == ::cuda::ptx::space_cluster
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_16bytes_8)
   {
     asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_16bytes::8 "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
-  else if constexpr (__space == space_cluster && __report_mechanism == mbarrier_report_valid_per_element_ff)
+  else if constexpr (__space == ::cuda::ptx::space_cluster
+                     && __report_mechanism == ::cuda::ptx::mbarrier_report_valid_per_element_ff)
   {
     asm("cp.async.bulk.shared::cluster.global.mbarrier::complete_tx::bytes.mbarrier::report::validity::per_element::ff "
         "[%0], [%1], %2, [%3];"
         :
-        : "r"(__as_ptr_smem(__dstMem)), "l"(__as_ptr_gmem(__srcMem)), "r"(__size), "r"(__as_ptr_smem(__smem_bar))
+        : "r"(::cuda::ptx::__as_ptr_smem(__dstMem)),
+          "l"(::cuda::ptx::__as_ptr_gmem(__srcMem)),
+          "r"(__size),
+          "r"(::cuda::ptx::__as_ptr_smem(__smem_bar))
         : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_ASYNC_BULK_H_

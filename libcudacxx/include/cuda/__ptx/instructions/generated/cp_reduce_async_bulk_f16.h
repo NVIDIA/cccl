@@ -1,10 +1,10 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_F16_H_
 #define _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_F16_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // cp.reduce.async.bulk.dst.src.bulk_group.op.type  [dstMem], [srcMem], size; // 4. PTX ISA 80, SM_90
@@ -13,7 +13,7 @@
 // .type      = { .f16 }
 // .op        = { .min }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_min_t,
@@ -27,8 +27,8 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_min_t,
-  __half* __dstMem,
-  const __half* __srcMem,
+  ::__half* __dstMem,
+  const ::__half* __srcMem,
   ::cuda::std::uint32_t __size)
 {
   // __space == space_global (due to parameter type constraint)
@@ -49,7 +49,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .f16 }
 // .op        = { .max }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_max_t,
@@ -63,8 +63,8 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_max_t,
-  __half* __dstMem,
-  const __half* __srcMem,
+  ::__half* __dstMem,
+  const ::__half* __srcMem,
   ::cuda::std::uint32_t __size)
 {
   // __space == space_global (due to parameter type constraint)
@@ -85,7 +85,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 // .type      = { .f16 }
 // .op        = { .add }
 template <typename = void>
-__device__ static inline void cp_reduce_async_bulk(
+__device__ void cp_reduce_async_bulk(
   cuda::ptx::space_global_t,
   cuda::ptx::space_shared_t,
   cuda::ptx::op_add_t,
@@ -99,8 +99,8 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
   ::cuda::ptx::space_global_t,
   ::cuda::ptx::space_shared_t,
   ::cuda::ptx::op_add_t,
-  __half* __dstMem,
-  const __half* __srcMem,
+  ::__half* __dstMem,
+  const ::__half* __srcMem,
   ::cuda::std::uint32_t __size)
 {
   // __space == space_global (due to parameter type constraint)
@@ -114,6 +114,7 @@ _CCCL_DEVICE_API void cp_reduce_async_bulk(
 }
 #endif // __cccl_ptx_isa >= 800
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CP_REDUCE_ASYNC_BULK_F16_H_

@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_shr(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 100
@@ -21,7 +24,7 @@ __global__ void test_shr(void** fn_ptr)
                (
                    // shr.b16 dest, a_reg, b_reg;
                    * fn_ptr++ = reinterpret_cast<void*>(
-                     static_cast<cuda::std::int16_t (*)(cuda::std::int16_t, cuda::std::uint32_t)>(cuda::ptx::shr));));
+                     static_cast<cuda::std::uint16_t (*)(cuda::std::uint16_t, cuda::std::uint32_t)>(cuda::ptx::shr));));
 #endif // __cccl_ptx_isa >= 100
 
 #if __cccl_ptx_isa >= 100
@@ -69,3 +72,6 @@ __global__ void test_shr(void** fn_ptr)
           reinterpret_cast<void*>(static_cast<long long (*)(long long, cuda::std::uint32_t)>(cuda::ptx::shr));));
 #endif // __cccl_ptx_isa >= 100
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_CLUSTERLAUNCHCONTROL_H_
 #define _CUDA_PTX_GENERATED_CLUSTERLAUNCHCONTROL_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // clusterlaunchcontrol.try_cancel.async.shared::cta.mbarrier::complete_tx::bytes.b128 [addr], [smem_bar]; // PTX ISA
 86, SM_100 template <typename = void>
-__device__ static inline void clusterlaunchcontrol_try_cancel(
+__device__ void clusterlaunchcontrol_try_cancel(
   void* addr,
   uint64_t* smem_bar);
 */
@@ -28,7 +28,7 @@ _CCCL_DEVICE_API void clusterlaunchcontrol_try_cancel(void* __addr, ::cuda::std:
 // clusterlaunchcontrol.try_cancel.async.shared::cta.mbarrier::complete_tx::bytes.multicast::cluster::all.b128 [addr],
 [smem_bar]; // PTX ISA 86, SM_100a, SM_100f, SM_103a, SM_103f, SM_107a, SM_107f, SM_110a, SM_110f, SM_120a, SM_120f,
 SM_121a, SM_121f template <typename = void>
-__device__ static inline void clusterlaunchcontrol_try_cancel_multicast(
+__device__ void clusterlaunchcontrol_try_cancel_multicast(
   void* addr,
   uint64_t* smem_bar);
 */
@@ -47,7 +47,7 @@ _CCCL_DEVICE_API void clusterlaunchcontrol_try_cancel_multicast(void* __addr, ::
 /*
 // clusterlaunchcontrol.query_cancel.is_canceled.pred.b128 pred_is_canceled, try_cancel_response; // PTX ISA 86, SM_100
 template <typename B128, enable_if_t<sizeof(B128) == 16, bool> = true>
-__device__ static inline bool clusterlaunchcontrol_query_cancel_is_canceled(
+__device__ bool clusterlaunchcontrol_query_cancel_is_canceled(
   B128 try_cancel_response);
 */
 #if __cccl_ptx_isa >= 860
@@ -64,8 +64,8 @@ _CCCL_DEVICE_API bool clusterlaunchcontrol_query_cancel_is_canceled(_B128 __try_
       "selp.b32 %0, 1, 0, P_OUT; \n"
       "}"
       : "=r"(__pred_is_canceled)
-      : "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).y)
+      : "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).y)
       :);
   return static_cast<bool>(__pred_is_canceled);
 }
@@ -75,7 +75,7 @@ _CCCL_DEVICE_API bool clusterlaunchcontrol_query_cancel_is_canceled(_B128 __try_
 // clusterlaunchcontrol.query_cancel.get_first_ctaid::x.b32.b128 ret_dim, try_cancel_response; // PTX ISA 86, SM_100
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, typename B128, enable_if_t<sizeof(B128) == 16, bool>
 = true>
-__device__ static inline B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_x(
+__device__ B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_x(
   B128 try_cancel_response);
 */
 #if __cccl_ptx_isa >= 860
@@ -94,8 +94,8 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_x(_B128 
       "clusterlaunchcontrol.query_cancel.get_first_ctaid::x.b32.b128 %0, B128_try_cancel_response; \n"
       "}"
       : "=r"(__ret_dim)
-      : "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).y)
+      : "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).y)
       :);
   return *reinterpret_cast<_B32*>(&__ret_dim);
 }
@@ -105,7 +105,7 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_x(_B128 
 // clusterlaunchcontrol.query_cancel.get_first_ctaid::y.b32.b128 ret_dim, try_cancel_response; // PTX ISA 86, SM_100
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, typename B128, enable_if_t<sizeof(B128) == 16, bool>
 = true>
-__device__ static inline B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_y(
+__device__ B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_y(
   B128 try_cancel_response);
 */
 #if __cccl_ptx_isa >= 860
@@ -124,8 +124,8 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_y(_B128 
       "clusterlaunchcontrol.query_cancel.get_first_ctaid::y.b32.b128 %0, B128_try_cancel_response; \n"
       "}"
       : "=r"(__ret_dim)
-      : "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).y)
+      : "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).y)
       :);
   return *reinterpret_cast<_B32*>(&__ret_dim);
 }
@@ -135,7 +135,7 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_y(_B128 
 // clusterlaunchcontrol.query_cancel.get_first_ctaid::z.b32.b128 ret_dim, try_cancel_response; // PTX ISA 86, SM_100
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, typename B128, enable_if_t<sizeof(B128) == 16, bool>
 = true>
-__device__ static inline B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_z(
+__device__ B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_z(
   B128 try_cancel_response);
 */
 #if __cccl_ptx_isa >= 860
@@ -154,8 +154,8 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_z(_B128 
       "clusterlaunchcontrol.query_cancel.get_first_ctaid::z.b32.b128 %0, B128_try_cancel_response; \n"
       "}"
       : "=r"(__ret_dim)
-      : "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).y)
+      : "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).y)
       :);
   return *reinterpret_cast<_B32*>(&__ret_dim);
 }
@@ -165,7 +165,7 @@ _CCCL_DEVICE_API _B32 clusterlaunchcontrol_query_cancel_get_first_ctaid_z(_B128 
 // clusterlaunchcontrol.query_cancel.get_first_ctaid.v4.b32.b128 block_dim, try_cancel_response; // PTX ISA 86, SM_100
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, typename B128, enable_if_t<sizeof(B128) == 16, bool>
 = true>
-__device__ static inline void clusterlaunchcontrol_query_cancel_get_first_ctaid(
+__device__ void clusterlaunchcontrol_query_cancel_get_first_ctaid(
   B32 (&block_dim)[4],
   B128 try_cancel_response);
 */
@@ -185,12 +185,13 @@ clusterlaunchcontrol_query_cancel_get_first_ctaid(_B32 (&__block_dim)[4], _B128 
       "clusterlaunchcontrol.query_cancel.get_first_ctaid.v4.b32.b128 {%0, %1, %2, %3}, B128_try_cancel_response; \n"
       "}"
       : "=r"(__block_dim[0]), "=r"(__block_dim[1]), "=r"(__block_dim[2]), "=r"(__block_dim[3])
-      : "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).x),
-        "l"((*reinterpret_cast<longlong2*>(&__try_cancel_response)).y)
+      : "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).x),
+        "l"((*reinterpret_cast<::longlong2*>(&__try_cancel_response)).y)
       :);
 }
 #endif // __cccl_ptx_isa >= 860
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_CLUSTERLAUNCHCONTROL_H_

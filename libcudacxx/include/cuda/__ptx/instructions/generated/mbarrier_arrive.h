@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_H_
 #define _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // mbarrier.arrive.shared.b64                                  state,  [addr];           // 1.  PTX ISA 70, SM_80
 template <typename = void>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   uint64_t* addr);
 */
 #if __cccl_ptx_isa >= 700
@@ -28,7 +28,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(::cuda::std::uint64_t* __
 /*
 // mbarrier.arrive.shared::cta.b64                             state,  [addr], count;    // 2.  PTX ISA 78, SM_90
 template <typename = void>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   uint64_t* addr,
   const uint32_t& count);
 */
@@ -52,7 +52,7 @@ mbarrier_arrive(::cuda::std::uint64_t* __addr, const ::cuda::std::uint32_t& __co
 // .scope     = { .cta, .cluster }
 // .space     = { .shared::cta }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope,
   cuda::ptx::space_shared_t,
@@ -67,17 +67,17 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
   ::cuda::std::uint64_t* __addr)
 {
   // __sem == sem_release (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   // __space == space_shared (due to parameter type constraint)
   ::cuda::std::uint64_t __state;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("mbarrier.arrive.release.cta.shared::cta.b64                   %0,  [%1];           // 3a. "
         : "=l"(__state)
         : "r"(::cuda::ptx::__as_ptr_smem(__addr))
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("mbarrier.arrive.release.cluster.shared::cta.b64                   %0,  [%1];           // 3a. "
         : "=l"(__state)
@@ -94,7 +94,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
 // .scope     = { .cta, .cluster }
 // .space     = { .shared::cta }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope,
   cuda::ptx::space_shared_t,
@@ -111,17 +111,17 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
   const ::cuda::std::uint32_t& __count)
 {
   // __sem == sem_release (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   // __space == space_shared (due to parameter type constraint)
   ::cuda::std::uint64_t __state;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("mbarrier.arrive.release.cta.shared::cta.b64                   %0,  [%1], %2;    // 3b. "
         : "=l"(__state)
         : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__count)
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("mbarrier.arrive.release.cluster.shared::cta.b64                   %0,  [%1], %2;    // 3b. "
         : "=l"(__state)
@@ -138,7 +138,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <typename = void>
-__device__ static inline void mbarrier_arrive(
+__device__ void mbarrier_arrive(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -165,7 +165,7 @@ _CCCL_DEVICE_API void mbarrier_arrive(
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <typename = void>
-__device__ static inline void mbarrier_arrive(
+__device__ void mbarrier_arrive(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -197,7 +197,7 @@ _CCCL_DEVICE_API void mbarrier_arrive(
 // .scope     = { .cta, .cluster }
 // .space     = { .shared::cta }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_t<Scope> scope,
   cuda::ptx::space_shared_t,
@@ -214,17 +214,17 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
   const ::cuda::std::uint32_t& __count)
 {
   // __sem == sem_relaxed (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   // __space == space_shared (due to parameter type constraint)
   ::cuda::std::uint64_t __state;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("mbarrier.arrive.relaxed.cta.shared::cta.b64 %0, [%1], %2;"
         : "=l"(__state)
         : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__count)
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("mbarrier.arrive.relaxed.cluster.shared::cta.b64 %0, [%1], %2;"
         : "=l"(__state)
@@ -241,7 +241,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
 // .scope     = { .cta, .cluster }
 // .space     = { .shared::cta }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline uint64_t mbarrier_arrive(
+__device__ uint64_t mbarrier_arrive(
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_t<Scope> scope,
   cuda::ptx::space_shared_t,
@@ -256,17 +256,17 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
   ::cuda::std::uint64_t* __addr)
 {
   // __sem == sem_relaxed (due to parameter type constraint)
-  static_assert(__scope == scope_cta || __scope == scope_cluster, "");
+  static_assert(__scope == ::cuda::ptx::scope_cta || __scope == ::cuda::ptx::scope_cluster, "");
   // __space == space_shared (due to parameter type constraint)
   ::cuda::std::uint64_t __state;
-  if constexpr (__scope == scope_cta)
+  if constexpr (__scope == ::cuda::ptx::scope_cta)
   {
     asm("mbarrier.arrive.relaxed.cta.shared::cta.b64 %0, [%1];"
         : "=l"(__state)
         : "r"(::cuda::ptx::__as_ptr_smem(__addr))
         : "memory");
   }
-  else if constexpr (__scope == scope_cluster)
+  else if constexpr (__scope == ::cuda::ptx::scope_cluster)
   {
     asm("mbarrier.arrive.relaxed.cluster.shared::cta.b64 %0, [%1];"
         : "=l"(__state)
@@ -283,7 +283,7 @@ _CCCL_DEVICE_API ::cuda::std::uint64_t mbarrier_arrive(
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <typename = void>
-__device__ static inline void mbarrier_arrive(
+__device__ void mbarrier_arrive(
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -315,7 +315,7 @@ _CCCL_DEVICE_API void mbarrier_arrive(
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <typename = void>
-__device__ static inline void mbarrier_arrive(
+__device__ void mbarrier_arrive(
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -343,7 +343,7 @@ SM_107f
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <cuda::ptx::dot_sem Sem>
-__device__ static inline void mbarrier_arrive_multicast_32b(
+__device__ void mbarrier_arrive_multicast_32b(
   cuda::ptx::sem_t<Sem> sem,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -361,21 +361,21 @@ _CCCL_DEVICE_API void mbarrier_arrive_multicast_32b(
   const ::cuda::std::uint32_t& __count,
   ::cuda::std::uint32_t __ctaMask)
 {
-  static_assert(__sem == sem_release || __sem == sem_relaxed, "");
+  static_assert(__sem == ::cuda::ptx::sem_release || __sem == ::cuda::ptx::sem_relaxed, "");
   // __scope == scope_cluster (due to parameter type constraint)
   // __space == space_cluster (due to parameter type constraint)
-  if constexpr (__sem == sem_release)
+  if constexpr (__sem == ::cuda::ptx::sem_release)
   {
     asm("mbarrier.arrive.release.cluster.shared::cluster.multicast::cluster::32b.b64 _, [%0], %1, %2;"
         :
-        : "r"(__as_ptr_smem(__addr)), "r"(__count), "r"(__ctaMask)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__count), "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed)
   {
     asm("mbarrier.arrive.relaxed.cluster.shared::cluster.multicast::cluster::32b.b64 _, [%0], %1, %2;"
         :
-        : "r"(__as_ptr_smem(__addr)), "r"(__count), "r"(__ctaMask)
+        : "r"(::cuda::ptx::__as_ptr_smem(__addr)), "r"(__count), "r"(__ctaMask)
         : "memory");
   }
 }
@@ -388,7 +388,7 @@ SM_107a, SM_107f
 // .scope     = { .cluster }
 // .space     = { .shared::cluster }
 template <cuda::ptx::dot_sem Sem>
-__device__ static inline void mbarrier_arrive_expect_tx_multicast_32b(
+__device__ void mbarrier_arrive_expect_tx_multicast_32b(
   cuda::ptx::sem_t<Sem> sem,
   cuda::ptx::scope_cluster_t,
   cuda::ptx::space_cluster_t,
@@ -406,26 +406,27 @@ _CCCL_DEVICE_API void mbarrier_arrive_expect_tx_multicast_32b(
   const ::cuda::std::uint32_t& __txCount,
   ::cuda::std::uint32_t __ctaMask)
 {
-  static_assert(__sem == sem_release || __sem == sem_relaxed, "");
+  static_assert(__sem == ::cuda::ptx::sem_release || __sem == ::cuda::ptx::sem_relaxed, "");
   // __scope == scope_cluster (due to parameter type constraint)
   // __space == space_cluster (due to parameter type constraint)
-  if constexpr (__sem == sem_release)
+  if constexpr (__sem == ::cuda::ptx::sem_release)
   {
     asm("mbarrier.arrive.expect_tx.release.cluster.shared::cluster.multicast::cluster::32b.b64 _, [%0], %1, %2;"
         :
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount), "r"(__ctaMask)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount), "r"(__ctaMask)
         : "memory");
   }
-  else if constexpr (__sem == sem_relaxed)
+  else if constexpr (__sem == ::cuda::ptx::sem_relaxed)
   {
     asm("mbarrier.arrive.expect_tx.relaxed.cluster.shared::cluster.multicast::cluster::32b.b64 _, [%0], %1, %2;"
         :
-        : "r"(__as_ptr_dsmem(__addr)), "r"(__txCount), "r"(__ctaMask)
+        : "r"(::cuda::ptx::__as_ptr_dsmem(__addr)), "r"(__txCount), "r"(__ctaMask)
         : "memory");
   }
 }
 #endif // __cccl_ptx_isa >= 940
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_MBARRIER_ARRIVE_H_

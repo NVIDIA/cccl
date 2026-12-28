@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_mbarrier_arrive(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 700
@@ -262,3 +265,6 @@ __global__ void test_mbarrier_arrive(void** fn_ptr)
 
 #endif // __cccl_ptx_isa >= 940
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

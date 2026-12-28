@@ -7,7 +7,7 @@ mbarrier.test_wait.shared.b64
 
    // mbarrier.test_wait.shared.b64 waitComplete, [addr], state; // PTX ISA 70, SM_80
    template <typename = void>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      uint64_t* addr,
      const uint64_t& state);
 
@@ -19,7 +19,7 @@ mbarrier.test_wait.acquire.cta.shared::cta.b64
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope,
      uint64_t* addr,
@@ -33,7 +33,7 @@ mbarrier.test_wait.acquire.cluster.shared::cta.b64
    // .sem       = { .acquire }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::scope_t<Scope> scope,
      uint64_t* addr,
@@ -47,7 +47,7 @@ mbarrier.test_wait.relaxed.cta.shared::cta.b64
    // .sem       = { .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      uint64_t* addr,
@@ -61,7 +61,7 @@ mbarrier.test_wait.relaxed.cluster.shared::cta.b64
    // .sem       = { .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::sem_relaxed_t,
      cuda::ptx::scope_t<Scope> scope,
      uint64_t* addr,
@@ -76,7 +76,7 @@ mbarrier.test_wait.phase_type::primary.acquire.cta.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -93,7 +93,7 @@ mbarrier.test_wait.phase_type::primary.acquire.cluster.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -110,7 +110,7 @@ mbarrier.test_wait.phase_type::primary.relaxed.cta.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -127,7 +127,7 @@ mbarrier.test_wait.phase_type::primary.relaxed.cluster.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -144,7 +144,7 @@ mbarrier.test_wait.phase_type::primary.acquire.cta.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -162,7 +162,7 @@ mbarrier.test_wait.phase_type::primary.acquire.cluster.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -180,7 +180,7 @@ mbarrier.test_wait.phase_type::primary.relaxed.cta.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
@@ -198,7 +198,7 @@ mbarrier.test_wait.phase_type::primary.relaxed.cluster.shared::cta.b64
    // .sem       = { .acquire, .relaxed }
    // .scope     = { .cta, .cluster }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline bool mbarrier_test_wait(
+   __device__ bool mbarrier_test_wait(
      cuda::ptx::mbarrier_phase_primary_t,
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,

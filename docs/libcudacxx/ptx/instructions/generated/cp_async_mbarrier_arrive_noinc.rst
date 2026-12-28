@@ -7,5 +7,5 @@ cp.async.mbarrier.arrive.noinc.b64
 
    // cp.async.mbarrier.arrive.noinc.b64 [addr]; // PTX ISA 70, SM_80
    template <typename = void>
-   __device__ static inline void cp_async_mbarrier_arrive_noinc(
+   __device__ void cp_async_mbarrier_arrive_noinc(
      uint64_t* addr);

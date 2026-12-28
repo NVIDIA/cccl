@@ -2064,3 +2064,595 @@ fabric.try_red.async.multimem.shared::cta.mbarrier::complete_tx::16B.mbarrier::r
      const double* srcMem,
      uint32_t size,
      uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
+   __device__ void fabric_try_red_tensor_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[1],
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
+   __device__ void fabric_try_red_tensor_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[1],
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[1],
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.1d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.1d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[1],
+     const int32_t (&tensorCoords)[1],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[2],
+     const B32 (&tensorLowerStrideToOverride)[1],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[2],
+     const B32 (&tensorLowerStrideToOverride)[1],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[2],
+     const B32 (&tensorLowerStrideToOverride)[1],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.2d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.2d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[2],
+     const B32 (&tensorLowerStrideToOverride)[1],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[2],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename = void>
+   __device__ void fabric_try_red_tensor_multimem_counted(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[3],
+     const B32 (&tensorLowerStrideToOverride)[2],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[3],
+     const B32 (&tensorLowerStrideToOverride)[2],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     const B16 (&tensorSizeToOverride)[3],
+     const B32 (&tensorLowerStrideToOverride)[2],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);
+
+fabric.try_red.async.tensor.multimem.3d.shared::cta.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.relaxed.sys.add
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fabric.try_red.async.tensor.multimem.3d.src.tile.mbarrier::complete_tx::16B.mbarrier::report::fabric.counted::bytes.override::global_address.override::global_dim_stride.sem.scope.op [tensorMap, dstLeId, dstDataOff, dstCounterOff, tensorSizeToOverride, tensorLowerStrideToOverride, tensorUpperStrideToOverride, tensorCoords], [srcMem], size, [smem_bar]; // PTX ISA 94, SM_107a, SM_107f
+   // .src       = { .shared::cta }
+   // .sem       = { .relaxed }
+   // .scope     = { .sys }
+   // .op        = { .add }
+   template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true, typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
+   __device__ void fabric_try_red_tensor_multimem_counted_override(
+     cuda::ptx::space_shared_t,
+     cuda::ptx::sem_relaxed_t,
+     cuda::ptx::scope_sys_t,
+     cuda::ptx::op_add_t,
+     const void* tensorMap,
+     uint32_t dstLeId,
+     uint64_t dstDataOff,
+     uint64_t dstCounterOff,
+     const B16 (&tensorSizeToOverride)[3],
+     const B32 (&tensorLowerStrideToOverride)[2],
+     const B16& tensorUpperStrideToOverride,
+     const int32_t (&tensorCoords)[3],
+     const void* srcMem,
+     uint32_t size,
+     uint64_t* smem_bar);

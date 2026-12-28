@@ -192,3 +192,11 @@ fence.release.sys
    __device__ void fence(
      cuda::ptx::sem_release_t,
      cuda::ptx::scope_t<Scope> scope);
+
+fence.alias.sync_restrict::read.release.sys
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // fence.alias.sync_restrict::read.release.sys; // PTX ISA 95, SM_90
+   template <typename = void>
+   __device__ void fence_alias_sync_restrict_read_release_sys();

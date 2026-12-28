@@ -8,7 +8,7 @@ fence.proxy.fabric::fabric.alias.acquire.sys
    // fence.proxy.fabric::fabric.alias.sem.sys; // PTX ISA 93, SM_100
    // .sem       = { .acquire, .release }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void fence_proxy_fabric_fabric_alias(
+   __device__ void fence_proxy_fabric_fabric_alias(
      cuda::ptx::sem_t<Sem> sem);
 
 fence.proxy.fabric::fabric.alias.release.sys
@@ -18,5 +18,5 @@ fence.proxy.fabric::fabric.alias.release.sys
    // fence.proxy.fabric::fabric.alias.sem.sys; // PTX ISA 93, SM_100
    // .sem       = { .acquire, .release }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void fence_proxy_fabric_fabric_alias(
+   __device__ void fence_proxy_fabric_fabric_alias(
      cuda::ptx::sem_t<Sem> sem);

@@ -10,7 +10,7 @@ multimem.red.relaxed.cta.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -26,7 +26,7 @@ multimem.red.relaxed.cluster.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -42,7 +42,7 @@ multimem.red.relaxed.gpu.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -58,7 +58,7 @@ multimem.red.relaxed.sys.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -74,7 +74,7 @@ multimem.red.release.cta.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -90,7 +90,7 @@ multimem.red.release.cluster.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -106,7 +106,7 @@ multimem.red.release.gpu.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -122,7 +122,7 @@ multimem.red.release.sys.global.min.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -138,7 +138,7 @@ multimem.red.relaxed.cta.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -154,7 +154,7 @@ multimem.red.relaxed.cluster.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -170,7 +170,7 @@ multimem.red.relaxed.gpu.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -186,7 +186,7 @@ multimem.red.relaxed.sys.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -202,7 +202,7 @@ multimem.red.release.cta.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -218,7 +218,7 @@ multimem.red.release.cluster.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -234,7 +234,7 @@ multimem.red.release.gpu.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -250,7 +250,7 @@ multimem.red.release.sys.global.min.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -266,7 +266,7 @@ multimem.red.relaxed.cta.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -282,7 +282,7 @@ multimem.red.relaxed.cluster.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -298,7 +298,7 @@ multimem.red.relaxed.gpu.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -314,7 +314,7 @@ multimem.red.relaxed.sys.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -330,7 +330,7 @@ multimem.red.release.cta.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -346,7 +346,7 @@ multimem.red.release.cluster.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -362,7 +362,7 @@ multimem.red.release.gpu.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -378,7 +378,7 @@ multimem.red.release.sys.global.min.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -394,7 +394,7 @@ multimem.red.relaxed.cta.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -410,7 +410,7 @@ multimem.red.relaxed.cluster.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -426,7 +426,7 @@ multimem.red.relaxed.gpu.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -442,7 +442,7 @@ multimem.red.relaxed.sys.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -458,7 +458,7 @@ multimem.red.release.cta.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -474,7 +474,7 @@ multimem.red.release.cluster.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -490,7 +490,7 @@ multimem.red.release.gpu.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -506,7 +506,7 @@ multimem.red.release.sys.global.min.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .min }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_min_t,
@@ -522,7 +522,7 @@ multimem.red.relaxed.cta.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -538,7 +538,7 @@ multimem.red.relaxed.cluster.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -554,7 +554,7 @@ multimem.red.relaxed.gpu.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -570,7 +570,7 @@ multimem.red.relaxed.sys.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -586,7 +586,7 @@ multimem.red.release.cta.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -602,7 +602,7 @@ multimem.red.release.cluster.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -618,7 +618,7 @@ multimem.red.release.gpu.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -634,7 +634,7 @@ multimem.red.release.sys.global.max.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -650,7 +650,7 @@ multimem.red.relaxed.cta.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -666,7 +666,7 @@ multimem.red.relaxed.cluster.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -682,7 +682,7 @@ multimem.red.relaxed.gpu.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -698,7 +698,7 @@ multimem.red.relaxed.sys.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -714,7 +714,7 @@ multimem.red.release.cta.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -730,7 +730,7 @@ multimem.red.release.cluster.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -746,7 +746,7 @@ multimem.red.release.gpu.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -762,7 +762,7 @@ multimem.red.release.sys.global.max.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -778,7 +778,7 @@ multimem.red.relaxed.cta.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -794,7 +794,7 @@ multimem.red.relaxed.cluster.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -810,7 +810,7 @@ multimem.red.relaxed.gpu.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -826,7 +826,7 @@ multimem.red.relaxed.sys.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -842,7 +842,7 @@ multimem.red.release.cta.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -858,7 +858,7 @@ multimem.red.release.cluster.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -874,7 +874,7 @@ multimem.red.release.gpu.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -890,7 +890,7 @@ multimem.red.release.sys.global.max.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -906,7 +906,7 @@ multimem.red.relaxed.cta.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -922,7 +922,7 @@ multimem.red.relaxed.cluster.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -938,7 +938,7 @@ multimem.red.relaxed.gpu.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -954,7 +954,7 @@ multimem.red.relaxed.sys.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -970,7 +970,7 @@ multimem.red.release.cta.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -986,7 +986,7 @@ multimem.red.release.cluster.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -1002,7 +1002,7 @@ multimem.red.release.gpu.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -1018,7 +1018,7 @@ multimem.red.release.sys.global.max.s64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .max }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_max_t,
@@ -1034,7 +1034,7 @@ multimem.red.relaxed.cta.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1050,7 +1050,7 @@ multimem.red.relaxed.cluster.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1066,7 +1066,7 @@ multimem.red.relaxed.gpu.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1082,7 +1082,7 @@ multimem.red.relaxed.sys.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1098,7 +1098,7 @@ multimem.red.release.cta.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1114,7 +1114,7 @@ multimem.red.release.cluster.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1130,7 +1130,7 @@ multimem.red.release.gpu.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1146,7 +1146,7 @@ multimem.red.release.sys.global.add.u32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1162,7 +1162,7 @@ multimem.red.relaxed.cta.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1178,7 +1178,7 @@ multimem.red.relaxed.cluster.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1194,7 +1194,7 @@ multimem.red.relaxed.gpu.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1210,7 +1210,7 @@ multimem.red.relaxed.sys.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1226,7 +1226,7 @@ multimem.red.release.cta.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1242,7 +1242,7 @@ multimem.red.release.cluster.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1258,7 +1258,7 @@ multimem.red.release.gpu.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1274,7 +1274,7 @@ multimem.red.release.sys.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1290,7 +1290,7 @@ multimem.red.relaxed.cta.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1306,7 +1306,7 @@ multimem.red.relaxed.cluster.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1322,7 +1322,7 @@ multimem.red.relaxed.gpu.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1338,7 +1338,7 @@ multimem.red.relaxed.sys.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1354,7 +1354,7 @@ multimem.red.release.cta.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1370,7 +1370,7 @@ multimem.red.release.cluster.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1386,7 +1386,7 @@ multimem.red.release.gpu.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1402,7 +1402,7 @@ multimem.red.release.sys.global.add.s32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1418,7 +1418,7 @@ multimem.red.relaxed.cta.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1434,7 +1434,7 @@ multimem.red.relaxed.cluster.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1450,7 +1450,7 @@ multimem.red.relaxed.gpu.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1466,7 +1466,7 @@ multimem.red.relaxed.sys.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1482,7 +1482,7 @@ multimem.red.release.cta.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1498,7 +1498,7 @@ multimem.red.release.cluster.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1514,7 +1514,7 @@ multimem.red.release.gpu.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1530,7 +1530,7 @@ multimem.red.release.sys.global.add.u64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .add }
    template <cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_add_t,
@@ -1546,7 +1546,7 @@ multimem.red.relaxed.cta.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1562,7 +1562,7 @@ multimem.red.relaxed.cluster.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1578,7 +1578,7 @@ multimem.red.relaxed.gpu.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1594,7 +1594,7 @@ multimem.red.relaxed.sys.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1610,7 +1610,7 @@ multimem.red.release.cta.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1626,7 +1626,7 @@ multimem.red.release.cluster.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1642,7 +1642,7 @@ multimem.red.release.gpu.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1658,7 +1658,7 @@ multimem.red.release.sys.global.and.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1674,7 +1674,7 @@ multimem.red.relaxed.cta.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1690,7 +1690,7 @@ multimem.red.relaxed.cluster.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1706,7 +1706,7 @@ multimem.red.relaxed.gpu.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1722,7 +1722,7 @@ multimem.red.relaxed.sys.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1738,7 +1738,7 @@ multimem.red.release.cta.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1754,7 +1754,7 @@ multimem.red.release.cluster.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1770,7 +1770,7 @@ multimem.red.release.gpu.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1786,7 +1786,7 @@ multimem.red.release.sys.global.or.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -1802,7 +1802,7 @@ multimem.red.relaxed.cta.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1818,7 +1818,7 @@ multimem.red.relaxed.cluster.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1834,7 +1834,7 @@ multimem.red.relaxed.gpu.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1850,7 +1850,7 @@ multimem.red.relaxed.sys.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1866,7 +1866,7 @@ multimem.red.release.cta.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1882,7 +1882,7 @@ multimem.red.release.cluster.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1898,7 +1898,7 @@ multimem.red.release.gpu.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1914,7 +1914,7 @@ multimem.red.release.sys.global.xor.b32
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -1930,7 +1930,7 @@ multimem.red.relaxed.cta.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1946,7 +1946,7 @@ multimem.red.relaxed.cluster.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1962,7 +1962,7 @@ multimem.red.relaxed.gpu.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1978,7 +1978,7 @@ multimem.red.relaxed.sys.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -1994,7 +1994,7 @@ multimem.red.release.cta.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -2010,7 +2010,7 @@ multimem.red.release.cluster.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -2026,7 +2026,7 @@ multimem.red.release.gpu.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -2042,7 +2042,7 @@ multimem.red.release.sys.global.and.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .and }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_and_op_t,
@@ -2058,7 +2058,7 @@ multimem.red.relaxed.cta.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2074,7 +2074,7 @@ multimem.red.relaxed.cluster.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2090,7 +2090,7 @@ multimem.red.relaxed.gpu.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2106,7 +2106,7 @@ multimem.red.relaxed.sys.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2122,7 +2122,7 @@ multimem.red.release.cta.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2138,7 +2138,7 @@ multimem.red.release.cluster.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2154,7 +2154,7 @@ multimem.red.release.gpu.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2170,7 +2170,7 @@ multimem.red.release.sys.global.or.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .or }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_or_op_t,
@@ -2186,7 +2186,7 @@ multimem.red.relaxed.cta.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2202,7 +2202,7 @@ multimem.red.relaxed.cluster.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2218,7 +2218,7 @@ multimem.red.relaxed.gpu.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2234,7 +2234,7 @@ multimem.red.relaxed.sys.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2250,7 +2250,7 @@ multimem.red.release.cta.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2266,7 +2266,7 @@ multimem.red.release.cluster.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2282,7 +2282,7 @@ multimem.red.release.gpu.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,
@@ -2298,7 +2298,7 @@ multimem.red.release.sys.global.xor.b64
    // .scope     = { .cta, .cluster, .gpu, .sys }
    // .op        = { .xor }
    template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true, cuda::ptx::dot_sem Sem, cuda::ptx::dot_scope Scope>
-   __device__ static inline void multimem_red(
+   __device__ void multimem_red(
      cuda::ptx::sem_t<Sem> sem,
      cuda::ptx::scope_t<Scope> scope,
      cuda::ptx::op_xor_op_t,

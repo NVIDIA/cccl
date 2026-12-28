@@ -1,16 +1,16 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_GETCTARANK_H_
 #define _CUDA_PTX_GENERATED_GETCTARANK_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // getctarank.space.u32 dest, addr; // PTX ISA 78, SM_90
 // .space     = { .shared::cluster }
 template <typename = void>
-__device__ static inline uint32_t getctarank(
+__device__ uint32_t getctarank(
   cuda::ptx::space_cluster_t,
   const void* addr);
 */
@@ -25,6 +25,7 @@ _CCCL_DEVICE_API ::cuda::std::uint32_t getctarank(::cuda::ptx::space_cluster_t, 
 }
 #endif // __cccl_ptx_isa >= 780
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_GETCTARANK_H_

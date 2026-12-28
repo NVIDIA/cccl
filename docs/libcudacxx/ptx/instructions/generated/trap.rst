@@ -7,4 +7,4 @@ trap
 
    // trap; // PTX ISA 10, SM_50
    template <typename = void>
-   __device__ static inline void trap();
+   __device__ void trap();

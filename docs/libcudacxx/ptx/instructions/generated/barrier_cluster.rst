@@ -8,7 +8,7 @@ barrier.cluster.arrive
    // barrier.cluster.arrive; // PTX ISA 78, SM_90
    // Marked volatile and as clobbering memory
    template <typename = void>
-   __device__ static inline void barrier_cluster_arrive();
+   __device__ void barrier_cluster_arrive();
 
 barrier.cluster.wait
 ^^^^^^^^^^^^^^^^^^^^
@@ -17,7 +17,7 @@ barrier.cluster.wait
    // barrier.cluster.wait; // PTX ISA 78, SM_90
    // Marked volatile and as clobbering memory
    template <typename = void>
-   __device__ static inline void barrier_cluster_wait();
+   __device__ void barrier_cluster_wait();
 
 barrier.cluster.arrive.release
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -27,7 +27,7 @@ barrier.cluster.arrive.release
    // .sem       = { .release }
    // Marked volatile and as clobbering memory
    template <typename = void>
-   __device__ static inline void barrier_cluster_arrive(
+   __device__ void barrier_cluster_arrive(
      cuda::ptx::sem_release_t);
 
 barrier.cluster.arrive.relaxed
@@ -38,7 +38,7 @@ barrier.cluster.arrive.relaxed
    // .sem       = { .relaxed }
    // Marked volatile
    template <typename = void>
-   __device__ static inline void barrier_cluster_arrive(
+   __device__ void barrier_cluster_arrive(
      cuda::ptx::sem_relaxed_t);
 
 barrier.cluster.wait.acquire
@@ -49,5 +49,5 @@ barrier.cluster.wait.acquire
    // .sem       = { .acquire }
    // Marked volatile and as clobbering memory
    template <typename = void>
-   __device__ static inline void barrier_cluster_wait(
+   __device__ void barrier_cluster_wait(
      cuda::ptx::sem_acquire_t);

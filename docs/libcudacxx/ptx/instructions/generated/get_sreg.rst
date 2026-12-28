@@ -7,7 +7,7 @@ tid.x
 
    // mov.u32 sreg_value, %%tid.x; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_tid_x();
+   __device__ uint32_t get_sreg_tid_x();
 
 tid.y
 ^^^^^
@@ -15,7 +15,7 @@ tid.y
 
    // mov.u32 sreg_value, %%tid.y; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_tid_y();
+   __device__ uint32_t get_sreg_tid_y();
 
 tid.z
 ^^^^^
@@ -23,7 +23,7 @@ tid.z
 
    // mov.u32 sreg_value, %%tid.z; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_tid_z();
+   __device__ uint32_t get_sreg_tid_z();
 
 ntid.x
 ^^^^^^
@@ -31,7 +31,7 @@ ntid.x
 
    // mov.u32 sreg_value, %%ntid.x; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ntid_x();
+   __device__ uint32_t get_sreg_ntid_x();
 
 ntid.y
 ^^^^^^
@@ -39,7 +39,7 @@ ntid.y
 
    // mov.u32 sreg_value, %%ntid.y; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ntid_y();
+   __device__ uint32_t get_sreg_ntid_y();
 
 ntid.z
 ^^^^^^
@@ -47,7 +47,7 @@ ntid.z
 
    // mov.u32 sreg_value, %%ntid.z; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ntid_z();
+   __device__ uint32_t get_sreg_ntid_z();
 
 laneid
 ^^^^^^
@@ -55,7 +55,7 @@ laneid
 
    // mov.u32 sreg_value, %%laneid; // PTX ISA 13
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_laneid();
+   __device__ uint32_t get_sreg_laneid();
 
 warpid
 ^^^^^^
@@ -63,7 +63,7 @@ warpid
 
    // mov.u32 sreg_value, %%warpid; // PTX ISA 13
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_warpid();
+   __device__ uint32_t get_sreg_warpid();
 
 nwarpid
 ^^^^^^^
@@ -71,7 +71,7 @@ nwarpid
 
    // mov.u32 sreg_value, %%nwarpid; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nwarpid();
+   __device__ uint32_t get_sreg_nwarpid();
 
 ctaid.x
 ^^^^^^^
@@ -79,7 +79,7 @@ ctaid.x
 
    // mov.u32 sreg_value, %%ctaid.x; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ctaid_x();
+   __device__ uint32_t get_sreg_ctaid_x();
 
 ctaid.y
 ^^^^^^^
@@ -87,7 +87,7 @@ ctaid.y
 
    // mov.u32 sreg_value, %%ctaid.y; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ctaid_y();
+   __device__ uint32_t get_sreg_ctaid_y();
 
 ctaid.z
 ^^^^^^^
@@ -95,7 +95,7 @@ ctaid.z
 
    // mov.u32 sreg_value, %%ctaid.z; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_ctaid_z();
+   __device__ uint32_t get_sreg_ctaid_z();
 
 nctaid.x
 ^^^^^^^^
@@ -103,7 +103,7 @@ nctaid.x
 
    // mov.u32 sreg_value, %%nctaid.x; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nctaid_x();
+   __device__ uint32_t get_sreg_nctaid_x();
 
 nctaid.y
 ^^^^^^^^
@@ -111,7 +111,7 @@ nctaid.y
 
    // mov.u32 sreg_value, %%nctaid.y; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nctaid_y();
+   __device__ uint32_t get_sreg_nctaid_y();
 
 nctaid.z
 ^^^^^^^^
@@ -119,7 +119,7 @@ nctaid.z
 
    // mov.u32 sreg_value, %%nctaid.z; // PTX ISA 20
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nctaid_z();
+   __device__ uint32_t get_sreg_nctaid_z();
 
 smid
 ^^^^
@@ -127,7 +127,7 @@ smid
 
    // mov.u32 sreg_value, %%smid; // PTX ISA 13
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_smid();
+   __device__ uint32_t get_sreg_smid();
 
 nsmid
 ^^^^^
@@ -135,7 +135,7 @@ nsmid
 
    // mov.u32 sreg_value, %%nsmid; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nsmid();
+   __device__ uint32_t get_sreg_nsmid();
 
 gridid
 ^^^^^^
@@ -143,7 +143,7 @@ gridid
 
    // mov.u64 sreg_value, %%gridid; // PTX ISA 30
    template <typename = void>
-   __device__ static inline uint64_t get_sreg_gridid();
+   __device__ uint64_t get_sreg_gridid();
 
 is_explicit_cluster
 ^^^^^^^^^^^^^^^^^^^
@@ -151,7 +151,7 @@ is_explicit_cluster
 
    // mov.pred sreg_value, %%is_explicit_cluster; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline bool get_sreg_is_explicit_cluster();
+   __device__ bool get_sreg_is_explicit_cluster();
 
 clusterid.x
 ^^^^^^^^^^^
@@ -159,7 +159,7 @@ clusterid.x
 
    // mov.u32 sreg_value, %%clusterid.x; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_clusterid_x();
+   __device__ uint32_t get_sreg_clusterid_x();
 
 clusterid.y
 ^^^^^^^^^^^
@@ -167,7 +167,7 @@ clusterid.y
 
    // mov.u32 sreg_value, %%clusterid.y; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_clusterid_y();
+   __device__ uint32_t get_sreg_clusterid_y();
 
 clusterid.z
 ^^^^^^^^^^^
@@ -175,7 +175,7 @@ clusterid.z
 
    // mov.u32 sreg_value, %%clusterid.z; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_clusterid_z();
+   __device__ uint32_t get_sreg_clusterid_z();
 
 nclusterid.x
 ^^^^^^^^^^^^
@@ -183,7 +183,7 @@ nclusterid.x
 
    // mov.u32 sreg_value, %%nclusterid.x; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nclusterid_x();
+   __device__ uint32_t get_sreg_nclusterid_x();
 
 nclusterid.y
 ^^^^^^^^^^^^
@@ -191,7 +191,7 @@ nclusterid.y
 
    // mov.u32 sreg_value, %%nclusterid.y; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nclusterid_y();
+   __device__ uint32_t get_sreg_nclusterid_y();
 
 nclusterid.z
 ^^^^^^^^^^^^
@@ -199,7 +199,7 @@ nclusterid.z
 
    // mov.u32 sreg_value, %%nclusterid.z; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_nclusterid_z();
+   __device__ uint32_t get_sreg_nclusterid_z();
 
 cluster_ctaid.x
 ^^^^^^^^^^^^^^^
@@ -207,7 +207,7 @@ cluster_ctaid.x
 
    // mov.u32 sreg_value, %%cluster_ctaid.x; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_ctaid_x();
+   __device__ uint32_t get_sreg_cluster_ctaid_x();
 
 cluster_ctaid.y
 ^^^^^^^^^^^^^^^
@@ -215,7 +215,7 @@ cluster_ctaid.y
 
    // mov.u32 sreg_value, %%cluster_ctaid.y; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_ctaid_y();
+   __device__ uint32_t get_sreg_cluster_ctaid_y();
 
 cluster_ctaid.z
 ^^^^^^^^^^^^^^^
@@ -223,7 +223,7 @@ cluster_ctaid.z
 
    // mov.u32 sreg_value, %%cluster_ctaid.z; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_ctaid_z();
+   __device__ uint32_t get_sreg_cluster_ctaid_z();
 
 cluster_nctaid.x
 ^^^^^^^^^^^^^^^^
@@ -231,7 +231,7 @@ cluster_nctaid.x
 
    // mov.u32 sreg_value, %%cluster_nctaid.x; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_nctaid_x();
+   __device__ uint32_t get_sreg_cluster_nctaid_x();
 
 cluster_nctaid.y
 ^^^^^^^^^^^^^^^^
@@ -239,7 +239,7 @@ cluster_nctaid.y
 
    // mov.u32 sreg_value, %%cluster_nctaid.y; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_nctaid_y();
+   __device__ uint32_t get_sreg_cluster_nctaid_y();
 
 cluster_nctaid.z
 ^^^^^^^^^^^^^^^^
@@ -247,7 +247,7 @@ cluster_nctaid.z
 
    // mov.u32 sreg_value, %%cluster_nctaid.z; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_nctaid_z();
+   __device__ uint32_t get_sreg_cluster_nctaid_z();
 
 cluster_ctarank
 ^^^^^^^^^^^^^^^
@@ -255,7 +255,7 @@ cluster_ctarank
 
    // mov.u32 sreg_value, %%cluster_ctarank; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_ctarank();
+   __device__ uint32_t get_sreg_cluster_ctarank();
 
 cluster_nctarank
 ^^^^^^^^^^^^^^^^
@@ -263,7 +263,7 @@ cluster_nctarank
 
    // mov.u32 sreg_value, %%cluster_nctarank; // PTX ISA 78, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_cluster_nctarank();
+   __device__ uint32_t get_sreg_cluster_nctarank();
 
 lanemask_eq
 ^^^^^^^^^^^
@@ -271,7 +271,7 @@ lanemask_eq
 
    // mov.u32 sreg_value, %%lanemask_eq; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_lanemask_eq();
+   __device__ uint32_t get_sreg_lanemask_eq();
 
 lanemask_le
 ^^^^^^^^^^^
@@ -279,7 +279,7 @@ lanemask_le
 
    // mov.u32 sreg_value, %%lanemask_le; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_lanemask_le();
+   __device__ uint32_t get_sreg_lanemask_le();
 
 lanemask_lt
 ^^^^^^^^^^^
@@ -287,7 +287,7 @@ lanemask_lt
 
    // mov.u32 sreg_value, %%lanemask_lt; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_lanemask_lt();
+   __device__ uint32_t get_sreg_lanemask_lt();
 
 lanemask_ge
 ^^^^^^^^^^^
@@ -295,7 +295,7 @@ lanemask_ge
 
    // mov.u32 sreg_value, %%lanemask_ge; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_lanemask_ge();
+   __device__ uint32_t get_sreg_lanemask_ge();
 
 lanemask_gt
 ^^^^^^^^^^^
@@ -303,7 +303,7 @@ lanemask_gt
 
    // mov.u32 sreg_value, %%lanemask_gt; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_lanemask_gt();
+   __device__ uint32_t get_sreg_lanemask_gt();
 
 clock
 ^^^^^
@@ -311,7 +311,7 @@ clock
 
    // mov.u32 sreg_value, %%clock; // PTX ISA 10
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_clock();
+   __device__ uint32_t get_sreg_clock();
 
 clock_hi
 ^^^^^^^^
@@ -319,7 +319,7 @@ clock_hi
 
    // mov.u32 sreg_value, %%clock_hi; // PTX ISA 50, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_clock_hi();
+   __device__ uint32_t get_sreg_clock_hi();
 
 clock64
 ^^^^^^^
@@ -327,7 +327,7 @@ clock64
 
    // mov.u64 sreg_value, %%clock64; // PTX ISA 20, SM_35
    template <typename = void>
-   __device__ static inline uint64_t get_sreg_clock64();
+   __device__ uint64_t get_sreg_clock64();
 
 globaltimer
 ^^^^^^^^^^^
@@ -335,7 +335,7 @@ globaltimer
 
    // mov.u64 sreg_value, %%globaltimer; // PTX ISA 31, SM_35
    template <typename = void>
-   __device__ static inline uint64_t get_sreg_globaltimer();
+   __device__ uint64_t get_sreg_globaltimer();
 
 globaltimer_lo
 ^^^^^^^^^^^^^^
@@ -343,7 +343,7 @@ globaltimer_lo
 
    // mov.u32 sreg_value, %%globaltimer_lo; // PTX ISA 31, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_globaltimer_lo();
+   __device__ uint32_t get_sreg_globaltimer_lo();
 
 globaltimer_hi
 ^^^^^^^^^^^^^^
@@ -351,7 +351,7 @@ globaltimer_hi
 
    // mov.u32 sreg_value, %%globaltimer_hi; // PTX ISA 31, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_globaltimer_hi();
+   __device__ uint32_t get_sreg_globaltimer_hi();
 
 total_smem_size
 ^^^^^^^^^^^^^^^
@@ -359,7 +359,7 @@ total_smem_size
 
    // mov.u32 sreg_value, %%total_smem_size; // PTX ISA 41, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_total_smem_size();
+   __device__ uint32_t get_sreg_total_smem_size();
 
 aggr_smem_size
 ^^^^^^^^^^^^^^
@@ -367,7 +367,7 @@ aggr_smem_size
 
    // mov.u32 sreg_value, %%aggr_smem_size; // PTX ISA 81, SM_90
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_aggr_smem_size();
+   __device__ uint32_t get_sreg_aggr_smem_size();
 
 dynamic_smem_size
 ^^^^^^^^^^^^^^^^^
@@ -375,7 +375,7 @@ dynamic_smem_size
 
    // mov.u32 sreg_value, %%dynamic_smem_size; // PTX ISA 41, SM_35
    template <typename = void>
-   __device__ static inline uint32_t get_sreg_dynamic_smem_size();
+   __device__ uint32_t get_sreg_dynamic_smem_size();
 
 current_graph_exec
 ^^^^^^^^^^^^^^^^^^
@@ -383,4 +383,12 @@ current_graph_exec
 
    // mov.u64 sreg_value, %%current_graph_exec; // PTX ISA 80, SM_50
    template <typename = void>
-   __device__ static inline uint64_t get_sreg_current_graph_exec();
+   __device__ uint64_t get_sreg_current_graph_exec();
+
+locality_domain_id
+^^^^^^^^^^^^^^^^^^
+.. code-block:: cuda
+
+   // mov.u32 sreg_value, %%locality_domain_id; // PTX ISA 95, SM_100
+   template <typename = void>
+   __device__ uint32_t get_sreg_locality_domain_id();

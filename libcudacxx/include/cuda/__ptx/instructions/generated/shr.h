@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_SHR_H_
 #define _CUDA_PTX_GENERATED_SHR_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // shr.b16 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline B16 shr(
+__device__ B16 shr(
   B16 a_reg,
   uint32_t b_reg);
 */
@@ -17,8 +17,8 @@ __device__ static inline B16 shr(
 template <typename _B16, ::cuda::std::enable_if_t<sizeof(_B16) == 2, bool> = true>
 _CCCL_DEVICE_API _B16 shr(_B16 __a_reg, ::cuda::std::uint32_t __b_reg)
 {
-  static_assert(sizeof(_B16) == 2);
-  static_assert(sizeof(_B16) == 2);
+  static_assert(sizeof(_B16) == 2, "");
+  static_assert(sizeof(_B16) == 2, "");
   ::cuda::std::uint16_t __dest;
   asm("shr.b16 %0, %1, %2;"
       : "=h"(__dest)
@@ -31,7 +31,7 @@ _CCCL_DEVICE_API _B16 shr(_B16 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shr.b32 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4 && !(is_integral_v<B32> && is_signed_v<B32>), bool> = true>
-__device__ static inline B32 shr(
+__device__ B32 shr(
   B32 a_reg,
   uint32_t b_reg);
 */
@@ -54,7 +54,7 @@ _CCCL_DEVICE_API _B32 shr(_B32 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shr.b64 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B64, enable_if_t<sizeof(B64) == 8 && !(is_integral_v<B64> && is_signed_v<B64>), bool> = true>
-__device__ static inline B64 shr(
+__device__ B64 shr(
   B64 a_reg,
   uint32_t b_reg);
 */
@@ -77,7 +77,7 @@ _CCCL_DEVICE_API _B64 shr(_B64 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shr.s16 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename = void>
-__device__ static inline int16_t shr(
+__device__ int16_t shr(
   int16_t a_reg,
   uint32_t b_reg);
 */
@@ -94,7 +94,7 @@ _CCCL_DEVICE_API ::cuda::std::int16_t shr(::cuda::std::int16_t __a_reg, ::cuda::
 /*
 // shr.s32 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename S32, enable_if_t<sizeof(S32) == 4 && is_integral_v<S32> && is_signed_v<S32>, bool> = true>
-__device__ static inline S32 shr(
+__device__ S32 shr(
   S32 a_reg,
   uint32_t b_reg);
 */
@@ -116,7 +116,7 @@ _CCCL_DEVICE_API _S32 shr(_S32 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shr.s64 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename S64, enable_if_t<sizeof(S64) == 8 && is_integral_v<S64> && is_signed_v<S64>, bool> = true>
-__device__ static inline S64 shr(
+__device__ S64 shr(
   S64 a_reg,
   uint32_t b_reg);
 */
@@ -135,6 +135,7 @@ _CCCL_DEVICE_API _S64 shr(_S64 __a_reg, ::cuda::std::uint32_t __b_reg)
 }
 #endif // __cccl_ptx_isa >= 100
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_SHR_H_

@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_ELECT_SYNC_H_
 #define _CUDA_PTX_GENERATED_ELECT_SYNC_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // elect.sync _|is_elected, membermask; // PTX ISA 80, SM_90
 template <typename = void>
-__device__ static inline bool elect_sync(
+__device__ bool elect_sync(
   const uint32_t& membermask);
 */
 #if __cccl_ptx_isa >= 800
@@ -30,6 +30,7 @@ _CCCL_DEVICE_API bool elect_sync(const ::cuda::std::uint32_t& __membermask)
 }
 #endif // __cccl_ptx_isa >= 800
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_ELECT_SYNC_H_

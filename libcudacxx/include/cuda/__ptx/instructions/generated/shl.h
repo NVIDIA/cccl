@@ -1,15 +1,15 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_SHL_H_
 #define _CUDA_PTX_GENERATED_SHL_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // shl.b16 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B16, enable_if_t<sizeof(B16) == 2, bool> = true>
-__device__ static inline B16 shl(
+__device__ B16 shl(
   B16 a_reg,
   uint32_t b_reg);
 */
@@ -31,7 +31,7 @@ _CCCL_DEVICE_API _B16 shl(_B16 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shl.b32 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B32, enable_if_t<sizeof(B32) == 4, bool> = true>
-__device__ static inline B32 shl(
+__device__ B32 shl(
   B32 a_reg,
   uint32_t b_reg);
 */
@@ -53,7 +53,7 @@ _CCCL_DEVICE_API _B32 shl(_B32 __a_reg, ::cuda::std::uint32_t __b_reg)
 /*
 // shl.b64 dest, a_reg, b_reg; // PTX ISA 10, SM_50
 template <typename B64, enable_if_t<sizeof(B64) == 8, bool> = true>
-__device__ static inline B64 shl(
+__device__ B64 shl(
   B64 a_reg,
   uint32_t b_reg);
 */
@@ -72,6 +72,7 @@ _CCCL_DEVICE_API _B64 shl(_B64 __a_reg, ::cuda::std::uint32_t __b_reg)
 }
 #endif // __cccl_ptx_isa >= 100
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_SHL_H_

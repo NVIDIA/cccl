@@ -10,7 +10,7 @@ fence.acquire.sync_restrict::shared::cluster.cluster
    // .space     = { .shared::cluster }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence_sync_restrict(
+   __device__ void fence_sync_restrict(
      cuda::ptx::sem_acquire_t,
      cuda::ptx::space_cluster_t,
      cuda::ptx::scope_cluster_t);
@@ -24,7 +24,7 @@ fence.release.sync_restrict::shared::cta.cluster
    // .space     = { .shared::cta }
    // .scope     = { .cluster }
    template <typename = void>
-   __device__ static inline void fence_sync_restrict(
+   __device__ void fence_sync_restrict(
      cuda::ptx::sem_release_t,
      cuda::ptx::space_shared_t,
      cuda::ptx::scope_cluster_t);

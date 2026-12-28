@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_st(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 100
@@ -491,3 +494,6 @@ __global__ void test_st(void** fn_ptr)
             cuda::ptx::st_L1_no_allocate_L2_cache_hint));));
 #endif // __cccl_ptx_isa >= 880
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)

@@ -1,16 +1,16 @@
 // This file was automatically generated. Do not edit.
 
-// clang-tidy does not distinguish generated PTX constraints or inline-assembly branch bodies.
-// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
-
 #ifndef _CUDA_PTX_GENERATED_BARRIER_CLUSTER_H_
 #define _CUDA_PTX_GENERATED_BARRIER_CLUSTER_H_
+
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
 
 /*
 // barrier.cluster.arrive; // PTX ISA 78, SM_90
 // Marked volatile and as clobbering memory
 template <typename = void>
-__device__ static inline void barrier_cluster_arrive();
+__device__ void barrier_cluster_arrive();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -24,7 +24,7 @@ _CCCL_DEVICE_API void barrier_cluster_arrive()
 // barrier.cluster.wait; // PTX ISA 78, SM_90
 // Marked volatile and as clobbering memory
 template <typename = void>
-__device__ static inline void barrier_cluster_wait();
+__device__ void barrier_cluster_wait();
 */
 #if __cccl_ptx_isa >= 780
 template <typename = void>
@@ -39,7 +39,7 @@ _CCCL_DEVICE_API void barrier_cluster_wait()
 // .sem       = { .release }
 // Marked volatile and as clobbering memory
 template <typename = void>
-__device__ static inline void barrier_cluster_arrive(
+__device__ void barrier_cluster_arrive(
   cuda::ptx::sem_release_t);
 */
 #if __cccl_ptx_isa >= 800
@@ -56,7 +56,7 @@ _CCCL_DEVICE_API void barrier_cluster_arrive(::cuda::ptx::sem_release_t)
 // .sem       = { .relaxed }
 // Marked volatile
 template <typename = void>
-__device__ static inline void barrier_cluster_arrive(
+__device__ void barrier_cluster_arrive(
   cuda::ptx::sem_relaxed_t);
 */
 #if __cccl_ptx_isa >= 800
@@ -73,7 +73,7 @@ _CCCL_DEVICE_API void barrier_cluster_arrive(::cuda::ptx::sem_relaxed_t)
 // .sem       = { .acquire }
 // Marked volatile and as clobbering memory
 template <typename = void>
-__device__ static inline void barrier_cluster_wait(
+__device__ void barrier_cluster_wait(
   cuda::ptx::sem_acquire_t);
 */
 #if __cccl_ptx_isa >= 800
@@ -85,6 +85,7 @@ _CCCL_DEVICE_API void barrier_cluster_wait(::cuda::ptx::sem_acquire_t)
 }
 #endif // __cccl_ptx_isa >= 800
 
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 // NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
 
 #endif // _CUDA_PTX_GENERATED_BARRIER_CLUSTER_H_

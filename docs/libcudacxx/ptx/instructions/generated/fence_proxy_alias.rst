@@ -7,7 +7,7 @@ fence.proxy.alias
 
    // fence.proxy.alias; // 4. PTX ISA 75, SM_70
    template <typename = void>
-   __device__ static inline void fence_proxy_alias();
+   __device__ void fence_proxy_alias();
 
 fence.proxy.alias.acquire.sys
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -16,7 +16,7 @@ fence.proxy.alias.acquire.sys
    // fence.proxy.alias.sem.sys; // PTX ISA 94, SM_90
    // .sem       = { .acquire, .release }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void fence_proxy_alias(
+   __device__ void fence_proxy_alias(
      cuda::ptx::sem_t<Sem> sem);
 
 fence.proxy.alias.release.sys
@@ -26,5 +26,5 @@ fence.proxy.alias.release.sys
    // fence.proxy.alias.sem.sys; // PTX ISA 94, SM_90
    // .sem       = { .acquire, .release }
    template <cuda::ptx::dot_sem Sem>
-   __device__ static inline void fence_proxy_alias(
+   __device__ void fence_proxy_alias(
      cuda::ptx::sem_t<Sem> sem);

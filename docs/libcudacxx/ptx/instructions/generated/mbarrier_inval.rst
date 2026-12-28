@@ -7,5 +7,5 @@ mbarrier.inval.shared.b64
 
    // mbarrier.inval.shared.b64 [addr]; // PTX ISA 70, SM_80
    template <typename = void>
-   __device__ static inline void mbarrier_inval(
+   __device__ void mbarrier_inval(
      uint64_t* addr);

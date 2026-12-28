@@ -89,6 +89,7 @@
 #include <cuda/ptxs/enable_smem_spilling.h>
 #include <cuda/ptxs/exit.h>
 #include <cuda/ptxs/fabric_submit.h>
+#include <cuda/ptxs/fabric_try_atom.h>
 #include <cuda/ptxs/fabric_try_get.h>
 #include <cuda/ptxs/fabric_try_pullred.h>
 #include <cuda/ptxs/fabric_try_put.h>
@@ -107,6 +108,7 @@
 #include <cuda/ptxs/mbarrier_inval.h>
 #include <cuda/ptxs/mbarrier_pending_count.h>
 #include <cuda/ptxs/mbarrier_wait.h>
+#include <cuda/ptxs/mma.h>
 #include <cuda/ptxs/multimem_ld_reduce.h>
 #include <cuda/ptxs/multimem_red.h>
 #include <cuda/ptxs/multimem_st.h>

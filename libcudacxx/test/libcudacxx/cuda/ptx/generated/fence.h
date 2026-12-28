@@ -14,6 +14,9 @@
 // Because `fn_ptr` is possibly visible outside this translation unit, the
 // compiler must compile all the functions which are stored.
 
+// NOLINTBEGIN(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
+// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+
 __global__ void test_fence(void** fn_ptr)
 {
 #if __cccl_ptx_isa >= 600
@@ -97,4 +100,15 @@ __global__ void test_fence(void** fn_ptr)
             * fn_ptr++ = reinterpret_cast<void*>(
               static_cast<void (*)(cuda::ptx::sem_release_t, cuda::ptx::scope_sys_t)>(cuda::ptx::fence));));
 #endif // __cccl_ptx_isa >= 860
+
+#if __cccl_ptx_isa >= 950
+  NV_IF_TARGET(NV_PROVIDES_SM_90,
+               (
+                   // fence.alias.sync_restrict::read.release.sys;
+                   * fn_ptr++ = reinterpret_cast<void*>(
+                     static_cast<void (*)()>(cuda::ptx::fence_alias_sync_restrict_read_release_sys));));
+#endif // __cccl_ptx_isa >= 950
 }
+
+// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+// NOLINTEND(modernize-unary-static-assert, bugprone-branch-clone, readability-identifier-naming)
