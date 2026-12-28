@@ -116,11 +116,14 @@ TEST_FUNC constexpr void test_negative_stride(Stride stride)
 #endif // TEST_HAS_SPACESHIP()
   }
 
-  { // different stride type
+  { // Different stride types and magnitudes in the same direction
     cuda::strided_iterator iter1{buffer + 7, stride};
     cuda::strided_iterator iter2{buffer + 1, -2};
+    cuda::strided_iterator iter3{buffer + 1, -3};
 
     assert(testComparisons(iter1, iter2, false, true));
+    assert(testComparisons(iter1, iter3, false, true));
+    assert(testComparisons(iter2, iter3, true, false));
 
 #if TEST_HAS_SPACESHIP()
     assert(testOrder(iter1, iter2, cuda::std::strong_ordering::less));
