@@ -10,6 +10,7 @@
 
 #include <cuda/__functional/lazy_call_or.h>
 #include <cuda/std/cassert>
+#include <cuda/std/tuple>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

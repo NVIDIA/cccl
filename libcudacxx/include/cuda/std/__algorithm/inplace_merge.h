@@ -225,7 +225,7 @@ _CCCL_API void __inplace_merge(
     difference_type __len22 = __len2 - __len21; // distance(__m2, __last)
     // [__first, __m1) [__m1, __middle) [__middle, __m2) [__m2, __last)
     // swap middle two partitions
-    __middle = ::cuda::std::__rotate<_AlgPolicy>(__m1, __middle, __m2).first;
+    __middle = ::cuda::std::__rotate<_AlgPolicy>(__m1, __middle, __m2).in1;
     // __len12 and __len21 now have swapped meanings
     // merge smaller range with recursive call and larger with tail recursion elimination
     if (__len11 + __len21 < __len12 + __len22)

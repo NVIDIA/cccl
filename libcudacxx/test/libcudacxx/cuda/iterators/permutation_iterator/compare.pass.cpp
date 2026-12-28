@@ -12,8 +12,9 @@
 // friend constexpr bool operator==(const permutation_iterator& x, default_sentinel_t);
 
 #include <cuda/iterator>
+#include <cuda/std/cassert>
+#include <cuda/std/utility>
 
-#include "test_iterators.h"
 #include "test_macros.h"
 
 TEST_FUNC constexpr bool test()

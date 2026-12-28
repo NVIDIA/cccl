@@ -279,8 +279,8 @@ CUB_TEST("Warp segmented sum works", "[reduce][warp]", CUB_SMALL, full_type_list
   constexpr auto segmented_mod = c2h::get<2, TestType>::value;
   static_assert(segmented_mod == reduce_mode::tail_flags || segmented_mod == reduce_mode::head_flags,
                 "Segmented tests must either be head or tail flags");
-  using warp_seg_sum_t =
-    cuda::std::_If<(segmented_mod == reduce_mode::tail_flags), warp_seg_sum_tail_t<type>, warp_seg_sum_head_t<type>>;
+  using warp_seg_sum_t = cuda::std::
+    conditional_t<(segmented_mod == reduce_mode::tail_flags), warp_seg_sum_tail_t<type>, warp_seg_sum_head_t<type>>;
 
   // Prepare test data
   c2h::device_vector<type> d_in(params::tile_size);
@@ -330,9 +330,9 @@ CUB_TEST("Warp segmented reduction works",
   static_assert(segmented_mod == reduce_mode::tail_flags || segmented_mod == reduce_mode::head_flags,
                 "Segmented tests must either be head or tail flags");
   using warp_seg_reduction_t =
-    cuda::std::_If<(segmented_mod == reduce_mode::tail_flags),
-                   warp_seg_reduce_tail_t<type, red_op_t>,
-                   warp_seg_reduce_head_t<type, red_op_t>>;
+    cuda::std::conditional_t<(segmented_mod == reduce_mode::tail_flags),
+                             warp_seg_reduce_tail_t<type, red_op_t>,
+                             warp_seg_reduce_head_t<type, red_op_t>>;
 
   // Prepare test data
   c2h::device_vector<type> d_in(params::tile_size);
@@ -364,4 +364,79 @@ CUB_TEST("Warp segmented reduction works",
 
   // Verify results
   verify_results(h_out, d_out);
+}
+
+using logical_ops = c2h::
+  type_list<cuda::std::logical_and<bool>, cuda::std::logical_and<>, cuda::std::logical_or<bool>, cuda::std::logical_or<>>;
+
+CUB_TEST("Warp segmented logical reduction works",
+         "[reduce][warp]",
+         CUB_SMALL,
+         logical_ops,
+         logical_warp_threads,
+         segmented_modes)
+{
+  using params   = params_t<TestType>;
+  using red_op_t = typename params::type;
+
+  constexpr auto mode = c2h::get<2, TestType>::value;
+  constexpr int width = params::logical_warp_threads;
+
+  using action_t = cuda::std::conditional_t<(mode == reduce_mode::tail_flags),
+                                            warp_seg_reduce_tail_t<bool, red_op_t>,
+                                            warp_seg_reduce_head_t<bool, red_op_t>>;
+
+  c2h::host_vector<bool> h_in(params::tile_size);
+  c2h::host_vector<uint8_t> h_flags(params::tile_size);
+
+  c2h::device_vector<bool> d_in(params::tile_size);
+  c2h::device_vector<uint8_t> d_flags(params::tile_size);
+  c2h::device_vector<bool> d_out(params::tile_size);
+
+  for (int flag_pattern = 0; flag_pattern < 6; ++flag_pattern)
+  {
+    for (int value_pattern = 0; value_pattern < 3; ++value_pattern)
+    {
+      for (int i = 0; i < params::tile_size; ++i)
+      {
+        const int lane = i % width;
+        const int warp = i / width;
+
+        switch (flag_pattern)
+        {
+          case 0:
+            h_flags[i] = 0;
+            break;
+          case 1:
+            h_flags[i] = 1;
+            break;
+          case 2:
+            h_flags[i] = lane == 0 ? 2 : 0;
+            break;
+          case 3:
+            h_flags[i] = lane == width - 1 ? 2 : 0;
+            break;
+          case 4:
+            h_flags[i] = lane % 3 == 1 ? 1 : 0;
+            break;
+          default:
+            h_flags[i] = (lane + warp) % 5 == 2 ? 2 : 0;
+            break;
+        }
+
+        h_in[i] = value_pattern == 0 ? false : value_pattern == 1 ? true : ((lane + warp) % 4 == 1);
+      }
+
+      d_in    = h_in;
+      d_flags = h_flags;
+
+      warp_reduce<width, params::total_warps>(
+        d_in, d_out, action_t{thrust::raw_pointer_cast(d_flags.data()), red_op_t{}});
+
+      c2h::host_vector<bool> expected = h_in;
+      compute_host_reference(mode, h_in, h_flags, params::total_warps, width, width, red_op_t{}, expected.begin());
+
+      verify_results(expected, d_out);
+    }
+  }
 }

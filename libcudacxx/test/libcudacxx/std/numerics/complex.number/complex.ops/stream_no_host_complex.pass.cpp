@@ -21,6 +21,7 @@
 #include <iomanip>
 #include <sstream>
 
+#include "cuda_fp_types.h"
 #include "test_macros.h"
 
 static int callback_events = 0;

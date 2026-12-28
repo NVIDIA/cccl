@@ -15,10 +15,11 @@
 
 // <cmath>
 
-#include <cuda/std/__floating_point/fp.h>
 #include <cuda/std/cassert>
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
+
+#include <nv/target>
 
 #include "comparison.h"
 #include "test_macros.h"

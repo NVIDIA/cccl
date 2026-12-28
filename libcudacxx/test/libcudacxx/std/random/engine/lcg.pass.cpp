@@ -14,6 +14,7 @@
 #include <cuda/std/random>
 
 #include "random_utilities/test_engine.h"
+#include "test_macros.h"
 
 TEST_HOST_DEVICE_FUNC void test()
 {

@@ -8,7 +8,7 @@ struct stream_registry_factory_t;
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/block/block_store.cuh>
-#include <cub/detail/logging.cuh>
+#include <cub/detail/logging.cuh> // IWYU pragma: keep
 #include <cub/device/device_merge.cuh>
 #include <cub/device/dispatch/tuning/tuning_merge.cuh>
 #include <cub/thread/thread_load.cuh>
@@ -26,12 +26,12 @@ struct stream_registry_factory_t;
 #include <cuda/stream>
 
 #include <cstddef>
-#include <sstream>
+#include <sstream> // IWYU pragma: keep
 
 #include "block_size_extracting_helpers.h"
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
-#include "stream_registry_factory.h"
+#include "stream_registry_factory.h" // IWYU pragma: keep
 #include <c2h/catch2_test_helper.h>
 
 DECLARE_LAUNCH_WRAPPER_ENV(cub::DeviceMerge::MergeKeys, merge_keys);

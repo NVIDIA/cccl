@@ -14,9 +14,9 @@
 #endif // no system header
 
 #include <cub/block/block_scan.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/std/__algorithm/min.h>

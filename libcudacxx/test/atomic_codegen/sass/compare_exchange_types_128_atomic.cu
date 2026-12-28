@@ -19,6 +19,8 @@
 // %FILECHECK% PREFIX_COMBINE sm90,cuda12-0
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ bool atomic_codegen_test(cuda::atomic<TYPE, SCOPE>& atom, TYPE& expected, TYPE desired)

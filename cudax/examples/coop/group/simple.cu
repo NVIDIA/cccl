@@ -50,7 +50,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
     scratch[rank] = val;
 
     // Synchronize all threads in group.
-    g.sync_aligned();
+    g.sync(cudax::coop::aligned);
 
     if (rank < i)
     {
@@ -59,7 +59,7 @@ __device__ T sum_reduction(const Group& g, T* scratch, T val)
     }
 
     // Synchronize all threads in group.
-    g.sync_aligned();
+    g.sync(cudax::coop::aligned);
   }
 
   // Root thread in group returns result, and others return T(-1).
@@ -104,7 +104,7 @@ struct GroupsKernel
     }
 
     // Wait for the root thread.
-    block_group.sync_aligned();
+    block_group.sync(cudax::coop::aligned);
 
     // Create a half_warp group that splits every warp into 2 groups.
     const cudax::coop::generic_group half_warp{

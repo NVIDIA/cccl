@@ -111,16 +111,12 @@ CUB_NAMESPACE_BEGIN
 //!
 //! The problem size is read in stream order by the scan kernels. Work that produces the count in the same stream is
 //! ordered automatically; a producer in another stream requires an event or an equivalent dependency. The source and
-//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative and
-//! ``[d_in, d_in + num_items)`` must be accessible. A temporary-storage query does not dereference the deferred
-//! source.
+//! its value must remain accessible and unchanged until all scan kernels complete. The value must be nonnegative, and
+//! ``[d_in, d_in + num_items)`` and ``[d_out, d_out + num_items)`` must be accessible. A temporary-storage query does
+//! not dereference the deferred source.
 //!
 //! Scans with deferred problem sizes are CUDA Graph capturable. The pointed-to count may change between graph
 //! replays without updating or recapturing the graph.
-//!
-//! A deferred problem size currently needs to run the decoupled look-back algorithm. Default tuning selects look-back
-//! automatically. A custom tuning policy must select look-back and provide valid look-back tuning parameters;
-//! selecting lookahead with a deferred problem size is rejected.
 //!
 //! The :ref:`determinism guarantees <cccl-determinism>` below apply unchanged to a deferred problem size. Note that
 //! reproducibility is promised across launches of the *same* configuration: for a non-associative operator such as
@@ -128,11 +124,10 @@ CUB_NAMESPACE_BEGIN
 //! immediate problem size over the same values, because the two group the reduction differently.
 //!
 //! Since the problem size is not available to the host, temporary storage and grid dimensions are derived from the
-//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions; a
-//! bound tight enough to keep the worst case within a single batch of tiles lets CUB size the launch exactly, which
-//! makes a scan with a deferred problem size as cheap as one with an immediate problem size. Without such a bound,
-//! CUB falls back to a reusable-batch look-back that claims tiles from a persistent grid, which keeps temporary storage
-//! at a fixed size and costs a small constant overhead over a launch with an immediate problem size.
+//! upper bound of the deferred argument. Compile-time and runtime bounds are accepted as caller preconditions: the
+//! behavior is undefined if the problem size lies outside of them. When the bound is small enough, CUB sizes the
+//! temporary storage and the launch from that bound. Larger or unbounded problems are processed in batches that
+//! reuse a fixed amount of temporary storage, so the temporary storage does not grow with the bound.
 //!
 //! Determinism
 //! +++++++++++++++++++++++++++++++++++++++++++++
@@ -244,9 +239,9 @@ private:
     using accum_t =
       ::cuda::std::__accumulator_t<ScanOpT,
                                    cub::detail::it_value_t<InputIteratorT>,
-                                   ::cuda::std::_If<::cuda::std::is_same_v<InitValueT, NullType>,
-                                                    cub::detail::it_value_t<InputIteratorT>,
-                                                    typename InitValueT::value_type>>;
+                                   ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                              cub::detail::it_value_t<InputIteratorT>,
+                                                              typename InitValueT::value_type>>;
     using offset_t = detail::choose_offset_t<typename ::cuda::args::__traits<NumItemsT>::element_type>;
 
     static constexpr bool is_run_to_run_required =
@@ -346,11 +341,12 @@ private:
     cudaStream_t stream)
   {
     using offset_t = detail::choose_offset_t<NumItemsT>;
-    using accum_t  = ::cuda::std::__accumulator_t<
-      ScanOpT,
-      cub::detail::it_value_t<ValuesInputIteratorT>,
-      ::cuda::std::
-        _If<::cuda::std::is_same_v<InitValueT, NullType>, cub::detail::it_value_t<ValuesInputIteratorT>, InitValueT>>;
+    using accum_t =
+      ::cuda::std::__accumulator_t<ScanOpT,
+                                   cub::detail::it_value_t<ValuesInputIteratorT>,
+                                   ::cuda::std::conditional_t<::cuda::std::is_same_v<InitValueT, NullType>,
+                                                              cub::detail::it_value_t<ValuesInputIteratorT>,
+                                                              InitValueT>>;
 
     using default_policy_selector_t =
       detail::scan_by_key::policy_selector_from_types<detail::it_value_t<KeysInputIteratorT>,
@@ -406,7 +402,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -591,7 +587,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -739,7 +735,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -975,7 +971,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1170,7 +1166,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1311,7 +1307,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -1521,8 +1517,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin exclusive-scan-future-env
-  //!     :end-before: example-end exclusive-scan-future-env
+  //!     :start-after: example-begin exclusive-scan-future-env-determinism
+  //!     :end-before: example-end exclusive-scan-future-env-determinism
   //!
   //! @endrst
   //!
@@ -1619,7 +1615,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1718,7 +1714,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -1931,7 +1927,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2055,8 +2051,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin device-inclusive-scan
-  //!     :end-before: example-end device-inclusive-scan
+  //!     :start-after: example-begin device-inclusive-scan-basic
+  //!     :end-before: example-end device-inclusive-scan-basic
   //!
   //! @endrst
   //!
@@ -2153,7 +2149,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -2331,8 +2327,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-env
-  //!     :end-before: example-end inclusive-scan-env
+  //!     :start-after: example-begin inclusive-scan-env-basic
+  //!     :end-before: example-end inclusive-scan-env-basic
   //!
   //! @endrst
   //!
@@ -2408,8 +2404,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_scan_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin inclusive-scan-init-env
-  //!     :end-before: example-end inclusive-scan-init-env
+  //!     :start-after: example-begin inclusive-scan-init-env-basic
+  //!     :end-before: example-end inclusive-scan-init-env-basic
   //!
   //! @endrst
   //!
@@ -2722,7 +2718,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -2862,7 +2858,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor
@@ -3032,7 +3028,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers for
   //!    // input and output
@@ -3168,7 +3164,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>      // or equivalently <cub/device/device_scan.cuh>
+  //!    #include <cub/device/device_scan.cuh>
   //!    #include <cuda/std/climits> // for INT_MAX
   //!
   //!    // CustomMin functor

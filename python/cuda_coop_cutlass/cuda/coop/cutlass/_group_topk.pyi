@@ -18,20 +18,15 @@ from typing_extensions import TypeVar
 from cutlass import Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32
 
 from ._temp_storage import TempStorage
-from ._thread_data import (
-    CutlassTensorSample,
-    CutlassTensorSSASample,
-    ThreadData,
-)
+from ._thread_data import ThreadData
 from ._typing import (
     BlockGroup,
     NumericScalar,
-    ReadableThreadDataLike,
+    _RegisterPayload,
 )
 
 _KeyT = TypeVar("_KeyT", bound=NumericScalar)
 _ValueT = TypeVar("_ValueT", bound=NumericScalar)
-_RegisterPayload: TypeAlias = CutlassTensorSample | CutlassTensorSSASample
 _Count: TypeAlias = (
     int
     | np.int8
@@ -53,71 +48,17 @@ _Count: TypeAlias = (
 @overload
 def topk_min_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: _RegisterPayload,
     /,
     *,
     k: _Count,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
-) -> ThreadData[_KeyT]: ...
+) -> ThreadData[Any]: ...
 @overload
 def topk_min_keys(
     group: BlockGroup,
-    keys: _RegisterPayload,
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> ThreadData[Any]: ...
-@overload
-def topk_min_pairs(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
-@overload
-def topk_min_pairs(
-    group: BlockGroup,
-    keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
-@overload
-def topk_min_pairs(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: _RegisterPayload,
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
-@overload
-def topk_min_pairs(
-    group: BlockGroup,
-    keys: _RegisterPayload,
-    values: _RegisterPayload,
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
-@overload
-def topk_max_keys(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     k: _Count,
@@ -125,6 +66,50 @@ def topk_max_keys(
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[_KeyT]: ...
 @overload
+def topk_min_pairs(
+    group: BlockGroup,
+    keys: _RegisterPayload,
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+@overload
+def topk_min_pairs(
+    group: BlockGroup,
+    keys: _RegisterPayload,
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
+@overload
+def topk_min_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+@overload
+def topk_min_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
+@overload
 def topk_max_keys(
     group: BlockGroup,
     keys: _RegisterPayload,
@@ -135,38 +120,15 @@ def topk_max_keys(
     temp_storage: TempStorage | None = None,
 ) -> ThreadData[Any]: ...
 @overload
-def topk_max_pairs(
+def topk_max_keys(
     group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: ReadableThreadDataLike[_ValueT],
+    keys: ThreadData[_KeyT],
     /,
     *,
     k: _Count,
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...
-@overload
-def topk_max_pairs(
-    group: BlockGroup,
-    keys: _RegisterPayload,
-    values: ReadableThreadDataLike[_ValueT],
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
-@overload
-def topk_max_pairs(
-    group: BlockGroup,
-    keys: ReadableThreadDataLike[_KeyT],
-    values: _RegisterPayload,
-    /,
-    *,
-    k: _Count,
-    valid_items: _Count | None = None,
-    temp_storage: TempStorage | None = None,
-) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+) -> ThreadData[_KeyT]: ...
 @overload
 def topk_max_pairs(
     group: BlockGroup,
@@ -178,3 +140,36 @@ def topk_max_pairs(
     valid_items: _Count | None = None,
     temp_storage: TempStorage | None = None,
 ) -> tuple[ThreadData[Any], ThreadData[Any]]: ...
+@overload
+def topk_max_pairs(
+    group: BlockGroup,
+    keys: _RegisterPayload,
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[Any], ThreadData[_ValueT]]: ...
+@overload
+def topk_max_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: _RegisterPayload,
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[Any]]: ...
+@overload
+def topk_max_pairs(
+    group: BlockGroup,
+    keys: ThreadData[_KeyT],
+    values: ThreadData[_ValueT],
+    /,
+    *,
+    k: _Count,
+    valid_items: _Count | None = None,
+    temp_storage: TempStorage | None = None,
+) -> tuple[ThreadData[_KeyT], ThreadData[_ValueT]]: ...

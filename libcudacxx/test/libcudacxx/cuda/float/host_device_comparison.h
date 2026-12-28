@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 // UNSUPPORTED: nvrtc
 
+#include <cuda/std/climits>
 #include <cuda/std/cmath>
 #include <cuda/std/type_traits>
 

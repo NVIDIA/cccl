@@ -6,9 +6,9 @@
 
 :func:`~cuda.coop.cutlass.load` reads a tile and returns each thread's items
 as a payload, and :func:`~cuda.coop.cutlass.store` writes each thread's
-payload to a tile. Values that are already in registers, in a CuTe register
-tensor or a ``TensorSSA``, become a payload through the conversions of
-:ref:`ThreadData <coop-thread-data>`.
+payload to a tile. ``store`` also writes a CuTe register tensor or a
+``TensorSSA`` directly. :ref:`ThreadData <coop-thread-data>` converts both
+forms to and from a payload.
 
 A :term:`tile` is the run of consecutive elements that one group reads or
 writes in one call, ``items_per_thread`` elements for each of its threads:
@@ -141,7 +141,6 @@ from cuda.coop.cutlass._planning.thread_group import (
 from cuda.coop.cutlass._typing import (
     BlockLoadStoreAlgorithm,
     IntegerValue,
-    ReadableThreadDataLike,
     ValidItems,
     WarpLoadStoreAlgorithm,
     _NumericT,
@@ -154,14 +153,14 @@ from cuda.coop.cutlass._validation import (
 from ._temp_storage import TempStorage
 from ._thread_data import (
     ThreadData,
-    _coerce_thread_payload,
+    _as_payload,
     _validate_items_per_thread,
 )
 from ._thread_group import (
     _require_complete_warp_partition,
     _resolve_primitive_group_from_launch,
 )
-from ._typing import BlockGroup, WarpGroup
+from ._typing import BlockGroup, WarpGroup, _RegisterPayload
 
 _SCOPE = "cuda.coop.cutlass"
 _MAX_STATIC_OFFSET = (1 << 63) - 1
@@ -244,7 +243,7 @@ def load(
         :meth:`TempStorage.reserve <cuda.coop.cutlass.TempStorage.reserve>`.
         The pointer must be aligned to the element size in bytes. Use a
         plain layout and an unswizzled pointer for linear memory access.
-        Its element type is one of the ten listed under
+        Its element type is one of the twelve listed under
         :ref:`ThreadData <coop-thread-data>`. A register tensor, a tensor
         with a runtime shape or stride, a tensor in any other layout and
         any other element type are rejected when the kernel is compiled.
@@ -319,8 +318,8 @@ def load(
     oob_default : number or CuTe scalar, optional
         The value for items at or past the count. It needs ``valid_items``.
         A Python or NumPy number is fixed when the kernel is compiled. It
-        must be finite and fit the element type. A float needs ``Float32``
-        or ``Float64`` memory. An integer for such memory must also lie
+        must be finite and fit the element type. A float needs
+        floating-point memory. An integer for such memory must also lie
         between ``-2**63`` and ``2**64 - 1``, so write a default outside
         that range as a float. A CuTe scalar is computed while the kernel
         runs and has exactly the payload's element type. Anything else is
@@ -464,7 +463,7 @@ def load(
 def store(
     group: BlockGroup | WarpGroup,
     destination: object,
-    value: _NumericT | ReadableThreadDataLike[_NumericT],
+    value: _NumericT | ThreadData[_NumericT] | _RegisterPayload,
     /,
     *,
     dtype: object | None = None,
@@ -487,7 +486,7 @@ def store(
         element type, as CuTe reports it or as ``dtype`` declares it, is
         the element type of ``value``. Nothing is converted, and two
         different types are rejected when the kernel is compiled.
-    value : readable payload, Python or NumPy number, or CuTe scalar
+    value : ThreadData, CuTe register tensor, TensorSSA or scalar
         This thread's payload. Every item must be assigned, and a payload
         with an unassigned item is rejected when the kernel is compiled.
         A Python or NumPy number must fit the value's element type. A
@@ -495,15 +494,16 @@ def store(
         ``Int32`` memory raises ``ValueError`` when the kernel is compiled.
         A NumPy scalar retains its dtype, which must match the destination.
         One scalar per thread, such as ``cutlass.Int32(x)``, is stored as
-        a payload of one item. To store a CuTe register tensor or a
-        ``TensorSSA``, convert it first with ``ThreadData``'s
-        :meth:`~cuda.coop.cutlass.ThreadData.from_register_tensor` or
-        :meth:`~cuda.coop.cutlass.ThreadData.from_vector`.
+        a payload of one item. A register tensor or ``TensorSSA`` is read
+        as a payload. A tensor in global or shared memory is rejected when
+        the kernel is compiled.
 
-        ``"direct"``, ``"striped"`` and ``"vectorize"`` leave the payload
-        as it was. After ``"transpose"``, ``"warp_transpose"`` or
-        ``"warp_transpose_timesliced"`` its items are undefined, so copy
-        the ones the kernel still needs before the call.
+        ``"direct"``, ``"striped"`` and ``"vectorize"`` leave a
+        ``ThreadData`` as it was. After ``"transpose"``,
+        ``"warp_transpose"`` or ``"warp_transpose_timesliced"`` the items
+        of a ``ThreadData`` are undefined, so copy the ones the kernel
+        still needs before the call. A register tensor, ``TensorSSA`` or
+        scalar keeps its value in every algorithm.
     dtype : CUTLASS or NumPy type, optional
         Declares the integers in ``destination`` unsigned, under the rules
         of ``dtype`` of ``load``. To store an unsigned payload through a
@@ -560,16 +560,13 @@ def store(
     )
     from ._lowering._load_store import provider_store
 
-    if isinstance(value, ThreadData):
-        checked_tile_size((group.group_thread_count,), value.items_per_thread)
-    elif isinstance(value, ReadableThreadDataLike):
-        value = _coerce_thread_payload(
-            value,
-            scope=_SCOPE,
-            primitive_name="store",
-            arg_name="value",
-            group_width=group.group_thread_count,
-        )
+    value = _as_payload(
+        value,
+        primitive="store",
+        name="value",
+        allow_scalar=True,
+        group_width=group.group_thread_count,
+    )
     provider_store(
         group=group,
         launch=launch,
@@ -671,7 +668,13 @@ def _classify_oob_default(value: Any) -> ArgumentBinding:
         )
     if isinstance(value, Integral):
         return ArgumentBinding.static(int(value))
-    if isinstance(value, Real):
+    from ._compiler._types import FLOAT_VALUE_TYPES, ORDINARY_PROVIDER_TYPES
+
+    # ml_dtypes.bfloat16 is a NumPy scalar outside numbers.Real.
+    if (
+        isinstance(value, Real)
+        or ORDINARY_PROVIDER_TYPES.get(type(value)) in FLOAT_VALUE_TYPES
+    ):
         normalized = float(value)
         if not math.isfinite(normalized):
             raise ValueError(f"{_SCOPE}.load oob_default must be finite")

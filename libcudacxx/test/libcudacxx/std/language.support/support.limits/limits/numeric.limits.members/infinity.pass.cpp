@@ -14,7 +14,6 @@
 // infinity()
 
 #include <cuda/std/cassert>
-#include <cuda/std/cfloat>
 #include <cuda/std/limits>
 
 #if _CCCL_COMPILER(MSVC)

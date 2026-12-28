@@ -14,6 +14,7 @@ from cutlass import (
     Int32,
     Uint32,
     Uint64,
+    cute,
 )
 from typing_extensions import assert_type
 
@@ -68,7 +69,7 @@ def check_cutlass_block_surface(source: object, destination: object) -> None:
 def check_cutlass_dynamic_memory_controls(
     signed: Int32, unsigned: Uint32
 ) -> None:
-    """Check CuTe counts, offsets and sentinels, plus scalar Store."""
+    """Check CuTe counts, offsets and sentinels, and Store of each form."""
     block = coop.this_block()
     values = coop.ThreadData(items_per_thread=2, dtype=Float64)
     assert_type(
@@ -89,6 +90,8 @@ def check_cutlass_dynamic_memory_controls(
         None,
     )
     assert_type(coop.store(block, object(), Uint64(1)), None)
+    assert_type(coop.store(block, object(), values.to_register_tensor()), None)
+    assert_type(coop.store(block, object(), values.to_tensor_ssa()), None)
 
 
 def check_cutlass_warp_surface(source: object, destination: object) -> None:
@@ -172,3 +175,11 @@ def check_cutlass_logical_warp_surface(
     assert_type(group, coop.ThreadGroup[Literal["threads_within_warp"]])
     mapped = coop.this_block().group_by(2, exhaustive=False)
     assert_type(mapped, coop.ThreadGroup[Literal["warps_within_block"]])
+
+
+def check_register_inputs(tensor: cute.Tensor, ssa: cute.TensorSSA) -> None:
+    block = coop.this_block()
+    assert_type(coop.store(block, object(), tensor), None)
+    assert_type(coop.store(block, object(), ssa), None)
+    assert_type(coop.merge_sort_keys(block, tensor), coop.ThreadData[Any])
+    assert_type(coop.merge_sort_keys(block, ssa), coop.ThreadData[Any])

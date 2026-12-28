@@ -37,8 +37,10 @@
 //     range [1, rank_), where pi is the ith element of P.
 //   - Otherwise, false.
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
 #include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

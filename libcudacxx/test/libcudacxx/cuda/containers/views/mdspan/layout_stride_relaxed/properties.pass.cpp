@@ -21,7 +21,10 @@
 //     constexpr bool is_strided() noexcept { return offset_ == 0; }
 
 #include <cuda/mdspan>
+#include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
+#include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 
 #include "test_macros.h"

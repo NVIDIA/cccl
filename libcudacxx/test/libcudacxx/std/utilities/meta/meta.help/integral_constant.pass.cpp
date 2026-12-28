@@ -13,8 +13,6 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   using _5 = cuda::std::integral_constant<int, 5>;

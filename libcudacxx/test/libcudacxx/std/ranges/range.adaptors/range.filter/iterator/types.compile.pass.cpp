@@ -18,6 +18,7 @@
 #include <cuda/std/type_traits>
 
 #include "test_iterators.h"
+#include "test_macros.h"
 
 template <typename T>
 _CCCL_CONCEPT HasIteratorCategory = _CCCL_REQUIRES_EXPR((T))(requires(T::iterator_category));

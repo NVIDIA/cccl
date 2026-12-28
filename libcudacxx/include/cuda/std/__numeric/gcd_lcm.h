@@ -64,10 +64,10 @@ template <class _Tp, class _Up>
     return 0;
   }
 
-  using _Rp         = common_type_t<_Tp, _Up>;
-  using _Wp         = make_unsigned_t<_Rp>;
-  const auto __val1 = ::cuda::uabs(__m) / ::cuda::std::gcd(__m, __n);
-  const auto __val2 = ::cuda::uabs(__n);
+  using _Rp                  = common_type_t<_Tp, _Up>;
+  using _Wp [[maybe_unused]] = make_unsigned_t<_Rp>;
+  const auto __val1          = ::cuda::uabs(__m) / ::cuda::std::gcd(__m, __n);
+  const auto __val2          = ::cuda::uabs(__n);
   _CCCL_ASSERT((static_cast<_Wp>((numeric_limits<_Rp>::max)()) / __val1 > __val2), "Overflow in lcm");
   return static_cast<_Rp>(__val1 * __val2);
 }

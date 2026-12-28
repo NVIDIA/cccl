@@ -17,10 +17,13 @@
 
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+#include <cuda/std/simd>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
 
 #include "../simd_test_utils.h"
+#include "test_macros.h"
 
 template <typename T, int N>
 struct test_rotr_vec

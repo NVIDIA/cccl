@@ -19,29 +19,11 @@ from typing_extensions import assert_type
 import cuda.coop.cutlass as coop
 
 
-class _ReadOnlyKeys:
-    """Supply readable keys for static typing without mutable item access."""
-
-    @property
-    def items_per_thread(self) -> int:
-        return 2
-
-    @property
-    def dtype(self) -> type[np.int32]:
-        return np.int32
-
-    def __len__(self) -> int:
-        return self.items_per_thread
-
-    def __getitem__(self, index: int, /) -> np.int32:
-        return np.int32(index)
-
-
 def check_cutlass_topk_surface() -> None:
     """Keep key and value dtypes through each minimum and maximum overload.
 
     Counts affect which result positions are defined, not their static type.
-    Read-only payloads need no setter, and mixed register/payload pairs lose
+    Mixed register and payload pairs lose
     element detail only for the register operand whose annotation lacks it.
     """
     block = coop.this_block()
@@ -69,14 +51,6 @@ def check_cutlass_topk_surface() -> None:
             temp_storage=storage,
         ),
         tuple[coop.ThreadData[np.float32], coop.ThreadData[Int16]],
-    )
-    assert_type(
-        coop.topk_min_keys(block, _ReadOnlyKeys(), k=0),
-        coop.ThreadData[np.int32],
-    )
-    assert_type(
-        coop.topk_max_pairs(block, _ReadOnlyKeys(), _ReadOnlyKeys(), k=2),
-        tuple[coop.ThreadData[np.int32], coop.ThreadData[np.int32]],
     )
     assert_type(
         coop.topk_min_keys(block, keys.to_register_tensor(), k=7),

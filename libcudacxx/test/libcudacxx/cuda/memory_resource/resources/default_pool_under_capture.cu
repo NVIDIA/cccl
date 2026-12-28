@@ -13,12 +13,17 @@
 // Driver API only: the ccclrt fixture requires an empty driver context stack.
 
 #include <cuda/__device/all_devices.h>
+#include <cuda/__device/device_ref.h>
 #include <cuda/__driver/driver_api.h>
+#include <cuda/__driver/entry_point.h>
 #include <cuda/__memory_pool/memory_pool_base.h>
 #include <cuda/memory_pool>
-#include <cuda/std/cstddef>
+#include <cuda/memory_resource>
 #include <cuda/stream>
 
+#include <cstddef>
+
+#include <cuda.h>
 #include <testing.cuh>
 
 #include "pool_availability.cuh"

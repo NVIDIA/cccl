@@ -17,18 +17,17 @@
 //                      BinaryOp binary_op);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/logical.h>
 
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/algorithm>
 #include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 inline constexpr int size = 1000;
 

@@ -18,6 +18,7 @@
 
 #include <cuda/std/bit>
 #include <cuda/std/cassert>
+#include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/type_traits>
 

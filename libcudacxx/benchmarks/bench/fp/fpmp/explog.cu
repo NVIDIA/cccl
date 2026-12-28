@@ -11,7 +11,10 @@
 // fpmp exponentials and logarithms. The accuracy ranges are the cccl-fpdev work ranges of
 // the fp32mp2 cells; exp10's performance input stays below its fp32 overflow at 38.5.
 
+#include <cmath>
+
 #include "fpmp_bench.cuh"
+#include <nvbench/nvbench.cuh>
 
 FPB_OP1(exp, cuda::exp(a), ::exp(a), (fpb::lin(-64.0, 64.0)), FPB_PERF_DEFAULT)
 FPB_OP1(exp2, cuda::exp2(a), ::exp2(a), (fpb::lin(-90.0, 90.0)), FPB_PERF_DEFAULT)

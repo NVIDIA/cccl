@@ -15,8 +15,6 @@
 #include <cuda/std/__memory_>
 #include <cuda/std/tuple>
 
-#include "test_macros.h"
-
 int main(int, char**)
 {
   {

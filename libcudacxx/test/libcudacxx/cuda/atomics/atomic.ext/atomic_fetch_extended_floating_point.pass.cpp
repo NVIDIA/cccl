@@ -22,7 +22,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/type_traits>
 
-#include "atomic_helpers.h"
+#include <nv/target>
+
 #include "cuda_fp_types.h"
 #include "cuda_space_selector.h"
 #include "test_macros.h"

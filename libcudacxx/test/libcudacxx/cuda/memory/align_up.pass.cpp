@@ -15,6 +15,8 @@
 #include <cuda/std/cassert>
 #include <cuda/std/cstdint>
 
+#include <nv/target>
+
 #include "test_macros.h"
 
 template <typename T>

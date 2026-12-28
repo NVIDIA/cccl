@@ -8,11 +8,16 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cstddef>
 #include <cstdint>
-#include <iostream> // std::cerr
+#include <format>
+#include <functional>
+#include <numeric>
 #include <optional> // std::optional
+#include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 #include <cuda_runtime.h>
 
@@ -20,6 +25,7 @@
 #include "build_result_caching.h"
 #include "test_util.h"
 #include <cccl/c/scan.h>
+#include <cccl/c/types.h>
 
 using BuildResultT = cccl_device_scan_build_result_t;
 

@@ -9,12 +9,20 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__device/all_devices.h>
+#include <cuda/__device/attributes.h>
+#include <cuda/__runtime/api_wrapper.h>
+#include <cuda/__runtime/ensure_current_context.h>
+#include <cuda/buffer>
+#include <cuda/devices>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
 #include <cuda/std/cstdint>
+#include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/stream>
 
+#include <cstddef>
+#include <cstring>
 #include <stdexcept>
 
 #include <testing.cuh>

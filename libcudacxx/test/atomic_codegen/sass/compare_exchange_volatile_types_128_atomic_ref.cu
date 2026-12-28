@@ -17,6 +17,8 @@
 // %FILECHECK% PREFIX_COMBINE non_block,acquire
 // clang-format on
 
+#include <cuda/atomic>
+
 #include "atomic_codegen_helpers.h"
 
 extern "C" __device__ bool

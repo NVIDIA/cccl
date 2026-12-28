@@ -22,8 +22,9 @@
 //
 // Effects: Direct-non-list-initializes extents_ with other.extents().
 
+#include <cuda/std/array>
 #include <cuda/std/cassert>
-#include <cuda/std/limits>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 

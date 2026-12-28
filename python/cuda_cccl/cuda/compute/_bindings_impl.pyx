@@ -14,8 +14,9 @@
 
 from libc.string cimport memset, memcpy
 from libc.stdint cimport uint8_t, uint32_t, uint64_t, int64_t, uintptr_t
-from libc.stdlib cimport malloc, free
-from cpython.bytes cimport PyBytes_FromStringAndSize
+from cpython.bytearray cimport PyByteArray_FromStringAndSize
+from cpython.bytes cimport PyBytes_FromStringAndSize, PyBytes_AsStringAndSize
+from cpython.mem cimport PyMem_Malloc, PyMem_Free
 
 from cpython.buffer cimport (
     Py_buffer, PyBUF_SIMPLE, PyBUF_ANY_CONTIGUOUS,
@@ -199,7 +200,7 @@ cdef void _validate_alignment(int alignment) except *:
     Alignment must be positive integer and a power of two
     that can be represented by uint32_t type.
     """
-    cdef uint32_t val
+    cdef uint32_t val = 0
     if alignment < 1:
         raise ValueError(
             "Alignment must be non-negative, "
@@ -235,22 +236,49 @@ cdef class Op:
     cdef bytes op_encoded_name
     cdef bytes code_bytes
     cdef bytes state_bytes
-    cdef list extra_ltoirs_list  # Python list to keep bytes alive
-    cdef list extra_code_types_list  # Python list of code_type strings; kept alive in parallel with extra_ltoirs_list
+    cdef tuple extra_ltoirs_tuple  # Python tuple to keep bytes alive
+    cdef tuple extra_code_types_tuple  # Python tuple of code_type strings; kept alive in parallel with extra_ltoirs_tuple
     cdef const char** extra_ltoirs_ptrs
     cdef size_t* extra_ltoir_sizes_arr
     cdef cccl_op_code_type* extra_code_types_arr
     cdef cccl_op_t op_data
 
+    def __cinit__(self):
+        self.extra_ltoirs_ptrs = NULL
+        self.extra_ltoir_sizes_arr = NULL
+        self.extra_code_types_arr = NULL
+        memset(&self.op_data, 0, sizeof(cccl_op_t))
+        self.op_data.type = OpKind.STATELESS
+        self.op_data.code_type = cccl_op_code_type.CCCL_OP_LTOIR
+        self.op_data.alignment = 1
+
+    def __dealloc__(self):
+        if self.extra_ltoirs_ptrs != NULL:
+            PyMem_Free(self.extra_ltoirs_ptrs)
+            self.extra_ltoirs_ptrs = NULL
+        if self.extra_ltoir_sizes_arr != NULL:
+            PyMem_Free(self.extra_ltoir_sizes_arr)
+            self.extra_ltoir_sizes_arr = NULL
+        if self.extra_code_types_arr != NULL:
+            PyMem_Free(self.extra_code_types_arr)
+            self.extra_code_types_arr = NULL
 
     cdef void _set_members(self, cccl_op_kind_t op_type, str name, bytes code_bytes, str code_kind, bytes state, int state_alignment, list extra_bytes, list extra_kinds):
+        cdef size_t num_extra = 0
+        cdef size_t i = 0
+        cdef char* bytes_ptr = NULL
+        cdef Py_ssize_t bytes_size = 0
+        if self.op_encoded_name is not None:
+            # prevent double initialization
+            return
+        # zero-initialize op_t struct storage
         memset(&self.op_data, 0, sizeof(cccl_op_t))
         # Reference Python objects in the class to ensure lifetime.
         self.op_encoded_name = name.encode("utf-8")
         self.code_bytes = code_bytes
         self.state_bytes = state
-        self.extra_ltoirs_list = extra_bytes
-        self.extra_code_types_list = extra_kinds
+        self.extra_ltoirs_tuple = tuple(extra_bytes)
+        self.extra_code_types_tuple = tuple(extra_kinds)
         # set fields of op_data struct
         self.op_data.type = op_type
         self.op_data.name = <const char *>self.op_encoded_name
@@ -262,15 +290,22 @@ cdef class Op:
         self.op_data.state = <void *><const char *>state
 
         # Handle extras (parallel arrays on the C side).
-        cdef size_t num_extra = len(extra_bytes)
+        num_extra = len(extra_bytes)
         if num_extra > 0:
-            self.extra_ltoirs_ptrs = <const char**>malloc(num_extra * sizeof(const char*))
-            self.extra_ltoir_sizes_arr = <size_t*>malloc(num_extra * sizeof(size_t))
-            self.extra_code_types_arr = <cccl_op_code_type*>malloc(num_extra * sizeof(cccl_op_code_type))
+            self.extra_ltoirs_ptrs = <const char**>PyMem_Malloc(num_extra * sizeof(const char*))
+            if self.extra_ltoirs_ptrs == NULL:
+                raise MemoryError()
+            self.extra_ltoir_sizes_arr = <size_t*>PyMem_Malloc(num_extra * sizeof(size_t))
+            if self.extra_ltoir_sizes_arr == NULL:
+                raise MemoryError()
+            self.extra_code_types_arr = <cccl_op_code_type*>PyMem_Malloc(num_extra * sizeof(cccl_op_code_type))
+            if self.extra_code_types_arr == NULL:
+                raise MemoryError()
             for i in range(num_extra):
-                eb = <bytes>extra_bytes[i]
-                self.extra_ltoirs_ptrs[i] = <const char*>eb
-                self.extra_ltoir_sizes_arr[i] = len(eb)
+                # Cython automatically raises if call return -1
+                PyBytes_AsStringAndSize(extra_bytes[i], &bytes_ptr, &bytes_size)
+                self.extra_ltoirs_ptrs[i] = <const char*>bytes_ptr
+                self.extra_ltoir_sizes_arr[i] = <size_t>bytes_size
                 self.extra_code_types_arr[i] = _parse_code_type(extra_kinds[i])
             self.op_data.extra_ltoirs = self.extra_ltoirs_ptrs
             self.op_data.extra_ltoir_sizes = self.extra_ltoir_sizes_arr
@@ -285,8 +320,9 @@ cdef class Op:
             self.op_data.extra_code_types = NULL
             self.op_data.num_extra_ltoirs = 0
 
-
-    def __cinit__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
+    def __init__(self, /, *, name = None, operator_type = None, ltoir = None, state = None, state_alignment = 1, extra_ltoirs = None):
+        cdef bytes code_bytes
+        cdef str code_kind
         # ltoir accepts either raw `bytes` (legacy — treated as LTO-IR) or a
         # DeviceCode instance (carries its own format tag via .kind / .op_bytes).
         # extra_ltoirs accepts a list of either form, mixable.
@@ -310,8 +346,6 @@ cdef class Op:
 
         # Unpack ltoir → (bytes, kind). DeviceCode duck-typed via attributes
         # to avoid importing it here.
-        cdef bytes code_bytes
-        cdef str code_kind
         if isinstance(ltoir, bytes):
             code_bytes = <bytes>ltoir
             code_kind = "ltoir"
@@ -361,23 +395,25 @@ cdef class Op:
             <list> extra_kinds,
         )
 
-    def __dealloc__(self):
-        if self.extra_ltoirs_ptrs != NULL:
-            free(self.extra_ltoirs_ptrs)
-            self.extra_ltoirs_ptrs = NULL
-        if self.extra_ltoir_sizes_arr != NULL:
-            free(self.extra_ltoir_sizes_arr)
-            self.extra_ltoir_sizes_arr = NULL
-        if self.extra_code_types_arr != NULL:
-            free(self.extra_code_types_arr)
-            self.extra_code_types_arr = NULL
-
     cdef void set_state(self, bytes state):
+        cdef Py_ssize_t state_nbytes = 0
+        cdef char* state_ptr = NULL
+        # Cython automatically raises if call returns -1
+        PyBytes_AsStringAndSize(state, &state_ptr, &state_nbytes)
         self.state_bytes = state
-        self.op_data.state = <void *><const char *>state
+        self.op_data.state = <void *>(state_ptr)
+        self.op_data.size = <size_t>(state_nbytes)
 
     @property
     def state(self):
+       """
+       Operator's runtime state bytes.
+
+       The state supports assignment of new bytes object. The caller must ensure
+       that the new buffer's size and layout match what the operator code expects,
+       including when the operator is used with an existing compiled executor.
+       Assigning new state does not rebuild or validate the compiled code.
+       """
        return self.state_bytes
 
     @state.setter
@@ -386,6 +422,7 @@ cdef class Op:
 
     @property
     def name(self):
+        "Name of the operator"
         return self.op_encoded_name.decode("utf-8")
 
     @property
@@ -395,6 +432,7 @@ cdef class Op:
 
     @property
     def state_alignment(self):
+        "Alignment of state storage"
         return self.op_data.alignment
 
     @property
@@ -414,21 +452,79 @@ cdef class Op:
         from cuda.compute._device_code import DeviceCode
         return [
             DeviceCode(op_bytes=b, kind=k)
-            for b, k in zip(self.extra_ltoirs_list, self.extra_code_types_list)
+            for b, k in zip(self.extra_ltoirs_tuple, self.extra_code_types_tuple)
         ]
 
     cdef str _code_kind(self):
         cdef cccl_op_code_type t = self.op_data.code_type
-        if t == CCCL_OP_LTOIR:
-            return "ltoir"
-        if t == CCCL_OP_CPP_SOURCE:
-            return "cpp_source"
-        # CCCL_OP_LLVM_IR is only defined on the v2 build; _parse_code_type
-        # maps "llvm_ir" to CCCL_OP_LTOIR on v1, so we must test CCCL_OP_LTOIR
-        # first (above) before reaching here.
-        if t == _parse_code_type("llvm_ir"):
-            return "llvm_ir"
-        return "ltoir"
+        return _repr_code_type(t)
+
+    def _clone(self):
+        "Create a copy with disjoint storage for state, while sharing code data"
+        cdef size_t i, num_extra_ltoirs = 0
+        cdef size_t state_size = 0
+        cdef Op op_clone = Op.__new__(Op)
+        op_clone.op_encoded_name = self.op_encoded_name
+        op_clone.code_bytes = self.code_bytes
+        op_clone.extra_ltoirs_tuple = self.extra_ltoirs_tuple
+        op_clone.extra_code_types_tuple = self.extra_code_types_tuple
+        op_clone.op_data.type = self.op_data.type
+        op_clone.op_data.name = self.op_data.name
+        op_clone.op_data.code = self.op_data.code
+        op_clone.op_data.code_size = self.op_data.code_size
+        op_clone.op_data.code_type = self.op_data.code_type
+        state_size = self.op_data.size
+        op_clone.op_data.size = state_size
+        op_clone.op_data.alignment = self.op_data.alignment
+        op_clone.op_data.state = NULL
+        if state_size > 0:
+            # allocate new bytes and copy of content into it
+            op_clone.state_bytes = PyBytes_FromStringAndSize(NULL, state_size)
+            op_clone.op_data.state = <void *>(<const char*>(op_clone.state_bytes))
+            memcpy(op_clone.op_data.state, self.op_data.state, state_size)
+        else:
+            op_clone.state_bytes = b""
+        op_clone.op_data.extra_ltoirs = NULL
+        op_clone.op_data.extra_ltoir_sizes = NULL
+        num_extra_ltoirs = self.op_data.num_extra_ltoirs
+        op_clone.op_data.num_extra_ltoirs = num_extra_ltoirs
+        op_clone.op_data.extra_code_types = NULL
+        if num_extra_ltoirs > 0:
+            op_clone.extra_ltoirs_ptrs = <const char**>PyMem_Malloc(num_extra_ltoirs * sizeof(const char*))
+            if op_clone.extra_ltoirs_ptrs == NULL:
+                raise MemoryError()
+            op_clone.extra_ltoir_sizes_arr = <size_t*>PyMem_Malloc(num_extra_ltoirs * sizeof(size_t))
+            if op_clone.extra_ltoir_sizes_arr == NULL:
+                raise MemoryError()
+            op_clone.extra_code_types_arr = <cccl_op_code_type*>PyMem_Malloc(num_extra_ltoirs * sizeof(cccl_op_code_type))
+            if op_clone.extra_code_types_arr == NULL:
+                raise MemoryError()
+            for i in range(num_extra_ltoirs):
+                op_clone.extra_ltoirs_ptrs[i] = self.extra_ltoirs_ptrs[i]
+                op_clone.extra_ltoir_sizes_arr[i] = self.extra_ltoir_sizes_arr[i]
+                op_clone.extra_code_types_arr[i] = self.extra_code_types_arr[i]
+            op_clone.op_data.extra_ltoirs = op_clone.extra_ltoirs_ptrs
+            op_clone.op_data.extra_ltoir_sizes = op_clone.extra_ltoir_sizes_arr
+            op_clone.op_data.extra_code_types = op_clone.extra_code_types_arr
+        return op_clone
+
+
+cdef Op _make_default_op():
+    "Create default-argument Op()"
+    cdef Op res = Op.__new__(Op)
+    cdef bytes empty = b""
+    cdef tuple empty_tuple = ()
+    # set Python members
+    res.op_encoded_name = empty
+    res.code_bytes = empty
+    res.state_bytes = empty
+    res.extra_ltoirs_tuple = empty_tuple
+    res.extra_code_types_tuple = empty_tuple
+    # set native pointers accordingly
+    res.op_data.name = <const char *>res.op_encoded_name
+    res.op_data.code = <const char *>res.code_bytes
+    res.op_data.state = <void *><const char *>res.state_bytes
+    return res
 
 
 cdef class TypeInfo:
@@ -455,14 +551,17 @@ cdef class TypeInfo:
 
     @property
     def size(self):
+        "Size of the type's storage"
         return self.type_info.size
 
     @property
     def alignment(self):
+        "Alignment of the type's storage"
         return self.type_info.alignment
 
     @property
     def typenum(self):
+        "Enum encoding mapping of this type to native types"
         return self.type_info.type
 
     def as_bytes(self):
@@ -500,6 +599,11 @@ cdef class Value:
 
     @property
     def state(self):
+        """
+        Storage holding the value.
+
+        Supports assignment with new storage of the same size.
+        """
         return self.state_obj
 
     @state.setter
@@ -515,6 +619,10 @@ cdef class Value:
         cdef uint8_t[:] mem_view = bytearray(sizeof(self.value_data))
         memcpy(&mem_view[0], &self.value_data, sizeof(self.value_data))
         return bytes(mem_view)
+
+    def _clone(self):
+        state_copy = bytearray(self.state_obj)
+        return Value(self.value_type, state_copy)
 
 
 cdef void ensure_buffer(object o) except *:
@@ -565,49 +673,23 @@ cdef inline void * int_as_ptr(size_t ptr_val):
     return <void *>(ptr_val)
 
 
-cdef class StateBase:
-    cdef void *ptr
-    cdef object ref
+cdef class Pointer():
+    "Represents the pointer value"
+    cdef void* ptr
 
-    def __cinit__(self):
-        self.ptr = NULL
-        self.ref = None
+    def __cinit__(self, arg):
 
-    cdef inline void set_state(self, void *ptr, object ref):
-        self.ptr = ptr
-        self.ref = ref
+        if isinstance(arg, int):
+            self.ptr = int_as_ptr(arg)
+        else:
+            raise TypeError(
+                "Expected an integer holding pointer value, "
+                f"got type {type(arg)}"
+            )
 
     @property
     def pointer(self):
         return <size_t>self.ptr
-
-    @property
-    def reference(self):
-        return self.ref
-
-
-cdef class Pointer(StateBase):
-    "Represents the pointer value"
-
-    def __cinit__(self, arg):
-        cdef void *ptr
-        cdef object ref
-
-        if isinstance(arg, int):
-            ptr = int_as_ptr(arg)
-            ref = None
-        elif isinstance(arg, ctypes._Pointer):
-            ptr = ctypes_typed_pointer_payload_ptr(arg)
-            ref = arg
-        elif isinstance(arg, ctypes.c_void_p):
-            ptr = int_as_ptr(arg.value)
-            ref = arg
-        else:
-            raise TypeError(
-                "Expect ctypes pointer, integers, or PointerProxy, "
-                f"got type {type(arg)}"
-            )
-        self.set_state(ptr, ref)
 
     def rebind(self, ptr):
         """Update the ptr in place from a raw address.
@@ -620,50 +702,47 @@ cdef class Pointer(StateBase):
         """
         if isinstance(ptr, int):
             self.ptr = int_as_ptr(ptr)
-        elif isinstance(ptr, ctypes.c_void_p):
-            self.ptr = int_as_ptr(ptr.value)
         else:
             raise TypeError(
-                "Argument must be an integer, or ctypes.c_void_p, "
+                "Argument must be an integer holding pointer value, "
                 f"got {type(ptr)}"
             )
-        self.ref = None
 
 
-def make_pointer_object(ptr):
-    """Make a Pointer from a raw address."""
-    cdef Pointer res = Pointer(0)
-    res.rebind(ptr)
-    return res
-
-
-cdef class IteratorState(StateBase):
+cdef class IteratorState:
     "Represents blob referenced by pointer"
+    cdef void *ptr
+    cdef object ref
     cdef size_t state_nbytes
 
     def __cinit__(self, arg):
         cdef size_t buffer_size = 0
-        cdef void *ptr = NULL
-        cdef object ref = None
 
         super().__init__()
         if isinstance(arg, ctypes._Pointer):
-            ptr = ctypes_typed_pointer_payload_ptr(arg)
-            ref = arg.contents
-            self.state_nbytes = ctypes.sizeof(ref)
+            self.ptr = ctypes_typed_pointer_payload_ptr(arg)
+            self.ref = arg.contents
+            self.state_nbytes = ctypes.sizeof(self.ref)
         elif PyObject_CheckBuffer(arg):
-            ptr = get_buffer_pointer(arg, &buffer_size)
-            ref = arg
+            self.ptr = get_buffer_pointer(arg, &buffer_size)
+            self.ref = arg
             self.state_nbytes = buffer_size
         else:
             raise TypeError(
                 "Expected a ctypes pointer with content, or object of type bytes or bytearray, "
                 f"got type {type(arg)}"
             )
-        self.set_state(ptr, ref)
 
     cdef inline size_t get_size(self):
         return self.state_nbytes
+
+    @property
+    def pointer(self):
+        return <size_t>self.ptr
+
+    @property
+    def reference(self):
+        return self.ref
 
     @property
     def size(self):
@@ -729,6 +808,20 @@ cdef cccl_host_op_fn_ptr_t unbox_host_advance_fn(object host_fn_obj) except *:
     )
 
 
+cdef object _clone_iterator_state(bint is_ptr_kind, size_t size, object state):
+    cdef Py_buffer view
+    cdef bytearray copied_state
+    if is_ptr_kind or (state is None) or (size == 0):
+        return None
+    # Copy the contiguous buffer in memory order, including for objects with __index__.
+    PyObject_GetBuffer(state, &view, PyBUF_SIMPLE | PyBUF_ANY_CONTIGUOUS)
+    try:
+        copied_state = PyByteArray_FromStringAndSize(<char *>view.buf, view.len)
+    finally:
+        PyBuffer_Release(&view)
+    return IteratorState(copied_state)
+
+
 cdef class Iterator:
     """
     Represents CCCL iterator.
@@ -768,9 +861,12 @@ cdef class Iterator:
     cdef cccl_iterator_t iter_data
 
     cdef readonly bint is_ptr_kind
-    cdef object _cached_ptr_obj
 
-    def __cinit__(self,
+    def __cinit__(self):
+        memset(&self.iter_data, 0, sizeof(cccl_iterator_t))
+        self.iter_data.alignment = 1
+
+    def __init__(self,
         int alignment,
         cccl_iterator_kind_t iterator_type,
         Op advance_fn,
@@ -784,16 +880,10 @@ cdef class Iterator:
         it_kind = iterator_type
         if it_kind == cccl_iterator_kind_t.POINTER:
             if state is None:
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = NULL
             elif isinstance(state, int):
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = int_as_ptr(state)
             elif isinstance(state, Pointer):
-                self.state_obj = state.reference
-                self.iter_data.size = 0
                 self.iter_data.state = (<Pointer>state).ptr
             else:
                 raise TypeError(
@@ -804,6 +894,10 @@ cdef class Iterator:
                 raise ValueError(
                     "host_advance_fn must be set to None for iterators of kind POINTER"
                 )
+            # Pointer is stateless, can be advanced on host directly,
+            # hence no custom host_advance function
+            self.state_obj = None
+            self.iter_data.size = 0
             self.iter_data.host_advance = NULL
             self.host_advance_obj = None
         elif it_kind == cccl_iterator_kind_t.ITERATOR:
@@ -836,18 +930,26 @@ cdef class Iterator:
         self.iter_data.dereference = self.dereference.op_data
         self.iter_data.value_type = value_type.type_info
         self.is_ptr_kind = (it_kind == cccl_iterator_kind_t.POINTER)
-        self._cached_ptr_obj = None
 
     def bind_pointer_state(self, ptr):
         """Set state from a raw pointer, reusing a cached Pointer instead
         of allocating one each call. Only valid when is_ptr_kind is True.
         """
-        cdef Pointer cached = self._cached_ptr_obj
-        if cached is None:
-            cached = Pointer(0)
-            self._cached_ptr_obj = cached
-        cached.rebind(ptr)
-        self.state = cached
+        if not self.is_ptr_kind:
+            raise ValueError(
+                "bind_pointer_state method should only be called on pointer-like Iterator"
+            )
+        if isinstance(ptr, int):
+            self.iter_data.state = int_as_ptr(ptr)
+        elif isinstance(ptr, ctypes.c_void_p):
+            self.iter_data.state = int_as_ptr(ptr.value)
+        else:
+            raise TypeError(
+                "Argument must be an integer, or ctypes.c_void_p, "
+                f"got {type(ptr)}"
+            )
+        self.iter_data.size = 0
+        self.state_obj = None
 
     @property
     def advance_op(self):
@@ -860,43 +962,33 @@ cdef class Iterator:
     @property
     def state(self):
         if self.iter_data.type == cccl_iterator_kind_t.POINTER:
+            # return the pointer value
             return <size_t>self.iter_data.state
         else:
             return self.state_obj
 
     @state.setter
     def state(self, new_value):
-        cdef ssize_t state_sz = 0
-        cdef size_t ptr = 0
         cdef cccl_iterator_kind_t it_kind = self.iter_data.type
         if it_kind == cccl_iterator_kind_t.POINTER:
             if isinstance(new_value, Pointer):
-                self.state_obj = (<Pointer>new_value).ref
-                self.iter_data.size = state_sz
                 self.iter_data.state = (<Pointer>new_value).ptr
             elif isinstance(new_value, int):
-                self.state_obj = None
-                self.iter_data.size = state_sz
                 self.iter_data.state = int_as_ptr(new_value)
             elif new_value is None:
-                self.state_obj = None
-                self.iter_data.size = 0
                 self.iter_data.state = NULL
             else:
                 raise TypeError(
                     "For iterator with type POINTER, state value must have type int or type Pointer, "
                     f"got type {type(new_value)}"
                 )
+            self.iter_data.size = 0
+            self.state_obj = None
         elif it_kind == cccl_iterator_kind_t.ITERATOR:
             if isinstance(new_value, IteratorState):
                 self.state_obj = new_value.reference
                 self.iter_data.size = (<IteratorState>new_value).size
                 self.iter_data.state = (<IteratorState>new_value).ptr
-            elif isinstance(new_value, Pointer):
-                self.state_obj = new_value.reference
-                if self.iter_data.size == 0:
-                    raise ValueError("Assigning incomplete state value to iterator without state size information")
-                self.iter_data.state = (<Pointer>new_value).ptr
             elif PyObject_CheckBuffer(new_value):
                 self.iter_data.state = get_buffer_pointer(new_value, &self.iter_data.size)
                 self.state_obj = new_value
@@ -951,6 +1043,63 @@ cdef class Iterator:
                 self.host_advance_obj = None
         else:
             raise ValueError
+
+    cdef object _clone_ptr(self):
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.iter_data.state = NULL
+        _clone.is_ptr_kind = True
+        _clone.advance = self.advance
+        _clone.dereference = self.dereference
+        return _clone
+
+    cdef object _clone_iter(self):
+        cdef Iterator _clone = Iterator.__new__(Iterator)
+        _clone.iter_data = self.iter_data
+        _clone.advance = self.advance._clone()
+        _clone.iter_data.advance = _clone.advance.op_data
+        _clone.dereference = self.dereference._clone()
+        _clone.iter_data.dereference = _clone.dereference.op_data
+        _clone.host_advance_obj = self.host_advance_obj
+        _clone.state = _clone_iterator_state(self.is_ptr_kind, self.iter_data.size, self.state_obj)
+        return _clone
+
+    def _clone(self):
+        if self.is_ptr_kind:
+            return self._clone_ptr()
+        else:
+            return self._clone_iter()
+
+
+def make_pointer_iterator(int alignment, TypeInfo info not None, uintptr_t state):
+    cdef Iterator res
+    _validate_alignment(alignment)
+    res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = alignment
+    res.iter_data.state = <void *>(state)
+    res.iter_data.value_type = info.type_info
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
+
+
+def make_null_pointer_iterator():
+    cdef Iterator res = Iterator.__new__(Iterator)
+    res.iter_data.type = cccl_iterator_kind_t.POINTER
+    res.is_ptr_kind = True
+    res.iter_data.alignment = 1
+    res.iter_data.value_type.size = 1
+    res.iter_data.value_type.alignment = 1
+    res.iter_data.value_type.type = cccl_type_enum.UINT8
+    res.advance = _make_default_op()
+    res.iter_data.advance = res.advance.op_data
+    res.dereference = _make_default_op()
+    res.iter_data.dereference = res.dereference.op_data
+    return res
 
 
 cdef class CommonData:
@@ -1079,7 +1228,7 @@ cdef class DeviceReduceBuildResult:
     # library/kernel handles.
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         # Always zero the C struct so that __dealloc__ + cccl_device_reduce_cleanup
         # is safe regardless of which initialization path is taken (regular build,
         # alternate factory like deserialize, or a build that raises mid-way).
@@ -1332,7 +1481,7 @@ cdef class DeviceScanBuildResult:
     cdef cccl_device_scan_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_scan_build_result_t))
         self._loaded = False
 
@@ -1617,7 +1766,7 @@ cdef class DeviceSegmentedReduceBuildResult:
     cdef cccl_device_segmented_reduce_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_segmented_reduce_build_result_t))
         self._loaded = False
 
@@ -1775,7 +1924,7 @@ cdef class DeviceMergeSortBuildResult:
     cdef cccl_device_merge_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_merge_sort_build_result_t))
         self._loaded = False
 
@@ -1930,7 +2079,7 @@ cdef class DeviceUniqueByKeyBuildResult:
     cdef cccl_device_unique_by_key_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_unique_by_key_build_result_t))
         self._loaded = False
 
@@ -2090,7 +2239,7 @@ cdef class DeviceRadixSortBuildResult:
     cdef cccl_device_radix_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_radix_sort_build_result_t))
         self._loaded = False
 
@@ -2263,7 +2412,7 @@ cdef class DeviceUnaryTransform:
     cdef cccl_device_transform_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
         self._loaded = False
 
@@ -2358,7 +2507,7 @@ cdef class DeviceBinaryTransform:
     cdef cccl_device_transform_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_transform_build_result_t))
         self._loaded = False
 
@@ -2499,7 +2648,7 @@ cdef class DeviceHistogramBuildResult:
     cdef cccl_device_histogram_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_histogram_build_result_t))
         self._loaded = False
 
@@ -2662,7 +2811,7 @@ cdef class DeviceBinarySearchBuildResult:
     cdef cccl_device_binary_search_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_binary_search_build_result_t))
         self._loaded = False
 
@@ -2807,7 +2956,7 @@ cdef class DeviceThreeWayPartitionBuildResult:
     cdef cccl_device_three_way_partition_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_three_way_partition_build_result_t))
         self._loaded = False
 
@@ -2971,7 +3120,7 @@ cdef class DeviceSegmentedSortBuildResult:
     cdef cccl_device_segmented_sort_build_result_t build_data
     cdef public bint _loaded
 
-    def __cinit__(self, *args, **kwargs):
+    def __cinit__(self):
         memset(&self.build_data, 0, sizeof(cccl_device_segmented_sort_build_result_t))
         self._loaded = False
 

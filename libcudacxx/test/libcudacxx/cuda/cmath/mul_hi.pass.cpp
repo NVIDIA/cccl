@@ -16,6 +16,7 @@
 #include <cuda/std/type_traits>
 
 #include "literal.h"
+#include "test_macros.h"
 
 _CCCL_DIAG_SUPPRESS_NVCC(23)
 

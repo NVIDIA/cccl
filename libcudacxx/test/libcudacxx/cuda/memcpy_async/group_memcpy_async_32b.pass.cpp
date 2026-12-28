@@ -13,6 +13,11 @@
 
 // UNSUPPORTED: pre-sm-70
 
+#include <cuda/std/cassert>
+#include <cuda/std/cstdint>
+
+#include <nv/target>
+
 #include "group_memcpy_async.h"
 
 int main(int argc, char** argv)

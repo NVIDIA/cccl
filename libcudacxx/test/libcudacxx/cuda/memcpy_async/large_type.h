@@ -39,4 +39,10 @@ struct large_type
   int storage[size];
 };
 
+// 16-byte aligned, so cuda::memcpy_async can use cp.async.bulk on SM90+
+struct alignas(16) aligned_large_type : large_type
+{
+  using large_type::large_type;
+};
+
 // libcudacxx/test/libcudacxx/cuda/memcpy_async

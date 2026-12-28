@@ -319,7 +319,7 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
     stf_error_t stf_host_launch_add_dep(stf_host_launch_handle h, stf_logical_data_handle ld, stf_access_mode m)
     stf_error_t stf_host_launch_set_symbol(stf_host_launch_handle h, const char* symbol)
     stf_error_t stf_host_launch_set_user_data(stf_host_launch_handle h, const void* data, size_t size, void (*dtor)(void*))
-    stf_error_t stf_host_launch_submit(stf_host_launch_handle h, stf_host_callback_fn callback)
+    stf_error_t stf_host_launch_submit(stf_host_launch_handle h, stf_host_callback_fn callback) nogil
     stf_error_t stf_host_launch_destroy(stf_host_launch_handle h)
     void* stf_host_launch_deps_get(stf_host_launch_deps_handle deps, size_t index)
     size_t stf_host_launch_deps_get_size(stf_host_launch_deps_handle deps, size_t index)
@@ -444,7 +444,7 @@ cdef extern from "cccl/c/experimental/stf/stf.h":
     stf_host_launch_handle stf_stackable_host_launch_create(stf_ctx_handle ctx)
     stf_error_t stf_stackable_host_launch_add_dep(
         stf_ctx_handle ctx, stf_host_launch_handle h, stf_logical_data_handle ld, stf_access_mode m)
-    stf_error_t stf_stackable_host_launch_submit(stf_host_launch_handle h, stf_host_callback_fn callback)
+    stf_error_t stf_stackable_host_launch_submit(stf_host_launch_handle h, stf_host_callback_fn callback) nogil
     stf_error_t stf_stackable_host_launch_destroy(stf_host_launch_handle h)
 
 # ctypes mirror structs for the partition mapper callback.
@@ -3992,6 +3992,7 @@ cdef class context:
 
         cdef stf_host_launch_handle h
         cdef int mode_ce
+        cdef stf_error_t err
         h = stf_host_launch_create(self._ctx)
         if h == NULL:
             Py_XDECREF(<PyObject*>payload)
@@ -4006,7 +4007,12 @@ cdef class context:
                 _check(stf_host_launch_add_dep(h, ldata._ld, <stf_access_mode>mode_ce), "stf_host_launch_add_dep")
             _check(stf_host_launch_set_user_data(
                 h, &payload_ptr, sizeof(PyObject*), _python_payload_destructor), "stf_host_launch_set_user_data")
-            _check(stf_host_launch_submit(h, _host_launch_trampoline), "stf_host_launch_submit")
+            # Submit may enter a CUDA call that waits for a running host
+            # function. If that function is the Python callback of an earlier
+            # host_launch, it is waiting for the GIL: release it here.
+            with nogil:
+                err = stf_host_launch_submit(h, _host_launch_trampoline)
+            _check(err, "stf_host_launch_submit")
         finally:
             _check(stf_host_launch_destroy(h), "stf_host_launch_destroy")
 
@@ -5394,6 +5400,7 @@ cdef class stackable_context:
             _raise_last_error("failed to create stackable host_launch")
 
         cdef int mode_ce
+        cdef stf_error_t err
         try:
             if symbol is not None:
                 sym_bytes = symbol.encode("utf-8")
@@ -5405,7 +5412,10 @@ cdef class stackable_context:
                     self._ctx, h, sldata._ld, <stf_access_mode>mode_ce), "stf_stackable_host_launch_add_dep")
             _check(stf_host_launch_set_user_data(
                 h, &payload_ptr, sizeof(PyObject*), _python_payload_destructor), "stf_host_launch_set_user_data")
-            _check(stf_stackable_host_launch_submit(h, _host_launch_trampoline), "stf_stackable_host_launch_submit")
+            # See context.host_launch: submit must not hold the GIL.
+            with nogil:
+                err = stf_stackable_host_launch_submit(h, _host_launch_trampoline)
+            _check(err, "stf_stackable_host_launch_submit")
         finally:
             _check(stf_stackable_host_launch_destroy(h), "stf_stackable_host_launch_destroy")
 

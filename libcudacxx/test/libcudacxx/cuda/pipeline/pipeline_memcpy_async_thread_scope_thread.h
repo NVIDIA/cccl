@@ -11,9 +11,13 @@
 // UNSUPPORTED: pre-sm-70
 
 #include <cuda/pipeline>
+#include <cuda/std/cassert>
+
+#include <nv/target>
 
 #include "cuda_space_selector.h"
 #include "large_type.h"
+#include "test_macros.h"
 
 template <class T, template <typename, typename> class SourceSelector, template <typename, typename> class DestSelector>
 TEST_HOST_DEVICE_FUNC __noinline__ void test_fully_specialized()

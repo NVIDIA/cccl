@@ -13,6 +13,8 @@
 
 #include <cuda/std/detail/__config>
 
+#include <nv/target>
+
 // Use the CCCL compiler detection
 #define TEST_COMPILER(...)      _CCCL_COMPILER(__VA_ARGS__)
 #define TEST_CUDA_COMPILER(...) _CCCL_CUDA_COMPILER(__VA_ARGS__)

@@ -8,7 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/std/array>
+
 #include "copy_common.cuh"
+#include <c2h/catch2_test_helper.h>
 
 using data_t = int;
 

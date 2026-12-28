@@ -80,7 +80,7 @@
 //    Returns: true only if m.is_strided() is true for all possible objects m of type M.
 
 #include <cuda/std/cassert>
-#include <cuda/std/concepts>
+#include <cuda/std/cstddef>
 #include <cuda/std/mdspan>
 #include <cuda/std/type_traits>
 
