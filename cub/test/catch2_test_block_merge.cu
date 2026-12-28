@@ -295,7 +295,7 @@ static void check_runs(
   c2h::device_vector<T> d_input        = input;
   c2h::device_vector<int> d_boundaries = boundaries;
   c2h::device_vector<T> d_output(expected.size(), thrust::default_init);
-  c2h::device_vector<int> shared_results(max_runs, 0);
+  c2h::device_vector<int> shared_results(max_runs, thrust::no_init);
   const dim3 block(Geometry::x, Geometry::y, Geometry::z);
 
   if (private_storage)
@@ -533,7 +533,7 @@ CUB_TEST("BlockMerge pair windows preserve odd and even IPT layouts",
 {
   constexpr int items    = c2h::get<0, TestType>::value;
   constexpr int capacity = 256 * items;
-  c2h::device_vector<cub::detail::block_merge_window> actual((capacity + 1) * 511);
+  c2h::device_vector<cub::detail::block_merge_window> actual((capacity + 1) * 511, thrust::no_init);
   pair_windows<items><<<capacity + 1, 256>>>(thrust::raw_pointer_cast(actual.data()));
   REQUIRE_CUDART(cudaPeekAtLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
@@ -584,7 +584,7 @@ CUB_TEST("BlockMerge layout accepts representable large capacities", "[block][me
 {
   constexpr int max_int = (cuda::std::numeric_limits<int>::max)();
   constexpr int items   = (max_int - 1) / 256;
-  c2h::device_vector<cub::detail::block_merge_window> actual(256);
+  c2h::device_vector<cub::detail::block_merge_window> actual(256, thrust::no_init);
   large_pair_window<256, items><<<1, 256>>>(thrust::raw_pointer_cast(actual.data()));
   REQUIRE_CUDART(cudaPeekAtLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
@@ -649,7 +649,7 @@ CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block
   const int runs           = GENERATE(1, 2, 4, 7, 8, 9);
   const bool skewed        = GENERATE(false, true);
   const bool shared_output = GENERATE(false, true);
-  c2h::host_vector<int> input(640);
+  c2h::host_vector<int> input(640, thrust::no_init);
   for (int index = 0; index < 640; ++index)
   {
     input[index] = (index * 37) % 101;
@@ -664,7 +664,7 @@ CUB_TEST("BlockMerge pair scheduling supports balanced and skewed runs", "[block
   std::sort(expected.begin(), expected.end());
   c2h::device_vector<int> d_input   = input;
   c2h::device_vector<int> d_offsets = offsets;
-  c2h::device_vector<int> output(640);
+  c2h::device_vector<int> output(640, thrust::no_init);
   merge_paired_runs<algorithm><<<1, 128>>>(
     thrust::raw_pointer_cast(d_input.data()),
     thrust::raw_pointer_cast(d_offsets.data()),
@@ -706,7 +706,7 @@ CUB_TEST("BlockMerge validates order within each run", "[block][merge][precondit
     empty ? c2h::host_vector<int>{0, 0, 0, 0, 0} : c2h::host_vector<int>{0, 2, 2, 4, 6};
   c2h::device_vector<int> input      = keys;
   c2h::device_vector<int> boundaries = offsets;
-  c2h::device_vector<int> results(32, 0);
+  c2h::device_vector<int> results(32, thrust::no_init);
   check_run_order<<<1, 32>>>(
     thrust::raw_pointer_cast(input.data()),
     thrust::raw_pointer_cast(boundaries.data()),

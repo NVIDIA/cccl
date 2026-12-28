@@ -92,7 +92,7 @@ CUB_TEST("BlockMerge API example", "[block][merge][api]", CUB_SMALL)
   constexpr int tiles     = 3;
   constexpr int count     = 512;
   const bool global_input = GENERATE(false, true);
-  c2h::device_vector<int> input(tiles * count);
+  c2h::device_vector<int> input(tiles * count, thrust::no_init);
   c2h::gen(C2H_SEED(2), input, -31, 31);
   c2h::host_vector<int> sorted_runs = input;
 
@@ -108,7 +108,7 @@ CUB_TEST("BlockMerge API example", "[block][merge][api]", CUB_SMALL)
   {
     std::sort(expected.begin() + tile * count, expected.begin() + (tile + 1) * count);
   }
-  c2h::device_vector<int> output(input.size());
+  c2h::device_vector<int> output(input.size(), thrust::no_init);
 
   if (global_input)
   {
@@ -160,7 +160,7 @@ CUB_TEST("BlockMerge accepts empty global input without allocation",
 {
   constexpr auto algorithm = c2h::get<0, TestType>::value;
   const bool shared_output = GENERATE(false, true);
-  c2h::device_vector<int> output(32, -1);
+  c2h::device_vector<int> output(32, thrust::no_init);
   merge_empty_global<algorithm><<<1, 32>>>(thrust::raw_pointer_cast(output.data()), shared_output);
   REQUIRE_CUDART(cudaPeekAtLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
@@ -322,8 +322,8 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
     expected[128 + (index * 2)]     = keys[index].first;
     expected[128 + (index * 2) + 1] = keys[index].second;
   }
-  c2h::device_vector<unsigned char> storage(65 * sizeof(lifetime_key), 0);
-  c2h::device_vector<int> actual(256, -1);
+  c2h::device_vector<unsigned char> storage(65 * sizeof(lifetime_key), thrust::no_init);
+  c2h::device_vector<int> actual(256, thrust::no_init);
   merge_nontrivial_keys<algorithm><<<1, 32>>>(
     thrust::raw_pointer_cast(storage.data()),
     thrust::raw_pointer_cast(actual.data()),
@@ -388,7 +388,7 @@ CUB_TEST("BlockMerge supports minimal mutable shared allocations",
   const int total          = GENERATE(0, 1);
   const int runs           = GENERATE(1, 2, 3, 4);
   const bool shared_output = GENERATE(false, true);
-  c2h::device_vector<int> output(69, -1);
+  c2h::device_vector<int> output(69, thrust::no_init);
   merge_minimal_shared_input<algorithm><<<1, 32>>>(thrust::raw_pointer_cast(output.data()), total, runs, shared_output);
   REQUIRE_CUDART(cudaPeekAtLastError());
   REQUIRE_CUDART(cudaDeviceSynchronize());
