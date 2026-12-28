@@ -16,6 +16,7 @@
 #include <cuda/iterator>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
+#include <cuda/type_traits>
 
 #include <algorithm>
 #include <cstddef>
@@ -275,11 +276,6 @@ class custom_accumulator_t
 public:
   custom_accumulator_t() = default;
 
-  __host__ __device__ custom_accumulator_t(const custom_accumulator_t& in)
-      : m_val(in.is_valid() * in.get())
-      , m_magic_value(in.is_valid() * 42)
-  {}
-
   __host__ __device__ custom_accumulator_t(const custom_input_t& in)
       : m_val(in.get())
   {}
@@ -287,14 +283,6 @@ public:
   __host__ __device__ void operator=(const custom_input_t& in)
   {
     if (this->is_valid())
-    {
-      m_val = in.get();
-    }
-  }
-
-  __host__ __device__ void operator=(const custom_accumulator_t& in)
-  {
-    if (this->is_valid() && in.is_valid())
     {
       m_val = in.get();
     }
@@ -322,6 +310,8 @@ public:
     return m_magic_value == 42;
   }
 };
+
+static_assert(cuda::is_trivially_copyable_v<custom_accumulator_t>);
 
 class custom_output_t
 {

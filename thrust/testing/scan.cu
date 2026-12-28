@@ -16,7 +16,9 @@
 #include <cuda/functional>
 #include <cuda/iterator>
 #include <cuda/std/array>
+#include <cuda/std/complex>
 #include <cuda/std/cstddef>
+#include <cuda/std/type_traits>
 
 #include <cstddef>
 #include <functional>
@@ -33,9 +35,17 @@
 #  include <cuda/devices>
 #endif // THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
 
-template <class Vector>
+template <class TestVector>
 void test_scan_simple()
 {
+  // The CUDA scan shuffles the accumulator between lanes. custom_numeric has non-trivial copy operations.
+#if THRUST_DEVICE_SYSTEM == THRUST_DEVICE_SYSTEM_CUDA
+  using Vector = cuda::std::conditional_t<cuda::std::is_same_v<TestVector, thrust::device_vector<custom_numeric>>,
+                                          thrust::device_vector<cuda::std::complex<float>>,
+                                          TestVector>;
+#else
+  using Vector = TestVector;
+#endif
   using T = typename Vector::value_type;
   typename Vector::iterator iter;
 
