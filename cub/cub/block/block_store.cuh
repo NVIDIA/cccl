@@ -650,7 +650,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+//!    #include <cub/block/block_store.cuh>
 //!
 //!    __global__ void ExampleKernel(int *d_data, ...)
 //!    {
@@ -810,7 +810,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, ...)
   //!    {
@@ -896,7 +896,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_store.cuh>
+  //!    #include <cub/block/block_store.cuh>
   //!
   //!    __global__ void ExampleKernel(int *d_data, int valid_items, ...)
   //!    {

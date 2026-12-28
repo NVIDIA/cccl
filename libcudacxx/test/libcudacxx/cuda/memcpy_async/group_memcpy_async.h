@@ -80,26 +80,10 @@ static_assert(cuda::std::is_trivially_copy_constructible_v<storage<int32_t>>);
 static_assert(cuda::std::is_trivially_copy_constructible_v<storage<uint64_t>>);
 #endif
 
-template <class T,
-          template <typename, typename> class SourceSelector,
-          template <typename, typename> class DestSelector,
-          template <typename, typename> class BarrierSelector,
-          cuda::thread_scope BarrierScope,
-          typename... CompletionF>
-TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
+// Keep the copies out of line so all memory selector combinations reuse the same code.
+template <class T, class Barrier>
+TEST_DEVICE_FUNC __noinline__ void test_copy(storage<T>* source, storage<T>* dest, Barrier* bar)
 {
-  SourceSelector<storage<T>, constructor_initializer> source_sel;
-  typename DestSelector<storage<T>, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset>
-    dest_sel;
-  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
-
-  __shared__ storage<T>* source;
-  __shared__ storage<T>* dest;
-  __shared__ cuda::barrier<BarrierScope, CompletionF...>* bar;
-
-  source = source_sel.construct(static_cast<storage<T>>(12));
-  dest   = dest_sel.construct(static_cast<storage<T>>(0));
-  bar    = bar_sel.construct(+thread_block_size);
   assert(*source == 12);
   assert(*dest == 0);
 
@@ -160,6 +144,26 @@ TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
   {
     assert(dest->data[i] == static_cast<T>(24 + i)); // untouched items afterwards
   }
+}
+
+template <class T,
+          template <typename, typename> class SourceSelector,
+          template <typename, typename> class DestSelector,
+          template <typename, typename> class BarrierSelector,
+          cuda::thread_scope BarrierScope,
+          typename... CompletionF>
+TEST_DEVICE_FUNC void test_fully_specialized()
+{
+  SourceSelector<storage<T>, constructor_initializer> source_sel;
+  typename DestSelector<storage<T>, constructor_initializer>::template offsetted<decltype(source_sel)::shared_offset>
+    dest_sel;
+  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
+
+  auto* source = source_sel.construct(static_cast<storage<T>>(12));
+  auto* dest   = dest_sel.construct(static_cast<storage<T>>(0));
+  auto* bar    = bar_sel.construct(+thread_block_size);
+
+  test_copy(source, dest, bar);
 }
 
 struct completion

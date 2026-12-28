@@ -10,7 +10,6 @@
 #include <cuda/std/__format_>
 #include <cuda/std/algorithm>
 #include <cuda/std/cassert>
-#include <cuda/std/inplace_vector>
 #include <cuda/std/iterator>
 #include <cuda/std/string_view>
 #include <cuda/std/utility>
@@ -18,6 +17,7 @@
 #include <nv/target>
 
 #include "format_functions_common.h"
+#include "output_buffer.h"
 #include "test_macros.h"
 
 // Marking checkers with _CCCL_NOINLINE greatly improves ptxas compile times.
@@ -26,9 +26,9 @@ template <class CharT, class... Args>
 TEST_HOST_DEVICE_FUNC _CCCL_NOINLINE bool
 check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Args...> fmt, Args&&... args)
 {
-  assert(expected.size() < 4096 && "Update the size of the buffer.");
+  assert(expected.size() < test_format_buffer_size && "Update the size of the buffer.");
   {
-    cuda::std::inplace_vector<CharT, 4096> out(expected.size(), CharT{' '});
+    test_format_buffer<CharT> out(expected.size(), CharT{' '});
     auto it = cuda::std::format_to(out.begin(), fmt, cuda::std::forward<Args>(args)...);
     if (it != out.end())
     {
@@ -40,8 +40,10 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
     }
   }
 #ifndef TEST_FORMAT_LIMITED_ITERATOR_TESTING
+  // format_to does not consume these arguments. Preserve their value categories for each output iterator.
+  // NOLINTBEGIN(bugprone-use-after-move)
   {
-    cuda::std::inplace_vector<CharT, 4096> out;
+    test_format_buffer<CharT> out{};
     cuda::std::format_to(cuda::std::__back_insert_iterator{out}, fmt, cuda::std::forward<Args>(args)...);
     if (!cuda::std::equal(out.begin(), out.end(), expected.begin(), expected.end()))
     {
@@ -49,7 +51,7 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
     }
   }
   {
-    CharT out[4096];
+    CharT out[test_format_buffer_size];
     CharT* it = cuda::std::format_to(out, fmt, cuda::std::forward<Args>(args)...);
     if (cuda::std::distance(out, it) != int(expected.size()))
     {
@@ -61,7 +63,7 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
     }
   }
   {
-    CharT out[4096];
+    CharT out[test_format_buffer_size];
     CharT* it = cuda::std::format_to(out, cuda::std::dynamic_format(fmt.get()), cuda::std::forward<Args>(args)...);
     if (cuda::std::distance(out, it) != int(expected.size()))
     {
@@ -72,6 +74,7 @@ check(cuda::std::basic_string_view<CharT> expected, test_format_string<CharT, Ar
       return false;
     }
   }
+  // NOLINTEND(bugprone-use-after-move)
 #endif // !TEST_FORMAT_LIMITED_ITERATOR_TESTING
   return true;
 }
@@ -91,7 +94,7 @@ TEST_HOST_DEVICE_FUNC bool check_exception(
   NV_IF_TARGET(NV_IS_HOST, ({
                  try
                  {
-                   CharT out[4096];
+                   CharT out[test_format_buffer_size];
                    cuda::std::format_to(out, cuda::std::dynamic_format(fmt), cuda::std::forward<Args>(args)...);
                    return false;
                  }

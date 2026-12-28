@@ -236,11 +236,6 @@ CUB_RUNTIME_FUNCTION _CCCL_FORCEINLINE auto dispatch(
         _CCCL_UNREACHABLE();
     }
 
-    if (const auto error = CubDebug(::cudaPeekAtLastError()); cudaSuccess != error)
-    {
-      return error;
-    }
-
     if (invocation_index + 1 < num_invocations)
     {
       input_begin_offsets += num_segments_per_invocation;

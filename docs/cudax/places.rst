@@ -159,7 +159,7 @@ share the same domain ordinal and are therefore co-located: the execution
 place's affine data place is the matching locality-domain data place.
 
 SM split methods
-~~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^^^^
 
 Not every SM of a device necessarily participates in a strict per-domain SM
 split: SMs may not be assigned to any domain, and the default co-scheduling

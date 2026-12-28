@@ -32,30 +32,17 @@
 
 inline constexpr int thread_block_size = 64;
 
-template <class T,
-          template <typename, typename> class SourceSelector,
-          template <typename, typename> class DestSelector,
-          template <typename, typename> class BarrierSelector,
-          cuda::thread_scope BarrierScope,
-          typename... CompletionF>
-TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
+template <class T>
+struct storage
 {
-  // these tests focus on non-trivial thread ids and concurrent calls in the presence of other threads
+  T data[thread_block_size];
+};
 
-  struct data_t
-  {
-    T data[thread_block_size];
-  };
-
-  SourceSelector<data_t, default_initializer> source_sel;
-  typename DestSelector<data_t, default_initializer>::template offsetted<decltype(source_sel)::shared_offset> dest_sel;
-  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
-
-  data_t* source                                   = source_sel.construct();
-  data_t* dest                                     = dest_sel.construct();
-  cuda::barrier<BarrierScope, CompletionF...>* bar = bar_sel.construct(+thread_block_size);
-
-  // init SMEM
+// Keep the copies out of line so all memory selector combinations reuse the same code.
+template <class T, class Barrier>
+TEST_DEVICE_FUNC __noinline__ void test_copy(storage<T>* source, storage<T>* dest, Barrier* bar)
+{
+  // Exercise non-trivial thread IDs and concurrent copies within a block.
   source->data[threadIdx.x] = 12;
   dest->data[threadIdx.x]   = 0;
   __barrier_sync(0);
@@ -88,7 +75,7 @@ TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
   if (threadIdx.x < 3)
   {
     static_assert(thread_block_size >= 64);
-    cuda::memcpy_async(dest->data + threadIdx.x * 4, source->data + threadIdx.x * 2, sizeof(T) * 2, *bar);
+    cuda::memcpy_async(dest->data + (threadIdx.x * 4), source->data + (threadIdx.x * 2), sizeof(T) * 2, *bar);
   }
   bar->arrive_and_wait();
 
@@ -106,6 +93,26 @@ TEST_DEVICE_FUNC __noinline__ void test_fully_specialized()
   {
     assert(dest->data[threadIdx.x] == 0);
   }
+}
+
+template <class T,
+          template <typename, typename> class SourceSelector,
+          template <typename, typename> class DestSelector,
+          template <typename, typename> class BarrierSelector,
+          cuda::thread_scope BarrierScope,
+          typename... CompletionF>
+TEST_DEVICE_FUNC void test_fully_specialized()
+{
+  SourceSelector<storage<T>, default_initializer> source_sel;
+  typename DestSelector<storage<T>, default_initializer>::template offsetted<decltype(source_sel)::shared_offset>
+    dest_sel;
+  BarrierSelector<cuda::barrier<BarrierScope, CompletionF...>, constructor_initializer> bar_sel;
+
+  auto* source = source_sel.construct();
+  auto* dest   = dest_sel.construct();
+  auto* bar    = bar_sel.construct(+thread_block_size);
+
+  test_copy(source, dest, bar);
 }
 
 struct completion

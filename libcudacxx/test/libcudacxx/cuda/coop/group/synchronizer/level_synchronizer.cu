@@ -44,12 +44,14 @@ __device__ void test_level_synchronizer(const Level&, Config config)
 
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
+    static_assert(!SynchronizerInstance::provides_specialization());
 
     static_assert(
       SynchronizerInstance::provides_arrive_wait()
       == (cuda::std::is_same_v<Level, cuda::cluster_level> || cuda::std::is_same_v<Level, cuda::grid_level>) );
     using ArrivalToken = typename SynchronizerInstance::arrival_token;
-    static_assert(cuda::std::is_void_v<ArrivalToken> == !SynchronizerInstance::provides_arrive_wait());
+    static_assert(cuda::std::is_same_v<ArrivalToken, coop::disabled_arrival_token>
+                  == !SynchronizerInstance::provides_arrive_wait());
 
     // Test do_sync(...).
     // NOLINTNEXTLINE(cccl-simplify-type-traits)

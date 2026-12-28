@@ -179,8 +179,8 @@ public:
 
   _CCCL_EXEC_CHECK_DISABLE
   _CCCL_TEMPLATE(class _It, class _End)
-  _CCCL_REQUIRES(contiguous_iterator<_It> _CCCL_AND sized_sentinel_for<_End, _It> _CCCL_AND
-                   is_same_v<iter_value_t<_It>, _CharT> _CCCL_AND(!is_convertible_v<_End, size_type>))
+  _CCCL_REQUIRES((!is_convertible_v<_End, size_type>) _CCCL_AND contiguous_iterator<_It> _CCCL_AND
+                   sized_sentinel_for<_End, _It> _CCCL_AND is_same_v<iter_value_t<_It>, _CharT>)
   _CCCL_API constexpr basic_string_view(_It __begin, _End __end)
       : __data_{::cuda::std::to_address(__begin)}
       , __size_{static_cast<size_type>(__end - __begin)}

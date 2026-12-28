@@ -26,8 +26,8 @@
 #  include <cuda/__coop/__group/concepts.h>
 #  include <cuda/__coop/__group/fwd.h>
 #  include <cuda/__coop/__group/generic_group.h>
-#  include <cuda/__coop/__group/group_view.h>
 #  include <cuda/__coop/__group/tags.h>
+#  include <cuda/__coop/__group/traits.h>
 #  include <cuda/__coop/__group/virtual_group.h>
 #  include <cuda/__fwd/hierarchy.h>
 #  include <cuda/__hierarchy/traits.h>
@@ -67,46 +67,13 @@ _CCCL_TEMPLATE(
   class _Synchronizer,
   class _MappingResult        = __group_mapping_result_t<non_exhaustive_t, _Unit, _ParentGroup, _Mapping>,
   class _SynchronizerInstance = __group_synchronizer_instance_t<_Unit, _ParentGroup, _MappingResult, _Synchronizer>,
-  class _Group                = _GroupTempl<_Unit, _ParentGroup, _MappingResult, _SynchronizerInstance>)
+  class _Group = _GroupTempl<_Unit, __viewed_group_t<_ParentGroup>, _MappingResult, _SynchronizerInstance>)
 _CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hierarchy_level_v<_Unit> _CCCL_AND
                  group<_ParentGroup> _CCCL_AND __unit_same_as_or_below_v<_Unit, typename _ParentGroup::unit_level>)
 [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::optional<_Group> make_group(
   const non_exhaustive_t& __non_exhaustive,
   const _Unit& __unit,
   const _ParentGroup& __parent,
-  _Mapping&& __mapping,
-  _Synchronizer&& __synchronizer)
-{
-  const auto __mapping_result =
-    ::cuda::__coop::__do_group_mapping(__non_exhaustive, __unit, __parent, ::cuda::std::forward<_Mapping>(__mapping));
-  const auto __synchronizer_instance =
-    ::cuda::std::forward<_Synchronizer>(__synchronizer).make_instance(__unit, __parent, __mapping_result);
-  if (__mapping_result.is_valid())
-  {
-    return ::cuda::std::optional<_Group>{
-      ::cuda::std::in_place, __private_tag{}, __mapping_result, __synchronizer_instance};
-  }
-  return {};
-}
-
-_CCCL_TEMPLATE(
-  template <class...> class _GroupTempl,
-  class _Unit,
-  class _ParentUnit,
-  class _ParentGroup,
-  class _ParentMappingResult,
-  class _Mapping,
-  class _Synchronizer,
-  class _ParentView           = group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>,
-  class _MappingResult        = __group_mapping_result_t<non_exhaustive_t, _Unit, _ParentView, _Mapping>,
-  class _SynchronizerInstance = __group_synchronizer_instance_t<_Unit, _ParentView, _MappingResult, _Synchronizer>,
-  class _Group                = _GroupTempl<_Unit, _ParentGroup, _MappingResult, _SynchronizerInstance>)
-_CCCL_REQUIRES(__is_same_templ_v<generic_group, _GroupTempl> _CCCL_AND __is_hierarchy_level_v<_Unit> _CCCL_AND
-                 __unit_same_as_or_below_v<_Unit, _ParentUnit>)
-[[nodiscard]] _CCCL_DEVICE_API ::cuda::std::optional<_Group> make_group(
-  const non_exhaustive_t& __non_exhaustive,
-  const _Unit& __unit,
-  const group_view<_ParentUnit, _ParentGroup, _ParentMappingResult>& __parent,
   _Mapping&& __mapping,
   _Synchronizer&& __synchronizer)
 {

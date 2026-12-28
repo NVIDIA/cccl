@@ -45,9 +45,10 @@ __device__ void test_lane_synchronizer(const Level& level, Config config)
 
     static_assert(cuda::is_trivially_copyable_v<SynchronizerInstance>);
     static_assert(cuda::std::is_trivially_destructible_v<SynchronizerInstance>);
+    static_assert(!SynchronizerInstance::provides_specialization());
 
     static_assert(!SynchronizerInstance::provides_arrive_wait());
-    static_assert(cuda::std::is_void_v<typename SynchronizerInstance::arrival_token>);
+    static_assert(cuda::std::is_same_v<typename SynchronizerInstance::arrival_token, coop::disabled_arrival_token>);
 
     // Test do_sync(...).
     // NOLINTNEXTLINE(cccl-simplify-type-traits)

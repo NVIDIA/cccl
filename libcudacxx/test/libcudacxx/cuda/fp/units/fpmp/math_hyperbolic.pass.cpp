@@ -5,7 +5,7 @@
 // UNSUPPORTED: force-tile
 // error: device math intrinsics are unsupported in tile code
 
-// fp32mp2 sinh, cosh, tanh, asinh, acosh and atanh: within a few u^2 (u = 2^-24) of an MPFR
+// fp32mp2 and fp64mp2 sinh, cosh, tanh, asinh, acosh and atanh. fp32mp2: within a few u^2 (u = 2^-24) of an MPFR
 // reference over the whole range of each, including small arguments, the arguments where a
 // function changes path, sinh and cosh between the overflow thresholds of exp and their own,
 // and acosh and atanh next to 1; the results that must be exact; the C99 Annex F special
@@ -14,6 +14,10 @@
 // sinh, tanh and atanh have two fp32mp2 kernels: fp32mp2 and fp32mp2_low get the fast one, and
 // fp32mp2_high one with a smaller worst-case error. Every check runs on all three types, the
 // accuracy check against the bound of the kernel the type gets.
+//
+// fp64mp2: the same kernels with double limbs, one for every level, checked the same way against
+// references of three doubles (u = 2^-53), with the thresholds of double limbs: sinh and cosh
+// are finite up to ln(2^1025) = 710.476, and tanh rounds to 1 before 38.
 
 #include <cuda/fpmp>
 #include <cuda/std/cassert>
@@ -167,6 +171,197 @@ TEST_HOST_DEVICE_FUNC void test_accuracy(bool high)
   }
 }
 
+struct hyp_case_fp64
+{
+  hyp_fn fn;
+  double x_hi;
+  double x_lo;
+  double ref_hi;
+  double ref_lo;
+  double ref_lo2;
+};
+
+// Relative error of r in units of u^2 = 2^-106. The high limbs are equal or an ulp apart and
+// their difference is exact; the sum of the low limbs' difference rounds by at most 2^-108 of
+// the reference.
+template <class T>
+TEST_HOST_DEVICE_FUNC double rel_err_u2(T r, hyp_case_fp64 c)
+{
+  const double d = (((r.hi() - c.ref_hi) + r.lo()) - c.ref_lo) - c.ref_lo2;
+  return cuda::std::fabs(d) / cuda::std::fabs(c.ref_hi) * 0x1p106;
+}
+
+// The largest error MPFR sweeps of 4M to 16M arguments per range found, rounded up:
+// 5.4 for sinh, 3.8 for cosh, 8.2 for tanh, 6 for asinh, 6.4 for acosh and 7.5 for
+// atanh.
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_accuracy_fp64()
+{
+  const double tolerance[fn_count] = {6.0, 4.5, 9.0, 6.5, 7.0, 8.5};
+  // mpmath 1.3, 2400-bit precision: the function, x, and its value. The worst arguments of the
+  // sweeps, small arguments, the arguments where a function changes path, and the ends of each
+  // range with a normal low limb.
+  const hyp_case_fp64 cases[] = {
+    {fn_sinh,
+     0x1.ab3616c018f1dp-9,
+     -0x1.951948fbf4e04p-65,
+     0x1.ab3648528d428p-9,
+     -0x1.012d3b883c979p-63,
+     0x1.8ede273727806p-119},
+    {fn_sinh,
+     -0x1.a477760a72dp-9,
+     0x1.9941ac39cdb35p-63,
+     -0x1.a477a54d495cep-9,
+     -0x1.3c8fffb69ddefp-64,
+     0x1.0d33d399b304dp-119},
+    {fn_sinh,
+     0x1.25e16e3a6e4bp+4,
+     -0x1.d3686bbcd77aap-61,
+     0x1.69b9e6d42ed7ep+25,
+     -0x1.a5bb096d7a4c7p-32,
+     -0x1.97c7b5470cf81p-88},
+    {fn_cosh,
+     0x1.0bc5a7809f473p+3,
+     -0x1.84869bdf11e7cp-51,
+     0x1.0d27cae1a1239p+11,
+     0x1.c1fa561eb8cdp-43,
+     -0x1.405ed51b6194ap-99},
+    {fn_cosh,
+     0x1.9e27ad86b8bep-5,
+     0x1.bc9fb78f82a46p-60,
+     0x1.0053c51c98211p+0,
+     -0x1.98813d0555f69p-54,
+     -0x1.905485641eb7p-110},
+    {fn_cosh,
+     0x1.9ac2d4714cb45p-7,
+     0x1.0c8de5a417e05p-61,
+     0x1.0005262db4bc3p+0,
+     0x1.95810ccf21187p-54,
+     -0x1.347c1df11d7e1p-109},
+    {fn_tanh,
+     0x1.03f1179ed6deap-27,
+     -0x1.354b0881b523fp-81,
+     0x1.03f1179ed6deap-27,
+     -0x1.8ea1137b59884p-81,
+     0x1.f7d5e0fb8537ep-136},
+    {fn_tanh,
+     0x1.0c9b8b516e8p-7,
+     -0x1.e1e5bf2c05648p-61,
+     0x1.0c9a010a64228p-7,
+     0x1.f37dfc8366fe9p-62,
+     -0x1.672ccf59876c7p-117},
+    {fn_tanh,
+     0x1.001cd7b7024bp-10,
+     0x1.ece5667d945f9p-64,
+     0x1.001cd25fdf687p-10,
+     0x1.d23b2a171d548p-64,
+     -0x1.abad0075a18a2p-118},
+    {fn_asinh,
+     0x1.0c7e7b66655e6p-1,
+     0x1.bec4e7f8706cp-55,
+     0x1.018027e97e704p-1,
+     0x1.92bd44917301ep-55,
+     -0x1.b020f6acaf61ap-113},
+    {fn_asinh,
+     -0x1.20e9818302da8p-1,
+     -0x1.29d7558851b93p-55,
+     -0x1.136f023bbd09ap-1,
+     0x1.f09c57749e6f7p-57,
+     0x1.2f00d6fd6b85ep-112},
+    {fn_asinh,
+     0x1.7dadc0c77ca4cp-1,
+     -0x1.f134f2f796157p-55,
+     0x1.610845b7124ap-1,
+     -0x1.1614a295e82fdp-55,
+     0x1.e1797b320c5d2p-110},
+    {fn_acosh,
+     0x1.239ff9ba8455p+0,
+     0x1.b50d0c23c97d8p-54,
+     0x1.0b12924ff5cbdp-1,
+     -0x1.9b6f5af7caeeap-59,
+     0x1.e51d97d97fe2bp-114},
+    {fn_acosh,
+     0x1.000000020adc9p+0,
+     0x1.e32672a45defcp-54,
+     0x1.02b37ff4f7c07p-15,
+     -0x1.f11344f458a5bp-69,
+     -0x1.b475d8e0b3b1p-123},
+    {fn_acosh,
+     0x1.427033403c12ap+0,
+     0x1.3104fb4cf0bffp-54,
+     0x1.69536d1c91f35p-1,
+     0x1.c90f984fd002dp-57,
+     -0x1.fcd27f0c4c15bp-112},
+    {fn_atanh,
+     -0x1.09a7a29028bc6p-1,
+     0x1.a15e1561b9eb4p-55,
+     -0x1.2648d8b3e169dp-1,
+     -0x1.27425ec3b1d69p-56,
+     -0x1.bd70702568d3fp-111},
+    {fn_atanh,
+     0x1.063ae9c729ba7p-1,
+     -0x1.fe55f30d4e56dp-55,
+     0x1.219eca021c97fp-1,
+     0x1.7d66f145340a2p-55,
+     0x1.cbf7d5e1075d3p-111},
+    {fn_atanh,
+     0x1.75aa9b182b507p-3,
+     -0x1.c481fb3539b81p-57,
+     0x1.79e5cd9fe505ep-3,
+     -0x1.e4d0a5d98a3bdp-59,
+     -0x1.5baddf91f9d95p-113},
+    {fn_sinh, 0x1p-40, 0x1.8p-96, 0x1p-40, 0x1.8000002aaaaabp-96, -0x1.5555552555555p-150},
+    {fn_sinh, 0x1.5c28f5c28f5c3p-2, 0x1p-58, 0x1.62e8217f125c5p-2, 0x1.88ccc3b91068p-56, -0x1.ecf70d2ec9bf9p-111},
+    {fn_sinh, -0x1.4p+1, 0x1p-54, -0x1.83368cdb0b6d2p+2, -0x1.c7855046a4099p-52, -0x1.6e1009af725edp-107},
+    {fn_sinh, 0x1.5e4p+9, 0x1p-45, 0x1.8625c7d4f5786p+1009, -0x1.e7e153010f67p+955, 0x1.841ed23e5bd34p+900},
+    {fn_sinh, 0x1.632p+9, -0x1p-46, 0x1.987d23750adcp+1023, -0x1.844c087053334p+969, 0x1.a987bffe8fe42p+915},
+    {fn_sinh, -0x1.633c28f5c28f6p+9, 0x1p-46, -0x1.fd02278f9df1cp+1023, -0x1.53b835da0f17ep+966, -0x1.037963121d54ap+912},
+    {fn_cosh, 0x1p-20, 0x1p-76, 0x1.00000000008p+0, 0x1.557555555560cp-85, -0x1.27ce7d27c56b4p-139},
+    {fn_cosh, 0x1p+0, 0x0p+0, 0x1.8b07551d9f55p+0, 0x1.30af4a040065bp-54, -0x1.b099561407223p-108},
+    {fn_cosh, 0x1.632p+9, -0x1p-46, 0x1.987d23750adcp+1023, -0x1.844c087053334p+969, 0x1.a987bffe8fe42p+915},
+    {fn_cosh, -0x1.62f3333333333p+9, 0x1p-46, 0x1.1fdb71f933572p+1023, -0x1.eef995138e98ap+959, 0x1.db4abc8ff4fd8p+905},
+    {fn_tanh, 0x1p-40, 0x1.8p-96, 0x1p-40, 0x1.7fffffaaaaaabp-96, -0x1.555555b555555p-150},
+    {fn_tanh, 0x1.fffffffffffffp-28, 0x1p-82, 0x1.fffffffffffffp-28, 0x1.5555555555559p-84, -0x1.99999999999ap-138},
+    {fn_tanh, 0x1p-27, 0x0p+0, 0x1p-27, -0x1.5555555555555p-83, -0x1.999999999999ap-138},
+    {fn_tanh, 0x1p-2, 0x1p-57, 0x1.f597ea69a1c86p-3, 0x1.6af60be183a57p-58, -0x1.4a57888fd859fp-112},
+    {fn_tanh, 0x1.7ffffffffffffp-1, 0x1p-55, 0x1.45323e552f228p-1, -0x1.2d42c9517e9f2p-55, -0x1.7a9e39b9d7818p-113},
+    {fn_tanh, 0x1.8p-1, 0x0p+0, 0x1.45323e552f228p-1, 0x1.39d5832bf78fbp-56, 0x1.1448060b1351ep-112},
+    {fn_tanh, -0x1.4p+1, 0x1p-54, -0x1.f9258260a71c2p-1, 0x1.dfb70c3afeeb1p-56, 0x1.c72da42d999cp-112},
+    {fn_tanh, 0x1.31p+4, 0x1p-51, 0x1p+0, -0x1.ff068955ef6bbp-55, 0x1.b8a91bedd0806p-109},
+    {fn_tanh, 0x1.2cp+5, -0x1p-50, 0x1p+0, -0x1.bd109d9d94be8p-108, -0x1.18c4073267e04p-162},
+    {fn_asinh, 0x1p-40, 0x1.8p-96, 0x1p-40, 0x1.7fffffd555555p-96, 0x1.5555552555556p-150},
+    {fn_asinh, 0x1.7ffffffffffffp-1, 0x1p-55, 0x1.62e42fefa39efp-1, -0x1.9081748c9a647p-55, -0x1.7f2cc1aefab94p-113},
+    {fn_asinh, 0x1.8p-1, 0x0p+0, 0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56, 0x1.7b57a079a1934p-111},
+    {fn_asinh, -0x1.8p+0, 0x1p-54, -0x1.31dc0090b63d8p+0, -0x1.129ebde8cc019p-54, -0x1.ba3b2ebb45e0dp-109},
+    {fn_asinh, 0x1.2a05f2p+33, 0x1p-21, 0x1.7b810429a7c2ap+4, 0x1.82c03cfad789dp-50, 0x1.5eb21db7ea315p-104},
+    {fn_asinh, 0x1.fffffffffffffp+53, 0x1p-1, 0x1.30fc1931f09cap+5, -0x1.c42f4028d4ae5p-49, 0x1.24ffa6f4436d4p-104},
+    {fn_asinh, 0x1.0000000000001p+54, -0x1p+0, 0x1.30fc1931f09cap+5, -0x1.a02f4028d4ae5p-49, 0x1.ddff4de886da9p-105},
+    {fn_asinh, -0x1.7e43c8800759cp+996, 0x1p+942, -0x1.59bbfd8b83e44p+9, 0x1.3b39df0a0d8a3p-45, -0x1.460510aad1b1dp-99},
+    {fn_acosh, 0x1p+0, 0x1p-130, 0x1.6a09e667f3bcdp-65, -0x1.bdd3413b26456p-119, 0x1.57d3e3353e1fep-173},
+    {fn_acosh, 0x1p+0, 0x1p-110, 0x1.6a09e667f3bcdp-55, -0x1.bdd3413b26456p-109, 0x1.504904366c58bp-163},
+    {fn_acosh, 0x1.000000004p+0, 0x1p-56, 0x1.6a09e93bfffbep-17, 0x1.4de9359b6bef1p-71, -0x1.9874999a1c585p-125},
+    {fn_acosh, 0x1.3ffffffffffffp+0, 0x1p-55, 0x1.62e42fefa39edp-1, -0x1.fdc18dee254fbp-57, -0x1.096600b5c6c82p-111},
+    {fn_acosh, 0x1.4p+0, 0x0p+0, 0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56, 0x1.7b57a079a1934p-111},
+    {fn_acosh, 0x1p+1, 0x1p-53, 0x1.5124271980435p+0, -0x1.a32de2cbdaabap-56, -0x1.8e7a69ba3ab2cp-110},
+    {fn_acosh, 0x1.2a05f2p+33, 0x1p-21, 0x1.7b810429a7c2ap+4, 0x1.82bfde8853579p-50, -0x1.c6e13aada8dd7p-105},
+    {fn_acosh, 0x1.fffffffffffffp+53, 0x1p-1, 0x1.30fc1931f09cap+5, -0x1.c42f4028d4ae5p-49, 0x1.1cffa6f4436d4p-104},
+    {fn_acosh, 0x1.0000000000001p+54, -0x1p+0, 0x1.30fc1931f09cap+5, -0x1.a02f4028d4ae5p-49, 0x1.cdff4de886da9p-105},
+    {fn_acosh, 0x1.7e43c8800759cp+996, 0x1p+942, 0x1.59bbfd8b83e44p+9, -0x1.3a8e6e0bf5c29p-45, -0x1.1d4f7df3d0485p-104},
+    {fn_atanh, 0x1p-40, 0x1.8p-96, 0x1p-40, 0x1.8000005555555p-96, 0x1.555555b555556p-150},
+    {fn_atanh, 0x1p-2, 0x1p-57, 0x1.058aefa811452p-2, -0x1.b5b390d72decdp-57, -0x1.1547b6c58b8dfp-113},
+    {fn_atanh, -0x1p-1, 0x1p-56, -0x1.193ea7aad030ap-1, -0x1.b2fe5bb8aa96ap-55, -0x1.299278530b4a1p-109},
+    {fn_atanh, 0x1.8p-1, 0x1p-55, 0x1.f2272ae325a58p-1, -0x1.947722449e90ap-57, -0x1.a4fca38b0502p-116},
+    {fn_atanh, 0x1.fffffffffffffp-1, 0x1p-56, 0x1.2c82015a548c6p+4, 0x1.3cf1fa3ccc137p-50, 0x1.7b765f94fa129p-104},
+    {fn_atanh, 0x1p+0, -0x1p-60, 0x1.52417db067f38p+4, -0x1.0c725f1a63879p-56, 0x1.31e89e7dc00a5p-111},
+    {fn_atanh, -0x1p+0, 0x1p-200, -0x1.16a529a32777dp+6, 0x1.781e7c37fda4ep-49, 0x1.8f1419804011bp-103},
+  };
+  for (hyp_case_fp64 c : cases)
+  {
+    const T r = call(c.fn, T(c.x_hi, c.x_lo));
+    assert(rel_err_u2(r, c) <= tolerance[c.fn]);
+  }
+}
+
 template <class F>
 struct exact_case
 {
@@ -231,6 +426,26 @@ TEST_HOST_DEVICE_FUNC void test_exact(bool high)
     };
     check_exact<T>(atanh_cases, true);
   }
+}
+
+// The same for double limbs: tanh is +-1 from 38 on, and the odd functions return an argument
+// below 2^-54.
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_exact_fp64()
+{
+  const exact_case<double> cases[] = {
+    {fn_cosh, 0.0, 0.0, 1.0},
+    {fn_cosh, -0.0, 0.0, 1.0},
+    {fn_cosh, 0x1p-60, 0.0, 1.0},
+    {fn_acosh, 1.0, 0.0, 0.0},
+    {fn_tanh, 38.0, 0.0, 1.0},
+    {fn_tanh, -40.0, 0.0, -1.0},
+    {fn_sinh, 0x1p-55, 0.0, 0x1p-55},
+    {fn_tanh, -0x1p-55, 0.0, -0x1p-55},
+    {fn_asinh, 0x1p-60, 0.0, 0x1p-60},
+    {fn_atanh, -0x1p-70, 0.0, -0x1p-70},
+  };
+  check_exact<T>(cases, true);
 }
 
 template <class T, class F>
@@ -364,6 +579,40 @@ TEST_HOST_DEVICE_FUNC void test_range_ends()
   check_exact<T>(cases, false);
 }
 
+// Results at the ends of the fp64mp2 range. sinh and cosh are finite past ln(2^1024) = 709.78,
+// where exp overflows, up to ln(2^1025) = 710.476; tanh rounds to 1 before 38; acosh and atanh
+// of a high limb of 1 depend on a subnormal low limb; and asinh and acosh are finite at DBL_MAX.
+template <class T>
+TEST_HOST_DEVICE_FUNC void test_range_ends_fp64()
+{
+  const double inf                 = cuda::std::numeric_limits<double>::infinity();
+  const exact_case<double> cases[] = {
+    {fn_sinh, 0x1.62e42fefa39fp+9, 0.0, 0x1.0000000000195p+1023},
+    {fn_sinh, 710.0, 0.0, 0x1.3e21a464507f9p+1023},
+    {fn_sinh, 0x1.633ce8fb9f87dp+9, 0.0, 0x1.ffffffffffd3bp+1023}, // the double below ln(2^1025)
+    {fn_sinh, 0x1.633ce8fb9f87ep+9, 0.0, inf}, // and the one above
+    {fn_sinh, -710.0, 0.0, -0x1.3e21a464507f9p+1023},
+    {fn_sinh, 710.5, 0.0, inf},
+    {fn_sinh, -1.0e4, 0.0, -inf},
+    {fn_cosh, 710.0, 0.0, 0x1.3e21a464507f9p+1023},
+    {fn_cosh, 0x1.633ce8fb9f87dp+9, 0.0, 0x1.ffffffffffd3bp+1023},
+    {fn_cosh, 0x1.633ce8fb9f87ep+9, 0.0, inf},
+    {fn_cosh, -710.0, 0.0, 0x1.3e21a464507f9p+1023},
+    {fn_cosh, -1.0e4, 0.0, inf},
+    {fn_tanh, 37.5, 0.0, 1.0},
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
+    {fn_acosh, 1.0, 0x1p-1074, 0x1.6a09e667f3bcdp-537},
+#endif // !TEST_HAS_CUDA_FAST_MATH
+    {fn_acosh, 0x1.fffffffffffffp+1023, 0.0, 0x1.633ce8fb9f87ep+9},
+    {fn_asinh, -0x1.fffffffffffffp+1023, 0.0, -0x1.633ce8fb9f87ep+9},
+#if !TEST_HAS_CUDA_FAST_MATH // subnormal operand, result or low limb: flushed to zero on the device
+    {fn_atanh, 1.0, -0x1p-1074, 0x1.74910d52d3052p+8},
+    {fn_atanh, -1.0, 0x1p-1074, -0x1.74910d52d3052p+8},
+#endif // !TEST_HAS_CUDA_FAST_MATH
+  };
+  check_exact<T>(cases, false);
+}
+
 int main(int, char**)
 {
   test_accuracy<cuda::fp32mp2>(false);
@@ -378,6 +627,19 @@ int main(int, char**)
   test_range_ends<cuda::fp32mp2>();
   test_range_ends<cuda::fp32mp2_low>();
   test_range_ends<cuda::fp32mp2_high>();
+
+  test_accuracy_fp64<cuda::fp64mp2>();
+  test_accuracy_fp64<cuda::fp64mp2_low>();
+  test_accuracy_fp64<cuda::fp64mp2_high>();
+  test_exact_fp64<cuda::fp64mp2>();
+  test_exact_fp64<cuda::fp64mp2_low>();
+  test_exact_fp64<cuda::fp64mp2_high>();
+  test_special_values<cuda::fp64mp2, double>();
+  test_special_values<cuda::fp64mp2_low, double>();
+  test_special_values<cuda::fp64mp2_high, double>();
+  test_range_ends_fp64<cuda::fp64mp2>();
+  test_range_ends_fp64<cuda::fp64mp2_low>();
+  test_range_ends_fp64<cuda::fp64mp2_high>();
 
   return 0;
 }

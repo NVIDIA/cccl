@@ -195,10 +195,10 @@ exists for the given operator and type combination, it returns an internal senti
      - N/A
    * - ``cuda::minimum``
      - ``numeric_limits<T>::max()``
-     - ``+infinity``
+     - ``+infinity`` if supported, otherwise ``numeric_limits<T>::max()``
    * - ``cuda::maximum``
      - ``numeric_limits<T>::lowest()``
-     - ``-infinity``
+     - ``-infinity`` if supported, otherwise ``numeric_limits<T>::lowest()``
 
 .. note::
 
@@ -259,10 +259,10 @@ exists for the given operator and type combination, it returns an internal senti
      - N/A
    * - ``cuda::minimum``
      - ``numeric_limits<T>::lowest()``
-     - ``-infinity``
+     - ``-infinity`` if supported, otherwise ``numeric_limits<T>::lowest()``
    * - ``cuda::maximum``
      - ``numeric_limits<T>::max()``
-     - ``+infinity``
+     - ``+infinity`` if supported, otherwise ``numeric_limits<T>::max()``
 
 .. note::
 

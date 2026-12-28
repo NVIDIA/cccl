@@ -102,6 +102,15 @@ TEST_FUNC constexpr void test_type(float val)
 
 TEST_FUNC constexpr bool test(float val)
 {
+#if _CCCL_HAS_CONSTEXPR_BIT_CAST() || TEST_CUDA_COMPILER(NVRTC)
+  static_assert(!cuda::std::signbit(0.0f));
+  static_assert(cuda::std::signbit(-0.0f));
+  static_assert(!cuda::std::signbit(0.0));
+  static_assert(cuda::std::signbit(-0.0));
+  static_assert(!cuda::std::signbit(1.0f));
+  static_assert(cuda::std::signbit(-1.0));
+#endif // _CCCL_HAS_CONSTEXPR_BIT_CAST() || TEST_CUDA_COMPILER(NVRTC)
+
   test_type<float>(val);
   test_type<double>(val);
 #if _CCCL_HAS_LONG_DOUBLE()

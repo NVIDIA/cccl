@@ -1,9 +1,9 @@
 #include <thrust/device_vector.h>
 #include <thrust/extrema.h>
+#include <thrust/host_vector.h>
 #include <thrust/random.h>
 #include <thrust/reduce.h>
 
-#include <cstddef>
 #include <iostream>
 
 // This example shows how to compute a bounding box
@@ -70,23 +70,19 @@ struct bbox_union
 
 int main()
 {
-  const size_t N = 40;
-
-  // allocate storage for points
-  thrust::device_vector<point2d> points(N);
-
-  // generate some random points in the unit square
+  // generate the points on the host and copy them to the device in one batch
+  thrust::host_vector<point2d> host_points(40);
   thrust::default_random_engine rng;
   thrust::uniform_real_distribution<float> u01(0.0f, 1.0f);
-  for (size_t i = 0; i < N; i++)
+  for (auto& point : host_points)
   {
-    const float x = u01(rng);
-    const float y = u01(rng);
-    points[i]     = point2d(x, y);
+    point = point2d{u01(rng), u01(rng)};
   }
 
-  // initial bounding box contains first point
-  const bbox init(points[0], points[0]);
+  const thrust::device_vector<point2d> points(host_points);
+
+  // initialize the bounding box without reading back from the device
+  const bbox init{host_points.front()};
 
   // compute the bounding box for the point set
   const bbox result = thrust::reduce(points.begin(), points.end(), init, bbox_union{});

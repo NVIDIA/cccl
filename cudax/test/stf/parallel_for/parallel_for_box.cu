@@ -90,8 +90,22 @@ int main()
     checkedB = true;
   };
 
+  /*
+   * Test a shape with more than 2^32 indices: the last index must be visited
+   */
+  const size_t N_large = (size_t(1) << 32) + 1;
+  int last_visited     = 0;
+  auto lC              = ctx.logical_data(make_slice(&last_visited, 1));
+  ctx.parallel_for(box(N_large), lC.rw())->*[=] _CCCL_DEVICE(size_t i, auto sC) {
+    if (i == N_large - 1)
+    {
+      sC(0) = 1;
+    }
+  };
+
   ctx.finalize();
 
   assert(checkedA);
   assert(checkedB);
+  _CCCL_ASSERT(last_visited == 1, "Invalid result");
 }

@@ -162,14 +162,17 @@ using max_segment_size_list = nvbench::enum_type_list< //
   2048,
   4096,
   8192
-// need these, waiting for implementation to catch up
-#if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
+#if TUNE_BACKEND == 1
   ,
   16384,
   32768,
   65536,
   131072,
-  262144,
+  262144
+#endif
+// need these, waiting for implementation to catch up
+#if 0 // NOLINT(readability-avoid-unconditional-preprocessor-if)
+  ,
   524288,
   1048576
 #endif

@@ -113,7 +113,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>
+//!    #include <cub/thread/thread_reduce.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {

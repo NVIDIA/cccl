@@ -57,7 +57,7 @@ CUB_NAMESPACE_BEGIN
 //!
 //! .. code-block:: c++
 //!
-//!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+//!    #include <cub/block/block_discontinuity.cuh>
 //!
 //!    __global__ void ExampleKernel(...)
 //!    {
@@ -357,7 +357,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -434,7 +434,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -527,7 +527,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -619,7 +619,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -728,7 +728,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -847,7 +847,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -981,7 +981,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {
@@ -1114,7 +1114,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>   // or equivalently <cub/block/block_discontinuity.cuh>
+  //!    #include <cub/block/block_discontinuity.cuh>
   //!
   //!    __global__ void ExampleKernel(...)
   //!    {

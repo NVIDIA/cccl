@@ -265,7 +265,7 @@ void Test()
 // Documentation examples
 //---------------------------------------------------------------------
 
-// example-begin exclusive-sum-array
+// example-begin exclusive-sum-array-basic
 __global__ void ExclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -290,9 +290,9 @@ __global__ void ExclusiveSumArrayKernel(int* d_data)
     d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end exclusive-sum-array
+// example-end exclusive-sum-array-basic
 
-// example-begin exclusive-sum-single
+// example-begin exclusive-sum-single-basic
 __global__ void ExclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -310,7 +310,7 @@ __global__ void ExclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end exclusive-sum-single
+// example-end exclusive-sum-single-basic
 
 // example-begin exclusive-sum-aggregate
 __global__ void ExclusiveSumAggregateKernel(int* d_data)
@@ -415,7 +415,7 @@ __global__ void ExclusiveScanSingleKernel(int* d_data)
 }
 // example-end exclusive-scan-single
 
-// example-begin inclusive-scan-prefix-callback
+// example-begin inclusive-sum-prefix-callback
 __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
 {
   // Specialize BlockLoad, BlockStore, and BlockScan for a 1D block of 128 threads, 4 ints per thread
@@ -451,9 +451,9 @@ __global__ void InclusiveSumPrefixCallbackKernel(int* d_data, int num_items)
     __syncthreads();
   }
 }
-// example-end inclusive-scan-prefix-callback
+// example-end inclusive-sum-prefix-callback
 
-// example-begin inclusive-sum-array
+// example-begin inclusive-sum-array-basic
 __global__ void InclusiveSumArrayKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -478,9 +478,9 @@ __global__ void InclusiveSumArrayKernel(int* d_data)
     d_data[(threadIdx.x * 4) + i] = thread_data[i];
   }
 }
-// example-end inclusive-sum-array
+// example-end inclusive-sum-array-basic
 
-// example-begin inclusive-sum-single
+// example-begin inclusive-sum-single-basic
 __global__ void InclusiveSumSingleKernel(int* d_data)
 {
   // Specialize BlockScan for a 1D block of 128 threads of type int
@@ -498,7 +498,7 @@ __global__ void InclusiveSumSingleKernel(int* d_data)
   // Store result
   d_data[threadIdx.x] = thread_data;
 }
-// example-end inclusive-sum-single
+// example-end inclusive-sum-single-basic
 
 // example-begin exclusive-scan-array
 __global__ void ExclusiveScanArrayKernel(int* d_data)
