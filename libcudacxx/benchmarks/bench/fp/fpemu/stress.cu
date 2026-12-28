@@ -69,6 +69,9 @@ struct regime_sqrt_wide
 struct regime_sqrt_subnormal_edge
 {}; // 1/8 lanes have subnormal radicands
 
+struct regime_sub_cancel
+{}; // matching sign/exponent with 4..48 leading mantissa bits cancelling
+
 // ---- workload tags -------------------------------------------------------------------------
 struct work_horner_poly15
 {};
@@ -229,6 +232,17 @@ template <class Regime>
   else if constexpr (cuda::std::is_same_v<Regime, regime_sqrt_wide>)
   {
     return {rnd_double(rng, logr(-300, 300, false)), 0.0, 0.0};
+  }
+  else if constexpr (cuda::std::is_same_v<Regime, regime_sub_cancel>)
+  {
+    // Matching sign and top k in [4, 48] mantissa bits so a - b cancels 4..48+ binades.
+    const double a    = rnd_double(rng, logr(-100, 100, true));
+    const uint64_t u  = splitmix64(rng);
+    const uint32_t k  = 4u + (static_cast<uint32_t>(u) % 45u);
+    const uint64_t ba = cuda::std::bit_cast<uint64_t>(a);
+    const uint64_t lo = (1ULL << (52u - k)) - 1ULL;
+    const uint64_t bb = (ba & ~lo) | (splitmix64(rng) & lo);
+    return {a, cuda::std::bit_cast<double>(bb), 0.0};
   }
   else // regime_sqrt_subnormal_edge
   {
@@ -850,6 +864,7 @@ using fma_regimes =
                      regime_fma_subnormal_edge>;
 using div_regimes  = nvbench::type_list<regime_div_wide, regime_div_near_midpoint, regime_div_subnormal_edge>;
 using sqrt_regimes = nvbench::type_list<regime_sqrt_wide, regime_sqrt_subnormal_edge>;
+using sub_regimes  = nvbench::type_list<regime_sub_cancel>;
 using workloads   = nvbench::type_list<work_horner_poly15, work_nbody_tile, work_quadratic_disc, work_orient2d_twoprod>;
 using stress_accs = nvbench::type_list<acc_high, acc_mid>;
 } // namespace fpemu_stress
@@ -862,6 +877,7 @@ FPEMU_OP3(stress_fma,
           (fpemu_bench::logr(-100, 100, true)))
 FPEMU_OP2(stress_div, a / b, __ddiv_rn(a, b), (fpemu_bench::logr(-150, 150, true)), (fpemu_bench::logr(-150, 150, true)))
 FPEMU_OP1(stress_sqrt, cuda::sqrt(a), __dsqrt_rn(a), (fpemu_bench::logr(-300, 300, false)))
+FPEMU_OP2(stress_sub, a - b, __dsub_rn(a, b), (fpemu_bench::logr(-100, 100, true)), (fpemu_bench::logr(-100, 100, true)))
 
 NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::regime_fma_wide, "fma_wide", "FMA wide exponents");
 NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::regime_fma_cancel_sparse, "fma_cancel_1in16", "FMA 1/16 warp cancellation");
@@ -876,6 +892,7 @@ NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::regime_div_subnormal_edge, "div_subno
 NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::regime_sqrt_wide, "sqrt_wide", "Sqrt wide exponents");
 NVBENCH_DECLARE_TYPE_STRINGS(
   fpemu_stress::regime_sqrt_subnormal_edge, "sqrt_subnormal_1in8", "Sqrt 1/8 subnormal input");
+NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::regime_sub_cancel, "sub_cancel", "Sub 4..48-bit cancellation");
 
 NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::work_horner_poly15, "horner_poly15", "4x degree-15 Horner FMA");
 NVBENCH_DECLARE_TYPE_STRINGS(fpemu_stress::work_nbody_tile, "nbody_tile", "Tiled N-body (fma+div+sqrt)");
@@ -913,6 +930,17 @@ template <class Regime, class Type>
 _CCCL_HOST_API void bench_sqrt_regime_ref(nvbench::state& state, nvbench::type_list<Regime, Type>)
 {
   fpemu_stress::run_regime_bench<fpemu_bench::op_stress_sqrt, Regime, double>(state);
+}
+
+template <class Regime, class Type, class Acc>
+_CCCL_HOST_API void bench_sub_regime(nvbench::state& state, nvbench::type_list<Regime, Type, Acc>)
+{
+  fpemu_stress::run_regime_bench<fpemu_bench::op_stress_sub, Regime, fpemu_bench::emu_t<Type, Acc>>(state);
+}
+template <class Regime, class Type>
+_CCCL_HOST_API void bench_sub_regime_ref(nvbench::state& state, nvbench::type_list<Regime, Type>)
+{
+  fpemu_stress::run_regime_bench<fpemu_bench::op_stress_sub, Regime, double>(state);
 }
 
 template <class Work, class Type, class Acc>
@@ -953,6 +981,16 @@ NVBENCH_BENCH_TYPES(bench_sqrt_regime,
   .set_min_samples(10);
 NVBENCH_BENCH_TYPES(bench_sqrt_regime_ref, NVBENCH_TYPE_AXES(fpemu_stress::sqrt_regimes, fpemu_bench::ref_types))
   .set_name("sqrt_regime_ref")
+  .set_type_axes_names({"Func{ct}", "Type{ct}"})
+  .set_min_samples(10);
+
+NVBENCH_BENCH_TYPES(bench_sub_regime,
+                    NVBENCH_TYPE_AXES(fpemu_stress::sub_regimes, fpemu_bench::fp_types, fpemu_stress::stress_accs))
+  .set_name("sub_regime")
+  .set_type_axes_names({"Func{ct}", "Type{ct}", "Accuracy{ct}"})
+  .set_min_samples(10);
+NVBENCH_BENCH_TYPES(bench_sub_regime_ref, NVBENCH_TYPE_AXES(fpemu_stress::sub_regimes, fpemu_bench::ref_types))
+  .set_name("sub_regime_ref")
   .set_type_axes_names({"Func{ct}", "Type{ct}"})
   .set_min_samples(10);
 

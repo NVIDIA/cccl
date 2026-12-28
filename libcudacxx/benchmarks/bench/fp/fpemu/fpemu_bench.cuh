@@ -165,8 +165,8 @@ struct input_range
 [[nodiscard]] _CCCL_HOST_DEVICE_API _CCCL_FORCEINLINE double rnd_double(uint64_t& state, const input_range& r) noexcept
 {
   const uint64_t u    = splitmix64(state);
-  const uint64_t span = static_cast<uint64_t>(static_cast<int64_t>(r.emax) - static_cast<int64_t>(r.emin) + 1);
-  const int e         = r.emin + static_cast<int>((u >> 52) % span);
+  const uint32_t span = static_cast<uint32_t>(r.emax - r.emin + 1);
+  const int e         = r.emin + static_cast<int>(static_cast<uint32_t>(u >> 52) % span);
   const uint64_t sign = r.with_sign ? (u & (1ULL << 63)) : 0ULL;
   const uint64_t exp  = static_cast<uint64_t>(e + 1023) << 52;
   const uint64_t mant = u & ((1ULL << 52) - 1ULL);
@@ -303,6 +303,47 @@ _CCCL_KERNEL_ATTRIBUTES void chain_kernel(int reps, unsigned char* sink, uint32_
   if (never)
   {
     sink[tid] = static_cast<unsigned char>(fold_bits(r));
+  }
+}
+
+// Single-thread latency chain averaged over multiple operand sets so branch- and
+// exponent-dependent ops (div, fma, sqrt) do not reflect one seed.
+template <class Op, class T>
+_CCCL_KERNEL_ATTRIBUTES void latency_kernel(int seeds, int reps_per_seed, unsigned char* sink, uint32_t never)
+{
+  uint64_t rng = 0x243f6a8885a308d3ULL;
+  uint32_t acc = 0u;
+  for (int s = 0; s < seeds; ++s)
+  {
+    T a = from_double<T>(rnd_double(rng, Op::in0()));
+    T b = from_double<T>(rnd_double(rng, Op::in1()));
+    T c = from_double<T>(rnd_double(rng, Op::in2()));
+    T r = a;
+
+#pragma unroll 16
+    for (int i = 0; i < reps_per_seed; ++i)
+    {
+      r = eval<Op, T>(a, b, c);
+      chain_bits(r, a);
+      if constexpr (Op::arity >= 2)
+      {
+        chain_bits(r, b);
+      }
+      if constexpr (Op::arity >= 3)
+      {
+        chain_bits(r, c);
+      }
+    }
+
+    const uint32_t f = fold_bits(r);
+    acc ^= f;
+    // Feed the completed chain into the next seed so operand sets execute serially.
+    rng ^= static_cast<uint64_t>(f);
+  }
+
+  if (never)
+  {
+    sink[0] = static_cast<unsigned char>(acc);
   }
 }
 
@@ -581,19 +622,22 @@ _CCCL_HOST_API void time_latency(nvbench::state& state)
     state.skip("No CUDA device");
     return;
   }
-  constexpr int reps         = 4096;
-  const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
+  constexpr int seeds         = 16;
+  constexpr int reps_per_seed = 512;
+  constexpr int evals         = seeds * reps_per_seed;
+  const cuda::device_ref dev  = cuda::devices[state.get_device()->get_id()];
   const cuda::stream init_stream{dev};
   auto pool = cuda::device_default_memory_pool(dev);
   auto sink = cuda::make_buffer<unsigned char>(init_stream, pool, 1, cuda::no_init);
   init_stream.sync();
 
   auto cfg = cuda::make_config(cuda::grid_dims<1>(), cuda::block_dims<1>());
-  state.add_element_count(reps, "Evaluations");
+  state.add_element_count(evals, "Evaluations");
   state.exec(nvbench::exec_tag::no_batch, [&](nvbench::launch& launch) {
-    cuda::launch(cuda::stream_ref{launch.get_stream()}, cfg, chain_kernel<Op, T>, reps, sink.data(), 0u);
+    cuda::launch(
+      cuda::stream_ref{launch.get_stream()}, cfg, latency_kernel<Op, T>, seeds, reps_per_seed, sink.data(), 0u);
   });
-  add_clock_summary(state, reps, false);
+  add_clock_summary(state, evals, false);
 }
 
 template <class Op, class Type, class Acc>

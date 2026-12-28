@@ -16,7 +16,7 @@ file:
 | `libcudacxx.bench.fp.fpmp.special.base` | erf, erfc, erfcx, erfinv, erfcinv, normcdf, normcdfinv, boys_f0 |
 | `libcudacxx.bench.fp.fpmp.rounding.base` | floor, ceil, round, trunc, rint, nearbyint, fmod, remainder |
 | `libcudacxx.bench.fp.fpemu.arith.base` | add, sub, mul, div, fma, sqrt |
-| `libcudacxx.bench.fp.fpemu.stress.base` | fma/div/sqrt cold-path regimes and multi-op workloads (`horner_poly15`, `nbody_tile`, `quadratic_disc`, `orient2d_twoprod`) |
+| `libcudacxx.bench.fp.fpemu.stress.base` | sub/fma/div/sqrt cold-path regimes and multi-op workloads (`horner_poly15`, `nbody_tile`, `quadratic_disc`, `orient2d_twoprod`) |
 
 Every executable holds two benchmarks, `throughput` and `latency`, over the type axes `Func{ct}`,
 `Type{ct}` (`fp32mp2`, `fp64mp2`) and `Accuracy{ct}` (`low`, `mid`, `high`; the `{ct}` suffix marks
@@ -58,11 +58,16 @@ u²: the accuracy column is for tracking regressions, not for the last digit of 
 
 `fpemu/` follows the same `throughput`, `latency`, `ref_throughput`, and `ref_latency` structure
 over `Type{ct}` (`fp64emu`, `fp64emu_unpacked`) and `Accuracy{ct}` (`low`, `mid`, `high`),
-comparing against IEEE-754 `double` with `MaxULP` instead of `u2` (`Check` enforces 0 ULP for
-`high`, <= 2 ULP for `mid`, and >= 18 `Bits` for `low`). `fpemu/stress.cu` adds regime
-microbenchmarks (wide exponents, TwoProd cancellation, near-midpoint rounding, subnormal and
-overflow edges) and four multi-op kernels (`horner_poly15`, `nbody_tile`, `quadratic_disc`,
-`orient2d_twoprod`). Run it through the same driver with `--bench fpemu`.
+comparing against IEEE-754 `double` with `MaxULP` instead of `u2`. `latency` averages 16 operand
+sets sequentially (16 × 512 dependent evaluations) so branch- and exponent-dependent ops do not
+reflect one seed. `Check` enforces 0 ULP for `high`, <= 2 ULP for `mid`, and >= 18 `Bits` for
+`low`; for `low`, `Check` takes the smaller relative error against full `double` and against the
+same op on 24-bit-truncated inputs, so a cancelling `sub`/`low` can show raw `Bits` below 18
+against full `double` while still passing the 24-bit contract. `fpemu/stress.cu` adds regime
+microbenchmarks (wide exponents, `sub_cancel` 4..48-bit cancellation, TwoProd cancellation,
+near-midpoint rounding, subnormal and overflow edges) and four multi-op kernels (`horner_poly15`,
+`nbody_tile`, `quadratic_disc`, `orient2d_twoprod`). Run it through the same driver with
+`--bench fpemu`.
 
 ## Building and running
 
