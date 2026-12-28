@@ -100,8 +100,7 @@ SHFL_UP_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_m
 CCCL_DEPRECATED_BECAUSE("Use cuda::ptx::shfl_sync_down()") _CCCL_DEVICE_API _CCCL_FORCEINLINE unsigned int
 SHFL_DOWN_SYNC(unsigned int word, int src_offset, int flags, unsigned int member_mask)
 {
-  return ::cuda::ptx::shfl_sync_down(
-    word, static_cast<unsigned>(src_offset), static_cast<unsigned>(flags), member_mask);
+  return ::cuda::ptx::shfl_sync_down(word, static_cast<unsigned>(src_offset), static_cast<unsigned>(flags), member_mask);
 }
 
 #endif // _CCCL_DOXYGEN_INVOKED
