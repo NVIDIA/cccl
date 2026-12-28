@@ -11,8 +11,7 @@
 // fpmp trigonometric functions in radians and in units of pi.
 // The operations and their inputs: libcudacxx/test/support/fpmp/ops.h.
 
-#include <cmath>
-
+#include "fpmp/ops.h"
 #include "fpmp_bench.cuh"
 #include <nvbench/nvbench.cuh>
 
