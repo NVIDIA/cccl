@@ -13,6 +13,8 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/block/block_load.cuh>
+#include <cub/block/block_store.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
@@ -20,6 +22,7 @@
 
 #include <cuda/__cmath/ilog.h>
 #include <cuda/__cmath/min_max.h>
+#include <cuda/__utility/in_range.h>
 #include <cuda/__warp/warp_shuffle.h>
 
 CUB_NAMESPACE_BEGIN
@@ -134,7 +137,7 @@ class block_merge_register_staged
       for (int item = 0; item < items_per_thread; ++item)
       {
         const int rank = window.begin + item;
-        if (rank >= position && rank < stop)
+        if (::cuda::in_range(rank, position, stop - 1))
         {
           const key_t key = cursor.next();
           out[item]       = key;
@@ -159,7 +162,8 @@ public:
 
     if (runs == 1)
     {
-      MergePolicy::load(keys, linear_tid, total, out);
+      const key_t* input = keys;
+      _CUB::LoadDirectBlocked(linear_tid, input, out, total, key_t{});
       return;
     }
     _CCCL_PRAGMA_UNROLL_FULL()
@@ -196,11 +200,14 @@ public:
       ::__syncthreads(); // Finish all reads before overwriting the shared input.
       if (paired)
       {
-        MergePolicy::store(keys, pair_window, staged);
+        if (pair_window.begin < pair_window.end)
+        {
+          _CUB::StoreDirectBlocked(0, keys + pair_window.begin, staged, pair_window.end - pair_window.begin);
+        }
       }
-      else
+      else if (thread_window.begin < thread_window.end)
       {
-        MergePolicy::store(keys, thread_window, out);
+        _CUB::StoreDirectBlocked(linear_tid, keys, out, total);
       }
       ::__syncthreads(); // Publish this round before the next one reads it.
     }
@@ -213,7 +220,11 @@ public:
     key_t out[items_per_thread];
     merge(keys, offsets, runs, out, compare_op);
     ::__syncthreads();
-    MergePolicy::store(keys, layout_t::thread_window(linear_tid, offsets[runs]), out);
+    const int total = offsets[runs];
+    if (linear_tid * items_per_thread < total)
+    {
+      _CUB::StoreDirectBlocked(linear_tid, keys, out, total);
+    }
     ::__syncthreads();
     return keys;
   }

@@ -13,6 +13,7 @@
 #  pragma system_header
 #endif // no system header
 
+#include <cub/block/block_load.cuh>
 #include <cub/util_namespace.cuh>
 
 #include <cuda/__cmath/ilog.h>
@@ -175,7 +176,7 @@ public:
   {
     const key_t* result = merge_to_shared(keys, offsets, runs, compare_op);
 
-    MergePolicy::load(result, linear_tid, offsets[runs], out);
+    _CUB::LoadDirectBlocked(linear_tid, result, out, offsets[runs], key_t{});
   }
 };
 } // namespace detail

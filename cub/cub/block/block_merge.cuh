@@ -15,7 +15,6 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_merge_sort.cuh>
-#include <cub/block/block_store.cuh>
 #include <cub/block/specializations/block_merge_ping_pong.cuh>
 #include <cub/block/specializations/block_merge_register_staged.cuh>
 #include <cub/detail/uninitialized.cuh>
@@ -28,6 +27,7 @@
 #include <cuda/__cmath/min_max.h>
 #include <cuda/__cmath/pow2.h>
 #include <cuda/__memory/address_space.h>
+#include <cuda/__utility/in_range.h>
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__limits/numeric_limits.h>
 #include <cuda/std/__numeric/midpoint.h>
@@ -93,8 +93,8 @@ struct block_merge_pair
 template <int BlockThreads, int ItemsPerThread, bool UseWarpPairs = false>
 struct block_merge_layout
 {
-  static_assert(BlockThreads > 0 && BlockThreads <= 1024);
-  static_assert(ItemsPerThread > 0 && ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() - 2,
+  static_assert(::cuda::in_range(BlockThreads, 1, 1024));
+  static_assert(::cuda::in_range(ItemsPerThread, 1, (::cuda::std::numeric_limits<int>::max)() - 2),
                 "Per-thread merge capacity must fit in int");
   static_assert(ItemsPerThread <= ((::cuda::std::numeric_limits<int>::max)() - 1) / BlockThreads,
                 "Tile storage including the slack key must fit in int");
@@ -107,7 +107,7 @@ struct block_merge_layout
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_window
   thread_window(const int tid, const int total)
   {
-    _CCCL_ASSERT(tid >= 0 && tid < BlockThreads && total >= 0 && total <= tile_size,
+    _CCCL_ASSERT(::cuda::in_range(tid, 0, BlockThreads - 1) && ::cuda::in_range(total, 0, tile_size),
                  "Thread and live count must be within the tile");
 
     const int begin = tid * ItemsPerThread;
@@ -123,7 +123,7 @@ struct block_merge_layout
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static int effective_runs(const int runs)
   {
-    _CCCL_ASSERT(runs >= 1 && runs <= 32, "Run count must be between 1 and 32");
+    _CCCL_ASSERT(::cuda::in_range(runs, 1, 32), "Run count must be between 1 and 32");
 
     if (runs <= 2)
     {
@@ -181,10 +181,10 @@ struct block_merge_layout
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE static block_merge_window
   pair_window(const int count, const int log_threads, const int lane)
   {
-    _CCCL_ASSERT(count >= 0 && count <= tile_size, "Pair count must fit within the tile");
-    _CCCL_ASSERT(log_threads >= 0 && log_threads <= log_warps + 5, "Pair thread count must fit within the block");
+    _CCCL_ASSERT(::cuda::in_range(count, 0, tile_size), "Pair count must fit within the tile");
+    _CCCL_ASSERT(::cuda::in_range(log_threads, 0, log_warps + 5), "Pair thread count must fit within the block");
     const int threads = 1 << log_threads;
-    _CCCL_ASSERT(lane >= 0 && lane < threads, "Lane must be within the pair thread group");
+    _CCCL_ASSERT(::cuda::in_range(lane, 0, threads - 1), "Lane must be within the pair thread group");
 
     constexpr int items = ItemsPerThread;
 
@@ -302,22 +302,6 @@ struct block_merge_policy
     }
     return true;
   }
-
-  template <int Items>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void
-  load(const KeyT* keys, const int tid, const int total, KeyT (&out)[Items])
-  {
-    _CUB::LoadDirectBlocked(tid, keys, out, total, KeyT{});
-  }
-
-  template <int Items>
-  _CCCL_DEVICE_API _CCCL_FORCEINLINE static void store(KeyT* keys, const block_merge_window window, KeyT (&out)[Items])
-  {
-    if (window.begin < window.end)
-    {
-      _CUB::StoreDirectBlocked(0, keys + window.begin, out, window.end - window.begin);
-    }
-  }
 };
 } // namespace detail
 
@@ -384,12 +368,12 @@ template <typename KeyT,
           int BlockDimZ                 = 1>
 class BlockMerge
 {
-  static_assert(BlockDimX > 0 && BlockDimX <= 1024 && BlockDimY > 0 && BlockDimY <= 1024 && BlockDimZ > 0
-                && BlockDimZ <= 64);
+  static_assert(::cuda::in_range(BlockDimX, 1, 1024) && ::cuda::in_range(BlockDimY, 1, 1024)
+                && ::cuda::in_range(BlockDimZ, 1, 64));
   static constexpr int block_threads = BlockDimX * BlockDimY * BlockDimZ;
   static_assert(block_threads <= 1024);
   static_assert(ItemsPerThread > 0);
-  static_assert(MaxRuns >= 1 && MaxRuns <= 32);
+  static_assert(::cuda::in_range(MaxRuns, 1, 32));
   static_assert(ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / (::cuda::max) (1, block_threads),
                 "Tile size must fit in the int run offsets");
 
@@ -422,14 +406,14 @@ class BlockMerge
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int validate_offsets(const int* offsets, const int num_runs)
   {
-    _CCCL_ASSERT(num_runs >= 1 && num_runs <= MaxRuns, "Run count must be between 1 and MaxRuns");
+    _CCCL_ASSERT(::cuda::in_range(num_runs, 1, MaxRuns), "Run count must be between 1 and MaxRuns");
     const int total = offsets[num_runs];
-    _CCCL_ASSERT(offsets[0] == 0 && total >= 0 && total <= merge_policy_t::layout_t::tile_size,
+    _CCCL_ASSERT(offsets[0] == 0 && ::cuda::in_range(total, 0, merge_policy_t::layout_t::tile_size),
                  "Run offsets must describe a live prefix within the tile");
 #ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
     for (int run = 0; run < num_runs; ++run)
     {
-      _CCCL_ASSERT(offsets[run] >= 0 && offsets[run] <= offsets[run + 1] && offsets[run + 1] <= total,
+      _CCCL_ASSERT(::cuda::in_range(offsets[run + 1], offsets[run], total),
                    "Run boundaries must be nondecreasing and within the live prefix");
     }
 #endif // CCCL_ENABLE_DEVICE_ASSERTIONS
