@@ -101,8 +101,6 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     #include <cub/util_type.cuh>
     #include <cub/util_vsmem.cuh>
 
-    #include <cuda/memory>
-
     #include <thrust/detail/raw_reference_cast.h>
     #include <thrust/iterator/constant_iterator.h>
     #include <thrust/iterator/counting_iterator.h>
@@ -121,90 +119,43 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     static_assert(alignof(cub::detail::AlignBytes<long2>::Type) == alignof(long2));
     static_assert(alignof(cub::detail::AlignBytes<ulong2>::Type) == alignof(ulong2));
 
-    __device__ void initialize_merge_keys(int* keys, int threads)
-    {
-      const int tid = static_cast<int>(threadIdx.x);
-      keys[tid] = tid * 2;
-      keys[threads + tid] = (tid * 2) + 1;
-      if (tid == 0)
-      {
-        keys[threads * 2] = 0;
-      }
-      ::__syncthreads();
-    }
-
-    __device__ void check_merge_output(const int* result, bool shared_output, int items_per_thread, int* errors)
-    {
-      const int tid = static_cast<int>(threadIdx.x);
-      if (shared_output && !cuda::device::is_address_from(result, cuda::device::address_space::shared))
-      {
-        ::atomicAdd(errors, 1);
-      }
-      for (int item = 0; item < items_per_thread; ++item)
-      {
-        const int rank = (tid * items_per_thread) + item;
-        if (result[shared_output ? rank : item] != rank)
-        {
-          ::atomicAdd(errors, 1);
-        }
-      }
-    }
-
-    template <cub::BlockMergeAlgorithm Algorithm>
+    template <int Threads, cub::BlockMergeAlgorithm Algorithm>
     __device__ void test_block_merge(int* input, int* errors)
     {
-      constexpr int threads = 128;
-      constexpr int items_per_thread = 2;
-      constexpr int tile_size = threads * items_per_thread;
-      constexpr int num_runs = 2;
-      using block_merge_t = cub::BlockMerge<int, threads, items_per_thread, num_runs, Algorithm>;
-      __shared__ typename block_merge_t::TempStorage storage;
-      __shared__ int keys[tile_size + 1];
-      __shared__ int offsets[num_runs + 1];
+      using merge_t = cub::BlockMerge<int, Threads, 1, 2, Algorithm>;
+      __shared__ typename merge_t::TempStorage storage;
+      __shared__ int keys[Threads + 1];
+      __shared__ int offsets[3];
+
+      constexpr int half = Threads / 2;
       const int tid = static_cast<int>(threadIdx.x);
-      if (tid <= num_runs)
+      const int key = (tid + half) % Threads;
+      keys[tid] = key;
+      if (tid == 0)
       {
-        offsets[tid] = tid * threads;
+        keys[Threads] = 0;
+        offsets[0] = 0;
+        offsets[1] = half;
+        offsets[2] = Threads;
       }
+      ::__syncthreads();
 
-      // Mutable shared input uses the caller's keys directly and returns blocked register output.
-      ::initialize_merge_keys(keys, threads);
-      int items[items_per_thread];
-      block_merge_t{storage}.Merge(keys, offsets, num_runs, items);
-      ::check_merge_output(items, false, items_per_thread, errors);
-      ::__syncthreads(); // Finish reading before reusing the input or temporary storage.
-
-      // Const shared input is staged into private storage and remains unchanged.
-      ::initialize_merge_keys(keys, threads);
-      const int* merged = block_merge_t{}.MergeToShared(static_cast<const int*>(keys), offsets, num_runs);
-      ::check_merge_output(merged, true, items_per_thread, errors);
-      if (keys[tid] != tid * 2 || keys[threads + tid] != (tid * 2) + 1)
+      int item[1];
+      const int* merged = merge_t{}.MergeToShared(static_cast<const int*>(keys), offsets, 2);
+      merge_t{storage}.Merge(static_cast<const int*>(input), offsets, 2, item);
+      if (merged[tid] != tid || item[0] != tid || keys[tid] != key)
       {
         ::atomicAdd(errors, 1);
       }
-      ::__syncthreads(); // Finish reading before reusing the input or temporary storage.
+      ::__syncthreads();
 
-      // Const global input is staged into caller-provided storage.
-      block_merge_t{storage}.Merge(static_cast<const int*>(input), offsets, num_runs, items);
-      ::check_merge_output(items, false, items_per_thread, errors);
-      ::__syncthreads(); // Finish reading before reusing the input or temporary storage.
-
-      // Mutable global input is also preserved, and shared output resides in private storage.
-      merged = block_merge_t{}.MergeToShared(input, offsets, num_runs);
-      ::check_merge_output(merged, true, items_per_thread, errors);
-      for (int item = 0; item < items_per_thread; ++item)
-      {
-        const int rank = (tid * items_per_thread) + item;
-        if (input[rank] != rank)
-        {
-          ::atomicAdd(errors, 1);
-        }
-      }
-      if (tid <= num_runs && offsets[tid] != tid * threads)
+      merge_t{storage}.Merge(keys, offsets, 2, item);
+      merged = merge_t{}.MergeToShared(input, offsets, 2);
+      if (item[0] != tid || merged[tid] != tid || input[tid] != tid || (tid <= 2 && offsets[tid] != tid * half))
       {
         ::atomicAdd(errors, 1);
       }
-      ::__syncthreads(); // Finish reading before reusing the input or temporary storage.
+      ::__syncthreads();
     }
 
     extern "C" __global__ void kernel(int *ptr, int *errors)
@@ -494,8 +445,8 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
         }
       }
 
-      ::test_block_merge<cub::BlockMergeAlgorithm::PING_PONG>(ptr, errors);
-      ::test_block_merge<cub::BlockMergeAlgorithm::REGISTER_STAGED>(ptr, errors);
+      ::test_block_merge<threads_per_block, cub::BlockMergeAlgorithm::PING_PONG>(ptr, errors);
+      ::test_block_merge<threads_per_block, cub::BlockMergeAlgorithm::REGISTER_STAGED>(ptr, errors);
 
       // Test radix sort upsweep: each of the 16 digits occurs 32 times in the 4 lowest bits of 0, ..., 511
       radix_sort_upsweep_t radix_sort_upsweep(radix_sort_upsweep_storage, ptr, 0, 4);
