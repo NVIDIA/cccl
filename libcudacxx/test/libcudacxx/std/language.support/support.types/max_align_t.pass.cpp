@@ -21,7 +21,7 @@
 
 int main(int, char**)
 {
-#if TEST_STD_VER > 2023
+#if TEST_STD_VER >= 2026
   // P3247R2
   static_assert(cuda::std::is_trivially_copyable_v<cuda::std::max_align_t>);
   static_assert(cuda::std::is_trivially_default_constructible_v<cuda::std::max_align_t>);

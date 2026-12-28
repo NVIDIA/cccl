@@ -55,7 +55,7 @@
 #  elif __cplusplus <= 202302L
 #    define _CCCL_STD_VER 2023
 #  else
-#    define _CCCL_STD_VER 2024 // current year, or date of c++2c ratification
+#    define _CCCL_STD_VER 2026
 #  endif
 #endif // !_CCCL_COMPILER(MSVC)
 

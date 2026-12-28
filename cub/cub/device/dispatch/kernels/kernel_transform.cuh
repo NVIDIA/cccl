@@ -57,7 +57,6 @@
 #include <cuda/std/__type_traits/is_pointer.h>
 #include <cuda/std/__type_traits/is_same.h>
 #include <cuda/std/__type_traits/is_trivially_copyable.h>
-#include <cuda/std/__type_traits/is_trivially_default_constructible.h>
 #include <cuda/std/__type_traits/is_volatile.h>
 #include <cuda/std/__type_traits/remove_pointer.h>
 #include <cuda/std/__utility/forward.h>
@@ -1439,10 +1438,9 @@ _CCCL_DEVICE_API void transform_kernel_ublkcp(
 template <typename It>
 union kernel_arg
 {
-  aligned_unwrapped_ptr<It> aligned_ptr; // first member is trivial for contiguous iterators
-  static_assert(aligned_unwrapped_ptr<It>::unwrappable
-                || (::cuda::std::is_trivially_copyable_v<decltype(aligned_ptr)>
-                    && ::cuda::std::is_trivially_default_constructible_v<decltype(aligned_ptr)>) );
+  // We construct the active member explicitly and copy the argument with memcpy.
+  aligned_unwrapped_ptr<It> aligned_ptr;
+  static_assert(aligned_unwrapped_ptr<It>::unwrappable || ::cuda::std::is_trivially_copyable_v<decltype(aligned_ptr)>);
   It iterator; // may not be trivially [default|copy]-constructible
 
   // Sometimes It is not trivially [default|copy]-constructible (e.g.
