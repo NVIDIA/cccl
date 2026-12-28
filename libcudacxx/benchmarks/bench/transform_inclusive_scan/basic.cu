@@ -9,10 +9,9 @@
 //===----------------------------------------------------------------------===//
 
 #include <thrust/device_vector.h>
-#include <thrust/transform_scan.h>
 
-#include <cuda/memory_pool>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 
 #include <cstddef>
 

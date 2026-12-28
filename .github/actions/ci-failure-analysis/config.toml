@@ -2,7 +2,7 @@
 ":minimal" = "read"
 "/tmp/ci-logs" = "read"
 # codex-action installs the CLI under the hosted Node toolcache.
-"/opt/hostedtoolcache/node" = "read"
+"/home/runner/_work/_tool/node" = "read"
 
 [permissions.ci_triage.filesystem.":workspace_roots"]
 "." = "read"

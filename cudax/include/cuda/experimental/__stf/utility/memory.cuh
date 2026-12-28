@@ -262,9 +262,9 @@ _CCCL_HOST_API inline void deallocateHostMemory(void* p, size_t sz, cudaStream_t
     [](void* vp) {
       // The CUDA runtime calls this back, so an exception must not leave it.
       sump::abort->*[&] {
-        auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-        ::cuda::experimental::stf::deallocateHostMemory(args->second, args->first);
-        delete args;
+        auto pair_args = static_cast<::std::pair<size_t, void*>*>(vp);
+        ::cuda::experimental::stf::deallocateHostMemory(pair_args->second, pair_args->first);
+        delete pair_args;
       };
     },
     args.get()));
@@ -294,9 +294,9 @@ _CCCL_HOST_API inline void deallocateManagedMemory(void* p, size_t sz, cudaStrea
     stream,
     [](void* vp) {
       sump::abort->*[&] {
-        auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-        ::cuda::experimental::stf::deallocateManagedMemory(args->second, args->first);
-        delete args;
+        auto pair_args = static_cast<::std::pair<size_t, void*>*>(vp);
+        ::cuda::experimental::stf::deallocateManagedMemory(pair_args->second, pair_args->first);
+        delete pair_args;
       };
     },
     args.get()));
@@ -325,9 +325,9 @@ _CCCL_HOST_API inline cudaGraphNode_t deallocateHostMemory(
     .fn =
       [](void* vp) {
         sump::abort->*[&] {
-          auto args = static_cast<::std::pair<size_t, void*>*>(vp);
-          ::cuda::experimental::stf::deallocateHostMemory(args->second, args->first);
-          delete args;
+          auto pair_args = static_cast<::std::pair<size_t, void*>*>(vp);
+          ::cuda::experimental::stf::deallocateHostMemory(pair_args->second, pair_args->first);
+          delete pair_args;
         };
       },
     .userData = args.get()};

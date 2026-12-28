@@ -10,6 +10,7 @@
 
 #include <thrust/device_vector.h>
 
+#include <cuda/iterator>
 #include <cuda/std/execution>
 
 #include <cstddef>

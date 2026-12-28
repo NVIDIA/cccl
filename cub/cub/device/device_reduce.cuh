@@ -519,8 +519,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin
@@ -823,7 +822,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -935,8 +934,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1229,7 +1227,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1476,7 +1474,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1559,7 +1557,7 @@ public:
     using OutputValueT = typename OutputTupleT::Value;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -1602,7 +1600,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -1791,7 +1789,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh> // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!    #include <cuda/std/cstdint>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
@@ -1889,9 +1887,10 @@ public:
   //! @rst
   //! .. versionadded:: 2.2.0
   //!    First appears in CUDA Toolkit 12.3.
+  //! @endrst
+  //!
   //! @overload
   //! @note Uses ``cuda::std::less`` as comparison operator
-  //! @endrst
   _CCCL_TEMPLATE(typename InputIteratorT,
                  typename ExtremumOutIteratorT,
                  typename IndexOutIteratorT,
@@ -1942,8 +1941,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // Declare, allocate, and initialize device-accessible pointers
   //!    // for input and output
@@ -2027,7 +2025,7 @@ public:
     using init_value_t = detail::reduce::empty_problem_init_t<AccumT>;
 
     // Wrapped input iterator to produce index-value <OffsetT, InputT> tuples
-    using ArgIndexInputIteratorT = ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
+    using ArgIndexInputIteratorT = detail::ArgIndexInputIterator<InputIteratorT, OffsetT, OutputValueT>;
 
     const ArgIndexInputIteratorT d_indexed_in(d_in);
 
@@ -2638,8 +2636,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    thrust::device_vector<int> in = { 1, 2, 3, 4 };
   //!    thrust::device_vector<int> out(1);
@@ -2885,8 +2882,8 @@ public:
   //! .. literalinclude:: ../../../cub/test/catch2_test_device_reduce_env_api.cu
   //!     :language: c++
   //!     :dedent:
-  //!     :start-after: example-begin reduce-by-key-env
-  //!     :end-before: example-end reduce-by-key-env
+  //!     :start-after: example-begin reduce-by-key-env-determinism
+  //!     :end-before: example-end reduce-by-key-env-determinism
   //!
   //! @endrst
   //!
@@ -3011,8 +3008,7 @@ public:
   //!
   //! .. code-block:: c++
   //!
-  //!    #include <cub/cub.cuh>
-  //!    // or equivalently <cub/device/device_reduce.cuh>
+  //!    #include <cub/device/device_reduce.cuh>
   //!
   //!    // CustomMin functor
   //!    struct CustomMin

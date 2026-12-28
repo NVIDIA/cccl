@@ -6,8 +6,8 @@
 Reduce
 ======
 
-A reduction combines the values of a group's threads into one result, and
-the thread with rank 0 in the group receives it.
+A block or warp reduction combines the values of its threads into one
+result for rank 0. With ``this_thread()``, each caller sums its own items.
 :func:`~cuda.coop.cutlass.sum` adds the values, and
 :func:`~cuda.coop.cutlass.reduce` takes the operator as an argument.
 

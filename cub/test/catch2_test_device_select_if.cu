@@ -11,7 +11,7 @@
 #include <thrust/iterator/offset_iterator.h>
 #include <thrust/logical.h>
 #include <thrust/memory.h>
-#include <thrust/partition.h>
+#include <thrust/partition.h> // IWYU pragma: keep
 #include <thrust/sequence.h>
 
 #include <cuda/functional>
@@ -20,10 +20,10 @@
 #include <cuda/std/limits>
 
 #include <algorithm>
-#include <cstddef>
+#include <cstddef> // IWYU pragma: keep
 #include <cstdint>
 
-#include "catch2_test_custom_streams.cuh"
+#include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_device_select_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"

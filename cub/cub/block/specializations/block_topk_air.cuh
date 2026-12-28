@@ -17,10 +17,10 @@
 #include <cub/block/radix_rank_sort_operations.cuh>
 #include <cub/detail/null_type.cuh>
 #include <cub/detail/numeric_traits.cuh>
+#include <cub/detail/row_major_tid.cuh>
 #include <cub/detail/uninitialized.cuh>
 #include <cub/device/dispatch/dispatch_common.cuh>
 #include <cub/util_namespace.cuh>
-#include <cub/util_ptx.cuh>
 
 #include <cuda/__bit/bitmask.h>
 #include <cuda/__cmath/ceil_div.h>

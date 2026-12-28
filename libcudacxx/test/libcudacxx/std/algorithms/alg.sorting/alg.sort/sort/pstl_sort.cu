@@ -14,14 +14,15 @@
 #include <thrust/device_vector.h>
 
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_iterators.h"
 #include "test_pstl.h"
+#include <c2h/vector_generators.h>
 
 inline constexpr int size = 1000;
 

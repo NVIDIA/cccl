@@ -699,10 +699,15 @@ int main(int, char**)
   //
   // The record is per-device state that the reset and the read place through a stream, so
   // the test owns one and launches everything on it.
-  NV_IF_TARGET(NV_IS_HOST,
-               (const cuda::stream stream{cuda::device_ref{0}}; //
-                test_device_record(stream);
-                test_event_counters(stream);))
+  //
+  // The kernels write to a device buffer from the default device memory pool, which requires
+  // stream-ordered memory pools. Those are not supported on all devices, so the record is not
+  // checked without them.
+  NV_IF_TARGET(NV_IS_HOST, (if (cuda::device_attributes::memory_pools_supported(cuda::device_ref{0})) {
+                 const cuda::stream stream{cuda::device_ref{0}};
+                 test_device_record(stream);
+                 test_event_counters(stream);
+               }))
 #endif // _CCCL_CUDA_COMPILATION()
   return 0;
 }

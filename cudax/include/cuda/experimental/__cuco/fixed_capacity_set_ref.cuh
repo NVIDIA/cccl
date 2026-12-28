@@ -34,6 +34,7 @@
 #include <cuda/std/span>
 
 #include <cuda/experimental/__cuco/capacity.cuh>
+#include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/open_addressing_ref_impl.cuh>
 #include <cuda/experimental/__cuco/detail/open_addressing/slot_storage_ref.cuh>
 #include <cuda/experimental/__cuco/types.cuh>
@@ -47,11 +48,13 @@ namespace cuda::experimental::cuco
 //! @brief A non-owning device reference to a fixed-capacity set of unique keys.
 //!
 //! The referenced storage must outlive all operations using this ref. Constructing a ref does
-//! not initialize its storage: every slot must already contain the empty sentinel or a key
-//! placed by compatible set operations. Users must not modify stored keys directly.
+//! not initialize its storage: every slot must already contain the empty sentinel, the erased
+//! sentinel, or a key placed by compatible set operations. Users must not modify stored keys
+//! directly. The erased key sentinel is reserved like the empty one and must not be inserted,
+//! queried, or erased.
 //!
-//! @note Concurrent inserts and concurrent lookups are supported separately. Insert and lookup
-//! must not overlap: lookup reads the slots non-atomically.
+//! @note Concurrent inserts, concurrent lookups, and concurrent erases are supported separately.
+//! Operations of different kinds must not overlap.
 //! @note Key comparison invokes the predicate as `pred(query_key, stored_key)`.
 //! @note A static `_Capacity` is an already valid slot count, obtained with `make_valid_capacity`.
 //! A dynamic span must also have a valid slot count; constructing a ref never rounds its size.
@@ -140,6 +143,34 @@ public:
                  "set storage must be aligned to max(sizeof(key_type), 4)");
   }
 
+  //! @brief Constructs a ref with erasure support over initialized slot storage.
+  //!
+  //! @pre The storage satisfies the requirements of the constructor without erasure support.
+  //! @pre Each slot contains the empty sentinel, the erased sentinel, or a key inserted using the
+  //! same configuration.
+  //! @pre The erased key sentinel differs from the empty key sentinel.
+  //!
+  //! @param[in] __empty_key_sentinel Reserved key value marking empty slots
+  //! @param[in] __erased_key_sentinel Reserved key value marking erased slots
+  //! @param[in] __predicate Key equality predicate
+  //! @param[in] __probing_scheme Probing scheme
+  //! @param[in,out] __slots Span over initialized slot storage
+  _CCCL_HOST_DEVICE_API explicit fixed_capacity_set_ref(
+    empty_key<_Key> __empty_key_sentinel,
+    erased_key<_Key> __erased_key_sentinel,
+    const _KeyEqual& __predicate,
+    const _ProbingScheme& __probing_scheme,
+    storage_span_type __slots)
+      : __impl_{static_cast<key_type>(__empty_key_sentinel),
+                static_cast<key_type>(__erased_key_sentinel),
+                __predicate,
+                __probing_scheme,
+                __storage_ref_type{__slots.data(), __checked_capacity(__slots)}}
+  {
+    _CCCL_ASSERT(::cuda::is_aligned(__slots.data(), __storage_alignment),
+                 "set storage must be aligned to max(sizeof(key_type), 4)");
+  }
+
   _CCCL_HIDE_FROM_ABI fixed_capacity_set_ref(const fixed_capacity_set_ref&)            = default;
   _CCCL_HIDE_FROM_ABI fixed_capacity_set_ref(fixed_capacity_set_ref&&)                 = default;
   _CCCL_HIDE_FROM_ABI fixed_capacity_set_ref& operator=(const fixed_capacity_set_ref&) = default;
@@ -158,6 +189,13 @@ public:
   [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr key_type empty_key_sentinel() const
   {
     return __impl_.empty_key_sentinel();
+  }
+
+  //! @brief Returns the erased key sentinel.
+  //! @return The reserved erased key value, or the empty key sentinel without erasure support
+  [[nodiscard]] _CCCL_HOST_DEVICE_API constexpr key_type erased_key_sentinel() const
+  {
+    return __impl_.erased_key_sentinel();
   }
 
   //! @brief Returns the key equality predicate.
@@ -193,8 +231,16 @@ public:
   {
     using __rebound_ref _CCCL_NODEBUG =
       fixed_capacity_set_ref<_Key, _Scope, _NewKeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
-    return __rebound_ref{
-      empty_key<_Key>{empty_key_sentinel()}, __predicate, probing_scheme(), storage_span_type{data(), capacity()}};
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __rebound_ref{empty_key<_Key>{empty_key_sentinel()},
+                           __predicate,
+                           probing_scheme(),
+                           storage_span_type{data(), capacity()}}
+           : __rebound_ref{empty_key<_Key>{empty_key_sentinel()},
+                           erased_key<_Key>{erased_key_sentinel()},
+                           __predicate,
+                           probing_scheme(),
+                           storage_span_type{data(), capacity()}};
   }
 
   //! @brief Returns a copy of this ref that hashes keys with `__hash`.
@@ -215,8 +261,16 @@ public:
                              ::cuda::std::decay_t<decltype(__probing_scheme)>,
                              _BucketSize,
                              _Capacity>;
-    return __rebound_ref{
-      empty_key<_Key>{empty_key_sentinel()}, key_eq(), __probing_scheme, storage_span_type{data(), capacity()}};
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __rebound_ref{empty_key<_Key>{empty_key_sentinel()},
+                           key_eq(),
+                           __probing_scheme,
+                           storage_span_type{data(), capacity()}}
+           : __rebound_ref{empty_key<_Key>{empty_key_sentinel()},
+                           erased_key<_Key>{erased_key_sentinel()},
+                           key_eq(),
+                           __probing_scheme,
+                           storage_span_type{data(), capacity()}};
   }
 
   //! @brief Returns a pointer to the slot storage, including empty slots.
@@ -243,19 +297,21 @@ public:
 #if _CCCL_CUDA_COMPILATION()
   //! @brief Inserts a key using one thread.
   //!
-  //! @pre `cg_size == 1` and the key differs from the empty sentinel.
+  //! @pre `cg_size == 1` and the key differs from the empty and erased sentinels.
   //! @tparam _Value Input type convertible to `key_type` and compatible with hashing and comparison
   //! @param[in] __value Key to insert
   //! @return `true` if inserted; `false` if an equivalent key exists or the set is full
   template <class _Value>
   _CCCL_DEVICE_API bool insert(_Value __value) noexcept
   {
-    return __impl_.template insert<false>(__value);
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __impl_.template insert<false>(__value)
+           : __impl_.template insert<true>(__value);
   }
 
   //! @brief Cooperatively inserts a key.
   //!
-  //! @pre All group members participate with the same key, which differs from the empty sentinel.
+  //! @pre All group members participate with the same key, which differs from the empty and erased sentinels.
   //! @tparam _ParentCG Parent cooperative group type
   //! @tparam _Value Input type convertible to `key_type` and compatible with hashing and comparison
   //! @param[in] __group Cooperative group of size `cg_size`
@@ -265,14 +321,16 @@ public:
   _CCCL_DEVICE_API bool
   insert(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, _Value __value) noexcept
   {
-    return __impl_.template insert<false>(__group, __value);
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __impl_.template insert<false>(__group, __value)
+           : __impl_.template insert<true>(__group, __value);
   }
 
   //! @brief Inserts a key using one thread and returns an iterator to the stored key.
   //!
   //! Unlike `insert`, also returns the stored key, which may differ from the input key when an
   //! equivalent key is already present.
-  //! @pre `cg_size == 1` and the key differs from the empty sentinel.
+  //! @pre `cg_size == 1` and the key differs from the empty and erased sentinels.
   //! @tparam _Value Input type convertible to `key_type` and compatible with hashing and comparison
   //! @param[in] __value Key to insert
   //! @return An iterator to the stored equivalent key and whether the input key was inserted, or
@@ -282,14 +340,16 @@ public:
   template <class _Value>
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::pair<const_iterator, bool> insert_and_find(_Value __value) noexcept
   {
-    return __impl_.template insert_and_find<false>(__value);
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __impl_.template insert_and_find<false>(__value)
+           : __impl_.template insert_and_find<true>(__value);
   }
 
   //! @brief Cooperatively inserts a key and returns an iterator to the stored key.
   //!
   //! Unlike `insert`, also returns the stored key, which may differ from the input key when an
   //! equivalent key is already present.
-  //! @pre All group members participate with the same key, which differs from the empty sentinel.
+  //! @pre All group members participate with the same key, which differs from the empty and erased sentinels.
   //! @tparam _ParentCG Parent cooperative group type
   //! @tparam _Value Input type convertible to `key_type` and compatible with hashing and comparison
   //! @param[in] __group Cooperative group of size `cg_size`
@@ -302,12 +362,43 @@ public:
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::pair<const_iterator, bool>
   insert_and_find(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, _Value __value) noexcept
   {
-    return __impl_.template insert_and_find<false>(__group, __value);
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __impl_.template insert_and_find<false>(__group, __value)
+           : __impl_.template insert_and_find<true>(__group, __value);
+  }
+
+  //! @brief Erases a key using one thread.
+  //!
+  //! @pre `cg_size == 1`, the ref was constructed with an erased key sentinel, and the key differs
+  //! from both sentinels.
+  //! @tparam _ProbeKey Query type compatible with the hash function and equality predicate
+  //! @param[in] __key Key to erase
+  //! @return `true` if the equivalent stored key was erased; `false` if no equivalent key is present
+  template <class _ProbeKey = key_type>
+  _CCCL_DEVICE_API bool erase(_ProbeKey __key) noexcept
+  {
+    return __impl_.erase(__key);
+  }
+
+  //! @brief Cooperatively erases a key.
+  //!
+  //! @pre The ref was constructed with an erased key sentinel. All group members participate with
+  //! the same key, which differs from both sentinels.
+  //! @tparam _ParentCG Parent cooperative group type
+  //! @tparam _ProbeKey Query type compatible with the hash function and equality predicate
+  //! @param[in] __group Cooperative group of size `cg_size`
+  //! @param[in] __key Key to erase
+  //! @return `true` if the equivalent stored key was erased; `false` if no equivalent key is present
+  template <class _ParentCG, class _ProbeKey = key_type>
+  _CCCL_DEVICE_API bool
+  erase(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, _ProbeKey __key) noexcept
+  {
+    return __impl_.erase(__group, __key);
   }
 
   //! @brief Checks whether a key is present using one thread.
   //!
-  //! @pre `cg_size == 1` and the key differs from the empty sentinel.
+  //! @pre `cg_size == 1` and the key differs from the empty and erased sentinels.
   //! @tparam _ProbeKey Query type compatible with the hash function and equality predicate
   //! @param[in] __key Key to query
   //! @return Whether an equivalent key is present
@@ -319,7 +410,7 @@ public:
 
   //! @brief Cooperatively checks whether a key is present.
   //!
-  //! @pre All group members participate with the same query, which differs from the empty sentinel.
+  //! @pre All group members participate with the same query, which differs from the empty and erased sentinels.
   //! @tparam _ParentCG Parent cooperative group type
   //! @tparam _ProbeKey Query type compatible with the hash function and equality predicate
   //! @param[in] __group Cooperative group of size `cg_size`
@@ -335,7 +426,7 @@ public:
   //! @brief Applies `__callback_op` to a copy of the stored key equivalent to a query using one thread.
   //!
   //! The callback is not invoked if no equivalent key is present.
-  //! @pre `cg_size == 1` and the key differs from the empty sentinel.
+  //! @pre `cg_size == 1` and the key differs from the empty and erased sentinels.
   //! @note The return value of `__callback_op`, if any, is ignored.
   //! @tparam _ProbeKey Query type compatible with the hash function and equality predicate
   //! @tparam _CallbackOp Unary callable invocable with `key_type`
@@ -351,7 +442,7 @@ public:
   //!
   //! The callback is not invoked if no equivalent key is present. The group member that finds the
   //! match invokes the callback.
-  //! @pre All group members participate with the same query, which differs from the empty sentinel.
+  //! @pre All group members participate with the same query, which differs from the empty and erased sentinels.
   //! @note Synchronizing `__group` inside `__callback_op` is undefined behavior.
   //! @note The return value of `__callback_op`, if any, is ignored.
   //! @tparam _ParentCG Parent cooperative group type

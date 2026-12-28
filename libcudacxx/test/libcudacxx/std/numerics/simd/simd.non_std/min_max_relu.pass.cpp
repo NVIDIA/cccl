@@ -8,6 +8,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// error: calling a host device function in tile mode
+
 // <cuda/simd>
 
 // template<class T, class Abi>
@@ -62,31 +65,31 @@ inline constexpr bool has_min_max_relu_3<
   true;
 
 template <typename T>
-TEST_FUNC constexpr T scalar_max_relu(T lhs, T rhs)
+TEST_HOST_DEVICE_FUNC constexpr T scalar_max_relu(T lhs, T rhs)
 {
   return cuda::std::max(cuda::std::max(lhs, rhs), T{0});
 }
 
 template <typename T>
-TEST_FUNC constexpr T scalar_min_relu(T lhs, T rhs)
+TEST_HOST_DEVICE_FUNC constexpr T scalar_min_relu(T lhs, T rhs)
 {
   return cuda::std::max(cuda::std::min(lhs, rhs), T{0});
 }
 
 template <typename T>
-TEST_FUNC constexpr T scalar_max_relu(T a, T b, T c)
+TEST_HOST_DEVICE_FUNC constexpr T scalar_max_relu(T a, T b, T c)
 {
   return cuda::std::max(cuda::std::max(cuda::std::max(a, b), c), T{0});
 }
 
 template <typename T>
-TEST_FUNC constexpr T scalar_min_relu(T a, T b, T c)
+TEST_HOST_DEVICE_FUNC constexpr T scalar_min_relu(T a, T b, T c)
 {
   return cuda::std::max(cuda::std::min(cuda::std::min(a, b), c), T{0});
 }
 
 template <typename T, int N>
-TEST_FUNC constexpr void
+TEST_HOST_DEVICE_FUNC constexpr void
 test_values(cuda::std::array<T, N> a_values, cuda::std::array<T, N> b_values, cuda::std::array<T, N> c_values)
 {
   using vec_t = fixed_size_vec<T, N>;
@@ -117,7 +120,7 @@ test_values(cuda::std::array<T, N> a_values, cuda::std::array<T, N> b_values, cu
 }
 
 template <typename T, int N>
-TEST_FUNC constexpr void test_size()
+TEST_HOST_DEVICE_FUNC constexpr void test_size()
 {
   constexpr auto min_val = cuda::std::numeric_limits<T>::min();
   constexpr auto max_val = cuda::std::numeric_limits<T>::max();
@@ -141,14 +144,14 @@ TEST_FUNC constexpr void test_size()
 }
 
 template <typename T>
-TEST_FUNC constexpr void test()
+TEST_HOST_DEVICE_FUNC constexpr void test()
 {
   test_size<T, 3>();
   test_size<T, 4>();
   test_size<T, 5>();
 }
 
-TEST_FUNC constexpr bool test_all()
+TEST_HOST_DEVICE_FUNC constexpr bool test_all()
 {
   static_assert(!has_min_max_relu_2<fixed_size_vec<unsigned, 4>>);
   static_assert(!has_min_max_relu_3<fixed_size_vec<unsigned, 4>>);

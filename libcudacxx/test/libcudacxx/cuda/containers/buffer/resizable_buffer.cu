@@ -13,19 +13,19 @@
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/array>
 #include <cuda/std/cstddef>
 #include <cuda/std/span>
 #include <cuda/std/string_view>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <stdexcept>
 #include <vector>
 
 #include <testing.cuh>
-
-#include "helper.h"
 
 using buffer_t = cuda::__resizable_buffer<int, cuda::mr::device_accessible>;
 using base_t   = cuda::device_buffer<int>;

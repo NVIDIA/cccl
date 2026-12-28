@@ -18,10 +18,10 @@
 //            BinaryOperation binary_op);
 
 #include <thrust/device_vector.h>
-#include <thrust/execution_policy.h>
 #include <thrust/sequence.h>
 
 #include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/execution>
 #include <cuda/stream>
 

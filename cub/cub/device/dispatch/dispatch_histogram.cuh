@@ -387,12 +387,6 @@ CUB_RUNTIME_FUNCTION _CCCL_VISIBILITY_HIDDEN _CCCL_FORCEINLINE auto dispatch(
     return error;
   }
 
-  // Check for failure to launch
-  if (const auto error = CubDebug(::cudaPeekAtLastError()))
-  {
-    return error;
-  }
-
   // Sync the stream if specified to flush runtime errors
   if (const auto error = CubDebug(_CUB::detail::DebugSyncStream(stream)))
   {
@@ -1270,7 +1264,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceHistogram") Dispatc
    * @param stream
    *   CUDA stream to launch kernels within. Default is stream<sub>0</sub>.
    */
-  template <typename MaxPolicyT = typename ::cuda::std::_If<
+  template <typename MaxPolicyT = typename ::cuda::std::conditional_t<
               ::cuda::std::is_void_v<PolicyHub>,
               /* fallback_policy_hub */
               detail::histogram::policy_hub<SampleT, CounterT, NumChannels, NumActiveChannels, /* isEven */ false>,
@@ -1356,7 +1350,7 @@ struct CCCL_DEPRECATED_BECAUSE("Use the tuning API for DeviceHistogram") Dispatc
    *   CUDA stream to launch kernels within.  Default is stream<sub>0</sub>.
    *
    */
-  template <typename MaxPolicyT = typename ::cuda::std::_If<
+  template <typename MaxPolicyT = typename ::cuda::std::conditional_t<
               ::cuda::std::is_void_v<PolicyHub>,
               /* fallback_policy_hub */
               detail::histogram::policy_hub<SampleT, CounterT, NumChannels, NumActiveChannels, /* isEven */ true>,

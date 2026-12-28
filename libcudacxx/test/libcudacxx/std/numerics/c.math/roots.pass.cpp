@@ -7,6 +7,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+// UNSUPPORTED: force-tile
+// nvbug6077402: Cannot invoke non-tile function '__builtin_sqrtf' from tile code
+
 // <cmath>
 
 #include <cuda/std/cassert>

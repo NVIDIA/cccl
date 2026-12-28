@@ -11,8 +11,9 @@
 #include <thrust/device_vector.h>
 #include <thrust/sequence.h>
 
-#include <cuda/memory_pool>
+#include <cuda/std/algorithm>
 #include <cuda/std/execution>
+#include <cuda/std/functional>
 
 #include <cstddef>
 

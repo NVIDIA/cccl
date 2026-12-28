@@ -233,8 +233,8 @@ struct __transposed_layout
   template <class _OriginalMapping>
   _CCCL_API static constexpr auto __mapping(const _OriginalMapping& __orig_map)
   {
-    using __extents_type        = __transpose_extents_t<typename _OriginalMapping::__extents_type>;
-    using __return_mapping_type = typename __layout_type::template __mapping<__extents_type>;
+    using __extents_type        = __transpose_extents_t<typename _OriginalMapping::extents_type>;
+    using __return_mapping_type = typename __layout_type::template mapping<__extents_type>;
     return __return_mapping_type{__orig_map};
   }
 };
@@ -294,6 +294,13 @@ template <class _NestedLayout>
 struct __transposed_layout<layout_transpose<_NestedLayout>>
 {
   using __layout_type _CCCL_NODEBUG = _NestedLayout;
+
+  // Transposing a transposed layout gives back the nested mapping
+  template <class _OriginalMapping>
+  _CCCL_API static constexpr auto __mapping(const _OriginalMapping& __orig_map)
+  {
+    return __orig_map.nested_mapping();
+  }
 };
 } // namespace __detail
 

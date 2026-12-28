@@ -26,12 +26,12 @@
 // std::rethrow_if_nested on host, and that they compile in device code. Device code is not ran, because it
 // traps and CUDA is left in undefined state.
 
-TEST_FUNC constexpr int low_value()
+TEST_HOST_DEVICE_FUNC constexpr int low_value()
 {
   return 7;
 }
 
-TEST_FUNC constexpr int high_value()
+TEST_HOST_DEVICE_FUNC constexpr int high_value()
 {
   return 42;
 }
@@ -41,9 +41,9 @@ struct Low
 {
   int value = low_value();
 
-  // virtual so the type is polymorphic, as rethrow_if_nested requires; TEST_FUNC for NVRTC, where an unannotated
-  // member is a host function
-  [[nodiscard]] TEST_FUNC virtual const char* what() const noexcept
+  // virtual so the type is polymorphic, as rethrow_if_nested requires. TEST_HOST_DEVICE_FUNC keeps the
+  // member callable from NVRTC; a virtual function cannot be __tile__.
+  [[nodiscard]] TEST_HOST_DEVICE_FUNC virtual const char* what() const noexcept
   {
     return "Low";
   }
@@ -53,9 +53,9 @@ struct High
 {
   int value = high_value();
 
-  // virtual so the type is polymorphic, as rethrow_if_nested requires; TEST_FUNC for NVRTC, where an unannotated
-  // member is a host function
-  [[nodiscard]] TEST_FUNC virtual const char* what() const noexcept
+  // virtual so the type is polymorphic, as rethrow_if_nested requires. TEST_HOST_DEVICE_FUNC keeps the
+  // member callable from NVRTC; a virtual function cannot be __tile__.
+  [[nodiscard]] TEST_HOST_DEVICE_FUNC virtual const char* what() const noexcept
   {
     return "High";
   }
@@ -63,7 +63,7 @@ struct High
 
 // Names only the user's types, so it compiles everywhere the macros do, NVRTC included (no <exception>
 // there, hence no std::nested_exception to catch).
-TEST_FUNC void test_macros_compile_everywhere()
+TEST_HOST_DEVICE_FUNC void test_macros_compile_everywhere()
 {
   // a. maybe-with-nested outside a handler is caught as the type thrown
   _CCCL_TRY
@@ -108,7 +108,7 @@ TEST_FUNC void test_macros_compile_everywhere()
 #if _CCCL_HOSTED()
 // The cause is reachable through std::nested_exception itself, which needs no RTTI: the thrown object
 // derives from both the user's type and std::nested_exception.
-TEST_FUNC void test_nesting_without_rtti()
+TEST_HOST_DEVICE_FUNC void test_nesting_without_rtti()
 {
   // 1. throwing with the active exception nested, then unwinding the chain through the base class
   [[maybe_unused]] bool saw_nested = false;
@@ -199,7 +199,7 @@ TEST_FUNC void test_nesting_without_rtti()
 #endif // _CCCL_HOSTED()
 
 #if _CCCL_HOSTED() && !defined(_CCCL_NO_RTTI)
-TEST_FUNC void test_rethrow_if_nested()
+TEST_HOST_DEVICE_FUNC void test_rethrow_if_nested()
 {
   // 4. rethrow-if-nested recovers the cause
   [[maybe_unused]] bool saw_high = false;
@@ -282,7 +282,7 @@ TEST_FUNC void test_rethrow_if_nested()
 }
 #endif // _CCCL_HOSTED() && !_CCCL_NO_RTTI
 
-TEST_FUNC void test()
+TEST_HOST_DEVICE_FUNC void test()
 {
   test_macros_compile_everywhere();
 #if _CCCL_HOSTED()

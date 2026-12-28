@@ -1,6 +1,5 @@
 #include <thrust/device_vector.h>
 #include <thrust/execution_policy.h>
-#include <thrust/functional.h>
 #include <thrust/host_vector.h>
 #include <thrust/memory.h>
 #include <thrust/scan.h>

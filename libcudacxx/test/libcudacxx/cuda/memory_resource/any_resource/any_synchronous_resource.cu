@@ -8,8 +8,10 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <cuda/__utility/__basic_any/basic_any_fwd.h>
 #include <cuda/memory_resource>
-#include <cuda/stream>
+#include <cuda/std/optional>
+#include <cuda/std/type_traits>
 
 #include <utility>
 

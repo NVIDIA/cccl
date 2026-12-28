@@ -15,8 +15,6 @@
 //                 Generator gen);
 
 #include <thrust/device_vector.h>
-#include <thrust/equal.h>
-#include <thrust/execution_policy.h>
 
 #include <cuda/iterator>
 #include <cuda/memory_pool>
@@ -25,7 +23,6 @@
 #include <cuda/stream>
 
 #include <testing.cuh>
-#include <utility.cuh>
 
 #include "test_macros.h"
 
@@ -45,6 +42,8 @@ struct gen_val
     return static_cast<T>(val_);
   }
 };
+
+#include <cuda/memory_resource>
 
 #include "test_iterators.h"
 #include "test_pstl.h"

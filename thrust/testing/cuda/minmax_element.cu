@@ -5,7 +5,7 @@
 #include <thrust/memory.h>
 #include <thrust/system/cuda/execution_policy.h>
 
-#include <cuda/std/functional>
+#include <cuda/std/functional> // IWYU pragma: keep
 #include <cuda/std/utility>
 
 #include <cstddef>

@@ -24,11 +24,16 @@
 #include <cub/warp/warp_merge_sort.cuh>
 #include <cub/warp/warp_store.cuh>
 
+#include <cuda/std/__type_traits/is_extended_floating_point.h>
 #include <cuda/std/__type_traits/is_same.h>
 
 #include <nv/target>
 
 CUB_NAMESPACE_BEGIN
+
+#if _CCCL_HOST_ARCH(ARM64) && _CCCL_CUDA_COMPILER(CLANG)
+using ::cuda::std::__hlt; // for the unqualified calls of __hlt below, see its declaration
+#endif // ARM64 Clang
 
 namespace detail
 {

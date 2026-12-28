@@ -9,27 +9,27 @@
 #include "insert_nested_NVTX_range_guard.h"
 
 #include <cub/device/device_batched_topk.cuh>
-#include <cub/device/dispatch/dispatch_batched_topk.cuh> // topk_policy / make_baseline_policy (cross-tuning test)
+#include <cub/device/dispatch/dispatch_batched_topk.cuh> // IWYU pragma: keep (topk_policy / make_baseline_policy)
 #include <cub/device/dispatch/dispatch_common.cuh>
-#include <cub/device/dispatch/tuning/tuning_batched_topk.cuh>
+#include <cub/device/dispatch/tuning/tuning_batched_topk.cuh> // IWYU pragma: keep
 
 #include <thrust/copy.h>
 #include <thrust/count.h>
 #include <thrust/device_vector.h>
 #include <thrust/equal.h>
 #include <thrust/memory.h>
-#include <thrust/random.h>
+#include <thrust/random.h> // IWYU pragma: keep
 #include <thrust/scan.h>
 #include <thrust/scatter.h>
-#include <thrust/sequence.h>
-#include <thrust/shuffle.h>
+#include <thrust/sequence.h> // IWYU pragma: keep
+#include <thrust/shuffle.h> // IWYU pragma: keep
 
 #include <cuda/argument>
 #include <cuda/execution.determinism.h>
 #include <cuda/execution.output_ordering.h>
 #include <cuda/execution.require.h>
 #include <cuda/execution.tie_break.h>
-#include <cuda/execution.tune.h>
+#include <cuda/execution.tune.h> // IWYU pragma: keep
 #include <cuda/iterator>
 #include <cuda/std/algorithm>
 #include <cuda/std/bit>
@@ -37,16 +37,16 @@
 #include <cuda/std/cstdint>
 #include <cuda/std/execution>
 
-#include <algorithm>
-#include <functional>
-#include <utility>
-#include <vector>
+#include <algorithm> // IWYU pragma: keep
+#include <functional> // IWYU pragma: keep
+#include <utility> // IWYU pragma: keep
+#include <vector> // IWYU pragma: keep
 
 #include "catch2_test_device_topk_common.cuh"
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
 #include <c2h/catch2_test_helper.h>
-#include <c2h/extended_types.h>
+#include <c2h/extended_types.h> // IWYU pragma: keep
 #include <c2h/vector_generators.h>
 #include <catch2/generators/catch_generators.hpp>
 

@@ -3,7 +3,6 @@
 
 #include <thrust/detail/execute_with_allocator.h>
 #include <thrust/detail/execution_policy.h>
-#include <thrust/memory.h>
 
 #include <cuda/std/utility>
 

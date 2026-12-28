@@ -126,7 +126,8 @@ __internal_unsafe_exp_with_reduction(double __r, double* __ldexp_factor) noexcep
   // https://arxiv.org/PS_cache/arxiv/pdf/0708/0708.3722v1.pdf
   double __r_reduced;
   __r_reduced = ::cuda::std::fma(-__j, __numbers<double>::__ln2(), __r);
-  __r_reduced = ::cuda::std::fma(-__j, -8.78318343240526554e-17, __r_reduced);
+  // ln(2) - __ln2(): __ln2() is ln(2) rounded to nearest, which is below ln(2)
+  __r_reduced = ::cuda::std::fma(-__j, 2.319046813846299558e-17, __r_reduced);
 
   // __r_reduced is in [log(sqrt(0.5)), log(sqrt(2))].
   double __exp_mant = 2.5022322536502990e-8;

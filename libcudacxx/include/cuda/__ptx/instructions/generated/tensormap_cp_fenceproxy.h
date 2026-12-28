@@ -11,22 +11,22 @@
 83, SM_90
 // .sem       = { .release }
 // .scope     = { .cta, .cluster, .gpu, .sys }
-template <int N32, cuda::ptx::dot_scope Scope>
-__device__ static inline void tensormap_cp_fenceproxy(
+template <int N32 = 128, cuda::ptx::dot_scope Scope>
+__device__ void tensormap_cp_fenceproxy(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope,
   void* dst,
   const void* src,
-  cuda::ptx::n32_t<N32> size);
+  cuda::ptx::n32_t<N32> size = cuda::ptx::n32_t<N32>{});
 */
 #if __cccl_ptx_isa >= 830
-template <int _N32, ::cuda::ptx::dot_scope _Scope>
+template <int _N32 = 128, ::cuda::ptx::dot_scope _Scope>
 _CCCL_DEVICE_API void tensormap_cp_fenceproxy(
   ::cuda::ptx::sem_release_t,
   ::cuda::ptx::scope_t<_Scope> __scope,
   void* __dst,
   const void* __src,
-  ::cuda::ptx::n32_t<_N32> __size)
+  ::cuda::ptx::n32_t<_N32> __size = ::cuda::ptx::n32_t<_N32>{})
 {
   // __sem == sem_release (due to parameter type constraint)
   static_assert(__scope == scope_cta || __scope == scope_cluster || __scope == scope_gpu || __scope == scope_sys, "");

@@ -14,6 +14,10 @@
 
 #include <thrust/system/cuda/config.h>
 
+#if !_CCCL_CUDA_COMPILER(NVRTC)
+#  include <cub/detail/check_streams_device_is_current.cuh>
+#endif // !_CCCL_CUDA_COMPILER(NVRTC)
+
 #include <cuda/__cmath/ceil_div.h>
 #include <cuda/std/__cccl/assert.h>
 #include <cuda/std/__cstddef/types.h>
@@ -77,6 +81,11 @@ struct _CCCL_VISIBILITY_HIDDEN triple_chevron
   template <class K, class... Args>
   cudaError_t _CCCL_HOST_API doit_host(K k, Args const&... args) const
   {
+    if (const auto error = CubDebug(cub::detail::check_streams_device_is_current(stream)))
+    {
+      return error;
+    }
+
 #  if _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()
     const bool has_cluster = cluster_dim.x != 0u;
 #  else // _CCCL_HAS_DYNAMIC_CLUSTER_LAUNCH()

@@ -8,10 +8,11 @@
 //
 //===----------------------------------------------------------------------===//
 #include <cuda/__launch/host_launch.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/__stream/stream.h>
 #include <cuda/atomic>
 #include <cuda/devices>
-#include <cuda/memory>
+#include <cuda/std/functional>
 
 #include <string>
 
@@ -282,6 +283,23 @@ C2H_CCCLRT_TEST("Host launch", "")
   {
     cuda::host_launch(stream, MoveOnlyCallable::make(), MoveOnlyArg::make());
     stream.sync();
+  }
+
+  SECTION("Member function with more than eight callback arguments")
+  {
+    struct Receiver
+    {
+      int result = 0;
+
+      void record(int a, int b, int c, int d, int e, int f, int g, int h)
+      {
+        result = a + (2 * b) + (3 * c) + (4 * d) + (5 * e) + (6 * f) + (7 * g) + (8 * h);
+      }
+    };
+    Receiver receiver;
+    cuda::host_launch(stream, &Receiver::record, &receiver, 1, 2, 3, 4, 5, 6, 7, 8);
+    stream.sync();
+    REQUIRE(receiver.result == 204);
   }
 }
 

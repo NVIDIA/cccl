@@ -11,7 +11,7 @@
 // .sem       = { .sc }
 // .scope     = { .cta, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_sc_t,
   cuda::ptx::scope_t<Scope> scope);
 */
@@ -41,7 +41,7 @@ _CCCL_DEVICE_API void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_t<_Scope> 
 // .sem       = { .sc }
 // .scope     = { .cluster }
 template <typename = void>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_sc_t,
   cuda::ptx::scope_cluster_t);
 */
@@ -60,7 +60,7 @@ _CCCL_DEVICE_API void fence(::cuda::ptx::sem_sc_t, ::cuda::ptx::scope_cluster_t)
 // .sem       = { .acq_rel }
 // .scope     = { .cta, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acq_rel_t,
   cuda::ptx::scope_t<Scope> scope);
 */
@@ -90,7 +90,7 @@ _CCCL_DEVICE_API void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_t<_Sc
 // .sem       = { .acq_rel }
 // .scope     = { .cluster }
 template <typename = void>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acq_rel_t,
   cuda::ptx::scope_cluster_t);
 */
@@ -109,7 +109,7 @@ _CCCL_DEVICE_API void fence(::cuda::ptx::sem_acq_rel_t, ::cuda::ptx::scope_clust
 // .sem       = { .acquire }
 // .scope     = { .cta, .cluster, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_acquire_t,
   cuda::ptx::scope_t<Scope> scope);
 */
@@ -143,7 +143,7 @@ _CCCL_DEVICE_API void fence(::cuda::ptx::sem_acquire_t, ::cuda::ptx::scope_t<_Sc
 // .sem       = { .release }
 // .scope     = { .cta, .cluster, .gpu, .sys }
 template <cuda::ptx::dot_scope Scope>
-__device__ static inline void fence(
+__device__ void fence(
   cuda::ptx::sem_release_t,
   cuda::ptx::scope_t<Scope> scope);
 */

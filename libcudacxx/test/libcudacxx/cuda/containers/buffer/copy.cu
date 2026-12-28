@@ -9,19 +9,22 @@
 //===----------------------------------------------------------------------===//
 
 #include <cuda/__memory_resource/shared_resource.h>
+#include <cuda/__runtime/ensure_current_context.h>
 #include <cuda/buffer>
 #include <cuda/devices>
 #include <cuda/memory_pool>
 #include <cuda/memory_resource>
+#include <cuda/std/__type_traits/type_set.h>
 #include <cuda/std/array>
 #include <cuda/std/cassert>
+#include <cuda/std/iterator>
 #include <cuda/std/type_traits>
+#include <cuda/stream>
 
 #include <testing.cuh>
 
 #include "helper.h"
 #include "test_resources.h"
-#include "types.h"
 
 template <class T1, class T2, class... PropertiesSuperSet, class... PropertiesSubset>
 constexpr bool is_matching_buffer(const cuda::buffer<T1, PropertiesSuperSet...>&,

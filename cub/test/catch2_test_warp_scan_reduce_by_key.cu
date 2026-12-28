@@ -5,9 +5,15 @@
 #include <cub/util_type.cuh>
 #include <cub/warp/warp_scan.cuh>
 
+#include <thrust/device_ptr.h>
+#include <thrust/device_vector.h>
+
 #include <cuda/std/functional>
 
+#include <cstdint>
+
 #include "cub_test_macros.h"
+#include <c2h/catch2_test_helper.h>
 
 // Tests the specialization of WarpScan::InclusiveScan for cub::ReduceByKeyOp: a scan of the values that starts again
 // where the key changes. The first segment of a warp (the one that begins at lane 0) has to be accumulated as well.

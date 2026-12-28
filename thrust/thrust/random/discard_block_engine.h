@@ -86,19 +86,19 @@ public:
 
   /*! The length of the production cycle.
    */
-  static const size_t block_size = P;
+  static constexpr size_t block_size = P;
 
   /*! The number of used numbers per production cycle.
    */
-  static const size_t used_block = R;
+  static constexpr size_t used_block = R;
 
   /*! The smallest value this \p discard_block_engine may potentially produce.
    */
-  static const result_type min = base_type::min;
+  static constexpr result_type min = base_type::min;
 
   /*! The largest value this \p discard_block_engine may potentially produce.
    */
-  static const result_type max = base_type::max;
+  static constexpr result_type max = base_type::max;
 
   // constructors and seeding functions
 

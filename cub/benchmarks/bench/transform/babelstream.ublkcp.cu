@@ -11,4 +11,4 @@
 // %RANGE% TUNE_UNROLL_FACTOR unrl 1:4:1
 // %RANGE% TUNE_STORE_VEC_SIZE_POW2 svsp 0:4:1
 
-#include "babelstream.h"
+#include "babelstream.h" // IWYU pragma: keep

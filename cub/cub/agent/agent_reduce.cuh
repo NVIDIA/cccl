@@ -341,16 +341,19 @@ struct AgentReduceImpl
     // Read first item
     if (IsFirstTile && (thread_offset < valid_items))
     {
-      thread_aggregate = transform_op(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
+      _CUB::detail::load_transform_item(
+        d_in, block_offset + thread_offset, thread_aggregate, transform_op); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
 
-    // Continue reading items (block-striped)
+    using item_t = _CUB::detail::load_item_t<InputT, decltype(d_in[block_offset + thread_offset])>;
     while (thread_offset < valid_items)
     {
-      const InputT item(d_in[block_offset + thread_offset]); // NOLINT(bugprone-misplaced-widening-cast)
-
-      thread_aggregate = reduction_op(thread_aggregate, transform_op(item));
+      // Keep a borrowed value alive through the entire operation and pass a const lvalue even for a value load.
+      thread_aggregate = reduction_op(
+        thread_aggregate,
+        transform_op(static_cast<const InputT&>(
+          static_cast<item_t>(d_in[block_offset + thread_offset])))); // NOLINT(bugprone-misplaced-widening-cast)
       thread_offset += NumThreads;
     }
   }

@@ -21,6 +21,7 @@
 
 #include <cuda/std/__iterator/advance.h>
 #include <cuda/std/__iterator/distance.h>
+#include <cuda/std/__memory/addressof.h>
 #include <cuda/std/__tuple_dir/get.h>
 #include <cuda/std/__tuple_dir/tuple.h>
 #include <cuda/std/__type_traits/integral_constant.h>
@@ -39,7 +40,7 @@ struct uninitialized_copy_functor
   {
     const InputType& in = ::cuda::std::get<0>(t);
     OutputType& out     = ::cuda::std::get<1>(t);
-    ::new (static_cast<void*>(&out)) OutputType(in);
+    ::new (static_cast<void*>(::cuda::std::addressof(out))) OutputType(in);
   } // end operator()()
 }; // end uninitialized_copy_functor
 

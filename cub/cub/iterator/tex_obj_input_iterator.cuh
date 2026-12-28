@@ -59,7 +59,7 @@ namespace detail
  * dereference a device array of doubles through texture cache.
  * @par
  * @code
- * #include <cub/cub.cuh>   // or equivalently <cub/iterator/tex_obj_input_iterator.cuh>
+ * #include <cub/iterator/tex_obj_input_iterator.cuh>
  *
  * // Declare, allocate, and initialize a device array
  * int num_items;   // e.g., 7

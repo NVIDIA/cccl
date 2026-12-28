@@ -13,7 +13,7 @@ srcDataOff], size, [smem_bar]; // PTX ISA 93, SM_100
 // .sem       = { .relaxed }
 // .scope     = { .sys }
 template <typename = void>
-__device__ static inline void fabric_try_get(
+__device__ void fabric_try_get(
   cuda::ptx::space_shared_t,
   cuda::ptx::sem_relaxed_t,
   cuda::ptx::scope_sys_t,

@@ -17,7 +17,7 @@ Block-scope algorithms are provided by structures as well:
               int BLOCK_DIM_Z = 1>
     class BlockReduce {
     public:
-      struct TempStorage : Uninitialized<_TempStorage> {};
+      using TempStorage = Uninitialized<_TempStorage>;
 
       // (1) new constructor
       __device__ __forceinline__ BlockReduce()

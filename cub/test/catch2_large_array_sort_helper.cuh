@@ -32,16 +32,22 @@
 #include <c2h/generators.h> // seed_t
 #include <c2h/vector.h>
 
-// #define DEBUG_TIMING
-
-#ifdef DEBUG_TIMING
-#  define TIME(expr) expr
-#else
-#  define TIME(expr) /* no op */ []() {}()
-#endif
-
 namespace detail
 {
+struct disabled_timer
+{
+  void print_elapsed_seconds_and_reset(const char*) noexcept {}
+};
+
+// #define DEBUG_TIMING
+#ifdef DEBUG_TIMING
+inline constexpr bool debug_timing_enabled = true;
+#else
+inline constexpr bool debug_timing_enabled = false;
+#endif // DEBUG_TIMING
+
+using debug_timer = ::cuda::std::conditional_t<debug_timing_enabled, c2h::cpu_timer, disabled_timer>;
+
 template <typename KeyType>
 class key_sort_ref_key_transform
 {
@@ -177,7 +183,7 @@ struct large_array_sort_helper
   // Pass the sorted output to verify_unstable_key_sort to validate.
   void initialize_for_unstable_key_sort(c2h::seed_t seed, std::size_t num_items, bool is_descending)
   {
-    TIME(c2h::cpu_timer timer);
+    detail::debug_timer timer;
 
     // Preallocate device memory ASAP so we fail quickly on bad_alloc
     keys_in.resize(num_items);
@@ -185,7 +191,7 @@ struct large_array_sort_helper
     keys_buffer =
       cub::DoubleBuffer<KeyType>(thrust::raw_pointer_cast(keys_in.data()), thrust::raw_pointer_cast(keys_out.data()));
 
-    TIME(timer.print_elapsed_seconds_and_reset("Device Alloc"));
+    timer.print_elapsed_seconds_and_reset("Device Alloc");
 
     { // Place the sorted keys into keys_out
       auto key_iter = cuda::make_transform_iterator(
@@ -193,7 +199,7 @@ struct large_array_sort_helper
       thrust::copy(c2h::device_policy, key_iter, key_iter + num_items, keys_out.begin());
     }
 
-    TIME(timer.print_elapsed_seconds_and_reset("Generate sorted keys"));
+    timer.print_elapsed_seconds_and_reset("Generate sorted keys");
 
     // shuffle random keys into keys_in
     thrust::shuffle_copy(
@@ -203,22 +209,22 @@ struct large_array_sort_helper
       keys_in.begin(),
       thrust::default_random_engine(static_cast<std::uint32_t>(seed.get())));
 
-    TIME(timer.print_elapsed_seconds_and_reset("Shuffle"));
+    timer.print_elapsed_seconds_and_reset("Shuffle");
 
     // Reset keys_out to remove the valid sorted keys:
     thrust::fill(c2h::device_policy, keys_out.begin(), keys_out.end(), KeyType{});
 
-    TIME(timer.print_elapsed_seconds_and_reset("Reset Output"));
+    timer.print_elapsed_seconds_and_reset("Reset Output");
   }
 
   // Verify the results of sorting the keys_in produced by initialize_for_unstable_key_sort.
   void verify_unstable_key_sort(std::size_t num_items, bool is_descending, const c2h::device_vector<KeyType>& keys)
   {
-    TIME(c2h::cpu_timer timer);
+    detail::debug_timer timer;
     auto key_iter = cuda::make_transform_iterator(
       cuda::counting_iterator(std::size_t{0}), detail::key_sort_ref_key_transform<KeyType>{num_items, is_descending});
     REQUIRE(thrust::equal(c2h::device_policy, keys.cbegin(), keys.cend(), key_iter));
-    TIME(timer.print_elapsed_seconds_and_reset("Validate keys"));
+    timer.print_elapsed_seconds_and_reset("Validate keys");
   }
 
   // Populates keys_in with random KeyTypes and values_in with sequential ValueTypes.
@@ -235,7 +241,7 @@ struct large_array_sort_helper
     const std::size_t max_summaries = this->compute_max_summaries(num_items);
     const std::size_t num_summaries = this->compute_num_summaries(num_items, max_summaries);
 
-    TIME(c2h::cpu_timer timer);
+    detail::debug_timer timer;
 
     c2h::device_vector<summary_t> d_summaries;
     // Overallocate -- if this fails, there won't be be enough free device memory for the input/output arrays.
@@ -243,7 +249,7 @@ struct large_array_sort_helper
     d_summaries.reserve(2 * max_summaries);
     d_summaries.resize(num_summaries);
 
-    TIME(timer.print_elapsed_seconds_and_reset("Device allocate"));
+    timer.print_elapsed_seconds_and_reset("Device allocate");
 
     // Populate the summaries using evenly spaced keys and constant sized runs, padding the last run to fill.
     thrust::tabulate(c2h::device_policy,
@@ -251,23 +257,23 @@ struct large_array_sort_helper
                      d_summaries.end(),
                      detail::index_to_summary<KeyType>{num_items, num_summaries, is_descending});
 
-    TIME(timer.print_elapsed_seconds_and_reset("idx -> summary"));
+    timer.print_elapsed_seconds_and_reset("idx -> summary");
 
     // Copy the summaries to host memory and release device summary memory.
     c2h::host_vector<summary_t> h_summaries = d_summaries;
 
-    TIME(timer.print_elapsed_seconds_and_reset("D->H Summaries"));
+    timer.print_elapsed_seconds_and_reset("D->H Summaries");
 
     d_summaries.clear();
     d_summaries.shrink_to_fit();
 
-    TIME(timer.print_elapsed_seconds_and_reset("Free device summaries"));
+    timer.print_elapsed_seconds_and_reset("Free device summaries");
 
     // Build the unsorted key and reference value arrays on host:
     c2h::host_vector<KeyType> h_unsorted_keys(num_items);
     c2h::host_vector<ValueType> h_sorted_values(num_items);
 
-    TIME(timer.print_elapsed_seconds_and_reset("Host allocate"));
+    timer.print_elapsed_seconds_and_reset("Host allocate");
 
     {
       using range_t = thrust::random::uniform_int_distribution<std::size_t>::param_type;
@@ -302,37 +308,37 @@ struct large_array_sort_helper
       }
     }
 
-    TIME(timer.print_elapsed_seconds_and_reset("Host-side summary processing"));
+    timer.print_elapsed_seconds_and_reset("Host-side summary processing");
 
     // Release the host summary memory.
     REQUIRE(h_summaries.empty());
     h_summaries.shrink_to_fit();
 
-    TIME(timer.print_elapsed_seconds_and_reset("Host summaries free"));
+    timer.print_elapsed_seconds_and_reset("Host summaries free");
 
     // Copy the unsorted keys to device
     keys_in = h_unsorted_keys;
     h_unsorted_keys.clear();
     h_unsorted_keys.shrink_to_fit();
 
-    TIME(timer.print_elapsed_seconds_and_reset("Unsorted keys H->D"));
+    timer.print_elapsed_seconds_and_reset("Unsorted keys H->D");
 
     // Unsorted values are just a sequence
     values_in.resize(num_items);
     thrust::tabulate(c2h::device_policy, values_in.begin(), values_in.end(), detail::index_to_value<ValueType>{});
 
-    TIME(timer.print_elapsed_seconds_and_reset("Unsorted value gen"));
+    timer.print_elapsed_seconds_and_reset("Unsorted value gen");
 
     // Copy the sorted values to the member array.
     // Sorted keys are verified using a fancy iterator.
     values_ref = std::move(h_sorted_values); // Same memory space, just move.
 
-    TIME(timer.print_elapsed_seconds_and_reset("Copy/move refs"));
+    timer.print_elapsed_seconds_and_reset("Copy/move refs");
 
     keys_out.resize(num_items);
     values_out.resize(num_items);
 
-    TIME(timer.print_elapsed_seconds_and_reset("Prep device outputs"));
+    timer.print_elapsed_seconds_and_reset("Prep device outputs");
 
     keys_buffer =
       cub::DoubleBuffer<KeyType>(thrust::raw_pointer_cast(keys_in.data()), thrust::raw_pointer_cast(keys_out.data()));
@@ -352,7 +358,7 @@ struct large_array_sort_helper
     const std::size_t max_summaries = this->compute_max_summaries(num_items);
     const std::size_t num_summaries = this->compute_num_summaries(num_items, max_summaries);
 
-    TIME(c2h::cpu_timer timer);
+    detail::debug_timer timer;
 
     auto ref_key_begin = cuda::make_transform_iterator(
       cuda::counting_iterator(std::size_t{0}),
@@ -360,11 +366,11 @@ struct large_array_sort_helper
 
     REQUIRE(thrust::equal(c2h::device_policy, keys.cbegin(), keys.cend(), ref_key_begin));
 
-    TIME(timer.print_elapsed_seconds_and_reset("Validate keys"));
+    timer.print_elapsed_seconds_and_reset("Validate keys");
 
     REQUIRE((values == this->values_ref) == true);
 
-    TIME(timer.print_elapsed_seconds_and_reset("Validate values"));
+    timer.print_elapsed_seconds_and_reset("Validate values");
   }
 
 private:
