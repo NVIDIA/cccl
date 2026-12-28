@@ -497,12 +497,8 @@ public:
   {
     const int total = validate_offsets(offsets, num_runs);
     KeyT* input     = prepare_input(keys, total);
-#ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
     _CCCL_ASSERT(merge_policy_t::is_sorted(input, offsets, num_runs, total, linear_tid, compare_op),
                  "Each input run must be sorted by the comparator");
-    // Finish validation reads before any thread starts overwriting the input.
-    ::__syncthreads();
-#endif // CCCL_ENABLE_DEVICE_ASSERTIONS
     internal_block_merge_t{temp_storage.merge, linear_tid}.merge(input, offsets, num_runs, out, compare_op);
   }
 
@@ -518,12 +514,8 @@ public:
   {
     const int total = validate_offsets(offsets, num_runs);
     KeyT* input     = prepare_input(keys, total);
-#ifdef CCCL_ENABLE_DEVICE_ASSERTIONS
     _CCCL_ASSERT(merge_policy_t::is_sorted(input, offsets, num_runs, total, linear_tid, compare_op),
                  "Each input run must be sorted by the comparator");
-    // Finish validation reads before any thread starts overwriting the input.
-    ::__syncthreads();
-#endif // CCCL_ENABLE_DEVICE_ASSERTIONS
     return internal_block_merge_t{temp_storage.merge, linear_tid}.merge_to_shared(input, offsets, num_runs, compare_op);
   }
   //! @}
