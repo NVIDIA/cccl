@@ -146,8 +146,15 @@ inline constexpr auto minimum_thread_scope_for_v<cuda::cluster_level> = cuda::th
 template <>
 inline constexpr auto minimum_thread_scope_for_v<cuda::grid_level> = cuda::thread_scope_device;
 
+// NVCC can drop the alignment on a device variable template. Put it on the storage type instead.
+template <class T>
+struct alignas(T) BarrierStorage
+{
+  unsigned char bytes[sizeof(T)];
+};
+
 template <class T, cuda::std::size_t Id>
-alignas(T) static __device__ unsigned char global_barriers_storage[sizeof(T)];
+static __device__ BarrierStorage<T> global_barriers_storage;
 
 //! @brief Returns a reference to N cuda::barrier objects with the thread scope required by the hierarchy level.
 //!        Allocates in suitable address space (shared or device memory). Id can be used to create unique object.
@@ -162,12 +169,12 @@ static __device__ auto& get_barriers(const Level&) noexcept
   if constexpr (cuda::std::is_same_v<Level, cuda::thread_level> || cuda::std::is_same_v<Level, cuda::warp_level>
                 || cuda::std::is_same_v<Level, cuda::block_level>)
   {
-    alignas(Barriers) __shared__ unsigned char shared_barriers_storage[sizeof(Barriers)];
-    return reinterpret_cast<Barriers&>(shared_barriers_storage);
+    __shared__ BarrierStorage<Barriers> shared_barriers_storage;
+    return reinterpret_cast<Barriers&>(shared_barriers_storage.bytes);
   }
   else
   {
-    return reinterpret_cast<Barriers&>(global_barriers_storage<Barriers, Id>);
+    return reinterpret_cast<Barriers&>(global_barriers_storage<Barriers, Id>.bytes);
   }
 }
 
