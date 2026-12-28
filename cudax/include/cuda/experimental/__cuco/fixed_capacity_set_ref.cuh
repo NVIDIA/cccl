@@ -319,11 +319,12 @@ public:
   //! e.g. `__ref.make_copy<::cuda::thread_scope_block>(__block, __slots)` for a copy that is only
   //! accessed by threads of a single block.
   //! @pre `__slots` meets the alignment and padding requirements of the constructor.
+  //! @pre All threads of `__group` belong to one thread block, and no other group of that block
+  //! calls this function concurrently: the copy is synchronized through a single barrier per
+  //! thread block.
   //! @note This is a group-collective operation: all threads of `__group` must call it with the
   //! same `__slots`. The group is synchronized before this function returns. The source set must
   //! not be modified concurrently, and the destination must not be accessed concurrently.
-  //! @note Groups of one thread block must not call this function concurrently: the copy is
-  //! synchronized through a single barrier per thread block.
   //! @note The source and destination storage ranges must not overlap.
   //! @note `value_type` must be trivially copyable.
   //! @tparam _NewScope Thread scope of the returned ref (defaults to this ref's scope)
