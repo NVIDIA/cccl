@@ -273,13 +273,13 @@ _CCCL_KERNEL_ATTRIBUTES void regime_accuracy_kernel(unsigned long long* stats, i
   const double ref = eval_ref<Op>(s.a, s.b, s.c);
   const double res = to_double(eval<Op, T>(from_double<T>(s.a), from_double<T>(s.b), from_double<T>(s.c)));
 
-  if (isfinite(ref) != isfinite(res))
+  if (!isfinite(ref) || !isfinite(res))
   {
-    atomicAdd(&stats[1], 1ULL);
-    return;
-  }
-  if (!isfinite(ref))
-  {
+    const bool ok = (isnan(ref) && isnan(res)) || (isinf(ref) && isinf(res) && (res == ref));
+    if (!ok)
+    {
+      atomicAdd(&stats[1], 1ULL);
+    }
     return;
   }
   atomicMax(&stats[0], static_cast<unsigned long long>(ulp_distance(res, ref)));

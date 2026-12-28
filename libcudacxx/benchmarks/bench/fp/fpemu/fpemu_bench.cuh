@@ -337,18 +337,13 @@ _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, dou
   const T r        = eval<Op, T>(from_double<T>(da), from_double<T>(db), from_double<T>(dc));
   const double res = to_double(r);
 
-  const bool ref_fin = isfinite(ref);
-  const bool res_fin = isfinite(res);
-  if (ref_fin != res_fin)
+  if (!isfinite(ref) || !isfinite(res))
   {
-    if (!worst)
+    const bool ok = (isnan(ref) && isnan(res)) || (isinf(ref) && isinf(res) && (res == ref));
+    if (!ok && !worst)
     {
       atomicAdd(&acc[2], 1ULL);
     }
-    return;
-  }
-  if (!ref_fin)
-  {
     return;
   }
 
