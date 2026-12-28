@@ -51,13 +51,13 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ========================================================================
 // Native fp64 square root.
 //
-// Split sign/exp/mantissa, normalize subnormals, form a 32-bit reciprocal
-// square root of the significand, then refine with fixed-point integer
-// remainder arithmetic and round/pack. The reciprocal-sqrt seed comes from
-// the fp32 rsqrt builtin (rsqrt.approx on device, 1/sqrtf on host) and is
-// refined by a single Newton step plus a trim that guarantees a strict
-// underestimate, which the remainder refinement needs for correctly-rounded
-// results.
+// Split sign/exp/mantissa, normalize subnormals, and form a fixed-point
+// root estimate. On the device, a cubic MUFU step (rsqrt.approx.ftz.f32)
+// produces a Q60 estimate; high and directed modes finish with an exact
+// mod-2^64 remainder check (and 9-bit clamped guard bits for unpacked high),
+// while rn mid/low round the estimate directly (within 1 ULP). On the host,
+// 1/sqrtf + one Newton step + trim feeds the integer remainder refinement
+// and returns correctly-rounded results for every accuracy level.
 // ========================================================================
 
 #if _CCCL_CUDA_COMPILATION()
@@ -65,6 +65,8 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 //! @brief Device-side cubic MUFU sqrt estimate in Q60 ([2^60, 2^61]) for normalized
 //!        53-bit significand mant_x in [2^52, 2^53) and unbiased exponent parity odd in {0, 1}.
 //!        Uses rsqrt.approx.ftz.f32 + one cubic residual step (zero loops, zero I2F/F2I).
+//!        Relies on the PTX ISA relative-error bound of 2^-22.9 for rsqrt.approx.f32
+//!        (remains valid up to 2^-22.0 relative seed error; breaks at 2^-21.5).
 _CCCL_DEVICE_API _CCCL_FORCEINLINE int64_t
 __internal_fp64emu_sqrt_est_q60_dev(uint64_t __mant_x, uint32_t __odd) noexcept
 {
@@ -208,7 +210,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_dsqrt(__fpbits64 __x
   uint64_t __mant_x = __ui64_x & _CCCL_FPEMU_MANT_64;
 
   // -------- special operands (NaN / Inf / negative / zero) & subnormals --------
-  if (_CCCL_BUILTIN_EXPECT(__sign_x || (static_cast<uint32_t>(__exp_x - 1) >= 0x7FEu), 0))
+  if (__sign_x || (static_cast<uint32_t>(__exp_x - 1) >= 0x7FEu))
   {
     if (__exp_x == 0x7FF)
     {
@@ -341,7 +343,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_dsqrt(__fpbits64 __x
 template <fpemu_accuracy _Acc = fpemu_accuracy::def>
 _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_dsqrt_unpacked(__fpbits64_unpacked __x) noexcept
 {
-  constexpr int32_t __nan_band = 0x0007f28c;
+  constexpr int32_t __nan_band = 0x0007f28d;
   constexpr int32_t __inf_band = 0x00002000;
 
   const int32_t __exp_x = (int32_t) __x.exponent;
@@ -350,7 +352,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_dsqrt_unpac
 
   // Special operands (canonical packed result, then unpack -- rare path;
   // range checks handle drifted Inf/NaN sentinels).
-  if (_CCCL_BUILTIN_EXPECT(__sign_x || (__exp_x >= __inf_band) || __zero_x, 0))
+  if (__sign_x || (__exp_x >= __inf_band) || __zero_x)
   {
     if (__exp_x >= __nan_band)
     {
@@ -395,7 +397,8 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_dsqrt_unpac
         {
           __clamped = (int64_t{1} << 61) - 1;
         }
-        __r.mantissa = static_cast<uint64_t>(__clamped) << 1;
+        // Sticky bit prevents pack from treating the truncated estimate as a halfway tie.
+        __r.mantissa = (static_cast<uint64_t>(__clamped) << 1) | 1ULL;
       }
       else
       {
@@ -411,8 +414,14 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64_unpacked __internal_fp64emu_dsqrt_unpac
           __rem -= static_cast<int64_t>((__q << 1) + 1ULL);
           ++__q;
         }
-        __r.mantissa = (__q << 9) | ((static_cast<uint64_t>(__rem) > __q) ? 0x100ULL : 0ULL)
-                     | ((__rem != 0) ? 1ULL : 0ULL);
+        // Guard bits: the fraction of the Q8 estimate relative to the exact floor, kept on the exact
+        // side of one half and nonzero for an inexact root.
+        // |p_q60 - (q << 8)| < 2^10: 32-bit arithmetic is exact. An exact root keeps no residue.
+        int32_t __g = static_cast<int32_t>((static_cast<uint32_t>(__p_q60) - (static_cast<uint32_t>(__q) << 8)) << 1);
+        const int32_t __g_lo = (static_cast<uint64_t>(__rem) > __q) ? 0x101 : 0x001;
+        __g                  = (__g < __g_lo) ? __g_lo : __g;
+        __g                  = (__g > (__g_lo | 0xFE)) ? (__g_lo | 0xFE) : __g;
+        __r.mantissa         = (__q << 9) | ((__rem != 0) ? static_cast<uint32_t>(__g) : 0u);
       }
       return __r;
     }),

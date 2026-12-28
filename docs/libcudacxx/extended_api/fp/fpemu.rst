@@ -133,6 +133,12 @@ The unpacked form offers ``_rn`` and nothing else, so a computation that needs d
 needs the packed representation. The operators themselves round to nearest in both, as they do for
 ``double``.
 
+For ``mid`` and ``low`` division and square root in round-to-nearest mode, the device path skips
+the final remainder refinement and rounds the fixed-point cubic estimate directly, staying within
+1 ulp of the correctly rounded result (unpacked sets a sticky bit to avoid false halfway ties at
+pack). The host path runs the remainder refinement for all accuracy levels, so host and device
+results for ``mid`` and ``low`` division and square root can differ by up to 1 ulp.
+
 Using the types
 ---------------
 

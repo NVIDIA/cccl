@@ -60,6 +60,23 @@ TEST_HOST_DEVICE_FUNC bool match(uint64_t got, uint64_t ref)
   return (got == ref) || (is_nan_bits(got) && is_nan_bits(ref));
 }
 
+TEST_HOST_DEVICE_FUNC uint64_t ordered_bits(uint64_t b)
+{
+  return (b >> 63) ? ~b : (b | (UINT64_C(1) << 63));
+}
+
+TEST_HOST_DEVICE_FUNC bool within_ulp(uint64_t got, uint64_t ref, uint64_t max_ulp)
+{
+  if (match(got, ref))
+  {
+    return true;
+  }
+  const uint64_t og  = ordered_bits(got);
+  const uint64_t or_ = ordered_bits(ref);
+  const uint64_t d   = (og > or_) ? (og - or_) : (or_ - og);
+  return d <= max_ulp;
+}
+
 // Reference: CUDA __dsqrt_* intrinsics on device, fenv-directed sqrt on host.
 TEST_HOST_DEVICE_FUNC uint64_t ref_one(double a, int mode){NV_IF_ELSE_TARGET(
   NV_IS_DEVICE,
@@ -126,6 +143,40 @@ TEST_HOST_DEVICE_FUNC void check_value(double x)
 
   cuda::fp64emu_unpacked u = (cuda::fp64emu_unpacked) x;
   assert(match(d_bits((double) sqrt(u)), ref_one(x, M_RN)));
+}
+
+// Check mid and low accuracy tiers on normal-range positive inputs: within 1 ULP for rn,
+// and exact for directed modes.
+TEST_HOST_DEVICE_FUNC void check_value_mid_low(double x)
+{
+  const cuda::__fpbits64 a = cuda::__fp64emu_from_double(x);
+  const uint64_t r_rn      = ref_one(x, M_RN);
+  const uint64_t r_rz      = ref_one(x, M_RZ);
+  const uint64_t r_ru      = ref_one(x, M_RU);
+  const uint64_t r_rd      = ref_one(x, M_RD);
+
+  assert(within_ulp((uint64_t) cuda::__fp64emu_mid_dsqrt_rn(a), r_rn, 1));
+  assert(within_ulp((uint64_t) cuda::__fp64emu_low_dsqrt_rn(a), r_rn, 1));
+
+  const cuda::fp64emu_mid pm = x;
+  assert(within_ulp(d_bits((double) sqrt(pm)), r_rn, 1));
+  assert(within_ulp(d_bits((double) cuda::__dsqrt_rn(pm)), r_rn, 1));
+  assert(match(d_bits((double) cuda::__dsqrt_rz(pm)), r_rz));
+  assert(match(d_bits((double) cuda::__dsqrt_ru(pm)), r_ru));
+  assert(match(d_bits((double) cuda::__dsqrt_rd(pm)), r_rd));
+
+  const cuda::fp64emu_low pl = x;
+  assert(within_ulp(d_bits((double) sqrt(pl)), r_rn, 1));
+  assert(within_ulp(d_bits((double) cuda::__dsqrt_rn(pl)), r_rn, 1));
+  assert(match(d_bits((double) cuda::__dsqrt_rz(pl)), r_rz));
+  assert(match(d_bits((double) cuda::__dsqrt_ru(pl)), r_ru));
+  assert(match(d_bits((double) cuda::__dsqrt_rd(pl)), r_rd));
+
+  const cuda::fp64emu_unpacked_mid um = (cuda::fp64emu_unpacked_mid) x;
+  assert(within_ulp(d_bits((double) sqrt(um)), r_rn, 1));
+
+  const cuda::fp64emu_unpacked_low ul = (cuda::fp64emu_unpacked_low) x;
+  assert(within_ulp(d_bits((double) sqrt(ul)), r_rn, 1));
 }
 
 // The four classes the old randomized sweep drew from. The two uniform ranges are
@@ -195,6 +246,55 @@ TEST_HOST_DEVICE_FUNC void test()
   for (int i = 0; i < 512; i++)
   {
     check_value(draw(rng, specials, n));
+  }
+
+  // Near-exact squares (r^2 +- 1 ULP) and near-midpoint squares ((r + 0.5 ULP)^2 +- 1 ULP)
+  // across even and odd exponents.
+  const double roots[] = {
+    1.0,
+    1.0 + 0x1p-52,
+    1.5,
+    1.5 + 0x1p-26,
+    2.0 - 0x1p-52,
+    1.25 + 0x1p-30,
+    1.75 - 0x1p-30,
+  };
+  for (int i = 0; i < (int) (sizeof(roots) / sizeof(roots[0])); i++)
+  {
+    const double r = roots[i];
+    const double s = r * r;
+    check_value(s);
+    check_value(from_bits(d_bits(s) + 1));
+    check_value(from_bits(d_bits(s) - 1));
+    check_value(s * 2.0);
+    check_value(from_bits(d_bits(s * 2.0) + 1));
+    check_value(from_bits(d_bits(s * 2.0) - 1));
+    // Half-ULP offset near rounding midpoint: (r + 2^-53)^2 = r^2 + r*2^-52 + 2^-106.
+    const double mid_s = s + r * 0x1p-52;
+    check_value(mid_s);
+    check_value(from_bits(d_bits(mid_s) + 1));
+    check_value(from_bits(d_bits(mid_s) - 1));
+    check_value_mid_low(s);
+    check_value_mid_low(mid_s);
+  }
+
+  // mid/low normal-range randomized sweep.
+  cuda::std::uniform_real_distribution<double> pos_dist(0.01, 1.0e6);
+  for (int i = 0; i < 128; i++)
+  {
+    check_value_mid_low(pos_dist(rng));
+  }
+
+  // Chained unpacked high sqrt must preserve guard bits so sqrt(x) * sqrt(x) recovers x
+  // even where plain binary64 double misses by 1 ULP (e.g. sqrt(2)^2, sqrt(3)^2, sqrt(29)^2).
+  {
+    const double vals[] = {2.0, 3.0, 5.0, 7.0, 11.0, 29.0, 0.3, 1.7};
+    for (int i = 0; i < (int) (sizeof(vals) / sizeof(vals[0])); i++)
+    {
+      const cuda::fp64emu_unpacked ux = (cuda::fp64emu_unpacked) vals[i];
+      const cuda::fp64emu_unpacked us = sqrt(ux);
+      assert(d_bits((double) (us * us)) == d_bits(vals[i]));
+    }
   }
 }
 

@@ -48,18 +48,23 @@ _CCCL_BEGIN_NAMESPACE_CUDA
 // ========================================================================
 // Native fp64 division.
 //
-// Split sign/exp/mantissa, normalize subnormals, form a 32-bit reciprocal of the divisor
-// significand, then refine the quotient with fixed-point integer remainder
-// arithmetic and round/pack. We use the fp32 reciprocal builtin (1/x in float) and a single
-// Newton-Raphson step, which meets/exceeds the accuracy the remainder
-// refinement needs for correctly-rounded results.
+// Split sign/exp/mantissa, normalize subnormals, and form a fixed-point
+// reciprocal of the divisor significand. On the device, a cubic MUFU step
+// (rcp.approx.ftz.f32) produces a Q60 reciprocal; high and directed modes
+// finish with an exact mod-2^64 remainder check (and 9-bit clamped guard
+// bits for unpacked high), while rn mid/low round the estimate directly
+// (within 1 ULP). On the host, a single Newton-Raphson step feeds the
+// integer remainder refinement and returns correctly-rounded results for
+// every accuracy level.
 // ========================================================================
 
 #if _CCCL_CUDA_COMPILATION()
 
 //! @brief Device-side cubic MUFU reciprocal 2^120 / B for B = mant_b << 8 in [2^60, 2^61).
 //!        Uses FP32 rcp.approx.ftz.f32 + one cubic step r0 * (1 + e + e^2) via balanced
-//!        signed radix-2^32 limbs (zero loops, zero I2F/F2I). Accurate to a few units of 2^-60.
+//!        signed radix-2^32 limbs (zero loops, zero I2F/F2I). Relies on the PTX ISA
+//!        1-ULP error bound for rcp.approx.f32 (tolerates up to ~24 float ULPs); the
+//!        resulting Q60 quotient estimate is within ~0.18 ULP of the exact quotient.
 _CCCL_DEVICE_API _CCCL_FORCEINLINE int64_t __internal_fp64emu_div_rcp_q60_dev(uint64_t __mant_b) noexcept
 {
   const int64_t __b     = static_cast<int64_t>(__mant_b << 8);
@@ -271,8 +276,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
   bool __sign_z = __sign_a ^ __sign_b;
 
   // -------- special operands (NaN / Inf / zero) & subnormals --------
-  if (_CCCL_BUILTIN_EXPECT(
-        (static_cast<uint32_t>(__exp_a - 1) >= 0x7FEu) || (static_cast<uint32_t>(__exp_b - 1) >= 0x7FEu), 0))
+  if ((static_cast<uint32_t>(__exp_a - 1) >= 0x7FEu) || (static_cast<uint32_t>(__exp_b - 1) >= 0x7FEu))
   {
     // -------- special operands (NaN / Inf / zero) --------
     if (__exp_a == 0x7FF)
@@ -340,15 +344,15 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
     ({
       const uint32_t __k = (__mant_a < __mant_b) ? 1u : 0u;
       __exp_z -= static_cast<int32_t>(__k);
-      const int64_t __y     = ::cuda::__internal_fp64emu_div_rcp_q60_dev(__mant_b);
-      const int64_t __top   = ::cuda::__internal_fp64emu_smul61_top64_dev(static_cast<int64_t>(__mant_a << 8), __y);
+      const int64_t __y_rcp = ::cuda::__internal_fp64emu_div_rcp_q60_dev(__mant_b);
+      const int64_t __top   = ::cuda::__internal_fp64emu_smul61_top64_dev(static_cast<int64_t>(__mant_a << 8), __y_rcp);
       const int64_t __q_est = __top << (4u + __k);
 
       if constexpr (_Acc != fpemu_accuracy::high && _Rm == __fpemu_rounding::rn)
       {
-        // Cubic estimate is within ~0.1 ULP, so direct rounding gives <= 1 ULP with zero remainder mul.
+        // Cubic estimate is within ~0.18 ULP, so direct rounding gives <= 1 ULP with zero remainder mul.
         const uint64_t __q = static_cast<uint64_t>(__q_est + 0x80LL) >> 8;
-        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        if (static_cast<uint32_t>(__exp_z) < 0x7FDu)
         {
           return (__fpbits64) (((uint64_t) __sign_z << 63) + ((uint64_t) (uint32_t) __exp_z << 52) + __q);
         }
@@ -360,7 +364,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
         // quotient never hits an exact midpoint, sign(2*A*2^(52+k) - (2*q+1)*B) picks q vs q+1
         // directly with zero floor-adjustment branches.
         const uint64_t __q = static_cast<uint64_t>(__q_est) >> 8;
-        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        if (static_cast<uint32_t>(__exp_z) < 0x7FDu)
         {
           const uint64_t __mid54  = (__q << 1) | 1ULL;
           const int64_t __rem_mid = static_cast<int64_t>((__mant_a << (53u + __k)) - (__mid54 * __mant_b));
@@ -375,7 +379,7 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
         // Directed rounding (_rz / _ru / _rd): exact floor + remainder mod 2^64.
         uint64_t __q  = static_cast<uint64_t>(__q_est) >> 8;
         int64_t __rem = static_cast<int64_t>((__mant_a << (52u + __k)) - (__q * __mant_b));
-        if (_CCCL_BUILTIN_EXPECT(static_cast<uint32_t>(__exp_z) < 0x7FDu, 1))
+        if (static_cast<uint32_t>(__exp_z) < 0x7FDu)
         {
           if (__rem < 0)
           {
@@ -387,15 +391,11 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_ddiv(__fpbits64 __x,
             ++__q;
             __rem -= static_cast<int64_t>(__mant_b);
           }
-          uint64_t __q_rnd = __q;
-          if constexpr (_Rm == __fpemu_rounding::ru)
-          {
-            __q_rnd += (!__sign_z && (__rem != 0)) ? 1ULL : 0ULL;
-          }
-          else if constexpr (_Rm == __fpemu_rounding::rd)
-          {
-            __q_rnd += (__sign_z && (__rem != 0)) ? 1ULL : 0ULL;
-          }
+          const uint64_t __q_rnd =
+            __q
+            + ((_Rm == __fpemu_rounding::ru)
+                 ? ((!__sign_z && (__rem != 0)) ? 1ULL : 0ULL)
+                 : ((_Rm == __fpemu_rounding::rd) ? ((__sign_z && (__rem != 0)) ? 1ULL : 0ULL) : 0ULL));
           return (__fpbits64) (((uint64_t) __sign_z << 63) + ((uint64_t) (uint32_t) __exp_z << 52) + __q_rnd);
         }
         return ::cuda::__internal_fp64emu_div_round_pack_cold<_Rm>(__sign_z, __exp_z, __q, __rem, __mant_b);
@@ -469,9 +469,11 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
   // fixed-point reciprocal quotient is computed exactly as the packed core,
   // then expressed on the universal unpacked scale (implicit bit at 61, a
   // sticky LSB) so the full pack does the single correctly-rounded
-  // finalization (subnormal / overflow / rounding). Division has no def/fast
-  // arithmetic variant -- the quotient is correctly rounded for every method.
-  constexpr int32_t __nan_band = 0x0007f28c;
+  // finalization (subnormal / overflow / rounding). On the host, all methods
+  // produce a correctly rounded quotient; on the device, high preserves 9
+  // guard bits clamped to the exact side of one half (so chains see 62 bits),
+  // while mid/low return the cubic estimate directly with a sticky bit (<= 1 ULP).
+  constexpr int32_t __nan_band = 0x0007f28d;
   constexpr int32_t __inf_band = 0x00002000;
 
   const int32_t __exp_x     = (int32_t) __x.exponent;
@@ -481,8 +483,7 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
 
   // Special operands: build the canonical packed result and unpack it (rare,
   // off the hot path -- no arithmetic round trip; range checks handle drifted Inf/NaN sentinels).
-  if (_CCCL_BUILTIN_EXPECT(
-        (__exp_x >= __inf_band) || (__exp_y >= __inf_band) || (__x.mantissa == 0) || (__y.mantissa == 0), 0))
+  if ((__exp_x >= __inf_band) || (__exp_y >= __inf_band) || (__x.mantissa == 0) || (__y.mantissa == 0))
   {
     const bool __nan_x  = (__exp_x >= __nan_band);
     const bool __nan_y  = (__exp_y >= __nan_band);
@@ -542,7 +543,8 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
         {
           __clamped = (int64_t{1} << 61) - 1;
         }
-        __r.mantissa = static_cast<uint64_t>(__clamped) << 1;
+        // Sticky bit prevents pack from treating the truncated estimate as a halfway tie.
+        __r.mantissa = (static_cast<uint64_t>(__clamped) << 1) | 1ULL;
       }
       else
       {
@@ -558,9 +560,19 @@ __internal_fp64emu_ddiv_unpacked(__fpbits64_unpacked __x, __fpbits64_unpacked __
           ++__q;
           __rem -= static_cast<int64_t>(__mant_b);
         }
+        // Guard bits: floor(rem * 2^9 / B) from the reciprocal (within one unit), kept on the exact
+        // side of one half and nonzero for an inexact quotient, so that pack still rounds
+        // correctly while a chain of unpacked operations sees the quotient to 62 bits.
         const uint64_t __two_rem = static_cast<uint64_t>(__rem) << 1;
-        __r.mantissa             = (__q << 9) | ((__two_rem >= __mant_b) ? 0x100ULL : 0ULL)
-                                 | ((__rem != 0 && __two_rem != __mant_b) ? 1ULL : 0ULL);
+        uint32_t __g             = static_cast<uint32_t>(
+          (static_cast<uint64_t>(static_cast<uint32_t>(static_cast<uint64_t>(__rem) >> 21))
+           * static_cast<uint64_t>(static_cast<uint32_t>(__y_rcp >> 29)))
+          >> 53);
+        const uint32_t __g_lo = (__two_rem >= __mant_b) ? 0x100u : 0u;
+        __g                   = (__g < __g_lo) ? __g_lo : __g;
+        __g                   = (__g > (__g_lo | 0xFFu)) ? (__g_lo | 0xFFu) : __g;
+        __g |= (__rem != 0) ? 1u : 0u;
+        __r.mantissa = (__q << 9) | __g;
       }
       return __r;
     }),
