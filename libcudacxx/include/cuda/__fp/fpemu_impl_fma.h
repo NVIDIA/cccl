@@ -613,8 +613,8 @@ template <__fpemu_rounding _Rm = __fpemu_rounding::def, fpemu_accuracy _Acc = fp
 _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, __fpbits64 __y, __fpbits64 __z) noexcept
 {
   // Forced parameters for the fused multiply-add operation
-  constexpr fpemu_accuracy __acc_forced = fpemu_accuracy::_CCCL_FPEMU_FMA_METHOD;
-  constexpr fpemu_accuracy __acc_used   = (__acc_forced != fpemu_accuracy::unset) ? __acc_forced : _Acc;
+  constexpr fpemu_accuracy __acc_forced                = fpemu_accuracy::_CCCL_FPEMU_FMA_METHOD;
+  [[maybe_unused]] constexpr fpemu_accuracy __acc_used = (__acc_forced != fpemu_accuracy::unset) ? __acc_forced : _Acc;
 
   NV_IF_ELSE_TARGET(
     NV_IS_DEVICE,
