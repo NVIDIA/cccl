@@ -337,7 +337,13 @@ public:
     __impl_.make_copy(__group, __slots.data());
     using __copy_ref_type _CCCL_NODEBUG =
       fixed_capacity_set_ref<_Key, _NewScope, _KeyEqual, _ProbingScheme, _BucketSize, _Capacity>;
-    return __copy_ref_type{empty_key<_Key>{empty_key_sentinel()}, key_eq(), probing_scheme(), __slots};
+    return detail::__bitwise_compare(empty_key_sentinel(), erased_key_sentinel())
+           ? __copy_ref_type{empty_key<_Key>{empty_key_sentinel()}, key_eq(), probing_scheme(), __slots}
+           : __copy_ref_type{empty_key<_Key>{empty_key_sentinel()},
+                             erased_key<_Key>{erased_key_sentinel()},
+                             key_eq(),
+                             probing_scheme(),
+                             __slots};
   }
 
   //! @brief Inserts a key using one thread.

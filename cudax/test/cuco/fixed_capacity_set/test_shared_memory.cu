@@ -102,9 +102,12 @@ struct exercise_shared_memory_copy
     block.sync();
     if (block.thread_rank() == 0)
     {
-      // A key inserted into the copy must not appear in the source.
+      // A key inserted into the copy must not appear in the source. The copy keeps the erased key
+      // sentinel of the source.
       const auto key         = static_cast<key_type>(block.size());
-      copy_is_independent[0] = static_cast<int>(copy.insert(key) && copy.contains(key) && !ref.contains(key));
+      copy_is_independent[0] = static_cast<int>(
+        copy.insert(key) && copy.contains(key) && !ref.contains(key)
+        && copy.erased_key_sentinel() == ref.erased_key_sentinel());
     }
   }
 };
@@ -121,7 +124,10 @@ C2H_TEST("fixed_capacity_set_ref make_copy into shared memory", "[container][ref
   constexpr int num_keys   = 64;
   constexpr int block_size = 2 * num_keys;
   test_context context;
-  set_type set{context.stream, context.mr, cudax::cuco::empty_key{static_cast<key_type>(-1)}};
+  set_type set{context.stream,
+               context.mr,
+               cudax::cuco::empty_key{static_cast<key_type>(-1)},
+               cudax::cuco::erased_key{static_cast<key_type>(-2)}};
   auto found               = cuda::make_buffer<int>(context.stream, context.mr, block_size, -1);
   auto copy_is_independent = cuda::make_buffer<int>(context.stream, context.mr, 1, 0);
   const auto copy_matches  = [&](int num_present) {
