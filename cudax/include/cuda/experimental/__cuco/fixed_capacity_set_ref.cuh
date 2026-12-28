@@ -322,6 +322,8 @@ public:
   //! @note This is a group-collective operation: all threads of `__group` must call it with the
   //! same `__slots`. The group is synchronized before this function returns. The source set must
   //! not be modified concurrently, and the destination must not be accessed concurrently.
+  //! @note Groups of one thread block must not call this function concurrently: the copy is
+  //! synchronized through a single barrier per thread block.
   //! @note The source and destination storage ranges must not overlap.
   //! @note `value_type` must be trivially copyable.
   //! @tparam _NewScope Thread scope of the returned ref (defaults to this ref's scope)
