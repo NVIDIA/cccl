@@ -348,7 +348,7 @@ struct block_merge_policy
 //! TempStorage includes one input staging tile for both strategies. The ping-pong strategy also includes a second tile
 //! for merge output. Keys must be default-constructible, implicitly copy-constructible, copy-assignable, trivially
 //! destructible, and comparable by a strict weak ordering. Temporary keys need no destructor cleanup before storage
-//! reuse. Assertions validate the run boundaries and sorted order before merging.
+//! reuse.
 //!
 //! Examples
 //! ++++++++
