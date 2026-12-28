@@ -99,17 +99,17 @@ template <typename = void>
 #    undef _LIBCUDACXX_POP_MACRO_noinline
 #  endif // defined(_LIBCUDACXX_POP_MACRO_noinline)
 
-// NVCC/NVRTC 13.0-13.3 can miscompile control flow when _CCCL_ASSUME(__p) is emitted after
-// an address-space query whose result is not statically known (see NVIDIA/cccl#10901).
+// Skip the assumption when device assertions are enabled on CUDA 13.0-13.3 (issue #10901).
 _CCCL_DEVICE_API _CCCL_FORCEINLINE void __assume_address_space([[maybe_unused]] bool __p) noexcept
 {
-#  if !((_CCCL_CUDA_COMPILER(NVCC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVCC, <, 13, 4)) \
-        || (_CCCL_CUDA_COMPILER(NVRTC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVRTC, <, 13, 4)))
+#  if !defined(CCCL_ENABLE_DEVICE_ASSERTIONS) \
+    || !((_CCCL_CUDA_COMPILER(NVCC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVCC, <, 13, 4)) \
+         || (_CCCL_CUDA_COMPILER(NVRTC, >=, 13, 0) && _CCCL_CUDA_COMPILER(NVRTC, <, 13, 4)))
   if (__p)
   {
     _CCCL_ASSUME(__p);
   }
-#  endif // !(NVCC/NVRTC 13.0-13.3)
+#  endif // !CCCL_ENABLE_DEVICE_ASSERTIONS || !(NVCC/NVRTC 13.0-13.3)
 }
 
 //! @brief Checks if the given pointer is from the specified address state space.
