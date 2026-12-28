@@ -73,9 +73,13 @@ __internal_fp64emu_sqrt_est_q60_dev(uint64_t __mant_x, uint32_t __odd) noexcept
   const float __xf       = ::cuda::std::bit_cast<float>(((__m_hi + 16u) >> 5) + (0x3F000000u | (__odd << 23)));
   float __y0f{};
   asm("rsqrt.approx.ftz.f32 %0, %1;" : "=f"(__y0f) : "f"(__xf));
+  // Keep y0f in [0.5, 1.0] and s0f in [1.0, 2.0] so the exponent-subtraction Q30 decode
+  // stays exact for any PTX-ISA-compliant rsqrt.approx.ftz.f32 implementation.
+  __y0f                   = (__y0f > 1.0f) ? 1.0f : ((__y0f < 0.5f) ? 0.5f : __y0f);
   const float __y0p1      = ::__fadd_rn(__y0f, 1.0f);
   __y0f                   = ::__fsub_rn(__y0p1, 1.0f);
-  const float __s0f       = ::__fmul_rn(__xf, __y0f);
+  float __s0f             = ::__fmul_rn(__xf, __y0f);
+  __s0f                   = (__s0f < 1.0f) ? 1.0f : ((__s0f > 2.0f) ? 2.0f : __s0f);
   const uint32_t __y0_q30 = (::cuda::std::bit_cast<uint32_t>(__y0p1) - 0x3F800000u) << 7;
   const uint32_t __s0_q30 = (::cuda::std::bit_cast<uint32_t>(__s0f) - 0x3F000000u) << 7;
 
