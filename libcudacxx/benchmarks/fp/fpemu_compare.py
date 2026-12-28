@@ -18,6 +18,8 @@ DETAIL_COLS = [
     "Accuracy",
     "MaxULP base",
     "MaxULP",
+    "Bits base",
+    "Bits",
     "Check",
     "ev/clk/SM base",
     "ev/clk/SM",
@@ -37,6 +39,7 @@ MD_COLS = [
     "Type",
     "Accuracy",
     "MaxULP",
+    "Bits",
     "Check",
     "ev/clk/SM",
     "clk/ev",
@@ -93,6 +96,8 @@ def main():
     ap.add_argument("--out-md")
     ap.add_argument("--perf-fail", type=float, default=0.25)
     ap.add_argument("--perf-warn", type=float, default=0.10)
+    ap.add_argument("--acc-factor", type=float, default=1.5)
+    ap.add_argument("--acc-abs", type=float, default=0.0)
     ap.add_argument("--regs", type=int, default=8)
     a = ap.parse_args()
 
@@ -159,6 +164,20 @@ def main():
             elif chk == "WARN":
                 cell_warns.append(f"Check=WARN (MaxULP={n.get('MaxULP')})")
 
+            bu, nu = num(b.get("MaxULP")), num(n.get("MaxULP"))
+            if bu is not None and nu is not None:
+                if nu > bu * a.acc_factor and nu - bu > a.acc_abs:
+                    cell_fails.append(f"MaxULP {bu:.0f} -> {nu:.0f}")
+                elif bu > nu * a.acc_factor and bu - nu > a.acc_abs:
+                    cell_notes.append(f"MaxULP {bu:.0f} -> {nu:.0f} (better)")
+
+            bb, nb = num(b.get("Bits")), num(n.get("Bits"))
+            if bb is not None and nb is not None:
+                if nb < bb:
+                    cell_fails.append(f"Bits {bb:.0f} -> {nb:.0f}")
+                elif nb > bb:
+                    cell_notes.append(f"Bits {bb:.0f} -> {nb:.0f} (better)")
+
             btp, ntp = num(b.get("ev/clk/SM")), num(n.get("ev/clk/SM"))
             if btp and ntp:
                 ratio = (ntp - btp) / btp
@@ -178,6 +197,10 @@ def main():
                     cell_warns.append(f"lat {ratio * 100:+.1f}%")
                 elif ratio < -a.perf_warn:
                     cell_notes.append(f"lat {ratio * 100:+.1f}%")
+
+            bs, ns = num(b.get("SASS")), num(n.get("SASS"))
+            if bs is not None and ns is not None and bs != ns:
+                cell_warns.append(f"SASS {bs:.0f} -> {ns:.0f} (the code changed)")
 
             br, nr = num(b.get("Regs")), num(n.get("Regs"))
             if br is not None and nr is not None and nr - br > a.regs:
@@ -212,6 +235,8 @@ def main():
                 "Accuracy": key[3],
                 "MaxULP base": b.get("MaxULP", ""),
                 "MaxULP": n.get("MaxULP", ""),
+                "Bits base": b.get("Bits", ""),
+                "Bits": n.get("Bits", ""),
                 "Check": n.get("Check", ""),
                 "ev/clk/SM base": b.get("ev/clk/SM", ""),
                 "ev/clk/SM": n.get("ev/clk/SM", ""),

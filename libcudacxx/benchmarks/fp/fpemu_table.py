@@ -93,6 +93,88 @@ def find_cuda_tool(name):
     return None
 
 
+def count_operation(bodies):
+    """Count instructions in one evaluation without call bookkeeping (RET and the
+    MOV R<k+1>, 0x0 that completes the return address before RET.REL.NODEC R<k>)."""
+    rets = [
+        m.group(1)
+        for b in bodies
+        for m in [re.match(r"^RET\.REL\.NODEC R(\d+)", b)]
+        if m
+    ]
+    skip = {f"MOV R{int(r) + 1}, 0x0" for r in rets}
+    return sum(
+        1 for b in bodies if not re.match(r"^RET\b", b) and b.rstrip(" ;") not in skip
+    )
+
+
+def parse_sass_sections(text):
+    counts = {}
+    cur = None
+    kind = "kernel"
+    label = None
+    bodies = []
+
+    def finish():
+        if cur is not None and bodies:
+            counts[cur] = max(counts.get(cur, 0), count_operation(bodies))
+
+    for line in text.splitlines():
+        sec = re.match(r"\t\.section\t\.text\.(\S+?),", line)
+        if sec:
+            finish()
+            sym = sec.group(1)
+            cur = None
+            kind = "kernel"
+            label = None
+            bodies = []
+            if "bare_kernel" in sym:
+                m = BARE_PACKED_RE.search(sym)
+                if m:
+                    cur = (m.group(1), "fp64emu", ACC[m.group(2)])
+                else:
+                    m = BARE_UNPACKED_RE.search(sym)
+                    if m:
+                        cur = (m.group(1), "fp64emu_unpacked", ACC[m.group(2)])
+                    else:
+                        m = BARE_REF_RE.search(sym)
+                        if m:
+                            cur = (m.group(1), "fp64", "-")
+            continue
+        if cur is None:
+            continue
+        lm = re.match(r"^\$\S+\$(\S+):\s*$", line)
+        if lm:
+            fn = lm.group(1)
+            kind = (
+                "cuda"
+                if fn.startswith("__cuda")
+                else ("bare" if "4bareI" in fn else "helper")
+            )
+            label = fn
+            continue
+        lm = re.match(r"^(\.L_x_\d+):\s*$", line)
+        if lm:
+            label = lm.group(1)
+            continue
+        if re.match(r"^\S+:\s*$", line):
+            kind = "kernel"
+            continue
+        if kind not in ("bare", "helper") or not re.match(
+            r"\s+/\*[0-9a-f]{4,}\*/", line
+        ):
+            continue
+        body = line.split("*/", 1)[1].strip()
+        if not body or body.startswith((".", "NOP")):
+            continue
+        bm = re.match(r"^BRA\s+`\((\S+)\)", body)
+        if bm and label and bm.group(1) == label:
+            continue  # trailing self-loop after the last RET
+        bodies.append(body)
+    finish()
+    return counts
+
+
 def sass_counts(exe, sm=None):
     counts = {}
     cuobjdump = find_cuda_tool("cuobjdump")
@@ -118,54 +200,8 @@ def sass_counts(exe, sm=None):
             )
             if p.returncode != 0:
                 continue
-            cur = None
-            in_bare = False
-            n_inst = 0
-            for line in p.stdout.splitlines():
-                sec = re.match(r"\t\.section\t\.text\.(\S+?),", line)
-                if sec:
-                    if cur is not None and n_inst > 0:
-                        counts[cur] = max(0, n_inst - 1)
-                    sym = sec.group(1)
-                    cur = None
-                    in_bare = False
-                    n_inst = 0
-                    if "bare_kernel" in sym:
-                        m = BARE_PACKED_RE.search(sym)
-                        if m:
-                            cur = (m.group(1), "fp64emu", ACC[m.group(2)])
-                        else:
-                            m = BARE_UNPACKED_RE.search(sym)
-                            if m:
-                                cur = (m.group(1), "fp64emu_unpacked", ACC[m.group(2)])
-                            else:
-                                m = BARE_REF_RE.search(sym)
-                                if m:
-                                    cur = (m.group(1), "fp64", "-")
-                    continue
-                if cur is None:
-                    continue
-                lm = re.match(r"^\$\S+\$(\S+):\s*$", line)
-                if lm:
-                    fn = lm.group(1)
-                    if "4bareI" in fn:
-                        in_bare = True
-                    elif fn.startswith("__cuda_"):
-                        in_bare = False
-                    continue
-                if not in_bare:
-                    continue
-                if line.lstrip().startswith("/*"):
-                    body = line.split("*/", 1)[1].strip()
-                    op = body.split()[0] if body else ""
-                    if op.startswith("@"):
-                        parts = body.split()
-                        op = parts[1] if len(parts) > 1 else ""
-                    if not op or op.startswith((".", "NOP", "RET")):
-                        continue
-                    n_inst += 1
-            if cur is not None and n_inst > 0:
-                counts[cur] = max(0, n_inst - 1)
+            for k, v in parse_sass_sections(p.stdout).items():
+                counts[k] = max(counts.get(k, 0), v)
     return counts
 
 

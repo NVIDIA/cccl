@@ -17,6 +17,8 @@
 //   - Multi-op workloads (horner_poly15, nbody_tile, quadratic_disc,
 //     orient2d_twoprod) stress register pressure, mixed pipes, and accuracy.
 
+#include <cuda/cmath>
+
 #include "fpemu_bench.cuh"
 #include <nvbench/nvbench.cuh>
 
@@ -150,12 +152,43 @@ template <class Regime>
   }
   else if constexpr (cuda::std::is_same_v<Regime, regime_div_near_midpoint>)
   {
-    // Exact odd-denominator fractions (2k+1) / (2*(2m+1)) or 1 / (2^26 + 1) sit near half-ULP.
+    // Construct exact 53-bit (a, b) whose quotient lands within r/(2*B) < 2^-45 ULP of a
+    // binary64 midpoint: for odd B in (2^52, 2^53) and odd r in [1, 255], solve
+    // q_odd * B == +-r (mod 2^54) with q_odd in (2^53, 2^54), so A = (q_odd * B -+ r) >> 54
+    // lies in [2^51, 2^53) and 2*A/B = q_odd/2^53 -+ r/(2^53 * B).
     const uint64_t u = splitmix64(rng);
-    const double b   = 1.0 + static_cast<double>((u & 0xFFFFFFFFULL) | 1ULL) * 0x1p-52;
-    const double q   = 1.0 + static_cast<double>(((u >> 32) & 0xFFFFFFULL)) * 0x1p-24;
-    const double a   = __fma_rn(q, b, ldexp(0.5, -52));
-    return {a, b, 0.0};
+    const uint64_t B = (1ULL << 52) | (u & ((1ULL << 52) - 1ULL)) | 1ULL;
+    uint64_t inv     = B; // B*B == 1 (mod 8); 5 Newton steps reach 64 bits
+    inv *= 2ULL - B * inv;
+    inv *= 2ULL - B * inv;
+    inv *= 2ULL - B * inv;
+    inv *= 2ULL - B * inv;
+    inv *= 2ULL - B * inv;
+    const uint64_t r     = (((u >> 52) & 0x7FULL) << 1) | 1ULL;
+    constexpr uint64_t m = (1ULL << 54) - 1ULL;
+    const uint64_t t     = (r * inv) & m;
+    const bool below     = (t >> 53) != 0ULL;
+    const uint64_t q_odd = below ? t : ((1ULL << 54) - t);
+    const uint64_t lo    = q_odd * B;
+    const uint64_t hi    = cuda::mul_hi(q_odd, B);
+    uint64_t A           = 0ULL;
+    if (below)
+    {
+      A = (hi << 10) | ((lo - r) >> 54);
+    }
+    else
+    {
+      const uint64_t lo_adj = lo + r;
+      const uint64_t hi_adj = hi + (lo_adj < lo ? 1ULL : 0ULL);
+      A                     = (hi_adj << 10) | (lo_adj >> 54);
+    }
+    const uint64_t u2 = splitmix64(rng);
+    const int eb      = -100 + static_cast<int>(u2 % 201ULL);
+    const int eq      = -100 + static_cast<int>((u2 >> 16) % 201ULL);
+    const int ea      = eb + eq + 1;
+    const double sa   = ((u2 >> 62) & 1ULL) ? -1.0 : 1.0;
+    const double sb   = ((u2 >> 63) & 1ULL) ? -1.0 : 1.0;
+    return {sa * ldexp(static_cast<double>(A), ea), sb * ldexp(static_cast<double>(B), eb), 0.0};
   }
   else if constexpr (cuda::std::is_same_v<Regime, regime_div_subnormal_edge>)
   {
@@ -215,20 +248,20 @@ template <class Regime>
 template <class Op, class Regime, class T>
 _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32_t never)
 {
-  constexpr int kTable = 32;
-  using raw_t          = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
+  constexpr int table_size = 32;
+  using raw_t              = cuda::std::conditional_t<is_unpacked_emu<T>, cuda::__fpbits64_unpacked, uint64_t>;
   static_assert(sizeof(raw_t) == sizeof(T));
   static_assert(cuda::std::is_trivially_default_constructible_v<raw_t>);
   static_assert(cuda::std::is_trivially_copyable_v<raw_t>);
   // Separate hot (0..31) and cold (32..63) tables in shared memory: 64 * 3 * sizeof(raw_t) <= 3 KiB.
   // Use trivial raw storage because fpemu/fpemu_unpacked have non-trivial default constructors.
-  __shared__ raw_t tab_a[2 * kTable];
-  __shared__ raw_t tab_b[2 * kTable];
-  __shared__ raw_t tab_c[2 * kTable];
+  __shared__ raw_t tab_a[2 * table_size];
+  __shared__ raw_t tab_b[2 * table_size];
+  __shared__ raw_t tab_c[2 * table_size];
 
-  if (threadIdx.x < 2 * kTable)
+  if (threadIdx.x < 2 * table_size)
   {
-    const bool cold    = threadIdx.x >= kTable;
+    const bool cold    = threadIdx.x >= table_size;
     uint64_t rng       = 0x9e3779b97f4a7c15ULL ^ (static_cast<uint64_t>(threadIdx.x) * 0xbf58476d1ce4e5b9ULL);
     const triple_d s   = make_regime_sample<Regime>(rng, cold);
     tab_a[threadIdx.x] = cuda::std::bit_cast<raw_t>(from_double<T>(s.a));
@@ -238,14 +271,14 @@ _CCCL_KERNEL_ATTRIBUTES void regime_kernel(int reps, unsigned char* sink, uint32
   __syncthreads();
 
   const uint32_t lane = threadIdx.x & 31u;
-  const int base      = is_cold_lane<Regime>(lane) ? kTable : 0;
+  const int base      = is_cold_lane<Regime>(lane) ? table_size : 0;
   uint32_t acc        = static_cast<uint32_t>(blockIdx.x * blockDim.x + threadIdx.x);
-  T last              = cuda::std::bit_cast<T>(tab_a[base + (acc & (kTable - 1))]);
+  T last              = cuda::std::bit_cast<T>(tab_a[base + (acc & (table_size - 1))]);
 
 #pragma unroll 4
   for (int i = 0; i < reps; ++i)
   {
-    const int idx = base + ((i + static_cast<int>(acc)) & (kTable - 1));
+    const int idx = base + ((i + static_cast<int>(acc)) & (table_size - 1));
     const T a     = cuda::std::bit_cast<T>(tab_a[idx]);
     const T b     = cuda::std::bit_cast<T>(tab_b[idx]);
     const T c     = cuda::std::bit_cast<T>(tab_c[idx]);
@@ -290,6 +323,7 @@ _CCCL_HOST_API void run_regime_bench(nvbench::state& state)
 {
   if (!state.get_device().has_value())
   {
+    state.skip("No CUDA device");
     return;
   }
   const cuda::device_ref dev = cuda::devices[state.get_device()->get_id()];
@@ -462,11 +496,11 @@ _CCCL_KERNEL_ATTRIBUTES void horner_poly15_kernel(const double* x_in, double* ou
 template <class T>
 _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out, int n, int n_bodies)
 {
-  constexpr int kTile = 64;
-  __shared__ double sh_x[kTile];
-  __shared__ double sh_y[kTile];
-  __shared__ double sh_z[kTile];
-  __shared__ double sh_m[kTile];
+  constexpr int tile_size = 64;
+  __shared__ double sh_x[tile_size];
+  __shared__ double sh_y[tile_size];
+  __shared__ double sh_z[tile_size];
+  __shared__ double sh_m[tile_size];
 
   const int tid    = static_cast<int>(blockIdx.x * blockDim.x + threadIdx.x);
   const bool valid = tid < n;
@@ -481,9 +515,9 @@ _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out,
   T ay         = from_double<T>(0.0);
   T az         = from_double<T>(0.0);
 
-  for (int base = 0; base < n_bodies; base += kTile)
+  for (int base = 0; base < n_bodies; base += tile_size)
   {
-    if (threadIdx.x < kTile)
+    if (threadIdx.x < tile_size)
     {
       const int j       = (base + static_cast<int>(threadIdx.x)) % n;
       sh_x[threadIdx.x] = pos_m[4 * j + 0];
@@ -493,7 +527,7 @@ _CCCL_KERNEL_ATTRIBUTES void nbody_tile_kernel(const double* pos_m, double* out,
     }
     __syncthreads();
 
-    for (int j = 0; j < kTile; ++j)
+    for (int j = 0; j < tile_size; ++j)
     {
       const T dx     = from_double<T>(sh_x[j]) - xi;
       const T dy     = from_double<T>(sh_y[j]) - yi;
@@ -586,6 +620,7 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
 {
   if (!state.get_device().has_value())
   {
+    state.skip("No CUDA device");
     return;
   }
   using T                    = emu_t<Type, Acc>;
@@ -739,13 +774,11 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
       }
     }
 
-    // Relative-error bounds for multi-op chains with cancellation (horner_poly15, nbody_tile,
-    // quadratic_disc): unpacked high carries 62-bit intermediates (9 extra guard bits) and can
-    // legitimately differ from 53-bit double by ~1e-11 on cancelling chains; mid allows 1-2 ULP
-    // per op. orient2d_twoprod cancels ~40 bits, so sign agreement is the invariant there.
-    constexpr double kWorkloadRelHigh = 1e-9;
-    constexpr double kWorkloadRelMid  = 1e-8;
-    constexpr bool kCheckMagnitude    = !cuda::std::is_same_v<Work, work_orient2d_twoprod>;
+    // Relative-error bounds for multi-op chains with cancellation: unpacked high carries 62-bit
+    // intermediates (9 extra guard bits) and can legitimately differ from 53-bit double by ~1e-11
+    // on cancelling chains; mid allows 1-2 ULP per op.
+    constexpr double workload_rel_high = 1e-9;
+    constexpr double workload_rel_mid  = 1e-8;
 
     const char* verdict = "PASS";
     if (bad_nonfinite > 0)
@@ -758,13 +791,11 @@ _CCCL_HOST_API void run_workload_bench(nvbench::state& state)
     }
     else if constexpr (is_unpacked_emu<T> && accuracy_of<T> == cuda::fpemu_accuracy::high)
     {
-      const bool mag_ok = !kCheckMagnitude || (max_rel <= kWorkloadRelHigh);
-      verdict           = (sign_bad == 0 && mag_ok) ? "PASS" : "FAIL";
+      verdict = (sign_bad == 0 && max_rel <= workload_rel_high) ? "PASS" : "FAIL";
     }
     else
     {
-      const bool mag_ok = !kCheckMagnitude || (max_rel <= kWorkloadRelMid);
-      verdict           = (sign_bad == 0 && mag_ok) ? "PASS" : "WARN";
+      verdict = (sign_bad == 0 && max_rel <= workload_rel_mid) ? "PASS" : "WARN";
     }
     {
       auto& s = state.add_summary("fp/accuracy/ulp");

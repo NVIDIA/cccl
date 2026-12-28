@@ -16,7 +16,7 @@
 //   throughput : 2048 x 256 threads, each a chain of 1024 dependent evaluations;
 //                ev/clk/SM from the mean GPU time and the mean SM clock
 //   latency    : one thread, a chain of 4096 dependent evaluations; clk/ev
-//   MaxULP     : maximum ULP error over 2^20 wide-range random inputs vs exact
+//   MaxULP     : maximum ULP error over 2^20 random inputs vs exact
 //                IEEE-754 double (__d*_rn / __fma_rn / __dsqrt_rn)
 //   Bits       : -log2 of the maximum relative error (capped at 53)
 //   Check      : PASS / WARN / FAIL against the documented fp64emu tier contract
@@ -39,7 +39,6 @@
 
 #include <cmath>
 #include <cstdio>
-#include <string>
 #include <vector>
 
 #include <nvbench/nvbench.cuh>
@@ -111,7 +110,6 @@ template <cuda::fpemu_accuracy A>
 inline constexpr cuda::fpemu_accuracy accuracy_of<cuda::fpemu_unpacked<double, A>> = A;
 
 using fp_types  = nvbench::type_list<type_fp64emu, type_fp64emu_unpacked>;
-using all_types = nvbench::type_list<type_fp64emu, type_fp64emu_unpacked, type_fp64>;
 using fp_accs   = nvbench::type_list<acc_low, acc_mid, acc_high>;
 using ref_types = nvbench::type_list<type_fp64>;
 
@@ -181,39 +179,33 @@ struct input_range
 }
 
 // ---- dependency chaining without hoisting or dead-code elimination -------------------------
-// XOR bit 30 (middle of binary64 mantissa: bit 30 packed, bit 39 unpacked) and bit 0 (LSB of
-// packed / bit 9 of unpacked) from the folded result into every operand. Using bit 30 ensures
-// even `fpemu_accuracy::low` (~26-bit mantissa) cannot drop the dependency chain, and never
-// touches the exponent, sign, or unpacked implicit bit (bit 61).
+// Direct mask-and-XOR from r into each operand (one LOP3 per 32-bit half, no shifts on the
+// latency path). Touching bit 32 (packed) / bit 41 (unpacked) keeps even `fpemu_accuracy::low`
+// (~23-bit mantissa) dependent, and touching bit 0 / bit 9 keeps the low word live for
+// `mid` and `high`, without altering the sign, exponent, or unpacked implicit bit (bit 61).
 template <class T>
-[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE uint64_t extract_feedback_bit(const T& r) noexcept
+_CCCL_DEVICE_API _CCCL_FORCEINLINE void chain_bits(const T& r, T& x) noexcept
 {
   if constexpr (is_unpacked_emu<T>)
   {
-    const auto u = cuda::std::bit_cast<cuda::__fpbits64_unpacked>(r);
-    return ((u.mantissa >> 39) ^ (u.mantissa >> 9) ^ u.mantissa ^ u.exponent) & 1ULL;
-  }
-  else
-  {
-    const uint64_t b = cuda::std::bit_cast<uint64_t>(r);
-    return ((b >> 30) ^ b) & 1ULL;
-  }
-}
-
-template <class T>
-_CCCL_DEVICE_API _CCCL_FORCEINLINE void chain_operand(uint64_t bit, T& x) noexcept
-{
-  if constexpr (is_unpacked_emu<T>)
-  {
-    auto u = cuda::std::bit_cast<cuda::__fpbits64_unpacked>(x);
-    u.mantissa ^= (bit << 39) | (bit << 9);
+    constexpr uint64_t mask = (1ULL << 41) | (1ULL << 9);
+    const auto ru           = cuda::std::bit_cast<cuda::__fpbits64_unpacked>(r);
+    auto u                  = cuda::std::bit_cast<cuda::__fpbits64_unpacked>(x);
+    u.mantissa ^= ru.mantissa & mask;
     x = cuda::std::bit_cast<T>(u);
   }
+  else if constexpr (is_packed_emu<T>)
+  {
+    constexpr uint64_t mask = (1ULL << 32) | 1ULL;
+    const uint64_t rb       = cuda::std::bit_cast<uint64_t>(r);
+    const uint64_t xb       = cuda::std::bit_cast<uint64_t>(x);
+    x                       = cuda::std::bit_cast<T>(xb ^ (rb & mask));
+  }
   else
   {
-    uint64_t b = cuda::std::bit_cast<uint64_t>(x);
-    b ^= (bit << 30) | bit;
-    x = cuda::std::bit_cast<T>(b);
+    const uint64_t rb = cuda::std::bit_cast<uint64_t>(r);
+    const uint64_t xb = cuda::std::bit_cast<uint64_t>(x);
+    x                 = cuda::std::bit_cast<T>(xb ^ (rb & 1ULL));
   }
 }
 
@@ -284,19 +276,18 @@ _CCCL_KERNEL_ATTRIBUTES void chain_kernel(int reps, unsigned char* sink, uint32_
   T c                = from_double<T>(rnd_double(rng, Op::in2()));
   T r                = a;
 
-#pragma unroll 8
+#pragma unroll 16
   for (int i = 0; i < reps; ++i)
   {
-    r                  = eval<Op, T>(a, b, c);
-    const uint64_t bit = extract_feedback_bit(r);
-    chain_operand(bit, a);
+    r = eval<Op, T>(a, b, c);
+    chain_bits(r, a);
     if constexpr (Op::arity >= 2)
     {
-      chain_operand(bit, b);
+      chain_bits(r, b);
     }
     if constexpr (Op::arity >= 3)
     {
-      chain_operand(bit, c);
+      chain_bits(r, c);
     }
   }
 
@@ -319,8 +310,15 @@ _CCCL_KERNEL_ATTRIBUTES void bare_kernel(const T* in, T* out)
   out[threadIdx.x] = bare<Op, T>(in[3 * threadIdx.x], in[3 * threadIdx.x + 1], in[3 * threadIdx.x + 2]);
 }
 
-// acc[0] = max relative error (double bits), acc[1] = max ULP distance, acc[2] = non-finite mismatches,
-// acc[3] = single-writer claim flag for worst[0..4].
+// acc[0] = max relative error vs double (double bits), acc[1] = max ULP distance,
+// acc[2] = non-finite mismatches, acc[3] = single-writer claim flag for worst[0..4],
+// acc[4] = max relative error for Check (for low, min of double rel and 24-bit-input rel so
+//          cancelling subtraction on truncated 24-bit operands does not false-fail).
+[[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE double trunc24(double x) noexcept
+{
+  return cuda::std::bit_cast<double>(cuda::std::bit_cast<uint64_t>(x) & ~0x1FFF'FFFFULL);
+}
+
 template <class Op, class T>
 _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, double* worst)
 {
@@ -349,12 +347,24 @@ _CCCL_KERNEL_ATTRIBUTES void accuracy_kernel(unsigned long long* acc, int n, dou
 
   const uint64_t ulp = ulp_distance(res, ref);
   const double rel   = (ref != 0.0) ? fabs((res - ref) / ref) : fabs(res - ref);
-  const auto rel_u64 = static_cast<unsigned long long>(cuda::std::bit_cast<uint64_t>(rel));
+  double rel_check   = rel;
+  if constexpr (accuracy_of<T> == cuda::fpemu_accuracy::low)
+  {
+    const double ref_lo = eval_ref<Op>(trunc24(da), trunc24(db), trunc24(dc));
+    if (isfinite(ref_lo))
+    {
+      const double rel_lo = (ref_lo != 0.0) ? fabs((res - ref_lo) / ref_lo) : ((res == 0.0) ? 0.0 : rel);
+      rel_check           = fmin(rel, rel_lo);
+    }
+  }
+  const auto rel_u64   = static_cast<unsigned long long>(cuda::std::bit_cast<uint64_t>(rel));
+  const auto check_u64 = static_cast<unsigned long long>(cuda::std::bit_cast<uint64_t>(rel_check));
 
   if (!worst)
   {
     atomicMax(&acc[0], rel_u64);
     atomicMax(&acc[1], static_cast<unsigned long long>(ulp));
+    atomicMax(&acc[4], check_u64);
   }
   else if (static_cast<unsigned long long>(ulp) == acc[1] && ulp > 0 && atomicCAS(&acc[3], 0ULL, 1ULL) == 0ULL)
   {
@@ -435,14 +445,14 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
   auto pool = cuda::device_default_memory_pool(dev);
 
   constexpr int n = 1 << 20;
-  auto d_acc      = cuda::make_buffer<unsigned long long>(stream, pool, 4, 0ULL);
+  auto d_acc      = cuda::make_buffer<unsigned long long>(stream, pool, 5, 0ULL);
   auto d_worst    = cuda::make_buffer<double>(stream, pool, 5, 0.0);
   auto cfg        = cuda::distribute<256>(n);
   cuda::launch(stream, cfg, accuracy_kernel<Op, T>, d_acc.data(), n, static_cast<double*>(nullptr));
 
-  unsigned long long h_acc[3]{};
+  unsigned long long h_acc[5]{};
   cuda::copy_bytes(
-    stream, cuda::std::span<const unsigned long long>{d_acc.data(), 3}, cuda::std::span<unsigned long long>{h_acc, 3});
+    stream, cuda::std::span<const unsigned long long>{d_acc.data(), 5}, cuda::std::span<unsigned long long>{h_acc, 5});
   stream.sync();
 
   double h_worst[5]{};
@@ -453,16 +463,18 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     stream.sync();
   }
 
-  const double rel   = cuda::std::bit_cast<double>(static_cast<uint64_t>(h_acc[0]));
-  const uint64_t ulp = static_cast<uint64_t>(h_acc[1]);
-  const uint64_t bad = static_cast<uint64_t>(h_acc[2]);
-  const int bits_val = (rel > 0.0) ? static_cast<int>(std::floor(-std::log2(rel))) : 53;
-  const int bits_cap = (bits_val > 53) ? 53 : ((bits_val < 0) ? 0 : bits_val);
+  const double rel       = cuda::std::bit_cast<double>(static_cast<uint64_t>(h_acc[0]));
+  const uint64_t ulp     = static_cast<uint64_t>(h_acc[1]);
+  const uint64_t bad     = static_cast<uint64_t>(h_acc[2]);
+  const double rel_check = cuda::std::bit_cast<double>(static_cast<uint64_t>(h_acc[4]));
+  const int bits_val     = (rel > 0.0) ? static_cast<int>(std::floor(-std::log2(rel))) : 53;
+  const int bits_cap     = (bits_val > 53) ? 53 : ((bits_val < 0) ? 0 : bits_val);
+  const int check_bits   = (rel_check > 0.0) ? static_cast<int>(std::floor(-std::log2(rel_check))) : 53;
 
   {
     auto& s = state.add_summary("fp/accuracy/ulp");
     s.set_string("name", "MaxULP");
-    s.set_string("description", "Maximum ULP error over 2^20 wide-range inputs against IEEE-754 double");
+    s.set_string("description", "Maximum ULP error over 2^20 random inputs against IEEE-754 double");
     s.set_int64("value", static_cast<int64_t>(ulp));
   }
   {
@@ -488,7 +500,7 @@ _CCCL_HOST_API void add_accuracy_summary(nvbench::state& state)
     else
     {
       // fp64emu_low drops the low 32-bit mantissa word (~20-21 bits retained).
-      verdict = (bits_cap >= 18) ? "PASS" : "FAIL";
+      verdict = (check_bits >= 18) ? "PASS" : "FAIL";
     }
     auto& s = state.add_summary("fp/accuracy/check");
     s.set_string("name", "Check");
@@ -525,6 +537,7 @@ _CCCL_HOST_API void time_throughput(nvbench::state& state)
 {
   if (!state.get_device().has_value())
   {
+    state.skip("No CUDA device");
     return;
   }
   constexpr int blocks  = 2048;
@@ -554,6 +567,7 @@ _CCCL_HOST_API void time_latency(nvbench::state& state)
 {
   if (!state.get_device().has_value())
   {
+    state.skip("No CUDA device");
     return;
   }
   constexpr int reps         = 4096;

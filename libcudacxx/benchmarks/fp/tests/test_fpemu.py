@@ -192,3 +192,66 @@ def test_find_cuda_tool_falls_back_to_cuda_path(tmp_path, monkeypatch):
     monkeypatch.setenv("CUDA_PATH", str(tmp_path / "cuda"))
     monkeypatch.delenv("CUDA_HOME", raising=False)
     assert fpemu_table.find_cuda_tool("cuobjdump") == str(tool)
+
+
+def test_sass_change_warns(tmp_path, monkeypatch, capsys):
+    base = tmp_path / "base.csv"
+    changed = tmp_path / "changed.csv"
+    write_table(base, [row("div", SASS="100")])
+    write_table(changed, [row("div", SASS="92")])
+
+    code, out = run_compare(
+        monkeypatch, capsys, "--results", str(changed), "--baseline", str(base)
+    )
+    assert code == 0
+    assert "SASS 100 -> 92 (the code changed)" in out
+    assert out.strip().splitlines()[-1].startswith("[WARN] compare:")
+
+
+def test_accuracy_regression_and_improvement_against_baseline(
+    tmp_path, monkeypatch, capsys
+):
+    base = tmp_path / "base.csv"
+    worse_ulp = tmp_path / "worse_ulp.csv"
+    better_ulp = tmp_path / "better_ulp.csv"
+    worse_bits = tmp_path / "worse_bits.csv"
+    write_table(base, [row("div", acc="mid", MaxULP="0", Bits="53")])
+    write_table(worse_ulp, [row("div", acc="mid", MaxULP="1", Bits="53")])
+    write_table(better_ulp, [row("div", acc="mid", MaxULP="0", Bits="53")])
+    write_table(worse_bits, [row("div", acc="low", MaxULP="100", Bits="19")])
+
+    code, out = run_compare(
+        monkeypatch, capsys, "--results", str(worse_ulp), "--baseline", str(base)
+    )
+    assert code == 1
+    assert "MaxULP 0 -> 1" in out
+
+    # Improvement from 1 -> 0 emits NOTE.
+    code, out = run_compare(
+        monkeypatch, capsys, "--results", str(better_ulp), "--baseline", str(worse_ulp)
+    )
+    assert code == 0
+    assert "MaxULP 1 -> 0 (better)" in out
+
+    # Bits drop fails even when MaxULP stays equal.
+    base_low = tmp_path / "base_low.csv"
+    write_table(base_low, [row("div", acc="low", MaxULP="100", Bits="20")])
+    code, out = run_compare(
+        monkeypatch, capsys, "--results", str(worse_bits), "--baseline", str(base_low)
+    )
+    assert code == 1
+    assert "Bits 20 -> 19" in out
+
+
+def test_parse_sass_sections_skips_bookkeeping_and_self_loop():
+    disasm = """\t.section\t.text._Z11bare_kernelIN11fpemu_bench6op_addEdEvPKT0_PS2_,\"ax\",@progbits
+_Z11bare_kernelIN11fpemu_bench6op_addEdEvPKT0_PS2_:
+        /*0000*/                   MOV R1, c[0x0][0x28] ;
+$foo$_ZN11fpemu_bench4bareINS_6op_addEdEET0_RKS2_S4_S4_:
+        /*0020*/                   DADD R4, R4, R6 ;
+        /*0030*/                   MOV R21, 0x0 ;
+        /*0040*/                   RET.REL.NODEC R20 0x0 ;
+.L_x_0:
+        /*0050*/                   BRA `(.L_x_0) ;
+"""
+    assert fpemu_table.parse_sass_sections(disasm) == {("add", "fp64", "-"): 1}
