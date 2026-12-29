@@ -98,10 +98,34 @@ void run_host()
   }
 }
 
+void run_child_graph()
+{
+  graph_ctx ctx;
+  auto t    = ctx.token();
+  int x[]   = {1, 2};
+  auto a    = ctx.logical_data(x, 2);
+  int calls = 0;
+  ctx.task(t.write())->*[&](cudaGraph_t child) {
+    cudaGraphNode_t node;
+    cuda_safe_call(cudaGraphAddEmptyNode(&node, child, nullptr, 0));
+    ++calls;
+  };
+  ctx.task(a.read(), t.read(), a.read())->*[&](cudaGraph_t child, auto first, auto alias) {
+    EXPECT(first.size() == 2);
+    EXPECT(alias.data_handle() == first.data_handle());
+    cudaGraphNode_t node;
+    cuda_safe_call(cudaGraphAddEmptyNode(&node, child, nullptr, 0));
+    ++calls;
+  };
+  ctx.finalize();
+  EXPECT(calls == 2);
+}
+
 int main()
 {
   run<stream_ctx>();
   run<graph_ctx>();
   run_host<stream_ctx>();
   run_host<graph_ctx>();
+  run_child_graph();
 }

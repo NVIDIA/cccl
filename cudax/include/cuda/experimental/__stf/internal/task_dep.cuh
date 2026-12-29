@@ -377,7 +377,7 @@ public:
   {
     // Note that make_tuple_indexwise will remove ::std::ignore entries
     return make_tuple_indexwise<sizeof...(Data)>([&](auto i) {
-      if constexpr (::cuda::std::is_same_v<const type_at<i>, const void_interface>)
+      if constexpr (::cuda::std::is_same_v<type_at<i>, void_interface>)
       {
         return ::std::ignore;
       }

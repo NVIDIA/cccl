@@ -968,8 +968,16 @@ public:
       // This lazily creates a childGraph which will be destroyed when the task ends
       cudaGraph_t childGraph = get_graph();
 
-      // Launch the user provided function
-      ::std::apply(f, tuple_prepend(mv(childGraph), typed_deps()));
+      // As for stream capture, prefer the full signature if both match.
+      if constexpr (fun_invocable_graph_deps)
+      {
+        ::std::apply(f, tuple_prepend(mv(childGraph), typed_deps()));
+      }
+      else if constexpr (fun_invocable_graph_non_void_deps)
+      {
+        ::std::apply(::cuda::std::forward<Fun>(f),
+                     tuple_prepend(mv(childGraph), reserved::non_void_task_deps<Deps...>(*this)));
+      }
     }
   }
 #if _CCCL_COMPILER(MSVC)

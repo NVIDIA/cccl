@@ -369,7 +369,7 @@ public:
         }
         else
         {
-          return deps.non_void_instance(t);
+          return reserved::non_void_task_deps<Deps...>(t);
         }
       };
       auto payload = [&]() {
