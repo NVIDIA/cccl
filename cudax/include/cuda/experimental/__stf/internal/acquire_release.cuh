@@ -192,10 +192,10 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
       }
     }
 
-    /* Get of this dependency which is not skipped, and save it in a vector. We also save the equivalent merged
-     * mode. */
-    size_t d_index = it - task_deps.begin();
-    pimpl->unskipped_indexes.push_back(::std::make_pair(d_index, mode));
+    // Remember the merged mode and the instance tracking decision for release.
+    const size_t index = it - task_deps.begin();
+    pimpl->acquired_deps.push_back({index, mode, true});
+    auto& acquired = pimpl->acquired_deps.back();
 
     /* Make sure the logical data is locked until the task is released */
     d.get_mutex().lock();
@@ -240,7 +240,7 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
         if (::std::find(processed.begin(), processed.end(), im) == processed.end())
         {
           processed.push_back(im);
-          reserved::fetch_data(ctx, d, im, *this, mode, eplace, member, result);
+          acquired.track_instance_readers = reserved::fetch_data(ctx, d, im, *this, mode, eplace, member, result);
         }
       }
       continue;
@@ -264,7 +264,7 @@ inline event_list task::acquire(backend_ctx_untyped& ctx)
     // ensure it's properly allocated for example, or if there is a pending
     // copy from that instance to another, so we need to keep track of both
     // task dependencies (STF) and these instance-specific dependencies.
-    reserved::fetch_data(ctx, d, instance_id, *this, mode, eplace, dplace, result);
+    acquired.track_instance_readers = reserved::fetch_data(ctx, d, instance_id, *this, mode, eplace, dplace, result);
   }
 
   // A task that ends up with no actual runtime prerequisite chained back from
@@ -404,17 +404,22 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
 
     // Get the indices of logical data which were not skipped (redundant
     // dependencies are merged).
-    for (auto& [ind, mode] : pimpl->unskipped_indexes)
+    for (const auto& [ind, mode, track_instance_readers] : pimpl->acquired_deps)
     {
       auto& e                = task_deps[ind];
       logical_data_untyped d = e.get_data();
 
-      auto&& data_instance = d.get_data_instance(e.get_instance_id());
-
-      if (mode == access_mode::read)
+      if (mode != access_mode::read)
       {
-        // If we have a read-only task, we only need to make sure that write accesses waits for this task
-        data_instance.add_write_prereq(ctx, done_prereqs);
+        auto& data_instance = d.get_data_instance(e.get_instance_id());
+        data_instance.set_read_prereq(done_prereqs);
+        data_instance.clear_write_prereq();
+      }
+      else if (track_instance_readers)
+      {
+        // Tokens only need the logical reader set updated below. Tracking
+        // them again here can build an unused chain of graph joins.
+        d.get_data_instance(e.get_instance_id()).add_write_prereq(ctx, done_prereqs);
 
         // A dep at a replicated place read one instance PER member place:
         // protect the others the same way (writes elsewhere must wait)
@@ -433,11 +438,6 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
             }
           }
         }
-      }
-      else
-      {
-        data_instance.set_read_prereq(done_prereqs);
-        data_instance.clear_write_prereq();
       }
 
       // Update last reader/writer tasks
@@ -466,9 +466,9 @@ inline void task::release(backend_ctx_untyped& ctx, event_list& done_prereqs) no
   /* We unlock the mutex which were locked. We only locked each logical data
    * once, so merged dependencies are ignored and we loop over unskipped indices.
    */
-  for (auto& [ind, _] : pimpl->unskipped_indexes)
+  for (const auto& dep : pimpl->acquired_deps)
   {
-    logical_data_untyped d = task_deps[ind].get_data();
+    logical_data_untyped d = task_deps[dep.index].get_data();
     d.get_mutex().unlock();
   }
 

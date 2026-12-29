@@ -2158,8 +2158,9 @@ inline void enforce_stf_deps_after(
   }
 }
 
-/* Enforce task dependencies, allocations, and copies ... */
-inline void fetch_data(
+// Enforce task dependencies, allocations and copies. Return whether a read
+// must also be tracked on the physical instance at release.
+inline bool fetch_data(
   backend_ctx_untyped& bctx,
   logical_data_untyped& d,
   const instance_id_t instance_id,
@@ -2171,7 +2172,9 @@ inline void fetch_data(
 {
   event_list stf_prereq = reserved::enforce_stf_deps_before(bctx, d, instance_id, t, mode, eplace);
 
-  if (d.has_interface() && !d.is_void_interface())
+  const bool has_interface = d.has_interface();
+  const bool is_token      = has_interface && d.is_void_interface();
+  if (has_interface && !is_token)
   {
     // Allocate data if needed (and possibly reclaim memory to do so)
     reserved::dep_allocate(bctx, d, mode, dplace, eplace, instance_id, stf_prereq);
@@ -2191,6 +2194,7 @@ inline void fetch_data(
   // Even temporary allocation may require to enforce dependencies
   // because we are reclaiming data for instance.
   result.merge(mv(stf_prereq));
+  return !is_token;
 }
 }; // namespace reserved
 

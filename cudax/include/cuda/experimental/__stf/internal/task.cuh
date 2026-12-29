@@ -131,9 +131,14 @@ private:
     // deps[reordered_index[0]] is the first piece of data
     ::std::vector<size_t> reordered_indexes;
 
-    // Indices of logical data which were locked (non skipped). Indexes are
-    // those obtained after sorting.
-    ::std::vector<::std::pair<size_t, access_mode>> unskipped_indexes;
+    // One entry per locked logical data, after sorting and merging dependencies.
+    struct acquired_dep
+    {
+      size_t index;
+      access_mode mode;
+      bool track_instance_readers;
+    };
+    ::std::vector<acquired_dep> acquired_deps;
 
     // Extra events that need to be done before the task starts. These are
     // "extra" as these are in addition to the events that will be required to

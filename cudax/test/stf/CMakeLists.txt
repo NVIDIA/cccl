@@ -10,6 +10,7 @@ set(
   cpp/task_get_stream.cu
   cpp/test_pick_stream.cu
   cpp/test_pick_stream_green_context.cu
+  cpp/token_readers.cu
   cpp/user_streams.cu
   cpp/wait_token.cu
   cuda-samples/3_CUDA_Features/graphConditionalNodes/graphConditionalNodes.cu
