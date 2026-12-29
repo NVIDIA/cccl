@@ -17,14 +17,11 @@
 
 #include <cuda/experimental/__stf/internal/slice.cuh>
 #include <cuda/experimental/__stf/internal/stf_places_into_stf_core.cuh>
-#include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
 #include <cuda/experimental/__stf/stream/stream_ctx.cuh>
-#include <cuda/experimental/__stf/utility/cuda_safe_call.cuh>
 #include <cuda/experimental/__stf/utility/unittest.cuh>
 
 #include <cstddef>
 #include <cstdio>
-#include <memory>
 
 using namespace cuda::experimental::stf;
 
@@ -44,30 +41,8 @@ __global__ void print(slice<int> s)
   }
 }
 
-static void test_freeze_after_relaxed()
-{
-  stream_ctx ctx;
-  int initial = 7;
-  auto x      = ctx.logical_data(make_slice(&initial, 1));
-  auto sum    = std::make_shared<slice_reduction_op_sum<int>>();
-  ctx.parallel_for(x.shape(), x.relaxed(sum))->*[] _CCCL_DEVICE(size_t i, auto a) {
-    a(i) += 5;
-  };
-
-  auto frozen = ctx.freeze(x);
-  auto stream = ctx.pick_stream();
-  auto value  = frozen.get(data_place::current_device(), stream);
-  int result  = 0;
-  cuda_safe_call(cudaMemcpyAsync(&result, value.data_handle(), sizeof(result), cudaMemcpyDeviceToHost, stream));
-  frozen.unfreeze(stream);
-  ctx.finalize();
-  EXPECT(result == 12);
-}
-
 int main()
 {
-  test_freeze_after_relaxed();
-
   stream_ctx ctx;
 
   cudaStream_t stream = ctx.pick_stream();

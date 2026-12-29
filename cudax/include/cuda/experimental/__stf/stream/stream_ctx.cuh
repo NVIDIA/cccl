@@ -70,6 +70,10 @@
 #  include <cuda/experimental/__stf/internal/data_interface.cuh>
 #  include <cuda/experimental/__stf/internal/slice.cuh>
 
+#  if !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
+#    include <cuda/experimental/__stf/stream/interfaces/slice_reduction_ops.cuh>
+#  endif
+
 #  include <nv/target>
 
 #  include <tuple>
@@ -1209,6 +1213,31 @@ UNITTEST("get logical_data from a task_dep")
 #  if !defined(CUDASTF_DISABLE_CODE_GENERATION) && _CCCL_CUDA_COMPILATION()
 namespace reserved
 {
+_CCCL_HOST_API inline void unit_test_freeze_after_relaxed()
+{
+  stream_ctx ctx;
+  int initial    = 7;
+  auto x         = ctx.logical_data(make_slice(&initial, 1));
+  const auto sum = ::std::make_shared<slice_reduction_op_sum<int>>();
+  ctx.parallel_for(x.shape(), x.relaxed(sum))->*[] _CCCL_DEVICE(size_t i, slice<int> a) {
+    a(i) += 5;
+  };
+
+  auto frozen       = ctx.freeze(x);
+  const auto stream = ctx.pick_stream();
+  auto value        = frozen.get(data_place::current_device(), stream);
+  int result        = 0;
+  cuda_safe_call(cudaMemcpyAsync(&result, value.data_handle(), sizeof(result), cudaMemcpyDeviceToHost, stream));
+  frozen.unfreeze(stream);
+  ctx.finalize();
+  EXPECT(result == 12);
+}
+
+UNITTEST("a frozen device read includes pending relaxed contributions")
+{
+  ::cuda::experimental::stf::reserved::unit_test_freeze_after_relaxed();
+};
+
 _CCCL_HOST_API inline void unit_test_pfor()
 {
   stream_ctx ctx;
