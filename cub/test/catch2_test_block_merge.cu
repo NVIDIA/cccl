@@ -47,19 +47,20 @@ using geometries =
                  merge_geometry<8, 4, 2, 2>,
                  merge_geometry<7, 3, 2, 3>,
                  merge_geometry<512, 1, 1, 1>>;
-using geometry   = c2h::get<GEOMETRY, geometries>;
-using algorithms = c2h::enum_type_list<cub::BlockMergeAlgorithm,
-                                       cub::BlockMergeAlgorithm::PING_PONG,
-                                       cub::BlockMergeAlgorithm::REGISTER_STAGED>;
-using stable_key = c2h::custom_type_t<c2h::less_comparable_t, c2h::equal_comparable_t>;
-using key_types  = c2h::type_list<int8_t, uint32_t, int64_t, float, double, stable_key>;
+using geometry      = c2h::get<GEOMETRY, geometries>;
+using algorithms    = c2h::enum_type_list<cub::BlockMergeAlgorithm,
+                                          cub::BlockMergeAlgorithm::PING_PONG,
+                                          cub::BlockMergeAlgorithm::REGISTER_STAGED>;
+using stable_key    = c2h::custom_type_t<c2h::less_comparable_t, c2h::equal_comparable_t>;
+using all_key_types = c2h::type_list<int8_t, uint32_t, int64_t, float, double, stable_key>;
 
 inline constexpr int max_runs      = 32;
 inline constexpr int offset_stride = max_runs + 1;
 inline constexpr int reuse_count   = 2;
 
-// Keep the larger custom payload on the existing stability-test geometry so both shared-memory buffers fit on supported
-// devices.
+// The larger payload needs a smaller tile to fit in shared memory. Test its fixed geometry only in variant 0.
+using key_types = cuda::std::conditional_t<GEOMETRY == 0, all_key_types, c2h::remove<all_key_types, stable_key>>;
+
 template <typename T>
 using test_geometry =
   cuda::std::conditional_t<cuda::std::is_same_v<T, stable_key>, merge_geometry<64, 1, 1, 3>, geometry>;
