@@ -40,6 +40,10 @@
 #include <cuda/experimental/__stf/utility/core.cuh>
 #include <cuda/experimental/__stf/utility/pretty_print.cuh>
 
+#ifdef UNITTESTED_FILE
+#  include <cuda/std/__host_stdlib/memory>
+#endif // UNITTESTED_FILE
+
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -392,6 +396,28 @@ UNITTEST("buddy allocator meta data")
   allocator.deallocate(ptr2, 300, dummy); // Free the 300 bytes
   // ::std::cout << "\nAfter freeing 300 bytes:" << ::'\n';
   // allocator.debug_print();
+};
+
+UNITTEST("merged buddies retain both blocks' prerequisites")
+{
+  reserved::buddy_allocator_metadata allocator(1024, {});
+  event_list initial;
+  const auto left  = allocator.allocate(512, initial);
+  const auto right = allocator.allocate(512, initial);
+
+  const event a = ::std::make_shared<event_impl>();
+  const event b = ::std::make_shared<event_impl>();
+  event_list first(a);
+  event_list second(b);
+  allocator.deallocate(left, 512, first);
+  allocator.deallocate(right, 512, second);
+
+  event_list merged;
+  const auto offset = allocator.allocate(1024, merged);
+  EXPECT(offset == 0);
+  EXPECT(merged.size() == 2);
+  EXPECT((::std::find(merged.begin(), merged.end(), a) != merged.end()));
+  EXPECT((::std::find(merged.begin(), merged.end(), b) != merged.end()));
 };
 
 #endif // UNITTESTED_FILE
