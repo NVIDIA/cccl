@@ -15,6 +15,7 @@
 
 #include <cub/block/block_load.cuh>
 #include <cub/block/block_store.cuh>
+#include <cub/detail/null_type.cuh>
 #include <cub/util_arch.cuh>
 #include <cub/util_namespace.cuh>
 #include <cub/warp/warp_reduce.cuh>
@@ -148,7 +149,7 @@ class block_merge_register_staged
   }
 
 public:
-  using storage_t _CCCL_NODEBUG = typename MergePolicy::template storage_t<1>;
+  using storage_t _CCCL_NODEBUG = _CUB::NullType;
 
   _CCCL_DEVICE_API _CCCL_FORCEINLINE block_merge_register_staged(storage_t&, const int tid)
       : linear_tid{tid}

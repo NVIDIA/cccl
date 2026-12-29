@@ -6,10 +6,11 @@
 #include <cub/block/block_store.cuh>
 
 // Each tile contains sixteen consecutive sorted runs of 32 keys in global memory.
-_CCCL_KERNEL_ATTRIBUTES void merge_global_runs(const int* input, int* output)
+__global__ void merge_global_runs(const int* input, int* output)
 {
   using Merge = cub::BlockMerge<int, 128, 4, 16>;
   __shared__ Merge::TempStorage storage;
+  __shared__ Merge::InputStorage staging;
   __shared__ int offsets[17];
 
   const int tid  = static_cast<int>(threadIdx.x);
@@ -21,7 +22,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_global_runs(const int* input, int* output)
   ::__syncthreads();
 
   int items[4];
-  Merge{storage}.Merge(input + base, offsets, 16, items);
+  Merge{storage, staging}.Merge(input + base, offsets, 16, items);
   ::__syncthreads(); // Before reusing shared storage.
 
   cub::StoreDirectBlocked(tid, output + base, items);
@@ -33,7 +34,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_global_runs(const int* input, int* output)
 #include <cub/block/block_store.cuh>
 
 // Each tile contains sixteen consecutive sorted runs of 32 keys.
-_CCCL_KERNEL_ATTRIBUTES void merge_sorted_runs(const int* input, int* output)
+__global__ void merge_sorted_runs(const int* input, int* output)
 {
   using Merge = cub::BlockMerge<int, 128, 4, 16>;
   __shared__ Merge::TempStorage storage;
@@ -65,6 +66,9 @@ _CCCL_KERNEL_ATTRIBUTES void merge_sorted_runs(const int* input, int* output)
   cub::StoreDirectBlocked(tid, output + base, items);
 }
 // [block-merge-example]
+
+#include <cub/detail/null_type.cuh>
+#include <cub/detail/uninitialized.cuh>
 
 #include <thrust/detail/raw_pointer_cast.h>
 
@@ -127,6 +131,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_empty_global(int* output, bool shared_output)
 {
   using Merge = cub::BlockMerge<int, 32, 1, 2, Algorithm>;
   __shared__ typename Merge::TempStorage storage;
+  __shared__ typename Merge::InputStorage staging;
   __shared__ int offsets[3];
   if (threadIdx.x < 3)
   {
@@ -138,12 +143,12 @@ _CCCL_KERNEL_ATTRIBUTES void merge_empty_global(int* output, bool shared_output)
   int item[1];
   if (shared_output)
   {
-    const int* result   = Merge{storage}.MergeToShared(input, offsets, 2);
+    const int* result   = Merge{storage, staging}.MergeToShared(input, offsets, 2);
     output[threadIdx.x] = cuda::device::is_address_from(result, cuda::device::address_space::shared);
   }
   else
   {
-    Merge{storage}.Merge(input, offsets, 2, item);
+    Merge{storage, staging}.Merge(input, offsets, 2, item);
     output[threadIdx.x] = item[0];
   }
 }
@@ -222,14 +227,18 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   bool const_input,
   bool shared_output)
 {
-  using Merge       = cub::BlockMerge<lifetime_key, 32, 2, 8, Algorithm>;
-  using key_storage = cub::detail::block_merge_storage<lifetime_key, 65>;
-  __shared__ typename Merge::TempStorage temporary;
-  __shared__ cub::Uninitialized<key_storage> shared_input;
+  using Merge = cub::BlockMerge<lifetime_key, 32, 2, 8, Algorithm>;
+  struct scratch_storage
+  {
+    typename Merge::TempStorage temporary;
+    typename Merge::InputStorage staging;
+  };
+  __shared__ scratch_storage scratch;
+  __shared__ cub::Uninitialized<lifetime_key[65]> shared_input;
   __shared__ int offsets[9];
-  const int tid = static_cast<int>(threadIdx.x);
-  auto* bytes   = reinterpret_cast<unsigned char*>(&temporary);
-  for (std::size_t index = threadIdx.x; index < sizeof(temporary); index += 32)
+  const int tid     = static_cast<int>(threadIdx.x);
+  auto* const bytes = reinterpret_cast<unsigned char*>(&scratch);
+  for (std::size_t index = threadIdx.x; index < sizeof(scratch); index += 32)
   {
     bytes[index] = 0;
   }
@@ -239,7 +248,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   }
   ::__syncthreads();
 
-  lifetime_key* keys = global_input ? reinterpret_cast<lifetime_key*>(global_storage) : shared_input.Alias().keys;
+  lifetime_key* const keys = global_input ? reinterpret_cast<lifetime_key*>(global_storage) : shared_input.Alias();
   for (int index = tid; index < total; index += 32)
   {
     const auto run = cuda::std::upper_bound(offsets, offsets + runs, index) - offsets - 1;
@@ -255,7 +264,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   {
     lifetime_key items[2];
     const lifetime_key* merged = nullptr;
-    Merge merge{temporary};
+    auto merge = global_input || const_input ? Merge{scratch.temporary, scratch.staging} : Merge{scratch.temporary};
     if (shared_output)
     {
       merged = const_input ? merge.MergeToShared(static_cast<const lifetime_key*>(keys), offsets, runs)
@@ -334,7 +343,13 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
 template <cub::BlockMergeAlgorithm Algorithm>
 _CCCL_KERNEL_ATTRIBUTES void merge_minimal_shared_input(int* output, int total, int runs, bool shared_output)
 {
-  using Merge = cub::BlockMerge<int, 32, 2, 4, Algorithm>;
+  using Merge                  = cub::BlockMerge<int, 32, 2, 4, Algorithm>;
+  constexpr auto tile_bytes    = 65 * sizeof(int);
+  constexpr auto scratch_bytes = Algorithm == cub::BlockMergeAlgorithm::PING_PONG ? tile_bytes : sizeof(cub::NullType);
+  static_assert(sizeof(typename Merge::InputStorage) == tile_bytes);
+  static_assert(sizeof(typename Merge::TempStorage) == scratch_bytes);
+  static_assert(!cuda::std::is_same_v<typename Merge::TempStorage, typename Merge::InputStorage>);
+
   __shared__ typename Merge::TempStorage storage;
   __shared__ int keys[2];
   __shared__ int offsets[5];

@@ -124,6 +124,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     {
       using merge_t = cub::BlockMerge<int, Threads, 1, 2, Algorithm>;
       __shared__ typename merge_t::TempStorage storage;
+      __shared__ typename merge_t::InputStorage staging;
       __shared__ int keys[Threads + 1];
       __shared__ int offsets[3];
 
@@ -142,7 +143,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
 
       int item[1];
       const int* merged = merge_t{}.MergeToShared(static_cast<const int*>(keys), offsets, 2);
-      merge_t{storage}.Merge(static_cast<const int*>(input), offsets, 2, item);
+      merge_t{storage, staging}.Merge(static_cast<const int*>(input), offsets, 2, item);
       if (merged[tid] != tid || item[0] != tid || keys[tid] != key)
       {
         ::atomicAdd(errors, 1);

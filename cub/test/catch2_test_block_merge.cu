@@ -96,6 +96,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
   };
   __shared__ cub::Uninitialized<input_storage> shared;
   __shared__ typename merge_t::TempStorage temporary;
+  __shared__ typename merge_t::InputStorage staging;
   auto& data      = shared.Alias();
   const int tid   = cub::RowMajorTid(Geometry::x, Geometry::y, Geometry::z);
   const int block = static_cast<int>(blockIdx.x);
@@ -119,7 +120,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
     ::__syncthreads();
     T items[Geometry::items];
     const T* merged = nullptr;
-    auto merge      = PrivateStorage ? merge_t{} : merge_t{temporary};
+    auto merge      = PrivateStorage ? merge_t{} : merge_t{temporary, staging};
 
     T* keys            = global_input ? input + (block * count) : data.keys;
     const int* offsets = global_offsets ? boundaries + (block * offset_stride) : data.offsets;
