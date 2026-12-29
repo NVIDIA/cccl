@@ -346,14 +346,14 @@ struct AgentReduceImpl
       thread_offset += NumThreads;
     }
 
-    using item_t = _CUB::detail::load_item_t<InputT, decltype(d_in[block_offset + thread_offset])>;
     while (thread_offset < valid_items)
     {
-      // Keep a borrowed value alive through the entire operation and pass a const lvalue even for a value load.
-      thread_aggregate = reduction_op(
-        thread_aggregate,
-        transform_op(static_cast<const InputT&>(
-          static_cast<item_t>(d_in[block_offset + thread_offset])))); // NOLINT(bugprone-misplaced-widening-cast)
+      // Convert to the accumulator type before reducing, as for full tiles. Otherwise the result of an operator that
+      // accepts the input type depends on the number of items and their positions.
+      AccumT item{};
+      _CUB::detail::load_transform_item(
+        d_in, block_offset + thread_offset, item, transform_op); // NOLINT(bugprone-misplaced-widening-cast)
+      thread_aggregate = reduction_op(thread_aggregate, static_cast<const AccumT&>(item));
       thread_offset += NumThreads;
     }
   }

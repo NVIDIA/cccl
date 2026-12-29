@@ -313,3 +313,24 @@ CUB_TEST("Device reduce compiles with discard output iterator", "[reduce][device
   // Run test
   device_reduce(in_it, cuda::discard_iterator(), num_items, reduction_op, init_value_t{});
 }
+
+struct residue_sum
+{
+  template <typename Lhs, typename Rhs>
+  __host__ __device__ unsigned operator()(const Lhs& lhs, const Rhs& rhs) const
+  {
+    return static_cast<unsigned>((lhs % 17 + rhs % 17) % 17);
+  }
+};
+
+CUB_TEST("Device reduce converts every input to the accumulator type", "[reduce][device]", CUB_SMALL)
+{
+  // Covers partial tiles, full tiles and a full tile followed by a partial one
+  const int num_items = GENERATE(1, 257, 4095, 4096, 4097, 4353);
+  c2h::device_vector<unsigned long long> input(num_items, 0ull);
+  input[num_items - 1] = (1ull << 32) + 1; // 1 after conversion to unsigned
+  c2h::device_vector<unsigned> output(1);
+
+  device_reduce(thrust::raw_pointer_cast(input.data()), output.data(), num_items, residue_sum{}, 3u);
+  REQUIRE(output[0] == 4u);
+}
