@@ -5,16 +5,20 @@
 #include <cuda/buffer>
 #include <cuda/functional>
 #include <cuda/iterator>
+#include <cuda/memory_pool>
+#include <cuda/memory_resource>
 #include <cuda/std/cstddef>
 #include <cuda/std/cstdint>
 #include <cuda/std/functional>
 #include <cuda/std/limits>
 #include <cuda/std/type_traits>
 #include <cuda/std/utility>
+#include <cuda/stream>
 
 #include <cuda/experimental/__cuco/dynamic_map.cuh>
 #include <cuda/experimental/__cuco/types.cuh>
 
+#include <new>
 #include <stdexcept>
 
 #include <testing.cuh>
@@ -103,3 +107,95 @@ C2H_TEST("dynamic_map move construction and assignment", "[container]")
   target.contains(context.stream, keys, keys + 4 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 4 * num_keys, 3 * num_keys));
 }
+
+#if _CCCL_HAS_EXCEPTIONS()
+// Allocates from the default memory pool unless `*out_of_memory`.
+struct limited_resource
+{
+  cuda::device_memory_pool_ref upstream;
+  const bool* out_of_memory;
+
+  _CCCL_HOST_API void check() const
+  {
+    if (*out_of_memory)
+    {
+      throw std::bad_alloc{};
+    }
+  }
+
+  [[nodiscard]] _CCCL_HOST_API void* allocate_sync(cuda::std::size_t bytes, cuda::std::size_t alignment)
+  {
+    check();
+    return upstream.allocate_sync(bytes, alignment);
+  }
+
+  [[nodiscard]] _CCCL_HOST_API void*
+  allocate(cuda::stream_ref stream, cuda::std::size_t bytes, cuda::std::size_t alignment)
+  {
+    check();
+    return upstream.allocate(stream, bytes, alignment);
+  }
+
+  _CCCL_HOST_API void deallocate_sync(void* pointer, cuda::std::size_t bytes, cuda::std::size_t alignment) noexcept
+  {
+    upstream.deallocate_sync(pointer, bytes, alignment);
+  }
+
+  _CCCL_HOST_API void
+  deallocate(cuda::stream_ref stream, void* pointer, cuda::std::size_t bytes, cuda::std::size_t alignment) noexcept
+  {
+    upstream.deallocate(stream, pointer, bytes, alignment);
+  }
+
+  [[nodiscard]] _CCCL_HOST_API bool operator==(const limited_resource& other) const noexcept
+  {
+    return upstream == other.upstream && out_of_memory == other.out_of_memory;
+  }
+
+  [[nodiscard]] _CCCL_HOST_API bool operator!=(const limited_resource& other) const noexcept
+  {
+    return !(*this == other);
+  }
+
+  _CCCL_HOST_API friend void get_property(const limited_resource&, cuda::mr::device_accessible) noexcept {}
+};
+
+C2H_TEST("dynamic_map stays usable when an allocation fails", "[container][capacity]")
+{
+  using map_type =
+    cudax::cuco::dynamic_map<cuda::std::int32_t,
+                             cuda::std::int32_t,
+                             cuda::std::equal_to<cuda::std::int32_t>,
+                             cuda::hash<cuda::std::int32_t>,
+                             4,
+                             limited_resource>;
+
+  // The map has room for a part of the rows, inserts it, and cannot grow for the rest.
+  constexpr cuda::std::size_t capacity = 1'000'448;
+  constexpr int num_keys               = 1'000'000;
+  bool out_of_memory                   = false;
+  test_context context;
+  map_type map{context.stream,
+               limited_resource{context.mr, &out_of_memory},
+               capacity,
+               cudax::cuco::empty_key{-1},
+               cudax::cuco::empty_value{-1}};
+  const auto rows = rows_from<small_pair>(0);
+  const auto keys = cuda::counting_iterator<cuda::std::int32_t>{0};
+  auto found      = cuda::make_buffer<int>(context.stream, context.mr, num_keys, 7);
+
+  out_of_memory = true;
+  REQUIRE_THROWS_AS(map.insert(context.stream, rows, rows + num_keys), std::bad_alloc);
+  REQUIRE(map.capacity() == capacity);
+  const auto num_inserted = static_cast<int>(map.size());
+  REQUIRE(num_inserted > 0);
+  REQUIRE(num_inserted < num_keys);
+  map.contains(context.stream, keys, keys + num_keys, found.begin());
+  REQUIRE(context.matches(found.data(), num_keys, num_inserted));
+
+  out_of_memory = false;
+  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == static_cast<cuda::std::size_t>(num_keys - num_inserted));
+  map.contains(context.stream, keys, keys + num_keys, found.begin());
+  REQUIRE(context.matches(found.data(), num_keys, num_keys));
+}
+#endif // _CCCL_HAS_EXCEPTIONS()
