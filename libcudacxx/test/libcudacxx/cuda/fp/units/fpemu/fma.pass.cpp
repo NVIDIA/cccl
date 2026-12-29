@@ -275,6 +275,7 @@ TEST_HOST_DEVICE_FUNC void test()
     from_bits(UINT64_C(0xFFF0000000000000)), // -inf
     from_bits(UINT64_C(0x7FF8000000000000)), // +qNaN
     from_bits(UINT64_C(0x7FF0000000000001)), // +sNaN
+    from_bits(UINT64_C(0xFFF0000000000001)), // -sNaN
   };
   const int n = (int) (sizeof(specials) / sizeof(specials[0]));
 
@@ -378,7 +379,7 @@ TEST_HOST_DEVICE_FUNC void test()
   check_exact_mid_low(1.5, 2.5, -3.75);
   check_exact_mid_low(-1.5, 2.5, 3.75);
   check_exact_mid_low(1.0 + 0x1p-52, 1.0 - 0x1p-52, -1.0);
-  const double exact_vals[] = {-7.0, -3.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0, 7.0};
+  const double exact_vals[] = {-7.0, -3.0, -1.0, -0.5, -0.0, 0.0, 0.5, 1.0, 2.0, 3.0, 7.0};
   const int n_exact         = (int) (sizeof(exact_vals) / sizeof(exact_vals[0]));
   for (int i = 0; i < n_exact; i++)
   {

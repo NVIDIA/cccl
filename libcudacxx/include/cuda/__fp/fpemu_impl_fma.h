@@ -708,6 +708,26 @@ _CCCL_TRIVIAL_HOST_DEVICE_API __fpbits64 __internal_fp64emu_fma(__fpbits64 __x, 
             __res.__sum, __res.__frac2, __res.__plow, __res.__e_max);
         }
       }
+      else
+      {
+        // Exact zero product with a finite other operand: resolve inline without taking the
+        // out-of-line cold call, returning c (when non-NaN and nonzero) or an IEEE-signed zero.
+        const uint32_t __xhi = static_cast<uint32_t>(__ux >> 32);
+        const uint32_t __yhi = static_cast<uint32_t>(__uy >> 32);
+        const bool __a_zero  = (((__xhi & 0x7FFFFFFFu) | static_cast<uint32_t>(__ux)) == 0u);
+        const bool __b_zero  = (((__yhi & 0x7FFFFFFFu) | static_cast<uint32_t>(__uy)) == 0u);
+        if ((__a_zero || __b_zero) && (((__xhi | __yhi) & 0x7FFFFFFFu) < 0x7FF00000u))
+        {
+          const uint32_t __zhi = static_cast<uint32_t>(__uz >> 32);
+          const uint32_t __zlo = static_cast<uint32_t>(__uz);
+          if (((__zhi & 0x7FFFFFFFu) + static_cast<uint32_t>(__zlo != 0u)) <= 0x7FF00000u)
+          {
+            const uint32_t __s0 = (_Rm == __fpemu_rounding::rd) ? (((__xhi ^ __yhi) | __zhi) & 0x80000000u)
+                                                                : (((__xhi ^ __yhi) & __zhi) & 0x80000000u);
+            return __c_zero ? (__fpbits64) (static_cast<uint64_t>(__s0) << 32) : __z;
+          }
+        }
+      }
       return ::cuda::__internal_fp64emu_fma_packed_cold_dev<_Rm>(__x, __y, __z);
     }),
     ({
