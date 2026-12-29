@@ -853,6 +853,29 @@ UNITTEST("copyable graph_ctx")
   const graph_ctx ctx2 = ctx;
 };
 
+UNITTEST("graph compaction preserves the sole current-stage event")
+{
+  graph_ctx ctx;
+  event_list deps;
+  for (int i = 0; i < 16; ++i)
+  {
+    const auto node = cuda_try<cudaGraphAddEmptyNode>(ctx.get_graph(), nullptr, 0);
+    deps.add(reserved::graph_event(node, ctx.stage(), ctx.get_graph()));
+  }
+  ctx.change_stage();
+  const auto node     = cuda_try<cudaGraphAddEmptyNode>(ctx.get_graph(), nullptr, 0);
+  const event current = reserved::graph_event(node, ctx.stage(), ctx.get_graph());
+  deps.add(current);
+  deps.optimize(ctx);
+
+  // Reusing the block can bring the original event back into the list.
+  deps.add(current);
+  const auto nodes = reserved::join_with_graph_nodes(ctx, deps, ctx.stage());
+  EXPECT(nodes.size() == 1);
+  EXPECT(nodes.front() == node);
+  ctx.finalize();
+};
+
 UNITTEST("movable graph_task<>")
 {
   graph_ctx ctx;
