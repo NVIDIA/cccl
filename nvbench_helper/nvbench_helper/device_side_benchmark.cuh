@@ -129,15 +129,10 @@ _CCCL_DEVICE_API __forceinline__ void sink(const T& value)
   }
 }
 
-// NVCC copies the visibility attribute to the static host wrapper, which triggers -Wattributes.
-// Affects CUDA 12.0, 12.1, 12.2, 12.3, and 12.5.
-_CCCL_DIAG_PUSH
-_CCCL_DIAG_SUPPRESS_GCC("-Wattributes")
-
-template <int ThreadsPerBlock, int UnrollFactor, typename ActionT, typename T, bool Unroll = true>
-__launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void benchmark_kernel(const ActionT action)
+// Allow benchmarks with custom input generation to reuse the same loop and sink.
+template <int UnrollFactor, bool Unroll, typename ActionT, typename T>
+_CCCL_DEVICE_API __forceinline__ void benchmark_loop(const ActionT& action, T data)
 {
-  auto data = generate_random_data<T>();
   if constexpr (Unroll)
   {
     cuda::static_for<UnrollFactor>([&]([[maybe_unused]] auto _) {
@@ -152,6 +147,17 @@ __launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void benchmark_kernel
     }
   }
   sink(data);
+}
+
+// NVCC copies the visibility attribute to the static host wrapper, which triggers -Wattributes.
+// Affects CUDA 12.0, 12.1, 12.2, 12.3, and 12.5.
+_CCCL_DIAG_PUSH
+_CCCL_DIAG_SUPPRESS_GCC("-Wattributes")
+
+template <int ThreadsPerBlock, int UnrollFactor, typename ActionT, typename T, bool Unroll = true>
+__launch_bounds__(ThreadsPerBlock) _CCCL_KERNEL_ATTRIBUTES void benchmark_kernel(const ActionT action)
+{
+  benchmark_loop<UnrollFactor, Unroll>(action, generate_random_data<T>());
 }
 
 // This variant uses pragma directive to prevent loop unrolling, which can cause high register pressure and skew
