@@ -2016,7 +2016,6 @@ inline event_list enforce_stf_deps_before(
   // This is not a reduction, but perhaps we need to reconstruct the data first?
   if (ctx_.current_mode == access_mode::relaxed)
   {
-    assert(eplace.has_value());
     if (dot_is_tracing)
     {
       // Add a dependency between previous tasks accessing the handle
@@ -2028,7 +2027,9 @@ inline event_list enforce_stf_deps_before(
       }
       ctx_.pending_redux_id.clear();
     }
-    handle.reconstruct_after_redux(bctx, instance_id, eplace.value(), result);
+    // A frozen access has no executing task. Reconstruct at the requested place.
+    const auto place = eplace ? *eplace : handle.get_data_instance(instance_id).get_dplace().affine_exec_place();
+    handle.reconstruct_after_redux(bctx, instance_id, place, result);
     ctx_.current_mode = access_mode::none;
   }
 
