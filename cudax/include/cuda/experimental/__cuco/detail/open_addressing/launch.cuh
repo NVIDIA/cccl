@@ -73,7 +73,7 @@ namespace cuda::experimental::cuco::__open_addressing
 //! @param[in] __num_keys Number of input elements, greater than 0
 //! @param[in] __stencil Beginning of the stencil sequence
 //! @param[in] __pred Predicate applied to the stencil
-//! @param[in,out] __num_inserted Device counter to which the number of successful insertions is added
+//! @param[in,out] __num_successes Device counter to which the number of successful insertions is added
 //! @param[in] __container_ref Container in which to insert the input elements
 //!
 //! @throws cuda_error if the insert operation fails to launch
@@ -84,7 +84,7 @@ _CCCL_HOST_API void __launch_insert_if(
   ::cuda::std::size_t __num_keys,
   _StencilIt __stencil,
   _Predicate __pred,
-  typename _Ref::size_type* __num_inserted,
+  typename _Ref::size_type* __num_successes,
   _Ref __container_ref)
 {
   using __kernel_type _CCCL_NODEBUG =
@@ -98,7 +98,7 @@ _CCCL_HOST_API void __launch_insert_if(
     __num_keys,
     __stencil,
     __pred,
-    __num_inserted,
+    __num_successes,
     __container_ref);
 }
 

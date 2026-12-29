@@ -56,8 +56,8 @@ void check_capacity(test_context& context, cuda::std::size_t requested, cuda::st
 C2H_TEST("dynamic_map capacity", "[container][capacity]")
 {
   test_context context;
-  // A request is rounded up to a power of two number of stripes, each a prime number, at least 503, of 128-byte
-  // probe windows.
+  // A request is rounded up to a power of two number of submaps, each a prime number, at least 503, of 128-byte
+  // probe strides.
   check_capacity<small_pair>(context, 0, 8'048);
   check_capacity<small_pair>(context, 5'000, 8'048);
   check_capacity<small_pair>(context, 1'000'000, 1'000'448);
@@ -72,9 +72,9 @@ C2H_TEST("dynamic_map capacity", "[container][capacity]")
     0,
     cudax::cuco::empty_key{cuda::std::int64_t{-1}},
     cudax::cuco::empty_value{cuda::std::int64_t{-1}}};
-  const auto rows        = rows_from<large_pair>(0);
+  const auto pairs       = pairs_from<large_pair>(0);
   constexpr int num_half = 2'012;
-  REQUIRE(map.insert(context.stream, rows, rows + num_half) == num_half);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_half) == num_half);
   REQUIRE(map.load_factor() == 0.5);
 
 #if _CCCL_HAS_EXCEPTIONS()
@@ -87,21 +87,21 @@ C2H_TEST("dynamic_map move construction and assignment", "[container]")
 {
   constexpr int num_keys = 30'000;
   test_context context;
-  const auto rows = rows_from<small_pair>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int32_t>{0};
-  auto found      = cuda::make_buffer<int>(context.stream, context.mr, 4 * num_keys, 7);
+  const auto pairs = pairs_from<small_pair>(0);
+  const auto keys  = cuda::counting_iterator<cuda::std::int32_t>{0};
+  auto found       = cuda::make_buffer<int>(context.stream, context.mr, 4 * num_keys, 7);
 
   // The second call doubles the map, so that the moves carry storage of more than one allocation.
   auto source = context.make_map<map_of<small_pair>>(0);
-  REQUIRE(source.insert(context.stream, rows, rows + num_keys) == num_keys);
-  REQUIRE(source.insert(context.stream, rows + num_keys, rows + 2 * num_keys) == num_keys);
+  REQUIRE(source.insert(context.stream, pairs, pairs + num_keys) == num_keys);
+  REQUIRE(source.insert(context.stream, pairs + num_keys, pairs + 2 * num_keys) == num_keys);
 
   auto moved{cuda::std::move(source)};
   REQUIRE(moved.size() == 2 * num_keys);
-  REQUIRE(moved.insert(context.stream, rows + 2 * num_keys, rows + 3 * num_keys) == num_keys);
+  REQUIRE(moved.insert(context.stream, pairs + 2 * num_keys, pairs + 3 * num_keys) == num_keys);
 
   auto target = context.make_map<map_of<small_pair>>(0);
-  REQUIRE(target.insert(context.stream, rows, rows + 100) == 100);
+  REQUIRE(target.insert(context.stream, pairs, pairs + 100) == 100);
   target = cuda::std::move(moved);
   REQUIRE(target.size() == 3 * num_keys);
   target.contains(context.stream, keys, keys + 4 * num_keys, found.begin());
@@ -170,7 +170,7 @@ C2H_TEST("dynamic_map stays usable when an allocation fails", "[container][capac
                              4,
                              limited_resource>;
 
-  // The map has room for a part of the rows, inserts it, and cannot grow for the rest.
+  // The map has room for a part of the pairs, inserts it, and cannot grow for the rest.
   constexpr cuda::std::size_t capacity = 1'000'448;
   constexpr int num_keys               = 1'000'000;
   bool out_of_memory                   = false;
@@ -180,12 +180,12 @@ C2H_TEST("dynamic_map stays usable when an allocation fails", "[container][capac
                capacity,
                cudax::cuco::empty_key{-1},
                cudax::cuco::empty_value{-1}};
-  const auto rows = rows_from<small_pair>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int32_t>{0};
-  auto found      = cuda::make_buffer<int>(context.stream, context.mr, num_keys, 7);
+  const auto pairs = pairs_from<small_pair>(0);
+  const auto keys  = cuda::counting_iterator<cuda::std::int32_t>{0};
+  auto found       = cuda::make_buffer<int>(context.stream, context.mr, num_keys, 7);
 
   out_of_memory = true;
-  REQUIRE_THROWS_AS(map.insert(context.stream, rows, rows + num_keys), std::bad_alloc);
+  REQUIRE_THROWS_AS(map.insert(context.stream, pairs, pairs + num_keys), std::bad_alloc);
   REQUIRE(map.capacity() == capacity);
   const auto num_inserted = static_cast<int>(map.size());
   REQUIRE(num_inserted > 0);
@@ -194,7 +194,8 @@ C2H_TEST("dynamic_map stays usable when an allocation fails", "[container][capac
   REQUIRE(context.matches(found.data(), num_keys, num_inserted));
 
   out_of_memory = false;
-  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == static_cast<cuda::std::size_t>(num_keys - num_inserted));
+  REQUIRE(
+    map.insert(context.stream, pairs, pairs + num_keys) == static_cast<cuda::std::size_t>(num_keys - num_inserted));
   map.contains(context.stream, keys, keys + num_keys, found.begin());
   REQUIRE(context.matches(found.data(), num_keys, num_keys));
 }

@@ -34,15 +34,15 @@ using all_pair_types =
 using pair_types = c2h::type_list<c2h::get<TEST_PAIR_TYPE, all_pair_types>>;
 using cg_sizes   = c2h::type_list<int_c<1>, int_c<4>>;
 
-// Row `i` repeats one of 17 keys from `first_key` on.
+// Pair `i` repeats one of 17 keys from `first_key` on.
 template <class Pair>
-struct make_duplicate_row
+struct duplicate_iota_pair
 {
   int first_key;
 
   [[nodiscard]] _CCCL_HOST_DEVICE_API Pair operator()(int i) const noexcept
   {
-    return make_row<Pair>{}(first_key + (i % 17));
+    return iota_pair<Pair>{}(first_key + (i % 17));
   }
 };
 
@@ -57,12 +57,12 @@ C2H_TEST("dynamic_map insert and contains", "[container]", pair_types, cg_sizes)
   constexpr int num_queries = 2 * num_keys;
   test_context context;
   auto map         = context.make_map<map_type>(0);
-  const auto rows  = rows_from<pair_type>(0);
+  const auto pairs = pairs_from<pair_type>(0);
   const auto keys  = cuda::counting_iterator<key_type>{0};
   auto found       = cuda::make_buffer<int>(context.stream, context.mr, num_queries + 17, 7);
   const auto empty = map.capacity();
 
-  REQUIRE(map.insert(context.stream, rows, rows) == 0);
+  REQUIRE(map.insert(context.stream, pairs, pairs) == 0);
   map.contains(context.stream, keys, keys, found.begin());
   map.contains_async(context.stream, keys, keys, found.begin());
   REQUIRE(context.all_equal(found.data(), num_queries, 7));
@@ -74,12 +74,12 @@ C2H_TEST("dynamic_map insert and contains", "[container]", pair_types, cg_sizes)
 
   // The first call fits. From then on the map holds pairs, so it grows by doubling.
   constexpr int num_first = 2'000;
-  REQUIRE(map.insert(context.stream, rows, rows + num_first) == num_first);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_first) == num_first);
   REQUIRE(map.capacity() == empty);
   constexpr int num_per_call = 14'000;
   for (int first = num_first; first < num_keys; first += num_per_call)
   {
-    REQUIRE(map.insert(context.stream, rows + first, rows + first + num_per_call) == num_per_call);
+    REQUIRE(map.insert(context.stream, pairs + first, pairs + first + num_per_call) == num_per_call);
     REQUIRE(map.size() == static_cast<cuda::std::size_t>(first + num_per_call));
   }
   REQUIRE(map.capacity() % empty == 0);
@@ -90,12 +90,12 @@ C2H_TEST("dynamic_map insert and contains", "[container]", pair_types, cg_sizes)
   map.contains_async(context.stream, keys + num_keys, keys + num_queries, found.begin());
   REQUIRE(context.all_equal(found.data(), num_keys, 0));
 
-  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == 0);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_keys) == 0);
   REQUIRE(map.size() == num_keys);
 
   // Duplicates within one launch must be counted once even under contention.
   const auto duplicates =
-    cuda::transform_iterator{cuda::counting_iterator<int>{0}, make_duplicate_row<pair_type>{num_keys}};
+    cuda::transform_iterator{cuda::counting_iterator<int>{0}, duplicate_iota_pair<pair_type>{num_keys}};
   REQUIRE(map.insert(context.stream, duplicates, duplicates + 400) == 17);
   REQUIRE(map.size() == num_keys + 17);
   map.contains(context.stream, keys, keys + num_queries + 17, found.begin());
@@ -117,13 +117,13 @@ C2H_TEST("dynamic_map with slots of two and four bytes", "[container]", small_pa
   constexpr int num_keys    = num_queries - (num_queries / 16);
   constexpr int num_first   = num_keys / 3;
   test_context context;
-  auto map        = context.make_map<map_of<pair_type, cg_size>>(0);
-  const auto rows = rows_from<pair_type>(0);
-  const auto keys = cuda::counting_iterator<key_type>{0};
-  auto found      = cuda::make_buffer<int>(context.stream, context.mr, num_queries, 7);
+  auto map         = context.make_map<map_of<pair_type, cg_size>>(0);
+  const auto pairs = pairs_from<pair_type>(0);
+  const auto keys  = cuda::counting_iterator<key_type>{0};
+  auto found       = cuda::make_buffer<int>(context.stream, context.mr, num_queries, 7);
 
-  REQUIRE(map.insert(context.stream, rows, rows + num_first) == num_first);
-  REQUIRE(map.insert(context.stream, rows + num_first, rows + num_keys) == num_keys - num_first);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_first) == num_first);
+  REQUIRE(map.insert(context.stream, pairs + num_first, pairs + num_keys) == num_keys - num_first);
   REQUIRE(map.size() == num_keys);
   map.contains(context.stream, keys, keys + num_queries, found.begin());
   REQUIRE(context.matches(found.data(), num_queries, num_keys));
@@ -156,10 +156,10 @@ C2H_TEST("dynamic_map contains reports launch failures", "[container]")
   REQUIRE_THROWS_AS(map.contains(context.stream, first, first + num_queries, discard), cuda::cuda_error);
 
   constexpr int num_keys = 100;
-  const auto rows        = rows_from<pair_type>(0);
+  const auto pairs       = pairs_from<pair_type>(0);
   const auto keys        = cuda::counting_iterator<cuda::std::int32_t>{0};
   auto found             = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
-  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == num_keys);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_keys) == num_keys);
   map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
@@ -171,19 +171,19 @@ C2H_TEST("dynamic_map operations on another stream", "[container][stream]")
   constexpr int num_keys = 20'000;
   test_context context;
   const cuda::stream other{context.stream.device()};
-  auto map        = context.make_map<map_of<pair_type>>(0);
-  const auto rows = rows_from<pair_type>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int32_t>{0};
-  auto found      = cuda::make_buffer<int>(other, context.mr, 4 * num_keys, 0);
+  auto map         = context.make_map<map_of<pair_type>>(0);
+  const auto pairs = pairs_from<pair_type>(0);
+  const auto keys  = cuda::counting_iterator<cuda::std::int32_t>{0};
+  auto found       = cuda::make_buffer<int>(other, context.mr, 4 * num_keys, 0);
   // CCCL construction is asynchronous: establish the dependency before switching streams.
   context.stream.sync();
   // The map holds no pair, so this replaces the storage that the constructor allocated on the first stream.
-  REQUIRE(map.insert(other, rows, rows + num_keys) == num_keys);
+  REQUIRE(map.insert(other, pairs, pairs + num_keys) == num_keys);
   map.contains(context.stream, keys, keys + 4 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 4 * num_keys, num_keys));
 
   // The map doubles: it now holds storage that was allocated on both streams.
-  REQUIRE(map.insert(context.stream, rows + num_keys, rows + 2 * num_keys) == num_keys);
+  REQUIRE(map.insert(context.stream, pairs + num_keys, pairs + 2 * num_keys) == num_keys);
   map.contains(other, keys, keys + 4 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 4 * num_keys, 2 * num_keys));
 }
@@ -196,18 +196,18 @@ C2H_TEST("dynamic_map one insert call much larger than the map", "[container]")
   // The map makes room for a part of the call, counts the pairs that it added, and grows again for the rest.
   constexpr int num_keys = 300'000;
   test_context context;
-  auto map        = context.make_map<map_of<pair_type>>(0);
-  const auto rows = rows_from<pair_type>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int64_t>{0};
-  auto found      = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
+  auto map         = context.make_map<map_of<pair_type>>(0);
+  const auto pairs = pairs_from<pair_type>(0);
+  const auto keys  = cuda::counting_iterator<cuda::std::int64_t>{0};
+  auto found       = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
 
-  REQUIRE(map.insert(context.stream, rows, rows + num_keys) == num_keys);
+  REQUIRE(map.insert(context.stream, pairs, pairs + num_keys) == num_keys);
   REQUIRE(map.size() == num_keys);
   map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
   REQUIRE(context.matches(found.data(), 2 * num_keys, num_keys));
 }
 
-// A hash whose low `Shift` bits are zero: it selects one stripe in `2^Shift`.
+// A hash whose low `Shift` bits are zero: it selects one submap in `2^Shift`.
 template <int Shift>
 struct shifted_hash
 {
@@ -227,9 +227,9 @@ C2H_TEST("dynamic_map with a hash that does not spread the keys", "[container][h
 {
   using pair_type = cuda::std::pair<cuda::std::int64_t, cuda::std::int64_t>;
   test_context context;
-  const auto rows = rows_from<pair_type>(0);
-  const auto keys = cuda::counting_iterator<cuda::std::int64_t>{0};
-  // Eight stripes, of which the hashes below select one.
+  const auto pairs = pairs_from<pair_type>(0);
+  const auto keys  = cuda::counting_iterator<cuda::std::int64_t>{0};
+  // Eight submaps, of which the hashes below select one.
   constexpr cuda::std::size_t capacity = 32'192;
   constexpr int num_keys               = 6'000;
   auto found                           = cuda::make_buffer<int>(context.stream, context.mr, 2 * num_keys, 7);
@@ -238,8 +238,8 @@ C2H_TEST("dynamic_map with a hash that does not spread the keys", "[container][h
   {
     auto map = context.make_map<map_of<pair_type, 4, shifted_hash<3>>>(capacity);
     REQUIRE(map.capacity() == capacity);
-    // The stripe is full long before the map is: another seed does not help, twice the stripes do.
-    REQUIRE(map.insert(context.stream, rows, rows + num_keys) == num_keys);
+    // The submap is full long before the map is: another seed does not help, twice the submaps do.
+    REQUIRE(map.insert(context.stream, pairs, pairs + num_keys) == num_keys);
     REQUIRE(map.size() == num_keys);
     REQUIRE(map.capacity() == 2 * capacity);
     map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());
@@ -249,12 +249,12 @@ C2H_TEST("dynamic_map with a hash that does not spread the keys", "[container][h
 #  if _CCCL_HAS_EXCEPTIONS()
   SECTION("growth does not spread the keys")
   {
-    // Every key belongs to the same stripe, whatever the number of stripes. The first call fills it.
+    // Every key belongs to the same submap, whatever the number of submaps. The first call fills it.
     constexpr int num_fitting = static_cast<int>(capacity / 8);
     auto map                  = context.make_map<map_of<pair_type, 4, shifted_hash<32>>>(capacity);
-    REQUIRE(map.insert(context.stream, rows, rows + num_fitting) == num_fitting);
+    REQUIRE(map.insert(context.stream, pairs, pairs + num_fitting) == num_fitting);
     REQUIRE(map.capacity() == capacity);
-    REQUIRE_THROWS_AS(map.insert(context.stream, rows + num_fitting, rows + num_keys), std::runtime_error);
+    REQUIRE_THROWS_AS(map.insert(context.stream, pairs + num_fitting, pairs + num_keys), std::runtime_error);
     // The map stays usable.
     REQUIRE(map.size() == num_fitting);
     map.contains(context.stream, keys, keys + 2 * num_keys, found.begin());

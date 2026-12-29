@@ -28,7 +28,7 @@
 #include <cuda/std/cstdint>
 
 #include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
-#include <cuda/experimental/__cuco/detail/dynamic_map/stripe_ref.cuh>
+#include <cuda/experimental/__cuco/detail/dynamic_map/dynamic_map_ref.cuh>
 
 #include <cooperative_groups.h>
 
@@ -42,75 +42,75 @@ _CCCL_DIAG_SUPPRESS_GCC("-Wattributes")
 
 namespace cuda::experimental::cuco::__dynamic_map
 {
-//! @brief Doubles the number of stripes of a table by splitting every stripe in place.
+//! @brief Doubles the number of submaps of a map by splitting every submap in place.
 //!
-//! The old table has `S` stripes and the new one `2 * S`. Block `s` splits stripe `s` into the stripes `s` and
-//! `s + S`: a pair belongs to stripe `s + S` if `hash & S` is not zero. Stripe `s + S` lies in the newest chunk,
+//! The old map has `S` submaps and the new one `2 * S`. Block `s` splits submap `s` into the submaps `s` and
+//! `s + S`: a pair belongs to submap `s + S` if `hash & S` is not zero. Submap `s + S` lies in the newest buffer,
 //! whose slots hold no value yet, and is written completely.
 //!
-//! Thread `t` of the block owns window `t` of both stripes. First it reads its window of stripe `s`: a pair whose
-//! probe sequence begins with this window is stored into the window again or into the window of stripe `s + S`, in
-//! both without a gap, and the rest of both windows becomes empty. The probe sequence of a key does not depend on the
-//! number of stripes, so such a pair is where a lookup looks first. A pair that reached the window after a full one
-//! is kept by the thread. After all threads of the block are done with that, the kept pairs are inserted into the two
-//! stripes, which no other block touches. A stripe cannot be full then: it receives pairs of one old stripe of its
-//! size only.
+//! Thread `t` of the block owns stride `t` of both submaps. First it reads its stride of submap `s`: a pair whose
+//! probe sequence begins with this stride is stored into the stride again or into the stride of submap `s + S`, in
+//! both without a gap, and the rest of both strides becomes empty. The probe sequence of a key does not depend on the
+//! number of submaps, so such a pair is where a lookup looks first. A pair that reached this stride
+//! after a full one is kept by the thread. After all threads of the block are done with that, the kept pairs are
+//! inserted into the two submaps, which no other block touches. A submap cannot be full then: it receives pairs of one
+//! old submap of its size only.
 //!
-//! @pre The kernel is launched with one block per stripe of the old table and with `_BlockSize` threads per block.
-//! A stripe has at most `_BlockSize` windows.
+//! @pre The kernel is launched with one block per submap of the old map and with `_BlockSize` threads per block.
+//! A submap has at most `_BlockSize` strides.
 //!
 //! @tparam _BlockSize Number of threads per block, a multiple of the cooperative group size
-//! @tparam _InsertRef `__stripe_insert_ref` with the `__plain` mode
+//! @tparam _ContainerRef `__dynamic_map_insert_ref` with the `__insert` mode
 //!
-//! @param[in] __destination Ref over the table with twice the stripes. The address of the newest chunk is in its
-//! array of chunks
-template <int _BlockSize, class _InsertRef>
-_CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_InsertRef __destination)
+//! @param[in] __container_ref Ref over the map with twice the submaps. The address of the newest buffer is in its
+//! array of buffers
+template <int _BlockSize, class _ContainerRef>
+_CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __submap_split(_ContainerRef __container_ref)
 {
-  using __value_type _CCCL_NODEBUG = typename _InsertRef::value_type;
+  using __value_type _CCCL_NODEBUG = typename _ContainerRef::value_type;
 
-  constexpr int __cg_size = _InsertRef::cg_size;
+  constexpr int __cg_size = _ContainerRef::cg_size;
   static_assert(_BlockSize % __cg_size == 0, "The block size must be a multiple of the cooperative group size");
 
-  const auto __stripes         = __destination.__stripes();
-  const auto __layout          = __stripes.__layout();
-  constexpr int __window_slots = decltype(__stripes)::__window_slots;
-  static_assert(__window_slots <= 64, "The slots of a window must fit a 64-bit mask");
-  constexpr ::cuda::std::size_t __window_size = __window_slots * sizeof(__value_type);
-  static_assert(__window_bytes % __window_size == 0, "A chunk must begin at a multiple of the size of a window");
+  const auto __ref         = __container_ref.__ref();
+  const auto __storage_ref = __ref.__storage_ref();
+  constexpr int __stride   = decltype(__ref)::__stride;
+  static_assert(__stride <= 64, "The slots of a stride must fit a 64-bit mask");
+  constexpr ::cuda::std::size_t __stride_size = __stride * sizeof(__value_type);
+  static_assert(__stride_bytes % __stride_size == 0, "A buffer must begin at a multiple of the size of a stride");
   // nvcc 12.0 fails on this array type written as a template argument: its bound is a local constant.
-  using __window_type _CCCL_NODEBUG = __value_type[__window_slots];
+  using __stride_type _CCCL_NODEBUG = __value_type[__stride];
 
   const auto __block           = ::cooperative_groups::this_thread_block();
-  const auto __window          = static_cast<::cuda::std::size_t>(__block.thread_rank());
-  const auto __low_stripe      = ::cuda::block.rank_as<::cuda::std::size_t>(::cuda::grid);
-  const auto __num_old_stripes = (__layout.__stripe_mask_ + 1) / 2;
+  const auto __stride_index    = static_cast<::cuda::std::size_t>(__block.thread_rank());
+  const auto __low_submap      = ::cuda::block.rank_as<::cuda::std::size_t>(::cuda::grid);
+  const auto __num_old_submaps = (__storage_ref.__submap_mask_ + 1) / 2;
   _CCCL_ASSERT(
-    __low_stripe < __num_old_stripes && __stripes.__stripe_windows() <= static_cast<::cuda::std::size_t>(_BlockSize),
-    "the split needs one block per old stripe and a thread per window of a stripe");
-  const __value_type __empty_slot{__stripes.empty_key_sentinel(), __stripes.empty_value_sentinel()};
+    __low_submap < __num_old_submaps && __ref.__num_strides() <= static_cast<::cuda::std::size_t>(_BlockSize),
+    "the split needs one block per old submap and a thread per stride of a submap");
+  const __value_type __empty_slot_sentinel{__ref.empty_key_sentinel(), __ref.empty_value_sentinel()};
 
-  // The pairs of the window of this thread whose probe sequence does not begin with the window. Only the first
+  // The pairs of the stride of this thread whose probe sequence does not begin with the stride. Only the first
   // `__num_displaced` elements are ever written. A pair is not trivially default constructible: an array of pairs
-  // would be zeroed by every thread first, also by those that have no window.
-  ::cuda::__uninitialized<__window_type> __displaced;
+  // would be zeroed by every thread first, also by those that have no stride.
+  ::cuda::__uninitialized<__stride_type> __displaced;
   int __num_displaced = 0;
 
-  if (__window < __stripes.__stripe_windows())
+  if (__stride_index < __ref.__num_strides())
   {
-    // A window begins at a multiple of its size: a chunk is aligned to `__window_bytes` and a stripe is a whole
-    // number of windows. The compiler does not know that of an address that it loaded from the array of chunks, and
-    // without it moves a window one key or mapped value at a time.
+    // A stride begins at a multiple of its size: a buffer is aligned to `__stride_bytes` and a submap is a whole
+    // number of strides. The compiler does not know that of an address that it loaded from the array of buffers, and
+    // without it moves a stride one key or mapped value at a time.
     auto* const __low =
-      ::cuda::std::assume_aligned<__window_size>(__layout.__stripe(__low_stripe) + __window * __window_slots);
-    auto* const __high = ::cuda::std::assume_aligned<__window_size>(
-      __layout.__stripe(__low_stripe + __num_old_stripes) + __window * __window_slots);
+      ::cuda::std::assume_aligned<__stride_size>(__storage_ref.__submap(__low_submap) + __stride_index * __stride);
+    auto* const __high = ::cuda::std::assume_aligned<__stride_size>(
+      __storage_ref.__submap(__low_submap + __num_old_submaps) + __stride_index * __stride);
 
-    // The window is read, then sorted out, then written, in three loops, so that its loads are issued together and
-    // its stores are issued together. In one loop every load would wait for the hash of the pair before it.
-    ::cuda::__uninitialized<__window_type> __slots;
+    // The slots are read, then sorted out, then written, in three loops, so that the loads are issued together and
+    // the stores are issued together. In one loop every load would wait for the hash of the pair before it.
+    ::cuda::__uninitialized<__stride_type> __slots;
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int __i = 0; __i < __window_slots; ++__i)
+    for (int __i = 0; __i < __stride; ++__i)
     {
       __slots[__i] = __low[__i];
     }
@@ -118,18 +118,18 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
     ::cuda::std::uint64_t __stays_low = 0;
     ::cuda::std::uint64_t __goes_high = 0;
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int __i = 0; __i < __window_slots; ++__i)
+    for (int __i = 0; __i < __stride; ++__i)
     {
-      if (detail::__bitwise_compare(__slots[__i].first, __stripes.empty_key_sentinel()))
+      if (detail::__bitwise_compare(__slots[__i].first, __ref.empty_key_sentinel()))
       {
         continue;
       }
-      const ::cuda::std::uint64_t __hash = __stripes.__hash(__slots[__i].first);
-      if (__stripes.__first_window(__hash) != __window)
+      const ::cuda::std::uint64_t __hash = __ref.__hash(__slots[__i].first);
+      if (__ref.__initial_stride(__hash) != __stride_index)
       {
         __displaced[__num_displaced++] = __slots[__i];
       }
-      else if ((__hash & __num_old_stripes) != 0)
+      else if ((__hash & __num_old_submaps) != 0)
       {
         __goes_high |= ::cuda::std::uint64_t{1} << __i;
       }
@@ -142,7 +142,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
     int __num_low  = 0;
     int __num_high = 0;
     _CCCL_PRAGMA_UNROLL_FULL()
-    for (int __i = 0; __i < __window_slots; ++__i)
+    for (int __i = 0; __i < __stride; ++__i)
     {
       if (((__stays_low >> __i) & 1) != 0)
       {
@@ -153,13 +153,13 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
         __high[__num_high++] = __slots[__i];
       }
     }
-    for (; __num_low < __window_slots; ++__num_low)
+    for (; __num_low < __stride; ++__num_low)
     {
-      __low[__num_low] = __empty_slot;
+      __low[__num_low] = __empty_slot_sentinel;
     }
-    for (; __num_high < __window_slots; ++__num_high)
+    for (; __num_high < __stride; ++__num_high)
     {
-      __high[__num_high] = __empty_slot;
+      __high[__num_high] = __empty_slot_sentinel;
     }
   }
   __block.sync();
@@ -168,7 +168,7 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
   {
     for (int __i = 0; __i < __num_displaced; ++__i)
     {
-      (void) __destination.insert(__displaced[__i]);
+      (void) __container_ref.insert(__displaced[__i]);
     }
   }
   else
@@ -182,8 +182,8 @@ _CCCL_KERNEL_ATTRIBUTES _CCCL_LAUNCH_BOUNDS(_BlockSize) void __stripe_split(_Ins
       {
         // Every thread of the group offers a pair and the one of `__lane` is taken. A thread with fewer displaced
         // pairs has none at this position and must not read one.
-        const auto __offered = __i < __num_displaced ? __displaced[__i] : __empty_slot;
-        (void) __destination.insert(__tile, __tile.shfl(__offered, __lane));
+        const auto __offered = __i < __num_displaced ? __displaced[__i] : __empty_slot_sentinel;
+        (void) __container_ref.insert(__tile, __tile.shfl(__offered, __lane));
       }
     }
   }

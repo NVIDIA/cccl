@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-// Static error check: a mapped type of more than 8 bytes is rejected, also when the size of the key-value pair is a
-// power of two. A pair of an `int64_t` and 24 bytes has 32.
+// Static error check: a mapped type whose size is not a power of two is rejected, also when the size of the key-value
+// pair is one. A pair of a `uint8_t` and 3 bytes has 4.
 
 #include <cuda/std/cstdint>
 

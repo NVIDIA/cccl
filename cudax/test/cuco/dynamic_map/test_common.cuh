@@ -37,9 +37,9 @@ using map_of =
                            Hash,
                            CgSize>;
 
-// Row `i` has the key `i` and a mapped value that is never the empty value sentinel.
+// Pair `i` has the key `i` and a mapped value that is never the empty value sentinel.
 template <class Pair>
-struct make_row
+struct iota_pair
 {
   [[nodiscard]] _CCCL_HOST_DEVICE_API Pair operator()(int i) const noexcept
   {
@@ -48,9 +48,9 @@ struct make_row
 };
 
 template <class Pair>
-[[nodiscard]] _CCCL_HOST_API auto rows_from(int first)
+[[nodiscard]] _CCCL_HOST_API auto pairs_from(int first)
 {
-  return cuda::transform_iterator{cuda::counting_iterator<int>{first}, make_row<Pair>{}};
+  return cuda::transform_iterator{cuda::counting_iterator<int>{first}, iota_pair<Pair>{}};
 }
 
 struct matches_membership
