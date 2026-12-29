@@ -913,7 +913,7 @@ public:
       {
         // Remove void arguments
         ::std::apply(::cuda::std::forward<Fun>(f),
-                     tuple_prepend(mv(capture_stream), reserved::remove_void_interface(typed_deps())));
+                     tuple_prepend(mv(capture_stream), reserved::non_void_task_deps<Deps...>(*this)));
       }
 
       done_nodes.push_back(end_capture_into_ctx_graph_and_emit_done(capture_stream, ctx_graph));
@@ -940,7 +940,7 @@ public:
       {
         // Remove void arguments
         ::std::apply(::cuda::std::forward<Fun>(f),
-                     tuple_prepend(mv(capture_stream), reserved::remove_void_interface(typed_deps())));
+                     tuple_prepend(mv(capture_stream), reserved::non_void_task_deps<Deps...>(*this)));
       }
 
       childGraph = cuda_try<cudaStreamEndCapture>(capture_stream);

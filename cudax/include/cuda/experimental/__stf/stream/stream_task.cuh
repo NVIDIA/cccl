@@ -633,7 +633,7 @@ public:
     else if constexpr (reserved::is_applicable_v<Fun, reserved::remove_void_interface_from_pack_t<cudaStream_t, Data...>>)
     {
       // Use the filtered tuple
-      auto t = tuple_prepend(get_stream(), reserved::remove_void_interface(typed_deps()));
+      auto t = tuple_prepend(get_stream(), reserved::non_void_task_deps<Data...>(*this));
       return ::std::apply(::cuda::std::forward<Fun>(fun), t);
     }
     else
@@ -653,7 +653,7 @@ public:
       else if constexpr (fun_invocable_task_non_void_deps)
       {
         return ::std::apply(::cuda::std::forward<Fun>(fun),
-                            tuple_prepend(*this, reserved::remove_void_interface(typed_deps())));
+                            tuple_prepend(*this, reserved::non_void_task_deps<Data...>(*this)));
       }
     }
   }

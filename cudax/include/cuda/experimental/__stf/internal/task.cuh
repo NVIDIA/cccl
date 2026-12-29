@@ -487,6 +487,24 @@ public:
 
 namespace reserved
 {
+// A callback can omit token arguments. Keep the submitted indices of
+// the other arguments and avoid looking up instances that would be discarded.
+template <typename... Deps>
+auto non_void_task_deps(const task& t)
+{
+  return make_tuple_indexwise<sizeof...(Deps)>([&](auto i) {
+    using T = ::std::tuple_element_t<i, ::std::tuple<Deps...>>;
+    if constexpr (::cuda::std::is_same_v<const T, const void_interface>)
+    {
+      return ::std::ignore;
+    }
+    else
+    {
+      return t.get<T>(i);
+    }
+  });
+}
+
 /* This method lazily allocates data (possibly reclaiming memory) and copies data if needed */
 template <typename Data>
 void dep_allocate(

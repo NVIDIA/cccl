@@ -354,6 +354,9 @@ public:
       _CCCL_ASSERT(!place.is_invalid(), "invalid data place");
     }
 
+    // An untyped freeze can be released without a get(). Until a fetch
+    // establishes otherwise, preserve instance tracking in that case.
+    frozen_track_instance_readers = true;
     frozen_flag  = true;
     frozen_mode  = freeze_mode;
     frozen_place = mv(place);
@@ -386,6 +389,7 @@ public:
 
   // Indicate if the data was frozen, and the corresponding mode (mode is ignored otherwise)
   bool frozen_flag = false;
+  bool frozen_track_instance_readers = true;
   access_mode frozen_mode; // meaningful only if frozen
   data_place frozen_place; // meaningful only if frozen and frozen_mode is write or rw
 
@@ -2216,7 +2220,7 @@ reserved::logical_data_untyped_impl::get_frozen(task& fake_task, const data_plac
   // deps !). Then, if the data wasn't available on the data place, it can be
   // allocated and a copy from a valid source can be made.
   // This will also update the MSI states of the logical data instances.
-  reserved::fetch_data(ctx, d, id, fake_task, m, ::cuda::std::nullopt, dplace, prereqs);
+  frozen_track_instance_readers = reserved::fetch_data(ctx, d, id, fake_task, m, ::cuda::std::nullopt, dplace, prereqs);
 
   // Make sure we now have a valid copy (unless this is a token, because
   // fetch_data will only enforce dependencies and will not move or allocate
@@ -2235,19 +2239,21 @@ inline void reserved::logical_data_untyped_impl::unfreeze(task& fake_task, event
 {
   assert(frozen_flag);
 
-  // Unlike regular tasks, unfreeze may affects multiple data instances, so
-  // we do not reuse the same code path to update prereqs on data instances
-  for (auto i : each(used_instances.size()))
+  // A frozen reader can access multiple instances. Tokens only need
+  // the logical completion forwarded below.
+  if (frozen_mode != access_mode::read)
   {
-    if (frozen_mode == access_mode::read)
+    for (auto& inst : used_instances)
     {
-      used_instances[i].add_write_prereq(ctx, prereqs);
+      inst.set_read_prereq(prereqs);
+      inst.clear_write_prereq();
     }
-    else
+  }
+  else if (frozen_track_instance_readers)
+  {
+    for (auto& inst : used_instances)
     {
-      // rw or write
-      used_instances[i].set_read_prereq(prereqs);
-      used_instances[i].clear_write_prereq();
+      inst.add_write_prereq(ctx, prereqs);
     }
   }
 
