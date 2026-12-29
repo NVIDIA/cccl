@@ -96,10 +96,8 @@ struct __deduced_buffer_value_type
 {};
 
 template <class _SourceTp, class _Tp>
-using __make_buffer_value_type_t _CCCL_NODEBUG =
-  ::cuda::std::conditional_t<::cuda::std::is_same_v<_Tp, __deduced_buffer_value_type>,
-                             ::cuda::std::remove_const_t<_SourceTp>,
-                             _Tp>;
+using __make_buffer_value_type_t _CCCL_NODEBUG = ::cuda::std::
+  conditional_t<::cuda::std::is_same_v<_Tp, __deduced_buffer_value_type>, ::cuda::std::remove_const_t<_SourceTp>, _Tp>;
 
 template <class _SourceTp, class _Tp>
 inline constexpr bool __is_compatible_buffer_copy_type_v =
@@ -1117,14 +1115,15 @@ _CCCL_END_NAMESPACE_ARCH_DEPENDENT
 
 // Require at least one explicit property on the source, so it doesn't look applicable for initializer list inputs
 #  ifndef _CCCL_DOXYGEN_INVOKED // doxygen conflates these with the documented default-property overloads
-_CCCL_TEMPLATE(class _Tp,
-               class _FirstProperty,
-               class... _RestProperties,
-               class _Resource,
-               class _SourceTp,
-               class _FirstSourceProperty,
-               class... _RestSourceProperties,
-               class _Env = ::cuda::std::execution::env<>)
+_CCCL_TEMPLATE(
+  class _Tp,
+  class _FirstProperty,
+  class... _RestProperties,
+  class _Resource,
+  class _SourceTp,
+  class _FirstSourceProperty,
+  class... _RestSourceProperties,
+  class _Env = ::cuda::std::execution::env<>)
 _CCCL_REQUIRES(
   ::cuda::mr::synchronous_resource_with<::cuda::std::decay_t<_Resource>, _FirstProperty, _RestProperties...> _CCCL_AND
     __buffer_compatible_env<_Env> _CCCL_AND __is_compatible_buffer_copy_type_v<_SourceTp, _Tp>)
@@ -1166,10 +1165,9 @@ _CCCL_TEMPLATE(class _Tp = __deduced_buffer_value_type,
                class _FirstSourceProperty,
                class... _RestSourceProperties,
                class _Env = ::cuda::std::execution::env<>)
-_CCCL_REQUIRES(
-  ::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
-    _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>> _CCCL_AND
-      __is_compatible_buffer_copy_type_v<_SourceTp, __make_buffer_value_type_t<_SourceTp, _Tp>>)
+_CCCL_REQUIRES(::cuda::mr::synchronous_resource<::cuda::std::decay_t<_Resource>>
+                 _CCCL_AND ::cuda::mr::__has_default_queries<::cuda::std::decay_t<_Resource>> _CCCL_AND
+                   __is_compatible_buffer_copy_type_v<_SourceTp, __make_buffer_value_type_t<_SourceTp, _Tp>>)
 [[nodiscard]] _CCCL_HOST_API auto make_buffer(
   stream_ref __stream,
   _Resource&& __mr,

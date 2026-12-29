@@ -433,8 +433,8 @@ C2H_CCCLRT_TEST("make_buffer with mutable and cross-type buffer sources", "[cont
     const auto copy_props   = cuda::make_buffer<int, cuda::mr::host_accessible>(other_stream, resource, source);
     const auto copy_deduced = cuda::make_buffer(other_stream, resource, source);
 
-    const auto& const_source    = source;
-    const auto const_copy       = cuda::make_buffer<int>(other_stream, resource, const_source);
+    const auto& const_source = source;
+    const auto const_copy    = cuda::make_buffer<int>(other_stream, resource, const_source);
     const auto const_copy_props =
       cuda::make_buffer<int, cuda::mr::host_accessible>(other_stream, resource, const_source);
     const auto const_copy_deduced = cuda::make_buffer(other_stream, resource, const_source);
