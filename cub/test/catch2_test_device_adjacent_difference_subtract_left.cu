@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <numeric>
+#include <ostream>
 
 #include "catch2_test_custom_streams.cuh" // IWYU pragma: keep
 #include "catch2_test_launch_helper.h"
@@ -28,6 +29,7 @@
 #include <c2h/checked_memory_resource.cuh>
 #include <c2h/custom_type.h>
 #include <c2h/device_and_stream.h>
+#include <c2h/test_util_vec.h>
 
 DECLARE_LAUNCH_WRAPPER(cub::DeviceAdjacentDifference::SubtractLeft, adjacent_difference_subtract_left);
 DECLARE_LAUNCH_WRAPPER(cub::DeviceAdjacentDifference::SubtractLeftCopy, adjacent_difference_subtract_left_copy);
@@ -455,6 +457,11 @@ struct convertible_from_T
   __host__ __device__ operator T() const noexcept
   {
     return val_;
+  }
+
+  friend std::ostream& operator<<(std::ostream& os, const convertible_from_T& value)
+  {
+    return os << CoutCast(value.val_);
   }
 };
 
