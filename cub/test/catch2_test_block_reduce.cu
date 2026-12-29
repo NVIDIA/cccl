@@ -236,6 +236,35 @@ CUB_TEST("Block reduce works with sum in partial tiles",
   REQUIRE_APPROX_EQ(h_reference, d_out);
 }
 
+// num_valid == 0 leaves every input uninitialized. The nondeterministic sum must still
+// return the additive identity, including for a 1-thread block and a sub-warp block.
+CUB_TEST("Block reduce nondeterministic sum of an empty tile is zero",
+         "[reduce][block]",
+         CUB_SMALL,
+         types,
+         block_dim_xs,
+         block_dim_yzs)
+{
+  using type = c2h::get<0, TestType>;
+
+  constexpr int block_dim_x = c2h::get<1, TestType>::value;
+  constexpr int block_dim_y = c2h::get<2, TestType>::value;
+  constexpr int block_dim_z = block_dim_y;
+
+  c2h::device_vector<type> d_out(1);
+  c2h::device_vector<type> d_in;
+
+  block_reduce<cub::BlockReduceAlgorithm::BLOCK_REDUCE_WARP_REDUCTIONS_NONDETERMINISTIC,
+               1,
+               block_dim_x,
+               block_dim_y,
+               block_dim_z,
+               type>(d_in, d_out, sum_partial_tile_op_t{}, cuda::std::numeric_limits<type>::max());
+
+  const c2h::host_vector<type> h_reference(1, type{});
+  REQUIRE_APPROX_EQ(h_reference, d_out);
+}
+
 CUB_TEST("Block reduce works with custom op",
          "[reduce][block]",
          CUB_SMALL,
