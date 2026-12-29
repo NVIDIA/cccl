@@ -38,7 +38,7 @@
 #  include <cuda/std/__execution/env.h>
 #  include <cuda/std/__memory/unique_ptr.h>
 #  include <cuda/std/__utility/move.h>
-#  include <cuda/std/array>
+#  include <cuda/std/inplace_vector>
 #  include <cuda/std/span>
 
 #  include <cuda/experimental/__cuco/detail/dynamic_map/stripe_ref.cuh>
@@ -62,26 +62,35 @@ public:
   using __size_type _CCCL_NODEBUG   = ::cuda::std::size_t;
   using __layout_type _CCCL_NODEBUG = __stripe_layout<_Slot>;
   using __chunk_type _CCCL_NODEBUG  = ::cuda::device_buffer<_Slot>;
-  //! @brief Chunks in the order of their indices. The entries behind the last chunk are null.
-  using __chunk_list _CCCL_NODEBUG = ::cuda::std::array<::cuda::std::unique_ptr<__chunk_type>, __max_stripe_chunks>;
+  using __chunk_list _CCCL_NODEBUG =
+    ::cuda::std::inplace_vector<::cuda::std::unique_ptr<__chunk_type>, __max_stripe_chunks>;
 
 private:
   __size_type __base_stripes_;
   __size_type __stripe_slots_;
-  int __num_chunks_;
   // Element `j` is the address of the first slot of chunk `j`.
   ::cuda::device_buffer<_Slot*> __chunk_addresses_;
-  __chunk_list __chunks_{};
+  __chunk_list __chunks_;
 
-  //! @brief Returns the number of stripes in the chunk with the given index.
+  //! @brief Returns the number of stripes in a chunk.
+  //!
+  //! @param[in] __index Index of the chunk
+  //!
+  //! @return The number of stripes
   [[nodiscard]] _CCCL_HOST_API __size_type __chunk_stripes(int __index) const noexcept
   {
     return __index == 0 ? __base_stripes_ : __base_stripes_ << (__index - 1);
   }
 
-  //! @brief Allocates a chunk of `__num_slots` slots, which are not initialized.
+  //! @brief Allocates a chunk, whose slots are not initialized.
   //!
   //! The chunk is aligned to the probe window, so that a probe step reads whole cache lines.
+  //!
+  //! @param[in] __stream Stream used for the allocation
+  //! @param[in] __mr Memory resource to allocate from
+  //! @param[in] __num_slots Number of slots
+  //!
+  //! @return The chunk
   [[nodiscard]] _CCCL_HOST_API static ::cuda::std::unique_ptr<__chunk_type>
   __allocate_chunk(::cuda::stream_ref __stream, const _MemoryResource& __mr, __size_type __num_slots)
   {
@@ -95,29 +104,45 @@ private:
   }
 
 public:
-  //! @brief Allocates the chunks of a table. The slots are not initialized and no device work is queued.
+  //! @brief Allocates the chunks of a table and queues their initialization: every slot becomes empty and the
+  //! addresses of the chunks are written to the device.
   //!
-  //! @param[in] __stream Stream used for the allocations
+  //! @param[in] __stream Stream used for the allocations and the initialization
   //! @param[in] __mr Memory resource to allocate from
   //! @param[in] __base_stripes Number of stripes in chunk 0, a power of two
   //! @param[in] __stripe_slots Number of slots of a stripe
   //! @param[in] __num_chunks Number of chunks, in `[1, __max_stripe_chunks]`
+  //! @param[in] __empty_slot Content of an empty slot
+  //!
+  //! @throws cuda_error if a device operation fails
   _CCCL_HOST_API __stripe_storage(
     ::cuda::stream_ref __stream,
     const _MemoryResource& __mr,
     __size_type __base_stripes,
     __size_type __stripe_slots,
-    int __num_chunks)
+    int __num_chunks,
+    const _Slot& __empty_slot)
       : __base_stripes_{__base_stripes}
       , __stripe_slots_{__stripe_slots}
-      , __num_chunks_{__num_chunks}
       , __chunk_addresses_{__stream, __mr, __max_stripe_chunks, ::cuda::no_init}
   {
     _CCCL_ASSERT(::cuda::is_power_of_two(__base_stripes), "the number of stripes in chunk 0 must be a power of two");
     _CCCL_ASSERT(::cuda::in_range(__num_chunks, 1, __max_stripe_chunks), "the number of chunks is out of range");
     for (int __index = 0; __index < __num_chunks; ++__index)
     {
-      __chunks_[__index] = __allocate_chunk(__stream, __mr, __chunk_stripes(__index) * __stripe_slots);
+      __chunks_.push_back(__allocate_chunk(__stream, __mr, __chunk_stripes(__index) * __stripe_slots));
+    }
+    for (int __index = 0; __index < __num_chunks; ++__index)
+    {
+      const auto __slots = __chunk_slots(__index);
+      _CCCL_TRY_RUNTIME_API(
+        CUB_NS_QUALIFIER::DeviceTransform::Fill,
+        "cuco: failed to initialize slot storage",
+        __slots.data(),
+        __slots.size(),
+        __empty_slot,
+        __stream);
+      __set_chunk_address(__stream, __index, __slots.data());
     }
   }
 
@@ -132,7 +157,7 @@ public:
   //! @brief Returns the number of chunks.
   [[nodiscard]] _CCCL_HOST_API int __num_chunks() const noexcept
   {
-    return __num_chunks_;
+    return static_cast<int>(__chunks_.size());
   }
 
   //! @brief Returns the number of stripes in chunk 0.
@@ -150,7 +175,7 @@ public:
   //! @brief Returns the number of stripes.
   [[nodiscard]] _CCCL_HOST_API __size_type __num_stripes() const noexcept
   {
-    return __base_stripes_ << (__num_chunks_ - 1);
+    return __base_stripes_ << (__num_chunks() - 1);
   }
 
   //! @brief Returns the number of slots.
@@ -159,10 +184,14 @@ public:
     return __num_stripes() * __stripe_slots_;
   }
 
-  //! @brief Returns the slots of the chunk with the given index, which is smaller than `__num_chunks()`.
+  //! @brief Returns the slots of a chunk.
+  //!
+  //! @param[in] __index Index of the chunk, smaller than `__num_chunks()`
+  //!
+  //! @return The slots
   [[nodiscard]] _CCCL_HOST_API ::cuda::std::span<_Slot> __chunk_slots(int __index) const noexcept
   {
-    _CCCL_ASSERT(::cuda::in_range(__index, 0, __num_chunks_ - 1), "the table has no chunk with this index");
+    _CCCL_ASSERT(::cuda::in_range(__index, 0, __num_chunks() - 1), "the table has no chunk with this index");
     return {__chunks_[__index]->data(), __chunks_[__index]->size()};
   }
 
@@ -170,35 +199,14 @@ public:
   //!
   //! @param[in] __routed_stripes Number of stripes: `__num_stripes()`, or twice as many for the table that the next
   //! doubling produces
+  //!
+  //! @return The layout for a device ref
   [[nodiscard]] _CCCL_HOST_API __layout_type __layout(__size_type __routed_stripes) const noexcept
   {
     _CCCL_ASSERT(__routed_stripes == __num_stripes() || __routed_stripes == 2 * __num_stripes(),
                  "a ref routes to the stripes of the table or of the table after its next doubling");
     const auto __base_shift = ::cuda::std::countr_zero(__base_stripes_);
     return {__chunk_addresses_.data(), __routed_stripes - 1, __stripe_slots_, __base_shift};
-  }
-
-  //! @brief Queues the initialization of the table: every slot becomes empty and the addresses of the chunks are
-  //! written to the device.
-  //!
-  //! @param[in] __stream Stream the work is queued on
-  //! @param[in] __empty_slot Content of an empty slot
-  //!
-  //! @throws cuda_error if a device operation fails
-  _CCCL_HOST_API void __initialize(::cuda::stream_ref __stream, const _Slot& __empty_slot)
-  {
-    for (int __index = 0; __index < __num_chunks_; ++__index)
-    {
-      const auto __slots = __chunk_slots(__index);
-      _CCCL_TRY_RUNTIME_API(
-        CUB_NS_QUALIFIER::DeviceTransform::Fill,
-        "cuco: failed to initialize slot storage",
-        __slots.data(),
-        __slots.size(),
-        __empty_slot,
-        __stream);
-      __set_chunk_address(__stream, __index, __slots.data());
-    }
   }
 
   //! @brief Allocates the chunks that the next doublings add. The table does not change.
@@ -212,13 +220,13 @@ public:
   [[nodiscard]] _CCCL_HOST_API __chunk_list
   __allocate_doublings(::cuda::stream_ref __stream, const _MemoryResource& __mr, int __num_doublings) const
   {
-    _CCCL_ASSERT(::cuda::in_range(__num_doublings, 0, __max_stripe_chunks - __num_chunks_),
+    _CCCL_ASSERT(::cuda::in_range(__num_doublings, 0, __max_stripe_chunks - __num_chunks()),
                  "the table cannot have that many chunks");
-    __chunk_list __new_chunks{};
+    __chunk_list __new_chunks;
     auto __num_slots = __capacity();
     for (int __index = 0; __index < __num_doublings; ++__index)
     {
-      __new_chunks[__index] = __allocate_chunk(__stream, __mr, __num_slots);
+      __new_chunks.push_back(__allocate_chunk(__stream, __mr, __num_slots));
       __num_slots *= 2;
     }
     return __new_chunks;
@@ -244,24 +252,28 @@ public:
       __stream);
   }
 
-  //! @brief Adds a chunk as large as the table, from `__allocate_doublings`, which doubles the number of stripes.
+  //! @brief Adds a chunk, which doubles the number of stripes.
+  //!
+  //! @param[in] __new_chunk A chunk as large as the table, from `__allocate_doublings`
   _CCCL_HOST_API void __add_chunk(::cuda::std::unique_ptr<__chunk_type> __new_chunk) noexcept
   {
-    _CCCL_ASSERT(__num_chunks_ < __max_stripe_chunks && __new_chunk->size() == __capacity(),
+    _CCCL_ASSERT(__num_chunks() < __max_stripe_chunks && __new_chunk->size() == __capacity(),
                  "a doubling adds one chunk as large as the table");
-    __chunks_[__num_chunks_] = ::cuda::std::move(__new_chunk);
-    ++__num_chunks_;
+    __chunks_.push_back(::cuda::std::move(__new_chunk));
   }
 
-  //! @brief Frees all storage in the order of the given stream, whose queued work may still use it. Afterwards the
-  //! object can only be assigned to or destroyed.
-  _CCCL_HOST_API void __destroy(::cuda::stream_ref __stream) noexcept
+  //! @brief Replaces the table by another one and frees the old storage.
+  //!
+  //! @param[in] __stream Stream in whose order the old storage is freed. Its queued work may still use that storage
+  //! @param[in] __new_storage Storage of the new table
+  _CCCL_HOST_API void __replace(::cuda::stream_ref __stream, __stripe_storage&& __new_storage) noexcept
   {
-    for (int __index = 0; __index < __num_chunks_; ++__index)
+    for (auto& __chunk : __chunks_)
     {
-      __chunks_[__index]->destroy(__stream);
+      __chunk->destroy(__stream);
     }
     __chunk_addresses_.destroy(__stream);
+    *this = ::cuda::std::move(__new_storage);
   }
 };
 } // namespace cuda::experimental::cuco::__dynamic_map

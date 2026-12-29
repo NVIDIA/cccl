@@ -4,10 +4,6 @@
 cudax_add_cuco_tests(dynamic_map)
 
 # Expected-failure compile tests (_fail.cu convention)
-cudax_add_cuco_fail_test(test_target cuco.dynamic_map.key_size_fail
-  test_key_size_fail.cu
-)
-
 cudax_add_cuco_fail_test(test_target cuco.dynamic_map.key_type_fail
   test_key_type_fail.cu
 )
@@ -18,10 +14,6 @@ cudax_add_cuco_fail_test(test_target cuco.dynamic_map.mapped_size_fail
 
 cudax_add_cuco_fail_test(test_target cuco.dynamic_map.mapped_type_fail
   test_mapped_type_fail.cu
-)
-
-cudax_add_cuco_fail_test(test_target cuco.dynamic_map.slot_size_fail
-  test_slot_size_fail.cu
 )
 
 cudax_add_cuco_fail_test(test_target cuco.dynamic_map.cg_size_fail

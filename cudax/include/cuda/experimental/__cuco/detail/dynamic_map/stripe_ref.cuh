@@ -31,7 +31,6 @@
 #include <cuda/experimental/__cuco/detail/bitwise_compare.cuh>
 #include <cuda/experimental/__cuco/detail/probing_scheme_base.cuh>
 #include <cuda/experimental/__cuco/detail/utility/atomic.cuh>
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
 #include <cuda/experimental/__cuco/fixed_capacity_map_ref.cuh>
 #include <cuda/experimental/__cuco/probing_scheme.cuh>
 #include <cuda/experimental/__cuco/types.cuh>
@@ -47,9 +46,6 @@ inline constexpr int __window_bytes = 128;
 
 //! @brief Largest number of chunks a table can have.
 inline constexpr int __max_stripe_chunks = 48;
-
-//! @brief Odd constant the hash of a key is multiplied with to get the hash that selects its probe step.
-inline constexpr ::cuda::std::uint64_t __step_hash_multiplier = 0x9E3779B97F4A7C15ull;
 
 //! @brief Where the stripes of a table are.
 //!
@@ -67,7 +63,11 @@ struct __stripe_layout
   int __base_shift_; //!< Binary logarithm of the number of stripes in chunk 0
 
 #if _CCCL_CUDA_COMPILATION()
-  //! @brief Returns the first slot of the stripe with the given index, which is at most `__stripe_mask_`.
+  //! @brief Returns the first slot of a stripe.
+  //!
+  //! @param[in] __index Index of the stripe, at most `__stripe_mask_`
+  //!
+  //! @return Pointer to the first slot of the stripe
   [[nodiscard]] _CCCL_DEVICE_API constexpr _Slot* __stripe(::cuda::std::size_t __index) const noexcept
   {
     _CCCL_ASSERT(__index <= __stripe_mask_, "the table has no stripe with this index");
@@ -96,8 +96,11 @@ struct __prehashed
   }
 };
 
-//! @brief Whether the `insert` of a device ref reports a full stripe.
-enum class __insert_flavor
+//! @brief How the `insert` of a device ref over a striped table inserts.
+//!
+//! One kernel launch must use one mode for all rows that can reach the same slots: on 16-byte slots a plain insert
+//! that meets an `insert_and_find` of the same key can wait forever.
+enum class __insert_mode
 {
   //! `insert` of the stripe. Only for the split, which moves distinct keys into stripes that cannot become full.
   __plain,
@@ -105,86 +108,6 @@ enum class __insert_flavor
   //! overflow word.
   __checked
 };
-
-#if _CCCL_CUDA_COMPILATION()
-//! @brief Inserts a pair into one stripe with a cooperative group.
-//!
-//! One kernel launch must use one flavor for all rows that can reach the same slots: on 16-byte slots a plain insert
-//! that meets an `insert_and_find` of the same key can wait forever.
-//!
-//! @pre For `__checked` the mapped value differs from the empty value sentinel.
-//!
-//! @tparam _Flavor Insert flavor
-//! @tparam _PartRef `fixed_capacity_map_ref` over the slots of the stripe
-//! @tparam _Tile Cooperative group of `_PartRef::cg_size` threads
-//!
-//! @param[in] __part Ref over the stripe the key belongs to
-//! @param[in] __tile The cooperative group; all of its threads make this call with the same arguments
-//! @param[in] __value Pair to insert
-//! @param[out] __overflow Word that is set to 1 if the stripe is full; not used by `__plain`
-//! @return `true` if the key was not present and is stored now
-template <__insert_flavor _Flavor, class _PartRef, class _Tile>
-_CCCL_DEVICE_API bool __insert_with(
-  _PartRef __part, _Tile __tile, typename _PartRef::value_type __value, ::cuda::std::size_t* __overflow) noexcept
-{
-  static_assert(detail::__tile_size_v<_Tile> == _PartRef::cg_size,
-                "The cooperative group must have as many threads as the probing scheme of the stripe");
-  if constexpr (_Flavor == __insert_flavor::__plain)
-  {
-    return __part.insert(__tile, __value);
-  }
-  else
-  {
-    _CCCL_ASSERT(!detail::__bitwise_compare(__value.second, __part.empty_value_sentinel()),
-                 "mapped values must differ from the empty value sentinel");
-    const auto [__slot, __inserted] = __part.insert_and_find(__tile, __value);
-    if (_CCCL_BUILTIN_EXPECT(__slot == __part.end(), 0))
-    {
-      if (__tile.thread_rank() == 0)
-      {
-        detail::__atomic_store(__overflow, ::cuda::std::size_t{1});
-      }
-      return false;
-    }
-    return __inserted;
-  }
-}
-
-//! @brief Inserts a pair into one stripe with a single thread.
-//!
-//! @pre For `__checked` the mapped value differs from the empty value sentinel.
-//!
-//! @tparam _Flavor Insert flavor
-//! @tparam _PartRef `fixed_capacity_map_ref` over the slots of the stripe, with `cg_size == 1`
-//!
-//! @param[in] __part Ref over the stripe the key belongs to
-//! @param[in] __value Pair to insert
-//! @param[out] __overflow Word that is set to 1 if the stripe is full; not used by `__plain`
-//! @return `true` if the key was not present and is stored now
-template <__insert_flavor _Flavor, class _PartRef>
-_CCCL_DEVICE_API bool
-__insert_with(_PartRef __part, typename _PartRef::value_type __value, ::cuda::std::size_t* __overflow) noexcept
-{
-  static_assert(_PartRef::cg_size == 1,
-                "A single thread inserts only into a stripe whose probing scheme has one thread");
-  if constexpr (_Flavor == __insert_flavor::__plain)
-  {
-    return __part.insert(__value);
-  }
-  else
-  {
-    _CCCL_ASSERT(!detail::__bitwise_compare(__value.second, __part.empty_value_sentinel()),
-                 "mapped values must differ from the empty value sentinel");
-    const auto [__slot, __inserted] = __part.insert_and_find(__value);
-    if (_CCCL_BUILTIN_EXPECT(__slot == __part.end(), 0))
-    {
-      detail::__atomic_store(__overflow, ::cuda::std::size_t{1});
-      return false;
-    }
-    return __inserted;
-  }
-}
-#endif // _CCCL_CUDA_COMPILATION()
 
 //! @brief Device ref over a striped table for lookups.
 //!
@@ -197,27 +120,29 @@ __insert_with(_PartRef __part, typename _PartRef::value_type __value, ::cuda::st
 //! @tparam _Tp Mapped value type
 //! @tparam _KeyEqual Key equality comparator
 //! @tparam _Hash Hash function that returns a `cuda::std::uint64_t` whose bits are all uniformly distributed
-//! @tparam _CgSize Number of threads that probe for one key
-//! @tparam _BucketSize Number of slots each of them reads per probe step
-template <class _Key, class _Tp, class _KeyEqual, class _Hash, int _CgSize, int _BucketSize>
+//! @tparam _CgSize Number of threads that probe for one key. It must divide `__window_slots`
+template <class _Key, class _Tp, class _KeyEqual, class _Hash, int _CgSize>
 class __stripe_ref
 {
 public:
-  using key_type    = _Key;
-  using mapped_type = _Tp;
-  using value_type  = ::cuda::std::pair<_Key, _Tp>;
-  using size_type   = ::cuda::std::size_t;
-
-  static constexpr int cg_size       = _CgSize;
-  static constexpr auto thread_scope = ::cuda::thread_scope_device;
-
   //! @brief Number of slots that one probe step reads.
-  static constexpr int __window_slots = _CgSize * _BucketSize;
+  static constexpr int __window_slots = __window_bytes / static_cast<int>(sizeof(::cuda::std::pair<_Key, _Tp>));
+  //! @brief Number of slots that one thread reads per probe step.
+  static constexpr int __bucket_size = __window_slots / _CgSize;
 
-  using __layout_type _CCCL_NODEBUG         = __stripe_layout<value_type>;
   using __probing_scheme_type _CCCL_NODEBUG = double_hashing<_CgSize, __prehashed, __prehashed>;
   using __part_type _CCCL_NODEBUG =
-    fixed_capacity_map_ref<_Key, _Tp, ::cuda::thread_scope_device, _KeyEqual, __probing_scheme_type, _BucketSize>;
+    fixed_capacity_map_ref<_Key, _Tp, ::cuda::thread_scope_device, _KeyEqual, __probing_scheme_type, __bucket_size>;
+
+  using key_type    = typename __part_type::key_type;
+  using mapped_type = typename __part_type::mapped_type;
+  using value_type  = typename __part_type::value_type;
+  using size_type   = typename __part_type::size_type;
+
+  static constexpr int cg_size       = _CgSize;
+  static constexpr auto thread_scope = __part_type::thread_scope;
+
+  using __layout_type _CCCL_NODEBUG = __stripe_layout<value_type>;
 
   //! @brief Constructs the ref.
   //!
@@ -265,12 +190,20 @@ public:
 
 #if _CCCL_CUDA_COMPILATION()
   //! @brief Returns the hash of a key. Its low bits select the stripe of the key.
+  //!
+  //! @param[in] __key Key to hash
+  //!
+  //! @return The hash value
   [[nodiscard]] _CCCL_DEVICE_API ::cuda::std::uint64_t __hash(const key_type& __key) const noexcept
   {
     return __hash_(__key);
   }
 
-  //! @brief Returns the window of its stripe that the probe sequence of a key with the given hash begins with.
+  //! @brief Returns the window of its stripe that the probe sequence of a key begins with.
+  //!
+  //! @param[in] __key_hash Hash of the key
+  //!
+  //! @return Index of the window in the stripe
   [[nodiscard]] _CCCL_DEVICE_API constexpr size_type __first_window(::cuda::std::uint64_t __key_hash) const noexcept
   {
     // What `double_hashing::make_iterator` computes from the first hasher of `__part`.
@@ -278,8 +211,15 @@ public:
   }
 
   //! @brief Returns a ref over the stripe of a key that probes from the window the hash of the key selects.
+  //!
+  //! @param[in] __key Key that the ref is used for
+  //!
+  //! @return The ref. It must not be used for another key
   [[nodiscard]] _CCCL_DEVICE_API __part_type __part(const key_type& __key) const noexcept
   {
+    // Any odd constant with well mixed bits does: the high bits of the product select the step.
+    constexpr ::cuda::std::uint64_t __step_hash_multiplier = 0x9E3779B97F4A7C15ull;
+
     const auto __key_hash = __hash(__key);
     return __part_type{
       empty_key<_Key>{__empty_key_sentinel_},
@@ -291,13 +231,24 @@ public:
   }
 
   //! @brief Indicates whether a key is present, with a single thread.
+  //!
+  //! @param[in] __key Key to look up
+  //!
+  //! @return Whether the key is present
   [[nodiscard]] _CCCL_DEVICE_API bool contains(key_type __key) const noexcept
   {
     static_assert(cg_size == 1, "A single thread looks a key up only in a table whose probing scheme has one thread");
     return __part(__key).contains(__key);
   }
 
-  //! @brief Indicates whether a key is present, with a cooperative group whose threads all pass the same key.
+  //! @brief Indicates whether a key is present, with a cooperative group.
+  //!
+  //! @tparam _ParentCG Type of parent cooperative group
+  //!
+  //! @param[in] __group The cooperative group that looks the key up
+  //! @param[in] __key Key to look up, the same in all threads of the group
+  //!
+  //! @return Whether the key is present
   template <class _ParentCG>
   [[nodiscard]] _CCCL_DEVICE_API bool
   contains(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, key_type __key) const noexcept
@@ -314,13 +265,13 @@ private:
   _Hash __hash_;
 };
 
-//! @brief Device ref over a striped table whose `insert` has a chosen flavor.
+//! @brief Device ref over a striped table for inserts.
 //!
 //! It has the members the insert kernels use. A key can only go into its own stripe.
 //!
-//! @tparam _Flavor Insert flavor
+//! @tparam _Mode How `insert` inserts
 //! @tparam _StripeRef `__stripe_ref` over the table
-template <__insert_flavor _Flavor, class _StripeRef>
+template <__insert_mode _Mode, class _StripeRef>
 class __stripe_insert_ref
 {
 public:
@@ -334,7 +285,7 @@ public:
   //! @brief Constructs the ref.
   //!
   //! @param[in] __stripes Ref over the table
-  //! @param[in] __overflow Device word that is set to 1 if a stripe is full; not used by the `__plain` flavor
+  //! @param[in] __overflow Device word that is set to 1 if a stripe is full; not used by the `__plain` mode
   _CCCL_HOST_DEVICE_API constexpr __stripe_insert_ref(const _StripeRef& __stripes, size_type* __overflow)
       : __stripes_{__stripes}
       , __overflow_{__overflow}
@@ -347,14 +298,29 @@ public:
   }
 
 #if _CCCL_CUDA_COMPILATION()
-  //! @brief Inserts a pair with a single thread and returns whether its key was not present.
+  //! @brief Inserts a pair with a single thread.
+  //!
+  //! @pre For `__checked` the mapped value differs from the empty value sentinel.
+  //!
+  //! @param[in] __value Pair to insert
+  //!
+  //! @return `true` if the key was not present and is stored now
   _CCCL_DEVICE_API bool insert(value_type __value) noexcept
   {
-    return __insert_with<_Flavor>(__stripes_.__part(__value.first), __value, __overflow_);
+    static_assert(cg_size == 1, "A single thread inserts only into a table whose probing scheme has one thread");
+    return __insert(__value);
   }
 
-  //! @brief Inserts a pair with a cooperative group whose threads all pass the same pair and returns whether its key
-  //! was not present.
+  //! @brief Inserts a pair with a cooperative group.
+  //!
+  //! @pre For `__checked` the mapped value differs from the empty value sentinel.
+  //!
+  //! @tparam _ParentCG Type of parent cooperative group
+  //!
+  //! @param[in] __group The cooperative group that inserts the pair
+  //! @param[in] __value Pair to insert, the same in all threads of the group
+  //!
+  //! @return `true` if the key was not present and is stored now
   template <class _ParentCG>
   _CCCL_DEVICE_API bool
   insert(::cooperative_groups::thread_block_tile<cg_size, _ParentCG> __group, value_type __value) noexcept
@@ -362,11 +328,11 @@ public:
     if constexpr (cg_size == 1)
     {
       // nvcc 12.0 does not compile the group insert of one thread over a window of 64 slots within half an hour.
-      return insert(__value);
+      return __insert(__value);
     }
     else
     {
-      return __insert_with<_Flavor>(__stripes_.__part(__value.first), __group, __value, __overflow_);
+      return __insert(__value, __group);
     }
   }
 #endif // _CCCL_CUDA_COMPILATION()
@@ -374,6 +340,34 @@ public:
 private:
   _StripeRef __stripes_;
   size_type* __overflow_;
+
+#if _CCCL_CUDA_COMPILATION()
+  //! @brief Inserts a pair into its stripe with the given cooperative group, or with a single thread if none is given.
+  template <class... _Group>
+  _CCCL_DEVICE_API bool __insert(value_type __value, _Group... __group) noexcept
+  {
+    auto __part = __stripes_.__part(__value.first);
+    if constexpr (_Mode == __insert_mode::__plain)
+    {
+      return __part.insert(__group..., __value);
+    }
+    else
+    {
+      _CCCL_ASSERT(!detail::__bitwise_compare(__value.second, __part.empty_value_sentinel()),
+                   "mapped values must differ from the empty value sentinel");
+      const auto [__slot, __inserted] = __part.insert_and_find(__group..., __value);
+      if (_CCCL_BUILTIN_EXPECT(__slot == __part.end(), 0))
+      {
+        if (((__group.thread_rank() == 0) && ...))
+        {
+          detail::__atomic_store(__overflow_, size_type{1});
+        }
+        return false;
+      }
+      return __inserted;
+    }
+  }
+#endif // _CCCL_CUDA_COMPILATION()
 };
 } // namespace cuda::experimental::cuco::__dynamic_map
 

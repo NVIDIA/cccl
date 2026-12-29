@@ -60,7 +60,7 @@ namespace cuda::experimental::cuco::__dynamic_map
 //! A stripe has at most `_BlockSize` windows.
 //!
 //! @tparam _BlockSize Number of threads per block, a multiple of the cooperative group size
-//! @tparam _InsertRef `__stripe_insert_ref` with the `__plain` flavor
+//! @tparam _InsertRef `__stripe_insert_ref` with the `__plain` mode
 //!
 //! @param[in] __destination Ref over the table with twice the stripes. The address of the newest chunk is in its
 //! array of chunks
