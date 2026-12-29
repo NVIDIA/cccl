@@ -5,12 +5,21 @@
 
 #include <cub/device/device_select.cuh>
 
+#include <cuda/buffer>
+#include <cuda/stream>
+
 #include <algorithm>
+#include <cstddef>
 
 #include "catch2_test_launch_helper.h"
 #include "cub_test_macros.h"
+#include <c2h/buffer_generators.cuh>
+#include <c2h/buffer_utils.cuh>
 #include <c2h/catch2_test_helper.h>
-#include <c2h/vector.h>
+#include <c2h/checked_memory_resource.cuh>
+#include <c2h/custom_type.h>
+#include <c2h/device_and_stream.h>
+#include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 // %PARAM% TEST_LAUNCH lid 0:1:2
 
@@ -39,25 +48,28 @@ struct less_than_t
 
 CUB_TEST("DeviceSelect::If works for large types", "[select_if][vsmem][device]", CUB_SMALL, types)
 {
+  const auto stream = c2h::make_current_device_stream();
+
   using type = typename c2h::get<0, TestType>;
 
   const int num_items = GENERATE_COPY(take(2, random(1, 10000)));
-  c2h::device_vector<type> in(num_items);
-  c2h::device_vector<type> out(num_items);
-  c2h::gen(C2H_SEED(2), in);
+  const auto input    = c2h::gen_buffers<type>(stream, C2H_SEED(2), num_items);
+  const auto& in      = input.d_items;
+  auto out            = c2h::make_device_buffer<type>(stream, num_items, cuda::no_init);
 
   // Just pick one of the input elements as boundary
-  const less_than_t<type> le{in[num_items / 2]};
+  const less_than_t<type> le{input.h_items[num_items / 2]};
 
   // Run test
-  c2h::device_vector<int> num_selected_out(1, 0);
-  select_if(in.begin(), out.begin(), num_selected_out.begin(), num_items, le);
+  auto num_selected_out = c2h::make_device_buffer<int>(stream, 1, 0);
+  select_if(in.data(), out.data(), num_selected_out.data(), num_items, le, stream);
 
-  // Ensure that we create the same output as std
-  c2h::host_vector<type> reference = in;
-  std::stable_partition(reference.begin(), reference.end(), le);
-
-  out.resize(num_selected_out[0]);
-  reference.resize(num_selected_out[0]);
-  REQUIRE(reference == out);
+  // Ensure that we create the same output as std.
+  const auto num_selected = static_cast<std::size_t>(std::count_if(input.h_items.begin(), input.h_items.end(), le));
+  auto reference          = c2h::make_host_buffer<type>(stream, num_selected, cuda::no_init);
+  std::copy_if(input.h_items.begin(), input.h_items.end(), reference.begin(), le);
+  REQUIRE(c2h::read_single(stream, num_selected_out) == static_cast<int>(num_selected));
+  auto actual = c2h::make_host_buffer<type>(stream, num_selected, cuda::no_init);
+  c2h::copy_to_host(stream, out.first(num_selected), actual);
+  REQUIRE_THAT_QUIET(actual, Catch::Matchers::RangeEquals(reference));
 }
