@@ -14,10 +14,10 @@
 #include <cuda/std/utility>
 #include <cuda/stream>
 
-#include <cuda/experimental/__cuco/detail/utility/cuda.cuh>
-#include <cuda/experimental/__cuco/dynamic_map.cuh>
+#include <cuda/experimental/__cuco/detail/utility/cuda.cuh> // IWYU pragma: keep
+#include <cuda/experimental/__cuco/dynamic_map.cuh> // IWYU pragma: keep
 
-#include <stdexcept>
+#include <stdexcept> // IWYU pragma: keep
 
 #include <testing.cuh>
 
