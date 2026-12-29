@@ -46,6 +46,7 @@
 
 #include <memory>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -356,17 +357,33 @@ public:
     }
     else
     {
-      // --- Typed dispatch path (existing behaviour, unchanged) ---
-      auto payload = [&]() {
-        if constexpr (called_from_launch)
-        {
-          return tuple_prepend(thread_hierarchy<>(), deps.instance(t));
-        }
-        else
+      // Prefer the full signature when both are callable. Resolve only the
+      // instances that the typed host callback will actually receive.
+      using full_payload =
+        ::cuda::std::conditional_t<called_from_launch, ::std::tuple<thread_hierarchy<>, Deps...>, ::std::tuple<Deps...>>;
+      constexpr bool pass_all = reserved::is_applicable_v<Fun, full_payload>;
+      auto instances          = [&]() {
+        if constexpr (pass_all)
         {
           return deps.instance(t);
         }
+        else
+        {
+          return deps.non_void_instance(t);
+        }
+      };
+      auto payload = [&]() {
+        if constexpr (called_from_launch)
+        {
+          return tuple_prepend(thread_hierarchy<>(), instances());
+        }
+        else
+        {
+          return instances();
+        }
       }();
+      static_assert(reserved::is_applicable_v<Fun, decltype(payload)>,
+                    "Incorrect lambda function signature in host_launch.");
       auto wrapper = ::std::make_unique<::std::pair<Fun, decltype(payload)>>(::cuda::std::forward<Fun>(f), mv(payload));
 
       auto callback = [](void* untyped_wrapper) {
@@ -380,20 +397,15 @@ public:
             }
           };
 
-          constexpr bool fun_invocable_task_deps = reserved::is_applicable_v<Fun, decltype(payload)>;
-          constexpr bool fun_invocable_task_non_void_deps =
-            reserved::is_applicable_v<Fun, remove_void_interface_t<decltype(payload)>>;
-
-          static_assert(fun_invocable_task_deps || fun_invocable_task_non_void_deps,
-                        "Incorrect lambda function signature in host_launch.");
-
-          if constexpr (fun_invocable_task_deps)
+          if constexpr (!pass_all && ::cuda::std::is_same_v<Ctx, graph_ctx>)
+          {
+            // Filtering used to produce a fresh tuple on each replay. Keep
+            // the stored views intact even if the callback moves from them.
+            ::std::apply(::cuda::std::forward<Fun>(w->first), decltype(payload)(w->second));
+          }
+          else
           {
             ::std::apply(::cuda::std::forward<Fun>(w->first), mv(w->second));
-          }
-          else if constexpr (fun_invocable_task_non_void_deps)
-          {
-            ::std::apply(::cuda::std::forward<Fun>(w->first), reserved::remove_void_interface(mv(w->second)));
           }
         };
       };
