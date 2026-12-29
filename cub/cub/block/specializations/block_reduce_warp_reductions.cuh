@@ -298,7 +298,11 @@ struct BlockReduceWarpReductions
     }
     else
     {
-      return ApplyWarpAggregatesNonDeterministic<FullTile>(reduction_op, input, num_valid);
+      // A warp with no valid inputs must contribute the additive identity. WarpReduce of zero
+      // items returns lane 0's input unless the redux path runs, and those inputs are not
+      // required to be initialized when num_valid == 0.
+      const T warp_aggregate = (FullTile || warp_offset < num_valid) ? input : T{};
+      return ApplyWarpAggregatesNonDeterministic<FullTile>(reduction_op, warp_aggregate, num_valid);
     }
   }
 };
