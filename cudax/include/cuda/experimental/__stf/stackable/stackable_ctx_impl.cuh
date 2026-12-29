@@ -52,6 +52,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <shared_mutex>
 #include <stack>
 #include <stdexcept>
@@ -95,37 +96,115 @@ public:
   virtual void pop_after_finalize(int parent_offset, const event_list& finalize_prereqs) = 0;
 };
 
-// Combine access mode for a logical data id into a small vector.
-// Used to merge duplicate data accesses within a single task's deps
-// (e.g. read + write on the same data becomes rw).
-inline void combine_access_mode(::std::vector<::std::pair<int, access_mode>>& combined, int id, access_mode m)
-{
-  auto it = ::std::find_if(combined.begin(), combined.end(), [id](const ::std::pair<int, access_mode>& entry) {
-    return entry.first == id;
-  });
-  if (it != combined.end())
-  {
-    it->second = it->second | m;
-  }
-  else
-  {
-    combined.emplace_back(id, m);
-  }
-}
-
-inline access_mode lookup_combined_mode(const ::std::vector<::std::pair<int, access_mode>>& combined, int id)
-{
-  auto it = ::std::find_if(combined.begin(), combined.end(), [id](const ::std::pair<int, access_mode>& entry) {
-    return entry.first == id;
-  });
-  _CCCL_ASSERT(it != combined.end(), "internal error: logical data id not found in combined modes");
-  return it->second;
-}
-
 //! \brief This class defines a context that behaves as a context which can have nested subcontexts (implemented as
 //! local CUDA graphs)
 class stackable_ctx
 {
+  // The dep wrappers (including add_deps captures) outlive this short-lived batch.
+  // Use the original argument order for imports and a canonical order for locks.
+  struct __access_batch
+  {
+    struct entry
+    {
+      int id;
+      access_mode mode;
+      data_place place;
+      ::std::shared_mutex* mutex;
+      ::std::function<void(const entry&, const stackable_ctx&, int, bool)> visit;
+    };
+
+    ::std::vector<entry> entries;
+
+    template <typename T>
+    void add(const stackable_ctx& ctx, const stackable_logical_data<T>& d, access_mode mode, const data_place& place)
+    {
+      if (d.sctx().pimpl != ctx.pimpl)
+      {
+        _CCCL_THROW(::std::invalid_argument, "logical data belongs to a different stackable context");
+      }
+      const int id = d.get_unique_id();
+      for (auto& e : entries)
+      {
+        if (e.id == id)
+        {
+          if (e.mutex != &d.__access_mutex())
+          {
+            _CCCL_THROW(::std::invalid_argument, "distinct stackable states refer to the same logical data");
+          }
+          if (((!place.is_invalid() && place.is_replicated()) || (!e.place.is_invalid() && e.place.is_replicated()))
+              && (place.is_invalid() || e.place.is_invalid() || e.place != place))
+          {
+            _CCCL_THROW(::std::invalid_argument, "conflicting replicated placements");
+          }
+          e.mode |= mode;
+          return;
+        }
+      }
+      entries.push_back({
+        id,
+        mode,
+        place,
+        &d.__access_mutex(),
+        [&d](const entry& e, const stackable_ctx& c, int offset, bool check_only) {
+          d.__access_locked(offset, c, e.mode, e.place, check_only);
+        },
+      });
+    }
+
+    template <typename Arg>
+    void collect(const stackable_ctx& ctx, const Arg& arg)
+    {
+      if constexpr (reserved::is_stackable_task_dep_v<::cuda::std::decay_t<Arg>>)
+      {
+        add(ctx, arg.get_d(), arg.get_access_mode(), arg.get_dplace());
+      }
+    }
+
+    access_mode combined(int id) const
+    {
+      const auto it = ::std::find_if(entries.begin(), entries.end(), [id](const entry& e) {
+        return e.id == id;
+      });
+      _CCCL_ASSERT(it != entries.end(), "missing dependency");
+      return it->mode;
+    }
+
+    void apply(const stackable_ctx& ctx, int offset) const
+    {
+      // One datum checks its entire chain before changing it. For multiple
+      // data, keep all checks valid until the last import has been applied.
+      if (entries.size() == 1)
+      {
+        const auto& e = entries.front();
+        const ::std::unique_lock<::std::shared_mutex> lock(*e.mutex);
+        e.visit(e, ctx, offset, false);
+        return;
+      }
+
+      ::std::vector<::std::unique_lock<::std::shared_mutex>> locks;
+      locks.reserve(entries.size());
+      for (const auto& e : entries)
+      {
+        locks.emplace_back(*e.mutex, ::std::defer_lock);
+      }
+      ::std::sort(locks.begin(), locks.end(), [](const auto& a, const auto& b) {
+        return ::std::less<::std::shared_mutex*>{}(a.mutex(), b.mutex());
+      });
+      for (auto& lock : locks)
+      {
+        lock.lock();
+      }
+      for (const auto& e : entries)
+      {
+        e.visit(e, ctx, offset, true);
+      }
+      for (const auto& e : entries)
+      {
+        e.visit(e, ctx, offset, false);
+      }
+    }
+  };
+
 public:
   template <typename T>
   using logical_data_t = ::cuda::experimental::stf::stackable_logical_data<T>;
@@ -139,8 +218,8 @@ public:
   //! add_deps() may later introduce additional dependencies on the same logical
   //! data with a different access mode (e.g. read initially, then write via
   //! add_deps). The data must be imported (pushed/frozen) with the *combined*
-  //! mode (rw in that example), but once data is frozen with a given mode it
-  //! cannot be upgraded.
+  //! mode (rw in that example). In particular, importing a write argument
+  //! first could discard the value needed by a read argument of the same task.
   //!
   //! deferred_task_builder therefore collects all dependencies first, combines
   //! access modes per logical data, validates and auto-pushes with the correct
@@ -164,8 +243,7 @@ public:
     struct additional_dep_info
     {
       int logical_data_id;
-      access_mode mode;
-      ::std::function<void(stackable_ctx&, int, access_mode)> validate_access_op;
+      ::std::function<void(__access_batch&, const stackable_ctx&)> collect_op;
       ::std::function<task_dep_untyped(int, access_mode)> resolve_op;
     };
     ::std::vector<additional_dep_info> additional_deps_;
@@ -197,18 +275,16 @@ public:
 
         additional_dep_info info;
         info.logical_data_id = dep.get_d().get_unique_id();
-        info.mode            = dep.get_access_mode();
+        const auto mode      = dep.get_access_mode();
 
         auto logical_data = dep.get_d();
         auto dep_dplace   = dep.get_dplace();
-        info.validate_access_op =
-          [logical_data, dep_dplace](stackable_ctx& sctx, int offset, access_mode mode) mutable {
-            logical_data.validate_access(offset, sctx, mode, dep_dplace);
-          };
+        info.collect_op   = [logical_data, dep_dplace, mode](__access_batch& batch, const stackable_ctx& ctx) {
+          batch.add(ctx, logical_data, mode, dep_dplace);
+        };
 
-        info.resolve_op = [logical_data](int offset, access_mode mode) mutable -> task_dep_untyped {
-          auto ld = logical_data.get_ld(offset);
-          return task_dep_untyped(ld, mode);
+        info.resolve_op = [logical_data, dep_dplace](int offset, access_mode merged) -> task_dep_untyped {
+          return task_dep_untyped(logical_data.get_ld(offset), merged, dep_dplace);
         };
 
         additional_deps_.push_back(::cuda::std::move(info));
@@ -224,22 +300,6 @@ public:
     {
       return ::std::apply(
         [this, &action](auto&&... initial_args) {
-          // 1. Combine access modes across all dependencies (initial + additional)
-          ::std::vector<::std::pair<int, access_mode>> combined_modes;
-
-          if constexpr (sizeof...(initial_args) > 0)
-          {
-            auto combine = [&](const auto& arg) {
-              combine_access_mode(combined_modes, arg.get_d().get_unique_id(), arg.get_access_mode());
-            };
-            (combine(initial_args), ...);
-          }
-
-          for (const auto& info : additional_deps_)
-          {
-            combine_access_mode(combined_modes, info.logical_data_id, info.mode);
-          }
-
           auto task = [&]() {
             // Hold the context-tree shared lock across validation, auto-push and
             // task creation, as parallel_for()/launch()/cuda_kernel()/host_launch()
@@ -252,22 +312,16 @@ public:
             // is applied.
             auto tree_lock = sctx_.pimpl->acquire_shared_lock();
 
-            // 2. Validate and auto-push with combined modes
-            if constexpr (sizeof...(initial_args) > 0)
-            {
-              auto validate = [&](const auto& arg) {
-                arg.get_d().validate_access(
-                  offset_, sctx_, lookup_combined_mode(combined_modes, arg.get_d().get_unique_id()), arg.get_dplace());
-              };
-              (validate(initial_args), ...);
-            }
-
+            __access_batch batch;
+            batch.entries.reserve(sizeof...(initial_args) + additional_deps_.size());
+            (batch.collect(sctx_, initial_args), ...);
             for (const auto& info : additional_deps_)
             {
-              info.validate_access_op(sctx_, offset_, lookup_combined_mode(combined_modes, info.logical_data_id));
+              info.collect_op(batch, sctx_);
             }
+            batch.apply(sctx_, offset_);
 
-            // 3. Resolve initial deps and create the task
+            // Resolve dependencies after releasing the datum locks.
             auto& ctx = sctx_.get_ctx(offset_);
 
             auto task_deps = ::std::apply(
@@ -282,10 +336,10 @@ public:
               },
               task_deps);
 
-            // 4. Resolve and add additional deps from add_deps calls
+            // Resolve additional dependencies from add_deps calls.
             for (const auto& info : additional_deps_)
             {
-              new_task.add_deps(info.resolve_op(offset_, lookup_combined_mode(combined_modes, info.logical_data_id)));
+              new_task.add_deps(info.resolve_op(offset_, batch.combined(info.logical_data_id)));
             }
 
             return new_task;
@@ -385,8 +439,8 @@ public:
         return nullptr;
       }
 
-      ctx_node_base(ctx_node_base&&) noexcept            = default;
-      ctx_node_base& operator=(ctx_node_base&&) noexcept = default;
+      ctx_node_base(ctx_node_base&&)            = delete;
+      ctx_node_base& operator=(ctx_node_base&&) = delete;
 
       // To avoid prematurely destroying data created in a nested context, we
       // need to hold a reference to them. Since we do not store types the
@@ -409,10 +463,20 @@ public:
         retained_data.push_back(mv(data_impl));
       }
 
-      // Ensure we know this data has been imported in the local context
+      // Siblings can import or promote different data through this same node.
+      // Their per-datum locks are independent and the context tree is locked
+      // shared. Serialize just the appends here. Pop takes the tree lock
+      // exclusively before consuming either collection.
+      void __merge_prereqs(event_list&& __events)
+      {
+        ::std::lock_guard<::std::mutex> __guard(__import_mutex_);
+        ctx_prereqs.merge(mv(__events));
+      }
+
       void track_pushed_data(::std::shared_ptr<stackable_logical_data_impl_state_base> data_impl)
       {
         _CCCL_ASSERT(data_impl, "invalid value");
+        ::std::lock_guard<::std::mutex> __guard(__import_mutex_);
         pushed_data.push_back(mv(data_impl));
       }
 
@@ -434,6 +498,9 @@ public:
       // Collection of events to start the context (based on the freeze
       // operations to get data imported into the context)
       event_list ctx_prereqs;
+
+    private:
+      ::std::mutex __import_mutex_;
 
     protected:
       // If we want to keep the state of some logical data implementations until this node is popped
@@ -1923,25 +1990,10 @@ public:
   template <typename... Pack>
   void validate_and_push([[maybe_unused]] int offset, const Pack&... pack) const
   {
-    ::std::vector<::std::pair<int, access_mode>> combined_accesses;
-
-    [[maybe_unused]] auto combine = [&combined_accesses](const auto& arg) {
-      if constexpr (reserved::is_stackable_task_dep_v<::cuda::std::decay_t<decltype(arg)>>)
-      {
-        combine_access_mode(combined_accesses, arg.get_d().get_unique_id(), arg.get_access_mode());
-      }
-    };
-
-    [[maybe_unused]] auto validate = [&combined_accesses, offset, this](const auto& arg) {
-      if constexpr (reserved::is_stackable_task_dep_v<::cuda::std::decay_t<decltype(arg)>>)
-      {
-        arg.get_d().validate_access(
-          offset, *this, lookup_combined_mode(combined_accesses, arg.get_d().get_unique_id()), arg.get_dplace());
-      }
-    };
-
-    (combine(pack), ...);
-    (validate(pack), ...);
+    __access_batch batch;
+    batch.entries.reserve(sizeof...(pack));
+    (batch.collect(*this, pack), ...);
+    batch.apply(*this, offset);
   }
 
 public:
@@ -1950,8 +2002,8 @@ public:
             ::cuda::std::enable_if_t<::cuda::std::is_base_of_v<exec_place, ::cuda::std::decay_t<ExecPlace>>, int> = 0>
   auto task(ExecPlace&& e_place, Deps&&... deps)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     return deferred_task_builder{*this, offset, ::cuda::std::move(e_place), ::cuda::std::forward<Deps>(deps)...};
   }
 
@@ -1959,9 +2011,9 @@ public:
   template <typename... Deps>
   auto task(Deps&&... deps)
   {
-    auto lock    = pimpl->acquire_shared_lock();
-    int offset   = get_head_offset();
-    auto e_place = get_ctx(offset).default_exec_place();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
+    auto e_place     = get_ctx(offset).default_exec_place();
     return deferred_task_builder{*this, offset, ::cuda::std::move(e_place), ::cuda::std::forward<Deps>(deps)...};
   }
 
@@ -1969,8 +2021,8 @@ public:
   template <typename... Pack>
   auto parallel_for(Pack&&... pack)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     return get_ctx(offset).parallel_for(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
@@ -1978,8 +2030,8 @@ public:
   template <typename... Pack>
   auto launch(Pack&&... pack)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     return get_ctx(offset).launch(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
@@ -1987,8 +2039,8 @@ public:
   template <typename... Pack>
   auto cuda_kernel(Pack&&... pack)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     return get_ctx(offset).cuda_kernel(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
@@ -1996,8 +2048,8 @@ public:
   template <typename... Pack>
   auto cuda_kernel_chain(Pack&&... pack)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     return get_ctx(offset).cuda_kernel_chain(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
@@ -2006,8 +2058,8 @@ public:
   template <typename... Pack>
   auto host_launch(Pack&&... pack)
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     return get_ctx(offset).host_launch(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
@@ -2054,8 +2106,8 @@ public:
   template <typename... Pack>
   void push_affinity(Pack&&... pack) const
   {
-    auto lock  = pimpl->acquire_shared_lock();
-    int offset = get_head_offset();
+    const auto lock  = pimpl->acquire_shared_lock();
+    const int offset = pimpl->get_head_offset();
     validate_and_push(offset, pack...);
     get_ctx(offset).push_affinity(reserved::resolve_dep(offset, ::cuda::std::forward<Pack>(pack))...);
   }
