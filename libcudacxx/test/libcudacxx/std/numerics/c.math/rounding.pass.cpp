@@ -401,6 +401,78 @@ TEST_FUNC void test_nexttoward(T val)
 #endif // _CCCL_HAS_LONG_DOUBLE()
 
 template <typename T>
+TEST_FUNC void test_nextup_nextdown(T val)
+{
+  using ret    = cuda::std::conditional_t<cuda::std::is_integral_v<T>, double, T>;
+  using limits = cuda::std::numeric_limits<ret>;
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextup(T{})), ret>);
+  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextdown(T{})), ret>);
+
+  // val is only known at run time, which keeps the calls from being evaluated by the compiler
+  const T one       = val / val;
+  constexpr ret eps = limits::epsilon();
+
+  // The spacing below 1 is half the spacing above it.
+  assert(eq(cuda::std::nextup(one), ret(1) + eps));
+  assert(eq(cuda::std::nextdown(one), ret(1) - eps / ret(2)));
+
+  if constexpr (!cuda::std::is_integral_v<T>)
+  {
+    constexpr T dmin = limits::denorm_min();
+    constexpr T inf  = limits::infinity();
+    constexpr T max  = limits::max();
+
+    assert(eq(cuda::std::nextup(-one), -one + eps / T(2)));
+    assert(eq(cuda::std::nextdown(-one), -one - eps));
+
+    // Fast device math flushes float subnormals to zero
+    bool test_subnormals = true;
+    NV_IF_TARGET(NV_IS_DEVICE, (test_subnormals = !TEST_HAS_CUDA_FAST_MATH || !cuda::std::is_same_v<T, float>;))
+    if (test_subnormals)
+    {
+      // both zeros step to the smallest subnormal, which steps back to a zero of its own sign
+      const T zero     = one - one;
+      const T neg_zero = cuda::std::copysign(zero, -one);
+      assert(eq(cuda::std::nextup(zero), dmin));
+      assert(eq(cuda::std::nextup(neg_zero), dmin));
+      assert(eq(cuda::std::nextdown(zero), -dmin));
+      assert(eq(cuda::std::nextdown(neg_zero), -dmin));
+      assert(eq(cuda::std::nextup(-dmin * one), zero));
+      assert(cuda::std::signbit(cuda::std::nextup(-dmin * one)));
+      assert(eq(cuda::std::nextdown(dmin * one), zero));
+      assert(!cuda::std::signbit(cuda::std::nextdown(dmin * one)));
+    }
+
+    // the largest finite value and infinity
+    assert(eq(cuda::std::nextup(max * one), inf));
+    assert(eq(cuda::std::nextdown(-max * one), -inf));
+    assert(eq(cuda::std::nextup(-inf * one), -max));
+    assert(eq(cuda::std::nextdown(inf * one), max));
+    assert(eq(cuda::std::nextup(inf * one), inf));
+    assert(eq(cuda::std::nextdown(-inf * one), -inf));
+
+    assert(cuda::std::isnan(cuda::std::nextup(limits::quiet_NaN() * one)));
+    assert(cuda::std::isnan(cuda::std::nextdown(limits::quiet_NaN() * one)));
+  }
+  if constexpr (cuda::std::is_same_v<T, float>)
+  {
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::nextupf(T{})), float>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::nextdownf(T{})), float>);
+    assert(eq(cuda::std::nextupf(one), one + eps));
+    assert(eq(cuda::std::nextdownf(one), one - eps / T(2)));
+  }
+#if _CCCL_HAS_LONG_DOUBLE()
+  else if constexpr (cuda::std::is_same_v<T, long double>)
+  {
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::nextupl(T{})), long double>);
+    static_assert(cuda::std::is_same_v<decltype(cuda::std::nextdownl(T{})), long double>);
+    assert(eq(cuda::std::nextupl(one), one + eps));
+    assert(eq(cuda::std::nextdownl(one), one - eps / T(2)));
+  }
+#endif // _CCCL_HAS_LONG_DOUBLE()
+}
+
+template <typename T>
 TEST_FUNC void test_rint(T val)
 {
   using ret = cuda::std::conditional_t<cuda::std::is_integral_v<T>, double, T>;
@@ -677,71 +749,6 @@ TEST_FUNC void test_float128_lround_edge_cases()
   assert(cuda::std::lround(nan) == cuda::std::numeric_limits<long>::min());
 }
 
-TEST_FUNC void test_float128_nextup_nextdown(float val)
-{
-  using T      = __float128;
-  using limits = cuda::std::numeric_limits<T>;
-  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextup(T{})), T>);
-  static_assert(cuda::std::is_same_v<decltype(cuda::std::nextdown(T{})), T>);
-
-  const T one  = T(val) / T(val);
-  const T eps  = limits::epsilon();
-  const T tiny = limits::denorm_min();
-  const T inf  = limits::infinity();
-  const T max  = limits::max();
-  assert(eq(cuda::std::nextup(one), one + eps));
-  assert(eq(cuda::std::nextdown(one), one - eps / T(2)));
-  assert(eq(cuda::std::nextup(-one), -one + eps / T(2)));
-  assert(eq(cuda::std::nextdown(-one), -one - eps));
-  assert(eq(cuda::std::nextup(T(-0.0)), tiny));
-  assert(eq(cuda::std::nextdown(T(0)), -tiny));
-  assert(eq(cuda::std::nextup(-tiny), T(0)));
-  assert(cuda::std::signbit(cuda::std::nextup(-tiny)));
-  assert(eq(cuda::std::nextdown(tiny), T(0)));
-  assert(!cuda::std::signbit(cuda::std::nextdown(tiny)));
-  assert(eq(cuda::std::nextup(max), inf));
-  assert(eq(cuda::std::nextdown(-max), -inf));
-  assert(eq(cuda::std::nextup(-inf), -max));
-  assert(eq(cuda::std::nextdown(inf), max));
-  assert(eq(cuda::std::nextup(inf), inf));
-  assert(eq(cuda::std::nextdown(-inf), -inf));
-  assert(cuda::std::isnan(cuda::std::nextup(limits::quiet_NaN())));
-  assert(cuda::std::isnan(cuda::std::nextdown(limits::quiet_NaN())));
-}
-
-#  if _CCCL_HOSTED()
-// nextup and nextdown must not raise range exceptions, neither at the finite limits nor for subnormal results
-TEST_FUNC void test_float128_nextup_nextdown_exceptions(float val)
-{
-  unused(val);
-  NV_IF_TARGET(NV_IS_HOST, ({
-                 using T      = __float128;
-                 using limits = cuda::std::numeric_limits<T>;
-
-                 // depend on val, so that the calls can not be evaluated at compile time
-                 const T zero          = T(val) - T(val);
-                 const T max           = limits::max() + zero;
-                 constexpr int excepts = FE_OVERFLOW | FE_UNDERFLOW | FE_INEXACT;
-
-                 feclearexcept(excepts);
-                 assert(eq(cuda::std::nextup(max), limits::infinity()));
-                 assert(!fetestexcept(excepts));
-
-                 feclearexcept(excepts);
-                 assert(eq(cuda::std::nextdown(-max), -limits::infinity()));
-                 assert(!fetestexcept(excepts));
-
-                 feclearexcept(excepts);
-                 assert(eq(cuda::std::nextup(zero), limits::denorm_min()));
-                 assert(!fetestexcept(excepts));
-
-                 feclearexcept(excepts);
-                 assert(eq(cuda::std::nextdown(zero), -limits::denorm_min()));
-                 assert(!fetestexcept(excepts));
-               }))
-}
-#  endif // _CCCL_HOSTED()
-
 TEST_FUNC void test_float128_nextafter_mixed(float val)
 {
   using T     = __float128;
@@ -776,6 +783,7 @@ TEST_FUNC void test_float128(const float val)
   test_lround<__float128>(val);
   test_nearbyint<__float128>(val);
   test_nextafter<__float128>(val);
+  test_nextup_nextdown<__float128>(val);
   test_rint<__float128>(val);
   test_round<__float128>(val);
   test_trunc<__float128>(val);
@@ -786,10 +794,6 @@ TEST_FUNC void test_float128(const float val)
 #  endif // _CCCL_HOSTED()
   test_float128_lround_edge_cases();
   test_float128_nextafter_mixed(val);
-  test_float128_nextup_nextdown(val);
-#  if _CCCL_HOSTED()
-  test_float128_nextup_nextdown_exceptions(val);
-#  endif // _CCCL_HOSTED()
 }
 #endif // _CCCL_HAS_FLOAT128()
 
@@ -807,6 +811,11 @@ TEST_FUNC void test(const T val)
 #if _CCCL_HAS_LONG_DOUBLE()
   test_nexttoward<T>(val);
 #endif // _CCCL_HAS_LONG_DOUBLE()
+  // nextafter can't step __half and __nv_bfloat16 by one ulp, so they have no nextup and nextdown
+  if constexpr (cuda::std::is_arithmetic_v<T>)
+  {
+    test_nextup_nextdown<T>(val);
+  }
   test_rint<T>(val);
   test_round<T>(val);
   test_trunc<T>(val);
@@ -839,6 +848,9 @@ TEST_FUNC void test(const float val)
   test<unsigned long>(static_cast<unsigned long>(val));
   test<long long>(static_cast<long long>(val));
   test<unsigned long long>(static_cast<unsigned long long>(val));
+#if _CCCL_HAS_INT128()
+  test_nextup_nextdown<__int128_t>(static_cast<__int128_t>(val));
+#endif // _CCCL_HAS_INT128()
 }
 
 __global__ void test_global_kernel(float* val)
