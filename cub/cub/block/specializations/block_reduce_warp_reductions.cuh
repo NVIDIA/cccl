@@ -40,7 +40,6 @@
 #include <cuda/std/__functional/operations.h>
 #include <cuda/std/__type_traits/is_arithmetic.h>
 #include <cuda/std/__type_traits/is_same.h>
-#include <cuda/std/__type_traits/remove_cv.h>
 
 CUB_NAMESPACE_BEGIN
 namespace detail
@@ -292,7 +291,7 @@ struct BlockReduceWarpReductions
     // Atomic accumulation of warp aggregates is only supported for addition on arithmetic types up to 8 bytes
     constexpr bool use_atomic_add =
       !IsDeterministic && ::cuda::__is_cuda_std_plus_v<ReductionOp, T> && ::cuda::std::is_arithmetic_v<T>
-      && !::cuda::std::is_same_v<::cuda::std::remove_cv_t<T>, bool> && (sizeof(T) <= 8);
+      && !::cuda::std::is_same_v<T, bool> && (sizeof(T) <= 8);
     if constexpr (!use_atomic_add)
     {
       return ApplyWarpAggregates<FullTile>(reduction_op, input, num_valid);
