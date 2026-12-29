@@ -88,7 +88,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_runs(
 {
   constexpr int threads = Geometry::x * Geometry::y * Geometry::z;
   constexpr int count   = threads * Geometry::items;
-  using merge_t = cub::BlockMerge<T, Geometry::x, Geometry::items, max_runs, Algorithm, Geometry::y, Geometry::z>;
+  using merge_t         = cub::BlockMerge<T, Geometry::x, Geometry::items, Algorithm, Geometry::y, Geometry::z>;
   struct input_storage
   {
     T keys[count + 1];

@@ -302,11 +302,11 @@ struct block_merge_policy
 };
 } // namespace detail
 
-//! @brief Cooperatively merges up to MaxRuns sorted runs from shared or global memory.
+//! @brief Cooperatively merges 1 to 32 sorted sequences of keys from shared or global memory.
 //!
-//! Runs occupy consecutive ranges [offsets[r], offsets[r + 1]) of the input buffer. For example, merging [0, 1, 4, 5]
-//! with [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal keys from an earlier run precede equal
-//! keys from a later run.
+//! Each sorted sequence is called a run. Run ``r`` occupies the range ``[offsets[r], offsets[r + 1])`` of the input
+//! buffer. For example, merging [0, 1, 4, 5] with [2, 3] uses keys = [0, 1, 4, 5, 2, 3] and offsets = [0, 4, 6]. Equal
+//! keys from an earlier run precede equal keys from a later run.
 //!
 //! @rst
 //! Input handling depends on its address space and const qualification. Mutable shared input may be overwritten and
@@ -319,11 +319,11 @@ struct block_merge_policy
 //! null input pointer requires ``InputStorage`` and a valid key count of zero. Input keys, offsets, per-thread output
 //! arrays and both storage buffers must occupy disjoint storage.
 //!
-//! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes input
-//! and offsets and synchronizes any writes performed by the block before calling the collective. Offsets contain
-//! ``num_runs + 1`` nondecreasing entries, start at zero, and end at the valid key count. Each run is sorted
-//! accordingly the comparator, the valid key count fits in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys,
-//! and ``1 <= num_runs <= MaxRuns``.
+//! All threads participate with identical pointers, offsets, run count, and comparator. The caller initializes the
+//! input and offsets and synchronizes any writes performed by the block before calling the collective. The run count
+//! must satisfy ``1 <= num_runs <= 32``. The ``num_runs + 1`` offsets are nondecreasing, start at zero, and end at the
+//! number of valid keys. This count must fit in ``BlockDimX * BlockDimY * BlockDimZ * ItemsPerThread`` keys. Each run
+//! must be sorted according to the comparator.
 //!
 //! Both output APIs use the selected merge strategy. ``Merge`` returns consecutive keys in each thread's array and
 //! value-initializes unused entries. ``MergeToShared`` always returns a pointer in shared memory, even for global
@@ -354,14 +354,12 @@ struct block_merge_policy
 //! @tparam KeyT Key type.
 //! @tparam BlockDimX X dimension of the block.
 //! @tparam ItemsPerThread Maximum number of output keys per thread.
-//! @tparam MaxRuns Maximum number of sorted runs (1 through 32). Defaults to 32.
 //! @tparam Algorithm Shared-memory strategy. Defaults to `BlockMergeAlgorithm::PING_PONG`.
 //! @tparam BlockDimY Y dimension of the block. Defaults to 1.
 //! @tparam BlockDimZ Z dimension of the block. Defaults to 1.
 template <typename KeyT,
           int BlockDimX,
           int ItemsPerThread,
-          int MaxRuns                   = 32,
           BlockMergeAlgorithm Algorithm = BlockMergeAlgorithm::PING_PONG,
           int BlockDimY                 = 1,
           int BlockDimZ                 = 1>
@@ -372,7 +370,6 @@ class BlockMerge
   static constexpr int block_threads = BlockDimX * BlockDimY * BlockDimZ;
   static_assert(block_threads <= 1024);
   static_assert(ItemsPerThread > 0);
-  static_assert(::cuda::in_range(MaxRuns, 1, 32));
   static_assert(ItemsPerThread <= (::cuda::std::numeric_limits<int>::max)() / (::cuda::max) (1, block_threads),
                 "Tile size must fit in the int run offsets");
 
@@ -397,7 +394,7 @@ class BlockMerge
 
   [[nodiscard]] _CCCL_DEVICE_API _CCCL_FORCEINLINE int validate_offsets(const int* offsets, const int num_runs)
   {
-    _CCCL_ASSERT(::cuda::in_range(num_runs, 1, MaxRuns), "Run count must be between 1 and MaxRuns");
+    _CCCL_ASSERT(::cuda::in_range(num_runs, 1, 32), "Run count must be between 1 and 32");
     const int total = offsets[num_runs];
     _CCCL_ASSERT(offsets[0] == 0 && ::cuda::in_range(total, 0, merge_policy_t::layout_t::tile_size),
                  "Run offsets must describe a live prefix within the tile");

@@ -8,7 +8,7 @@
 // Each tile contains sixteen consecutive sorted runs of 32 keys in global memory.
 __global__ void merge_global_runs(const int* input, int* output)
 {
-  using Merge = cub::BlockMerge<int, 128, 4, 16>;
+  using Merge = cub::BlockMerge<int, 128, 4>;
   __shared__ Merge::TempStorage storage;
   __shared__ Merge::InputStorage staging;
   __shared__ int offsets[17];
@@ -36,7 +36,7 @@ __global__ void merge_global_runs(const int* input, int* output)
 // Each tile contains sixteen consecutive sorted runs of 32 keys.
 __global__ void merge_sorted_runs(const int* input, int* output)
 {
-  using Merge = cub::BlockMerge<int, 128, 4, 16>;
+  using Merge = cub::BlockMerge<int, 128, 4>;
   __shared__ Merge::TempStorage storage;
   __shared__ int keys[(128 * 4) + 1];
   __shared__ int offsets[17];
@@ -129,7 +129,7 @@ CUB_TEST("BlockMerge API example", "[block][merge][api]", CUB_SMALL)
 template <cub::BlockMergeAlgorithm Algorithm>
 _CCCL_KERNEL_ATTRIBUTES void merge_empty_global(int* output, bool shared_output)
 {
-  using Merge = cub::BlockMerge<int, 32, 1, 2, Algorithm>;
+  using Merge = cub::BlockMerge<int, 32, 1, Algorithm>;
   __shared__ typename Merge::TempStorage storage;
   __shared__ typename Merge::InputStorage staging;
   __shared__ int offsets[3];
@@ -227,7 +227,7 @@ _CCCL_KERNEL_ATTRIBUTES void merge_nontrivial_keys(
   bool const_input,
   bool shared_output)
 {
-  using Merge = cub::BlockMerge<lifetime_key, 32, 2, 8, Algorithm>;
+  using Merge = cub::BlockMerge<lifetime_key, 32, 2, Algorithm>;
   struct scratch_storage
   {
     typename Merge::TempStorage temporary;
@@ -343,7 +343,7 @@ CUB_TEST("BlockMerge starts nontrivial key lifetimes in raw scratch",
 template <cub::BlockMergeAlgorithm Algorithm>
 _CCCL_KERNEL_ATTRIBUTES void merge_minimal_shared_input(int* output, int total, int runs, bool shared_output)
 {
-  using Merge                  = cub::BlockMerge<int, 32, 2, 4, Algorithm>;
+  using Merge                  = cub::BlockMerge<int, 32, 2, Algorithm>;
   constexpr auto tile_bytes    = 65 * sizeof(int);
   constexpr auto scratch_bytes = Algorithm == cub::BlockMergeAlgorithm::PING_PONG ? tile_bytes : sizeof(cub::NullType);
   static_assert(sizeof(typename Merge::InputStorage) == tile_bytes);

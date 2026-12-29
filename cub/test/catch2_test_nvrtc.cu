@@ -122,7 +122,7 @@ CUB_TEST_CASE("Test nvrtc", "[test][nvrtc]", CUB_SMALL)
     template <int Threads, cub::BlockMergeAlgorithm Algorithm>
     __device__ void test_block_merge(int* input, int* errors)
     {
-      using merge_t = cub::BlockMerge<int, Threads, 1, 2, Algorithm>;
+      using merge_t = cub::BlockMerge<int, Threads, 1, Algorithm>;
       __shared__ typename merge_t::TempStorage storage;
       __shared__ typename merge_t::InputStorage staging;
       __shared__ int keys[Threads + 1];
