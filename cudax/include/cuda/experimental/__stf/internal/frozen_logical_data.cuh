@@ -85,7 +85,7 @@ private:
       auto result = ld.template get_frozen<T>(freeze_fake_task, mv(place_), m);
 
       __record_get(result.second);
-      return mv(result);
+      return result;
     }
 
     event_list __promote_read()

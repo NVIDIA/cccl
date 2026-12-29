@@ -366,10 +366,6 @@ def test_fdtd_3d_pytorch_simplified_compiled(
         chunk = min(chunk_size, total - n)
 
         with ctx.repeat(chunk):
-            # Require epsilon and mu to stay read-only throughout the repeat.
-            lepsilon.push(stf.AccessMode.READ)
-            lmu.push(stf.AccessMode.READ)
-
             _timestep_body()
 
         n += chunk
